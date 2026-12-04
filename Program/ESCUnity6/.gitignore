@@ -1,1 +1,17 @@
+# Unity-generated caches, builds, and local editor state.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
 /[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Installers and exports placed beside the project, not imported assets.
+/*.unitypackage
+
+# Unity metadata for plugin debug symbols ignored by the repository.
+*.mdb.meta
+*.pdb.meta
