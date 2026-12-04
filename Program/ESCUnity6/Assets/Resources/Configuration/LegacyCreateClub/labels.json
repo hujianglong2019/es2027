@@ -1,0 +1,19 @@
+{
+  "continentKeys": [
+    "Africa",
+    "Asia",
+    "Europe",
+    "NorthAmerica",
+    "Oceania",
+    "SouthAmerica"
+  ],
+  "continentLabels": [
+    "非洲",
+    "亚洲",
+    "欧洲",
+    "北美洲",
+    "大洋洲",
+    "南美洲"
+  ],
+  "sensitiveName": "包含敏感词汇"
+}

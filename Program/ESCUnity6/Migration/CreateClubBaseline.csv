@@ -1,7 +1,8 @@
-item,legacy_source,legacy_behavior,unity6_scope
-startup,Assets\Scenes\Start.unity,Startup couples game and platform managers,CreateClub is the standalone offline startup scene
-club_name,Assets\Scripts\UI\Club\UICreateClub.cs,Name required with a 20-character limit,Required trimmed name with a 20-character limit
-badge,Assets\Scripts\UI\Club\UIClubIcon.cs,Frame base pattern and logo are composed from resource sprites,Use the renamed Resources keys documented in CreateClubAssets.csv
-initial_funds,Assets\Resources\Lua\CfgGlobalParam.lua.txt,The default Normal toggle reads CfgCommon.playerInitFinanceNormal.value (300000),Read the same key via xLua at creation time
-profile,Assets\Scripts\UI\Club\UICreateClub.cs,Pass club name and badge to GameManager.NewGame,Store name badge indices and initial funds in an offline versioned JSON profile
-other_options,Assets\Scripts\UI\Club\UICreateClub.cs,Nickname region game mode league tutorials and cloud save are configurable,Deferred along with old saves and platform services
+item,legacy_source,legacy_behavior,unity6_prototype,unity6_restoration
+startup,Assets\Scenes\Start.unity,Startup couples game and platform managers,CreateClub is the standalone offline startup scene,Open Assets\Scenes\LegacyCreateClub.unity and press Play; Build Profiles default is unchanged
+club_name,Assets\Scripts\UI\Club\UICreateClub.cs,Name required with a 20-code-unit limit,Required trimmed name with a 20-character limit,Original form and club-name filter; rejects blank-only names; nickname remains hidden by default as in the source prefab
+badge,Assets\Scripts\UI\Club\UIClubIcon.cs,Frame base pattern and logo are composed from resource sprites,Use the renamed Resources keys documented in CreateClubAssets.csv,Two frames and six patterns and 14 logos with three 17-by-4 palettes; random selects a visible logo on the current page; six-part figure uses original palette indices
+initial_funds,Assets\Resources\Lua\CfgGlobalParam.lua.txt,The default Normal toggle reads CfgCommon.playerInitFinanceNormal.value (300000),Read the same key via xLua at creation time,Original selection returned in the request; funds are not set until old game creation is ported
+profile,Assets\Scripts\UI\Club\UICreateClub.cs,Pass entry fields to GameManager.NewGame,Store name badge indices and initial funds in an offline versioned JSON profile,LegacyCreateClubForm.Confirmed emits the inputs only; standalone preview creates no profile and does not touch prototype saves
+other_options,Assets\Scripts\UI\Club\UICreateClub.cs,Nickname region game mode league tutorials and cloud save are configurable,Deferred along with old saves and platform services,Location cascades use original data; game type and tutorial and cloud flags are captured only; debug league controls are hidden
+shell,Assets\Scenes\Start.unity,Return to Login; global audio and hover tips; localized by language,Separate prototype startup,Chinese preview only; cancel returns to the preview launcher until the original title and global UI services are restored
