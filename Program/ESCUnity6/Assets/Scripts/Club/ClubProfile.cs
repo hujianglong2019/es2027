@@ -5,7 +5,8 @@ namespace ESportsClub.Club
     [Serializable]
     internal sealed class ClubProfile
     {
-        internal const int CurrentVersion = 1;
+        internal const int LegacyVersion = 1;
+        internal const int CurrentVersion = 2;
         internal const int MaxNameLength = 20;
         internal const int FrameCount = 2;
         internal const int PatternCount = 6;
@@ -17,6 +18,10 @@ namespace ESportsClub.Club
         public int pattern;
         public int logo;
         public long initialFunds;
+        public int elapsedDays;
+        public ClubManagement management;
+
+        internal DateTime CurrentDate => management.StartDate.AddDays(elapsedDays);
 
         internal static bool IsValidName(string value)
         {
@@ -36,8 +41,25 @@ namespace ESportsClub.Club
         }
 
         internal bool IsValid() =>
-            version == CurrentVersion && IsValidName(clubName) &&
+            IsValidName(clubName) &&
             frame >= 1 && frame <= FrameCount && pattern >= 1 && pattern <= PatternCount &&
-            logo >= 1 && logo <= LogoCount && initialFunds > 0;
+            logo >= 1 && logo <= LogoCount && initialFunds > 0 &&
+            (version == LegacyVersion && elapsedDays == 0 ||
+             version == CurrentVersion && management != null && management.IsValid(elapsedDays));
+
+        internal ClubProfile Upgrade(ClubManagement opening)
+        {
+            var next = (ClubProfile)MemberwiseClone();
+            next.version = CurrentVersion;
+            next.management = opening;
+            return next;
+        }
+
+        internal ClubProfile AdvanceDay()
+        {
+            var next = (ClubProfile)MemberwiseClone();
+            next.elapsedDays++;
+            return next;
+        }
     }
 }

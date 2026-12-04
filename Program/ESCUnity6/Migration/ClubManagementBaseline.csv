@@ -1,0 +1,10 @@
+item,legacy_source,unity6_source,slice_scope
+calendar_start,Assets\Scripts\Game\Logic\EMGame.cs,Assets\Resources\Configuration\club_opening.json,Start on 2017-01-19 and advance by one calendar day
+league_231,Assets\Resources\Lua\CfgCompetition.lua.txt,Assets\Resources\Configuration\club_opening.json,China MOBA level 2 regular season with the first season start and round gaps from row 231
+opponents,Assets\Resources\Lua\CfgClub.lua.txt,Assets\Resources\Configuration\club_opening.json,Club IDs 1040 through 1051 and their original names
+schedule,Assets\Scripts\Game\Logic\EMCompetition.cs,Assets\Scripts\Club\ClubOpeningConfig.cs,Mirror and rotate league slots and keep only the player's first-season fixtures; no match results or promotion
+opening_slot,Assets\Resources\Lua\CfgGlobalParam.lua.txt,Assets\Resources\Configuration\Lua\global_params.lua.txt,Use slot 4 from playerInitClubPool.value at level 2
+roster_templates,Assets\Resources\Lua\CfgTeamRandom.lua.txt,Assets\Resources\Configuration\club_opening.json,Use the first five IDs from team template 22302
+roster_nicknames,Assets\Resources\Lua\CfgName.lua.txt,Assets\Resources\Configuration\club_opening.json,Use nickname pool rows 1 through 5 as a fixed offline roster; old random stat generation is not ported
+finance,Assets\Scripts\Game\Logic\EMFinance.cs,Assets\Resources\Configuration\Lua\global_params.lua.txt,Read the normal balance and credit only; salary and match settlement are not ported
+save_v2,ESCUnity6 version 1 profile,Assets\Scripts\Club\ClubSaveStore.cs,Preserve original name badge and funds; write management state and retain club-profile.v1.json on upgrade

@@ -1,0 +1,30 @@
+{
+  "leagueId": 231,
+  "legacyLevel": 2,
+  "leagueName": "中国乙级联赛 MOBA",
+  "startDate": "2017-01-19",
+  "seasonStartDay": 1,
+  "regularLoops": 2,
+  "roundGaps": [33, 2, 12, 2, 12, 2, 12, 2, 5, 2, 5, 2, 12, 2, 5, 2, 12, 2, 12, 2, 5, 2],
+  "teams": [
+    { "id": 1040, "name": "Amaya" },
+    { "id": 1041, "name": "Kimi" },
+    { "id": 1042, "name": "NONO" },
+    { "id": 1043, "name": "APPA" },
+    { "id": 1044, "name": "ViVi" },
+    { "id": 1045, "name": "Super Nova" },
+    { "id": 1046, "name": "Sade" },
+    { "id": 1047, "name": "Jade" },
+    { "id": 1048, "name": "Mad Dog" },
+    { "id": 1049, "name": "Winter" },
+    { "id": 1050, "name": "Trouble" },
+    { "id": 1051, "name": "Ending" }
+  ],
+  "roster": [
+    { "templateId": 2231004, "role": "上单", "nickname": "3Points" },
+    { "templateId": 2232004, "role": "打野", "nickname": "4giv" },
+    { "templateId": 2233004, "role": "中单", "nickname": "Aga" },
+    { "templateId": 2234004, "role": "下路", "nickname": "AirForce" },
+    { "templateId": 2235004, "role": "辅助", "nickname": "AK" }
+  ]
+}

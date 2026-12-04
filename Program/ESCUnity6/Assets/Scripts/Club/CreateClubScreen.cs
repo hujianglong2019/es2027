@@ -1,7 +1,5 @@
 using System;
-using System.Globalization;
 using System.IO;
-using ESportsClub.Configuration;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,11 +10,11 @@ namespace ESportsClub.Club
     public sealed class CreateClubScreen : MonoBehaviour
     {
         private const string BadgeDirectory = "UI/ClubIcons/";
-        private const string FinanceKey = "playerInitFinanceNormal";
 
         [SerializeField] private TextAsset initialConfiguration;
+        [SerializeField] private TextAsset openingTemplate;
         [SerializeField] private GameObject createPanel;
-        [SerializeField] private GameObject homePanel;
+        [SerializeField] private ClubHomeScreen homeScreen;
         [SerializeField] private TMP_InputField nameInput;
         [SerializeField] private Button createButton;
         [SerializeField] private Button frameButton;
@@ -26,14 +24,13 @@ namespace ESportsClub.Club
         [SerializeField] private TMP_Text patternLabel;
         [SerializeField] private TMP_Text logoLabel;
         [SerializeField] private TMP_Text statusLabel;
-        [SerializeField] private TMP_Text clubNameLabel;
-        [SerializeField] private TMP_Text fundsLabel;
         [SerializeField] private Image badgeBase;
         [SerializeField] private Image badgePattern;
         [SerializeField] private Image badgeFrame;
         [SerializeField] private Image badgeLogo;
 
         private ClubSaveStore saveStore;
+        private ClubProfile activeProfile;
         private int frame = 1;
         private int pattern = 1;
         private int logo = 1;
@@ -55,7 +52,7 @@ namespace ESportsClub.Club
             {
                 profile = saveStore.Load();
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+            catch (Exception error) when (IsSaveError(error))
             {
                 BlockCreation("无法读取本地存档。原文件未修改。", error);
                 return;
@@ -71,10 +68,28 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (profile != null)
-                ShowHome(profile);
-            else
+            if (profile == null)
+            {
                 nameInput.Select();
+                return;
+            }
+
+            if (profile.version == ClubProfile.LegacyVersion)
+            {
+                try
+                {
+                    var opening = ClubOpeningConfig.Load(initialConfiguration, openingTemplate, profile.initialFunds);
+                    ClubProfile upgraded = profile.Upgrade(opening.management);
+                    saveStore.Update(profile, upgraded);
+                    profile = upgraded;
+                }
+                catch (Exception error) when (IsConfigurationError(error) || IsSaveError(error))
+                {
+                    BlockCreation("无法升级本地存档。原文件未修改。", error);
+                    return;
+                }
+            }
+            ShowHome(profile);
         }
 
         private void OnNameChanged(string value)
@@ -135,15 +150,14 @@ namespace ESportsClub.Club
                 return;
             }
 
-            long funds;
+            (long funds, ClubManagement management) opening;
             try
             {
-                funds = ReadInitialFunds(initialConfiguration);
+                opening = ClubOpeningConfig.Load(initialConfiguration, openingTemplate);
             }
-            catch (Exception error) when (error is InvalidDataException or ArgumentException or LuaException or
-                                           DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+            catch (Exception error) when (IsConfigurationError(error))
             {
-                ReportError("无法读取初始资金配置，未创建存档。", error);
+                ReportError("无法读取开局配置，未创建存档。", error);
                 return;
             }
 
@@ -154,14 +168,15 @@ namespace ESportsClub.Club
                 frame = frame,
                 pattern = pattern,
                 logo = logo,
-                initialFunds = funds,
+                initialFunds = opening.funds,
+                management = opening.management,
             };
 
             try
             {
                 saveStore.Create(profile);
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            catch (Exception error) when (IsSaveError(error))
             {
                 ReportError("无法保存俱乐部。请检查存档目录后重试。", error);
                 return;
@@ -170,35 +185,43 @@ namespace ESportsClub.Club
             ShowHome(profile);
         }
 
-        private static long ReadInitialFunds(TextAsset source)
+        private void AdvanceDay()
         {
-            using var lua = new LuaEnv();
-            using var config = LuaConfigLoader.LoadTable(lua, source, "CfgCommon");
-            using var finance = config.Get<LuaTable>(FinanceKey);
-            object value = finance?.Get<object>("value");
-            switch (value)
+            if (activeProfile.CurrentDate == DateTime.MaxValue.Date)
             {
-                case int amount when amount > 0:
-                    return amount;
-                case long amount when amount > 0:
-                    return amount;
-                case double amount when amount >= 1 && amount < (double)long.MaxValue && amount == Math.Truncate(amount):
-                    return checked((long)amount);
-                case IDisposable reference:
-                    reference.Dispose();
-                    break;
+                homeScreen.SetStatus("已到达日历上限。");
+                return;
             }
 
-            throw new InvalidDataException($"'{FinanceKey}.value' must be a positive whole number.");
+            ClubProfile next = activeProfile.AdvanceDay();
+            try
+            {
+                saveStore.Update(activeProfile, next);
+            }
+            catch (Exception error) when (IsSaveError(error))
+            {
+                homeScreen.SetStatus("保存失败，日期未推进。请重新打开游戏后重试。");
+                Debug.LogException(error, this);
+                return;
+            }
+            activeProfile = next;
+            homeScreen.Render(activeProfile);
+            homeScreen.SetStatus("已保存");
         }
 
         private void ShowHome(ClubProfile profile)
         {
-            clubNameLabel.text = profile.clubName;
-            fundsLabel.text = profile.initialFunds.ToString("N0", CultureInfo.InvariantCulture);
+            activeProfile = profile;
+            homeScreen.Open(profile, AdvanceDay);
             createPanel.SetActive(false);
-            homePanel.SetActive(true);
         }
+
+        private static bool IsSaveError(Exception error) =>
+            error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException;
+
+        private static bool IsConfigurationError(Exception error) =>
+            error is InvalidDataException or ArgumentException or OverflowException or LuaException or
+                DllNotFoundException or EntryPointNotFoundException or BadImageFormatException;
 
         private void BlockCreation(string message, Exception error)
         {
