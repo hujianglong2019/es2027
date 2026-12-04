@@ -1,0 +1,233 @@
+--[[
+	任务配置表 
+]]
+
+
+
+CfgCommon={
+	["playerInitFinancePoor"]={
+		id="playerInitFinancePoor",
+		value=100000,
+		helpInfo_1=""
+
+	},
+	["playerInitFinanceNormal"]={
+		id="playerInitFinanceNormal",
+		value=300000,
+		helpInfo_1=""
+
+	},
+	["playerInitFinanceRich"]={
+		id="playerInitFinanceRich",
+		value=600000,
+		helpInfo_1=""
+
+	},
+	["playerInitFinanceCreditPoor"]={
+		id="playerInitFinanceCreditPoor",
+		value=0,
+		helpInfo_1=""
+
+	},
+	["playerInitFinanceCreditNormal"]={
+		id="playerInitFinanceCreditNormal",
+		value=5,
+		helpInfo_1=""
+
+	},
+	["playerInitFinanceCreditRich"]={
+		id="playerInitFinanceCreditRich",
+		value=10,
+		helpInfo_1=""
+
+	},
+	["playerInitClubPool"]={
+		id="playerInitClubPool",
+		value={1,4,7,10},
+		helpInfo_1="依次对应鱼塘、乙级、甲级、超级联赛的第n支战队"
+
+	},
+	["friendlyMatchOpponentClubPool"]={
+		id="friendlyMatchOpponentClubPool",
+		value={1048,1049,1050,1051,2048,2049,2050,2051,3048,3049,3050,3051,4048,4049,4050,4051,5048,5049,5050,5051,6048,6049,6050,6051},
+		helpInfo_1=""
+
+	},
+	["initImpression"]={
+		id="initImpression",
+		value={-15,15},
+		helpInfo_1=""
+
+	},
+	["breakup"]={
+		id="breakup",
+		value={-10000,-400000,-1000000,-5000000},
+		helpInfo_1=""
+
+	},
+	["trainingRecoveLevel"]={
+		id="trainingRecoveLevel",
+		value={0.8,0.9,1},
+		helpInfo_1=""
+
+	},
+	["endorsementLevel"]={
+		id="endorsementLevel",
+		value={0.6,0.8,1},
+		helpInfo_1=""
+
+	},
+	["positionDebuffer"]={
+		id="positionDebuffer",
+		value=0.9,
+		helpInfo_1=""
+
+	},
+	["seekCostTime"]={
+		id="seekCostTime",
+		value=5,
+		helpInfo_1=""
+
+	},
+	["investigateCostTime"]={
+		id="investigateCostTime",
+		value=7,
+		helpInfo_1=""
+
+	},
+	["initialObserverPoolFPS"]={
+		id="initialObserverPoolFPS",
+		value={122001,122002,122003,122004,122005,122006,122007,122008,122009,122010,122011,122012,122013,122014,122015},
+		helpInfo_1=""
+
+	},
+	["initialObserverPoolMOBA"]={
+		id="initialObserverPoolMOBA",
+		value={112001,112002,112003,112004,112005,112006,112007,112008,112009,112010,112011,112012,112013,112014,112015},
+		helpInfo_1=""
+
+	},
+	["initialCoachPoolFPS"]={
+		id="initialCoachPoolFPS",
+		value={20001,20002,20003,20004,20005,20006,20007,20008,20009,20010},
+		helpInfo_1=""
+
+	},
+	["initialCoachPoolMOBA"]={
+		id="initialCoachPoolMOBA",
+		value={10001,10002,10003,10004,10005,10006,10007,10008,10009,10010},
+		helpInfo_1=""
+
+	},
+	["initialTrainingPlanFPS"]={
+		id="initialTrainingPlanFPS",
+		value={20101,20201,20301,20401,20501},
+		helpInfo_1=""
+
+	},
+	["initialTrainingPlanMOBA"]={
+		id="initialTrainingPlanMOBA",
+		value={10101,10201,10301,10401,10501},
+		helpInfo_1=""
+
+	},
+	["initialTeamBuilding"]={
+		id="initialTeamBuilding",
+		value={1,6,101,201},
+		helpInfo_1=""
+
+	},
+	["AIPlayerCurrentUnderstanting"]={
+		id="AIPlayerCurrentUnderstanting",
+		value={1,1},
+		helpInfo_1=""
+
+	},
+	["currentUnderstandPlayerByMatch"]={
+		id="currentUnderstandPlayerByMatch",
+		value={0.03,0.06},
+		helpInfo_1=""
+
+	},
+	["AIPlayerPotentialUnderstanting"]={
+		id="AIPlayerPotentialUnderstanting",
+		value={0.1,0.3},
+		helpInfo_1=""
+
+	},
+	["potentialUnderstandPlayerByMatch"]={
+		id="potentialUnderstandPlayerByMatch",
+		value={0.03,0.06},
+		helpInfo_1=""
+
+	},
+	["baseEnduranceRecover"]={
+		id="baseEnduranceRecover",
+		value=1,
+		helpInfo_1=""
+
+	},
+	["memberFixedPotentialAdd"]={
+		id="memberFixedPotentialAdd",
+		value=0.33,
+		helpInfo_1=""
+
+	},
+	["ratingMagnificationMOBA"]={
+		id="ratingMagnificationMOBA",
+		value=1.35,
+		helpInfo_1=""
+
+	},
+	["ratingMagnificationFPS"]={
+		id="ratingMagnificationFPS",
+		value=1.35,
+		helpInfo_1=""
+
+	},
+	["memberStartAppearRate"]={
+		id="memberStartAppearRate",
+		value=0.4,
+		helpInfo_1=""
+
+	},
+	["memberBenchAppearRate"]={
+		id="memberBenchAppearRate",
+		value=0,
+		helpInfo_1=""
+
+	},
+	["heroUnderstandingResearchConsume"]={
+		id="heroUnderstandingResearchConsume",
+		value={10,50,150,300,600},
+		helpInfo_1="英雄技巧研究消耗理解经验量，依次对应1级2级3级4级5级技巧"
+
+	},
+	["heroUnderstandingResearchTime"]={
+		id="heroUnderstandingResearchTime",
+		value={3,4,5,6,7},
+		helpInfo_1="英雄技巧研究花费时间天数，一次对应1级2级3级4级5级技巧"
+
+	},
+	["mobaBackBaseHpPercentByAttitude"]={
+		id="mobaBackBaseHpPercentByAttitude",
+		value={0.6,0.4,0.2},
+		helpInfo_1="moba对线回城血量（保守，普通，激进）"
+
+	},
+	["mobaHeroUnderstandOutPutSatisfyStar"]={
+		id="mobaHeroUnderstandOutPutSatisfyStar",
+		value={{18,22},{8,12},{15,25}},
+		helpInfo_1="已弃用 新的产出配置放在英雄表的CfgMobaUnderstandMatchOutput 满足星级要求时的英雄理解经验产出{基础数量范围，胜利附加数量范围，胜利通用数量范围}"
+
+	},
+	["mobaHeroUnderstandOutPutNotSatisfyStar"]={
+		id="mobaHeroUnderstandOutPutNotSatisfyStar",
+		value={{0,0},{2,8},{0,0}},
+		helpInfo_1="已弃用 新的产出配置放在英雄表的CfgMobaUnderstandMatchOutput不满足星级要求时的英雄理解经验产出{基础数量范围，胜利附加数量范围，胜利通用数量范围}"
+
+	}
+,
+
+
+}

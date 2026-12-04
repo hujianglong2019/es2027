@@ -9,6 +9,9 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 
+# Local legacy art archive. Track the lookup CSV in Migration instead.
+/ArtStaging/
+
 # Installers and exports placed beside the project, not imported assets.
 /*.unitypackage
 
