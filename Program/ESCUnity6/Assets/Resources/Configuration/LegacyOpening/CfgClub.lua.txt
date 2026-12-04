@@ -1,0 +1,5526 @@
+--[[
+	 1000-1019  China Challenger League MOBA
+ 1020-1039  China Major League MOBA
+ 1040-1059  China Super League MOBA
+ 
+ 2000-2019  Korea Challenger League MOBA
+ 2020-2039  Korea Major League MOBA
+ 2040-2059  Korea Super League MOBA
+
+ 3000-3019  Europe Challenger League MOBA
+ 3020-3039  Europe Major League MOBA
+ 3040-3059  Europe Super League MOBA
+
+ 4000-4019  North America Challenger League MOBA
+ 4020-4039  North America Major League MOBA
+ 4040-4059  North America Super League MOBA
+
+ 5000-5019  Wild Card Challenger League MOBA
+ 5020-5039  Wild Card Major League MOBA
+ 5040-5059  Wild Card Super League MOBA
+ 
+ 6000-6019  Asia Challenger League FPS
+ 6020-6039  Asia Major League FPS
+ 6040-6059  Asia Super League FPS
+
+ 3000-3019  Europe Challenger League FPS
+ 3020-3039  Europe Major League FPS
+ 3040-3059  Europe Super League FPS
+
+ 7000-7019  North America and South America Challenger League FPS
+ 7020-7039  North America and South America Major League FPS
+ 7040-7059  North America and South America Super League FPS
+
+ 8000-8019  Africa And Middle East Challenger League FPS
+ 8020-8039  Africa And Middle East Major League FPS
+ 8040-8059  Africa And Middle East Super League FPS"
+
+	
+	
+	
+	
+	
+	
+	
+	
+]]
+
+
+
+
+
+
+
+
+
+
+
+CfgClub={
+	[1]={
+		id=1,
+		name="Dynasty Gaming",
+		short="Dynasty",
+		founded="2001.4",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[2]={
+		id=2,
+		name="Rock Star",
+		short="RockStar",
+		founded="1991.3",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[3]={
+		id=3,
+		name="Ultimate Performance",
+		short="UltPerformance",
+		founded="2007.2",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[4]={
+		id=4,
+		name="Immortality",
+		short="Immortality",
+		founded="2002.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[5]={
+		id=5,
+		name="Dragon Age",
+		short="DragonAge",
+		founded="1998.7",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[6]={
+		id=6,
+		name="Gaming Lab",
+		short="GamingLab",
+		founded="1991.6",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[7]={
+		id=7,
+		name="I Hate Lags",
+		short="iHateLags",
+		founded="2009.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[8]={
+		id=8,
+		name="Flash",
+		short="Flash",
+		founded="2001.9",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[9]={
+		id=9,
+		name="Gaming Spy",
+		short="GamingSpy",
+		founded="2014.2",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[10]={
+		id=10,
+		name="King's Power Gaming",
+		short="KingsPower",
+		founded="1997.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[11]={
+		id=11,
+		name="Left Hands",
+		short="LeftHands",
+		founded="2008.4",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[12]={
+		id=12,
+		name="Carnival",
+		short="Carnival",
+		founded="2004.5",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[13]={
+		id=13,
+		name="Elder Gamers",
+		short="ElderGamers",
+		founded="2008.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[14]={
+		id=14,
+		name="God Blessed Gaming",
+		short="GodBlessed",
+		founded="2004.2",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[15]={
+		id=15,
+		name="Irrational",
+		short="Irrational",
+		founded="1997.4",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[16]={
+		id=16,
+		name="Mind Blast Gaming",
+		short="MindBlast",
+		founded="2008.1",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[17]={
+		id=17,
+		name="Mana Burn",
+		short="ManaBurn",
+		founded="1998.8",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[18]={
+		id=18,
+		name="Critical Hit",
+		short="Critical Hit",
+		founded="2007.4",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[19]={
+		id=19,
+		name="God Mode",
+		short="GodMode",
+		founded="1996.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[20]={
+		id=20,
+		name="Devil Hack Gaming",
+		short="DevilHack",
+		founded="2015.8",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[21]={
+		id=21,
+		name="Mojo Gaming",
+		short="Mojo",
+		founded="1992.8",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[22]={
+		id=22,
+		name="Inforcers",
+		short="Inforcers",
+		founded="2015",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[23]={
+		id=23,
+		name="D.T. in the House",
+		short="DT",
+		founded="2012",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[24]={
+		id=24,
+		name="Engine Brake",
+		short="EngineBrake",
+		founded="2013.5",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[25]={
+		id=25,
+		name="Magic Gaming",
+		short="Magic",
+		founded="1996.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[26]={
+		id=26,
+		name="Jay and Friend",
+		short="JayNFriend",
+		founded="2012",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[27]={
+		id=27,
+		name="Tomato Esports",
+		short="Tomato",
+		founded="2008.6",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[28]={
+		id=28,
+		name="Drama Maker",
+		short="DramaMaker",
+		founded="2001.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[29]={
+		id=29,
+		name="Ninja's Breakfast",
+		short="NinjasBreakfast",
+		founded="2008.9",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[30]={
+		id=30,
+		name="That's Pro",
+		short="ThatsPro",
+		founded="2007.6",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[31]={
+		id=31,
+		name="GG My Friend",
+		short="GGMyFriend",
+		founded="2010.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[32]={
+		id=32,
+		name="Crowd Control",
+		short="CrowdControl",
+		founded="2004.2",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[33]={
+		id=33,
+		name="Epic Esports",
+		short="Epic",
+		founded="1996",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[34]={
+		id=34,
+		name="Hit and Run",
+		short="HitNRun",
+		founded="2013",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[35]={
+		id=35,
+		name="Face Punch Gaming",
+		short="FacePunch",
+		founded="1993.1",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[36]={
+		id=36,
+		name="Vanilla Gaming",
+		short="Vanilla",
+		founded="1992.9",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[37]={
+		id=37,
+		name="Top Gear",
+		short="TopGear",
+		founded="2008.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[38]={
+		id=38,
+		name="Diablo Gaming",
+		short="Diablo",
+		founded="2014.3",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[39]={
+		id=39,
+		name="Darkness",
+		short="Darkness",
+		founded="2008",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[40]={
+		id=40,
+		name="Bounty Hunter",
+		short="BountyHunter",
+		founded="1993.6",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[41]={
+		id=41,
+		name="Dr34mer",
+		short="Dr34mers",
+		founded="1994.7",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[42]={
+		id=42,
+		name="Remedy",
+		short="Remedy",
+		founded="1996.9",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[43]={
+		id=43,
+		name="Frost Dog",
+		short="FrostDog",
+		founded="2006.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[44]={
+		id=44,
+		name="Happy Ending ",
+		short="HappyEnding",
+		founded="2006.6",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[45]={
+		id=45,
+		name="Mystery",
+		short="Mystery",
+		founded="2005.3",
+		nation="TPE",
+		region="",
+		figure=""
+
+	},
+	[46]={
+		id=46,
+		name="Scythe Gaming",
+		short="Scythe",
+		founded="1999.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[47]={
+		id=47,
+		name="Zeus Gaming",
+		short="Zeus",
+		founded="1992.3",
+		nation="HKG",
+		region="",
+		figure=""
+
+	},
+	[48]={
+		id=48,
+		name="Goal Hoops",
+		short="Goal Hoops",
+		founded="1991.7",
+		nation="BLR",
+		region="",
+		figure=""
+
+	},
+	[49]={
+		id=49,
+		name="Spree",
+		short="Spree",
+		founded="1990.2",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[50]={
+		id=50,
+		name="Blue Pests",
+		short="Blue Pests",
+		founded="1998.9",
+		nation="CZE",
+		region="",
+		figure=""
+
+	},
+	[51]={
+		id=51,
+		name="Ramblers",
+		short="Ramblers",
+		founded="1992.5",
+		nation="RUS",
+		region="",
+		figure=""
+
+	},
+	[52]={
+		id=52,
+		name="Red Clones",
+		short="Red Clones",
+		founded="2000.9",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[53]={
+		id=53,
+		name="Cold Steel",
+		short="Cold Steel",
+		founded="1998.3",
+		nation="GRE",
+		region="",
+		figure=""
+
+	},
+	[54]={
+		id=54,
+		name="Doctors",
+		short="Doctors",
+		founded="2011.8",
+		nation="GER",
+		region="",
+		figure=""
+
+	},
+	[55]={
+		id=55,
+		name="Gentle Strikers",
+		short="Gentle Strikers",
+		founded="2010.2",
+		nation="GRE",
+		region="",
+		figure=""
+
+	},
+	[56]={
+		id=56,
+		name="Paper Pirates",
+		short="Paper Pirates",
+		founded="2006.5",
+		nation="HUN",
+		region="",
+		figure=""
+
+	},
+	[57]={
+		id=57,
+		name="Lingering",
+		short="Lingering",
+		founded="2012.8",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[58]={
+		id=58,
+		name="Brass World",
+		short="Brass World",
+		founded="2009.7",
+		nation="ISR",
+		region="",
+		figure=""
+
+	},
+	[59]={
+		id=59,
+		name="Soft Boomerang",
+		short="Soft Boomerang",
+		founded="1993.5",
+		nation="ITA",
+		region="",
+		figure=""
+
+	},
+	[60]={
+		id=60,
+		name="Novelty Flyers",
+		short="Novelty Flyers",
+		founded="2010.5",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[61]={
+		id=61,
+		name="The Bedtime",
+		short="The Bedtime",
+		founded="1994.3",
+		nation="CZE",
+		region="",
+		figure=""
+
+	},
+	[62]={
+		id=62,
+		name="Gonzo Ducks",
+		short="Gonzo Ducks",
+		founded="2008.4",
+		nation="RUS",
+		region="",
+		figure=""
+
+	},
+	[63]={
+		id=63,
+		name="Novelty Gang",
+		short="Novelty Gang",
+		founded="2015.2",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[64]={
+		id=64,
+		name="TG Boys",
+		short="TG Boys",
+		founded="2000.9",
+		nation="UK",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[1000]={
+		id=1000,
+		name="Ice Gaming",
+		short="ICE",
+		founded="2013.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1001]={
+		id=1001,
+		name="H1 Gaming",
+		short="H1",
+		founded="2009.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1002]={
+		id=1002,
+		name="Team Hill",
+		short="HILL",
+		founded="1999.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1003]={
+		id=1003,
+		name="Team Never",
+		short="NEVER",
+		founded="2001.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1004]={
+		id=1004,
+		name="MGL Gaming",
+		short="MGL",
+		founded="2006.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1005]={
+		id=1005,
+		name="OMGONG",
+		short="OMGONG",
+		founded="1997.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1006]={
+		id=1006,
+		name="BeeAce",
+		short="BA",
+		founded="1998.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1007]={
+		id=1007,
+		name="Royel Knights",
+		short="RK",
+		founded="2009.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1008]={
+		id=1008,
+		name="Dream Club",
+		short="DC",
+		founded="2011.1",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1009]={
+		id=1009,
+		name="Ever Gaming",
+		short="EVER",
+		founded="2013.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1010]={
+		id=1010,
+		name="Dream Sky",
+		short="DS",
+		founded="2003.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1011]={
+		id=1011,
+		name="Fly High",
+		short="FH",
+		founded="1998.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1012]={
+		id=1012,
+		name="Ace Gaming",
+		short="ACE",
+		founded="2005.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1013]={
+		id=1013,
+		name="Oh My Mom",
+		short="OMM",
+		founded="2000",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1014]={
+		id=1014,
+		name="Team Again",
+		short="Again",
+		founded="1997.1",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1015]={
+		id=1015,
+		name="Two Man",
+		short="TM",
+		founded="2007.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1016]={
+		id=1016,
+		name="Team Valley",
+		short="Valley",
+		founded="2004.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1017]={
+		id=1017,
+		name="Rainbow Gaming",
+		short="Rainbow",
+		founded="2009",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1018]={
+		id=1018,
+		name="Team Starve",
+		short="Starve",
+		founded="2004",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1019]={
+		id=1019,
+		name="Scorch Gaming",
+		short="Scorch",
+		founded="2007.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1020]={
+		id=1020,
+		name="Golden Pandas",
+		short="Golden Pandas",
+		founded="2002.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1021]={
+		id=1021,
+		name="Iron Jokers",
+		short="Iron Jokers",
+		founded="2007.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1022]={
+		id=1022,
+		name="Nightmare",
+		short="Nightmare",
+		founded="2013",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1023]={
+		id=1023,
+		name="Thunder",
+		short="Thunder",
+		founded="2009.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1024]={
+		id=1024,
+		name="MsY",
+		short="MsY",
+		founded="2014.4",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1025]={
+		id=1025,
+		name="Ace",
+		short="Ace",
+		founded="2013.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1026]={
+		id=1026,
+		name="Busters",
+		short="Busters",
+		founded="1999.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1027]={
+		id=1027,
+		name="DayBreak",
+		short="DayBreak",
+		founded="1999.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1028]={
+		id=1028,
+		name="Ants",
+		short="Ants",
+		founded="2006.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1029]={
+		id=1029,
+		name="Top",
+		short="Top",
+		founded="1997.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1030]={
+		id=1030,
+		name="Gover",
+		short="Gover",
+		founded="2000.4",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1031]={
+		id=1031,
+		name="Legend",
+		short="Legend",
+		founded="2006.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1032]={
+		id=1032,
+		name="Elite",
+		short="Elite",
+		founded="2000",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1033]={
+		id=1033,
+		name="AmaZ",
+		short="AmaZ",
+		founded="2005.4",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1034]={
+		id=1034,
+		name="Freedom",
+		short="Freedom",
+		founded="1997.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1035]={
+		id=1035,
+		name="Hope",
+		short="Hope",
+		founded="2003.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1036]={
+		id=1036,
+		name="Windy",
+		short="Windy",
+		founded="2000.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1037]={
+		id=1037,
+		name="Mad Legends",
+		short="Mad Legends",
+		founded="2006.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1038]={
+		id=1038,
+		name="Chaos",
+		short="Chaos",
+		founded="2009.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1039]={
+		id=1039,
+		name="Miya",
+		short="Miya",
+		founded="1998.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1040]={
+		id=1040,
+		name="Amaya",
+		short="Amaya",
+		founded="2001.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1041]={
+		id=1041,
+		name="Kimi",
+		short="Kimi",
+		founded="2012.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1042]={
+		id=1042,
+		name="NONO",
+		short="NONO",
+		founded="2004.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1043]={
+		id=1043,
+		name="APPA",
+		short="APPA",
+		founded="2006.1",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1044]={
+		id=1044,
+		name="ViVi",
+		short="ViVi",
+		founded="1999.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1045]={
+		id=1045,
+		name="Super Nova",
+		short="Super Nova",
+		founded="2015.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1046]={
+		id=1046,
+		name="Sade",
+		short="Sade",
+		founded="2011.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1047]={
+		id=1047,
+		name="Jade",
+		short="Jade",
+		founded="2005.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1048]={
+		id=1048,
+		name="Mad Dog",
+		short="Mad Dog",
+		founded="1998.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1049]={
+		id=1049,
+		name="Winter",
+		short="Winter",
+		founded="2003.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1050]={
+		id=1050,
+		name="Trouble",
+		short="Trouble",
+		founded="2010.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1051]={
+		id=1051,
+		name="Ending",
+		short="Ending",
+		founded="2002.1",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1052]={
+		id=1052,
+		name="Summer",
+		short="Summer",
+		founded="2010.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1053]={
+		id=1053,
+		name="Frozen",
+		short="Frozen",
+		founded="2005.1",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1054]={
+		id=1054,
+		name="Messy",
+		short="Messy",
+		founded="2000",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1055]={
+		id=1055,
+		name="Beyound",
+		short="Beyound",
+		founded="2009.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1056]={
+		id=1056,
+		name="Magic Q",
+		short="Magic Q",
+		founded="2001.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1057]={
+		id=1057,
+		name="Crazy",
+		short="Crazy",
+		founded="2003.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1058]={
+		id=1058,
+		name="Bigband",
+		short="Bigband",
+		founded="2014.4",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[1059]={
+		id=1059,
+		name="Monster",
+		short="Monster",
+		founded="2006.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[2000]={
+		id=2000,
+		name="Chance",
+		short="Chance",
+		founded="2004.8",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2001]={
+		id=2001,
+		name="KR Suns",
+		short="KR Suns",
+		founded="2001.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2002]={
+		id=2002,
+		name="Dragons",
+		short="Dragons",
+		founded="1997.7",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2003]={
+		id=2003,
+		name="New Sea",
+		short="New Sea",
+		founded="2015.8",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2004]={
+		id=2004,
+		name="Skulls",
+		short="Skulls",
+		founded="2015.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2005]={
+		id=2005,
+		name="SamSun",
+		short="SamSun",
+		founded="2005.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2006]={
+		id=2006,
+		name="Fantasy",
+		short="Fantasy",
+		founded="2002",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2007]={
+		id=2007,
+		name="Crazy fruits",
+		short="Crazy fruits",
+		founded="2010.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2008]={
+		id=2008,
+		name="B Guys",
+		short="B Guys",
+		founded="2009.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2009]={
+		id=2009,
+		name="Scientologists",
+		short="Scientologists",
+		founded="2001.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2010]={
+		id=2010,
+		name="UF Elite",
+		short="UF Elite",
+		founded="2002.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2011]={
+		id=2011,
+		name="Double BB",
+		short="Double BB",
+		founded="1998.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2012]={
+		id=2012,
+		name="HHH",
+		short="HHH",
+		founded="2011.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2013]={
+		id=2013,
+		name="Traveling Light",
+		short="Traveling Light",
+		founded="2015.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2014]={
+		id=2014,
+		name="Sonic",
+		short="Sonic",
+		founded="2007.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2015]={
+		id=2015,
+		name="Blue Dream",
+		short="Blue Dream",
+		founded="2012.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2016]={
+		id=2016,
+		name="EatEatEat",
+		short="EatEatEat",
+		founded="2015.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2017]={
+		id=2017,
+		name="BGT",
+		short="BGT",
+		founded="2007.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2018]={
+		id=2018,
+		name="Myster",
+		short="Myster",
+		founded="2013.8",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2019]={
+		id=2019,
+		name="Godlike",
+		short="Godlike",
+		founded="2012.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2020]={
+		id=2020,
+		name="Godspeed",
+		short="Godspeed",
+		founded="2009.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2021]={
+		id=2021,
+		name="Lightning Wind",
+		short="Lightning Wind",
+		founded="1998.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2022]={
+		id=2022,
+		name="Flying Wings",
+		short="Flying Wings",
+		founded="2000.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2023]={
+		id=2023,
+		name="Under",
+		short="Under",
+		founded="1999.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2024]={
+		id=2024,
+		name="Micos",
+		short="Micos",
+		founded="2012.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2025]={
+		id=2025,
+		name="Dark Matter",
+		short="Dark Matter",
+		founded="2011.2",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2026]={
+		id=2026,
+		name="Kaha GT",
+		short="Kaha GT",
+		founded="2008.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2027]={
+		id=2027,
+		name="Sunrise",
+		short="Sunrise",
+		founded="2002.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2028]={
+		id=2028,
+		name="Faith S",
+		short="Faith S",
+		founded="2000.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2029]={
+		id=2029,
+		name="Mixing",
+		short="Mixing",
+		founded="2000.2",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2030]={
+		id=2030,
+		name="Digimo",
+		short="Digimo",
+		founded="1999.8",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2031]={
+		id=2031,
+		name="IN koko",
+		short="IN koko",
+		founded="2015",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2032]={
+		id=2032,
+		name="Azure",
+		short="Azure",
+		founded="2009.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2033]={
+		id=2033,
+		name="Eudora",
+		short="Eudora",
+		founded="2001.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2034]={
+		id=2034,
+		name="Ether",
+		short="Ether",
+		founded="2001.7",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2035]={
+		id=2035,
+		name="Roxxanne",
+		short="Roxxanne",
+		founded="2006",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2036]={
+		id=2036,
+		name="LoLois",
+		short="LoLois",
+		founded="2011.6",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2037]={
+		id=2037,
+		name="AIR XX",
+		short="AIR XX",
+		founded="1998.6",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2038]={
+		id=2038,
+		name="Show Time",
+		short="Show Time",
+		founded="2001.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2039]={
+		id=2039,
+		name="Crazy boyz",
+		short="Crazy boyz",
+		founded="1998.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2040]={
+		id=2040,
+		name="Fallen Angel",
+		short="Fallen Angel",
+		founded="2009.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2041]={
+		id=2041,
+		name="GGoDD",
+		short="GGoDD",
+		founded="2001.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2042]={
+		id=2042,
+		name="Poke Line",
+		short="Poke Line",
+		founded="2002.8",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2043]={
+		id=2043,
+		name="Attendent",
+		short="Attendent",
+		founded="2013.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2044]={
+		id=2044,
+		name="Storms",
+		short="Storms",
+		founded="2005.6",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2045]={
+		id=2045,
+		name="Fei",
+		short="Fei",
+		founded="1997.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2046]={
+		id=2046,
+		name="S.J.R",
+		short="S.J.R",
+		founded="2009.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2047]={
+		id=2047,
+		name="End Kill",
+		short="End Kill",
+		founded="2006.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2048]={
+		id=2048,
+		name="Koto",
+		short="Koto",
+		founded="2001.2",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2049]={
+		id=2049,
+		name="Sky XS",
+		short="Sky XS",
+		founded="2013.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2050]={
+		id=2050,
+		name="Unlimited",
+		short="Unlimited",
+		founded="2002",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2051]={
+		id=2051,
+		name="BooGoo",
+		short="BooGoo",
+		founded="2010.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2052]={
+		id=2052,
+		name="Moved",
+		short="Moved",
+		founded="2011.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2053]={
+		id=2053,
+		name="NaMuu",
+		short="NaMuu",
+		founded="2010.3",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2054]={
+		id=2054,
+		name="Six Force",
+		short="Six Force",
+		founded="2013.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2055]={
+		id=2055,
+		name="Epic Time",
+		short="Epic Time",
+		founded="2003.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2056]={
+		id=2056,
+		name="Musketeers",
+		short="Musketeers",
+		founded="1999.7",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2057]={
+		id=2057,
+		name="Heart Beat",
+		short="Heart Beat",
+		founded="2007.6",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2058]={
+		id=2058,
+		name="One Direction",
+		short="One Direction",
+		founded="1999.1",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[2059]={
+		id=2059,
+		name="Fade Away",
+		short="Fade Away",
+		founded="2006.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[3000]={
+		id=3000,
+		name="Rockstar",
+		short="Rockstar",
+		founded="2010",
+		nation="TUR",
+		region="",
+		figure=""
+
+	},
+	[3001]={
+		id=3001,
+		name="Walker",
+		short="Walker",
+		founded="2010",
+		nation="AUT",
+		region="",
+		figure=""
+
+	},
+	[3002]={
+		id=3002,
+		name="Hawthorne",
+		short="Hawthorne",
+		founded="1997.2",
+		nation="BLR",
+		region="",
+		figure=""
+
+	},
+	[3003]={
+		id=3003,
+		name="Shurch",
+		short="Shurch",
+		founded="2014.2",
+		nation="BEL",
+		region="",
+		figure=""
+
+	},
+	[3004]={
+		id=3004,
+		name="Wartone",
+		short="Wartone",
+		founded="1998.4",
+		nation="BIH",
+		region="",
+		figure=""
+
+	},
+	[3005]={
+		id=3005,
+		name="Angry Birds",
+		short="Angry Birds",
+		founded="2002",
+		nation="CRO",
+		region="",
+		figure=""
+
+	},
+	[3006]={
+		id=3006,
+		name="Buzzing Pastel",
+		short="Buzzing Pastel",
+		founded="2011.9",
+		nation="CZE",
+		region="",
+		figure=""
+
+	},
+	[3007]={
+		id=3007,
+		name="South Desert",
+		short="South Desert",
+		founded="2010.9",
+		nation="DEN",
+		region="",
+		figure=""
+
+	},
+	[3008]={
+		id=3008,
+		name="Stormtroopers",
+		short="Stormtroopers",
+		founded="2006.1",
+		nation="FIN",
+		region="",
+		figure=""
+
+	},
+	[3009]={
+		id=3009,
+		name="Chokers",
+		short="Chokers",
+		founded="2002.3",
+		nation="FRA",
+		region="",
+		figure=""
+
+	},
+	[3010]={
+		id=3010,
+		name="West Geriatrics",
+		short="West Geriatrics",
+		founded="2001.5",
+		nation="GER",
+		region="",
+		figure=""
+
+	},
+	[3011]={
+		id=3011,
+		name="Godzillas",
+		short="Godzillas",
+		founded="2000.9",
+		nation="GRE",
+		region="",
+		figure=""
+
+	},
+	[3012]={
+		id=3012,
+		name="Purple",
+		short="Purple",
+		founded="1998.2",
+		nation="HUN",
+		region="",
+		figure=""
+
+	},
+	[3013]={
+		id=3013,
+		name="Tri-City Zombies",
+		short="Tri-City Zombies",
+		founded="2006.9",
+		nation="IRE",
+		region="",
+		figure=""
+
+	},
+	[3014]={
+		id=3014,
+		name="Tall Outlaws",
+		short="Tall Outlaws",
+		founded="2004.5",
+		nation="ISR",
+		region="",
+		figure=""
+
+	},
+	[3015]={
+		id=3015,
+		name="Saturday",
+		short="Saturday",
+		founded="2001.4",
+		nation="ITA",
+		region="",
+		figure=""
+
+	},
+	[3016]={
+		id=3016,
+		name="Longshots",
+		short="Longshots",
+		founded="1999.1",
+		nation="NED",
+		region="",
+		figure=""
+
+	},
+	[3017]={
+		id=3017,
+		name="Trample",
+		short="Trample",
+		founded="2014.3",
+		nation="NOR",
+		region="",
+		figure=""
+
+	},
+	[3018]={
+		id=3018,
+		name="The Logic",
+		short="The Logic",
+		founded="2009.1",
+		nation="POL",
+		region="",
+		figure=""
+
+	},
+	[3019]={
+		id=3019,
+		name="Gentle Elephants",
+		short="Gentle Elephants",
+		founded="2004",
+		nation="POR",
+		region="",
+		figure=""
+
+	},
+	[3020]={
+		id=3020,
+		name="Grunting Elves",
+		short="Grunting Elves",
+		founded="1998.2",
+		nation="ROU",
+		region="",
+		figure=""
+
+	},
+	[3021]={
+		id=3021,
+		name="Mailers",
+		short="Mailers",
+		founded="2012.8",
+		nation="RUS",
+		region="",
+		figure=""
+
+	},
+	[3022]={
+		id=3022,
+		name="Gamblers",
+		short="Gamblers",
+		founded="2007.8",
+		nation="SVK",
+		region="",
+		figure=""
+
+	},
+	[3023]={
+		id=3023,
+		name="Flashers",
+		short="Flashers",
+		founded="2008.9",
+		nation="ESP",
+		region="",
+		figure=""
+
+	},
+	[3024]={
+		id=3024,
+		name="Country Aggies",
+		short="Country Aggies",
+		founded="2007.9",
+		nation="SWE",
+		region="",
+		figure=""
+
+	},
+	[3025]={
+		id=3025,
+		name="Spinners",
+		short="Spinners",
+		founded="2014.2",
+		nation="SUI",
+		region="",
+		figure=""
+
+	},
+	[3026]={
+		id=3026,
+		name="Wipeout",
+		short="Wipeout",
+		founded="1997.6",
+		nation="UKR",
+		region="",
+		figure=""
+
+	},
+	[3027]={
+		id=3027,
+		name="Grinders",
+		short="Grinders",
+		founded="2003.2",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[3028]={
+		id=3028,
+		name="Chillin Pandoras",
+		short="Chillin Pandoras",
+		founded="2007.6",
+		nation="TUR",
+		region="",
+		figure=""
+
+	},
+	[3029]={
+		id=3029,
+		name="Noble",
+		short="Noble",
+		founded="1998.8",
+		nation="AUT",
+		region="",
+		figure=""
+
+	},
+	[3030]={
+		id=3030,
+		name="Liberty",
+		short="Liberty",
+		founded="2015.7",
+		nation="BLR",
+		region="",
+		figure=""
+
+	},
+	[3031]={
+		id=3031,
+		name="Nile Zone",
+		short="Nile Zone",
+		founded="2007.7",
+		nation="BEL",
+		region="",
+		figure=""
+
+	},
+	[3032]={
+		id=3032,
+		name="Hot Tan",
+		short="Hot Tan",
+		founded="2007.4",
+		nation="BIH",
+		region="",
+		figure=""
+
+	},
+	[3033]={
+		id=3033,
+		name="Death Spawn",
+		short="Death Spawn",
+		founded="2015.1",
+		nation="CRO",
+		region="",
+		figure=""
+
+	},
+	[3034]={
+		id=3034,
+		name="Hot Dog",
+		short="Hot Dog",
+		founded="2004.9",
+		nation="CZE",
+		region="",
+		figure=""
+
+	},
+	[3035]={
+		id=3035,
+		name="Beatniks",
+		short="Beatniks",
+		founded="2008.3",
+		nation="DEN",
+		region="",
+		figure=""
+
+	},
+	[3036]={
+		id=3036,
+		name="Mobsters",
+		short="Mobsters",
+		founded="2001.4",
+		nation="FIN",
+		region="",
+		figure=""
+
+	},
+	[3037]={
+		id=3037,
+		name="Inner Surf",
+		short="Inner Surf",
+		founded="2003.4",
+		nation="FRA",
+		region="",
+		figure=""
+
+	},
+	[3038]={
+		id=3038,
+		name="Pixies",
+		short="Pixies",
+		founded="1999.1",
+		nation="GER",
+		region="",
+		figure=""
+
+	},
+	[3039]={
+		id=3039,
+		name="Watery Sore",
+		short="Watery Sore",
+		founded="1997.7",
+		nation="GRE",
+		region="",
+		figure=""
+
+	},
+	[3040]={
+		id=3040,
+		name="Avalanche",
+		short="Avalanche",
+		founded="2006.5",
+		nation="HUN",
+		region="",
+		figure=""
+
+	},
+	[3041]={
+		id=3041,
+		name="Silencers",
+		short="Silencers",
+		founded="2013.9",
+		nation="IRE",
+		region="",
+		figure=""
+
+	},
+	[3042]={
+		id=3042,
+		name="Bean Leaders",
+		short="Bean Leaders",
+		founded="2012.8",
+		nation="ISR",
+		region="",
+		figure=""
+
+	},
+	[3043]={
+		id=3043,
+		name="Eastern Indigo",
+		short="Eastern Indigo",
+		founded="1998.1",
+		nation="ITA",
+		region="",
+		figure=""
+
+	},
+	[3044]={
+		id=3044,
+		name="Syndrome",
+		short="Syndrome",
+		founded="1999",
+		nation="NED",
+		region="",
+		figure=""
+
+	},
+	[3045]={
+		id=3045,
+		name="Wicket Crew",
+		short="Wicket Crew",
+		founded="2015.3",
+		nation="NOR",
+		region="",
+		figure=""
+
+	},
+	[3046]={
+		id=3046,
+		name="Bacon Steers",
+		short="Bacon Steers",
+		founded="2001",
+		nation="POL",
+		region="",
+		figure=""
+
+	},
+	[3047]={
+		id=3047,
+		name="Streetwise",
+		short="Streetwise",
+		founded="1998.7",
+		nation="POR",
+		region="",
+		figure=""
+
+	},
+	[3048]={
+		id=3048,
+		name="Groundhogs",
+		short="Groundhogs",
+		founded="1997.1",
+		nation="ROU",
+		region="",
+		figure=""
+
+	},
+	[3049]={
+		id=3049,
+		name="Silverbacks",
+		short="Silverbacks",
+		founded="2002.8",
+		nation="RUS",
+		region="",
+		figure=""
+
+	},
+	[3050]={
+		id=3050,
+		name="Nova Stompers",
+		short="Nova Stompers",
+		founded="1997.7",
+		nation="SVK",
+		region="",
+		figure=""
+
+	},
+	[3051]={
+		id=3051,
+		name="Hopping Magic",
+		short="Hopping Magic",
+		founded="2011.8",
+		nation="ESP",
+		region="",
+		figure=""
+
+	},
+	[3052]={
+		id=3052,
+		name="Wooden Dolphins",
+		short="Wooden Dolphins",
+		founded="2001.4",
+		nation="SWE",
+		region="",
+		figure=""
+
+	},
+	[3053]={
+		id=3053,
+		name="Final Day",
+		short="Final Day",
+		founded="2015.4",
+		nation="SUI",
+		region="",
+		figure=""
+
+	},
+	[3054]={
+		id=3054,
+		name="Silverfish",
+		short="Silverfish",
+		founded="2009.5",
+		nation="UKR",
+		region="",
+		figure=""
+
+	},
+	[3055]={
+		id=3055,
+		name="Sealevel",
+		short="Sealevel",
+		founded="1999",
+		nation="UK",
+		region="",
+		figure=""
+
+	},
+	[3056]={
+		id=3056,
+		name="Johnny Yellow",
+		short="Johnny Yellow",
+		founded="2005.1",
+		nation="TUR",
+		region="",
+		figure=""
+
+	},
+	[3057]={
+		id=3057,
+		name="Invisible",
+		short="Invisible",
+		founded="2005",
+		nation="AUT",
+		region="",
+		figure=""
+
+	},
+	[3058]={
+		id=3058,
+		name="Nada",
+		short="Nada",
+		founded="2007.7",
+		nation="BLR",
+		region="",
+		figure=""
+
+	},
+	[3059]={
+		id=3059,
+		name="Bayside",
+		short="Bayside",
+		founded="2015.9",
+		nation="BEL",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[4000]={
+		id=4000,
+		name="Hotshots",
+		short="Hotshots",
+		founded="2015.9",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[4001]={
+		id=4001,
+		name="Rag Queens",
+		short="Rag Queens",
+		founded="2009.9",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4002]={
+		id=4002,
+		name="The Net",
+		short="The Net",
+		founded="2001.6",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[4003]={
+		id=4003,
+		name="Furious Bug",
+		short="Furious Bug",
+		founded="1999.8",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4004]={
+		id=4004,
+		name="Wild Raiders",
+		short="Wild Raiders",
+		founded="2002.5",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4005]={
+		id=4005,
+		name="Titans",
+		short="Titans",
+		founded="2011",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4006]={
+		id=4006,
+		name="Golden Blades",
+		short="Golden Blades",
+		founded="2006.7",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4007]={
+		id=4007,
+		name="Incredible Vipers",
+		short="Incredible Vipers",
+		founded="2011.7",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4008]={
+		id=4008,
+		name="Steel Cougars",
+		short="Steel Cougars",
+		founded="2009.5",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4009]={
+		id=4009,
+		name="Great Riddles",
+		short="Great Riddles",
+		founded="2008.1",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4010]={
+		id=4010,
+		name="Gibbons",
+		short="Gibbons",
+		founded="2007.5",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4011]={
+		id=4011,
+		name="Spirit Komodos",
+		short="Spirit Komodos",
+		founded="1998.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4012]={
+		id=4012,
+		name="Magic Deer",
+		short="Magic Deer",
+		founded="2010.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4013]={
+		id=4013,
+		name="White Pigeons",
+		short="White Pigeons",
+		founded="2003.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4014]={
+		id=4014,
+		name="Flawless Wings",
+		short="Flawless Wings",
+		founded="2005.7",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4015]={
+		id=4015,
+		name="Ten Owls",
+		short="Ten Owls",
+		founded="2004.3",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4016]={
+		id=4016,
+		name="Happy Bears",
+		short="Happy Bears",
+		founded="1997.2",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4017]={
+		id=4017,
+		name="Tall Worms",
+		short="Tall Worms",
+		founded="2003",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4018]={
+		id=4018,
+		name="Larks",
+		short="Larks",
+		founded="2006.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4019]={
+		id=4019,
+		name="Blue-eyed Elks",
+		short="Blue-eyed Elks",
+		founded="2001.5",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4020]={
+		id=4020,
+		name="Fearful",
+		short="Fearful",
+		founded="2013.2",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[4021]={
+		id=4021,
+		name="Thirsty",
+		short="Thirsty",
+		founded="2004.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4022]={
+		id=4022,
+		name="Uptight Shrews",
+		short="Uptight Shrews",
+		founded="2008.4",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[4023]={
+		id=4023,
+		name="Bad Suns",
+		short="Bad Suns",
+		founded="2012.3",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4024]={
+		id=4024,
+		name="Roadrunners",
+		short="Roadrunners",
+		founded="2015.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4025]={
+		id=4025,
+		name="Baboons",
+		short="Baboons",
+		founded="2002.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4026]={
+		id=4026,
+		name="Phoenixes",
+		short="Phoenixes",
+		founded="2013.8",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4027]={
+		id=4027,
+		name="Chimpanzees",
+		short="Chimpanzees",
+		founded="2008.1",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4028]={
+		id=4028,
+		name="Monarchs",
+		short="Monarchs",
+		founded="2011.8",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4029]={
+		id=4029,
+		name="Royal Wizards",
+		short="Royal Wizards",
+		founded="2005.2",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4030]={
+		id=4030,
+		name="Wise Dreamers",
+		short="Wise Dreamers",
+		founded="2004.7",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4031]={
+		id=4031,
+		name="Flying Devils",
+		short="Flying Devils",
+		founded="2012.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4032]={
+		id=4032,
+		name="Bolts",
+		short="Bolts",
+		founded="2010.7",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4033]={
+		id=4033,
+		name="Mysterious",
+		short="Mysterious",
+		founded="2007.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4034]={
+		id=4034,
+		name="Crusaders",
+		short="Crusaders",
+		founded="2000",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4035]={
+		id=4035,
+		name="Determined",
+		short="Determined",
+		founded="2012.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4036]={
+		id=4036,
+		name="Peacocks",
+		short="Peacocks",
+		founded="2006.9",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4037]={
+		id=4037,
+		name="Ferrets",
+		short="Ferrets",
+		founded="2011.3",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4038]={
+		id=4038,
+		name="Spartans",
+		short="Spartans",
+		founded="2008",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4039]={
+		id=4039,
+		name="Raptors",
+		short="Raptors",
+		founded="2007.9",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4040]={
+		id=4040,
+		name="The Skeleton",
+		short="The Skeleton",
+		founded="2011.6",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[4041]={
+		id=4041,
+		name="Bison",
+		short="Bison",
+		founded="2009.5",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4042]={
+		id=4042,
+		name="Wild Panthers",
+		short="Wild Panthers",
+		founded="1998.1",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[4043]={
+		id=4043,
+		name="Quiet Buccanneers",
+		short="Quiet Buccanneers",
+		founded="2015.8",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4044]={
+		id=4044,
+		name="Jokers",
+		short="Jokers",
+		founded="2003.8",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4045]={
+		id=4045,
+		name="White",
+		short="White",
+		founded="2007",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4046]={
+		id=4046,
+		name="Leopards",
+		short="Leopards",
+		founded="2003.9",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4047]={
+		id=4047,
+		name="Young Goats",
+		short="Young Goats",
+		founded="1998.7",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4048]={
+		id=4048,
+		name="Storm Cardinals",
+		short="Storm Cardinals",
+		founded="2007.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4049]={
+		id=4049,
+		name="Badgers",
+		short="Badgers",
+		founded="2004.8",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4050]={
+		id=4050,
+		name="Mavericks",
+		short="Mavericks",
+		founded="2005.9",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4051]={
+		id=4051,
+		name="Lemurs",
+		short="Lemurs",
+		founded="1997.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4052]={
+		id=4052,
+		name="Sparrows",
+		short="Sparrows",
+		founded="2002.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4053]={
+		id=4053,
+		name="Incredible Dragons",
+		short="Incredible Dragons",
+		founded="2000.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4054]={
+		id=4054,
+		name="The Infamous",
+		short="The Infamous",
+		founded="2015.9",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4055]={
+		id=4055,
+		name="Gargoyles",
+		short="Gargoyles",
+		founded="2013.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4056]={
+		id=4056,
+		name="Prime Coyotes",
+		short="Prime Coyotes",
+		founded="1997.2",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4057]={
+		id=4057,
+		name="Major Warhogs",
+		short="Major Warhogs",
+		founded="2012.3",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4058]={
+		id=4058,
+		name="Quick Spiders",
+		short="Quick Spiders",
+		founded="2006.2",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[4059]={
+		id=4059,
+		name="Black Pirates",
+		short="Black Pirates",
+		founded="1997.2",
+		nation="USA",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[5000]={
+		id=5000,
+		name="Bullet Esports",
+		short="Bullet",
+		founded="2004.1",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5001]={
+		id=5001,
+		name="Sorrow Gaming",
+		short="Sorrow",
+		founded="2008",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5002]={
+		id=5002,
+		name="Team Watch",
+		short="Watch",
+		founded="2009.7",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5003]={
+		id=5003,
+		name="Team Inside",
+		short="Inside",
+		founded="1998.4",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5004]={
+		id=5004,
+		name="Dragon Gaming",
+		short="Dragon",
+		founded="2005.5",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5005]={
+		id=5005,
+		name="Bullshot",
+		short="BS",
+		founded="2004.1",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5006]={
+		id=5006,
+		name="Fresh Gaming",
+		short="Fresh",
+		founded="2006.2",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5007]={
+		id=5007,
+		name="Coaster Gaming",
+		short="Coaster",
+		founded="2002.8",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5008]={
+		id=5008,
+		name="Daylight Esports",
+		short="DLE",
+		founded="1999.3",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5009]={
+		id=5009,
+		name="Planet Gaming",
+		short="PG",
+		founded="2007.4",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5010]={
+		id=5010,
+		name="Team Valkyrie",
+		short="Valkyrie",
+		founded="2014.5",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5011]={
+		id=5011,
+		name="Team Division",
+		short="Division",
+		founded="2004.3",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5012]={
+		id=5012,
+		name="Team Floor",
+		short="Floor",
+		founded="2010.4",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5013]={
+		id=5013,
+		name="Team Explorer",
+		short="Explorer",
+		founded="2013.8",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5014]={
+		id=5014,
+		name="Strike Go",
+		short="Strike Go",
+		founded="2010.4",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5015]={
+		id=5015,
+		name="Rocket Gaming",
+		short="RG",
+		founded="2004.3",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5016]={
+		id=5016,
+		name="Ultimate Gaming",
+		short="UG",
+		founded="2009.5",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5017]={
+		id=5017,
+		name="Team Counter",
+		short="TC",
+		founded="2003.6",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5018]={
+		id=5018,
+		name="Universe Gaming",
+		short="Uinverse",
+		founded="1999.1",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5019]={
+		id=5019,
+		name="Team Raider",
+		short="Radier",
+		founded="2007.4",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5020]={
+		id=5020,
+		name="Furthest Cyclops",
+		short="Furthest Cyclops",
+		founded="2012",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5021]={
+		id=5021,
+		name="Apes",
+		short="Apes",
+		founded="2004.4",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5022]={
+		id=5022,
+		name="Bananna",
+		short="Bananna",
+		founded="2003",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5023]={
+		id=5023,
+		name="Crazed Maroon",
+		short="Crazed Maroon",
+		founded="2000.9",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5024]={
+		id=5024,
+		name="Silicone",
+		short="Silicone",
+		founded="2012.5",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5025]={
+		id=5025,
+		name="Snow Battler",
+		short="Snow Battler",
+		founded="2007.3",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5026]={
+		id=5026,
+		name="Phenomenal Style",
+		short="Phenomenal Style",
+		founded="2004",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5027]={
+		id=5027,
+		name="TopDogs",
+		short="TopDogs",
+		founded="2011.5",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5028]={
+		id=5028,
+		name="Dynamite",
+		short="Dynamite",
+		founded="1997.8",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5029]={
+		id=5029,
+		name="Vanquishers",
+		short="Vanquishers",
+		founded="1998.3",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5030]={
+		id=5030,
+		name="Mellow Blue",
+		short="Mellow Blue",
+		founded="2007.8",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5031]={
+		id=5031,
+		name="Tuff Kamikaze",
+		short="Tuff Kamikaze",
+		founded="2001",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5032]={
+		id=5032,
+		name="Funny Bull",
+		short="Funny Bull",
+		founded="2008",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5033]={
+		id=5033,
+		name="Fantasmo Desert",
+		short="Fantasmo Desert",
+		founded="2000.3",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5034]={
+		id=5034,
+		name="Tattooed Force",
+		short="Tattooed Force",
+		founded="1999.1",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5035]={
+		id=5035,
+		name="Skitzo Platinum",
+		short="Skitzo Platinum",
+		founded="2004.5",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5036]={
+		id=5036,
+		name="Desert Titans",
+		short="Desert Titans",
+		founded="2009.7",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5037]={
+		id=5037,
+		name="Freaked Cellar",
+		short="Freaked Cellar",
+		founded="2012.1",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5038]={
+		id=5038,
+		name="Graceful Dive",
+		short="Graceful Dive",
+		founded="2012",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5039]={
+		id=5039,
+		name="Remarkable",
+		short="Remarkable",
+		founded="2009.8",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5040]={
+		id=5040,
+		name="Disco",
+		short="Disco",
+		founded="2009.3",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5041]={
+		id=5041,
+		name="Unbalanced",
+		short="Unbalanced",
+		founded="2015.6",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5042]={
+		id=5042,
+		name="Running House",
+		short="Running House",
+		founded="1999.6",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5043]={
+		id=5043,
+		name="Limited Apple",
+		short="Limited Apple",
+		founded="1999.9",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5044]={
+		id=5044,
+		name="Flaky Black",
+		short="Flaky Black",
+		founded="2010.7",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5045]={
+		id=5045,
+		name="Haywire Cookie",
+		short="Haywire Cookie",
+		founded="2012.3",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5046]={
+		id=5046,
+		name="Midnight Tigers",
+		short="Midnight Tigers",
+		founded="2004.9",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5047]={
+		id=5047,
+		name="Rude Armchair",
+		short="Rude Armchair",
+		founded="2014.5",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5048]={
+		id=5048,
+		name="Inane River",
+		short="Inane River",
+		founded="2007.8",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5049]={
+		id=5049,
+		name="Mighty Pole",
+		short="Mighty Pole",
+		founded="2014.5",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5050]={
+		id=5050,
+		name="Sexy Hammer",
+		short="Sexy Hammer",
+		founded="1997.9",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5051]={
+		id=5051,
+		name="Lawyers",
+		short="Lawyers",
+		founded="2000.9",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5052]={
+		id=5052,
+		name="Moonstruck Teal",
+		short="Moonstruck Teal",
+		founded="2013.8",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[5053]={
+		id=5053,
+		name="Long Mutated",
+		short="Long Mutated",
+		founded="2002",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[5054]={
+		id=5054,
+		name="Rude Silicone",
+		short="Rude Silicone",
+		founded="2010.9",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[5055]={
+		id=5055,
+		name="Backboard",
+		short="Backboard",
+		founded="1998.9",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[5056]={
+		id=5056,
+		name="Mellow Azure",
+		short="Mellow Azure",
+		founded="2014",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[5057]={
+		id=5057,
+		name="Rented Tomato",
+		short="Rented Tomato",
+		founded="2004",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[5058]={
+		id=5058,
+		name="Engines",
+		short="Engines",
+		founded="2009.8",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[5059]={
+		id=5059,
+		name="Muffin Marathon",
+		short="Muffin Marathon",
+		founded="2015.4",
+		nation="KSA",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[6000]={
+		id=6000,
+		name="Haunting",
+		short="Haunting",
+		founded="2009.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6001]={
+		id=6001,
+		name="Royal Explorers",
+		short="Royal Explorers",
+		founded="2010.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6002]={
+		id=6002,
+		name="Swift Griffins",
+		short="Swift Griffins",
+		founded="2010.4",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6003]={
+		id=6003,
+		name="Jet Gang",
+		short="Jet Gang",
+		founded="2014.5",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[6004]={
+		id=6004,
+		name="Speed Group",
+		short="Speed Group",
+		founded="2014",
+		nation="AUS",
+		region="",
+		figure=""
+
+	},
+	[6005]={
+		id=6005,
+		name="Company",
+		short="Company",
+		founded="2014.2",
+		nation="IND",
+		region="",
+		figure=""
+
+	},
+	[6006]={
+		id=6006,
+		name="The Whirlwind",
+		short="The Whirlwind",
+		founded="2010.1",
+		nation="IDN",
+		region="",
+		figure=""
+
+	},
+	[6007]={
+		id=6007,
+		name="Wind Circle",
+		short="Wind Circle",
+		founded="2008.3",
+		nation="JPN",
+		region="",
+		figure=""
+
+	},
+	[6008]={
+		id=6008,
+		name="The Surge",
+		short="The Surge",
+		founded="1999.8",
+		nation="KAZ",
+		region="",
+		figure=""
+
+	},
+	[6009]={
+		id=6009,
+		name="Haste Squadron",
+		short="Haste Squadron",
+		founded="2012.1",
+		nation="PRK",
+		region="",
+		figure=""
+
+	},
+	[6010]={
+		id=6010,
+		name="Momentum",
+		short="Momentum",
+		founded="2014.4",
+		nation="MGL",
+		region="",
+		figure=""
+
+	},
+	[6011]={
+		id=6011,
+		name="Plunderers",
+		short="Plunderers",
+		founded="2008.7",
+		nation="NZL",
+		region="",
+		figure=""
+
+	},
+	[6012]={
+		id=6012,
+		name="Scoundrels",
+		short="Scoundrels",
+		founded="1997.3",
+		nation="PHI",
+		region="",
+		figure=""
+
+	},
+	[6013]={
+		id=6013,
+		name="Likewow",
+		short="Likewow",
+		founded="2015.7",
+		nation="SIN",
+		region="",
+		figure=""
+
+	},
+	[6014]={
+		id=6014,
+		name="Tallorder",
+		short="Tallorder",
+		founded="2010.1",
+		nation="THA",
+		region="",
+		figure=""
+
+	},
+	[6015]={
+		id=6015,
+		name="Stinky Allys",
+		short="Stinky Allys",
+		founded="2011.5",
+		nation="VIE",
+		region="",
+		figure=""
+
+	},
+	[6016]={
+		id=6016,
+		name="Cohorts",
+		short="Cohorts",
+		founded="2014.8",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6017]={
+		id=6017,
+		name="Primo Cooperators",
+		short="Primo Cooperators",
+		founded="2001.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6018]={
+		id=6018,
+		name="Topdrawer",
+		short="Topdrawer",
+		founded="2004.7",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6019]={
+		id=6019,
+		name="Whiz-Bang",
+		short="Whiz-Bang",
+		founded="2006.6",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[6020]={
+		id=6020,
+		name="Indomitable",
+		short="Indomitable",
+		founded="2010.7",
+		nation="AUS",
+		region="",
+		figure=""
+
+	},
+	[6021]={
+		id=6021,
+		name="Falsifiers",
+		short="Falsifiers",
+		founded="2013.1",
+		nation="IND",
+		region="",
+		figure=""
+
+	},
+	[6022]={
+		id=6022,
+		name="Cowplops",
+		short="Cowplops",
+		founded="2000.6",
+		nation="IDN",
+		region="",
+		figure=""
+
+	},
+	[6023]={
+		id=6023,
+		name="Sea Slugs",
+		short="Sea Slugs",
+		founded="2006.3",
+		nation="JPN",
+		region="",
+		figure=""
+
+	},
+	[6024]={
+		id=6024,
+		name="Team 34",
+		short="Team 34",
+		founded="1998.9",
+		nation="KAZ",
+		region="",
+		figure=""
+
+	},
+	[6025]={
+		id=6025,
+		name="Pillagers",
+		short="Pillagers",
+		founded="2015.7",
+		nation="PRK",
+		region="",
+		figure=""
+
+	},
+	[6026]={
+		id=6026,
+		name="Onerous Flames",
+		short="Onerous Flames",
+		founded="2013.9",
+		nation="MGL",
+		region="",
+		figure=""
+
+	},
+	[6027]={
+		id=6027,
+		name="Fly Quails",
+		short="Fly Quails",
+		founded="2010",
+		nation="NZL",
+		region="",
+		figure=""
+
+	},
+	[6028]={
+		id=6028,
+		name="Herons",
+		short="Herons",
+		founded="2011.5",
+		nation="PHI",
+		region="",
+		figure=""
+
+	},
+	[6029]={
+		id=6029,
+		name="Lunatics",
+		short="Lunatics",
+		founded="2014.3",
+		nation="SIN",
+		region="",
+		figure=""
+
+	},
+	[6030]={
+		id=6030,
+		name="Black Sheeps",
+		short="Black Sheeps",
+		founded="2001.5",
+		nation="THA",
+		region="",
+		figure=""
+
+	},
+	[6031]={
+		id=6031,
+		name="Operators",
+		short="Operators",
+		founded="2008.4",
+		nation="VIE",
+		region="",
+		figure=""
+
+	},
+	[6032]={
+		id=6032,
+		name="Smudged",
+		short="Smudged",
+		founded="2003",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6033]={
+		id=6033,
+		name="Tough Dodos",
+		short="Tough Dodos",
+		founded="2008.3",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6034]={
+		id=6034,
+		name="Snowshoes",
+		short="Snowshoes",
+		founded="1997.2",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6035]={
+		id=6035,
+		name="Superstitious",
+		short="Superstitious",
+		founded="1997.9",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[6036]={
+		id=6036,
+		name="Muddy",
+		short="Muddy",
+		founded="2009.2",
+		nation="AUS",
+		region="",
+		figure=""
+
+	},
+	[6037]={
+		id=6037,
+		name="Toilsome",
+		short="Toilsome",
+		founded="2005.9",
+		nation="IND",
+		region="",
+		figure=""
+
+	},
+	[6038]={
+		id=6038,
+		name="Bang-Up",
+		short="Bang-Up",
+		founded="2003",
+		nation="IDN",
+		region="",
+		figure=""
+
+	},
+	[6039]={
+		id=6039,
+		name="Schnooks",
+		short="Schnooks",
+		founded="2005.3",
+		nation="JPN",
+		region="",
+		figure=""
+
+	},
+	[6040]={
+		id=6040,
+		name="Restful Cheaters",
+		short="Restful Cheaters",
+		founded="2004.1",
+		nation="KAZ",
+		region="",
+		figure=""
+
+	},
+	[6041]={
+		id=6041,
+		name="Pioneers",
+		short="Pioneers",
+		founded="2002.3",
+		nation="PRK",
+		region="",
+		figure=""
+
+	},
+	[6042]={
+		id=6042,
+		name="Southside Boys",
+		short="Southside Boys",
+		founded="2010.8",
+		nation="MGL",
+		region="",
+		figure=""
+
+	},
+	[6043]={
+		id=6043,
+		name="Witch",
+		short="Witch",
+		founded="2010.9",
+		nation="NZL",
+		region="",
+		figure=""
+
+	},
+	[6044]={
+		id=6044,
+		name="Dawgs",
+		short="Dawgs",
+		founded="2012",
+		nation="PHI",
+		region="",
+		figure=""
+
+	},
+	[6045]={
+		id=6045,
+		name="Orange Crown",
+		short="Orange Crown",
+		founded="2007.1",
+		nation="SIN",
+		region="",
+		figure=""
+
+	},
+	[6046]={
+		id=6046,
+		name="Wombats",
+		short="Wombats",
+		founded="2002.6",
+		nation="THA",
+		region="",
+		figure=""
+
+	},
+	[6047]={
+		id=6047,
+		name="Wild Floaters",
+		short="Wild Floaters",
+		founded="2008.2",
+		nation="VIE",
+		region="",
+		figure=""
+
+	},
+	[6048]={
+		id=6048,
+		name="Chipmunks",
+		short="Chipmunks",
+		founded="1997.9",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6049]={
+		id=6049,
+		name="Hideous",
+		short="Hideous",
+		founded="2004.6",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6050]={
+		id=6050,
+		name="Exorcists",
+		short="Exorcists",
+		founded="2010.5",
+		nation="CHN",
+		region="",
+		figure=""
+
+	},
+	[6051]={
+		id=6051,
+		name="Green Rats",
+		short="Green Rats",
+		founded="2004.4",
+		nation="KOR",
+		region="",
+		figure=""
+
+	},
+	[6052]={
+		id=6052,
+		name="Demolishers",
+		short="Demolishers",
+		founded="2008",
+		nation="AUS",
+		region="",
+		figure=""
+
+	},
+	[6053]={
+		id=6053,
+		name="Brown Hawks",
+		short="Brown Hawks",
+		founded="2002.8",
+		nation="IND",
+		region="",
+		figure=""
+
+	},
+	[6054]={
+		id=6054,
+		name="Wacky Renagades",
+		short="Wacky Renagades",
+		founded="2000",
+		nation="IDN",
+		region="",
+		figure=""
+
+	},
+	[6055]={
+		id=6055,
+		name="Heinous Carnivors",
+		short="Heinous Carnivors",
+		founded="2001.8",
+		nation="JPN",
+		region="",
+		figure=""
+
+	},
+	[6056]={
+		id=6056,
+		name="Immaculate Crown",
+		short="Immaculate Crown",
+		founded="2010.3",
+		nation="KAZ",
+		region="",
+		figure=""
+
+	},
+	[6057]={
+		id=6057,
+		name="Juggernuts",
+		short="Juggernuts",
+		founded="2004",
+		nation="PRK",
+		region="",
+		figure=""
+
+	},
+	[6058]={
+		id=6058,
+		name="Immaculate Warriors",
+		short="Immaculate Warriors",
+		founded="2004.7",
+		nation="MGL",
+		region="",
+		figure=""
+
+	},
+	[6059]={
+		id=6059,
+		name="Outrageous",
+		short="Outrageous",
+		founded="2009.6",
+		nation="NZL",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[7000]={
+		id=7000,
+		name="Mediocre Cowboys",
+		short="Mediocre Cowboys",
+		founded="2010",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7001]={
+		id=7001,
+		name="Smelly Juice",
+		short="Smelly Juice",
+		founded="2008",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7002]={
+		id=7002,
+		name="Snails",
+		short="Snails",
+		founded="1999.6",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7003]={
+		id=7003,
+		name="The Vigorous",
+		short="The Vigorous",
+		founded="2005.4",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7004]={
+		id=7004,
+		name="Ostriches",
+		short="Ostriches",
+		founded="2008.3",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7005]={
+		id=7005,
+		name="Rabbits",
+		short="Rabbits",
+		founded="2012.3",
+		nation="COL",
+		region="",
+		figure=""
+
+	},
+	[7006]={
+		id=7006,
+		name="Leopards",
+		short="Leopards",
+		founded="2013.6",
+		nation="MEX",
+		region="",
+		figure=""
+
+	},
+	[7007]={
+		id=7007,
+		name="Blue Cannons",
+		short="Blue Cannons",
+		founded="2008.7",
+		nation="PER",
+		region="",
+		figure=""
+
+	},
+	[7008]={
+		id=7008,
+		name="Fast Weasels",
+		short="Fast Weasels",
+		founded="2001.9",
+		nation="URU",
+		region="",
+		figure=""
+
+	},
+	[7009]={
+		id=7009,
+		name="Buccanneers",
+		short="Buccanneers",
+		founded="2005.7",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7010]={
+		id=7010,
+		name="Tempest Party",
+		short="Tempest Party",
+		founded="2001.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7011]={
+		id=7011,
+		name="Regiment",
+		short="Regiment",
+		founded="2009.8",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7012]={
+		id=7012,
+		name="Rough Bronze",
+		short="Rough Bronze",
+		founded="1999",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7013]={
+		id=7013,
+		name="Slimy Devil",
+		short="Slimy Devil",
+		founded="2014",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7014]={
+		id=7014,
+		name="Red Fish",
+		short="Red Fish",
+		founded="1998.7",
+		nation="COL",
+		region="",
+		figure=""
+
+	},
+	[7015]={
+		id=7015,
+		name="Delirious",
+		short="Delirious",
+		founded="2001.6",
+		nation="MEX",
+		region="",
+		figure=""
+
+	},
+	[7016]={
+		id=7016,
+		name="Tan",
+		short="Tan",
+		founded="2015.8",
+		nation="PER",
+		region="",
+		figure=""
+
+	},
+	[7017]={
+		id=7017,
+		name="Crimson Freaks",
+		short="Crimson Freaks",
+		founded="2015.5",
+		nation="URU",
+		region="",
+		figure=""
+
+	},
+	[7018]={
+		id=7018,
+		name="Cleverest",
+		short="Cleverest",
+		founded="1999",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7019]={
+		id=7019,
+		name="Pajama",
+		short="Pajama",
+		founded="2003.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7020]={
+		id=7020,
+		name="Odd Salmon",
+		short="Odd Salmon",
+		founded="2004.1",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7021]={
+		id=7021,
+		name="Joyful",
+		short="Joyful",
+		founded="1998.5",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7022]={
+		id=7022,
+		name="Unreal Boyz",
+		short="Unreal Boyz",
+		founded="2006",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7023]={
+		id=7023,
+		name="Mighty Power",
+		short="Mighty Power",
+		founded="2007.5",
+		nation="COL",
+		region="",
+		figure=""
+
+	},
+	[7024]={
+		id=7024,
+		name="MilkShake",
+		short="MilkShake",
+		founded="2016",
+		nation="MEX",
+		region="",
+		figure=""
+
+	},
+	[7025]={
+		id=7025,
+		name="Loco Groove",
+		short="Loco Groove",
+		founded="2014.3",
+		nation="PER",
+		region="",
+		figure=""
+
+	},
+	[7026]={
+		id=7026,
+		name="Overbites",
+		short="Overbites",
+		founded="2006.9",
+		nation="URU",
+		region="",
+		figure=""
+
+	},
+	[7027]={
+		id=7027,
+		name="Upholders",
+		short="Upholders",
+		founded="2007.4",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7028]={
+		id=7028,
+		name="Kamikaze",
+		short="Kamikaze",
+		founded="2013",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7029]={
+		id=7029,
+		name="Barbeque",
+		short="Barbeque",
+		founded="2001.1",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7030]={
+		id=7030,
+		name="Balmy Circus",
+		short="Balmy Circus",
+		founded="1998.9",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7031]={
+		id=7031,
+		name="Furthest Black",
+		short="Furthest Black",
+		founded="2008.6",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7032]={
+		id=7032,
+		name="Cuckoo Azure",
+		short="Cuckoo Azure",
+		founded="2000.8",
+		nation="COL",
+		region="",
+		figure=""
+
+	},
+	[7033]={
+		id=7033,
+		name="Resonant Eels",
+		short="Resonant Eels",
+		founded="2000.7",
+		nation="MEX",
+		region="",
+		figure=""
+
+	},
+	[7034]={
+		id=7034,
+		name="Lyrebirds",
+		short="Lyrebirds",
+		founded="1999.7",
+		nation="PER",
+		region="",
+		figure=""
+
+	},
+	[7035]={
+		id=7035,
+		name="The Three",
+		short="The Three",
+		founded="2013.4",
+		nation="URU",
+		region="",
+		figure=""
+
+	},
+	[7036]={
+		id=7036,
+		name="Tan Ravens",
+		short="Tan Ravens",
+		founded="2008.5",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7037]={
+		id=7037,
+		name="Teeny-tiny",
+		short="Teeny-tiny",
+		founded="2005.4",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7038]={
+		id=7038,
+		name="Peitar",
+		short="Peitar",
+		founded="2007.7",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7039]={
+		id=7039,
+		name="Limbo",
+		short="Limbo",
+		founded="2014.8",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7040]={
+		id=7040,
+		name="Izic",
+		short="Izic",
+		founded="2009.6",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7041]={
+		id=7041,
+		name="Aldan",
+		short="Aldan",
+		founded="2001.6",
+		nation="COL",
+		region="",
+		figure=""
+
+	},
+	[7042]={
+		id=7042,
+		name="Minox",
+		short="Minox",
+		founded="2004.3",
+		nation="MEX",
+		region="",
+		figure=""
+
+	},
+	[7043]={
+		id=7043,
+		name="Eli",
+		short="Eli",
+		founded="2003.7",
+		nation="PER",
+		region="",
+		figure=""
+
+	},
+	[7044]={
+		id=7044,
+		name="Tobaz Fighters",
+		short="Tobaz Fighters",
+		founded="2015",
+		nation="URU",
+		region="",
+		figure=""
+
+	},
+	[7045]={
+		id=7045,
+		name="Exz",
+		short="Exz",
+		founded="1999.4",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7046]={
+		id=7046,
+		name="Eliks Light",
+		short="Eliks Light",
+		founded="2001.6",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7047]={
+		id=7047,
+		name="Davezzorr",
+		short="Davezzorr",
+		founded="2008",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7048]={
+		id=7048,
+		name="Mitar",
+		short="Mitar",
+		founded="2000.6",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7049]={
+		id=7049,
+		name="Mystery Bats",
+		short="Mystery Bats",
+		founded="2003.9",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7050]={
+		id=7050,
+		name="Kingfishers",
+		short="Kingfishers",
+		founded="2015",
+		nation="COL",
+		region="",
+		figure=""
+
+	},
+	[7051]={
+		id=7051,
+		name="Howlers",
+		short="Howlers",
+		founded="2016",
+		nation="MEX",
+		region="",
+		figure=""
+
+	},
+	[7052]={
+		id=7052,
+		name="Mad cats",
+		short="Mad cats",
+		founded="2003.6",
+		nation="PER",
+		region="",
+		figure=""
+
+	},
+	[7053]={
+		id=7053,
+		name="Potent Foxes",
+		short="Potent Foxes",
+		founded="2005.9",
+		nation="URU",
+		region="",
+		figure=""
+
+	},
+	[7054]={
+		id=7054,
+		name="Escariets Lords",
+		short="Escariets Lords",
+		founded="2000.3",
+		nation="CAN",
+		region="",
+		figure=""
+
+	},
+	[7055]={
+		id=7055,
+		name="Xandread",
+		short="Xandread",
+		founded="1997.2",
+		nation="USA",
+		region="",
+		figure=""
+
+	},
+	[7056]={
+		id=7056,
+		name="The Ogres",
+		short="The Ogres",
+		founded="2011.2",
+		nation="ARG",
+		region="",
+		figure=""
+
+	},
+	[7057]={
+		id=7057,
+		name="Sphinx",
+		short="Sphinx",
+		founded="2009",
+		nation="BRA",
+		region="",
+		figure=""
+
+	},
+	[7058]={
+		id=7058,
+		name="Virdo",
+		short="Virdo",
+		founded="2003",
+		nation="CHI",
+		region="",
+		figure=""
+
+	},
+	[7059]={
+		id=7059,
+		name="Xandread Sons",
+		short="Xandread Sons",
+		founded="2004.4",
+		nation="COL",
+		region="",
+		figure=""
+
+	}
+,
+
+
+	[8000]={
+		id=8000,
+		name="P-Rollers",
+		short="P-Rollers",
+		founded="2008.4",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8001]={
+		id=8001,
+		name="Visionaries",
+		short="Visionaries",
+		founded="2008.6",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8002]={
+		id=8002,
+		name="Undying",
+		short="Undying",
+		founded="2015",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8003]={
+		id=8003,
+		name="The Novae",
+		short="The Novae",
+		founded="2013.1",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8004]={
+		id=8004,
+		name="Wildlings",
+		short="Wildlings",
+		founded="2004.9",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8005]={
+		id=8005,
+		name="The Coverts",
+		short="The Coverts",
+		founded="2010.1",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8006]={
+		id=8006,
+		name="Gizos",
+		short="Gizos",
+		founded="2015.1",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8007]={
+		id=8007,
+		name="Watchdogs",
+		short="Watchdogs",
+		founded="2006.7",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8008]={
+		id=8008,
+		name="Colossals",
+		short="Colossals",
+		founded="2000.4",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8009]={
+		id=8009,
+		name="Renegades",
+		short="Renegades",
+		founded="1999.4",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8010]={
+		id=8010,
+		name="Curator Knights",
+		short="Curator Knights",
+		founded="2002.8",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8011]={
+		id=8011,
+		name="Shadow Troopers",
+		short="Shadow Troopers",
+		founded="2006.1",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8012]={
+		id=8012,
+		name="Angel Unit",
+		short="Angel Unit",
+		founded="1997.6",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8013]={
+		id=8013,
+		name="New Vision",
+		short="New Vision",
+		founded="2013.7",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8014]={
+		id=8014,
+		name="X Chaos",
+		short="X Chaos",
+		founded="2007.4",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8015]={
+		id=8015,
+		name="Apex Crusaders",
+		short="Apex Crusaders",
+		founded="2013.2",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8016]={
+		id=8016,
+		name="Heroic",
+		short="Heroic",
+		founded="2001.1",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8017]={
+		id=8017,
+		name="Swiftflags",
+		short="Swiftflags",
+		founded="1998.5",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8018]={
+		id=8018,
+		name="Black Oath",
+		short="Black Oath",
+		founded="2012.5",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8019]={
+		id=8019,
+		name="Shadowbrand",
+		short="Shadowbrand",
+		founded="2011.3",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8020]={
+		id=8020,
+		name="Scourge Legacy",
+		short="Scourge Legacy",
+		founded="2003.1",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8021]={
+		id=8021,
+		name="Hellstand",
+		short="Hellstand",
+		founded="2011.9",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8022]={
+		id=8022,
+		name="Coldhoods",
+		short="Coldhoods",
+		founded="2011.4",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8023]={
+		id=8023,
+		name="Stormmanes",
+		short="Stormmanes",
+		founded="2006.3",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8024]={
+		id=8024,
+		name="Hallowskulls",
+		short="Hallowskulls",
+		founded="2008.7",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8025]={
+		id=8025,
+		name="Stonelight",
+		short="Stonelight",
+		founded="2007.2",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8026]={
+		id=8026,
+		name="Twinshields",
+		short="Twinshields",
+		founded="2008.8",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8027]={
+		id=8027,
+		name="Thunderbow",
+		short="Thunderbow",
+		founded="2015.8",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8028]={
+		id=8028,
+		name="Headhunters",
+		short="Headhunters",
+		founded="2009",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8029]={
+		id=8029,
+		name="The Forgotten",
+		short="The Forgotten",
+		founded="2006.3",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8030]={
+		id=8030,
+		name="Watercrushers",
+		short="Watercrushers",
+		founded="1999.4",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8031]={
+		id=8031,
+		name="Quickford",
+		short="Quickford",
+		founded="2010.3",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8032]={
+		id=8032,
+		name="Silverlaws",
+		short="Silverlaws",
+		founded="2002.1",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8033]={
+		id=8033,
+		name="Blackhammers",
+		short="Blackhammers",
+		founded="2012.5",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8034]={
+		id=8034,
+		name="Ironswords",
+		short="Ironswords",
+		founded="2014.3",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8035]={
+		id=8035,
+		name="Hallowshapers",
+		short="Hallowshapers",
+		founded="2001.1",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8036]={
+		id=8036,
+		name="Fallen Eagles",
+		short="Fallen Eagles",
+		founded="2010",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8037]={
+		id=8037,
+		name="Wound",
+		short="Wound",
+		founded="2015.4",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8038]={
+		id=8038,
+		name="Brightlanders",
+		short="Brightlanders",
+		founded="1999",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8039]={
+		id=8039,
+		name="Brawth",
+		short="Brawth",
+		founded="2004.6",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8040]={
+		id=8040,
+		name="Zeihshoth",
+		short="Zeihshoth",
+		founded="2014.3",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8041]={
+		id=8041,
+		name="Droerk",
+		short="Droerk",
+		founded="2015.2",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8042]={
+		id=8042,
+		name="Drustihz",
+		short="Drustihz",
+		founded="2004.3",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8043]={
+		id=8043,
+		name="Eddont",
+		short="Eddont",
+		founded="2015",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8044]={
+		id=8044,
+		name="Uepsea",
+		short="Uepsea",
+		founded="2002",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8045]={
+		id=8045,
+		name="Muahohz",
+		short="Muahohz",
+		founded="2011.1",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8046]={
+		id=8046,
+		name="Peazouqua",
+		short="Peazouqua",
+		founded="2010.6",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8047]={
+		id=8047,
+		name="Fleoff",
+		short="Fleoff",
+		founded="1998.3",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8048]={
+		id=8048,
+		name="The Deranged",
+		short="The Deranged",
+		founded="2007.5",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8049]={
+		id=8049,
+		name="The Arachnids",
+		short="The Arachnids",
+		founded="2010.8",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8050]={
+		id=8050,
+		name="Aberration Squad",
+		short="Aberration Squad",
+		founded="2010.1",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8051]={
+		id=8051,
+		name="Spectral Wings",
+		short="Spectral Wings",
+		founded="2007.2",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8052]={
+		id=8052,
+		name="Banshee Rangers",
+		short="Banshee Rangers",
+		founded="1998.4",
+		nation="KSA",
+		region="",
+		figure=""
+
+	},
+	[8053]={
+		id=8053,
+		name="Mirages",
+		short="Mirages",
+		founded="2010.7",
+		nation="RSA",
+		region="",
+		figure=""
+
+	},
+	[8054]={
+		id=8054,
+		name="Trinities",
+		short="Trinities",
+		founded="2005.8",
+		nation="TUN",
+		region="",
+		figure=""
+
+	},
+	[8055]={
+		id=8055,
+		name="Novae",
+		short="Novae",
+		founded="2009.6",
+		nation="UAE",
+		region="",
+		figure=""
+
+	},
+	[8056]={
+		id=8056,
+		name="Crux Clan",
+		short="Crux Clan",
+		founded="2007.1",
+		nation="AFG",
+		region="",
+		figure=""
+
+	},
+	[8057]={
+		id=8057,
+		name="Centurions",
+		short="Centurions",
+		founded="2013.4",
+		nation="EGY",
+		region="",
+		figure=""
+
+	},
+	[8058]={
+		id=8058,
+		name="The Quirks",
+		short="The Quirks",
+		founded="2003",
+		nation="JOR",
+		region="",
+		figure=""
+
+	},
+	[8059]={
+		id=8059,
+		name="Fugitives",
+		short="Fugitives",
+		founded="2000",
+		nation="KSA",
+		region="",
+		figure=""
+
+	}
+,
+
+
+}

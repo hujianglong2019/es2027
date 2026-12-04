@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ESportsClub.Configuration;
+using UnityEngine;
+using XLua;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningConfig
+    {
+        public enum Game { FPS, MOBA }
+        public enum Finance { Poor, Normal, Rich }
+
+        public readonly struct MemberTemplate
+        {
+            public readonly int Id, AbilityLevel, MinAge, MaxAge;
+            public readonly IReadOnlyList<string> Positions;
+
+            internal MemberTemplate(int id, int abilityLevel, int minAge, int maxAge, string[] positions)
+            {
+                Id = id;
+                AbilityLevel = abilityLevel;
+                MinAge = minAge;
+                MaxAge = maxAge;
+                Positions = Array.AsReadOnly(positions);
+            }
+        }
+
+        public readonly struct ClubSlot
+        {
+            public readonly int ClubId, TeamTemplateId, MinRosterSize, MaxRosterSizeExclusive;
+            public readonly string Name;
+            public readonly IReadOnlyList<int> FixedMemberIds;
+            public readonly IReadOnlyList<MemberTemplate> RandomMembers;
+
+            internal ClubSlot(int clubId, string name, int teamTemplateId, int[] count, int[] fixedMembers,
+                MemberTemplate[] randomMembers)
+            {
+                ClubId = clubId;
+                Name = name;
+                TeamTemplateId = teamTemplateId;
+                MinRosterSize = count[0];
+                MaxRosterSizeExclusive = count[1];
+                FixedMemberIds = Array.AsReadOnly(fixedMembers);
+                RandomMembers = Array.AsReadOnly(randomMembers);
+            }
+        }
+
+        private const string ResourcePath = "Configuration/LegacyOpening/";
+        public static readonly DateTime StartDate = new(2017, 1, 19);
+
+        public readonly int LeagueId, Level, PlayerSlotIndex, RegularLoops, MatchType;
+        public readonly Game GameType;
+        public readonly string Division, LeagueNameKey;
+        public readonly long InitialFunds;
+        public readonly int InitialCredit;
+        public readonly IReadOnlyList<ClubSlot> ClubSlots;
+        public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
+        public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
+
+        private LegacyOpeningConfig(LuaTable league, Game game, string division, int level, int playerSlotIndex,
+            (long Funds, int Credit) finance, ClubSlot[] slots, (string[] Nicknames, string[] First, string[] Last) names)
+        {
+            string context = $"CfgCompetition ({game}/{division}/{level})";
+            LeagueId = Integer(league, "id", context);
+            Level = level;
+            GameType = game;
+            Division = division;
+            LeagueNameKey = league.Get<string>("name");
+            PlayerSlotIndex = playerSlotIndex;
+            (InitialFunds, InitialCredit) = finance;
+            ClubSlots = Array.AsReadOnly(slots);
+            SeasonStartDays = Array.AsReadOnly(Integers(league, "startDay", context));
+            RoundGaps = Array.AsReadOnly(Integers(league, "regularRoundDay", context));
+            RegularLoops = Integer(league, "regularLoops", context);
+            MatchType = Integer(league, "regularMatchType", context);
+            (Nicknames, FirstNames, LastNames) =
+                (Array.AsReadOnly(names.Nicknames), Array.AsReadOnly(names.First), Array.AsReadOnly(names.Last));
+            if (SeasonStartDays.Count == 0 || SeasonStartDays.Any(day => day < 1 || day > 366) ||
+                RoundGaps.Count == 0 || RoundGaps.Any(gap => gap < 0) || RegularLoops < 1 || MatchType < 1 ||
+                string.IsNullOrEmpty(LeagueNameKey))
+                throw new InvalidDataException($"{context} has incomplete regular-season settings.");
+        }
+
+        public ClubSlot PlayerSlot => ClubSlots[PlayerSlotIndex];
+
+        public static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance)
+        {
+            if (string.IsNullOrWhiteSpace(nation))
+                throw new ArgumentException("A nation code is required.", nameof(nation));
+            string divisionField = game switch
+            {
+                Game.FPS => "divisionFps",
+                Game.MOBA => "divisionMoba",
+                _ => throw new ArgumentOutOfRangeException(nameof(game))
+            };
+            string financeSuffix = finance switch
+            {
+                Finance.Poor => "Poor",
+                Finance.Normal => "Normal",
+                Finance.Rich => "Rich",
+                _ => throw new ArgumentOutOfRangeException(nameof(finance))
+            };
+            if (level < 1)
+                throw new ArgumentOutOfRangeException(nameof(level));
+
+            using var lua = new LuaEnv();
+            using var nations = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/nations.lua"), "CfgNation");
+            using var nationRow = nations.Get<LuaTable>(nation)
+                ?? throw new ArgumentException($"Unknown nation '{nation}' in CfgNation.", nameof(nation));
+            string division = nationRow.Get<string>(divisionField);
+            if (string.IsNullOrEmpty(division))
+                throw new InvalidDataException($"CfgNation[{nation}] does not define '{divisionField}'.");
+
+            using var common = LuaConfigLoader.LoadTable(lua, Asset("Configuration/Lua/global_params.lua"), "CfgCommon");
+            using var pool = Table(common, "playerInitClubPool", "CfgCommon");
+            int[] clubPool = Integers(pool, "value", "CfgCommon.playerInitClubPool");
+            if (level > clubPool.Length)
+                throw new ArgumentOutOfRangeException(nameof(level), level, "No opening club pool entry for this league level.");
+            int playerSlot = clubPool[level - 1] - 1;
+            using var funds = Table(common, "playerInitFinance" + financeSuffix, "CfgCommon");
+            using var credit = Table(common, "playerInitFinanceCredit" + financeSuffix, "CfgCommon");
+            var openingFinance = (Integer(funds, "value", "Starting funds"), Integer(credit, "value", "Starting credit"));
+
+            using var leagues = LoadTable(lua, "CfgCompetition");
+            string gameCode = game.ToString();
+            string leagueType = gameCode + "LEAGUE";
+            var ids = new List<int>();
+            leagues.ForEach<int, LuaTable>((id, row) =>
+            {
+                using (row)
+                    if (row.Get<string>("type") == leagueType && row.Get<string>("division") == division &&
+                        Integer(row, "level", $"CfgCompetition[{id}]") == level)
+                        ids.Add(id);
+            });
+            if (ids.Count == 0)
+                throw new ArgumentException($"No {gameCode} level {level} league exists for {nation} ({division}).", nameof(level));
+            if (ids.Count > 1)
+                throw new InvalidDataException($"Multiple {gameCode} level {level} leagues exist for division '{division}'.");
+            int leagueId = ids[0];
+            string context = $"CfgCompetition[{leagueId}]";
+            using var league = Table(leagues, leagueId, "CfgCompetition");
+            if (Integer(league, "id", context) != leagueId || league.Get<string>("game") != gameCode)
+                throw new InvalidDataException($"{context} has inconsistent ID or game fields.");
+
+            int teamCount = Integer(league, "teamCount", context);
+            int[] fixedClubs = Integers(league, "fixedClubs", context);
+            int[] randomTeams = Integers(league, "randomTeams", context);
+            if (teamCount < 2 || fixedClubs.Length < teamCount || randomTeams.Length == 0 ||
+                playerSlot < 0 || playerSlot >= teamCount || fixedClubs.Take(teamCount).Distinct().Count() != teamCount)
+                throw new InvalidDataException($"{context} has invalid starting club slots.");
+
+            using var clubs = LoadTable(lua, "CfgClub");
+            using var teams = LoadTable(lua, "CfgTeamRandom");
+            using var memberScope = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgTeamMember.lua"));
+            using var members = Table(memberScope, "CfgTeamMemberRandom", "CfgTeamMember.lua");
+            using var positions = Table(memberScope, "CfgGamePositionRandom", "CfgTeamMember.lua");
+            using var abilities = Table(memberScope, "CfgTeamMemberCommon", "CfgTeamMember.lua");
+            var abilityIds = new HashSet<int>();
+            abilities.ForEach<string, LuaTable>((key, row) =>
+            {
+                using (row)
+                    abilityIds.Add(Integer(row, "abilityLevel", $"CfgTeamMemberCommon[{key}]"));
+            });
+
+            var slots = new ClubSlot[teamCount];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                int clubId = fixedClubs[i];
+                using var club = Table(clubs, clubId, "CfgClub");
+                string name = club.Get<string>("name");
+                if (Integer(club, "id", $"CfgClub[{clubId}]") != clubId || string.IsNullOrEmpty(name))
+                    throw new InvalidDataException($"CfgClub[{clubId}] has an invalid ID or name.");
+
+                int templateId = randomTeams[Math.Min(i, randomTeams.Length - 1)];
+                string teamContext = $"CfgTeamRandom[{templateId}]";
+                using var team = Table(teams, templateId, "CfgTeamRandom");
+                int[] count = Range(team, "count", teamContext);
+                int[] fixedMembers = Integers(team, "fixedMembers", teamContext);
+                int[] randomIds = Integers(team, "randomMembers", teamContext);
+                if (Integer(team, "id", teamContext) != templateId || count[0] == 0 ||
+                    (Math.Max(count[0], count[1] - 1) > fixedMembers.Length && randomIds.Length == 0))
+                    throw new InvalidDataException($"{teamContext} has invalid member slots.");
+
+                MemberTemplate[] templates = randomIds.Select(id => ReadMember(id, members, positions, abilityIds)).ToArray();
+                slots[i] = new ClubSlot(clubId, name, templateId, count, fixedMembers, templates);
+            }
+
+            using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
+            return new LegacyOpeningConfig(league, game, division, level, playerSlot, openingFinance, slots,
+                ReadNames(names, nation));
+        }
+
+        private static MemberTemplate ReadMember(int id, LuaTable members, LuaTable positions, HashSet<int> abilityIds)
+        {
+            string context = $"CfgTeamMemberRandom[{id}]";
+            using var row = Table(members, id, "CfgTeamMemberRandom");
+            int abilityId = Integer(row, "abilityLevel", context);
+            int[] age = Range(row, "age", context);
+            using var choices = Table(row, "position", context);
+            if (id != Integer(row, "id", context) || !abilityIds.Contains(abilityId) || choices.Length == 0)
+                throw new InvalidDataException($"{context} has an invalid ID, ability level {abilityId}, or position list.");
+            var positionIds = new string[choices.Length];
+            for (int i = 0; i < positionIds.Length; i++)
+            {
+                string positionId = choices.Get<int, string>(i + 1);
+                if (string.IsNullOrEmpty(positionId))
+                    throw new InvalidDataException($"{context} has an empty position at slot {i + 1}.");
+                using var position = Table(positions, positionId, "CfgGamePositionRandom");
+                positionIds[i] = positionId;
+            }
+            return new MemberTemplate(id, abilityId, age[0], age[1], positionIds);
+        }
+
+        private static (string[] Nicknames, string[] First, string[] Last) ReadNames(LuaTable scope, string nation)
+        {
+            using var nicknameRows = Table(scope, "CfgTeamMemberNickname", "CfgName.lua");
+            var nicknames = new List<string>();
+            nicknameRows.ForEach<int, LuaTable>((id, row) =>
+            {
+                using (row)
+                    nicknames.Add(row.Get<string>("name")
+                        ?? throw new InvalidDataException($"CfgTeamMemberNickname[{id}] is missing its name."));
+            });
+            string nameNation = nation == "HKG" || nation == "TPE" ? "CHN" : nation;
+            using var nationalRows = Table(scope, "Cfg" + nameNation, "CfgName.lua");
+            string suffix = nameNation == "CHN" ? "cn" : "";
+            var first = new List<string>();
+            var last = new List<string>();
+            nationalRows.ForEach<int, LuaTable>((_, row) =>
+            {
+                using (row)
+                {
+                    string firstName = row.Get<string>("firstname" + suffix);
+                    string lastName = row.Get<string>("lastname" + suffix);
+                    if (!string.IsNullOrEmpty(firstName))
+                        first.Add(firstName);
+                    if (!string.IsNullOrEmpty(lastName))
+                        last.Add(lastName);
+                }
+            });
+            if (nicknames.Count == 0 || first.Count == 0 || last.Count == 0)
+                throw new InvalidDataException($"CfgName.lua has an empty member name pool for '{nation}'.");
+            return (nicknames.ToArray(), first.ToArray(), last.ToArray());
+        }
+
+        private static int[] Range(LuaTable row, string key, string context)
+        {
+            int[] values = Integers(row, key, context);
+            if (values.Length != 2 || values[0] < 0 || values[0] > values[1])
+                throw new InvalidDataException($"{context}.{key} must have an ordered min/max pair.");
+            return values;
+        }
+
+        private static int[] Integers(LuaTable row, string key, string context)
+        {
+            using var array = Table(row, key, context);
+            var values = new int[array.Length];
+            for (int i = 0; i < values.Length; i++)
+                values[i] = Integer(array, i + 1, $"{context}.{key}");
+            return values;
+        }
+
+        private static int Integer(LuaTable row, object key, string context)
+        {
+            object value = row.Get<object>(key);
+            if (value is int i)
+                return i;
+            if (value is long l && l >= int.MinValue && l <= int.MaxValue)
+                return (int)l;
+            if (value is double d && d >= int.MinValue && d <= int.MaxValue && d == Math.Truncate(d))
+                return (int)d;
+            (value as IDisposable)?.Dispose();
+            throw new InvalidDataException($"{context}[{key}] must be an integer.");
+        }
+
+        private static LuaTable Table<TKey>(LuaTable row, TKey key, string context) =>
+            row.Get<TKey, LuaTable>(key) ?? throw new InvalidDataException($"{context}[{key}] is missing its Lua table.");
+
+        private static LuaTable LoadTable(LuaEnv lua, string name) =>
+            LuaConfigLoader.LoadTable(lua, Asset(ResourcePath + name + ".lua"), name);
+
+        private static TextAsset Asset(string path) => Resources.Load<TextAsset>(path) ??
+            throw new FileNotFoundException($"Missing original opening configuration '{path}'.");
+    }
+}

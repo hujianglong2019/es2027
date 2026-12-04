@@ -1,0 +1,18 @@
+item,legacy_source,reference,status,unity6_target,notes
+source_revision,EMGame_A4 Git,de41a650817c0688bc001538be7b92050b4f6c06,reference_only,,Unity 5.6.6f2
+source_game_version,Assets\Scripts\SaveLoad\GameVersionNumber.cs,1.0.11576+1292.20161101.1305,reference_only,,Source version is not proof of the installed Steam game version
+installed_release,Steam appmanifest_656200.acf,Steam build 3483620,reference_only,,Manifest verified read-only; in-game version and screenshots are not yet compared
+opening_order,GameManager.CreateGame -> UILoginLoading.Loading -> UILeagueSelect.Confirm -> UITeamInit.Confirm,Club form then league and lineup confirmation then GameMain,not_ported,,Confirmed in Unity 5 source; no new game created in the installed copy
+opening_date,EMGame.InitGame,2017-01-19,source_ported,LegacyOpeningConfig.StartDate,Source baseline
+initial_finance,LuaManager.GetInitialFinance + EMFinance constructor,CfgCommon currency and credit values,source_ported,LegacyOpeningConfig.Load,Existing global_params.lua.txt matches Unity 5 source; normal funds 300000 and credit 5
+nation_and_badge,Assets\Resources\Lua\CfgNation.lua.txt + CfgClubIcon.lua.txt,CfgNation and CfgContinent and CfgClubIcon,imported,Assets\Resources\Configuration\LegacyCreateClub,Both existing files match Unity 5 source; the new reader resolves the league division from the nation
+competition_rules,Assets\Resources\Lua\CfgCompetition.lua.txt,CfgCompetition,imported,Assets\Resources\Configuration\LegacyOpening\CfgCompetition.lua.txt,Contains original competition and match tables
+club_definitions,Assets\Resources\Lua\CfgClub.lua.txt,CfgClub,imported,Assets\Resources\Configuration\LegacyOpening\CfgClub.lua.txt,Preserves original fixed club IDs
+team_templates,Assets\Resources\Lua\CfgTeamRandom.lua.txt,CfgTeamRandom,imported,Assets\Resources\Configuration\LegacyOpening\CfgTeamRandom.lua.txt,Preserves random member template order
+member_templates,Assets\Resources\Lua\CfgTeamMember.lua.txt,CfgTeamMemberRandom,imported,Assets\Resources\Configuration\LegacyOpening\CfgTeamMember.lua.txt,The original runtime loads this file; the similarly named standalone export is not the active table
+name_pools,Assets\Resources\Lua\CfgName.lua.txt,CfgTeamMemberNickname and country name tables,source_ported,LegacyOpeningConfig.ReadNames,Reads nickname and selected nation's first and last name pools; selection during generation and per-player nationality are not ported
+opening_slot,EMGame.InitPlayerCompetitionData,CHN MOBA level 2 -> league 231; one-based slot 4; club 1043,source_ported,LegacyOpeningConfig.Load,Reads team template 22302 and its ordered member templates; does not yet replace runtime club or team state
+regular_season,EMCompetition.NewSeason + BuildRegularSchedule + CreateMatch,"22 rounds, 132 fixtures, first player match ID 3 against Mad Dog at 2017-02-03 11:00",source_ported,LegacyRegularSchedule.BuildFirstSeason,Reverse signup order and round rotation match the Unity 5 source; see Tools > ESports Club > Validate Original Opening Data
+club_match_order,EMMatch.Team1Id + Team2Id,The player occupies side one regardless of raw fixture pairing,source_ported,LegacyRegularSchedule.Fixture.GetClubModeSides,The scheduled IDs are original club slots rather than generated team or player club IDs
+lineup_generation,EMRegenManager.CreateTeamMember + TeamMemberRandomTemplate.CreateTeamMemberRandom,Original weighted and randomized generation,not_ported,,Do not fall back to the prototype's fixed roster
+first_match,EMCompetitionMatch.SimMatch,Original simulation and settlement,not_ported,,The installed game was not advanced during baseline collection
