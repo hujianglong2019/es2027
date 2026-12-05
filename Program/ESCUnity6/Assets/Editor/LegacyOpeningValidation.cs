@@ -102,6 +102,7 @@ namespace ESportsClub.Editor
                 "Low claim 200004 explicitly excludes Support.");
             ValidateTraits(top);
             ValidateTopSpecialization(top);
+            ValidateOpeningContracts(config.Contracts, top);
 
             string[] roles = { "Top", "Jungle", "Mid", "Adc", "Support" };
             Require(rerolled.Select(s => s.Positions.Single()).SequenceEqual(roles) &&
@@ -194,6 +195,30 @@ namespace ESportsClub.Editor
             Require(development.Styles.Count <= 1 && development.Styles.All(style =>
                 style.StartsWith("moba.style", StringComparison.Ordinal)) && development.AbilityAging.Count == 0,
                 "This draft draws at most one original style and does not roll aging before age 24.");
+        }
+
+        private static void ValidateOpeningContracts(LegacyOpeningContracts contracts, LegacyStarterRoster.Starter top)
+        {
+            var start = LegacyOpeningConfig.StartDate;
+            var contract = contracts.CreatePlayer(top, start);
+            Require(contract.Seasons == 2 && contract.StartDate == start && contract.DayCount == 342 &&
+                contract.EndDate == new DateTime(2017, 12, 27), "The player starts with the original two-season contract.");
+            float stars = top.Abilities.Aggregate(0f, (sum, a) => sum + a) / 5 * 1.35f / 20;
+            Require(stars is >= 1.8f and < 2.8f, "The original sample top must exercise the 1.8-star valuation band.");
+            long expectedValue = (long)((4f + (stars - 1.8f) * 0.6f * 10f + top.Fans * 0.01f / 10000) * 10000);
+            Require(contract.PlayerValue == expectedValue && contract.MonthlySalary == expectedValue / 84 + 400 &&
+                contract.Penalty == contract.MonthlySalary * 6,
+                "The original valuation drives monthly salary and the original penalty multiplier.");
+            Require(Enumerable.Range(1, 4).Select(n => contracts.GetDayCount(start, n))
+                .SequenceEqual(new[] { 162, 342, 527, 707 }), "All four original AI contract terms must keep the original duration.");
+            Require(contracts.GetDayCount(new DateTime(2017, 1, 1), 1) == 180 &&
+                contracts.GetDayCount(new DateTime(2017, 4, 1), 1) == 90 &&
+                contracts.GetDayCount(new DateTime(2017, 4, 2), 1) == 269 &&
+                contracts.GetDayCount(new DateTime(2017, 7, 3), 1) == 177 &&
+                contracts.GetDayCount(new DateTime(2017, 11, 1), 1) == 241 &&
+                contracts.GetDayCount(new DateTime(2020, 1, 1), 3) == 546,
+                "Season start, the half-season threshold, and the leap-year crossing must behave as in Unity 5.");
+            RequireRejected(() => contracts.GetDayCount(start, 0), "seasons");
         }
 
         private static bool SameStarter(LegacyStarterRoster.Starter a, LegacyStarterRoster.Starter b) =>

@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningContracts
+    {
+        public readonly struct Terms
+        {
+            public readonly DateTime StartDate;
+            public readonly int Seasons, DayCount;
+            public readonly long PlayerValue, MonthlySalary, Penalty;
+
+            internal Terms(DateTime startDate, int seasons, int days, long value, long salary, long penalty)
+            {
+                StartDate = startDate;
+                Seasons = seasons;
+                DayCount = days;
+                PlayerValue = value;
+                MonthlySalary = salary;
+                Penalty = penalty;
+            }
+
+            public DateTime EndDate => StartDate.AddDays(DayCount);
+        }
+
+        private readonly IReadOnlyList<int> starts, ends;
+        private readonly float ratingMagnification, penaltyRatio;
+
+        internal LegacyOpeningContracts(IReadOnlyList<int> starts, int[] ends, LuaTable common, LuaTable memberScope)
+        {
+            this.starts = starts;
+            this.ends = ends;
+            // The original global contract calendar uses the same dates as every shipped league table.
+            if (starts.Count == 0 || starts.Count != ends.Length || starts[0] != 1 ||
+                ends[^1] > 365 || ends.Where((end, i) => end < starts[i] ||
+                    (i + 1 < starts.Count && end >= starts[i + 1])).Any())
+                throw new InvalidDataException("Invalid legacy season calendar for opening contracts.");
+            const string ratingKey = "ratingMagnificationMOBA";
+            using var rating = Table(common, ratingKey, "CfgCommon");
+            ratingMagnification = (float)Number(rating, "value", ratingKey);
+            using var parameters = Table(memberScope, "CfgContractParam", "CfgTeamMember.lua");
+            using var penalty = Table(parameters, 3, "CfgContractParam");
+            using var selection = Table(penalty, "selection", "CfgContractParam[3]");
+            penaltyRatio = (float)Number(selection, 1, "CfgContractParam[3].selection");
+            if (ratingMagnification <= 0 || float.IsInfinity(ratingMagnification) ||
+                penaltyRatio <= 0 || float.IsInfinity(penaltyRatio))
+                throw new InvalidDataException("Invalid legacy contract rating or penalty multiplier.");
+        }
+
+        public Terms CreatePlayer(LegacyStarterRoster.Starter member, DateTime date) => Create(member, date, 2);
+
+        internal Terms CreateAi(LegacyStarterRoster.Starter member, DateTime date) =>
+            Create(member, date, UnityEngine.Random.Range(1, 5));
+
+        private Terms Create(LegacyStarterRoster.Starter member, DateTime date, int seasons)
+        {
+            if (member == null)
+                throw new ArgumentNullException(nameof(member));
+            float sum = 0;
+            foreach (float ability in member.Abilities)
+                sum += ability;
+            float stars = sum / member.Abilities.Count * ratingMagnification / 20f;
+            float gameWorth = stars switch
+            {
+                >= 3.8f => (stars - 3.8f) * 7f * 10f + 30f,
+                >= 2.8f => (stars - 2.8f) * 2f * 10f + 10f,
+                >= 1.8f => (stars - 1.8f) * 0.6f * 10f + 4f,
+                >= 1f => (stars - 1f) * 0.375f * 10f + 1f,
+                _ => 1f
+            };
+            float businessWorth = member.Fans switch
+            {
+                >= 5000000 => (member.Fans - 5000000) * 0.024f / 10000 + 8f,
+                >= 1000000 => (member.Fans - 1000000) * 0.02f / 10000 + 1f,
+                _ => member.Fans * 0.01f / 10000
+            };
+            long value = (long)((Math.Min(gameWorth, 100f) + Math.Min(businessWorth, 20f)) * 10000);
+            long salary = value / 84 + 400;
+            return new Terms(date, seasons, GetDayCount(date, seasons), value, salary, (long)(salary * penaltyRatio));
+        }
+
+        public int GetDayCount(DateTime date, int seasons)
+        {
+            if (seasons < 1 || seasons > 4)
+                throw new ArgumentOutOfRangeException(nameof(seasons));
+            int day = date.DayOfYear;
+            int year = date.Year;
+            int last = starts.Count - 1;
+            int index = 0;
+            while (index < last && day >= starts[index + 1])
+                index++;
+            if (day == starts[index])
+                return CompleteSeasons(year, index, seasons);
+
+            int remaining;
+            bool countCurrent = day <= starts[index] + (ends[index] - starts[index]) / 2;
+            if (index == last)
+            {
+                year++;
+                remaining = countCurrent ? ends[last] - day + 1 : DaysInYear(date.Year) - day + 1;
+                if (countCurrent)
+                {
+                    seasons--;
+                    remaining += seasons == 0 ? -1 : DaysInYear(date.Year) - ends[last];
+                }
+                index = 0;
+            }
+            else
+            {
+                index++;
+                remaining = starts[index] - day;
+                if (countCurrent && --seasons == 0)
+                    remaining--;
+            }
+            return remaining + CompleteSeasons(year, index, seasons);
+        }
+
+        private int CompleteSeasons(int year, int index, int seasons)
+        {
+            if (seasons == 0)
+                return 0;
+            int total = index + seasons;
+            if (total <= starts.Count)
+                return ends[total - 1] - starts[index];
+
+            // Keep the original inclusive New Year calculation, including its non-season days.
+            int years = total / starts.Count;
+            int remainder = total % starts.Count;
+            int days = DaysInYear(year) - starts[index];
+            for (int i = 1; i < years; i++)
+                days += i == years - 1 && remainder == 0 ? ends[^1] : DaysInYear(year + i);
+            return remainder > 0 ? days + ends[remainder - 1] : days;
+        }
+
+        private static int DaysInYear(int year) => DateTime.IsLeapYear(year) ? 366 : 365;
+    }
+}

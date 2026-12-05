@@ -60,6 +60,7 @@ namespace ESportsClub.Club
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
         internal LegacyStarterRules StarterRules { get; private set; }
+        public LegacyOpeningContracts Contracts { get; private set; }
 
         private LegacyOpeningConfig(LuaTable league, Game game, string nation, string division, int level, int playerSlotIndex,
             (long Funds, int Credit) finance, ClubSlot[] slots, (string[] Nicknames, string[] First, string[] Last) names)
@@ -202,6 +203,8 @@ namespace ESportsClub.Club
                 var development = new LegacyStarterDevelopmentRules.Catalog(memberScope, champions);
                 config.StarterRules = new LegacyStarterRules(config, nations, rerolls, members, positions, abilities,
                     abilityKeys, growth, development);
+                config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
+                    common, memberScope);
             }
             return config;
         }
