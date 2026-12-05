@@ -32,12 +32,20 @@ namespace ESportsClub.Club
         public readonly string[][] LeagueClubRegions;
         public readonly string[] PlayerRegions;
         public readonly LegacyStarterGrowthRules.Catalog Growth;
+        public readonly int BadgeShapes, BadgePatterns, BadgeLogos, BadgeColors;
 
-        public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable rerolls, LuaTable members,
+        public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable badge, LuaTable rerolls, LuaTable members,
             LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys,
             LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development)
         {
             Growth = growth;
+            BadgeShapes = Integer(badge, "shapeCount", "CfgClubIcon");
+            BadgePatterns = Integer(badge, "textureCount", "CfgClubIcon");
+            BadgeLogos = Integer(badge, "logoCount", "CfgClubIcon");
+            using var colors = Table(badge, "color", "CfgClubIcon");
+            BadgeColors = colors.Length;
+            if (BadgeShapes <= 0 || BadgePatterns <= 0 || BadgeLogos <= 0 || BadgeColors < 3 * 17)
+                throw new InvalidDataException("CfgClubIcon has incomplete original icon distributions.");
             var templates = new Dictionary<int, Template>();
             Template LoadTemplate(int id)
             {

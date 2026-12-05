@@ -31,21 +31,58 @@ namespace ESportsClub.Club
         public readonly struct ClubSlot
         {
             public readonly int ClubId, TeamTemplateId, MinRosterSize, MaxRosterSizeExclusive;
-            public readonly string Name, Nation;
+            public readonly string Name, Nation, Region, BadgeFigure;
             public readonly IReadOnlyList<int> FixedMemberIds;
             public readonly IReadOnlyList<MemberTemplate> RandomMembers;
 
-            internal ClubSlot(int clubId, string name, string nation, int teamTemplateId, int[] count, int[] fixedMembers,
+            internal ClubSlot(int clubId, string name, string nation, string region, string badgeFigure,
+                int teamTemplateId, int[] count, int[] fixedMembers,
                 MemberTemplate[] randomMembers)
             {
                 ClubId = clubId;
                 Name = name;
                 Nation = nation;
+                Region = region;
+                BadgeFigure = badgeFigure;
                 TeamTemplateId = teamTemplateId;
                 MinRosterSize = count[0];
                 MaxRosterSizeExclusive = count[1];
                 FixedMemberIds = Array.AsReadOnly(fixedMembers);
                 RandomMembers = Array.AsReadOnly(randomMembers);
+            }
+        }
+
+        public sealed class LeagueOption
+        {
+            public readonly int Id, Level, ClubCount;
+            public readonly string NameKey, RuleKey, Icon, Abbreviation;
+            public readonly long TotalPrize, ChampionPrize;
+            public readonly DateTime SeasonStart, SeasonEnd;
+
+            internal LeagueOption(int id, int level, LuaTable row)
+            {
+                string context = $"CfgCompetition[{id}]";
+                Id = id;
+                Level = level;
+                ClubCount = Integer(row, "teamCount", context);
+                NameKey = row.Get<string>("name");
+                RuleKey = row.Get<string>("descriptionRule");
+                Icon = row.Get<string>("icon");
+                Abbreviation = row.Get<string>("abbreviation");
+                int prize = Integer(row, "bonus", context);
+                using var rates = Table(row, "bonusRate", context);
+                double rate = Number(rates, 1, $"{context}.bonusRate");
+                using var start = Table(row, "startDay", context);
+                using var end = Table(row, "endDay", context);
+                int startDay = Integer(start, 1, $"{context}.startDay"), endDay = Integer(end, 1, $"{context}.endDay");
+                if (ClubCount < 2 || new[] { NameKey, RuleKey, Icon, Abbreviation }.Any(string.IsNullOrWhiteSpace) ||
+                    prize < 0 || rate < 0 || rate > 1 || startDay < 1 || endDay < startDay || endDay > 365)
+                    throw new InvalidDataException($"{context} has invalid league selection details.");
+                TotalPrize = prize;
+                ChampionPrize = (int)((float)prize * (float)rate);
+                var yearStart = new DateTime(StartDate.Year, 1, 1);
+                SeasonStart = yearStart.AddDays(startDay - 1);
+                SeasonEnd = yearStart.AddDays(endDay - 1);
             }
         }
 
@@ -60,6 +97,7 @@ namespace ESportsClub.Club
         public readonly IReadOnlyList<ClubSlot> ClubSlots;
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
+        internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
@@ -133,12 +171,20 @@ namespace ESportsClub.Club
             string gameCode = game.ToString();
             string leagueType = gameCode + "LEAGUE";
             var ids = new List<int>();
+            var options = new List<LeagueOption>();
+            bool supportedOpening = nation == "CHN" && game == Game.MOBA && level == 2;
             leagues.ForEach<int, LuaTable>((id, row) =>
             {
                 using (row)
-                    if (row.Get<string>("type") == leagueType && row.Get<string>("division") == division &&
-                        Integer(row, "level", $"CfgCompetition[{id}]") == level)
+                {
+                    if (row.Get<string>("type") != leagueType || row.Get<string>("division") != division)
+                        return;
+                    int rowLevel = Integer(row, "level", $"CfgCompetition[{id}]");
+                    if (rowLevel == level)
                         ids.Add(id);
+                    if (supportedOpening && rowLevel is >= 2 and <= 4)
+                        options.Add(new LeagueOption(id, rowLevel, row));
+                }
             });
             if (ids.Count == 0)
                 throw new ArgumentException($"No {gameCode} level {level} league exists for {nation} ({division}).", nameof(level));
@@ -192,7 +238,8 @@ namespace ESportsClub.Club
                     throw new InvalidDataException($"{teamContext} has invalid member slots.");
 
                 MemberTemplate[] templates = randomIds.Select(id => ReadMember(id, members, positions, abilityKeys)).ToArray();
-                slots[i] = new ClubSlot(clubId, name, clubNation, templateId, count, fixedMembers, templates);
+                slots[i] = new ClubSlot(clubId, name, clubNation, club.Get<string>("region"), club.Get<string>("figure"),
+                    templateId, count, fixedMembers, templates);
             }
 
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
@@ -200,12 +247,16 @@ namespace ESportsClub.Club
                 ReadNames(names, nation));
             if (config.LeagueId == 231 && config.Nation == "CHN")
             {
+                if (!options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))
+                    throw new InvalidDataException("Expected one league selection entry for each opening level 2 through 4.");
+                config.LeagueOptions = Array.AsReadOnly(options.OrderBy(option => option.Level).ToArray());
                 using var rerolls = Table(memberScope, "CfgPlayerMemberRandom", "CfgTeamMember.lua");
                 using var claims = LoadTable(lua, "CfgTeamMemberClaim");
                 var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);
                 using var champions = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMOBASimChampions.lua"));
                 var development = new LegacyStarterDevelopmentRules.Catalog(memberScope, champions);
-                config.StarterRules = new LegacyStarterRules(config, nations, rerolls, members, positions, abilities,
+                using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
+                config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
                     abilityKeys, growth, development);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);

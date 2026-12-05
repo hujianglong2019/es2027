@@ -52,15 +52,19 @@ namespace ESportsClub.Club
         public sealed class LeagueTeam
         {
             public readonly int Id, ClubId, OriginalSlotClubId;
-            public readonly string Name;
+            public readonly string Name, BadgeFigure, Nation, Region;
             public readonly IReadOnlyList<LeagueMember> Members;
 
-            internal LeagueTeam(int id, int clubId, int originalSlotClubId, string name, LeagueMember[] members)
+            internal LeagueTeam(int id, int clubId, int originalSlotClubId, string name, string badgeFigure,
+                string nation, string region, LeagueMember[] members)
             {
                 Id = id;
                 ClubId = clubId;
                 OriginalSlotClubId = originalSlotClubId;
                 Name = name;
+                BadgeFigure = badgeFigure;
+                Nation = nation;
+                Region = region;
                 Members = Array.AsReadOnly(members);
             }
         }
@@ -85,6 +89,7 @@ namespace ESportsClub.Club
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
         public int InitialCredit => config.InitialCredit;
+        public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
 
         public LegacyOpeningLeague(LegacyOpeningConfig config, ClubIdentity club, int gameSeed, int unitySeed)
         {
@@ -95,6 +100,7 @@ namespace ESportsClub.Club
             generator = new LegacyStarterRoster(config, gameSeed, unitySeed);
             if (!config.StarterRules.PlayerRegions.Any(region => region.Trim() == club.Region.Trim()))
                 throw new ArgumentException($"'{club.Region}' is not an original region for '{club.Nation}'.", nameof(club));
+            var clubIdentities = generator.CreateLeagueClubIdentity();
             (coaches, observers) = generator.CreateStaffPools();
             var rosters = generator.CreateAiRosters();
             slots = new LeagueTeam[rosters.Length];
@@ -106,7 +112,8 @@ namespace ESportsClub.Club
                 int teamId = i + 1;
                 var members = rosters[i].Select(entry => new LeagueMember(nextMemberId++, teamId, entry.Member,
                     entry.Contract, 0, entry.Member.Growth.Personality, entry.Member.Growth.TeamClaims, NoRelations)).ToArray();
-                slots[i] = new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, members);
+                slots[i] = new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, clubIdentities[i].Badge,
+                    slot.Nation, clubIdentities[i].Region, members);
             }
             replacedTeam = slots[config.PlayerSlotIndex];
             firstPlayerMemberId = nextMemberId;
@@ -114,14 +121,36 @@ namespace ESportsClub.Club
             RegularFixtures = LegacyRegularSchedule.BuildFirstSeason(config, OpeningDate);
         }
 
-        public void SelectLeague()
+        public void SelectLeague(int leagueId)
         {
             RequireStage(OpeningStage.LeagueSelection);
+            if (leagueId != config.LeagueId)
+                throw new NotSupportedException($"Team setup for league {leagueId} is not migrated.");
             playerDraft = playerDraft == null ? generator.CreateTeamInitDraft() : generator.Reroll(playerDraft);
             slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
             Stage = OpeningStage.TeamSetup;
             RerollCoach();
             RerollObserver();
+        }
+
+        public (IReadOnlyList<float> RoleWidths, float TotalWidth) GetLeagueSkillChart(int leagueId, float maxWidth)
+        {
+            RequireStage(OpeningStage.LeagueSelection);
+            if (leagueId != config.LeagueId)
+                throw new NotSupportedException($"AI rosters for league {leagueId} are not migrated.");
+            if (maxWidth < 0 || float.IsNaN(maxWidth) || float.IsInfinity(maxWidth))
+                throw new ArgumentOutOfRangeException(nameof(maxWidth));
+
+            var widths = new float[5];
+            for (int i = 0; i < widths.Length; i++)
+            {
+                float cost = 0;
+                foreach (LeagueTeam team in Teams)
+                    if (i < team.Members.Count)
+                        cost += team.Members[i].Draft.Development.SkillCost;
+                widths[i] = maxWidth * cost / 100f / Teams.Count;
+            }
+            return (Array.AsReadOnly(widths), widths.Aggregate(0f, (sum, width) => sum + width) / widths.Length);
         }
 
         public void Reroll()
@@ -192,7 +221,8 @@ namespace ESportsClub.Club
                 members[i] = new LeagueMember(firstPlayerMemberId + i, replacedTeam.Id, draft,
                     config.Contracts.CreatePlayer(draft, OpeningDate), 5, personalities[i], claims, relations);
             }
-            return new LeagueTeam(replacedTeam.Id, PlayerClubId, replacedTeam.OriginalSlotClubId, PlayerClub.Name, members);
+            return new LeagueTeam(replacedTeam.Id, PlayerClubId, replacedTeam.OriginalSlotClubId, PlayerClub.Name,
+                PlayerClub.BadgeFigure, PlayerClub.Nation, PlayerClub.Region, members);
         }
 
         private void RequireStage(OpeningStage expected)

@@ -1,0 +1,1053 @@
+fileFormatVersion: 2
+guid: 3f72396c2837f644d8de88bd7c39ed7b
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: fps1
+  - first:
+      213: 21300002
+    second: fps2
+  - first:
+      213: 21300004
+    second: fps3
+  - first:
+      213: 21300006
+    second: fps4
+  - first:
+      213: 21300008
+    second: fps5
+  - first:
+      213: 21300010
+    second: fps6
+  - first:
+      213: 21300012
+    second: fps7
+  - first:
+      213: 21300014
+    second: fps8
+  - first:
+      213: 21300016
+    second: fps9
+  - first:
+      213: 21300018
+    second: fps10
+  - first:
+      213: 21300020
+    second: fps11
+  - first:
+      213: 21300022
+    second: fps12
+  - first:
+      213: 21300024
+    second: moba1
+  - first:
+      213: 21300026
+    second: moba2
+  - first:
+      213: 21300028
+    second: moba3
+  - first:
+      213: 21300030
+    second: moba4
+  - first:
+      213: 21300032
+    second: moba5
+  - first:
+      213: 21300034
+    second: moba6
+  - first:
+      213: 21300036
+    second: moba7
+  - first:
+      213: 21300038
+    second: moba8
+  - first:
+      213: 21300040
+    second: moba9
+  - first:
+      213: 21300042
+    second: moba10
+  - first:
+      213: 21300044
+    second: moba11
+  - first:
+      213: 21300046
+    second: moba12
+  - first:
+      213: 21300048
+    second: moba13
+  - first:
+      213: 21300050
+    second: moba14
+  - first:
+      213: 21300052
+    second: moba15
+  - first:
+      213: 21300054
+    second: fps13
+  - first:
+      213: 21300056
+    second: fps14
+  - first:
+      213: 21300058
+    second: fps15
+  - first:
+      213: 21300060
+    second: fps16
+  - first:
+      213: 21300062
+    second: moba16
+  - first:
+      213: 21300064
+    second: moba17
+  - first:
+      213: 21300066
+    second: moba18
+  - first:
+      213: 21300068
+    second: moba19
+  - first:
+      213: 21300070
+    second: moba20
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: -1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 16
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 1
+  swizzle: 50462976
+  cookieLightType: 1
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: fps1
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 467
+        width: 104
+        height: 88
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5113636}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 02305410000000000800000000000000
+      internalID: 21300000
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps2
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 394
+        width: 103
+        height: 71
+      alignment: 9
+      pivot: {x: 0.5048544, y: 0.5070422}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 22305410000000000800000000000000
+      internalID: 21300002
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps3
+      rect:
+        serializedVersion: 2
+        x: 426
+        y: 322
+        width: 76
+        height: 61
+      alignment: 9
+      pivot: {x: 0.5, y: 0.45901638}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 42305410000000000800000000000000
+      internalID: 21300004
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps4
+      rect:
+        serializedVersion: 2
+        x: 339
+        y: 448
+        width: 104
+        height: 88
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5113636}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 62305410000000000800000000000000
+      internalID: 21300006
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps5
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 649
+        width: 116
+        height: 87
+      alignment: 9
+      pivot: {x: 0.5, y: 0.51724136}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 82305410000000000800000000000000
+      internalID: 21300008
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps6
+      rect:
+        serializedVersion: 2
+        x: 325
+        y: 366
+        width: 99
+        height: 80
+      alignment: 9
+      pivot: {x: 0.5050505, y: 0.4625}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a2305410000000000800000000000000
+      internalID: 21300010
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps7
+      rect:
+        serializedVersion: 2
+        x: 232
+        y: 519
+        width: 105
+        height: 87
+      alignment: 9
+      pivot: {x: 0.50476193, y: 0.49425286}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c2305410000000000800000000000000
+      internalID: 21300012
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps8
+      rect:
+        serializedVersion: 2
+        x: 107
+        y: 411
+        width: 103
+        height: 79
+      alignment: 9
+      pivot: {x: 0.49514562, y: 0.49367088}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e2305410000000000800000000000000
+      internalID: 21300014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps9
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 323
+        width: 95
+        height: 69
+      alignment: 9
+      pivot: {x: 0.50526315, y: 0.4347826}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 03305410000000000800000000000000
+      internalID: 21300016
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps10
+      rect:
+        serializedVersion: 2
+        x: 113
+        y: 492
+        width: 104
+        height: 89
+      alignment: 9
+      pivot: {x: 0.5, y: 0.49438202}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 23305410000000000800000000000000
+      internalID: 21300018
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps11
+      rect:
+        serializedVersion: 2
+        x: 219
+        y: 441
+        width: 104
+        height: 76
+      alignment: 9
+      pivot: {x: 0.5, y: 0.47368422}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 43305410000000000800000000000000
+      internalID: 21300020
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps12
+      rect:
+        serializedVersion: 2
+        x: 313
+        y: 291
+        width: 88
+        height: 73
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4520548}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 63305410000000000800000000000000
+      internalID: 21300022
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps13
+      rect:
+        serializedVersion: 2
+        x: 426
+        y: 385
+        width: 76
+        height: 61
+      alignment: 9
+      pivot: {x: 0.5, y: 0.45901638}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 65305410000000000800000000000000
+      internalID: 21300054
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps14
+      rect:
+        serializedVersion: 2
+        x: 212
+        y: 362
+        width: 99
+        height: 77
+      alignment: 9
+      pivot: {x: 0.5050505, y: 0.44155845}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 85305410000000000800000000000000
+      internalID: 21300056
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps15
+      rect:
+        serializedVersion: 2
+        x: 106
+        y: 340
+        width: 95
+        height: 69
+      alignment: 9
+      pivot: {x: 0.50526315, y: 0.4347826}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a5305410000000000800000000000000
+      internalID: 21300058
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fps16
+      rect:
+        serializedVersion: 2
+        x: 403
+        y: 247
+        width: 88
+        height: 73
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4520548}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c5305410000000000800000000000000
+      internalID: 21300060
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba1
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 815
+        width: 128
+        height: 86
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5116279}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 83305410000000000800000000000000
+      internalID: 21300024
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba2
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 828
+        width: 128
+        height: 87
+      alignment: 9
+      pivot: {x: 0.5, y: 0.50574714}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a3305410000000000800000000000000
+      internalID: 21300026
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba3
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 740
+        width: 128
+        height: 86
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5116279}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c3305410000000000800000000000000
+      internalID: 21300028
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba4
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 917
+        width: 128
+        height: 106
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4716981}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e3305410000000000800000000000000
+      internalID: 21300030
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba5
+      rect:
+        serializedVersion: 2
+        x: 388
+        y: 626
+        width: 122
+        height: 100
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 04305410000000000800000000000000
+      internalID: 21300032
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba6
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 557
+        width: 110
+        height: 90
+      alignment: 9
+      pivot: {x: 0.5, y: 0.44444445}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 24305410000000000800000000000000
+      internalID: 21300034
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba7
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 903
+        width: 128
+        height: 120
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 44305410000000000800000000000000
+      internalID: 21300036
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba8
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 691
+        width: 125
+        height: 123
+      alignment: 9
+      pivot: {x: 0.488, y: 0.4878049}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 64305410000000000800000000000000
+      internalID: 21300038
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba9
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 728
+        width: 119
+        height: 100
+      alignment: 9
+      pivot: {x: 0.5042017, y: 0.52}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 84305410000000000800000000000000
+      internalID: 21300040
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba10
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 816
+        width: 128
+        height: 102
+      alignment: 9
+      pivot: {x: 0.5, y: 0.50980395}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a4305410000000000800000000000000
+      internalID: 21300042
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba11
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 932
+        width: 120
+        height: 91
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5714286}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4305410000000000800000000000000
+      internalID: 21300044
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba12
+      rect:
+        serializedVersion: 2
+        x: 203
+        y: 270
+        width: 72
+        height: 90
+      alignment: 9
+      pivot: {x: 0.5, y: 0.56666666}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e4305410000000000800000000000000
+      internalID: 21300046
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba13
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 920
+        width: 128
+        height: 103
+      alignment: 9
+      pivot: {x: 0.5, y: 0.46601942}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 05305410000000000800000000000000
+      internalID: 21300048
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba14
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 655
+        width: 118
+        height: 83
+      alignment: 9
+      pivot: {x: 0.5, y: 0.5903614}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 25305410000000000800000000000000
+      internalID: 21300050
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba15
+      rect:
+        serializedVersion: 2
+        x: 251
+        y: 608
+        width: 111
+        height: 81
+      alignment: 9
+      pivot: {x: 0.4954955, y: 0.5802469}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 45305410000000000800000000000000
+      internalID: 21300052
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba16
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 738
+        width: 128
+        height: 75
+      alignment: 9
+      pivot: {x: 0.5, y: 0.44}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e5305410000000000800000000000000
+      internalID: 21300062
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba17
+      rect:
+        serializedVersion: 2
+        x: 364
+        y: 538
+        width: 110
+        height: 86
+      alignment: 9
+      pivot: {x: 0.5, y: 0.41860464}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 06305410000000000800000000000000
+      internalID: 21300064
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba18
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 830
+        width: 119
+        height: 100
+      alignment: 9
+      pivot: {x: 0.5042017, y: 0.52}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 26305410000000000800000000000000
+      internalID: 21300066
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba19
+      rect:
+        serializedVersion: 2
+        x: 98
+        y: 262
+        width: 72
+        height: 76
+      alignment: 9
+      pivot: {x: 0.5, y: 0.4868421}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 46305410000000000800000000000000
+      internalID: 21300068
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moba20
+      rect:
+        serializedVersion: 2
+        x: 119
+        y: 583
+        width: 111
+        height: 70
+      alignment: 9
+      pivot: {x: 0.4954955, y: 0.51428574}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 66305410000000000800000000000000
+      internalID: 21300070
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      fps1: 21300000
+      fps10: 21300018
+      fps11: 21300020
+      fps12: 21300022
+      fps13: 21300054
+      fps14: 21300056
+      fps15: 21300058
+      fps16: 21300060
+      fps2: 21300002
+      fps3: 21300004
+      fps4: 21300006
+      fps5: 21300008
+      fps6: 21300010
+      fps7: 21300012
+      fps8: 21300014
+      fps9: 21300016
+      moba1: 21300024
+      moba10: 21300042
+      moba11: 21300044
+      moba12: 21300046
+      moba13: 21300048
+      moba14: 21300050
+      moba15: 21300052
+      moba16: 21300062
+      moba17: 21300064
+      moba18: 21300066
+      moba19: 21300068
+      moba2: 21300026
+      moba20: 21300070
+      moba3: 21300028
+      moba4: 21300030
+      moba5: 21300032
+      moba6: 21300034
+      moba7: 21300036
+      moba8: 21300038
+      moba9: 21300040
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

@@ -217,6 +217,43 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningStaff DrawStaff(IReadOnlyList<LegacyOpeningStaff> candidates) => Pick(gameRandom, candidates);
 
+        internal (string Badge, string Region)[] CreateLeagueClubIdentity() => WithUnityRandom(() =>
+            config.ClubSlots.Select((slot, index) =>
+            {
+                string badge = string.IsNullOrEmpty(slot.BadgeFigure) ? DrawClubBadge() : slot.BadgeFigure;
+                string region = string.IsNullOrEmpty(slot.Region) ? DrawRegion(rules.LeagueClubRegions[index]) : slot.Region;
+                return (badge, region);
+            }).ToArray());
+
+        private string DrawClubBadge()
+        {
+            int primary = UnityRandom.Range(0, rules.BadgeColors);
+            int secondary = 0, mark = 0;
+            switch (primary % 17)
+            {
+                case 0:
+                    secondary = UnityRandom.Range(0, 17);
+                    mark = UnityRandom.Range(34, 51);
+                    break;
+                case 1:
+                    secondary = UnityRandom.Range(0, 34);
+                    mark = UnityRandom.Range(34, 51);
+                    break;
+                case 3:
+                    secondary = UnityRandom.Range(34, 51);
+                    mark = UnityRandom.Range(0, 34);
+                    break;
+                case 4:
+                    secondary = UnityRandom.Range(34, 51);
+                    mark = UnityRandom.Range(0, 17);
+                    break;
+            }
+            int shape = UnityRandom.Range(1, rules.BadgeShapes + 1);
+            int pattern = UnityRandom.Range(1, rules.BadgePatterns + 1);
+            int logo = UnityRandom.Range(1, rules.BadgeLogos + 1);
+            return FormattableString.Invariant($"{shape}_{pattern}_{primary}_{secondary}_{logo}_{mark}");
+        }
+
         private Starter Draw(LegacyStarterRules.Template template, Identity? existing)
         {
             // The original uses Unity for ability rolls, a per-member System.Random for age and fans,

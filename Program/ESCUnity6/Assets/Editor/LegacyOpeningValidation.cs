@@ -64,7 +64,7 @@ namespace ESportsClub.Editor
             ValidateStarterRoster(config);
             ValidateOpeningLeague(config);
             ValidateOpeningStaff(config);
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts and staff setup.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts, staff and league selection data.");
         }
 
         private static void ValidateOpeningStaff(LegacyOpeningConfig config)
@@ -72,7 +72,7 @@ namespace ESportsClub.Editor
             var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             Require(!league.Coach.HasValue && !league.Observer.HasValue, "Staff must not be assigned before entering team setup.");
-            league.SelectLeague();
+            league.SelectLeague(231);
             int teamId = league.ResolveFixtureClub(1043).Id;
             var originalCoach = league.Coach ?? throw new InvalidOperationException("Team setup did not auto-select a coach.");
             var originalObserver = league.Observer ?? throw new InvalidOperationException("Team setup did not auto-select an observer.");
@@ -115,12 +115,12 @@ namespace ESportsClub.Editor
                 firstObserver.Functions.SequenceEqual(new[] { 32, 42 }), "Observer 112001 must retain its fixed identity and scouting regions.");
 
             var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
-            replay.SelectLeague();
+            replay.SelectLeague(231);
             Require(replay.Coach.Value.Staff.Id == originalCoach.Staff.Id &&
                 replay.Observer.Value.Staff.Id == originalObserver.Staff.Id, "Same migration seeds must reproduce initial staff.");
             league.BackToLeagueSelection();
             Require(!league.Coach.HasValue && !league.Observer.HasValue, "Returning to league selection must not expose staff on the restored AI team.");
-            league.SelectLeague();
+            league.SelectLeague(231);
             var (currentCoach, currentObserver) = (league.Coach.Value, league.Observer.Value);
             league.ConfirmTeam();
             Require(league.Coach.Value.Equals(currentCoach) && league.Observer.Value.Equals(currentObserver),
@@ -133,6 +133,7 @@ namespace ESportsClub.Editor
             var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             var aiTeams = league.Teams.ToArray();
+            ValidateLeagueSelection(league);
             Require(aiTeams.Select(team => team.ClubId).SequenceEqual(Enumerable.Range(1040, 12)) &&
                 aiTeams.Select(team => team.Id).Distinct().Count() == 12,
                 "The league must retain all 12 original clubs and distinct team references.");
@@ -161,9 +162,11 @@ namespace ESportsClub.Editor
                 "Template 2236001 must select the ADC and Support skill pools by the actual position index.");
 
             var appa = league.ResolveFixtureClub(1043);
-            league.SelectLeague();
+            RequireUnsupported(() => league.SelectLeague(221));
+            league.SelectLeague(231);
             var player = league.ResolveFixtureClub(1043);
             Require(player.ClubId == int.MaxValue && player.Id == appa.Id && player.Name == club.Name &&
+                player.BadgeFigure == club.BadgeFigure && player.Nation == "CHN" && player.Region == "Zhejiang" &&
                 player.Members.Count == 5 && !player.Members.Select(m => m.Id).Intersect(ai.Select(m => m.Id)).Any() &&
                 player.Members.All(m => m.Draft.TemplateId / 10000 == 269 && m.Experience == 5),
                 "Selecting the league must replace APPA with five new players and apply the automatic first reroll.");
@@ -176,7 +179,7 @@ namespace ESportsClub.Editor
             league.BackToLeagueSelection();
             Require(league.Stage == LegacyOpeningLeague.OpeningStage.LeagueSelection &&
                 league.Teams.SequenceEqual(aiTeams), "Back must restore APPA's original AI roster and contracts.");
-            league.SelectLeague();
+            league.SelectLeague(231);
             var before = league.ResolveFixtureClub(1043);
             Require(before.Members.Zip(rerolled.Members, (a, b) => a.Id == b.Id &&
                 a.Draft.PlayerIdentity.Equals(b.Draft.PlayerIdentity) && !ReferenceEquals(a.Draft, b.Draft)).All(same => same),
@@ -205,6 +208,50 @@ namespace ESportsClub.Editor
                 league.ResolveFixtureClub(1048).Name == "Mad Dog" && league.Teams.Where(t => t.OriginalSlotClubId != 1043)
                     .SequenceEqual(aiTeams.Where(t => t.OriginalSlotClubId != 1043)) && UnityEngine.Random.state.Equals(ambient),
                 "Team selection must not alter any opponent, fixture, or ambient Unity random state.");
+        }
+
+        private static void ValidateLeagueSelection(LegacyOpeningLeague league)
+        {
+            var options = league.LeagueOptions;
+            Require(options.Select(o => (o.Level, o.Id, o.Abbreviation, o.TotalPrize, o.ChampionPrize)).SequenceEqual(new[]
+            {
+                (2, 231, "LTPL", 100000L, 50000L), (3, 221, "LSPL", 300000L, 150000L), (4, 211, "LPL", 900000L, 450000L)
+            }) && options.All(o => o.ClubCount == 12 && o.SeasonStart == new DateTime(2017, 1, 1) &&
+                o.SeasonEnd == new DateTime(2017, 6, 30) && o.RuleKey == "STRINGS.CONFIG.LEAGUE.RULE_LEAGUE1"),
+                "The options must retain the original China MOBA league order, date range and championship prize.");
+            var sprites = Resources.LoadAll<Sprite>("UI/league_logos");
+            long[] expectedIds = { 21300034, 21300032, 21300030 };
+            foreach (var (option, id) in options.Zip(expectedIds, (option, id) => (option, id)))
+            {
+                var sprite = sprites.Single(s => s.name == option.Icon);
+                Require(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(sprite, out string guid, out long fileId) &&
+                    guid == "3f72396c2837f644d8de88bd7c39ed7b" && fileId == id,
+                    $"The original prefab sprite reference for {option.Abbreviation} was not preserved.");
+            }
+            var chart = league.GetLeagueSkillChart(231, 128f);
+            float[] expected = Enumerable.Range(0, 5).Select(i =>
+                league.Teams.Average(t => t.Members[i].Draft.Development.SkillCost) * 1.28f).ToArray();
+            Require(chart.RoleWidths.Zip(expected, (a, b) => Math.Abs(a - b) < 0.0001f).All(same => same) &&
+                Math.Abs(chart.TotalWidth - expected.Average()) < 0.0001f, "The AI skill chart must use all 12 clubs and five lineup slots.");
+            Require(league.Teams.Select(t => t.BadgeFigure).Distinct().Count() > 1, "The AI clubs should not all use the same badge.");
+            foreach (var team in league.Teams)
+            {
+                int[] parts = team.BadgeFigure.Split('_').Select(part => int.Parse(part, CultureInfo.InvariantCulture)).ToArray();
+                Require(parts.Length == 6 && parts[0] is >= 1 and <= 2 && parts[1] is >= 1 and <= 6 &&
+                    parts[2] is >= 0 and < 68 && parts[4] is >= 1 and <= 14 &&
+                    team.Nation == "CHN" && !string.IsNullOrWhiteSpace(team.Region),
+                    $"Club {team.ClubId} should generate an original-shaped badge and pick a region.");
+                var (secondary, mark) = (parts[3], parts[5]);
+                bool paletteMatch = (parts[2] % 17) switch
+                {
+                    0 => secondary is >= 0 and < 17 && mark is >= 34 and < 51,
+                    1 => secondary is >= 0 and < 34 && mark is >= 34 and < 51,
+                    3 => secondary is >= 34 and < 51 && mark is >= 0 and < 34,
+                    4 => secondary is >= 34 and < 51 && mark is >= 0 and < 17,
+                    _ => secondary == 0 && mark == 0
+                };
+                Require(paletteMatch, $"Club {team.ClubId} did not use the original badge contrast branches.");
+            }
         }
 
         private static void ValidateStarterRoster(LegacyOpeningConfig config)
@@ -390,6 +437,19 @@ namespace ESportsClub.Editor
                 return;
             }
             throw new InvalidOperationException($"Opening configuration accepted invalid '{parameter}'.");
+        }
+
+        private static void RequireUnsupported(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (NotSupportedException)
+            {
+                return;
+            }
+            throw new InvalidOperationException("The opening accepted team setup for an unmigrated league.");
         }
     }
 }
