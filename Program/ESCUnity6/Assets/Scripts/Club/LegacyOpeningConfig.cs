@@ -196,7 +196,10 @@ namespace ESportsClub.Club
             if (config.LeagueId == 231 && config.Nation == "CHN")
             {
                 using var rerolls = Table(memberScope, "CfgPlayerMemberRandom", "CfgTeamMember.lua");
-                config.StarterRules = new LegacyStarterRules(config, nations, rerolls, members, positions, abilities, abilityKeys);
+                using var claims = LoadTable(lua, "CfgTeamMemberClaim");
+                var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);
+                config.StarterRules = new LegacyStarterRules(config, nations, rerolls, members, positions, abilities,
+                    abilityKeys, growth);
             }
             return config;
         }
@@ -282,6 +285,22 @@ namespace ESportsClub.Club
                 return (int)d;
             (value as IDisposable)?.Dispose();
             throw new InvalidDataException($"{context}[{key}] must be an integer.");
+        }
+
+        internal static double Number(LuaTable row, object key, string context)
+        {
+            object value = row.Get<object>(key);
+            double number = value switch
+            {
+                int i => i,
+                long l => l,
+                double d => d,
+                _ => double.NaN
+            };
+            if (!double.IsNaN(number) && !double.IsInfinity(number))
+                return number;
+            (value as IDisposable)?.Dispose();
+            throw new InvalidDataException($"{context}[{key}] must be a finite number.");
         }
 
         internal static LuaTable Table<TKey>(LuaTable row, TKey key, string context) =>

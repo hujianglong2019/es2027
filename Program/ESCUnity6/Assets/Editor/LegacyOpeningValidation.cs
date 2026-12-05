@@ -60,7 +60,7 @@ namespace ESportsClub.Editor
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", Game.MOBA, 5, Finance.Normal), "level");
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", (Game)99, 2, Finance.Normal), "game");
             ValidateStarterRoster(config);
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, five original starter slots and reroll schemes.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, original starter growth and reroll schemes.");
         }
 
         private static void ValidateStarterRoster(LegacyOpeningConfig config)
@@ -86,6 +86,21 @@ namespace ESportsClub.Editor
                 "Starter identity must use the original name and portrait rules and the player's nation.");
             Require(LegacyOpeningConfig.StartDate.Year - top.PlayerIdentity.BirthDate.Year is >= 17 and <= 23,
                 "The initial top player's recorded age must be 17-23.");
+            Require(top.Growth.ExperienceMax == 25 && top.Growth.Endurance is >= 10 and <= 20 &&
+                top.Growth.Patience is >= 1 and <= 3 && top.Growth.ConversationPoolId == 1 &&
+                top.Growth.Personality is >= 1f and < 151f &&
+                new[] { 2, 3, 5, 6, 8, 9, 11, 12 }.Contains(top.Growth.ContractAttitudeId),
+                "The original top template must retain its inclusive growth and contract attitude choices.");
+            var topGoal = top.Growth.PotentialGoals.Single();
+            Require(topGoal.Target == 205 && topGoal.ClaimId is >= 200001 and <= 200006,
+                "Template 2231004 must convert the original 41.25 to 41 before scaling and choose a Low claim.");
+            var topClaims = top.Growth.TeamClaims;
+            Require(topClaims.Count == 2 && topClaims[0] == 101001 &&
+                new[] { 101002, 101004, 101005, 101006, 101007, 101008, 101009 }.Contains(topClaims[1]),
+                "Template 2231004 must expand one team requirement preset to its referenced claims.");
+            Require(starters[4].Growth.PotentialGoals.Single().ClaimId != 200004,
+                "Low claim 200004 explicitly excludes Support.");
+            ValidateTraits(top);
 
             string[] roles = { "Top", "Jungle", "Mid", "Adc", "Support" };
             Require(rerolled.Select(s => s.Positions.Single()).SequenceEqual(roles) &&
@@ -100,6 +115,8 @@ namespace ESportsClub.Editor
             RequireRejected(() => replay.Reroll(Array.Empty<LegacyStarterRoster.Starter>()), "current");
 
             var schemeSignatures = new System.Collections.Generic.HashSet<string>();
+            bool sawFractionalPreset = false;
+            bool sawEmptyPreset = false;
             for (int seed = 0; seed < 24; seed++)
             {
                 var sampleGenerator = new LegacyStarterRoster(config, seed, unitySeed: 38467);
@@ -109,13 +126,50 @@ namespace ESportsClub.Editor
                 Require(signature == "12233" || signature == "33455" || signature == "36677",
                     $"The five choices must come from one original reroll scheme, not mixed schemes: {signature}.");
                 schemeSignatures.Add(signature);
+                foreach (var member in sample)
+                    ValidateTraits(member);
+                var sampleTop = sample[0];
+                if (sampleTop.TemplateId == 2691011)
+                {
+                    var goals = sampleTop.Growth.PotentialGoals;
+                    Require(goals.Select(g => g.Target).SequenceEqual(new[] { Math.Max(245, sampleTop.Potential),
+                        Math.Max(320, sampleTop.Potential) }) && goals[0].ClaimId is >= 210001 and <= 210006 &&
+                        goals[1].ClaimId is >= 230001 and <= 230006,
+                        "Template 2691011 must preserve both rounded growth targets and their original claim difficulties.");
+                    sawFractionalPreset = true;
+                }
+                else if (sampleTop.TemplateId is 2691012 or 2691013)
+                {
+                    Require(sampleTop.Growth.PotentialGoals.Count == 0,
+                        "The original all-Undefined preset must not retain an old breakthrough after a reroll.");
+                    sawEmptyPreset = true;
+                }
             }
             Require(schemeSignatures.Count == 3, "Different seeds should exercise all three original reroll schemes.");
+            Require(sawFractionalPreset && sawEmptyPreset, "The reroll samples must cover both growth presets.");
+        }
+
+        private static void ValidateTraits(LegacyStarterRoster.Starter starter)
+        {
+            int budget = 0;
+            int lastGroup = 0;
+            foreach (int trait in starter.Growth.Traits)
+            {
+                int groupOrder = trait is >= 11 and <= 18 ? 1 : trait is >= 1 and <= 4 ? 2 : trait == 21 ? 3 : 0;
+                int weight = trait is 1 or 12 ? -1 : trait is 3 or 4 or 13 or 15 or 21 ? 1 : 0;
+                budget += weight;
+                Require(groupOrder > lastGroup && budget <= 1,
+                    "The common trait pool must respect the original group order and signed budget.");
+                lastGroup = groupOrder;
+            }
+            Require(lastGroup > 0, "The common trait pool must assign at least the original fallback trait.");
         }
 
         private static bool SameStarter(LegacyStarterRoster.Starter a, LegacyStarterRoster.Starter b) =>
             a.PlayerIdentity.Equals(b.PlayerIdentity) && a.TemplateId == b.TemplateId &&
-            a.Fans == b.Fans && a.Potential == b.Potential && a.Abilities.SequenceEqual(b.Abilities);
+            a.Fans == b.Fans && a.Potential == b.Potential && a.Abilities.SequenceEqual(b.Abilities) &&
+            a.Growth.Personality == b.Growth.Personality && a.Growth.Traits.SequenceEqual(b.Growth.Traits) &&
+            a.Growth.TeamClaims.SequenceEqual(b.Growth.TeamClaims) && a.Growth.PotentialGoals.SequenceEqual(b.Growth.PotentialGoals);
 
         private static void Require(bool condition, string message)
         {

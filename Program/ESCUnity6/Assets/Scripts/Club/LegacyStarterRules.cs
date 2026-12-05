@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using XLua;
@@ -22,6 +21,7 @@ namespace ESportsClub.Club
             public int[] Age, Fans;
             public Position[] Positions;
             public (float Min, float Max) Ability, Potential, BodyEndurance, MentalEndurance;
+            public LegacyStarterGrowthRules Growth;
         }
 
         public readonly Template[] Initial;
@@ -30,14 +30,15 @@ namespace ESportsClub.Club
         public readonly string[] PlayerRegions;
 
         public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable rerolls, LuaTable members,
-            LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys)
+            LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys,
+            LegacyStarterGrowthRules.Catalog growth)
         {
             var templates = new Dictionary<int, Template>();
             Template LoadTemplate(int id)
             {
                 if (!templates.TryGetValue(id, out Template template))
                 {
-                    template = ReadTemplate(id, members, positions, abilities, abilityKeys);
+                    template = ReadTemplate(id, members, positions, abilities, abilityKeys, growth);
                     templates.Add(id, template);
                 }
                 return template;
@@ -97,7 +98,7 @@ namespace ESportsClub.Club
         }
 
         private static Template ReadTemplate(int id, LuaTable members, LuaTable positions, LuaTable abilities,
-            Dictionary<int, string> abilityKeys)
+            Dictionary<int, string> abilityKeys, LegacyStarterGrowthRules.Catalog growth)
         {
             string context = $"CfgTeamMemberRandom[{id}]";
             using var member = Table(members, id, "CfgTeamMemberRandom");
@@ -128,7 +129,7 @@ namespace ESportsClub.Club
                 choices[i] = new Position
                 {
                     Roles = roleNames,
-                    Weights = Enumerable.Range(1, 5).Select(stat => Number(position, "a" + stat, positionContext)).ToArray()
+                    Weights = Enumerable.Range(1, 5).Select(stat => Nonnegative(position, "a" + stat, positionContext)).ToArray()
                 };
             }
             return new Template
@@ -140,30 +141,25 @@ namespace ESportsClub.Club
                 Ability = Band(band, "ability", bandContext),
                 Potential = Band(band, "potential", bandContext),
                 BodyEndurance = Band(band, "bodyEndurance", bandContext),
-                MentalEndurance = Band(band, "mentalEndurance", bandContext)
+                MentalEndurance = Band(band, "mentalEndurance", bandContext),
+                Growth = growth.Read(member, context)
             };
         }
 
         private static (float Min, float Max) Band(LuaTable row, string field, string context)
         {
-            float min = Number(row, field + "Min", context);
-            float max = Number(row, field + "Max", context);
+            float min = Nonnegative(row, field + "Min", context);
+            float max = Nonnegative(row, field + "Max", context);
             if (min > max)
                 throw new InvalidDataException($"{context}.{field} has an inverted range.");
             return (min, max);
         }
 
-        private static float Number(LuaTable row, string key, string context)
+        private static float Nonnegative(LuaTable row, string key, string context)
         {
-            object value = row.Get<object>(key);
-            if (value is int || value is long || value is double)
-            {
-                float number = Convert.ToSingle(value, CultureInfo.InvariantCulture);
-                if (!float.IsNaN(number) && !float.IsInfinity(number) && number >= 0)
-                    return number;
-            }
-            (value as IDisposable)?.Dispose();
-            throw new InvalidDataException($"{context}.{key} must be a nonnegative finite number.");
+            double number = Number(row, key, context);
+            return number >= 0 && number <= float.MaxValue ? (float)number
+                : throw new InvalidDataException($"{context}.{key} must be a nonnegative float.");
         }
     }
 }

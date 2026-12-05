@@ -34,9 +34,10 @@ namespace ESportsClub.Club
             public readonly float BodyEndurance, MentalEndurance;
             public readonly IReadOnlyList<string> Positions;
             public readonly IReadOnlyList<float> Abilities;
+            public readonly Growth Growth;
 
             internal Starter(Identity identity, int templateId, string[] positions, float[] abilities,
-                int potential, int fans, float bodyEndurance, float mentalEndurance)
+                int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth)
             {
                 PlayerIdentity = identity;
                 TemplateId = templateId;
@@ -46,6 +47,41 @@ namespace ESportsClub.Club
                 Fans = fans;
                 BodyEndurance = bodyEndurance;
                 MentalEndurance = mentalEndurance;
+                Growth = growth;
+            }
+        }
+
+        public readonly struct PotentialGoal
+        {
+            public readonly int? ClaimId;
+            public readonly int Target;
+
+            internal PotentialGoal(int? claimId, int target)
+            {
+                ClaimId = claimId;
+                Target = target;
+            }
+        }
+
+        public sealed class Growth
+        {
+            public readonly int ExperienceMax, Endurance, Patience, ContractAttitudeId, ConversationPoolId;
+            public readonly float Personality;
+            public readonly IReadOnlyList<int> TeamClaims, Traits;
+            public readonly IReadOnlyList<PotentialGoal> PotentialGoals;
+
+            internal Growth(int experienceMax, int endurance, float personality, int patience, int attitudeId,
+                int conversationId, int[] claims, int[] traits, PotentialGoal[] goals)
+            {
+                ExperienceMax = experienceMax;
+                Endurance = endurance;
+                Personality = personality;
+                Patience = patience;
+                ContractAttitudeId = attitudeId;
+                ConversationPoolId = conversationId;
+                TeamClaims = Array.AsReadOnly(claims);
+                Traits = Array.AsReadOnly(traits);
+                PotentialGoals = Array.AsReadOnly(goals);
             }
         }
 
@@ -117,6 +153,7 @@ namespace ESportsClub.Club
 
             Identity identity = existing ?? DrawIdentity(memberRandom, template.Age);
             int fans = Next(memberRandom, template.Fans[0], template.Fans[1]);
+            Growth growth = template.Growth.Roll(memberRandom, position.Roles, potential, abilities.Length);
             if (!existing.HasValue)
             {
                 // EMGame.InitPlayerCompetitionData calls InitNation after the original member is generated.
@@ -124,7 +161,7 @@ namespace ESportsClub.Club
                 identity = new Identity(identity.FirstName, identity.LastName, identity.Nickname, identity.Figure,
                     config.Nation, region, identity.BirthDate);
             }
-            return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental);
+            return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental, growth);
         }
 
         private Identity DrawIdentity(Random random, int[] age)
@@ -169,8 +206,8 @@ namespace ESportsClub.Club
             return slot >= 0 ? slot : throw new InvalidDataException($"Template {template.Id} has no MOBA starter role.");
         }
 
-        private static int Next(Random random, int min, int max) => min == max ? min : min + random.Next() % (max - min);
+        internal static int Next(Random random, int min, int max) => min == max ? min : min + random.Next() % (max - min);
 
-        private static T Pick<T>(Random random, IReadOnlyList<T> values) => values[Next(random, 0, values.Count)];
+        internal static T Pick<T>(Random random, IReadOnlyList<T> values) => values[Next(random, 0, values.Count)];
     }
 }
