@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME17",
+      "text": "中国区超级联赛MOBA"
+    },
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME22",
+      "text": "中国区甲级联赛MOBA"
+    },
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME27",
+      "text": "中国区乙级联赛MOBA"
+    },
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.RULE_LEAGUE1",
+      "text": "每年由春季赛和夏季赛组成，每季分为常规赛与升降级赛两部分。积分和排名靠前的队伍可以和上级联赛中的垫底队伍进行升降级赛决定是否能升级。而积分和排名垫底的队伍必须和下级联赛中的顶尖队伍进行升降级赛决定是否能够保/降级。"
+    },
+    {
+      "key": "STRINGS.UI.LEAGUESELECT.LEVEL_HARD",
+      "text": "困难"
+    },
+    {
+      "key": "STRINGS.UI.LEAGUESELECT.LEVEL_NORMAL",
+      "text": "普通"
+    },
+    {
+      "key": "STRINGS.UI.LEAGUESELECT.LEVEL_SIMPLE",
+      "text": "简单"
+    },
+    {
+      "key": "STRINGS.UI.LEAGUESELECT.TIP_HARD",
+      "text": "适合深入了解游戏的玩家"
+    },
+    {
+      "key": "STRINGS.UI.LEAGUESELECT.TIP_NORMAL",
+      "text": "适合对游戏有一定了解的玩家"
+    },
+    {
+      "key": "STRINGS.UI.LEAGUESELECT.TIP_SIMPLE",
+      "text": "适合新手玩家"
+    }
+  ]
+}

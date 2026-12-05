@@ -16,7 +16,7 @@ namespace ESportsClub.Club
             public ClubIdentity(string name, string managerNickname, string badgeFigure, string nation, string region)
             {
                 Name = Required(name, nameof(name));
-                ManagerNickname = Required(managerNickname, nameof(managerNickname));
+                ManagerNickname = managerNickname ?? throw new ArgumentNullException(nameof(managerNickname));
                 BadgeFigure = Required(badgeFigure, nameof(badgeFigure));
                 Nation = Required(nation, nameof(nation));
                 Region = Required(region, nameof(region));
@@ -89,6 +89,7 @@ namespace ESportsClub.Club
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
         public int InitialCredit => config.InitialCredit;
+        public int SupportedLeagueId => config.LeagueId;
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
 
         public LegacyOpeningLeague(LegacyOpeningConfig config, ClubIdentity club, int gameSeed, int unitySeed)

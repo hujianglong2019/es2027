@@ -1,4 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,6 +14,7 @@ namespace ESportsClub.Club
         [SerializeField] private Image _di;
         [SerializeField] private Image _di2;
         [SerializeField] private Image _logo;
+        [SerializeField] private TMP_Text _textMeshName;
 
         private static readonly Dictionary<string, Sprite> Sprites = new();
 
@@ -32,6 +37,22 @@ namespace ESportsClub.Club
             ShowFrame(frame);
             ShowPattern(frame, pattern, texture);
             ShowLogo(logo, mark);
+        }
+
+        internal void ShowNamedBadge(string clubName, string figure, Color[] palette)
+        {
+            string[] parts = figure.Split('_');
+            var values = new int[6];
+            if (parts.Length != values.Length)
+                throw new InvalidDataException($"Invalid legacy club badge '{figure}'.");
+            for (int i = 0; i < values.Length; i++)
+                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out values[i]))
+                    throw new InvalidDataException($"Invalid legacy club badge '{figure}'.");
+            if (values[2] >= palette.Length || values[3] >= palette.Length || values[5] >= palette.Length)
+                throw new ArgumentOutOfRangeException(nameof(figure), figure, "Legacy club badge colors are outside the palette.");
+            _textMeshName.richText = false;
+            _textMeshName.text = clubName;
+            ShowBadge(values[0], values[1], palette[values[2]], palette[values[3]], values[4], palette[values[5]]);
         }
 
         private static void SetLayer(Image image, string key, Color color)

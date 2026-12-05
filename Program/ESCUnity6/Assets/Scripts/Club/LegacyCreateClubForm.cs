@@ -58,6 +58,7 @@ namespace ESportsClub.Club
 
         public event Action<Request> Confirmed;
         public event Action Cancelled;
+        internal Color[] BadgePalette => config.Colors;
 
         private void Awake()
         {

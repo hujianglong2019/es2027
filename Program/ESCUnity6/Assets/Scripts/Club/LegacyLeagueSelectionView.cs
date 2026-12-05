@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyLeagueSelectionView : MonoBehaviour
+    {
+        [Serializable]
+        private struct Label
+        {
+            public string key, text;
+        }
+
+        [Serializable]
+        private sealed class LabelTable
+        {
+            public Label[] entries;
+        }
+
+        [SerializeField] private LegacyLeagueCard itemTemplate;
+        [SerializeField] private ScrollRect leagues;
+        [SerializeField] private Text title, championPrize, description;
+        [SerializeField] private LegacyClubBadgeView[] clubBadges;
+        [SerializeField] private RectTransform totalWidth;
+        [SerializeField] private RectTransform[] roleWidths;
+        [SerializeField] private GameObject heroInfo;
+        [SerializeField] private float maxWidth;
+        [SerializeField] private Button back, next;
+
+        private Dictionary<string, string> labels;
+        private Dictionary<string, Sprite> logos;
+        private LegacyLeagueCard[] cards;
+        private LegacyOpeningLeague league;
+        private Color[] badgePalette;
+
+        public event Action Back;
+        public event Action<int> Confirmed;
+        public int SelectedLeagueId { get; private set; }
+
+        private void Awake()
+        {
+            back.onClick.AddListener(() => Back?.Invoke());
+            next.onClick.AddListener(() =>
+            {
+                if (next.interactable)
+                    Confirmed?.Invoke(SelectedLeagueId);
+            });
+        }
+
+        internal void Show(LegacyOpeningLeague state, Color[] colors)
+        {
+            league = state ?? throw new ArgumentNullException(nameof(state));
+            badgePalette = colors ?? throw new ArgumentNullException(nameof(colors));
+            if (cards == null)
+                CreateCards();
+            int index = 0;
+            for (int i = 0; i < league.LeagueOptions.Count; i++)
+                if (league.LeagueOptions[i].Id == SelectedLeagueId)
+                {
+                    index = i;
+                    break;
+                }
+            Select(index);
+            cards[index].Focus();
+        }
+
+        private void CreateCards()
+        {
+            const string labelPath = "Configuration/LegacyOpening/league_selection_labels";
+            TextAsset text = Resources.Load<TextAsset>(labelPath) ??
+                throw new FileNotFoundException($"Missing original league selection labels '{labelPath}'.");
+            labels = JsonUtility.FromJson<LabelTable>(text.text).entries.ToDictionary(entry => entry.key, entry => entry.text);
+            logos = Resources.LoadAll<Sprite>("UI/league_logos").ToDictionary(sprite => sprite.name);
+            cards = new LegacyLeagueCard[league.LeagueOptions.Count];
+            var size = ((RectTransform)itemTemplate.transform).sizeDelta;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var option = league.LeagueOptions[i];
+                var card = Instantiate(itemTemplate, leagues.content);
+                var rect = (RectTransform)card.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+                rect.anchoredPosition = new Vector2(0, -size.y * i);
+                int index = i;
+                string difficulty = option.Level switch
+                {
+                    2 => "SIMPLE",
+                    3 => "NORMAL",
+                    4 => "HARD",
+                    _ => throw new InvalidDataException($"Unsupported league level {option.Level}.")
+                };
+                const string key = "STRINGS.UI.LEAGUESELECT.";
+                card.Bind(labels[option.NameKey], logos[option.Icon], SeasonLabel(option),
+                    labels[key + "LEVEL_" + difficulty], labels[key + "TIP_" + difficulty], () => Select(index));
+                card.name = option.Abbreviation;
+                card.gameObject.SetActive(true);
+                cards[i] = card;
+            }
+            leagues.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size.y * cards.Length);
+            leagues.verticalNormalizedPosition = 1;
+        }
+
+        private void Select(int index)
+        {
+            LegacyOpeningConfig.LeagueOption option = league.LeagueOptions[index];
+            SelectedLeagueId = option.Id;
+            for (int i = 0; i < cards.Length; i++)
+                cards[i].SetSelected(i == index);
+            title.text = labels[option.NameKey];
+            description.text = labels[option.RuleKey];
+            championPrize.text = "$" + option.ChampionPrize.ToString("N0", CultureInfo.InvariantCulture);
+
+            bool supported = option.Id == league.SupportedLeagueId;
+            next.interactable = supported && Confirmed != null;
+            heroInfo.SetActive(supported);
+            for (int i = 0; i < clubBadges.Length; i++)
+            {
+                bool show = supported && i < 11 && i < league.Teams.Count;
+                clubBadges[i].gameObject.SetActive(show);
+                if (show)
+                {
+                    var team = league.Teams[i];
+                    clubBadges[i].ShowNamedBadge(team.Name, team.BadgeFigure, badgePalette);
+                }
+            }
+            if (supported)
+            {
+                var chart = league.GetLeagueSkillChart(option.Id, maxWidth);
+                for (int i = 0; i < roleWidths.Length; i++)
+                    SetWidth(roleWidths[i], chart.RoleWidths[i]);
+                SetWidth(totalWidth, chart.TotalWidth);
+            }
+        }
+
+        private static string SeasonLabel(LegacyOpeningConfig.LeagueOption option) => FormattableString.Invariant(
+            $"{option.SeasonStart.Year} , S1     {option.SeasonStart:dd/MM/yyyy} - {option.SeasonEnd:dd/MM/yyyy}");
+
+        private static void SetWidth(RectTransform rect, float width) =>
+            rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
+    }
+}
