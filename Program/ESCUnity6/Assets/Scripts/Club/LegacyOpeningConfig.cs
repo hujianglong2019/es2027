@@ -53,20 +53,22 @@ namespace ESportsClub.Club
 
         public readonly int LeagueId, Level, PlayerSlotIndex, RegularLoops, MatchType;
         public readonly Game GameType;
-        public readonly string Division, LeagueNameKey;
+        public readonly string Nation, Division, LeagueNameKey;
         public readonly long InitialFunds;
         public readonly int InitialCredit;
         public readonly IReadOnlyList<ClubSlot> ClubSlots;
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
+        internal LegacyStarterRules StarterRules { get; private set; }
 
-        private LegacyOpeningConfig(LuaTable league, Game game, string division, int level, int playerSlotIndex,
+        private LegacyOpeningConfig(LuaTable league, Game game, string nation, string division, int level, int playerSlotIndex,
             (long Funds, int Credit) finance, ClubSlot[] slots, (string[] Nicknames, string[] First, string[] Last) names)
         {
             string context = $"CfgCompetition ({game}/{division}/{level})";
             LeagueId = Integer(league, "id", context);
             Level = level;
             GameType = game;
+            Nation = nation;
             Division = division;
             LeagueNameKey = league.Get<string>("name");
             PlayerSlotIndex = playerSlotIndex;
@@ -158,11 +160,11 @@ namespace ESportsClub.Club
             using var members = Table(memberScope, "CfgTeamMemberRandom", "CfgTeamMember.lua");
             using var positions = Table(memberScope, "CfgGamePositionRandom", "CfgTeamMember.lua");
             using var abilities = Table(memberScope, "CfgTeamMemberCommon", "CfgTeamMember.lua");
-            var abilityIds = new HashSet<int>();
+            var abilityKeys = new Dictionary<int, string>();
             abilities.ForEach<string, LuaTable>((key, row) =>
             {
                 using (row)
-                    abilityIds.Add(Integer(row, "abilityLevel", $"CfgTeamMemberCommon[{key}]"));
+                    abilityKeys.Add(Integer(row, "abilityLevel", $"CfgTeamMemberCommon[{key}]"), key);
             });
 
             var slots = new ClubSlot[teamCount];
@@ -184,23 +186,29 @@ namespace ESportsClub.Club
                     (Math.Max(count[0], count[1] - 1) > fixedMembers.Length && randomIds.Length == 0))
                     throw new InvalidDataException($"{teamContext} has invalid member slots.");
 
-                MemberTemplate[] templates = randomIds.Select(id => ReadMember(id, members, positions, abilityIds)).ToArray();
+                MemberTemplate[] templates = randomIds.Select(id => ReadMember(id, members, positions, abilityKeys)).ToArray();
                 slots[i] = new ClubSlot(clubId, name, templateId, count, fixedMembers, templates);
             }
 
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
-            return new LegacyOpeningConfig(league, game, division, level, playerSlot, openingFinance, slots,
+            var config = new LegacyOpeningConfig(league, game, nation, division, level, playerSlot, openingFinance, slots,
                 ReadNames(names, nation));
+            if (config.LeagueId == 231 && config.Nation == "CHN")
+            {
+                using var rerolls = Table(memberScope, "CfgPlayerMemberRandom", "CfgTeamMember.lua");
+                config.StarterRules = new LegacyStarterRules(config, nations, rerolls, members, positions, abilities, abilityKeys);
+            }
+            return config;
         }
 
-        private static MemberTemplate ReadMember(int id, LuaTable members, LuaTable positions, HashSet<int> abilityIds)
+        private static MemberTemplate ReadMember(int id, LuaTable members, LuaTable positions, Dictionary<int, string> abilityKeys)
         {
             string context = $"CfgTeamMemberRandom[{id}]";
             using var row = Table(members, id, "CfgTeamMemberRandom");
             int abilityId = Integer(row, "abilityLevel", context);
             int[] age = Range(row, "age", context);
             using var choices = Table(row, "position", context);
-            if (id != Integer(row, "id", context) || !abilityIds.Contains(abilityId) || choices.Length == 0)
+            if (id != Integer(row, "id", context) || !abilityKeys.ContainsKey(abilityId) || choices.Length == 0)
                 throw new InvalidDataException($"{context} has an invalid ID, ability level {abilityId}, or position list.");
             var positionIds = new string[choices.Length];
             for (int i = 0; i < positionIds.Length; i++)
@@ -246,7 +254,7 @@ namespace ESportsClub.Club
             return (nicknames.ToArray(), first.ToArray(), last.ToArray());
         }
 
-        private static int[] Range(LuaTable row, string key, string context)
+        internal static int[] Range(LuaTable row, string key, string context)
         {
             int[] values = Integers(row, key, context);
             if (values.Length != 2 || values[0] < 0 || values[0] > values[1])
@@ -254,7 +262,7 @@ namespace ESportsClub.Club
             return values;
         }
 
-        private static int[] Integers(LuaTable row, string key, string context)
+        internal static int[] Integers(LuaTable row, string key, string context)
         {
             using var array = Table(row, key, context);
             var values = new int[array.Length];
@@ -263,7 +271,7 @@ namespace ESportsClub.Club
             return values;
         }
 
-        private static int Integer(LuaTable row, object key, string context)
+        internal static int Integer(LuaTable row, object key, string context)
         {
             object value = row.Get<object>(key);
             if (value is int i)
@@ -276,7 +284,7 @@ namespace ESportsClub.Club
             throw new InvalidDataException($"{context}[{key}] must be an integer.");
         }
 
-        private static LuaTable Table<TKey>(LuaTable row, TKey key, string context) =>
+        internal static LuaTable Table<TKey>(LuaTable row, TKey key, string context) =>
             row.Get<TKey, LuaTable>(key) ?? throw new InvalidDataException($"{context}[{key}] is missing its Lua table.");
 
         private static LuaTable LoadTable(LuaEnv lua, string name) =>

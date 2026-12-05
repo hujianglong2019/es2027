@@ -59,8 +59,63 @@ namespace ESportsClub.Editor
             RequireRejected(() => LegacyOpeningConfig.Load("INVALID", Game.MOBA, 2, Finance.Normal), "nation");
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", Game.MOBA, 5, Finance.Normal), "level");
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", (Game)99, 2, Finance.Normal), "game");
-            Debug.Log("Legacy opening validation passed: league 231, 12 club slots, 22 rounds, 132 fixtures.");
+            ValidateStarterRoster(config);
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, five original starter slots and reroll schemes.");
         }
+
+        private static void ValidateStarterRoster(LegacyOpeningConfig config)
+        {
+            UnityEngine.Random.State ambient = UnityEngine.Random.state;
+            var generator = new LegacyStarterRoster(config, gameSeed: 17729, unitySeed: 38467);
+            var starters = generator.CreateInitial();
+            var rerolled = generator.Reroll(starters);
+            Require(UnityEngine.Random.state.Equals(ambient), "Generating a draft must not advance the scene RNG.");
+            Require(starters.Select(s => s.TemplateId).SequenceEqual(
+                new[] { 2231004, 2232004, 2233004, 2234004, 2235004 }), "Initial player draft did not inherit the original seat templates.");
+
+            var top = starters[0];
+            float[] weights = { 0.5f, 1f, 0.6f, 0.8f, 0.85f };
+            Require(top.Abilities.Count == weights.Length &&
+                top.Abilities.Select((a, i) => a >= 43f * weights[i] * 0.9f && a <= 45f * weights[i]).All(valid => valid),
+                "The original top template requires the 43-45 ability band scaled by five role weights and jitter.");
+            Require(top.Fans >= 40000 && top.Fans < 50000 && top.BodyEndurance == 0 && top.MentalEndurance == 0,
+                "The initial top template must retain its fans and endurance ranges.");
+            Require(starters.All(s => s.PlayerIdentity.Nation == "CHN" && !string.IsNullOrEmpty(s.PlayerIdentity.Region) &&
+                config.FirstNames.Contains(s.PlayerIdentity.FirstName) && config.LastNames.Contains(s.PlayerIdentity.LastName) &&
+                config.Nicknames.Contains(s.PlayerIdentity.Nickname) && s.PlayerIdentity.Figure.StartsWith("head", StringComparison.Ordinal)),
+                "Starter identity must use the original name and portrait rules and the player's nation.");
+            Require(LegacyOpeningConfig.StartDate.Year - top.PlayerIdentity.BirthDate.Year is >= 17 and <= 23,
+                "The initial top player's recorded age must be 17-23.");
+
+            string[] roles = { "Top", "Jungle", "Mid", "Adc", "Support" };
+            Require(rerolled.Select(s => s.Positions.Single()).SequenceEqual(roles) &&
+                rerolled.Select(s => s.PlayerIdentity).SequenceEqual(starters.Select(s => s.PlayerIdentity)),
+                "The original reroll allocates one starter per role without rerolling identity.");
+            var replay = new LegacyStarterRoster(config, gameSeed: 17729, unitySeed: 38467);
+            var replayInitial = replay.CreateInitial();
+            Require(starters.Zip(replayInitial, SameStarter).All(same => same), "Identical migration seeds must reproduce the initial draft.");
+            var replayTeamInit = new LegacyStarterRoster(config, gameSeed: 17729, unitySeed: 38467).CreateTeamInitDraft();
+            Require(rerolled.Zip(replayTeamInit, SameStarter).All(same => same),
+                "Entering team setup must apply the original automatic first reroll.");
+            RequireRejected(() => replay.Reroll(Array.Empty<LegacyStarterRoster.Starter>()), "current");
+
+            var schemeSignatures = new System.Collections.Generic.HashSet<string>();
+            for (int seed = 0; seed < 24; seed++)
+            {
+                var sampleGenerator = new LegacyStarterRoster(config, seed, unitySeed: 38467);
+                var sample = sampleGenerator.Reroll(starters);
+                string signature = string.Concat(sample.Select(s => (s.TemplateId % 10).ToString(CultureInfo.InvariantCulture))
+                    .OrderBy(t => t, StringComparer.Ordinal));
+                Require(signature == "12233" || signature == "33455" || signature == "36677",
+                    $"The five choices must come from one original reroll scheme, not mixed schemes: {signature}.");
+                schemeSignatures.Add(signature);
+            }
+            Require(schemeSignatures.Count == 3, "Different seeds should exercise all three original reroll schemes.");
+        }
+
+        private static bool SameStarter(LegacyStarterRoster.Starter a, LegacyStarterRoster.Starter b) =>
+            a.PlayerIdentity.Equals(b.PlayerIdentity) && a.TemplateId == b.TemplateId &&
+            a.Fans == b.Fans && a.Potential == b.Potential && a.Abilities.SequenceEqual(b.Abilities);
 
         private static void Require(bool condition, string message)
         {

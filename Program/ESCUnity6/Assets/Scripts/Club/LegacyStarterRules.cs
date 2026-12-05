@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyStarterRules
+    {
+        internal sealed class Position
+        {
+            public string[] Roles;
+            public float[] Weights;
+        }
+
+        internal sealed class Template
+        {
+            public int Id;
+            public int[] Age, Fans;
+            public Position[] Positions;
+            public (float Min, float Max) Ability, Potential, BodyEndurance, MentalEndurance;
+        }
+
+        public readonly Template[] Initial;
+        public readonly Template[][][] Schemes;
+        public readonly (string Nation, string[] Regions)[] DivisionNations;
+        public readonly string[] PlayerRegions;
+
+        public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable rerolls, LuaTable members,
+            LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys)
+        {
+            var templates = new Dictionary<int, Template>();
+            Template LoadTemplate(int id)
+            {
+                if (!templates.TryGetValue(id, out Template template))
+                {
+                    template = ReadTemplate(id, members, positions, abilities, abilityKeys);
+                    templates.Add(id, template);
+                }
+                return template;
+            }
+
+            ClubSlot slot = config.PlayerSlot;
+            if (slot.FixedMemberIds.Count != 0 || slot.MinRosterSize < 5 || slot.RandomMembers.Count == 0)
+                throw new NotSupportedException("Starter generation requires at least five random slots and no fixed members.");
+            Initial = Enumerable.Range(0, 5)
+                .Select(index => LoadTemplate(slot.RandomMembers[Math.Min(index, slot.RandomMembers.Count - 1)].Id))
+                .ToArray();
+
+            var schemes = new List<Template[][]>();
+            rerolls.ForEach<int, LuaTable>((id, row) =>
+            {
+                using (row)
+                {
+                    string context = $"CfgPlayerMemberRandom[{id}]";
+                    if (row.Get<string>("game") != config.GameType.ToString() ||
+                        row.Get<string>("division") != config.Division || Integer(row, "leagueLevel", context) != config.Level)
+                        return;
+                    var pools = new Template[5][];
+                    for (int i = 0; i < pools.Length; i++)
+                    {
+                        pools[i] = Integers(row, $"member{i + 1}", context).Select(LoadTemplate).ToArray();
+                        if (pools[i].Length == 0 || pools[i].Any(t => t.Positions.Any(p =>
+                            p.Roles.Length != 1 || p.Roles[0] != t.Positions[0].Roles[0])))
+                            throw new InvalidDataException($"{context} requires nonempty starter pools with a consistent role per template.");
+                    }
+                    schemes.Add(pools);
+                }
+            });
+            if (schemes.Count == 0)
+                throw new InvalidDataException($"No CfgPlayerMemberRandom schemes for league {config.LeagueId}.");
+            Schemes = schemes.ToArray();
+
+            var divisionNations = new List<(string, string[])>();
+            string[] playerRegions = null;
+            nations.ForEach<string, LuaTable>((key, row) =>
+            {
+                using (row)
+                {
+                    if (row.Get<string>("divisionMoba") != config.Division)
+                        return;
+                    if (key != "CHN" && key != "HKG" && key != "TPE")
+                        throw new NotSupportedException($"Starter generation has no name pool for '{key}'.");
+                    string[] entries = row.Get<string>("region")?.Split(',');
+                    if (entries == null || entries.Any(string.IsNullOrWhiteSpace))
+                        throw new InvalidDataException($"CfgNation[{key}] has missing regions.");
+                    divisionNations.Add((key, entries));
+                    if (key == config.Nation)
+                        playerRegions = entries;
+                }
+            });
+            PlayerRegions = playerRegions ?? throw new InvalidDataException($"No regions for '{config.Nation}'.");
+            DivisionNations = divisionNations.ToArray();
+        }
+
+        private static Template ReadTemplate(int id, LuaTable members, LuaTable positions, LuaTable abilities,
+            Dictionary<int, string> abilityKeys)
+        {
+            string context = $"CfgTeamMemberRandom[{id}]";
+            using var member = Table(members, id, "CfgTeamMemberRandom");
+            using var nation = Table(member, "nation", context);
+            using var region = Table(member, "region", context);
+            if (nation.Length != 0 || region.Length != 0)
+                throw new NotSupportedException($"{context} overrides the division nationality or regions.");
+            int abilityId = Integer(member, "abilityLevel", context);
+            if (Integer(member, "id", context) != id || !abilityKeys.TryGetValue(abilityId, out string abilityKey))
+                throw new InvalidDataException($"{context} has an invalid ID or ability level.");
+            using var band = Table(abilities, abilityKey, "CfgTeamMemberCommon");
+            string bandContext = $"CfgTeamMemberCommon[{abilityId}]";
+            using var positionIds = Table(member, "position", context);
+            if (positionIds.Length == 0)
+                throw new InvalidDataException($"{context} has no position pools.");
+            var choices = new Position[positionIds.Length];
+            for (int i = 0; i < choices.Length; i++)
+            {
+                string key = positionIds.Get<int, string>(i + 1);
+                if (string.IsNullOrEmpty(key))
+                    throw new InvalidDataException($"{context} has an invalid position at slot {i + 1}.");
+                using var position = Table(positions, key, "CfgGamePositionRandom");
+                string positionContext = $"CfgGamePositionRandom[{key}]";
+                using var roles = Table(position, "position", positionContext);
+                var roleNames = Enumerable.Range(1, roles.Length).Select(roles.Get<int, string>).ToArray();
+                if (roleNames.Length == 0 || roleNames.Any(string.IsNullOrEmpty))
+                    throw new InvalidDataException($"{positionContext} has no roles.");
+                choices[i] = new Position
+                {
+                    Roles = roleNames,
+                    Weights = Enumerable.Range(1, 5).Select(stat => Number(position, "a" + stat, positionContext)).ToArray()
+                };
+            }
+            return new Template
+            {
+                Id = id,
+                Age = Range(member, "age", context),
+                Fans = Range(member, "fans", context),
+                Positions = choices,
+                Ability = Band(band, "ability", bandContext),
+                Potential = Band(band, "potential", bandContext),
+                BodyEndurance = Band(band, "bodyEndurance", bandContext),
+                MentalEndurance = Band(band, "mentalEndurance", bandContext)
+            };
+        }
+
+        private static (float Min, float Max) Band(LuaTable row, string field, string context)
+        {
+            float min = Number(row, field + "Min", context);
+            float max = Number(row, field + "Max", context);
+            if (min > max)
+                throw new InvalidDataException($"{context}.{field} has an inverted range.");
+            return (min, max);
+        }
+
+        private static float Number(LuaTable row, string key, string context)
+        {
+            object value = row.Get<object>(key);
+            if (value is int || value is long || value is double)
+            {
+                float number = Convert.ToSingle(value, CultureInfo.InvariantCulture);
+                if (!float.IsNaN(number) && !float.IsInfinity(number) && number >= 0)
+                    return number;
+            }
+            (value as IDisposable)?.Dispose();
+            throw new InvalidDataException($"{context}.{key} must be a nonnegative finite number.");
+        }
+    }
+}
