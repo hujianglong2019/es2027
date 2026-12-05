@@ -6,7 +6,7 @@ using UnityRandom = UnityEngine.Random;
 
 namespace ESportsClub.Club
 {
-    // The pre-contract starter fields only. This is not a complete EMTeamMember or a save model.
+    // Generates the opening members, not a complete EMTeamMember or save model.
     public sealed class LegacyStarterRoster
     {
         public readonly struct Identity
@@ -39,11 +39,18 @@ namespace ESportsClub.Club
 
             internal Starter(Identity identity, int templateId, string[] positions, float[] abilities,
                 int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth, Specialization development)
+                : this(identity, templateId, Array.AsReadOnly(positions), Array.AsReadOnly(abilities),
+                    potential, fans, bodyEndurance, mentalEndurance, growth, development)
+            {
+            }
+
+            private Starter(Identity identity, int templateId, IReadOnlyList<string> positions, IReadOnlyList<float> abilities,
+                int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth, Specialization development)
             {
                 PlayerIdentity = identity;
                 TemplateId = templateId;
-                Positions = Array.AsReadOnly(positions);
-                Abilities = Array.AsReadOnly(abilities);
+                Positions = positions;
+                Abilities = abilities;
                 Potential = potential;
                 Fans = fans;
                 BodyEndurance = bodyEndurance;
@@ -51,6 +58,11 @@ namespace ESportsClub.Club
                 Growth = growth;
                 Development = development;
             }
+
+            internal Starter AssignClubNation(string nation, string region) =>
+                new(new Identity(PlayerIdentity.FirstName, PlayerIdentity.LastName, PlayerIdentity.Nickname,
+                    PlayerIdentity.Figure, nation, region, PlayerIdentity.BirthDate), TemplateId, Positions, Abilities,
+                    Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development);
         }
 
         public readonly struct HeroSkill
@@ -139,7 +151,8 @@ namespace ESportsClub.Club
         }
 
         public IReadOnlyList<Starter> CreateInitial() => WithUnityRandom(() =>
-            Array.AsReadOnly(rules.Initial.Select(t => Draw(t, null)).ToArray()));
+            Array.AsReadOnly(rules.Initial.Select(t => Draw(t, null)
+                .AssignClubNation(config.Nation, DrawRegion(rules.PlayerRegions))).ToArray()));
 
         public IReadOnlyList<Starter> CreateTeamInitDraft() => Reroll(CreateInitial());
 
@@ -164,6 +177,39 @@ namespace ESportsClub.Club
                 }
                 return Array.AsReadOnly(next);
             });
+        }
+
+        internal (Starter Member, LegacyOpeningContracts.Terms Contract)[][] CreateAiRosters() => WithUnityRandom(() =>
+        {
+            var sizes = config.ClubSlots.Select(slot => UnityRandom.Range(slot.MinRosterSize, slot.MaxRosterSizeExclusive)).ToArray();
+            var teams = new (Starter, LegacyOpeningContracts.Terms)[sizes.Length][];
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                var templates = rules.LeagueTeams[i];
+                Starter[] members = Enumerable.Range(0, sizes[i])
+                    .Select(index => Draw(templates[Math.Min(index, templates.Length - 1)], null)).ToArray();
+                teams[i] = members.Select(member =>
+                    (member, config.Contracts.CreateAi(member, LegacyOpeningConfig.StartDate))).ToArray();
+            }
+
+            // EMGame.InitGameData assigns each existing member its club's nation after generating teams.
+            for (int i = 0; i < teams.Length; i++)
+                for (int j = 0; j < teams[i].Length; j++)
+                    teams[i][j].Item1 = teams[i][j].Item1.AssignClubNation(config.ClubSlots[i].Nation,
+                        DrawRegion(rules.LeagueClubRegions[i]));
+            return teams;
+        });
+
+        private static string DrawRegion(string[] regions) => regions[UnityRandom.Range(0, regions.Length)];
+
+        internal float DrawTeammatePersonality(float captain)
+        {
+            float value = captain + (-18f + (float)gameRandom.NextDouble() * 36f);
+            if (value > 150f)
+                value -= 150f;
+            if (value < 0f)
+                value += 150f;
+            return value;
         }
 
         private Starter Draw(LegacyStarterRules.Template template, Identity? existing)
@@ -192,13 +238,6 @@ namespace ESportsClub.Club
             Growth growth = template.Growth.Roll(memberRandom, position.Roles, potential, abilities.Length);
             Specialization development = template.Development.Roll(memberRandom, positionIndex,
                 LegacyOpeningConfig.StartDate.Year - identity.BirthDate.Year, abilities.Length);
-            if (!existing.HasValue)
-            {
-                // EMGame.InitPlayerCompetitionData calls InitNation after the original member is generated.
-                string region = rules.PlayerRegions[UnityRandom.Range(0, rules.PlayerRegions.Length)];
-                identity = new Identity(identity.FirstName, identity.LastName, identity.Nickname, identity.Figure,
-                    config.Nation, region, identity.BirthDate);
-            }
             return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental, growth, development);
         }
 

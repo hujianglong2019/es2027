@@ -26,14 +26,18 @@ namespace ESportsClub.Club
         }
 
         public readonly Template[] Initial;
+        public readonly Template[][] LeagueTeams;
         public readonly Template[][][] Schemes;
         public readonly (string Nation, string[] Regions)[] DivisionNations;
+        public readonly string[][] LeagueClubRegions;
         public readonly string[] PlayerRegions;
+        public readonly LegacyStarterGrowthRules.Catalog Growth;
 
         public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable rerolls, LuaTable members,
             LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys,
             LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development)
         {
+            Growth = growth;
             var templates = new Dictionary<int, Template>();
             Template LoadTemplate(int id)
             {
@@ -45,12 +49,12 @@ namespace ESportsClub.Club
                 return template;
             }
 
-            ClubSlot slot = config.PlayerSlot;
-            if (slot.FixedMemberIds.Count != 0 || slot.MinRosterSize < 5 || slot.RandomMembers.Count == 0)
-                throw new NotSupportedException("Starter generation requires at least five random slots and no fixed members.");
-            Initial = Enumerable.Range(0, 5)
-                .Select(index => LoadTemplate(slot.RandomMembers[Math.Min(index, slot.RandomMembers.Count - 1)].Id))
-                .ToArray();
+            if (config.ClubSlots.Any(slot => slot.FixedMemberIds.Count != 0 ||
+                slot.MinRosterSize < 5 || slot.RandomMembers.Count == 0))
+                throw new NotSupportedException("Opening team generation requires at least five random slots and no fixed members.");
+            LeagueTeams = config.ClubSlots.Select(slot => slot.RandomMembers.Select(t => LoadTemplate(t.Id)).ToArray()).ToArray();
+            Template[] original = LeagueTeams[config.PlayerSlotIndex];
+            Initial = Enumerable.Range(0, 5).Select(index => original[Math.Min(index, original.Length - 1)]).ToArray();
 
             var schemes = new List<Template[][]>();
             rerolls.ForEach<int, LuaTable>((id, row) =>
@@ -96,6 +100,9 @@ namespace ESportsClub.Club
             });
             PlayerRegions = playerRegions ?? throw new InvalidDataException($"No regions for '{config.Nation}'.");
             DivisionNations = divisionNations.ToArray();
+            var regionsByNation = DivisionNations.ToDictionary(row => row.Nation, row => row.Regions, StringComparer.Ordinal);
+            LeagueClubRegions = config.ClubSlots.Select(slot => regionsByNation.TryGetValue(slot.Nation, out string[] regions)
+                ? regions : throw new InvalidDataException($"No opening regions for club {slot.ClubId} ({slot.Nation}).")).ToArray();
         }
 
         private static Template ReadTemplate(int id, LuaTable members, LuaTable positions, LuaTable abilities,

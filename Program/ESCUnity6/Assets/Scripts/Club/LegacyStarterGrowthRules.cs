@@ -97,6 +97,7 @@ namespace ESportsClub.Club
             private readonly List<int> traitGroups = new();
             private readonly List<(int Id, Difficulty Difficulty, string[] Positions)> claims = new();
             private readonly HashSet<int> claimIds = new();
+            private readonly HashSet<int> teammateClaimIds = new();
             private readonly HashSet<int> attitudeIds, conversationIds;
 
             public IReadOnlyList<int> TraitGroups => traitGroups;
@@ -110,6 +111,8 @@ namespace ESportsClub.Club
                         string context = $"CfgTeamMemberClaim[{id}]";
                         if (Integer(row, "id", context) != id || !claimIds.Add(id))
                             throw new InvalidDataException($"{context} has an inconsistent ID.");
+                        if (row.Get<string>("type") == "TeamMember")
+                            teammateClaimIds.Add(id);
                         claims.Add((id, ReadDifficulty(row, "difficultyType", context), Strings(row, "mobaPosition", context)));
                     }
                 });
@@ -181,6 +184,7 @@ namespace ESportsClub.Club
             }
 
             public LegacyStarterGrowthRules Read(LuaTable row, string context) => new(this, row, context);
+            public bool IsTeammateClaim(int id) => teammateClaimIds.Contains(id);
 
             public int[] TeamPreset(int id, string context)
             {

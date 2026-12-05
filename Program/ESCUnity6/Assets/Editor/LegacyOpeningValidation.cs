@@ -4,8 +4,10 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using ESportsClub.Club;
+using ESportsClub.Configuration;
 using UnityEditor;
 using UnityEngine;
+using XLua;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
 
@@ -60,7 +62,88 @@ namespace ESportsClub.Editor
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", Game.MOBA, 5, Finance.Normal), "level");
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", (Game)99, 2, Finance.Normal), "game");
             ValidateStarterRoster(config);
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, original starter growth and reroll schemes.");
+            ValidateOpeningLeague(config);
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts and team setup.");
+        }
+
+        private static void ValidateOpeningLeague(LegacyOpeningConfig config)
+        {
+            UnityEngine.Random.State ambient = UnityEngine.Random.state;
+            var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            var aiTeams = league.Teams.ToArray();
+            Require(aiTeams.Select(team => team.ClubId).SequenceEqual(Enumerable.Range(1040, 12)) &&
+                aiTeams.Select(team => team.Id).Distinct().Count() == 12,
+                "The league must retain all 12 original clubs and distinct team references.");
+            int[] terms = { 162, 342, 527, 707 };
+            foreach (var (team, slot) in aiTeams.Zip(config.ClubSlots, (team, slot) => (team, slot)))
+            {
+                var ids = slot.RandomMembers.Select(template => template.Id).ToArray();
+                Require(team.Members.Count == 10 && team.Members.Select(member => member.Draft.TemplateId)
+                    .SequenceEqual(ids.Concat(Enumerable.Repeat(ids[^1], 10 - ids.Length))),
+                    $"AI club {team.ClubId} lost the template order or the last-template fallback.");
+                Require(team.Members.All(member => member.TeamId == team.Id && member.Draft.PlayerIdentity.Nation == slot.Nation &&
+                    !string.IsNullOrWhiteSpace(member.Draft.PlayerIdentity.Region) &&
+                    member.Contract.Seasons is >= 1 and <= 4 && member.Contract.StartDate == league.OpeningDate &&
+                    member.Contract.DayCount == terms[member.Contract.Seasons - 1]),
+                    $"AI club {team.ClubId} must bind players of the original club nation and their proper contracts.");
+            }
+            var ai = aiTeams.SelectMany(team => team.Members).ToArray();
+            Require(ai.Select(member => member.Id).Distinct().Count() == 120 &&
+                ai.Select(member => member.Contract.Seasons).Distinct().Count() == 4,
+                "AI roster IDs must be unique and the sample must exercise all four AI contract lengths.");
+            var bench = ai.Select(member => member.Draft).Where(draft => draft.TemplateId == 2236001).ToArray();
+            var adc = bench.Where(draft => draft.Positions.Single() == "Adc").ToArray();
+            var support = bench.Where(draft => draft.Positions.Single() == "Support").ToArray();
+            Require(adc.Length > 0 && adc.All(draft => draft.Development.Skills[0].Character == "Shooter") &&
+                support.Length > 0 && support.All(draft => draft.Development.Skills[0].Character == "Support"),
+                "Template 2236001 must select the ADC and Support skill pools by the actual position index.");
+
+            var appa = league.ResolveFixtureClub(1043);
+            league.SelectLeague();
+            var player = league.ResolveFixtureClub(1043);
+            Require(player.ClubId == int.MaxValue && player.Id == appa.Id && player.Name == club.Name &&
+                player.Members.Count == 5 && !player.Members.Select(m => m.Id).Intersect(ai.Select(m => m.Id)).Any() &&
+                player.Members.All(m => m.Draft.TemplateId / 10000 == 269 && m.Experience == 5),
+                "Selecting the league must replace APPA with five new players and apply the automatic first reroll.");
+            league.Reroll();
+            var rerolled = league.ResolveFixtureClub(1043);
+            Require(rerolled.Members.Zip(player.Members, (a, b) => a.Id == b.Id && a.TeamId == b.TeamId &&
+                    a.Draft.PlayerIdentity.Equals(b.Draft.PlayerIdentity) && !ReferenceEquals(a.Draft, b.Draft)).All(same => same) &&
+                rerolled.Members.All(m => m.Contract.Equals(config.Contracts.CreatePlayer(m.Draft, league.OpeningDate))),
+                "Reroll must retain player references and identities but replace each member's draft and contract.");
+            league.BackToLeagueSelection();
+            Require(league.Stage == LegacyOpeningLeague.OpeningStage.LeagueSelection &&
+                league.Teams.SequenceEqual(aiTeams), "Back must restore APPA's original AI roster and contracts.");
+            league.SelectLeague();
+            var before = league.ResolveFixtureClub(1043);
+            Require(before.Members.Zip(rerolled.Members, (a, b) => a.Id == b.Id &&
+                a.Draft.PlayerIdentity.Equals(b.Draft.PlayerIdentity) && !ReferenceEquals(a.Draft, b.Draft)).All(same => same),
+                "Re-entering team setup must reroll the cached players instead of creating new identities.");
+            league.ConfirmTeam();
+            var after = league.ResolveFixtureClub(1043);
+            Require(league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
+                after.Members[0].Personality == before.Members[0].Personality &&
+                after.Members.Skip(1).All(m => m.Relations[after.Members[0].Id] <= 18.0001f) &&
+                after.Members.All(m => m.Relations.Count == 4 && !m.Relations.ContainsKey(m.Id) &&
+                    m.Relations.All(pair => after.Members.Single(other => other.Id == pair.Key).Relations[m.Id] == pair.Value)),
+                "Confirmation must align player personalities and record both directions of every teammate relation.");
+            using var lua = new LuaEnv();
+            using var claims = LuaConfigLoader.LoadTable(lua,
+                Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgTeamMemberClaim.lua"), "CfgTeamMemberClaim");
+            string ClaimType(int id)
+            {
+                using var row = claims.Get<LuaTable>(id);
+                return row.Get<string>("type");
+            }
+            Require(before.Members.Any(m => m.TeamClaims.Any(id => ClaimType(id) == "TeamMember")) &&
+                after.Members.Zip(before.Members, (a, b) => a.TeamClaims.SequenceEqual(
+                    b.TeamClaims.Where(id => ClaimType(id) != "TeamMember"))).All(same => same),
+                "Confirmation must remove the source-defined teammate requirements only.");
+            Require(league.RegularFixtures.SequenceEqual(LegacyRegularSchedule.BuildFirstSeason(config, league.OpeningDate)) &&
+                league.ResolveFixtureClub(1048).Name == "Mad Dog" && league.Teams.Where(t => t.OriginalSlotClubId != 1043)
+                    .SequenceEqual(aiTeams.Where(t => t.OriginalSlotClubId != 1043)) && UnityEngine.Random.state.Equals(ambient),
+                "Team selection must not alter any opponent, fixture, or ambient Unity random state.");
         }
 
         private static void ValidateStarterRoster(LegacyOpeningConfig config)

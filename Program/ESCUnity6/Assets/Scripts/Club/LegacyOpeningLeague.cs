@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningLeague
+    {
+        public enum OpeningStage { LeagueSelection, TeamSetup, Confirmed }
+
+        public sealed class ClubIdentity
+        {
+            public readonly string Name, ManagerNickname, BadgeFigure, Nation, Region;
+
+            public ClubIdentity(string name, string managerNickname, string badgeFigure, string nation, string region)
+            {
+                Name = Required(name, nameof(name));
+                ManagerNickname = Required(managerNickname, nameof(managerNickname));
+                BadgeFigure = Required(badgeFigure, nameof(badgeFigure));
+                Nation = Required(nation, nameof(nation));
+                Region = Required(region, nameof(region));
+            }
+
+            private static string Required(string value, string parameter) =>
+                !string.IsNullOrWhiteSpace(value) ? value : throw new ArgumentException("Club identity is incomplete.", parameter);
+        }
+
+        public sealed class LeagueMember
+        {
+            public readonly int Id, TeamId, Experience;
+            public readonly LegacyStarterRoster.Starter Draft;
+            public readonly LegacyOpeningContracts.Terms Contract;
+            public readonly float Personality;
+            public readonly IReadOnlyList<int> TeamClaims;
+            public readonly IReadOnlyDictionary<int, float> Relations;
+
+            internal LeagueMember(int id, int teamId, LegacyStarterRoster.Starter draft, LegacyOpeningContracts.Terms contract,
+                int experience, float personality, IReadOnlyList<int> claims, IReadOnlyDictionary<int, float> relations)
+            {
+                Id = id;
+                TeamId = teamId;
+                Draft = draft;
+                Contract = contract;
+                Experience = experience;
+                Personality = personality;
+                TeamClaims = claims;
+                Relations = relations;
+            }
+        }
+
+        public sealed class LeagueTeam
+        {
+            public readonly int Id, ClubId, OriginalSlotClubId;
+            public readonly string Name;
+            public readonly IReadOnlyList<LeagueMember> Members;
+
+            internal LeagueTeam(int id, int clubId, int originalSlotClubId, string name, LeagueMember[] members)
+            {
+                Id = id;
+                ClubId = clubId;
+                OriginalSlotClubId = originalSlotClubId;
+                Name = name;
+                Members = Array.AsReadOnly(members);
+            }
+        }
+
+        private const int PlayerClubId = int.MaxValue;
+        private static readonly IReadOnlyDictionary<int, float> NoRelations =
+            new ReadOnlyDictionary<int, float>(new Dictionary<int, float>());
+        private readonly LegacyOpeningConfig config;
+        private readonly LegacyStarterRoster generator;
+        private readonly LeagueTeam[] slots;
+        private readonly LeagueTeam replacedTeam;
+        private readonly int firstPlayerMemberId;
+        private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
+
+        public readonly ClubIdentity PlayerClub;
+        public readonly IReadOnlyList<LeagueTeam> Teams;
+        public readonly IReadOnlyList<LegacyRegularSchedule.Fixture> RegularFixtures;
+        public OpeningStage Stage { get; private set; }
+        public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
+        public long InitialFunds => config.InitialFunds;
+        public int InitialCredit => config.InitialCredit;
+
+        public LegacyOpeningLeague(LegacyOpeningConfig config, ClubIdentity club, int gameSeed, int unitySeed)
+        {
+            this.config = config ?? throw new ArgumentNullException(nameof(config));
+            PlayerClub = club ?? throw new ArgumentNullException(nameof(club));
+            if (club.Nation != config.Nation)
+                throw new ArgumentException("The selected league configuration does not match the club's nation.", nameof(club));
+            generator = new LegacyStarterRoster(config, gameSeed, unitySeed);
+            if (!config.StarterRules.PlayerRegions.Any(region => region.Trim() == club.Region.Trim()))
+                throw new ArgumentException($"'{club.Region}' is not an original region for '{club.Nation}'.", nameof(club));
+            var rosters = generator.CreateAiRosters();
+            slots = new LeagueTeam[rosters.Length];
+            int nextMemberId = 1;
+            for (int i = 0; i < rosters.Length; i++)
+            {
+                var slot = config.ClubSlots[i];
+                // Team and member IDs are local to the migrated league, not Unity 5 global save IDs.
+                int teamId = i + 1;
+                var members = rosters[i].Select(entry => new LeagueMember(nextMemberId++, teamId, entry.Member,
+                    entry.Contract, 0, entry.Member.Growth.Personality, entry.Member.Growth.TeamClaims, NoRelations)).ToArray();
+                slots[i] = new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, members);
+            }
+            replacedTeam = slots[config.PlayerSlotIndex];
+            firstPlayerMemberId = nextMemberId;
+            Teams = Array.AsReadOnly(slots);
+            RegularFixtures = LegacyRegularSchedule.BuildFirstSeason(config, OpeningDate);
+        }
+
+        public void SelectLeague()
+        {
+            RequireStage(OpeningStage.LeagueSelection);
+            playerDraft = playerDraft == null ? generator.CreateTeamInitDraft() : generator.Reroll(playerDraft);
+            slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
+            Stage = OpeningStage.TeamSetup;
+        }
+
+        public void Reroll()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            playerDraft = generator.Reroll(playerDraft);
+            slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
+        }
+
+        public void BackToLeagueSelection()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            slots[config.PlayerSlotIndex] = replacedTeam;
+            Stage = OpeningStage.LeagueSelection;
+        }
+
+        public void ConfirmTeam()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: true);
+            Stage = OpeningStage.Confirmed;
+        }
+
+        public LeagueTeam ResolveFixtureClub(int originalSlotClubId) =>
+            Teams.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
+            throw new ArgumentOutOfRangeException(nameof(originalSlotClubId), originalSlotClubId, "No opening league slot for this club.");
+
+        private LeagueTeam MakePlayerTeam(bool confirmed)
+        {
+            var members = new LeagueMember[playerDraft.Count];
+            float captain = playerDraft[0].Growth.Personality;
+            float[] personalities = playerDraft.Select((member, index) =>
+                confirmed && index > 0 ? generator.DrawTeammatePersonality(captain) : member.Growth.Personality).ToArray();
+            for (int i = 0; i < members.Length; i++)
+            {
+                LegacyStarterRoster.Starter draft = playerDraft[i];
+                IReadOnlyList<int> claims = draft.Growth.TeamClaims;
+                IReadOnlyDictionary<int, float> relations = NoRelations;
+                if (confirmed)
+                {
+                    claims = Array.AsReadOnly(claims.Where(id => !config.StarterRules.Growth.IsTeammateClaim(id)).ToArray());
+                    var values = new Dictionary<int, float>();
+                    for (int j = 0; j < members.Length; j++)
+                    {
+                        if (j == i)
+                            continue;
+                        float delta = Math.Abs(personalities[i] - personalities[j]);
+                        float wrap = Math.Min(personalities[i], personalities[j]) + 150f -
+                            Math.Max(personalities[i], personalities[j]);
+                        values.Add(firstPlayerMemberId + j, Math.Min(delta, wrap));
+                    }
+                    relations = new ReadOnlyDictionary<int, float>(values);
+                }
+                members[i] = new LeagueMember(firstPlayerMemberId + i, replacedTeam.Id, draft,
+                    config.Contracts.CreatePlayer(draft, OpeningDate), 5, personalities[i], claims, relations);
+            }
+            return new LeagueTeam(replacedTeam.Id, PlayerClubId, replacedTeam.OriginalSlotClubId, PlayerClub.Name, members);
+        }
+
+        private void RequireStage(OpeningStage expected)
+        {
+            if (Stage != expected)
+                throw new InvalidOperationException($"Opening stage is {Stage}; expected {expected}.");
+        }
+    }
+}

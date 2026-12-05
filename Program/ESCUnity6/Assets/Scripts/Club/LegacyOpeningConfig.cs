@@ -31,15 +31,16 @@ namespace ESportsClub.Club
         public readonly struct ClubSlot
         {
             public readonly int ClubId, TeamTemplateId, MinRosterSize, MaxRosterSizeExclusive;
-            public readonly string Name;
+            public readonly string Name, Nation;
             public readonly IReadOnlyList<int> FixedMemberIds;
             public readonly IReadOnlyList<MemberTemplate> RandomMembers;
 
-            internal ClubSlot(int clubId, string name, int teamTemplateId, int[] count, int[] fixedMembers,
+            internal ClubSlot(int clubId, string name, string nation, int teamTemplateId, int[] count, int[] fixedMembers,
                 MemberTemplate[] randomMembers)
             {
                 ClubId = clubId;
                 Name = name;
+                Nation = nation;
                 TeamTemplateId = teamTemplateId;
                 MinRosterSize = count[0];
                 MaxRosterSizeExclusive = count[1];
@@ -174,8 +175,10 @@ namespace ESportsClub.Club
                 int clubId = fixedClubs[i];
                 using var club = Table(clubs, clubId, "CfgClub");
                 string name = club.Get<string>("name");
-                if (Integer(club, "id", $"CfgClub[{clubId}]") != clubId || string.IsNullOrEmpty(name))
-                    throw new InvalidDataException($"CfgClub[{clubId}] has an invalid ID or name.");
+                string clubNation = club.Get<string>("nation");
+                if (Integer(club, "id", $"CfgClub[{clubId}]") != clubId || string.IsNullOrEmpty(name) ||
+                    string.IsNullOrEmpty(clubNation))
+                    throw new InvalidDataException($"CfgClub[{clubId}] has an invalid ID, name or nation.");
 
                 int templateId = randomTeams[Math.Min(i, randomTeams.Length - 1)];
                 string teamContext = $"CfgTeamRandom[{templateId}]";
@@ -188,7 +191,7 @@ namespace ESportsClub.Club
                     throw new InvalidDataException($"{teamContext} has invalid member slots.");
 
                 MemberTemplate[] templates = randomIds.Select(id => ReadMember(id, members, positions, abilityKeys)).ToArray();
-                slots[i] = new ClubSlot(clubId, name, templateId, count, fixedMembers, templates);
+                slots[i] = new ClubSlot(clubId, name, clubNation, templateId, count, fixedMembers, templates);
             }
 
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
