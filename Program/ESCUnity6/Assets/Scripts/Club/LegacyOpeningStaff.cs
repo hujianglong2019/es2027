@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+using static ESportsClub.Club.LegacyStarterRoster;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningStaff
+    {
+        public readonly struct Appointment
+        {
+            public readonly LegacyOpeningStaff Staff;
+            public readonly int TeamId, Seasons, DayCount;
+            public readonly DateTime StartDate;
+            public long MonthlySalary => Staff.Salary;
+            public long Penalty => Staff.Value;
+            public DateTime EndDate => StartDate.AddDays(DayCount);
+
+            internal Appointment(LegacyOpeningStaff staff, int teamId, LegacyOpeningContracts contracts)
+            {
+                Staff = staff;
+                TeamId = teamId;
+                Seasons = 2;
+                StartDate = LegacyOpeningConfig.StartDate;
+                DayCount = contracts.GetDayCount(StartDate, Seasons);
+            }
+        }
+
+        public readonly int Id, Salary, Value, Patience, ContractAttitude, ConversationPoolId;
+        public readonly string Name, Portrait, Nation, Region;
+        public readonly DateTime BirthDate;
+        public readonly IReadOnlyList<float> Abilities;
+        public readonly IReadOnlyList<int> Skills, Functions, TeamClaims;
+
+        private LegacyOpeningStaff(Candidate candidate, (string Nation, string[] Regions)[] nations, Random random)
+        {
+            Id = candidate.Id;
+            Name = candidate.Name;
+            BirthDate = candidate.BirthDate;
+            Portrait = candidate.Portrait;
+
+            // CreateFixedStaff overwrites the generated head and birth after the template consumes these draws.
+            Next(random, 1, candidate.HeadCount + 1);
+            Abilities = Array.AsReadOnly(candidate.Abilities.Select(pair => pair.Min == pair.Max ? pair.Min :
+                pair.Min + (float)random.NextDouble() * (pair.Max - pair.Min)).ToArray());
+            int year = StartDate.Year - Next(random, 25, 61);
+            int month = Next(random, 1, 13);
+            Next(random, 1, DateTime.DaysInMonth(year, month) + 1);
+            var nation = Pick(random, nations);
+            Nation = nation.Nation;
+            Region = Pick(random, nation.Regions);
+
+            Skills = DrawPool(random, candidate.Skills, candidate.SkillCount);
+            Functions = DrawPool(random, candidate.Functions, candidate.FunctionCount);
+            Patience = DrawInclusive(random, candidate.Patience);
+            TeamClaims = Array.AsReadOnly(Pick(random, candidate.TeamClaims));
+            ContractAttitude = Pick(random, candidate.Attitudes);
+            ConversationPoolId = Pick(random, candidate.Conversations);
+            Value = DrawInclusive(random, candidate.Value);
+            Salary = DrawInclusive(random, candidate.Salary);
+        }
+
+        private static int DrawInclusive(Random random, (int Min, int Max) range) => Next(random, range.Min, range.Max + 1);
+
+        private static IReadOnlyList<int> DrawPool(Random random, int[] pool, (int Min, int Max) limits)
+        {
+            var remaining = new List<int>(pool);
+            var result = new int[Math.Min(DrawInclusive(random, limits), remaining.Count)];
+            for (int i = 0; i < result.Length; i++)
+            {
+                int index = Next(random, 0, remaining.Count);
+                result[i] = remaining[index];
+                remaining.RemoveAt(index);
+            }
+            Array.Sort(result);
+            return Array.AsReadOnly(result);
+        }
+
+        private sealed class Candidate
+        {
+            public int Id, HeadCount;
+            public string Name, Portrait;
+            public DateTime BirthDate;
+            public (float Min, float Max)[] Abilities;
+            public int[] Skills, Functions, Attitudes, Conversations;
+            public int[][] TeamClaims;
+            public (int Min, int Max) SkillCount, FunctionCount, Patience, Salary, Value;
+        }
+
+        internal sealed class Catalog
+        {
+            // Staff generation picks from EMNation's numeric order, excluding NONE, not CfgNation key order.
+            private const string NationOrder = "AFG ARG AUS AUT BLR BEL BIH BRA CAN CHI CHN COL CRO CZE DEN EGY FIN FRA GER GRE HKG HUN IND IDN IRE ISR ITA JPN JOR KAZ PRK KOR MEX MGL NED NZL NOR PER PHI POL POR ROU RUS KSA SVK ESP RSA SIN SWE SUI TUN TPE THA TUR UKR UAE UK USA URU VIE";
+            private readonly (string Nation, string[] Regions)[] nations;
+            private readonly Candidate[] coaches, observers;
+
+            public Catalog(LegacyOpeningConfig config, LuaTable scope, LuaTable nationRows, LegacyStarterGrowthRules.Catalog growth)
+            {
+                nations = NationOrder.Split(' ').Select(key =>
+                {
+                    using var nation = Table(nationRows, key, "CfgNation");
+                    string regions = nation.Get<string>("region") ??
+                        throw new InvalidDataException($"CfgNation[{key}] is missing its region entry.");
+                    return (key, regions.Split(','));
+                }).ToArray();
+
+                using var openings = Table(scope, "CfgPlayerStaffRandom", "CfgStaff.lua");
+                var matching = new List<int>();
+                openings.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                        if (row.Get<string>("game") == config.GameType.ToString() &&
+                            row.Get<string>("division") == config.Division &&
+                            Integer(row, "leagueLevel", $"CfgPlayerStaffRandom[{id}]") == config.Level)
+                            matching.Add(id);
+                });
+                if (matching.Count != 1)
+                    throw new InvalidDataException($"Expected one staff pool for league {config.LeagueId}.");
+                using var opening = Table(openings, matching[0], "CfgPlayerStaffRandom");
+                using var fixedStaff = Table(scope, "CfgStaff", "CfgStaff.lua");
+                using var templates = Table(scope, "CfgStaffRandom", "CfgStaff.lua");
+                using var skills = Table(scope, "CfgStaffSkillRandom", "CfgStaff.lua");
+                using var functions = Table(scope, "CfgStaffFunctionRandom", "CfgStaff.lua");
+                coaches = ReadPool("coach", "Coach", 5);
+                observers = ReadPool("observer", "Observer", 2);
+
+                Candidate[] ReadPool(string key, string type, int abilityCount) =>
+                    RequiredIds(opening, key, $"CfgPlayerStaffRandom[{matching[0]}]").Select(id =>
+                    {
+                        string context = $"CfgStaff[{id}]";
+                        using var identity = Table(fixedStaff, id, "CfgStaff");
+                        int templateId = Integer(identity, "dataRandomId", context);
+                        using var template = Table(templates, templateId, "CfgStaffRandom");
+                        string templateContext = $"CfgStaffRandom[{templateId}]";
+                        string name = identity.Get<string>("name");
+                        string portrait = identity.Get<string>("headIcon");
+                        if (Integer(identity, "id", context) != id || Integer(template, "id", templateContext) != templateId ||
+                            identity.Get<string>("game") != config.GameType.ToString() ||
+                            template.Get<string>("game") != config.GameType.ToString() || template.Get<string>("type") != type ||
+                            string.IsNullOrEmpty(name) || string.IsNullOrEmpty(portrait) ||
+                            !DateTime.TryParseExact(identity.Get<string>("birth"), "yyyy.M.d", CultureInfo.InvariantCulture,
+                                DateTimeStyles.None, out DateTime birth))
+                            throw new InvalidDataException($"{context} has an invalid fixed {type} identity or template.");
+                        if (!string.IsNullOrEmpty(identity.Get<string>("nation")) || !string.IsNullOrEmpty(identity.Get<string>("region")) ||
+                            Strings(template, "nation", templateContext).Length != 0 ||
+                            Strings(template, "region", templateContext).Length != 0)
+                            throw new NotSupportedException($"{context} overrides the staff nationality or region.");
+
+                        using var min = Table(template, "abilityMin", templateContext);
+                        using var max = Table(template, "abilityMax", templateContext);
+                        if (min.Length != abilityCount || max.Length != abilityCount)
+                            throw new InvalidDataException($"{templateContext} has an invalid ability count.");
+                        var abilities = Enumerable.Range(1, abilityCount).Select(i =>
+                        {
+                            double lower = Number(min, i, templateContext), upper = Number(max, i, templateContext);
+                            if (lower < 0 || upper > 100 || lower > upper)
+                                throw new InvalidDataException($"{templateContext} has invalid ability bounds.");
+                            return ((float)lower, (float)upper);
+                        }).ToArray();
+                        int heads = Integer(template, "headIconMax", templateContext);
+                        if (heads < 1 || heads == int.MaxValue)
+                            throw new InvalidDataException($"{templateContext} has an invalid portrait count.");
+                        using var skillPool = Table(skills, Integer(template, "skillPool", templateContext), "CfgStaffSkillRandom");
+                        using var functionPool = Table(functions, Integer(template, "functionPool", templateContext), "CfgStaffFunctionRandom");
+                        int[] patience = Range(template, "patience", templateContext);
+                        return new Candidate
+                        {
+                            Id = id, Name = name, Portrait = portrait, BirthDate = birth, HeadCount = heads,
+                            Abilities = abilities,
+                            Skills = RequiredIds(skillPool, "param", "CfgStaffSkillRandom"),
+                            Functions = RequiredIds(functionPool, "param", "CfgStaffFunctionRandom"),
+                            SkillCount = Limits(template, "skillPool", templateContext),
+                            FunctionCount = Limits(template, "functionPool", templateContext),
+                            Patience = (patience[0], patience[1]),
+                            TeamClaims = RequiredIds(template, "teamClaim", templateContext).Select(i => growth.TeamPreset(i, templateContext)).ToArray(),
+                            Attitudes = RequiredIds(template, "contractAttitude", templateContext),
+                            Conversations = RequiredIds(template, "conversationPool", templateContext),
+                            Value = Limits(template, "value", templateContext),
+                            Salary = Limits(template, "salary", templateContext)
+                        };
+                    }).ToArray();
+            }
+
+            public (LegacyOpeningStaff[] Coaches, LegacyOpeningStaff[] Observers) Generate(Random gameRandom)
+            {
+                LegacyOpeningStaff[] GeneratePool(Candidate[] pool) => pool.Select(candidate =>
+                    new LegacyOpeningStaff(candidate, nations, new Random(gameRandom.Next()))).ToArray();
+                return (GeneratePool(coaches), GeneratePool(observers));
+            }
+
+            private static int[] RequiredIds(LuaTable row, string key, string context)
+            {
+                int[] ids = Integers(row, key, context);
+                return ids.Length > 0 && ids.All(id => id > 0) ? ids :
+                    throw new InvalidDataException($"{context}.{key} must have positive IDs.");
+            }
+
+            private static (int Min, int Max) Limits(LuaTable row, string key, string context)
+            {
+                int min = Integer(row, key + "Min", context), max = Integer(row, key + "Max", context);
+                return min >= 0 && min <= max && max < int.MaxValue ? (min, max) :
+                    throw new InvalidDataException($"{context}.{key} has invalid limits.");
+            }
+        }
+    }
+}

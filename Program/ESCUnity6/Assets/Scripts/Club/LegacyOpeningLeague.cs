@@ -73,12 +73,15 @@ namespace ESportsClub.Club
         private readonly LeagueTeam[] slots;
         private readonly LeagueTeam replacedTeam;
         private readonly int firstPlayerMemberId;
+        private readonly LegacyOpeningStaff[] coaches, observers;
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
 
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
         public readonly IReadOnlyList<LegacyRegularSchedule.Fixture> RegularFixtures;
         public OpeningStage Stage { get; private set; }
+        public LegacyOpeningStaff.Appointment? Coach { get; private set; }
+        public LegacyOpeningStaff.Appointment? Observer { get; private set; }
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
         public int InitialCredit => config.InitialCredit;
@@ -92,6 +95,7 @@ namespace ESportsClub.Club
             generator = new LegacyStarterRoster(config, gameSeed, unitySeed);
             if (!config.StarterRules.PlayerRegions.Any(region => region.Trim() == club.Region.Trim()))
                 throw new ArgumentException($"'{club.Region}' is not an original region for '{club.Nation}'.", nameof(club));
+            (coaches, observers) = generator.CreateStaffPools();
             var rosters = generator.CreateAiRosters();
             slots = new LeagueTeam[rosters.Length];
             int nextMemberId = 1;
@@ -116,6 +120,8 @@ namespace ESportsClub.Club
             playerDraft = playerDraft == null ? generator.CreateTeamInitDraft() : generator.Reroll(playerDraft);
             slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
             Stage = OpeningStage.TeamSetup;
+            RerollCoach();
+            RerollObserver();
         }
 
         public void Reroll()
@@ -129,7 +135,21 @@ namespace ESportsClub.Club
         {
             RequireStage(OpeningStage.TeamSetup);
             slots[config.PlayerSlotIndex] = replacedTeam;
+            Coach = null;
+            Observer = null;
             Stage = OpeningStage.LeagueSelection;
+        }
+
+        public void RerollCoach()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            Coach = new LegacyOpeningStaff.Appointment(generator.DrawStaff(coaches), replacedTeam.Id, config.Contracts);
+        }
+
+        public void RerollObserver()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            Observer = new LegacyOpeningStaff.Appointment(generator.DrawStaff(observers), replacedTeam.Id, config.Contracts);
         }
 
         public void ConfirmTeam()

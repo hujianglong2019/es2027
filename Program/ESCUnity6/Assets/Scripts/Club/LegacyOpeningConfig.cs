@@ -61,6 +61,7 @@ namespace ESportsClub.Club
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
         internal LegacyStarterRules StarterRules { get; private set; }
+        internal LegacyOpeningStaff.Catalog Staff { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
 
         private LegacyOpeningConfig(LuaTable league, Game game, string nation, string division, int level, int playerSlotIndex,
@@ -208,6 +209,8 @@ namespace ESportsClub.Club
                     abilityKeys, growth, development);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);
+                using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
+                config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, growth);
             }
             return config;
         }

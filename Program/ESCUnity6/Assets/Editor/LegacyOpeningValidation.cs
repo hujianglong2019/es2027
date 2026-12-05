@@ -63,7 +63,68 @@ namespace ESportsClub.Editor
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", (Game)99, 2, Finance.Normal), "game");
             ValidateStarterRoster(config);
             ValidateOpeningLeague(config);
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts and team setup.");
+            ValidateOpeningStaff(config);
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts and staff setup.");
+        }
+
+        private static void ValidateOpeningStaff(LegacyOpeningConfig config)
+        {
+            var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            Require(!league.Coach.HasValue && !league.Observer.HasValue, "Staff must not be assigned before entering team setup.");
+            league.SelectLeague();
+            int teamId = league.ResolveFixtureClub(1043).Id;
+            var originalCoach = league.Coach ?? throw new InvalidOperationException("Team setup did not auto-select a coach.");
+            var originalObserver = league.Observer ?? throw new InvalidOperationException("Team setup did not auto-select an observer.");
+            var coaches = new System.Collections.Generic.Dictionary<int, LegacyOpeningStaff>();
+            var observers = new System.Collections.Generic.Dictionary<int, LegacyOpeningStaff>();
+            for (int i = 0; i < 160; i++)
+            {
+                var coach = league.Coach.Value;
+                var observer = league.Observer.Value;
+                foreach (var appointment in new[] { coach, observer })
+                    Require(appointment.TeamId == teamId && appointment.Seasons == 2 && appointment.DayCount == 342 &&
+                        appointment.EndDate == new DateTime(2017, 12, 27) &&
+                        appointment.MonthlySalary == appointment.Staff.Salary && appointment.Penalty == appointment.Staff.Value &&
+                        !string.IsNullOrEmpty(appointment.Staff.Region), "Staff must sign the original two-season contract at the template salary and value.");
+                if (coaches.TryGetValue(coach.Staff.Id, out var previousCoach))
+                    Require(ReferenceEquals(coach.Staff, previousCoach), "A repeated coach roll must rehire the same fixed staff member.");
+                if (observers.TryGetValue(observer.Staff.Id, out var previousObserver))
+                    Require(ReferenceEquals(observer.Staff, previousObserver), "A repeated observer roll must rehire the same fixed staff member.");
+                coaches[coach.Staff.Id] = coach.Staff;
+                observers[observer.Staff.Id] = observer.Staff;
+                league.RerollCoach();
+                Require(league.Observer.Value.Equals(observer), "Rerolling the coach must not replace the observer.");
+                coach = league.Coach.Value;
+                league.RerollObserver();
+                Require(league.Coach.Value.Equals(coach), "Rerolling the observer must not replace the coach.");
+            }
+            Require(coaches.Keys.OrderBy(id => id).SequenceEqual(Enumerable.Range(10001, 10)) &&
+                observers.Keys.OrderBy(id => id).SequenceEqual(Enumerable.Range(112001, 15)),
+                "The seeded sequence must cover exactly the original level-2 China MOBA coach and observer pools.");
+            var firstCoach = coaches[10001];
+            var firstObserver = observers[112001];
+            Require(firstCoach.Name == "Melvin Griffith" && firstCoach.Portrait == "Coach_3.png" &&
+                firstCoach.BirthDate == new DateTime(1985, 7, 3) && firstCoach.Abilities.SequenceEqual(new[] { 38f, 36f, 53f, 52f, 36f }) &&
+                firstCoach.Salary == 1200 && firstCoach.Value == 36000 && firstCoach.Skills.SequenceEqual(new[] { 11201, 11301, 11401 }) &&
+                firstCoach.Functions.SequenceEqual(new[] { 4 }) && firstCoach.TeamClaims.SequenceEqual(new[] { 20001 }),
+                "Coach 10001 must retain its fixed identity, training plans, team activity and financial terms.");
+            Require(firstObserver.Name == "Tony Cambell" && firstObserver.Portrait == "observers_3.png" &&
+                firstObserver.BirthDate == new DateTime(1981, 9, 25) && firstObserver.Abilities.SequenceEqual(new[] { 33f, 56f }) &&
+                firstObserver.Salary == 1200 && firstObserver.Value == 38600 && firstObserver.Skills.SequenceEqual(new[] { 2, 2 }) &&
+                firstObserver.Functions.SequenceEqual(new[] { 32, 42 }), "Observer 112001 must retain its fixed identity and scouting regions.");
+
+            var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            replay.SelectLeague();
+            Require(replay.Coach.Value.Staff.Id == originalCoach.Staff.Id &&
+                replay.Observer.Value.Staff.Id == originalObserver.Staff.Id, "Same migration seeds must reproduce initial staff.");
+            league.BackToLeagueSelection();
+            Require(!league.Coach.HasValue && !league.Observer.HasValue, "Returning to league selection must not expose staff on the restored AI team.");
+            league.SelectLeague();
+            var (currentCoach, currentObserver) = (league.Coach.Value, league.Observer.Value);
+            league.ConfirmTeam();
+            Require(league.Coach.Value.Equals(currentCoach) && league.Observer.Value.Equals(currentObserver),
+                "Confirmation must retain the selected staff and their contracts.");
         }
 
         private static void ValidateOpeningLeague(LegacyOpeningConfig config)

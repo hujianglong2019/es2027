@@ -212,6 +212,11 @@ namespace ESportsClub.Club
             return value;
         }
 
+        internal (LegacyOpeningStaff[] Coaches, LegacyOpeningStaff[] Observers) CreateStaffPools() =>
+            config.Staff.Generate(gameRandom);
+
+        internal LegacyOpeningStaff DrawStaff(IReadOnlyList<LegacyOpeningStaff> candidates) => Pick(gameRandom, candidates);
+
         private Starter Draw(LegacyStarterRules.Template template, Identity? existing)
         {
             // The original uses Unity for ability rolls, a per-member System.Random for age and fans,
