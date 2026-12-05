@@ -221,7 +221,7 @@ namespace ESportsClub.Editor
             Canvas.ForceUpdateCanvases();
             using var generator = new TextGenerator();
             var detailsScroll = Bound<ScrollRect>(detail, "scroll");
-            Require(detailsScroll.viewport.rect.height > 800 && detailsScroll.content.rect.height == 449 &&
+            Require(detailsScroll.viewport.rect.height > 800 && detailsScroll.content.rect.height == 659 &&
                 ((RectTransform)detailsScroll.content.GetChild(2)).anchoredPosition.y == -274,
                 "The right panel must retain the original viewport and overview spacing.");
             Require(detailsScroll.content.GetComponentsInChildren<Image>().Single(image => image.name == "gameType").sprite.name == "MOBA",
@@ -255,6 +255,15 @@ namespace ESportsClub.Editor
                 "Mail confirmation must dismiss only the modal; the roster is usable but the unmigrated GameMain remains disabled.");
             Click(targets[3]);
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
+            var status = Bound<LegacyOpeningPlayerStatus>(detail, "status");
+            Require(status.GetComponentsInChildren<Image>().Single(image => image.name == "bg").sprite != null,
+                "The original player status panel must render its imported background sprite.");
+            var toggleStatus = Bound<Button>(status, "toggle");
+            var statusArrow = Bound<RectTransform>(status, "arrow");
+            Click(toggleStatus);
+            Require(Mathf.Approximately(statusArrow.localEulerAngles.z, 0), "The original status header must close its foldout.");
+            Click(toggleStatus);
+            Require(Mathf.Approximately(statusArrow.localEulerAngles.z, 270), "The original status header must reopen its foldout.");
 
             string[] identities = cards.Select(Identity).ToArray();
             string coachName = CardName(coach);
@@ -314,6 +323,20 @@ namespace ESportsClub.Editor
             Require(generator.Populate(value.text, value.GetGenerationSettings(value.rectTransform.rect.size)) &&
                 generator.lineCount == 1 && generator.characterCountVisible >= value.text.Length,
                 $"The player value must render on one line in the original summary space: '{value.text}'.");
+
+            var status = Bound<LegacyOpeningPlayerStatus>(detail, "status");
+            var segments = Bound<RectTransform>(status, "segment").parent.Cast<RectTransform>().ToArray();
+            int endurance = member.Draft.Growth.Endurance;
+            Require(segments.Count(segment => segment.gameObject.activeSelf) == endurance &&
+                segments.Take(endurance).Select((segment, index) =>
+                    Mathf.Approximately(segment.anchoredPosition.x - segments[0].anchoredPosition.x, index * 15) &&
+                    segment.GetChild(0).GetComponent<Image>().color == new Color(0.65f, 0.94f, 0.39f)).All(matches => matches),
+                $"Original status must show {endurance} green endurance bars at 15-unit spacing for the selected opening member.");
+            var morale = Bound<Image>(status, "moraleIcon");
+            Require(morale.sprite.name == "morale" && morale.color == new Color(1, 1, 0) &&
+                Mathf.Approximately(morale.rectTransform.localEulerAngles.z, 270) &&
+                status.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "face_7"),
+                "The opening player's calm emotion and normal morale must use the original status icons.");
         }
 
         private static void ValidateSettings(Transform canvas)
