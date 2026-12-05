@@ -63,6 +63,16 @@ namespace ESportsClub.Club
                 new(new Identity(PlayerIdentity.FirstName, PlayerIdentity.LastName, PlayerIdentity.Nickname,
                     PlayerIdentity.Figure, nation, region, PlayerIdentity.BirthDate), TemplateId, Positions, Abilities,
                     Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development);
+
+            internal float GetOverallRating(float magnification)
+            {
+                float sum = 0;
+                foreach (float ability in Abilities)
+                    sum += ability;
+                return sum / Abilities.Count * magnification;
+            }
+
+            internal float GetPotentialRating(float magnification) => (float)Potential / Abilities.Count * magnification;
         }
 
         public readonly struct HeroSkill

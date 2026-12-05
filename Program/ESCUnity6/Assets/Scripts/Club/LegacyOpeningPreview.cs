@@ -10,20 +10,34 @@ namespace ESportsClub.Club
     {
         [SerializeField] private LegacyCreateClubForm form;
         [SerializeField] private LegacyLeagueSelectionView leagueSelectionPrefab;
+        [SerializeField] private LegacyTeamInitView teamInitPrefab;
+        [SerializeField] private LegacyOpeningSettingsView settingsPrefab;
         [SerializeField] private GameObject menu;
         [SerializeField] private Button reopen;
         [SerializeField] private Text status;
 
         private LegacyLeagueSelectionView leagueSelection;
+        private LegacyTeamInitView teamInit;
+        private LegacyOpeningSettingsView settings;
+        private LegacyOpeningLeague league;
 
         private void Awake()
         {
             leagueSelection = Instantiate(leagueSelectionPrefab, transform);
             leagueSelection.name = leagueSelectionPrefab.name;
             leagueSelection.gameObject.SetActive(false);
+            teamInit = Instantiate(teamInitPrefab, transform);
+            teamInit.name = teamInitPrefab.name;
+            teamInit.gameObject.SetActive(false);
+            settings = Instantiate(settingsPrefab, transform);
+            settings.name = settingsPrefab.name;
+            settings.gameObject.SetActive(false);
             form.Confirmed += OpenLeagueSelection;
             form.Cancelled += CloseForm;
             leagueSelection.Back += ReturnToForm;
+            leagueSelection.Confirmed += OpenTeamInit;
+            teamInit.Back += ReturnToLeagueSelection;
+            settings.Confirmed += EnableTeamInput;
             reopen.onClick.AddListener(ReopenForm);
         }
 
@@ -32,7 +46,14 @@ namespace ESportsClub.Club
             form.Confirmed -= OpenLeagueSelection;
             form.Cancelled -= CloseForm;
             if (leagueSelection != null)
+            {
                 leagueSelection.Back -= ReturnToForm;
+                leagueSelection.Confirmed -= OpenTeamInit;
+            }
+            if (teamInit != null)
+                teamInit.Back -= ReturnToLeagueSelection;
+            if (settings != null)
+                settings.Confirmed -= EnableTeamInput;
             reopen.onClick.RemoveListener(ReopenForm);
         }
 
@@ -47,15 +68,40 @@ namespace ESportsClub.Club
             var config = LegacyOpeningConfig.Load(request.Nation, Game.MOBA, 2, Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity(request.Name, request.Nickname,
                 request.BadgeFigure, request.Nation, request.Region);
-            var league = new LegacyOpeningLeague(config, club, Guid.NewGuid().GetHashCode(), Guid.NewGuid().GetHashCode());
+            league = new LegacyOpeningLeague(config, club, Guid.NewGuid().GetHashCode(), Guid.NewGuid().GetHashCode());
             form.gameObject.SetActive(false);
+            ShowLeagueSelection();
+        }
+
+        private void ShowLeagueSelection()
+        {
             leagueSelection.gameObject.SetActive(true);
             leagueSelection.Show(league, form.BadgePalette);
-            ShowStatus("\u9884\u89C8\uFF1A\u7532\u7EA7\u548C\u8D85\u7EA7\u4EC5\u5C55\u793A\u8D44\u6599\uFF1B\u5C1A\u672A\u63A5\u5165\u9635\u5BB9\u786E\u8BA4\u6216\u5B58\u6863\u3002");
+            ShowStatus("\u9884\u89C8\uFF1A\u7532\u7EA7\u548C\u8D85\u7EA7\u4EC5\u5C55\u793A\u8D44\u6599\u3002");
         }
+
+        private void OpenTeamInit(int leagueId)
+        {
+            league.SelectLeague(leagueId);
+            teamInit.Show(league);
+            teamInit.SetInputEnabled(false);
+            settings.Show(league.Settings);
+            leagueSelection.gameObject.SetActive(false);
+            status.transform.parent.gameObject.SetActive(false);
+        }
+
+        private void ReturnToLeagueSelection()
+        {
+            league.BackToLeagueSelection();
+            teamInit.gameObject.SetActive(false);
+            ShowLeagueSelection();
+        }
+
+        private void EnableTeamInput() => teamInit.SetInputEnabled(true);
 
         private void ReturnToForm()
         {
+            league = null;
             leagueSelection.gameObject.SetActive(false);
             status.transform.parent.gameObject.SetActive(false);
             form.gameObject.SetActive(true);

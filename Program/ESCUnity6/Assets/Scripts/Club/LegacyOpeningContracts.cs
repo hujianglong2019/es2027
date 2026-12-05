@@ -29,7 +29,8 @@ namespace ESportsClub.Club
         }
 
         private readonly IReadOnlyList<int> starts, ends;
-        private readonly float ratingMagnification, penaltyRatio;
+        private readonly float penaltyRatio;
+        internal float RatingMagnification { get; }
 
         internal LegacyOpeningContracts(IReadOnlyList<int> starts, int[] ends, LuaTable common, LuaTable memberScope)
         {
@@ -42,12 +43,12 @@ namespace ESportsClub.Club
                 throw new InvalidDataException("Invalid legacy season calendar for opening contracts.");
             const string ratingKey = "ratingMagnificationMOBA";
             using var rating = Table(common, ratingKey, "CfgCommon");
-            ratingMagnification = (float)Number(rating, "value", ratingKey);
+            RatingMagnification = (float)Number(rating, "value", ratingKey);
             using var parameters = Table(memberScope, "CfgContractParam", "CfgTeamMember.lua");
             using var penalty = Table(parameters, 3, "CfgContractParam");
             using var selection = Table(penalty, "selection", "CfgContractParam[3]");
             penaltyRatio = (float)Number(selection, 1, "CfgContractParam[3].selection");
-            if (ratingMagnification <= 0 || float.IsInfinity(ratingMagnification) ||
+            if (RatingMagnification <= 0 || float.IsInfinity(RatingMagnification) ||
                 penaltyRatio <= 0 || float.IsInfinity(penaltyRatio))
                 throw new InvalidDataException("Invalid legacy contract rating or penalty multiplier.");
         }
@@ -61,10 +62,7 @@ namespace ESportsClub.Club
         {
             if (member == null)
                 throw new ArgumentNullException(nameof(member));
-            float sum = 0;
-            foreach (float ability in member.Abilities)
-                sum += ability;
-            float stars = sum / member.Abilities.Count * ratingMagnification / 20f;
+            float stars = member.GetOverallRating(RatingMagnification) / 20f;
             float gameWorth = stars switch
             {
                 >= 3.8f => (stars - 3.8f) * 7f * 10f + 30f,

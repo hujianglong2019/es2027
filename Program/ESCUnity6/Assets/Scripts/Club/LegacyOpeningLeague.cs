@@ -92,6 +92,16 @@ namespace ESportsClub.Club
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
+        internal float RatingMagnification => config.Contracts.RatingMagnification;
+        internal LeagueTeam PlayerTeam
+        {
+            get
+            {
+                if (Stage == OpeningStage.LeagueSelection)
+                    throw new InvalidOperationException("Select the original league before reading the player lineup.");
+                return slots[config.PlayerSlotIndex];
+            }
+        }
 
         public LegacyOpeningLeague(LegacyOpeningConfig config, ClubIdentity club, int gameSeed, int unitySeed)
         {

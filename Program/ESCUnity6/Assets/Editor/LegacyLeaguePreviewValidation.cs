@@ -84,7 +84,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league cards, club badges, Back and opening settings.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster cards, rerolls, Back and opening settings.");
             }
             catch (Exception exception)
             {
@@ -153,14 +153,109 @@ namespace ESportsClub.Editor
             Require(view.SelectedLeagueId == 211 && prize.text == "$450,000" && !next.interactable,
                 "League 211 must update its prize but remain display-only.");
             Click(Bound<Button>(cards[0], "button"));
-            Require(view.SelectedLeagueId == 231 && heroInfo.activeSelf && !next.interactable,
-                "League 231 must restore its chart but cannot advance before roster setup is connected.");
+            Require(view.SelectedLeagueId == 231 && heroInfo.activeSelf && next.IsInteractable(),
+                "Only league 231 must restore its chart and allow the original roster setup.");
+            ValidateRosterFlow(host, view, next);
             Click(Bound<Button>(view, "back"));
             Require(form.gameObject.activeInHierarchy && !view.gameObject.activeSelf &&
                 !status.gameObject.activeInHierarchy && name.text == "Port Test Club" && nickname.text == "",
                 "Back in the isolated preview must restore the unchanged club form.");
 
             ValidateSettings(host.transform);
+        }
+
+        private static void ValidateRosterFlow(LegacyOpeningPreview host, LegacyLeagueSelectionView picker, Button next)
+        {
+            var roster = host.GetComponentInChildren<LegacyTeamInitView>(true);
+            var modal = host.GetComponentInChildren<LegacyOpeningSettingsView>(true);
+            var players = Bound<LegacyRosterCard>(roster, "memberTemplate").transform.parent;
+            var coach = Bound<LegacyRosterCard>(roster, "coach");
+            var observer = Bound<LegacyRosterCard>(roster, "observer");
+            var back = Bound<Button>(roster, "back");
+            var start = Bound<Button>(roster, "start");
+            var rollPlayers = Bound<Button>(roster, "rerollMembers");
+            var rollCoach = Bound<Button>(roster, "rerollCoach");
+            var rollObserver = Bound<Button>(roster, "rerollObserver");
+            var confirm = Bound<Button>(modal, "confirm");
+            var blocked = Bound<GameObject>(modal, "blocked.content");
+            Click(next);
+            Require(roster.gameObject.activeInHierarchy && modal.gameObject.activeInHierarchy && !picker.gameObject.activeSelf &&
+                modal.transform.GetSiblingIndex() > roster.transform.GetSiblingIndex() &&
+                !back.IsInteractable() && !rollPlayers.IsInteractable(),
+                "League Next must show the seven prepared cards behind a modal that blocks roster input.");
+            Click(back);
+            Require(modal.gameObject.activeSelf && roster.gameObject.activeSelf, "Roster Back must not run through the settings modal.");
+
+            var cards = players.GetComponentsInChildren<LegacyRosterCard>();
+            Require(cards.Length == 5 && players.childCount == 5, "The original player template must produce exactly five starter cards.");
+            var first = (RectTransform)cards[0].transform;
+            var positions = new[] { "\u4E0A\u5355", "\u6253\u91CE", "\u4E2D\u5355", "\u5C04\u624B", "\u8F85\u52A9" };
+            string CardName(LegacyRosterCard card) => Bound<Text>(card, "displayName").text;
+            string Identity(LegacyRosterCard card) => CardName(card) + "|" + Bound<Text>(card, "age").text + "|" +
+                Bound<Image>(Bound<LegacyRosterFaceView>(card, "face"), "head").sprite.name;
+            Image Portrait(LegacyRosterCard card) => Bound<Image>(card, "portrait");
+            float RatingWidth(LegacyRosterCard card, string mask) =>
+                Bound<RectTransform>(Bound<LegacyRosterStars>(card, "stars"), mask).sizeDelta.x;
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var rect = (RectTransform)cards[i].transform;
+                var tags = new SerializedObject(cards[i]).FindProperty("positions");
+                var role = (Text)tags.GetArrayElementAtIndex(0).objectReferenceValue;
+                var expectedPosition = first.anchoredPosition + new Vector2(i * (first.sizeDelta.x + 10), 0);
+                Require(Vector2.Distance(rect.anchoredPosition, expectedPosition) < 0.001f,
+                    $"Starter {i} must use its original one-row slot {expectedPosition}, not {rect.anchoredPosition}.");
+                var flag = Bound<Image>(cards[i], "nationFlag").sprite;
+                Require(Identity(cards[i]).Length > 8 && role.text == positions[i] && flag.name == "chn",
+                    $"Starter {i} should show its generated identity, localized lane and flag; saw '{role.text}' / '{flag.name}'.");
+                Require(RatingWidth(cards[i], "currentMask") is > 0 and <= 80 && RatingWidth(cards[i], "potentialMask") is > 0 and <= 80,
+                    $"Starter {i}'s rating and potential must each clip the original five-star strip.");
+            }
+            Canvas.ForceUpdateCanvases();
+            using var generator = new TextGenerator();
+            foreach (var (staff, label) in new[] { (coach, "\u6559\u7EC3"), (observer, "\u5206\u6790\u5E08") })
+            {
+                Require(CardName(staff).Length > 0 && Portrait(staff).sprite.rect == new Rect(0, 0, 99, 122) &&
+                    RatingWidth(staff, "currentMask") > 0 && RatingWidth(staff, "currentMask") == RatingWidth(staff, "potentialMask"),
+                    "Each original staff card must show the appointed staff member and exact portrait crop and rating.");
+                var role = staff.GetComponentsInChildren<Text>().Single(text => text.text == label);
+                Require(generator.Populate(label, role.GetGenerationSettings(role.rectTransform.rect.size)) &&
+                    generator.characterCountVisible >= label.Length && generator.lineCount == 1,
+                    $"Staff role '{label}' must fit on one line in {role.rectTransform.rect.size}; visible characters: {generator.characterCountVisible}.");
+            }
+            Require(Portrait(coach).sprite.name.StartsWith("coach_", StringComparison.Ordinal) &&
+                Portrait(observer).sprite.name.StartsWith("observers_", StringComparison.Ordinal),
+                "The two staff cards must use their own original portrait pools.");
+
+            var welcome = blocked.transform.GetChild(0).GetComponentInChildren<Toggle>();
+            Click(welcome);
+            Click(confirm);
+            Require(!modal.gameObject.activeSelf && roster.gameObject.activeInHierarchy &&
+                back.IsInteractable() && rollPlayers.IsInteractable() && !start.IsInteractable(),
+                "Mail confirmation must dismiss only the modal; the roster is usable but the unmigrated GameMain remains disabled.");
+
+            string[] identities = cards.Select(Identity).ToArray();
+            string coachName = CardName(coach);
+            string observerName = CardName(observer);
+            Click(rollPlayers);
+            Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName && CardName(observer) == observerName,
+                "Rolling players must retain their identities and both staff appointments.");
+            Click(rollCoach);
+            Require(cards.Select(Identity).SequenceEqual(identities) && CardName(observer) == observerName,
+                "Rolling the coach must not touch the players or observer.");
+            coachName = CardName(coach);
+            Click(rollObserver);
+            Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName,
+                "Rolling the observer must not touch the players or coach.");
+
+            Click(back);
+            Require(!roster.gameObject.activeSelf && !modal.gameObject.activeSelf && picker.gameObject.activeInHierarchy &&
+                picker.SelectedLeagueId == 231 && next.IsInteractable(), "Roster Back must restore the league picker.");
+            Click(next);
+            Require(modal.gameObject.activeSelf && welcome.isOn && players.childCount == 5 &&
+                players.GetComponentsInChildren<LegacyRosterCard>().Select(Identity).SequenceEqual(identities),
+                "Re-entry must restore the same player identities and committed setting without cloning more cards.");
+            Click(confirm);
+            Click(back);
         }
 
         private static void ValidateSettings(Transform canvas)
