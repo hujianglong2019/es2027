@@ -176,10 +176,15 @@ namespace ESportsClub.Editor
                     a.Draft.PlayerIdentity.Equals(b.Draft.PlayerIdentity) && !ReferenceEquals(a.Draft, b.Draft)).All(same => same) &&
                 rerolled.Members.All(m => m.Contract.Equals(config.Contracts.CreatePlayer(m.Draft, league.OpeningDate))),
                 "Reroll must retain player references and identities but replace each member's draft and contract.");
+            var welcome = LegacyOpeningSettings.EmailType.Welcome;
+            league.Settings.SetEmailEnabled(welcome, false);
             league.BackToLeagueSelection();
             Require(league.Stage == LegacyOpeningLeague.OpeningStage.LeagueSelection &&
                 league.Teams.SequenceEqual(aiTeams), "Back must restore APPA's original AI roster and contracts.");
             league.SelectLeague(231);
+            Require(!league.Settings.IsEmailEnabled(welcome) &&
+                new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467).Settings.IsEmailEnabled(welcome),
+                "Mail settings must survive revisiting team setup but not leak into a new club.");
             var before = league.ResolveFixtureClub(1043);
             Require(before.Members.Zip(rerolled.Members, (a, b) => a.Id == b.Id &&
                 a.Draft.PlayerIdentity.Equals(b.Draft.PlayerIdentity) && !ReferenceEquals(a.Draft, b.Draft)).All(same => same),

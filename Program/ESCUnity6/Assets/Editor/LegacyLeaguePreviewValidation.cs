@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using EmailType = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Object = UnityEngine.Object;
 
 namespace ESportsClub.Editor
@@ -83,7 +84,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: scene bindings, league cards, club badges and Back.");
+                Debug.Log("Legacy league preview validation passed: league cards, club badges, Back and opening settings.");
             }
             catch (Exception exception)
             {
@@ -158,10 +159,89 @@ namespace ESportsClub.Editor
             Require(form.gameObject.activeInHierarchy && !view.gameObject.activeSelf &&
                 !status.gameObject.activeInHierarchy && name.text == "Port Test Club" && nickname.text == "",
                 "Back in the isolated preview must restore the unchanged club form.");
+
+            ValidateSettings(host.transform);
         }
 
-        private static void Click(Button button) =>
-            button.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
+        private static void ValidateSettings(Transform canvas)
+        {
+            var prefab = Resources.Load<GameObject>("UI/Club/game_setting")?.GetComponent<LegacyOpeningSettingsView>();
+            Require(prefab != null, "The original settings prefab must load with its Unity 6 adapter.");
+            var view = Object.Instantiate(prefab, canvas);
+            foreach (Transform child in view.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing settings script on {child.name}.");
+            var blocked = Bound<GameObject>(view, "blocked.content");
+            var automatic = Bound<GameObject>(view, "automatic.content");
+            var blockTab = Bound<Toggle>(view, "blocked.tab");
+            var autoTab = Bound<Toggle>(view, "automatic.tab");
+            var reset = Bound<Button>(view, "reset");
+            var confirm = Bound<Button>(view, "confirm");
+            var settings = new LegacyOpeningSettings();
+            int confirmations = 0;
+            view.Confirmed += () => confirmations++;
+
+            view.Show(settings);
+            Require(blocked.activeInHierarchy && !automatic.activeSelf && blockTab.isOn,
+                "The modal must first show the original blocked-mail tab.");
+            var blockRows = ValidateSettingsRows(blocked, new[] { 1, 800, 901, 902, 1002, 1003, 1001, 1000, 1500, 1501 });
+            Require(blockRows.All(row => !row.isOn) && blockRows[0].GetComponentInChildren<Text>().text == "\u6B22\u8FCE\u90AE\u4EF6",
+                "The original list must initially show every mail enabled and the Welcome label in Chinese.");
+            Click(blockRows[0]);
+            Require(blockRows[0].isOn && settings.IsEmailEnabled(EmailType.Welcome),
+                "Selecting a blocked option must not write before confirmation.");
+
+            Click(autoTab);
+            Require(!blocked.activeSelf && automatic.activeInHierarchy && !blockTab.isOn,
+                "Only the selected settings tab may be visible.");
+            var autoRows = ValidateSettingsRows(automatic, new[] { 100, 101, 801, 1100, 1101, 1102, 201, 202, 204, 1004, 1200, 1201 });
+            Require(autoRows.Select(row => row.isOn).SequenceEqual(Enumerable.Range(0, 12).Select(i => i >= 3)),
+                "The original nine automatic mail choices must start checked.");
+            Click(reset);
+            Require(autoRows.All(row => !row.isOn) && settings.IsEmailAutoConfirmed(EmailType.CupSecretaryEnd),
+                "Reset clears the current tab without committing or restoring the nine constructor defaults.");
+            Click(autoRows[2]);
+            Click(blockTab);
+            Require(blockRows[0].isOn, "Switching tabs must preserve unconfirmed changes.");
+            Click(confirm);
+            Require(!view.gameObject.activeSelf && confirmations == 1 && !settings.IsEmailEnabled(EmailType.Welcome) &&
+                settings.IsEmailAutoConfirmed(EmailType.MatchResult) && !settings.IsEmailAutoConfirmed(EmailType.CupSecretaryEnd),
+                "Confirm must apply both visited tabs with their correct meaning and close the modal.");
+
+            view.Show(settings);
+            Require(blockRows[0].isOn, "Reopening settings must load the committed blocked state.");
+            settings.SetEmailAutoConfirmed(EmailType.CupSecretaryEnd, true);
+            Click(reset);
+            Click(confirm);
+            Require(confirmations == 2 && settings.IsEmailEnabled(EmailType.Welcome) &&
+                settings.IsEmailAutoConfirmed(EmailType.MatchResult) && settings.IsEmailAutoConfirmed(EmailType.CupSecretaryEnd),
+                "Resetting and confirming the blocked tab must not overwrite an unvisited automatic tab.");
+        }
+
+        private static Toggle[] ValidateSettingsRows(GameObject page, int[] expectedIds)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rows = page.transform.Cast<RectTransform>().ToArray();
+            Require(rows.Select(row => (int)Enum.Parse<EmailType>(row.name)).SequenceEqual(expectedIds) &&
+                rows.Select(row => row.anchoredPosition).Distinct().Count() == expectedIds.Length,
+                "The original settings grid must show each configured mail type once and in the original order.");
+            var toggles = rows.Select(row => row.GetComponentInChildren<Toggle>()).ToArray();
+            using var generator = new TextGenerator();
+            foreach (var toggle in toggles)
+            {
+                var label = toggle.GetComponentInChildren<Text>();
+                Require(toggle.targetGraphic is Image background && background.sprite != null &&
+                    toggle.graphic is Image check && check.sprite != null && label.text.Length > 0 &&
+                    generator.Populate(label.text, label.GetGenerationSettings(label.rectTransform.rect.size)) &&
+                    generator.characterCountVisible >= label.text.Length,
+                    $"Mail choice {toggle.transform.parent.name} must render its checkbox and complete label.");
+            }
+            return toggles;
+        }
+
+        private static void Click(Selectable control) =>
+            ExecuteEvents.Execute(control.gameObject,
+                new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left }, ExecuteEvents.pointerClickHandler);
 
         private static T Bound<T>(Object target, string field) where T : Object =>
             new SerializedObject(target).FindProperty(field).objectReferenceValue as T ??

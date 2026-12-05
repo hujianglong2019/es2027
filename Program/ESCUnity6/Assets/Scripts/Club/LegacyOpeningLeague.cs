@@ -83,6 +83,7 @@ namespace ESportsClub.Club
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
         public readonly IReadOnlyList<LegacyRegularSchedule.Fixture> RegularFixtures;
+        public LegacyOpeningSettings Settings { get; } = new();
         public OpeningStage Stage { get; private set; }
         public LegacyOpeningStaff.Appointment? Coach { get; private set; }
         public LegacyOpeningStaff.Appointment? Observer { get; private set; }
