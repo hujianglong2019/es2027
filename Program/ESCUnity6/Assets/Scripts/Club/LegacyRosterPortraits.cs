@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    public static class LegacyRosterPortraits
+    {
+        private static readonly Regex GeneratedFigure = new(
+            @"\A(head[1-6])_(hair[1-6])_(glass[0-3])_(bread[0-4])_(eyebrow[1-4])_(eyes[1-6])\z");
+        private static readonly Regex StaffFile = new(@"\A(?:coach|observers)_[0-9]+\.png\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static Dictionary<string, Sprite> faces, flags;
+
+        public readonly struct Face
+        {
+            public readonly Sprite Head, Hair, Beard, Brows, Eyes, Glasses;
+
+            internal Face(Sprite head, Sprite hair, Sprite beard, Sprite brows, Sprite eyes, Sprite glasses)
+            {
+                Head = head;
+                Hair = hair;
+                Beard = beard;
+                Brows = brows;
+                Eyes = eyes;
+                Glasses = glasses;
+            }
+        }
+
+        public static Face ResolveFace(string figure)
+        {
+            var parts = GeneratedFigure.Match(figure ?? string.Empty).Groups;
+            if (!parts[0].Success)
+                throw new ArgumentException($"Invalid original generated figure '{figure}'.", nameof(figure));
+
+            faces ??= LoadAtlas("UI/head");
+            string head = parts[1].Value;
+            string glasses = parts[3].Value;
+            string beard = parts[4].Value;
+            Sprite Layer(string name) => RequiredFaceSprite($"{head}_{name}");
+
+            // The original atlas omits glasses variant 3 for head types 4 to 6.
+            bool noGlasses = glasses == "glass0" || (glasses == "glass3" && head[4] >= '4');
+            return new Face(RequiredFaceSprite(head), Layer(parts[2].Value),
+                beard == "bread0" ? null : Layer(beard),
+                Layer(parts[5].Value), Layer(parts[6].Value), noGlasses ? null : Layer(glasses));
+        }
+
+        public static Sprite ResolveStaff(string filename)
+        {
+            if (!StaffFile.IsMatch(filename ?? string.Empty))
+                throw new ArgumentException($"Invalid original staff portrait filename '{filename}'.", nameof(filename));
+
+            string key = $"UI/Club/StaffPortraits/{filename.Substring(0, filename.Length - 4).ToLowerInvariant()}";
+            var portrait = Resources.Load<Sprite>(key);
+            return portrait != null ? portrait : throw new InvalidOperationException($"Missing original staff portrait '{key}'.");
+        }
+
+        public static bool TryFindNationFlag(string nation, out Sprite flag)
+        {
+            if (string.IsNullOrWhiteSpace(nation))
+                throw new ArgumentException("An original nation code is required.", nameof(nation));
+
+            flags ??= LoadAtlas("UI/nation");
+            return flags.TryGetValue(nation.ToLowerInvariant(), out flag);
+        }
+
+        private static Sprite RequiredFaceSprite(string name) =>
+            faces.TryGetValue(name, out var sprite) ? sprite :
+                throw new InvalidOperationException($"Missing required original face sprite '{name}' in UI/head.");
+
+        private static Dictionary<string, Sprite> LoadAtlas(string path)
+        {
+            var sprites = Resources.LoadAll<Sprite>(path);
+            if (sprites.Length == 0)
+                throw new InvalidOperationException($"Missing original portrait atlas '{path}'.");
+            return sprites.ToDictionary(sprite => sprite.name, StringComparer.Ordinal);
+        }
+    }
+}

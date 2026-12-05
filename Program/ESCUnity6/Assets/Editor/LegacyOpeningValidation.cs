@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,6 +8,7 @@ using ESportsClub.Club;
 using ESportsClub.Configuration;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 using XLua;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
@@ -64,7 +66,88 @@ namespace ESportsClub.Editor
             ValidateStarterRoster(config);
             ValidateOpeningLeague(config);
             ValidateOpeningStaff(config);
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts, staff and league selection data.");
+            ValidateRosterPortraits();
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts, staff, portraits and league selection data.");
+        }
+
+        private static void ValidateRosterPortraits()
+        {
+            ValidatePortraitAtlas("head", "2148df294408a00438cf0c54d0503335", 147,
+                "1bc38ba359004ee077d58a9a03399c1208a6cf0198171d3fa0d1d89ee93c21d3",
+                "e59972d20d7e75cee918b18ce48aba5cf703fb4aec1a5be8dbc60f8a259584e1");
+            ValidatePortraitAtlas("nation", "88a0ec9a31cbc02478ea705ab42d4f35", 61,
+                "d04dfab9fc32a26ed2c66235bc873d9fabc09e4db5cbb92ec2322f141f9687ca",
+                "c5c1b456066c0fd888593f89970454e0c3793d764f8baed54cf30c6a5cf8ea62");
+            Require(LegacyRosterPortraits.TryFindNationFlag("CHN", out var flag) && flag.name == "chn" &&
+                !LegacyRosterPortraits.TryFindNationFlag("NONE", out _), "Flags must use original lowercase keys and allow an absent flag.");
+
+            const string complete = "head2_hair6_glass3_bread4_eyebrow4_eyes6";
+            var face = LegacyRosterPortraits.ResolveFace(complete);
+            Require(new[] { face.Head.name, face.Hair.name, face.Glasses.name, face.Beard.name, face.Brows.name, face.Eyes.name }
+                .SequenceEqual(new[] { "head2", "head2_hair6", "head2_glass3", "head2_bread4", "head2_eyebrow4", "head2_eyes6" }),
+                "A full face must resolve the six original sprites for its base head.");
+            for (int i = 4; i <= 6; i++)
+                Require(LegacyRosterPortraits.ResolveFace($"head{i}_hair1_glass3_bread1_eyebrow1_eyes1").Glasses == null,
+                    $"Head {i} has no glasses variant 3 in the original atlas.");
+            RequireRejected(() => LegacyRosterPortraits.ResolveFace("head2_hair6_glass4_bread0_eyebrow4_eyes6"), "figure");
+            RequireRejected(() => LegacyRosterPortraits.ResolveStaff("../coach_3.png"), "filename");
+
+            var root = new GameObject("Original roster head layers", typeof(RectTransform));
+            try
+            {
+                var view = root.AddComponent<LegacyRosterFaceView>();
+                using var bindings = new SerializedObject(view);
+                Image Bind(string field)
+                {
+                    var layer = new GameObject(field, typeof(Image)).GetComponent<Image>();
+                    layer.transform.SetParent(root.transform, false);
+                    bindings.FindProperty(field).objectReferenceValue = layer;
+                    return layer;
+                }
+
+                Bind("head");
+                Bind("hair");
+                var glasses = Bind("glasses");
+                var beard = Bind("beard");
+                glasses.rectTransform.sizeDelta = new Vector2(59, 39);
+                glasses.rectTransform.anchoredPosition = new Vector2(5, 6);
+                bindings.ApplyModifiedPropertiesWithoutUndo();
+                view.Show(complete);
+                var brows = root.transform.GetChild(2).GetComponent<Image>();
+                var eyes = root.transform.GetChild(3).GetComponent<Image>();
+                Require(brows.sprite == face.Brows && eyes.sprite == face.Eyes && glasses.sprite == face.Glasses &&
+                    beard.sprite == face.Beard && glasses.transform.GetSiblingIndex() == 4 && beard.transform.GetSiblingIndex() == 5 &&
+                    brows.rectTransform.sizeDelta == glasses.rectTransform.sizeDelta &&
+                    eyes.rectTransform.anchoredPosition == glasses.rectTransform.anchoredPosition,
+                    "Unbound brows and eyes must clone the original glasses rect and sit below glasses and beard.");
+                view.Show("head2_hair6_glass0_bread0_eyebrow4_eyes6");
+                Require(!glasses.gameObject.activeSelf && !beard.gameObject.activeSelf &&
+                    glasses.sprite == null && beard.sprite == null && root.transform.childCount == 6,
+                    "Switching to zero optional layers must clear and hide the prior beard and glasses without cloning again.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        private static void ValidatePortraitAtlas(string name, string expectedGuid, int count, string expectedBytes, string expectedIds)
+        {
+            string path = $"Assets/Resources/UI/{name}.png";
+            using var sha256 = SHA256.Create();
+            string Digest(byte[] bytes) => BitConverter.ToString(sha256.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            Require(Digest(File.ReadAllBytes(path)) == expectedBytes && AssetDatabase.AssetPathToGUID(path) == expectedGuid,
+                $"Original {name} PNG bytes and GUID must be unchanged.");
+
+            var sprites = Resources.LoadAll<Sprite>($"UI/{name}");
+            var rows = sprites.OrderBy(sprite => sprite.name, StringComparer.Ordinal).Select(sprite =>
+            {
+                Require(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(sprite, out var guid, out long id) && guid == expectedGuid,
+                    $"Sprite {sprite.name} must belong to the original {name} atlas.");
+                return FormattableString.Invariant($"{sprite.name}:{id}");
+            });
+            Require(sprites.Length == count && Digest(Encoding.ASCII.GetBytes(string.Join("\n", rows))) == expectedIds,
+                $"The {name} atlas must retain all original sprite names and local IDs.");
         }
 
         private static void ValidateOpeningStaff(LegacyOpeningConfig config)
@@ -102,6 +185,12 @@ namespace ESportsClub.Editor
             Require(coaches.Keys.OrderBy(id => id).SequenceEqual(Enumerable.Range(10001, 10)) &&
                 observers.Keys.OrderBy(id => id).SequenceEqual(Enumerable.Range(112001, 15)),
                 "The seeded sequence must cover exactly the original level-2 China MOBA coach and observer pools.");
+            var portraits = coaches.Values.Concat(observers.Values).Select(staff => staff.Portrait)
+                .Distinct().Select(LegacyRosterPortraits.ResolveStaff).ToArray();
+            Require(portraits.Length == 17 && portraits.Distinct().Count() == 17 && portraits.All(sprite =>
+                sprite.texture.width == 100 && sprite.texture.height == 123 &&
+                sprite.rect == new Rect(0, 0, 99, 122) && sprite.pivot == Vector2.zero),
+                "All 17 original candidate portraits must load with the original bottom-left pivot and one-pixel crop.");
             var firstCoach = coaches[10001];
             var firstObserver = observers[112001];
             Require(firstCoach.Name == "Melvin Griffith" && firstCoach.Portrait == "Coach_3.png" &&
@@ -265,6 +354,9 @@ namespace ESportsClub.Editor
             var generator = new LegacyStarterRoster(config, gameSeed: 17729, unitySeed: 38467);
             var starters = generator.CreateInitial();
             var rerolled = generator.Reroll(starters);
+            foreach (var starter in starters.Concat(rerolled))
+                Require(LegacyRosterPortraits.ResolveFace(starter.PlayerIdentity.Figure).Head != null,
+                    $"Cannot resolve generated roster figure {starter.PlayerIdentity.Figure}.");
             Require(UnityEngine.Random.state.Equals(ambient), "Generating a draft must not advance the scene RNG.");
             Require(starters.Select(s => s.TemplateId).SequenceEqual(
                 new[] { 2231004, 2232004, 2233004, 2234004, 2235004 }), "Initial player draft did not inherit the original seat templates.");
