@@ -14,6 +14,9 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyRosterFaceView face;
         [SerializeField] private Text[] positions;
         [SerializeField] private Image portrait;
+        [SerializeField] private Button selectPlayer;
+
+        internal void BindSelection(UnityEngine.Events.UnityAction select) => selectPlayer.onClick.AddListener(select);
 
         internal void Show(LegacyStarterRoster.Starter member, DateTime date, float magnification, Func<string, string> positionLabel)
         {

@@ -1,6 +1,8 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using ESportsClub.Club;
 using TMPro;
 using UnityEditor;
@@ -84,7 +86,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster cards, rerolls, Back and opening settings.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster cards and player details, rerolls, Back and opening settings.");
             }
             catch (Exception exception)
             {
@@ -176,6 +178,7 @@ namespace ESportsClub.Editor
             var rollPlayers = Bound<Button>(roster, "rerollMembers");
             var rollCoach = Bound<Button>(roster, "rerollCoach");
             var rollObserver = Bound<Button>(roster, "rerollObserver");
+            var detail = Bound<LegacyOpeningPlayerDetail>(roster, "playerDetail");
             var confirm = Bound<Button>(modal, "confirm");
             var blocked = Bound<GameObject>(modal, "blocked.content");
             Click(next);
@@ -188,6 +191,11 @@ namespace ESportsClub.Editor
 
             var cards = players.GetComponentsInChildren<LegacyRosterCard>();
             Require(cards.Length == 5 && players.childCount == 5, "The original player template must produce exactly five starter cards.");
+            var league = (LegacyOpeningLeague)typeof(LegacyOpeningPreview)
+                .GetField("league", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(host);
+            LegacyOpeningLeague.LeagueMember Member(int index) =>
+                league.Teams.Single(team => team.OriginalSlotClubId == 1043).Members[index];
+            var targets = cards.Select(card => Bound<Button>(card, "selectPlayer")).ToArray();
             var first = (RectTransform)cards[0].transform;
             var positions = new[] { "\u4E0A\u5355", "\u6253\u91CE", "\u4E2D\u5355", "\u5C04\u624B", "\u8F85\u52A9" };
             string CardName(LegacyRosterCard card) => Bound<Text>(card, "displayName").text;
@@ -212,6 +220,19 @@ namespace ESportsClub.Editor
             }
             Canvas.ForceUpdateCanvases();
             using var generator = new TextGenerator();
+            var detailsScroll = Bound<ScrollRect>(detail, "scroll");
+            Require(detailsScroll.viewport.rect.height > 800 && detailsScroll.content.rect.height == 449 &&
+                ((RectTransform)detailsScroll.content.GetChild(2)).anchoredPosition.y == -274,
+                "The right panel must retain the original viewport and overview spacing.");
+            Require(detailsScroll.content.GetComponentsInChildren<Image>().Single(image => image.name == "gameType").sprite.name == "MOBA",
+                "The detail panel must show the original MOBA icon rather than the prefab's FPS placeholder.");
+            Require(Bound<TMP_Text>(detail, "leagueName").text == Bound<Text>(picker, "title").text &&
+                Bound<TMP_Text>(Bound<LegacyClubBadgeView>(detail, "badge"), "_textMeshName").text == league.PlayerClub.Name,
+                "Player details must show the selected competition and the club that created the contract.");
+            ValidatePlayerDetail(detail, Member(0), positions[0], generator);
+            Require(targets.All(target => !target.IsInteractable()), "The settings modal must block player selection.");
+            Click(targets[3]);
+            ValidatePlayerDetail(detail, Member(0), positions[0], generator);
             foreach (var (staff, label) in new[] { (coach, "\u6559\u7EC3"), (observer, "\u5206\u6790\u5E08") })
             {
                 Require(CardName(staff).Length > 0 && Portrait(staff).sprite.rect == new Rect(0, 0, 99, 122) &&
@@ -232,11 +253,14 @@ namespace ESportsClub.Editor
             Require(!modal.gameObject.activeSelf && roster.gameObject.activeInHierarchy &&
                 back.IsInteractable() && rollPlayers.IsInteractable() && !start.IsInteractable(),
                 "Mail confirmation must dismiss only the modal; the roster is usable but the unmigrated GameMain remains disabled.");
+            Click(targets[3]);
+            ValidatePlayerDetail(detail, Member(3), positions[3], generator);
 
             string[] identities = cards.Select(Identity).ToArray();
             string coachName = CardName(coach);
             string observerName = CardName(observer);
             Click(rollPlayers);
+            ValidatePlayerDetail(detail, Member(3), positions[3], generator);
             Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName && CardName(observer) == observerName,
                 "Rolling players must retain their identities and both staff appointments.");
             Click(rollCoach);
@@ -244,6 +268,7 @@ namespace ESportsClub.Editor
                 "Rolling the coach must not touch the players or observer.");
             coachName = CardName(coach);
             Click(rollObserver);
+            ValidatePlayerDetail(detail, Member(3), positions[3], generator);
             Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName,
                 "Rolling the observer must not touch the players or coach.");
 
@@ -254,8 +279,41 @@ namespace ESportsClub.Editor
             Require(modal.gameObject.activeSelf && welcome.isOn && players.childCount == 5 &&
                 players.GetComponentsInChildren<LegacyRosterCard>().Select(Identity).SequenceEqual(identities),
                 "Re-entry must restore the same player identities and committed setting without cloning more cards.");
+            ValidatePlayerDetail(detail, Member(0), positions[0], generator);
             Click(confirm);
             Click(back);
+        }
+
+        private static void ValidatePlayerDetail(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member,
+            string position, TextGenerator generator)
+        {
+            var person = member.Draft.PlayerIdentity;
+            var contract = member.Contract;
+            var tags = new SerializedObject(detail).FindProperty("positions");
+            string Text(string field) => Bound<Text>(detail, field).text;
+            Require(Bound<TMP_Text>(detail, "heading").text == person.Nickname &&
+                Text("fullName") == person.LastName + " " + person.FirstName &&
+                Text("age") == (2017 - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture) &&
+                Text("birth") == FormattableString.Invariant($"{person.BirthDate.Year}.{person.BirthDate.Month}.{person.BirthDate.Day}") &&
+                Text("fans") == FormattableString.Invariant($"{member.Draft.Fans:N0} \u7C89\u4E1D") &&
+                Text("lineup") == "\u9996\u53D1" &&
+                Text("nationRegion") == "\u4E2D\u56FD," + person.Region &&
+                Bound<Image>(detail, "nationFlag").sprite.name == "chn" &&
+                ((Text)tags.GetArrayElementAtIndex(0).objectReferenceValue).text == position,
+                $"Original player identity and position fields must follow roster member {member.Id}.");
+
+            var salary = Bound<Text>(detail, "salaryAndExpiration");
+            Require(salary.text == FormattableString.Invariant($"\u85AA\u6C34\u6BCF\u6708${contract.MonthlySalary:N0}\n\u5408\u540C\u523027/12/2017\u5230\u671F") &&
+                Text("playerValue") == FormattableString.Invariant($"\u8EAB\u4EF7 ${contract.PlayerValue:N0}") &&
+                !Bound<GameObject>(detail, "expiringSoon").activeSelf,
+                $"The displayed salary, value and expiration must match current opening contract for {member.Id}.");
+            Require(generator.Populate(salary.text, salary.GetGenerationSettings(salary.rectTransform.rect.size)) &&
+                generator.lineCount == 2 && generator.characterCountVisible >= salary.text.Length - 1,
+                $"Both lines of the contract must fit the original summary space: '{salary.text}'.");
+            var value = Bound<Text>(detail, "playerValue");
+            Require(generator.Populate(value.text, value.GetGenerationSettings(value.rectTransform.rect.size)) &&
+                generator.lineCount == 1 && generator.characterCountVisible >= value.text.Length,
+                $"The player value must render on one line in the original summary space: '{value.text}'.");
         }
 
         private static void ValidateSettings(Transform canvas)

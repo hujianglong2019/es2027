@@ -41,6 +41,7 @@ namespace ESportsClub.Club
         public event Action Back;
         public event Action<int> Confirmed;
         public int SelectedLeagueId { get; private set; }
+        internal string SelectedLeagueName => title.text;
 
         private void Awake()
         {

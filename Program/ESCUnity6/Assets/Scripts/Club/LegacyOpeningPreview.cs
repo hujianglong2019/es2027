@@ -83,7 +83,7 @@ namespace ESportsClub.Club
         private void OpenTeamInit(int leagueId)
         {
             league.SelectLeague(leagueId);
-            teamInit.Show(league);
+            teamInit.Show(league, leagueSelection.SelectedLeagueName, form.BadgePalette);
             teamInit.SetInputEnabled(false);
             settings.Show(league.Settings);
             leagueSelection.gameObject.SetActive(false);

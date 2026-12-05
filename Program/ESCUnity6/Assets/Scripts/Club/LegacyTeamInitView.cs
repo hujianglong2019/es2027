@@ -9,6 +9,7 @@ namespace ESportsClub.Club
         private const int MembersPerRow = 5;
 
         [SerializeField] private LegacyRosterCard memberTemplate, coach, observer;
+        [SerializeField] private LegacyOpeningPlayerDetail playerDetail;
         [SerializeField] private Button rerollMembers, rerollCoach, rerollObserver, back, start;
         [SerializeField] private Vector2 cardSpacing;
         [SerializeField] private string[] positionKeys, positionLabels;
@@ -16,6 +17,7 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyRosterCard[] members;
         private CanvasGroup input;
+        private int selectedMember;
 
         public event Action Back;
 
@@ -41,13 +43,15 @@ namespace ESportsClub.Club
             back.onClick.AddListener(() => Back?.Invoke());
         }
 
-        internal void Show(LegacyOpeningLeague state)
+        internal void Show(LegacyOpeningLeague state, string competition, Color[] badgePalette)
         {
             if (state == null || state.Stage != LegacyOpeningLeague.OpeningStage.TeamSetup)
                 throw new InvalidOperationException("The original team setup view needs an opening lineup.");
 
             league = state;
+            selectedMember = 0;
             gameObject.SetActive(true);
+            playerDetail.SetClubAndLeague(league.PlayerClub, competition, badgePalette);
             ShowMembers();
             coach.Show(league.Coach.Value.Staff, league.OpeningDate);
             observer.Show(league.Observer.Value.Staff, league.OpeningDate);
@@ -67,6 +71,13 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Opening lineup size changed during team setup.");
             for (int i = 0; i < members.Length; i++)
                 members[i].Show(lineup[i].Draft, league.OpeningDate, league.RatingMagnification, PositionLabel);
+            ShowMemberDetail(selectedMember);
+        }
+
+        private void ShowMemberDetail(int index)
+        {
+            selectedMember = index;
+            playerDetail.Show(league.PlayerTeam.Members[index], league.OpeningDate, PositionLabel);
         }
 
         private LegacyRosterCard[] CreateMemberCards(int count)
@@ -81,6 +92,8 @@ namespace ESportsClub.Club
                 rect.anchoredPosition = template.anchoredPosition +
                     new Vector2(i % MembersPerRow * step.x, -(i / MembersPerRow) * step.y);
                 card.name = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                int index = i;
+                card.BindSelection(() => ShowMemberDetail(index));
                 cards[i] = card;
             }
             return cards;
