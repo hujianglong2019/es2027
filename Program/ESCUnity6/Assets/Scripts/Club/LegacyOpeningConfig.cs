@@ -198,8 +198,10 @@ namespace ESportsClub.Club
                 using var rerolls = Table(memberScope, "CfgPlayerMemberRandom", "CfgTeamMember.lua");
                 using var claims = LoadTable(lua, "CfgTeamMemberClaim");
                 var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);
+                using var champions = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMOBASimChampions.lua"));
+                var development = new LegacyStarterDevelopmentRules.Catalog(memberScope, champions);
                 config.StarterRules = new LegacyStarterRules(config, nations, rerolls, members, positions, abilities,
-                    abilityKeys, growth);
+                    abilityKeys, growth, development);
             }
             return config;
         }
@@ -272,6 +274,13 @@ namespace ESportsClub.Club
             for (int i = 0; i < values.Length; i++)
                 values[i] = Integer(array, i + 1, $"{context}.{key}");
             return values;
+        }
+
+        internal static string[] Strings(LuaTable row, string key, string context)
+        {
+            using var array = Table(row, key, context);
+            return Enumerable.Range(1, array.Length).Select(i => array.Get<int, string>(i) ??
+                throw new InvalidDataException($"{context}.{key} has a missing entry at index {i}.")).ToArray();
         }
 
         internal static int Integer(LuaTable row, object key, string context)

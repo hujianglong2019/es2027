@@ -1,0 +1,2159 @@
+--[[
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+]]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+CfgChampions={
+	[1]={
+		id=1,
+		nameCN="克里夫",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME017",
+		image="champion017.png",
+		simImage="MOBA-SIM_champion017.png",
+		initHP=450,
+		addHPLevel=80,
+		initATK=55,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=6,
+		offenseAbility=8,
+		playDiffculty=10,
+		role={"Fighters","Master"},
+		roleAbility={4,6},
+		strongTerm={"MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={25},
+		partnerChampionsBufferID={2},
+		restraintChampions={},
+		restraintChampionsBufferID={}
+
+	},
+	[2]={
+		id=2,
+		nameCN="维基森",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME023",
+		image="champion023.png",
+		simImage="MOBA-SIM_champion023.png",
+		initHP=360,
+		addHPLevel=86,
+		initATK=52,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=2,
+		offenseAbility=10,
+		playDiffculty=7,
+		role={"Fighters","Master"},
+		roleAbility={2,8},
+		strongTerm={"LateTerm"},
+		goldNeed="High",
+		partnerChampions={16,13},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={19,30},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[3]={
+		id=3,
+		nameCN="加基尔",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME014",
+		image="champion014.png",
+		simImage="MOBA-SIM_champion014.png",
+		initHP=430,
+		addHPLevel=80,
+		initATK=59,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=5,
+		offenseAbility=7,
+		playDiffculty=8,
+		role={"Fighters","Assassin"},
+		roleAbility={4,6},
+		strongTerm={"MidTerm","LateTerm"},
+		goldNeed="Medium",
+		partnerChampions={1,21},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={5,23},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[4]={
+		id=4,
+		nameCN="阳",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME028",
+		image="champion028.png",
+		simImage="MOBA-SIM_champion028.png",
+		initHP=428,
+		addHPLevel=85,
+		initATK=55,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=5,
+		offenseAbility=8,
+		playDiffculty=6,
+		role={"Fighters","Assassin"},
+		roleAbility={6,4},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="Low",
+		partnerChampions={26,8},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={},
+		restraintChampionsBufferID={}
+
+	},
+	[5]={
+		id=5,
+		nameCN="加尔.吉维斯",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME005",
+		image="champion005.png",
+		simImage="MOBA-SIM_champion005.png",
+		initHP=500,
+		addHPLevel=87,
+		initATK=53,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=5,
+		offenseAbility=8,
+		playDiffculty=3,
+		role={"Fighters","Tank"},
+		roleAbility={7,3},
+		strongTerm={"MidTerm","LateTerm"},
+		goldNeed="Medium",
+		partnerChampions={30,20},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={27,16},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[6]={
+		id=6,
+		nameCN="费内尔",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME008",
+		image="champion008.png",
+		simImage="MOBA-SIM_champion008.png",
+		initHP=500,
+		addHPLevel=95,
+		initATK=54,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=7,
+		offenseAbility=7,
+		playDiffculty=8,
+		role={"Fighters","Tank"},
+		roleAbility={7,3},
+		strongTerm={"MidTerm","LateTerm"},
+		goldNeed="Medium",
+		partnerChampions={2},
+		partnerChampionsBufferID={2},
+		restraintChampions={},
+		restraintChampionsBufferID={}
+
+	},
+	[7]={
+		id=7,
+		nameCN="加尔王",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME013",
+		image="champion013.png",
+		simImage="MOBA-SIM_champion013.png",
+		initHP=420,
+		addHPLevel=90,
+		initATK=47,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=4,
+		offenseAbility=8,
+		playDiffculty=7,
+		role={"Fighters","Shooter"},
+		roleAbility={4,6},
+		strongTerm={"MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={12,10},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={29,3},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[8]={
+		id=8,
+		nameCN="信",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME026",
+		image="champion026.png",
+		simImage="MOBA-SIM_champion026.png",
+		initHP=437,
+		addHPLevel=89,
+		initATK=46,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=5,
+		offenseAbility=8,
+		playDiffculty=8,
+		role={"Fighters","Shooter"},
+		roleAbility={3,7},
+		strongTerm={"LateTerm"},
+		goldNeed="Medium",
+		partnerChampions={27,22},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={30},
+		restraintChampionsBufferID={2}
+
+	},
+	[9]={
+		id=9,
+		nameCN="加加斯",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME015",
+		image="champion015.png",
+		simImage="MOBA-SIM_champion015.png",
+		initHP=452,
+		addHPLevel=92,
+		initATK=36,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=6,
+		offenseAbility=6,
+		playDiffculty=7,
+		role={"Fighters","Support"},
+		roleAbility={2,8},
+		strongTerm={"EarlyTerm"},
+		goldNeed="Low",
+		partnerChampions={5,7},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={28,20},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[10]={
+		id=10,
+		nameCN="斯维贝尔",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME022",
+		image="champion022.png",
+		simImage="MOBA-SIM_champion022.png",
+		initHP=437,
+		addHPLevel=108,
+		initATK=52,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=6,
+		offenseAbility=7,
+		playDiffculty=4,
+		role={"Fighters","Support"},
+		roleAbility={3,7},
+		strongTerm={"EarlyTerm"},
+		goldNeed="Low",
+		partnerChampions={24,13},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={1},
+		restraintChampionsBufferID={2}
+
+	},
+	[11]={
+		id=11,
+		nameCN="修",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME027",
+		image="champion027.png",
+		simImage="MOBA-SIM_champion027.png",
+		initHP=380,
+		addHPLevel=80,
+		initATK=55,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=4,
+		offenseAbility=8,
+		playDiffculty=5,
+		role={"Master","Assassin"},
+		roleAbility={6,4},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={4,26},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={13,27},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[12]={
+		id=12,
+		nameCN="波克希尔",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME003",
+		image="champion003.png",
+		simImage="MOBA-SIM_champion003.png",
+		initHP=360,
+		addHPLevel=75,
+		initATK=60,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=4,
+		offenseAbility=10,
+		playDiffculty=9,
+		role={"Master","Assassin"},
+		roleAbility={5,5},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={8},
+		partnerChampionsBufferID={2},
+		restraintChampions={},
+		restraintChampionsBufferID={}
+
+	},
+	[13]={
+		id=13,
+		nameCN="佩恩",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME018",
+		image="champion018.png",
+		simImage="MOBA-SIM_champion018.png",
+		initHP=472,
+		addHPLevel=84,
+		initATK=47,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=6,
+		offenseAbility=8,
+		playDiffculty=3,
+		role={"Master","Tank"},
+		roleAbility={4,6},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={7},
+		partnerChampionsBufferID={2},
+		restraintChampions={2},
+		restraintChampionsBufferID={2}
+
+	},
+	[14]={
+		id=14,
+		nameCN="辛格多隆",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME025",
+		image="champion025.png",
+		simImage="MOBA-SIM_champion025.png",
+		initHP=440,
+		addHPLevel=80,
+		initATK=54,
+		addATKLevel=3,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=7,
+		offenseAbility=7,
+		playDiffculty=5,
+		role={"Master","Tank"},
+		roleAbility={3,7},
+		strongTerm={"MidTerm"},
+		goldNeed="Low",
+		partnerChampions={29},
+		partnerChampionsBufferID={2},
+		restraintChampions={5},
+		restraintChampionsBufferID={2}
+
+	},
+	[15]={
+		id=15,
+		nameCN="菲兹",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME007",
+		image="champion007.png",
+		simImage="MOBA-SIM_champion007.png",
+		initHP=360,
+		addHPLevel=80,
+		initATK=43,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=3,
+		offenseAbility=8,
+		playDiffculty=9,
+		role={"Master","Shooter"},
+		roleAbility={6,4},
+		strongTerm={"LateTerm"},
+		goldNeed="High",
+		partnerChampions={6,17},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={4,27},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[16]={
+		id=16,
+		nameCN="辛.月光女",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME024",
+		image="champion024.png",
+		simImage="MOBA-SIM_champion024.png",
+		initHP=380,
+		addHPLevel=80,
+		initATK=47,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=5,
+		offenseAbility=7,
+		playDiffculty=7,
+		role={"Master","Shooter"},
+		roleAbility={2,8},
+		strongTerm={"MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={5,9},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={29,3},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[17]={
+		id=17,
+		nameCN="暗",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME001",
+		image="champion001.png",
+		simImage="MOBA-SIM_champion001.png",
+		initHP=522,
+		addHPLevel=83,
+		initATK=35,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=7,
+		offenseAbility=8,
+		playDiffculty=5,
+		role={"Master","Support"},
+		roleAbility={3,7},
+		strongTerm={"MidTerm"},
+		goldNeed="Low",
+		partnerChampions={8},
+		partnerChampionsBufferID={2},
+		restraintChampions={},
+		restraintChampionsBufferID={}
+
+	},
+	[18]={
+		id=18,
+		nameCN="伽内",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME010",
+		image="champion010.png",
+		simImage="MOBA-SIM_champion010.png",
+		initHP=415,
+		addHPLevel=82,
+		initATK=38,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=5,
+		offenseAbility=7,
+		playDiffculty=5,
+		role={"Master","Support"},
+		roleAbility={2,8},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="Low",
+		partnerChampions={2,19},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={1},
+		restraintChampionsBufferID={2}
+
+	},
+	[19]={
+		id=19,
+		nameCN="塞尔杰斯",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME020",
+		image="champion020.png",
+		simImage="MOBA-SIM_champion020.png",
+		initHP=400,
+		addHPLevel=85,
+		initATK=53,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=3,
+		offenseAbility=8,
+		playDiffculty=7,
+		role={"Assassin"},
+		roleAbility={10},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={26,3},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={3,10},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[20]={
+		id=20,
+		nameCN="谦沫",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME019",
+		image="champion019.png",
+		simImage="MOBA-SIM_champion019.png",
+		initHP=389,
+		addHPLevel=81,
+		initATK=52,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=2,
+		offenseAbility=9,
+		playDiffculty=6,
+		role={"Assassin","Shooter"},
+		roleAbility={1,9},
+		strongTerm={"LateTerm"},
+		goldNeed="High",
+		partnerChampions={10,5},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={22},
+		restraintChampionsBufferID={2}
+
+	},
+	[21]={
+		id=21,
+		nameCN="呆",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME006",
+		image="champion006.png",
+		simImage="MOBA-SIM_champion006.png",
+		initHP=550,
+		addHPLevel=87,
+		initATK=35,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=9,
+		offenseAbility=4,
+		playDiffculty=3,
+		role={"Tank","Support"},
+		roleAbility={6,4},
+		strongTerm={"MidTerm"},
+		goldNeed="Low",
+		partnerChampions={24},
+		partnerChampionsBufferID={2},
+		restraintChampions={11},
+		restraintChampionsBufferID={2}
+
+	},
+	[22]={
+		id=22,
+		nameCN="风暴.7号",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME009",
+		image="champion009.png",
+		simImage="MOBA-SIM_champion009.png",
+		initHP=590,
+		addHPLevel=90,
+		initATK=35,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=9,
+		offenseAbility=6,
+		playDiffculty=5,
+		role={"Tank","Support"},
+		roleAbility={4,6},
+		strongTerm={"MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={13},
+		partnerChampionsBufferID={2},
+		restraintChampions={28},
+		restraintChampionsBufferID={2}
+
+	},
+	[23]={
+		id=23,
+		nameCN="科法拉.鹰",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME016",
+		image="champion016.png",
+		simImage="MOBA-SIM_champion016.png",
+		initHP=432,
+		addHPLevel=82,
+		initATK=56,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=3,
+		offenseAbility=7,
+		playDiffculty=4,
+		role={"Shooter","Support"},
+		roleAbility={9,1},
+		strongTerm={"MidTerm","LateTerm"},
+		goldNeed="Medium",
+		partnerChampions={9,3},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={24,21},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[24]={
+		id=24,
+		nameCN="卓伊",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME030",
+		image="champion030.png",
+		simImage="MOBA-SIM_champion030.png",
+		initHP=390,
+		addHPLevel=80,
+		initATK=47,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=2,
+		offenseAbility=8,
+		playDiffculty=6,
+		role={"Shooter"},
+		roleAbility={10},
+		strongTerm={"MidTerm","LateTerm"},
+		goldNeed="High",
+		partnerChampions={28,27},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={21,19},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[25]={
+		id=25,
+		nameCN="伊尔维娜",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME029",
+		image="champion029.png",
+		simImage="MOBA-SIM_champion029.png",
+		initHP=400,
+		addHPLevel=80,
+		initATK=47,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=3,
+		offenseAbility=9,
+		playDiffculty=7,
+		role={"Assassin","Shooter"},
+		roleAbility={3,7},
+		strongTerm={"MidTerm","LateTerm"},
+		goldNeed="High",
+		partnerChampions={21,18},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={22,10},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[26]={
+		id=26,
+		nameCN="巴特斯.赛昂",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME002",
+		image="champion002.png",
+		simImage="MOBA-SIM_champion002.png",
+		initHP=350,
+		addHPLevel=80,
+		initATK=47,
+		addATKLevel=5,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=2,
+		offenseAbility=10,
+		playDiffculty=8,
+		role={"Assassin","Shooter"},
+		roleAbility={4,6},
+		strongTerm={"EarlyTerm","MidTerm"},
+		goldNeed="High",
+		partnerChampions={13,4},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={23,1},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[27]={
+		id=27,
+		nameCN="格洛.赫里姆",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME011",
+		image="champion011.png",
+		simImage="MOBA-SIM_champion011.png",
+		initHP=580,
+		addHPLevel=90,
+		initATK=35,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=9,
+		offenseAbility=5,
+		playDiffculty=4,
+		role={"Tank","Support"},
+		roleAbility={4,6},
+		strongTerm={"MidTerm"},
+		goldNeed="Low",
+		partnerChampions={24,12},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={17},
+		restraintChampionsBufferID={2}
+
+	},
+	[28]={
+		id=28,
+		nameCN="基尔森",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME012",
+		image="champion012.png",
+		simImage="MOBA-SIM_champion012.png",
+		initHP=520,
+		addHPLevel=95,
+		initATK=33,
+		addATKLevel=1,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=10,
+		offenseAbility=3,
+		playDiffculty=4,
+		role={"Tank","Support"},
+		roleAbility={8,2},
+		strongTerm={"EarlyTerm"},
+		goldNeed="Low",
+		partnerChampions={4,10},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={1},
+		restraintChampionsBufferID={2}
+
+	},
+	[29]={
+		id=29,
+		nameCN="艾尔维克斯",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME021",
+		image="champion021.png",
+		simImage="MOBA-SIM_champion021.png",
+		initHP=380,
+		addHPLevel=80,
+		initATK=47,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=3,
+		offenseAbility=10,
+		playDiffculty=7,
+		role={"Assassin"},
+		roleAbility={10},
+		strongTerm={"LateTerm"},
+		goldNeed="High",
+		partnerChampions={20,4},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={11,1},
+		restraintChampionsBufferID={2,2}
+
+	},
+	[30]={
+		id=30,
+		nameCN="波特",
+		name="STRINGS.CONFIG.MOBA_CHAMPION_NAME.MCI_NAME004",
+		image="champion004.png",
+		simImage="MOBA-SIM_champion004.png",
+		initHP=380,
+		addHPLevel=75,
+		initATK=55,
+		addATKLevel=4,
+		keyLevels={6,12,18},
+		keyLevelsBufferID={30000,30000,30000},
+		defenseAbility=4,
+		offenseAbility=10,
+		playDiffculty=9,
+		role={"Master","Assassin"},
+		roleAbility={4,6},
+		strongTerm={"MidTerm"},
+		goldNeed="Medium",
+		partnerChampions={1,8},
+		partnerChampionsBufferID={2,2},
+		restraintChampions={24},
+		restraintChampionsBufferID={2}
+
+	}
+}
+
+CfgChampionBuffs={
+	[1]={
+		id=1,
+		hpBuff=0,
+		atkBuff=0.05
+
+	},
+	[2]={
+		id=2,
+		hpBuff=0,
+		atkBuff=0.1
+
+	},
+	[3]={
+		id=3,
+		hpBuff=0,
+		atkBuff=-0.05
+
+	},
+	[4]={
+		id=4,
+		hpBuff=0,
+		atkBuff=-0.1
+
+	},
+	[5]={
+		id=5,
+		hpBuff=0,
+		atkBuff=0.15
+
+	},
+	[10000]={
+		id=10000,
+		hpBuff=0,
+		atkBuff=0.3
+
+	},
+	[20000]={
+		id=20000,
+		hpBuff=0,
+		atkBuff=0
+
+	},
+	[20001]={
+		id=20001,
+		hpBuff=0,
+		atkBuff=-0.2
+
+	},
+	[20002]={
+		id=20002,
+		hpBuff=0,
+		atkBuff=-0.1
+
+	},
+	[20003]={
+		id=20003,
+		hpBuff=0,
+		atkBuff=-0.3
+
+	},
+	[20004]={
+		id=20004,
+		hpBuff=0,
+		atkBuff=-0.25
+
+	},
+	[20005]={
+		id=20005,
+		hpBuff=0,
+		atkBuff=-0.2
+
+	},
+	[30000]={
+		id=30000,
+		hpBuff=0,
+		atkBuff=0.1
+
+	}
+}
+
+CfgContentText={
+	["Fighters"]={
+		id="Fighters",
+		name="STRINGS.UI.MOBA_BP.MCM_FIGHTERS",
+		detail="STRINGS.UI.MOBA_BP.MCM_FIGHTERS_DETAIL"
+
+	},
+	["Master"]={
+		id="Master",
+		name="STRINGS.UI.MOBA_BP.MCM_MASTER",
+		detail="STRINGS.UI.MOBA_BP.MCM_MASTER_DETAIL"
+
+	},
+	["Assassin"]={
+		id="Assassin",
+		name="STRINGS.UI.MOBA_BP.MCM_ASSASSIN",
+		detail="STRINGS.UI.MOBA_BP.MCM_ASSASSIN_DETAIL"
+
+	},
+	["Tank"]={
+		id="Tank",
+		name="STRINGS.UI.MOBA_BP.MCM_TANK",
+		detail="STRINGS.UI.MOBA_BP.MCM_TANK_DETAIL"
+
+	},
+	["Shooter"]={
+		id="Shooter",
+		name="STRINGS.UI.MOBA_BP.MCM_SHOOTER",
+		detail="STRINGS.UI.MOBA_BP.MCM_SHOOTER_DETAIL"
+
+	},
+	["Support"]={
+		id="Support",
+		name="STRINGS.UI.MOBA_BP.MCM_SUPPORT",
+		detail="STRINGS.UI.MOBA_BP.MCM_SUPPORT_DETAIL"
+
+	},
+	["Low"]={
+		id="Low",
+		name="STRINGS.CONFIG.MOBA_HEROINFO.LOW",
+		detail="STRINGS.UI.MOBA_BP.MCM_GOLDNEEDLOW_DETAIL"
+
+	},
+	["Medium"]={
+		id="Medium",
+		name="STRINGS.CONFIG.MOBA_HEROINFO.MEDIUM",
+		detail="STRINGS.UI.MOBA_BP.MCM_GOLDNEEDMEDIUM_DETAIL"
+
+	},
+	["High"]={
+		id="High",
+		name="STRINGS.CONFIG.MOBA_HEROINFO.HIGH",
+		detail="STRINGS.UI.MOBA_BP.MCM_GOLDNEEDHIGH_DETAIL"
+
+	},
+	["EarlyTerm"]={
+		id="EarlyTerm",
+		name="STRINGS.CONFIG.MOBA_HEROINFO.EARLYGAME",
+		detail="STRINGS.UI.MOBA_BP.MCM_EARLYTERM_DETAIL"
+
+	},
+	["MidTerm"]={
+		id="MidTerm",
+		name="STRINGS.CONFIG.MOBA_HEROINFO.MIDGAME",
+		detail="STRINGS.UI.MOBA_BP.MCM_MIDTERM_DETAIL"
+
+	},
+	["LateTerm"]={
+		id="LateTerm",
+		name="STRINGS.CONFIG.MOBA_HEROINFO.LATEGAME",
+		detail="STRINGS.UI.MOBA_BP.MCM_LATETERM_DETAIL"
+
+	},
+	["DefTitle"]={
+		id="DefTitle",
+		name="STRINGS.UI.MOBA_BP.MCM_DEFTITLE",
+		detail="STRINGS.UI.MOBA_BP.MCM_DEFTITLE_DETAIL"
+
+	},
+	["AtkTitle"]={
+		id="AtkTitle",
+		name="STRINGS.UI.MOBA_BP.MCM_ATKTITLE",
+		detail="STRINGS.UI.MOBA_BP.MCM_ATKTITLE_DETAIL"
+
+	},
+	["DiffcultyTitle"]={
+		id="DiffcultyTitle",
+		name="word.mcm_DiffcultyTitle",
+		detail="word.mcm_DiffcultyTitle_detail"
+
+	},
+	["BuffChampionTitle"]={
+		id="BuffChampionTitle",
+		name="STRINGS.UI.MOBA_BP.MCM_BUFFCHAMPIONTITLE",
+		detail="STRINGS.UI.MOBA_BP.MCM_BUFFCHAMPIONTITLE_DETAIL"
+
+	},
+	["DebuffChampionTitle"]={
+		id="DebuffChampionTitle",
+		name="STRINGS.UI.MOBA_BP.MCM_DEBUFFCHAMPIONTITLE",
+		detail="STRINGS.UI.MOBA_BP.MCM_DEBUFFCHAMPIONTITLE_DETAIL"
+
+	},
+	["BeDebuffChampionTitle"]={
+		id="BeDebuffChampionTitle",
+		name="STRINGS.UI.MOBA_BP.MCM_BEDEBUFFCHAMPIONTITLE",
+		detail="STRINGS.UI.MOBA_BP.MCM_BEDEBUFFCHAMPIONTITLE_DETAIL"
+
+	}
+}
+
+CfgStrongPeriodData={
+	["EarlyTerm"]={
+		id="EarlyTerm",
+		startT=5,
+		endT=15,
+		buffID=10000
+
+	},
+	["MidTerm"]={
+		id="MidTerm",
+		startT=15,
+		endT=25,
+		buffID=10000
+
+	},
+	["LateTerm"]={
+		id="LateTerm",
+		startT=25,
+		endT=9999,
+		buffID=10000
+
+	}
+}
+
+CfgEquipmentResData={
+	["Low"]={
+
+		[-1]={
+			goldNeed="Low",
+			goldHave=-1,
+			buffID=20000
+		},
+		[4999]={
+			goldNeed="Low",
+			goldHave=4999,
+			buffID=20000
+		},
+		[11999]={
+			goldNeed="Low",
+			goldHave=11999,
+			buffID=20000
+		},
+		[19999]={
+			goldNeed="Low",
+			goldHave=19999,
+			buffID=20000
+		},
+	},
+	["Medium"]={
+
+		[-1]={
+			goldNeed="Medium",
+			goldHave=-1,
+			buffID=20001
+		},
+		[4999]={
+			goldNeed="Medium",
+			goldHave=4999,
+			buffID=20002
+		},
+		[11999]={
+			goldNeed="Medium",
+			goldHave=11999,
+			buffID=20000
+		},
+		[19999]={
+			goldNeed="Medium",
+			goldHave=19999,
+			buffID=20000
+		},
+	},
+	["High"]={
+
+		[-1]={
+			goldNeed="High",
+			goldHave=-1,
+			buffID=20003
+		},
+		[4999]={
+			goldNeed="High",
+			goldHave=4999,
+			buffID=20004
+		},
+		[11999]={
+			goldNeed="High",
+			goldHave=11999,
+			buffID=20005
+		},
+		[19999]={
+			goldNeed="High",
+			goldHave=19999,
+			buffID=20000
+		}
+	},
+}
+
+CfgMobaTactics={
+	fileName="",
+	playerUse=0,
+	localization=""
+	,
+	[1]={
+		id=1,
+		fileName="T00000",
+		playerUse=1,
+		localization="word.mobaTactic_T00000"
+
+	},
+	[2]={
+		id=2,
+		fileName="T00001",
+		playerUse=1,
+		localization="word.mobaTactic_T00001"
+
+	},
+	[3]={
+		id=3,
+		fileName="T00002",
+		playerUse=1,
+		localization="word.mobaTactic_T00002"
+
+	},
+	[4]={
+		id=4,
+		fileName="T00003",
+		playerUse=1,
+		localization="word.mobaTactic_T00003"
+
+	},
+	[5]={
+		id=5,
+		fileName="T00004",
+		playerUse=1,
+		localization="word.mobaTactic_T00004"
+
+	}
+}
+
+CfgMobaSkill={
+	[101]={
+		id=101,
+		stringID="Dart_MobaSkill_101",
+		skillType="Dart",
+		name="STRINGS.CONFIG.MOBA_SKILL.DART_MOBASKILL_101",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_DART_MOBASKILL_101",
+		effect1={"AttckCD_2_30"},
+		effect2={"AttckCD_4_30"},
+		effect3={"AttckCD_6_30"},
+		effect4={"AttckCD_8_30"},
+		effect5={"AttckCD_10_30"}
+
+	},
+	[102]={
+		id=102,
+		stringID="Dart_MobaSkill_102",
+		skillType="Dart",
+		name="STRINGS.CONFIG.MOBA_SKILL.DART_MOBASKILL_102",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_DART_MOBASKILL_102",
+		effect1={"AttckCD_6_30"},
+		effect2={"AttckCD_8_30"},
+		effect3={"AttckCD_10_30"},
+		effect4={"AttckCD_12_30"},
+		effect5={"AttckCD_14_30"}
+
+	},
+	[103]={
+		id=103,
+		stringID="Dart_MobaSkill_103",
+		skillType="Dart",
+		name="STRINGS.CONFIG.MOBA_SKILL.DART_MOBASKILL_103",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_DART_MOBASKILL_103",
+		effect1={"AttckCD_4_30","LostCreepMoneyChance_0.8_1_2"},
+		effect2={"AttckCD_6_30","LostCreepMoneyChance_0.8_1_2"},
+		effect3={"AttckCD_8_30","LostCreepMoneyChance_0.8_1_2"},
+		effect4={"AttckCD_10_30","LostCreepMoneyChance_0.8_1_2"},
+		effect5={"AttckCD_12_30","LostCreepMoneyChance_0.8_1_2"}
+
+	},
+	[104]={
+		id=104,
+		stringID="Dart_MobaSkill_104",
+		skillType="Dart",
+		name="STRINGS.CONFIG.MOBA_SKILL.DART_MOBASKILL_104",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_DART_MOBASKILL_104",
+		effect1={"AttckCD_3_30","LostCreepExpMoneyChance_0.8_1_2"},
+		effect2={"AttckCD_5_30","LostCreepExpMoneyChance_0.8_1_2"},
+		effect3={"AttckCD_7_30","LostCreepExpMoneyChance_0.8_1_2"},
+		effect4={"AttckCD_9_30","LostCreepExpMoneyChance_0.8_1_2"},
+		effect5={"AttckCD_11_30","LostCreepExpMoneyChance_0.8_1_2"}
+
+	},
+	[201]={
+		id=201,
+		stringID="RemotePoke_MobaSkill_201",
+		skillType="RemotePoke",
+		name="STRINGS.CONFIG.MOBA_SKILL.REMOTEPOKE_MOBASKILL_201",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_REMOTEPOKE_MOBASKILL_201",
+		effect1={"EveryAttckChance_0.3_1"},
+		effect2={"EveryAttckChance_0.4_1"},
+		effect3={"EveryAttckChance_0.5_1"},
+		effect4={"EveryAttckChance_0.6_1"},
+		effect5={"EveryAttckChance_0.7_1"}
+
+	},
+	[202]={
+		id=202,
+		stringID="RemotePoke_MobaSkill_202",
+		skillType="RemotePoke",
+		name="STRINGS.CONFIG.MOBA_SKILL.REMOTEPOKE_MOBASKILL_202",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_REMOTEPOKE_MOBASKILL_202",
+		effect1={"EveryAttckChance_0.3_2"},
+		effect2={"EveryAttckChance_0.4_2"},
+		effect3={"EveryAttckChance_0.5_2"},
+		effect4={"EveryAttckChance_0.6_2"},
+		effect5={"EveryAttckChance_0.7_2"}
+
+	},
+	[203]={
+		id=203,
+		stringID="RemotePoke_MobaSkill_203",
+		skillType="RemotePoke",
+		name="STRINGS.CONFIG.MOBA_SKILL.REMOTEPOKE_MOBASKILL_203",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_REMOTEPOKE_MOBASKILL_203",
+		effect1={"EveryAttckChance_0.3_1","LostCreepExpChance_0.5_1_2"},
+		effect2={"EveryAttckChance_0.4_1","LostCreepExpChance_0.5_1_2"},
+		effect3={"EveryAttckChance_0.5_1","LostCreepExpChance_0.5_1_2"},
+		effect4={"EveryAttckChance_0.6_1","LostCreepExpChance_0.5_1_2"},
+		effect5={"EveryAttckChance_0.7_1","LostCreepExpChance_0.5_1_2"}
+
+	},
+	[204]={
+		id=204,
+		stringID="RemotePoke_MobaSkill_204",
+		skillType="RemotePoke",
+		name="STRINGS.CONFIG.MOBA_SKILL.REMOTEPOKE_MOBASKILL_204",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_REMOTEPOKE_MOBASKILL_204",
+		effect1={"EveryAttckChance_0.3_1","LostCreepExpMoneyChance_0.5_1_2"},
+		effect2={"EveryAttckChance_0.4_1","LostCreepExpMoneyChance_0.5_1_2"},
+		effect3={"EveryAttckChance_0.5_1","LostCreepExpMoneyChance_0.5_1_2"},
+		effect4={"EveryAttckChance_0.6_1","LostCreepExpMoneyChance_0.5_1_2"},
+		effect5={"EveryAttckChance_0.7_1","LostCreepExpMoneyChance_0.5_1_2"}
+
+	},
+	[205]={
+		id=205,
+		stringID="RemotePoke_MobaSkill_205",
+		skillType="RemotePoke",
+		name="STRINGS.CONFIG.MOBA_SKILL.REMOTEPOKE_MOBASKILL_205",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_REMOTEPOKE_MOBASKILL_205",
+		effect1={"EveryAttckChance_0.3_1","LostCreepExpChance_0.2_3_4"},
+		effect2={"EveryAttckChance_0.4_1","LostCreepExpChance_0.2_3_4"},
+		effect3={"EveryAttckChance_0.5_1","LostCreepExpChance_0.2_3_4"},
+		effect4={"EveryAttckChance_0.6_1","LostCreepExpChance_0.2_3_4"},
+		effect5={"EveryAttckChance_0.7_1","LostCreepExpChance_0.2_3_4"}
+
+	},
+	[301]={
+		id=301,
+		stringID="MeleeAttack_MobaSkill_301",
+		skillType="MeleeAttack",
+		name="STRINGS.CONFIG.MOBA_SKILL.MELEEATTACK_MOBASKILL_301",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_MELEEATTACK_MOBASKILL_301",
+		effect1={"AttckTimesCD_1_2_15"},
+		effect2={"AttckTimesCD_2_2_15"},
+		effect3={"AttckTimesCD_3_2_15"},
+		effect4={"AttckTimesCD_4_2_15"},
+		effect5={"AttckTimesCD_5_2_15"}
+
+	},
+	[302]={
+		id=302,
+		stringID="MeleeAttack_MobaSkill_302",
+		skillType="MeleeAttack",
+		name="STRINGS.CONFIG.MOBA_SKILL.MELEEATTACK_MOBASKILL_302",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_MELEEATTACK_MOBASKILL_302",
+		effect1={"AttckTimesCD_1_3_15"},
+		effect2={"AttckTimesCD_2_3_15"},
+		effect3={"AttckTimesCD_3_3_15"},
+		effect4={"AttckTimesCD_4_3_15"},
+		effect5={"AttckTimesCD_5_3_15"}
+
+	},
+	[303]={
+		id=303,
+		stringID="MeleeAttack_MobaSkill_303",
+		skillType="MeleeAttack",
+		name="STRINGS.CONFIG.MOBA_SKILL.MELEEATTACK_MOBASKILL_303",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_MELEEATTACK_MOBASKILL_303",
+		effect1={"AttckTimesCD_1_2_15","LostCreepExpChance_0.8_1_2"},
+		effect2={"AttckTimesCD_2_2_15","LostCreepExpChance_0.8_1_2"},
+		effect3={"AttckTimesCD_3_2_15","LostCreepExpChance_0.8_1_2"},
+		effect4={"AttckTimesCD_4_2_15","LostCreepExpChance_0.8_1_2"},
+		effect5={"AttckTimesCD_5_2_15","LostCreepExpChance_0.8_1_2"}
+
+	},
+	[304]={
+		id=304,
+		stringID="MeleeAttack_MobaSkill_304",
+		skillType="MeleeAttack",
+		name="STRINGS.CONFIG.MOBA_SKILL.MELEEATTACK_MOBASKILL_304",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_MELEEATTACK_MOBASKILL_304",
+		effect1={"AttckTimesCD_1_2_15","LostCreepExpMoneyChance_0.8_1_2"},
+		effect2={"AttckTimesCD_2_2_15","LostCreepExpMoneyChance_0.8_1_2"},
+		effect3={"AttckTimesCD_3_2_15","LostCreepExpMoneyChance_0.8_1_2"},
+		effect4={"AttckTimesCD_4_2_15","LostCreepExpMoneyChance_0.8_1_2"},
+		effect5={"AttckTimesCD_5_2_15","LostCreepExpMoneyChance_0.8_1_2"}
+
+	},
+	[401]={
+		id=401,
+		stringID="Protect_MobaSkill_401",
+		skillType="Protect",
+		name="STRINGS.CONFIG.MOBA_SKILL.PROTECT_MOBASKILL_401",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_PROTECT_MOBASKILL_401",
+		effect1={"RangeAlliesTimesAddAttck_2_1_6_1"},
+		effect2={"RangeAlliesTimesAddAttck_2_1_5_1"},
+		effect3={"RangeAlliesTimesAddAttck_2_1_4_1"},
+		effect4={"RangeAlliesTimesAddAttck_2_1_3_1"},
+		effect5={"RangeAlliesTimesAddAttck_2_1_2_1"}
+
+	},
+	[402]={
+		id=402,
+		stringID="Protect_MobaSkill_402",
+		skillType="Protect",
+		name="STRINGS.CONFIG.MOBA_SKILL.PROTECT_MOBASKILL_402",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_PROTECT_MOBASKILL_402",
+		effect1={"RangeEnemyTimesReduceAttck_2_1_6_1"},
+		effect2={"RangeEnemyTimesReduceAttck_2_1_5_1"},
+		effect3={"RangeEnemyTimesReduceAttck_2_1_4_1"},
+		effect4={"RangeEnemyTimesReduceAttck_2_1_3_1"},
+		effect5={"RangeEnemyTimesReduceAttck_2_1_2_1"}
+
+	},
+	[403]={
+		id=403,
+		stringID="Protect_MobaSkill_403",
+		skillType="Protect",
+		name="STRINGS.CONFIG.MOBA_SKILL.PROTECT_MOBASKILL_403",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_PROTECT_MOBASKILL_403",
+		effect1={"RangeAlliesTimesAddAttck_2_2_7_1"},
+		effect2={"RangeAlliesTimesAddAttck_2_2_6_1"},
+		effect3={"RangeAlliesTimesAddAttck_2_2_5_1"},
+		effect4={"RangeAlliesTimesAddAttck_2_2_4_1"},
+		effect5={"RangeAlliesTimesAddAttck_2_2_3_1"}
+
+	},
+	[404]={
+		id=404,
+		stringID="Protect_MobaSkill_404",
+		skillType="Protect",
+		name="STRINGS.CONFIG.MOBA_SKILL.PROTECT_MOBASKILL_404",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_PROTECT_MOBASKILL_404",
+		effect1={"RangeEnemyTimesReduceAttck_2_2_7_1"},
+		effect2={"RangeEnemyTimesReduceAttck_2_2_6_1"},
+		effect3={"RangeEnemyTimesReduceAttck_2_2_5_1"},
+		effect4={"RangeEnemyTimesReduceAttck_2_2_4_1"},
+		effect5={"RangeEnemyTimesReduceAttck_2_2_3_1"}
+
+	},
+	[1]={
+		id=1,
+		stringID="Common_MobaSkill_1",
+		skillType="Common",
+		name="STRINGS.CONFIG.MOBA_SKILL.COMMON_MOBASKILL_1",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_COMMON_MOBASKILL_1",
+		effect1={"LostCreepExpMoneyChance_0.1_1_1"},
+		effect2={"LostCreepExpMoneyChance_0.2_1_1"},
+		effect3={"LostCreepExpMoneyChance_0.3_1_1"},
+		effect4={"LostCreepExpMoneyChance_0.4_1_1"},
+		effect5={"LostCreepExpMoneyChance_0.5_1_1"}
+
+	},
+	[2]={
+		id=2,
+		stringID="Common_MobaSkill_2",
+		skillType="Common",
+		name="STRINGS.CONFIG.MOBA_SKILL.COMMON_MOBASKILL_2",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_COMMON_MOBASKILL_2",
+		effect1={"LostCreepMoneyChance_0.1_1_1"},
+		effect2={"LostCreepMoneyChance_0.2_1_1"},
+		effect3={"LostCreepMoneyChance_0.3_1_1"},
+		effect4={"LostCreepMoneyChance_0.4_1_1"},
+		effect5={"LostCreepMoneyChance_0.5_1_1"}
+
+	},
+	[3]={
+		id=3,
+		stringID="Common_MobaSkill_3",
+		skillType="Common",
+		name="STRINGS.CONFIG.MOBA_SKILL.COMMON_MOBASKILL_3",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_COMMON_MOBASKILL_3",
+		effect1={"LostCreepExpChance_0.1_1_2"},
+		effect2={"LostCreepExpChance_0.2_1_2"},
+		effect3={"LostCreepExpChance_0.3_1_2"},
+		effect4={"LostCreepExpChance_0.4_1_2"},
+		effect5={"LostCreepExpChance_0.5_1_2"}
+
+	},
+	[4]={
+		id=4,
+		stringID="Common_MobaSkill_4",
+		skillType="Common",
+		name="STRINGS.CONFIG.MOBA_SKILL.COMMON_MOBASKILL_4",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_COMMON_MOBASKILL_4",
+		effect1={"LostCreepMoneyChance_0.1_1_2"},
+		effect2={"LostCreepMoneyChance_0.2_1_2"},
+		effect3={"LostCreepMoneyChance_0.3_1_2"},
+		effect4={"LostCreepMoneyChance_0.4_1_2"},
+		effect5={"LostCreepMoneyChance_0.5_1_2"}
+
+	},
+	[5]={
+		id=5,
+		stringID="Common_MobaSkill_5",
+		skillType="Common",
+		name="STRINGS.CONFIG.MOBA_SKILL.COMMON_MOBASKILL_5",
+		desc="STRINGS.CONFIG.MOBA_SKILL.DESC_COMMON_MOBASKILL_5",
+		effect1={"LostCreepExpMoneyChance_0.1_1_1"},
+		effect2={"LostCreepExpMoneyChance_0.2_1_1"},
+		effect3={"LostCreepExpMoneyChance_0.3_1_1"},
+		effect4={"LostCreepExpMoneyChance_0.4_1_1"},
+		effect5={"LostCreepExpMoneyChance_0.5_1_1"}
+
+	}
+}
+
+CfgMobaSkillRestrain={
+	["Dart"]={
+
+		["Dart"]={
+			skillType="Dart",
+			targetSkillType="Dart",
+			effect={}
+		},
+		["RemotePoke"]={
+			skillType="Dart",
+			targetSkillType="RemotePoke",
+			effect={"SkillEffectAdd_-0.9","HeroAttributeAdd_-0.35"}
+		},
+		["MeleeAttack"]={
+			skillType="Dart",
+			targetSkillType="MeleeAttack",
+			effect={}
+		},
+		["Protect"]={
+			skillType="Dart",
+			targetSkillType="Protect",
+			effect={}
+		},
+		["Common"]={
+			skillType="Dart",
+			targetSkillType="Common",
+			effect={"HeroAttributeAdd_-0.35"}
+		},
+		["NONE"]={
+			skillType="Dart",
+			targetSkillType="NONE",
+			effect={"SkillEffectAdd_-0.9","HeroAttributeAdd_-0.35"}
+		},
+	},
+	["RemotePoke"]={
+
+		["Dart"]={
+			skillType="RemotePoke",
+			targetSkillType="Dart",
+			effect={}
+		},
+		["RemotePoke"]={
+			skillType="RemotePoke",
+			targetSkillType="RemotePoke",
+			effect={}
+		},
+		["MeleeAttack"]={
+			skillType="RemotePoke",
+			targetSkillType="MeleeAttack",
+			effect={"SkillEffectAdd_-0.9","HeroAttributeAdd_-0.35"}
+		},
+		["Protect"]={
+			skillType="RemotePoke",
+			targetSkillType="Protect",
+			effect={}
+		},
+		["Common"]={
+			skillType="RemotePoke",
+			targetSkillType="Common",
+			effect={"HeroAttributeAdd_-0.35"}
+		},
+		["NONE"]={
+			skillType="RemotePoke",
+			targetSkillType="NONE",
+			effect={"SkillEffectAdd_-0.9","HeroAttributeAdd_-0.35"}
+		},
+	},
+	["MeleeAttack"]={
+
+		["Dart"]={
+			skillType="MeleeAttack",
+			targetSkillType="Dart",
+			effect={"SkillEffectAdd_-0.9","HeroAttributeAdd_-0.35"}
+		},
+		["RemotePoke"]={
+			skillType="MeleeAttack",
+			targetSkillType="RemotePoke",
+			effect={}
+		},
+		["MeleeAttack"]={
+			skillType="MeleeAttack",
+			targetSkillType="MeleeAttack",
+			effect={}
+		},
+		["Protect"]={
+			skillType="MeleeAttack",
+			targetSkillType="Protect",
+			effect={}
+		},
+		["Common"]={
+			skillType="MeleeAttack",
+			targetSkillType="Common",
+			effect={"HeroAttributeAdd_-0.35"}
+		},
+		["NONE"]={
+			skillType="MeleeAttack",
+			targetSkillType="NONE",
+			effect={"SkillEffectAdd_-0.9","HeroAttributeAdd_-0.35"}
+		},
+	},
+	["Protect"]={
+
+		["Dart"]={
+			skillType="Protect",
+			targetSkillType="Dart",
+			effect={}
+		},
+		["RemotePoke"]={
+			skillType="Protect",
+			targetSkillType="RemotePoke",
+			effect={}
+		},
+		["MeleeAttack"]={
+			skillType="Protect",
+			targetSkillType="MeleeAttack",
+			effect={}
+		},
+		["Protect"]={
+			skillType="Protect",
+			targetSkillType="Protect",
+			effect={}
+		},
+		["Common"]={
+			skillType="Protect",
+			targetSkillType="Common",
+			effect={}
+		},
+		["NONE"]={
+			skillType="Protect",
+			targetSkillType="NONE",
+			effect={}
+		},
+	},
+	["Common"]={
+
+		["Dart"]={
+			skillType="Common",
+			targetSkillType="Dart",
+			effect={}
+		},
+		["RemotePoke"]={
+			skillType="Common",
+			targetSkillType="RemotePoke",
+			effect={}
+		},
+		["MeleeAttack"]={
+			skillType="Common",
+			targetSkillType="MeleeAttack",
+			effect={}
+		},
+		["Protect"]={
+			skillType="Common",
+			targetSkillType="Protect",
+			effect={}
+		},
+		["Common"]={
+			skillType="Common",
+			targetSkillType="Common",
+			effect={}
+		},
+		["NONE"]={
+			skillType="Common",
+			targetSkillType="NONE",
+			effect={}
+		},
+	},
+	["NONE"]={
+
+		["Dart"]={
+			skillType="NONE",
+			targetSkillType="Dart",
+			effect={}
+		},
+		["RemotePoke"]={
+			skillType="NONE",
+			targetSkillType="RemotePoke",
+			effect={}
+		},
+		["MeleeAttack"]={
+			skillType="NONE",
+			targetSkillType="MeleeAttack",
+			effect={}
+		},
+		["Protect"]={
+			skillType="NONE",
+			targetSkillType="Protect",
+			effect={}
+		},
+		["Common"]={
+			skillType="NONE",
+			targetSkillType="Common",
+			effect={}
+		},
+		["NONE"]={
+			skillType="NONE",
+			targetSkillType="NONE",
+			effect={}
+		}
+	},
+}
+
+CfgMobaSkillCost={
+	[1]={
+		level=1,
+		common=3,
+		specified=1
+
+	},
+	[2]={
+		level=2,
+		common=5,
+		specified=3
+
+	},
+	[3]={
+		level=3,
+		common=7,
+		specified=5
+
+	},
+	[4]={
+		level=4,
+		common=999,
+		specified=8
+
+	},
+	[5]={
+		level=5,
+		common=999,
+		specified=12
+
+	}
+}
+
+CfgMobaSkillFormula={
+	[0]={
+		id=0,
+		desc="失败(<=0的配方都记作失败配方，失败时会从所有失败配方中随机一个作为结果)",
+		hero={"Assassin","Master","Shooter","Fighters","Tank","Support"},
+		skill={},
+		product="Common_MobaSkill_1"
+
+	},
+	[1]={
+		id=1,
+		desc="突进·重击",
+		hero={"Assassin","Master"},
+		skill={"MeleeBurst"},
+		product="Dart_MobaSkill_101"
+
+	},
+	[2]={
+		id=2,
+		desc="突进·致命打击",
+		hero={"Assassin","Master"},
+		skill={"MeleeBurst","MeleeBurst"},
+		product="Dart_MobaSkill_102"
+
+	},
+	[3]={
+		id=3,
+		desc="突进·猛袭",
+		hero={"Assassin","Master"},
+		skill={"MeleeBurst","Creeps"},
+		product="Dart_MobaSkill_103"
+
+	},
+	[4]={
+		id=4,
+		desc="突进·凶猛",
+		hero={"Shooter","Master"},
+		skill={"MeleeBurst","Harry"},
+		product="Dart_MobaSkill_104"
+
+	},
+	[5]={
+		id=5,
+		desc="远程消耗·乱箭",
+		hero={"Shooter","Master"},
+		skill={"RemotePoke"},
+		product="RemotePoke_MobaSkill_201"
+
+	},
+	[6]={
+		id=6,
+		desc="远程消耗·齐发",
+		hero={"Shooter","Master"},
+		skill={"RemotePoke","RemotePoke"},
+		product="RemotePoke_MobaSkill_202"
+
+	},
+	[7]={
+		id=7,
+		desc="远程消耗·精准射击",
+		hero={"Shooter","Master"},
+		skill={"RemotePoke","Creeps"},
+		product="RemotePoke_MobaSkill_203"
+
+	},
+	[8]={
+		id=8,
+		desc="远程消耗·致命射击",
+		hero={"Shooter","Master"},
+		skill={"RemotePoke","Harry"},
+		product="RemotePoke_MobaSkill_204"
+
+	},
+	[9]={
+		id=9,
+		desc="远程消耗·冷箭",
+		hero={"Shooter","Master"},
+		skill={"RemotePoke","Creeps"},
+		product="RemotePoke_MobaSkill_205"
+
+	},
+	[10]={
+		id=10,
+		desc="近身·迎面痛击",
+		hero={"Fighters","Tank"},
+		skill={"MeleeContinuous"},
+		product="MeleeAttack_MobaSkill_301"
+
+	},
+	[11]={
+		id=11,
+		desc="近身·重袭",
+		hero={"Fighters","Tank"},
+		skill={"MeleeContinuous","MeleeContinuous"},
+		product="MeleeAttack_MobaSkill_302"
+
+	},
+	[12]={
+		id=12,
+		desc="近身·蛮横",
+		hero={"Fighters","Tank"},
+		skill={"MeleeContinuous","Creeps"},
+		product="MeleeAttack_MobaSkill_303"
+
+	},
+	[13]={
+		id=13,
+		desc="近身·恶霸",
+		hero={"Fighters","Tank"},
+		skill={"MeleeContinuous","Harry"},
+		product="MeleeAttack_MobaSkill_304"
+
+	},
+	[14]={
+		id=14,
+		desc="支援·默默支持",
+		hero={"Support"},
+		skill={"Support"},
+		product="Protect_MobaSkill_401"
+
+	},
+	[15]={
+		id=15,
+		desc="支援·攻击专注",
+		hero={"Support"},
+		skill={"Support","Creeps"},
+		product="Protect_MobaSkill_402"
+
+	},
+	[16]={
+		id=16,
+		desc="支援·团队输出",
+		hero={"Support"},
+		skill={"Support","Support"},
+		product="Protect_MobaSkill_403"
+
+	},
+	[17]={
+		id=17,
+		desc="支援·团队屏障",
+		hero={"Support"},
+		skill={"Support","Harry"},
+		product="Protect_MobaSkill_404"
+
+	},
+	[18]={
+		id=18,
+		desc="普通·骚扰敌方",
+		hero={"Assassin","Master","Shooter","Fighters","Tank","Support"},
+		skill={"Creeps"},
+		product="Common_MobaSkill_1"
+
+	},
+	[19]={
+		id=19,
+		desc="普通·主动干扰",
+		hero={"Assassin","Master","Shooter","Fighters","Tank","Support"},
+		skill={"Harry"},
+		product="Common_MobaSkill_2"
+
+	},
+	[20]={
+		id=20,
+		desc="普通·当面干扰",
+		hero={"Assassin","Master","Shooter","Fighters","Tank","Support"},
+		skill={"Creeps","Creeps"},
+		product="Common_MobaSkill_3"
+
+	},
+	[21]={
+		id=21,
+		desc="普通·持续骚扰",
+		hero={"Assassin","Master","Shooter","Fighters","Tank","Support"},
+		skill={"Harry","Harry"},
+		product="Common_MobaSkill_4"
+
+	},
+	[22]={
+		id=22,
+		desc="普通·不断干扰",
+		hero={"Assassin","Master","Shooter","Fighters","Tank","Support"},
+		skill={"Creeps","Harry"},
+		product="Common_MobaSkill_5"
+
+	}
+}
+
+CfgMobaSkillMatchingUnderstand={
+	[1]={
+		id=1,
+		character="Fighters",
+		matchingUnderstand={"MeleeContinuous","Creeps","Harry"}
+
+	},
+	[2]={
+		id=2,
+		character="Master",
+		matchingUnderstand={"RemotePoke","MeleeBurst","Creeps","Harry"}
+
+	},
+	[3]={
+		id=3,
+		character="Assassin",
+		matchingUnderstand={"MeleeBurst","Creeps","Harry"}
+
+	},
+	[4]={
+		id=4,
+		character="Tank",
+		matchingUnderstand={"MeleeContinuous","Creeps","Harry"}
+
+	},
+	[5]={
+		id=5,
+		character="Shooter",
+		matchingUnderstand={"RemotePoke","Creeps","Harry"}
+
+	},
+	[6]={
+		id=6,
+		character="Support",
+		matchingUnderstand={"Support","Creeps","Harry"}
+
+	}
+}
+
+CfgMobaSkillMatchOutput={
+	[1]={
+		id=1,
+		star=4.6,
+		materialLevel=5,
+		weight0={95,5,0},
+		weight1={90,10,0},
+		weight2={60,20,20},
+		weight3={30,30,30},
+		weight4={20,40,30},
+		weight5={10,50,30},
+		hero=0.42,
+		heroNum={1,1},
+		skill=0.5,
+		skillNum={1,1},
+		other=0.5,
+		otherNum={1,1}
+
+	},
+	[2]={
+		id=2,
+		star=3.4,
+		materialLevel=4,
+		weight0={95,5,0},
+		weight1={90,10,0},
+		weight2={60,20,20},
+		weight3={30,30,30},
+		weight4={20,40,30},
+		weight5={10,50,30},
+		hero=0.42,
+		heroNum={1,1},
+		skill=0.5,
+		skillNum={1,1},
+		other=0.5,
+		otherNum={1,1}
+
+	},
+	[3]={
+		id=3,
+		star=2.3,
+		materialLevel=3,
+		weight0={95,5,0},
+		weight1={90,10,0},
+		weight2={60,20,20},
+		weight3={30,30,30},
+		weight4={20,40,30},
+		weight5={10,50,30},
+		hero=0.42,
+		heroNum={1,1},
+		skill=0.5,
+		skillNum={1,1},
+		other=0.5,
+		otherNum={1,1}
+
+	},
+	[4]={
+		id=4,
+		star=2,
+		materialLevel=2,
+		weight0={95,5,0},
+		weight1={90,10,0},
+		weight2={60,20,20},
+		weight3={30,30,30},
+		weight4={20,40,30},
+		weight5={10,50,30},
+		hero=0.42,
+		heroNum={1,1},
+		skill=0.5,
+		skillNum={1,1},
+		other=0.5,
+		otherNum={1,1}
+
+	},
+	[5]={
+		id=5,
+		star=1,
+		materialLevel=1,
+		weight0={95,5,0},
+		weight1={90,10,0},
+		weight2={60,20,20},
+		weight3={30,30,30},
+		weight4={20,40,30},
+		weight5={10,50,30},
+		hero=0.42,
+		heroNum={1,1},
+		skill=0.5,
+		skillNum={1,1},
+		other=0.5,
+		otherNum={1,1}
+
+	}
+}
+
+CfgCharacterCombatBuff={
+	["Fighters"]={
+		character="Fighters",
+		growth={"AttractDamage_0.075","IgnoreAttractToPosition_0.02_mid_adc"}
+
+	},
+	["Master"]={
+		character="Master",
+		growth={"OddEvenDamage_0.05_-0.015"}
+
+	},
+	["Assassin"]={
+		character="Assassin",
+		growth={"IgnoreAttractToPosition_0.04_mid_adc","AttractDamage_0.015"}
+
+	},
+	["Tank"]={
+		character="Tank",
+		growth={"AttractDamage_0.045","Protect_0.05","AddDamage_-0.045"}
+
+	},
+	["Shooter"]={
+		character="Shooter",
+		growth={"AddDamageByTick_0.015"}
+
+	},
+	["Support"]={
+		character="Support",
+		growth={"ProtectPosition_0.020_mid_adc","AddDamage_-0.045","AttractDamage_0.012"}
+
+	}
+}
+
+CfgMobaUnderstandMatchOutput={
+	[1]={
+		level=1,
+		baseOutput={2,4},
+		winAdd={2,3},
+		winAddCommon={0,0},
+		starAdd={8,12}
+
+	},
+	[2]={
+		level=2,
+		baseOutput={8,12},
+		winAdd={3,5},
+		winAddCommon={2,3},
+		starAdd={8,12}
+
+	},
+	[3]={
+		level=3,
+		baseOutput={15,20},
+		winAdd={5,10},
+		winAddCommon={3,5},
+		starAdd={0,0}
+
+	},
+	[4]={
+		level=4,
+		baseOutput={20,25},
+		winAdd={10,15},
+		winAddCommon={5,10},
+		starAdd={0,0}
+
+	},
+	[5]={
+		level=5,
+		baseOutput={20,30},
+		winAdd={15,20},
+		winAddCommon={10,15},
+		starAdd={0,0}
+
+	}
+}
+
+CfgMobaBattleOption={
+	[0]={
+		id=0,
+		period=0,
+		type="Gank",
+		side=1,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.GIVEUP"},
+		effect={"Fight","GiveUp"},
+		decs="攻击，放弃"
+
+	},
+	[1]={
+		id=1,
+		period=0,
+		type="Gank",
+		side=0,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.FIGHTANDESCAPE"},
+		effect={"Fight","FightAndEscape_0.5"},
+		decs="攻击，（死亡前收兵线），边打边退"
+
+	},
+	[2]={
+		id=2,
+		period=0,
+		type="Kill",
+		side=1,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.GIVEUP"},
+		effect={"Fight","GiveUp"},
+		decs="攻击，放弃"
+
+	},
+	[3]={
+		id=3,
+		period=0,
+		type="Kill",
+		side=0,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.FIGHTANDESCAPE"},
+		effect={"Fight","FightAndEscape_0.5"},
+		decs="攻击，（死亡前收兵线），边打边退"
+
+	},
+	[4]={
+		id=4,
+		period=1,
+		type="Combat",
+		side=1,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.FULLOUTPUT","STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.COUNTERATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.ESCAPE"},
+		effect={"FullOutput_0.25_2_0.3","Fight","CounterAttack_0.25_2_0.3_3","Escape"},
+		decs="全力输出，攻击，防守反击，撤退"
+
+	},
+	[5]={
+		id=5,
+		period=1,
+		type="Combat",
+		side=0,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.FULLOUTPUT","STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.COUNTERATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.ESCAPE"},
+		effect={"FullOutput_0.25_2_0.3","Fight","CounterAttack_0.25_2_0.3_3","Escape"},
+		decs="全力输出，攻击，防守反击，撤退"
+
+	},
+	[6]={
+		id=6,
+		period=2,
+		type="Combat",
+		side=1,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.FULLOUTPUT","STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.COUNTERATTACK"},
+		effect={"FullOutput_0.25_2_0.3","Fight","CounterAttack_0.25_2_0.3_3"},
+		decs="全力输出，攻击，防守反击"
+
+	},
+	[7]={
+		id=7,
+		period=2,
+		type="Combat",
+		side=0,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.FULLOUTPUT","STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.COUNTERATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.ESCAPE"},
+		effect={"FullOutput_0.25_2_0.3","Fight","CounterAttack_0.25_2_0.3_3","Escape"},
+		decs="全力输出，攻击，防守反击，撤退"
+
+	},
+	[8]={
+		id=8,
+		period=2,
+		type="Kill",
+		side=1,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.GIVEUP"},
+		effect={"Fight","GiveUp"},
+		decs="攻击，放弃"
+
+	},
+	[9]={
+		id=9,
+		period=2,
+		type="Kill",
+		side=0,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.FIGHTANDESCAPE"},
+		effect={"Fight","FightAndEscape_0.5"},
+		decs="攻击，（死亡前收兵线），边打边退"
+
+	},
+	[10]={
+		id=10,
+		period=3,
+		type="Combat",
+		side=1,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.FULLOUTPUT","STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.COUNTERATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.ESCAPE"},
+		effect={"FullOutput_0.25_2_0.3","Fight","CounterAttack_0.25_2_0.3_3","Escape"},
+		decs="全力输出，攻击，防守反击，撤退"
+
+	},
+	[11]={
+		id=11,
+		period=3,
+		type="Combat",
+		side=0,
+		option={"STRINGS.UI.SIM_MOBA.SIMBATTLE.FULLOUTPUT","STRINGS.UI.SIM_MOBA.SIMBATTLE.ATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.COUNTERATTACK","STRINGS.UI.SIM_MOBA.SIMBATTLE.ESCAPE"},
+		effect={"FullOutput_0.25_2_0.3","Fight","CounterAttack_0.25_2_0.3_3","Escape"},
+		decs="全力输出，攻击，防守反击，撤退"
+
+	}
+}
+
+

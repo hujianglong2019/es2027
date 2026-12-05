@@ -42,8 +42,7 @@ namespace ESportsClub.Club
                 throw new InvalidDataException($"{context}.personality has invalid bounds.");
 
             teamClaims = RequiredIds(row, "teamClaim", context).Select(id => catalog.TeamPreset(id, context)).ToArray();
-            using var traits = Table(row, "characteristic", context);
-            traitPools = TextArray(traits, context + ".characteristic").Select(key => catalog.TraitPreset(key, context)).ToArray();
+            traitPools = Strings(row, "characteristic", context).Select(key => catalog.TraitPreset(key, context)).ToArray();
             if (traitPools.Length == 0)
                 throw new InvalidDataException($"{context} has no trait presets.");
             potentialPools = RequiredIds(row, "upgradeClaim", context).Select(id => catalog.PotentialPreset(id, context)).ToArray();
@@ -109,10 +108,9 @@ namespace ESportsClub.Club
                     using (row)
                     {
                         string context = $"CfgTeamMemberClaim[{id}]";
-                        using var positions = Table(row, "mobaPosition", context);
                         if (Integer(row, "id", context) != id || !claimIds.Add(id))
                             throw new InvalidDataException($"{context} has an inconsistent ID.");
-                        claims.Add((id, ReadDifficulty(row, "difficultyType", context), TextArray(positions, context)));
+                        claims.Add((id, ReadDifficulty(row, "difficultyType", context), Strings(row, "mobaPosition", context)));
                     }
                 });
                 using var team = Table(scope, "CfgTeamMemberTeamClaim", "CfgTeamMember.lua");
@@ -233,10 +231,6 @@ namespace ESportsClub.Club
             int[] ids = Integers(row, name, context);
             return ids.Length > 0 ? ids : throw new InvalidDataException($"{context}.{name} has no entries.");
         }
-
-        private static string[] TextArray(LuaTable row, string context) =>
-            Enumerable.Range(1, row.Length).Select(i => row.Get<int, string>(i) ??
-                throw new InvalidDataException($"{context} has a missing entry at index {i}.")).ToArray();
 
         private static Difficulty ReadDifficulty(LuaTable row, string field, string context)
         {

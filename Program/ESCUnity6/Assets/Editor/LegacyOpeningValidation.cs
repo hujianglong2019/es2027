@@ -101,6 +101,7 @@ namespace ESportsClub.Editor
             Require(starters[4].Growth.PotentialGoals.Single().ClaimId != 200004,
                 "Low claim 200004 explicitly excludes Support.");
             ValidateTraits(top);
+            ValidateTopSpecialization(top);
 
             string[] roles = { "Top", "Jungle", "Mid", "Adc", "Support" };
             Require(rerolled.Select(s => s.Positions.Single()).SequenceEqual(roles) &&
@@ -129,6 +130,7 @@ namespace ESportsClub.Editor
                 foreach (var member in sample)
                     ValidateTraits(member);
                 var sampleTop = sample[0];
+                ValidateTopSpecialization(sampleTop);
                 if (sampleTop.TemplateId == 2691011)
                 {
                     var goals = sampleTop.Growth.PotentialGoals;
@@ -165,11 +167,42 @@ namespace ESportsClub.Editor
             Require(lastGroup > 0, "The common trait pool must assign at least the original fallback trait.");
         }
 
+        private static void ValidateTopSpecialization(LegacyStarterRoster.Starter starter)
+        {
+            var development = starter.Development;
+            var actual = development.Skills.Select(skill => (skill.Stars, Specified: skill.HeroId > 0)).ToArray();
+            var last = (1, false);
+            bool matches = starter.TemplateId switch
+            {
+                2691012 or 2691013 => actual.SequenceEqual(new[] { (2, true), last }),
+                2691016 => actual.Length is 3 or 4 && actual.SkipLast(2).All(s => s == (3, true)) &&
+                    actual[^2] == (2, false) && actual[^1] == last,
+                _ => actual.SequenceEqual(Enumerable.Repeat((2, true), 5).Append(last))
+            };
+            Require(matches, $"Template {starter.TemplateId} did not use its original TOP specialization pool.");
+            Require(development.Skills.All(skill => skill.Type == "MeleeAttack" &&
+                skill.EffectId is >= 301 and <= 304 && skill.Character is "Fighters" or "Tank"),
+                "The original TOP pool must resolve fighter and tank effects against the champion skill catalog.");
+            float expectedCost = starter.TemplateId switch
+            {
+                2691012 or 2691013 => 6,
+                2691016 => 8 + (actual.Length - 2) * 5,
+                _ => 18
+            };
+            Require(development.SkillCost == expectedCost && development.Capacity is >= 60 and <= 100,
+                "The skill cost must use the original separate costs for specified-hero and character skills.");
+            Require(development.Styles.Count <= 1 && development.Styles.All(style =>
+                style.StartsWith("moba.style", StringComparison.Ordinal)) && development.AbilityAging.Count == 0,
+                "This draft draws at most one original style and does not roll aging before age 24.");
+        }
+
         private static bool SameStarter(LegacyStarterRoster.Starter a, LegacyStarterRoster.Starter b) =>
             a.PlayerIdentity.Equals(b.PlayerIdentity) && a.TemplateId == b.TemplateId &&
             a.Fans == b.Fans && a.Potential == b.Potential && a.Abilities.SequenceEqual(b.Abilities) &&
             a.Growth.Personality == b.Growth.Personality && a.Growth.Traits.SequenceEqual(b.Growth.Traits) &&
-            a.Growth.TeamClaims.SequenceEqual(b.Growth.TeamClaims) && a.Growth.PotentialGoals.SequenceEqual(b.Growth.PotentialGoals);
+            a.Growth.TeamClaims.SequenceEqual(b.Growth.TeamClaims) && a.Growth.PotentialGoals.SequenceEqual(b.Growth.PotentialGoals) &&
+            a.Development.Capacity == b.Development.Capacity && a.Development.Skills.SequenceEqual(b.Development.Skills) &&
+            a.Development.Styles.SequenceEqual(b.Development.Styles) && a.Development.AbilityAging.SequenceEqual(b.Development.AbilityAging);
 
         private static void Require(bool condition, string message)
         {

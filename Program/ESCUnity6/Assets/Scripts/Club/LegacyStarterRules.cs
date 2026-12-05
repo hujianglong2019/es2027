@@ -22,6 +22,7 @@ namespace ESportsClub.Club
             public Position[] Positions;
             public (float Min, float Max) Ability, Potential, BodyEndurance, MentalEndurance;
             public LegacyStarterGrowthRules Growth;
+            public LegacyStarterDevelopmentRules Development;
         }
 
         public readonly Template[] Initial;
@@ -31,14 +32,14 @@ namespace ESportsClub.Club
 
         public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable rerolls, LuaTable members,
             LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys,
-            LegacyStarterGrowthRules.Catalog growth)
+            LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development)
         {
             var templates = new Dictionary<int, Template>();
             Template LoadTemplate(int id)
             {
                 if (!templates.TryGetValue(id, out Template template))
                 {
-                    template = ReadTemplate(id, members, positions, abilities, abilityKeys, growth);
+                    template = ReadTemplate(id, members, positions, abilities, abilityKeys, growth, development);
                     templates.Add(id, template);
                 }
                 return template;
@@ -98,7 +99,8 @@ namespace ESportsClub.Club
         }
 
         private static Template ReadTemplate(int id, LuaTable members, LuaTable positions, LuaTable abilities,
-            Dictionary<int, string> abilityKeys, LegacyStarterGrowthRules.Catalog growth)
+            Dictionary<int, string> abilityKeys, LegacyStarterGrowthRules.Catalog growth,
+            LegacyStarterDevelopmentRules.Catalog development)
         {
             string context = $"CfgTeamMemberRandom[{id}]";
             using var member = Table(members, id, "CfgTeamMemberRandom");
@@ -142,7 +144,8 @@ namespace ESportsClub.Club
                 Potential = Band(band, "potential", bandContext),
                 BodyEndurance = Band(band, "bodyEndurance", bandContext),
                 MentalEndurance = Band(band, "mentalEndurance", bandContext),
-                Growth = growth.Read(member, context)
+                Growth = growth.Read(member, context),
+                Development = development.Read(member, context, choices.Length)
             };
         }
 

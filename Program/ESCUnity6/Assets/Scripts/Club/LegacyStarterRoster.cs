@@ -35,9 +35,10 @@ namespace ESportsClub.Club
             public readonly IReadOnlyList<string> Positions;
             public readonly IReadOnlyList<float> Abilities;
             public readonly Growth Growth;
+            public readonly Specialization Development;
 
             internal Starter(Identity identity, int templateId, string[] positions, float[] abilities,
-                int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth)
+                int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth, Specialization development)
             {
                 PlayerIdentity = identity;
                 TemplateId = templateId;
@@ -48,6 +49,40 @@ namespace ESportsClub.Club
                 BodyEndurance = bodyEndurance;
                 MentalEndurance = mentalEndurance;
                 Growth = growth;
+                Development = development;
+            }
+        }
+
+        public readonly struct HeroSkill
+        {
+            public readonly string Type, Character;
+            public readonly int Stars, EffectId, HeroId;
+
+            internal HeroSkill(string type, int stars, int effectId, int heroId, string character)
+            {
+                Type = type;
+                Stars = stars;
+                EffectId = effectId;
+                HeroId = heroId;
+                Character = character;
+            }
+        }
+
+        public sealed class Specialization
+        {
+            public readonly IReadOnlyList<HeroSkill> Skills;
+            public readonly int Capacity;
+            public readonly float SkillCost;
+            public readonly IReadOnlyList<string> Styles;
+            public readonly IReadOnlyList<float> AbilityAging;
+
+            internal Specialization(HeroSkill[] skills, int capacity, float cost, string[] styles, float[] aging)
+            {
+                Skills = Array.AsReadOnly(skills);
+                Capacity = capacity;
+                SkillCost = cost;
+                Styles = Array.AsReadOnly(styles);
+                AbilityAging = Array.AsReadOnly(aging);
             }
         }
 
@@ -137,7 +172,8 @@ namespace ESportsClub.Club
             // and the game System.Random for names and portraits.
             UnityRandom.Range(30, 90); // The old method draws the free-agent timer before rolling abilities.
             var memberRandom = new Random(gameRandom.Next());
-            LegacyStarterRules.Position position = template.Positions[UnityRandom.Range(0, template.Positions.Length)];
+            int positionIndex = UnityRandom.Range(0, template.Positions.Length);
+            LegacyStarterRules.Position position = template.Positions[positionIndex];
             float baseAbility = UnityRandom.Range(template.Ability.Min, template.Ability.Max);
             var abilities = new float[position.Weights.Length];
             float sum = 0;
@@ -154,6 +190,8 @@ namespace ESportsClub.Club
             Identity identity = existing ?? DrawIdentity(memberRandom, template.Age);
             int fans = Next(memberRandom, template.Fans[0], template.Fans[1]);
             Growth growth = template.Growth.Roll(memberRandom, position.Roles, potential, abilities.Length);
+            Specialization development = template.Development.Roll(memberRandom, positionIndex,
+                LegacyOpeningConfig.StartDate.Year - identity.BirthDate.Year, abilities.Length);
             if (!existing.HasValue)
             {
                 // EMGame.InitPlayerCompetitionData calls InitNation after the original member is generated.
@@ -161,7 +199,7 @@ namespace ESportsClub.Club
                 identity = new Identity(identity.FirstName, identity.LastName, identity.Nickname, identity.Figure,
                     config.Nation, region, identity.BirthDate);
             }
-            return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental, growth);
+            return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental, growth, development);
         }
 
         private Identity DrawIdentity(Random random, int[] age)
