@@ -65,9 +65,10 @@ namespace ESportsClub.Editor
             RequireRejected(() => LegacyOpeningConfig.Load("CHN", (Game)99, 2, Finance.Normal), "game");
             ValidateStarterRoster(config);
             ValidateOpeningLeague(config);
+            ValidatePlayerEdits(config);
             ValidateOpeningStaff(config);
             ValidateRosterPortraits();
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, contracts, staff, portraits and league selection data.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, player edits, contracts, staff, portraits and league selection data.");
         }
 
         private static void ValidateRosterPortraits()
@@ -269,7 +270,16 @@ namespace ESportsClub.Editor
             league.Settings.SetEmailEnabled(welcome, false);
             league.BackToLeagueSelection();
             Require(league.Stage == LegacyOpeningLeague.OpeningStage.LeagueSelection &&
-                league.Teams.SequenceEqual(aiTeams), "Back must restore APPA's original AI roster and contracts.");
+                league.Teams.Where(team => team.OriginalSlotClubId != 1043)
+                    .SequenceEqual(aiTeams.Where(team => team.OriginalSlotClubId != 1043)),
+                "Back must not change any other AI team.");
+            var restored = league.ResolveFixtureClub(1043);
+            Require(restored.ClubId == appa.ClubId && restored.BadgeFigure == appa.BadgeFigure &&
+                restored.Members.Select(m => (m.Id, m.Contract)).SequenceEqual(appa.Members.Select(m => (m.Id, m.Contract))) &&
+                restored.Members.Take(5).Select(m => m.Draft.PlayerIdentity.Name)
+                    .SequenceEqual(player.Members.Select(m => m.Draft.PlayerIdentity.Name)) &&
+                restored.Members.Skip(5).SequenceEqual(appa.Members.Skip(5)),
+                "Back must restore the AI IDs and contracts, then restore only the recorded names on the first five AI slots.");
             league.SelectLeague(231);
             Require(!league.Settings.IsEmailEnabled(welcome) &&
                 new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467).Settings.IsEmailEnabled(welcome),
@@ -302,6 +312,50 @@ namespace ESportsClub.Editor
                 league.ResolveFixtureClub(1048).Name == "Mad Dog" && league.Teams.Where(t => t.OriginalSlotClubId != 1043)
                     .SequenceEqual(aiTeams.Where(t => t.OriginalSlotClubId != 1043)) && UnityEngine.Random.state.Equals(ambient),
                 "Team selection must not alter any opponent, fixture, or ambient Unity random state.");
+        }
+
+        private static void ValidatePlayerEdits(LegacyOpeningConfig config)
+        {
+            var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            league.SelectLeague(231);
+            var original = league.ResolveFixtureClub(1043).Members;
+            var edits = league.CapturePlayerEdits();
+            edits[0] = new LegacyOpeningLeague.PlayerEdit("RiverScout", "Avery", "Shore", "CAN", "23.png");
+            edits[1] = new LegacyOpeningLeague.PlayerEdit("tnnd", "Morgan", "tnnd", "CHN", "");
+            edits[2] = new LegacyOpeningLeague.PlayerEdit("SecondRidge", "Robin", "Field", "CHN", "");
+            Require(league.ResolveFixtureClub(1043).Members.SequenceEqual(original),
+                "Editing a captured roster must not alter live players before Apply.");
+
+            var rejected = league.ApplyPlayerEdits(edits);
+            var applied = league.ResolveFixtureClub(1043).Members;
+            var first = applied[0].Draft.PlayerIdentity;
+            Require(rejected == (LegacyOpeningLeague.PlayerEditRejection.Nickname |
+                LegacyOpeningLeague.PlayerEditRejection.LastName) &&
+                applied.Skip(1).SequenceEqual(original.Skip(1)) && first.Nickname == "RiverScout" &&
+                first.Name == "Shore Avery" && first.Nation == "CAN" && first.CustomFigure == "23.png" &&
+                first.Region == original[0].Draft.PlayerIdentity.Region &&
+                first.BirthDate == original[0].Draft.PlayerIdentity.BirthDate &&
+                first.Figure == original[0].Draft.PlayerIdentity.Figure &&
+                applied[0].Contract.Equals(original[0].Contract) && applied[0].Draft.Abilities == original[0].Draft.Abilities,
+                "The sensitive-word filter must report every rejected field on the first invalid row, leave that row and " +
+                "later rows unchanged, and preserve the already-applied identity without touching gameplay data.");
+
+            var retry = league.CapturePlayerEdits();
+            retry[2] = edits[2];
+            Require(league.ApplyPlayerEdits(retry) == LegacyOpeningLeague.PlayerEditRejection.None &&
+                league.ResolveFixtureClub(1043).Members[2].Draft.PlayerIdentity.Name == "Field Robin",
+                "Retrying with valid names must apply the remaining identities.");
+            league.Reroll();
+            Require(league.ResolveFixtureClub(1043).Members[0].Draft.PlayerIdentity.Equals(first),
+                "Player reroll must retain names, nationality and the custom portrait.");
+            league.BackToLeagueSelection();
+            Require(league.ResolveFixtureClub(1043).Members[0].Draft.PlayerIdentity.Name == original[0].Draft.PlayerIdentity.Name,
+                "Back writes the entry-time name onto the restored AI member, not the player edit.");
+            league.SelectLeague(231);
+            league.ConfirmTeam();
+            Require(league.ResolveFixtureClub(1043).Members[0].Draft.PlayerIdentity.Equals(first),
+                "Re-entering the same league and confirming must keep the player's applied identity.");
         }
 
         private static void ValidateLeagueSelection(LegacyOpeningLeague league)

@@ -62,7 +62,7 @@ namespace ESportsClub.Club
             var date = league.OpeningDate;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
-            fullName.text = person.LastName + " " + person.FirstName;
+            fullName.text = person.Name;
             age.text = (date.Year - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture);
             birth.text = person.BirthDate.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
             int nation = Array.FindIndex(nationLabels, entry => entry.code == person.Nation);

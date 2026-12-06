@@ -11,20 +11,38 @@ namespace ESportsClub.Club
     {
         public readonly struct Identity
         {
-            public readonly string FirstName, LastName, Nickname, Figure, Nation, Region;
+            public readonly string FirstName, LastName, Nickname, Name, Figure, CustomFigure, Nation, Region;
             public readonly DateTime BirthDate;
 
             internal Identity(string firstName, string lastName, string nickname, string figure, string nation,
                 string region, DateTime birthDate)
+                : this(firstName, lastName, nickname, lastName + " " + firstName, figure, "", nation, region, birthDate)
+            {
+            }
+
+            private Identity(string firstName, string lastName, string nickname, string name, string figure,
+                string customFigure, string nation, string region, DateTime birthDate)
             {
                 FirstName = firstName;
                 LastName = lastName;
                 Nickname = nickname;
+                Name = name;
                 Figure = figure;
+                CustomFigure = customFigure;
                 Nation = nation;
                 Region = region;
                 BirthDate = birthDate;
             }
+
+            internal Identity WithLocation(string nation, string region) =>
+                new(FirstName, LastName, Nickname, Name, Figure, CustomFigure, nation, region, BirthDate);
+
+            internal Identity WithName(string name) =>
+                new(FirstName, LastName, Nickname, name, Figure, CustomFigure, Nation, Region, BirthDate);
+
+            internal Identity WithEdits(LegacyOpeningLeague.PlayerEdit edit) =>
+                new(edit.FirstName, edit.LastName, edit.Nickname, edit.LastName + " " + edit.FirstName,
+                    Figure, edit.CustomFigure, edit.Nation, Region, BirthDate);
         }
 
         public sealed class Starter
@@ -60,8 +78,10 @@ namespace ESportsClub.Club
             }
 
             internal Starter AssignClubNation(string nation, string region) =>
-                new(new Identity(PlayerIdentity.FirstName, PlayerIdentity.LastName, PlayerIdentity.Nickname,
-                    PlayerIdentity.Figure, nation, region, PlayerIdentity.BirthDate), TemplateId, Positions, Abilities,
+                WithIdentity(PlayerIdentity.WithLocation(nation, region));
+
+            internal Starter WithIdentity(Identity identity) =>
+                new(identity, TemplateId, Positions, Abilities,
                     Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development);
 
             internal float GetOverallRating(float magnification)

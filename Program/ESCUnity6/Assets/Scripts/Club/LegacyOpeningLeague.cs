@@ -9,6 +9,28 @@ namespace ESportsClub.Club
     {
         public enum OpeningStage { LeagueSelection, TeamSetup, Confirmed }
 
+        [Flags]
+        public enum PlayerEditRejection { None = 0, Nickname = 1, FirstName = 2, LastName = 4 }
+
+        public readonly struct PlayerEdit
+        {
+            public readonly string Nickname, FirstName, LastName, Nation, CustomFigure;
+
+            public PlayerEdit(string nickname, string firstName, string lastName, string nation, string customFigure)
+            {
+                Nickname = nickname ?? throw new ArgumentNullException(nameof(nickname));
+                FirstName = firstName ?? throw new ArgumentNullException(nameof(firstName));
+                LastName = lastName ?? throw new ArgumentNullException(nameof(lastName));
+                Nation = nation ?? throw new ArgumentNullException(nameof(nation));
+                CustomFigure = customFigure ?? throw new ArgumentNullException(nameof(customFigure));
+            }
+
+            internal PlayerEdit(LegacyStarterRoster.Identity identity)
+                : this(identity.Nickname, identity.FirstName, identity.LastName, identity.Nation, identity.CustomFigure)
+            {
+            }
+        }
+
         public sealed class ClubIdentity
         {
             public readonly string Name, ManagerNickname, BadgeFigure, Nation, Region;
@@ -47,6 +69,9 @@ namespace ESportsClub.Club
                 TeamClaims = claims;
                 Relations = relations;
             }
+
+            internal LeagueMember WithDraft(LegacyStarterRoster.Starter draft) =>
+                new(Id, TeamId, draft, Contract, Experience, Personality, TeamClaims, Relations);
         }
 
         public sealed class LeagueTeam
@@ -67,6 +92,9 @@ namespace ESportsClub.Club
                 Region = region;
                 Members = Array.AsReadOnly(members);
             }
+
+            internal LeagueTeam WithMembers(LeagueMember[] members) =>
+                new(Id, ClubId, OriginalSlotClubId, Name, BadgeFigure, Nation, Region, members);
         }
 
         private const int PlayerClubId = int.MaxValue;
@@ -75,10 +103,12 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningConfig config;
         private readonly LegacyStarterRoster generator;
         private readonly LeagueTeam[] slots;
-        private readonly LeagueTeam replacedTeam;
+        private LeagueTeam replacedTeam;
         private readonly int firstPlayerMemberId;
         private readonly LegacyOpeningStaff[] coaches, observers;
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
+        private string[] entryPlayerNames;
+        private LegacyCreateClubConfig playerEditConfig;
 
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
@@ -142,6 +172,7 @@ namespace ESportsClub.Club
                 throw new NotSupportedException($"Team setup for league {leagueId} is not migrated.");
             playerDraft = playerDraft == null ? generator.CreateTeamInitDraft() : generator.Reroll(playerDraft);
             slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
+            entryPlayerNames = playerDraft.Select(member => member.PlayerIdentity.Name).ToArray();
             Stage = OpeningStage.TeamSetup;
             RerollCoach();
             RerollObserver();
@@ -177,10 +208,62 @@ namespace ESportsClub.Club
         public void BackToLeagueSelection()
         {
             RequireStage(OpeningStage.TeamSetup);
+            // UITeamInit.Back restores the AI IDs first, then writes the recorded names to those slots.
+            var restoredMembers = replacedTeam.Members.ToArray();
+            for (int i = 0; i < Math.Min(restoredMembers.Length, entryPlayerNames.Length); i++)
+            {
+                var member = restoredMembers[i];
+                restoredMembers[i] = member.WithDraft(member.Draft.WithIdentity(
+                    member.Draft.PlayerIdentity.WithName(entryPlayerNames[i])));
+            }
+            replacedTeam = replacedTeam.WithMembers(restoredMembers);
             slots[config.PlayerSlotIndex] = replacedTeam;
             Coach = null;
             Observer = null;
             Stage = OpeningStage.LeagueSelection;
+        }
+
+        public PlayerEdit[] CapturePlayerEdits()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            return playerDraft.Select(member => new PlayerEdit(member.PlayerIdentity)).ToArray();
+        }
+
+        public PlayerEditRejection ApplyPlayerEdits(IReadOnlyList<PlayerEdit> edits)
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            if (edits == null || edits.Count != playerDraft.Count)
+                throw new ArgumentException("Player edits must cover the current opening roster.", nameof(edits));
+
+            playerEditConfig ??= new LegacyCreateClubConfig();
+            foreach (var edit in edits)
+            {
+                if (edit.Nickname == null || edit.FirstName == null || edit.LastName == null || edit.CustomFigure == null ||
+                    !playerEditConfig.Nations.Any(nation => nation.Code == edit.Nation))
+                    throw new ArgumentException("A player edit is incomplete or has an unknown nationality.", nameof(edits));
+            }
+
+            var draft = playerDraft.ToArray();
+            var members = PlayerTeam.Members.ToArray();
+            var rejection = PlayerEditRejection.None;
+            for (int i = 0; i < edits.Count; i++)
+            {
+                var edit = edits[i];
+                if (playerEditConfig.IsSensitive(edit.Nickname))
+                    rejection |= PlayerEditRejection.Nickname;
+                if (playerEditConfig.IsSensitive(edit.FirstName))
+                    rejection |= PlayerEditRejection.FirstName;
+                if (playerEditConfig.IsSensitive(edit.LastName))
+                    rejection |= PlayerEditRejection.LastName;
+                if (rejection != PlayerEditRejection.None)
+                    break; // The original leaves the already-applied rows committed.
+
+                draft[i] = draft[i].WithIdentity(draft[i].PlayerIdentity.WithEdits(edit));
+                members[i] = members[i].WithDraft(draft[i]);
+            }
+            playerDraft = Array.AsReadOnly(draft);
+            slots[config.PlayerSlotIndex] = PlayerTeam.WithMembers(members);
+            return rejection;
         }
 
         public void RerollCoach()
