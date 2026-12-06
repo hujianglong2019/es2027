@@ -179,6 +179,8 @@ namespace ESportsClub.Editor
             var rollCoach = Bound<Button>(roster, "rerollCoach");
             var rollObserver = Bound<Button>(roster, "rerollObserver");
             var detail = Bound<LegacyOpeningPlayerDetail>(roster, "playerDetail");
+            var overviewTab = Bound<Button>(detail, "overviewTab");
+            var abilityTab = Bound<Button>(detail, "abilityTab");
             var confirm = Bound<Button>(modal, "confirm");
             var blocked = Bound<GameObject>(modal, "blocked.content");
             Click(next);
@@ -223,9 +225,10 @@ namespace ESportsClub.Editor
             var detailsScroll = Bound<ScrollRect>(detail, "scroll");
             var sections = detailsScroll.content.Cast<RectTransform>().ToArray();
             Require(detailsScroll.viewport.rect.height > 800 &&
-                sections.Select(section => section.name).SequenceEqual(new[] { "person", "buttonType", "contract", "evaluation", "status", "characteristic" }) &&
+                sections.Where(section => section.gameObject.activeSelf).Select(section => section.name)
+                    .SequenceEqual(new[] { "person", "buttonType", "contract", "evaluation", "status", "characteristic" }) &&
                 sections[2].anchoredPosition.y == -274 && sections[3].anchoredPosition.y == -459 &&
-                Mathf.Approximately(detailsScroll.content.rect.height, sections.Sum(section => section.rect.height) + 50),
+                Mathf.Approximately(detailsScroll.content.rect.height, sections.Take(6).Sum(section => section.rect.height) + 50),
                 "The right panel must retain the original viewport and overview spacing.");
             Require(detailsScroll.content.GetComponentsInChildren<Image>().Single(image => image.name == "gameType").sprite.name == "MOBA",
                 "The detail panel must show the original MOBA icon rather than the prefab's FPS placeholder.");
@@ -236,6 +239,9 @@ namespace ESportsClub.Editor
             ValidateOverview(detail, Member(0), cards[0]);
             Require(targets.All(target => !target.IsInteractable()), "The settings modal must block player selection.");
             Click(targets[3]);
+            Click(abilityTab);
+            Require(!overviewTab.interactable && abilityTab.interactable && !abilityTab.IsInteractable(),
+                "The settings modal must also prevent tab changes.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
             foreach (var (staff, label) in new[] { (coach, "\u6559\u7EC3"), (observer, "\u5206\u6790\u5E08") })
             {
@@ -278,7 +284,18 @@ namespace ESportsClub.Editor
             string[] identities = cards.Select(Identity).ToArray();
             string coachName = CardName(coach);
             string observerName = CardName(observer);
+            Click(abilityTab);
+            ValidateAbility(detail, Member(3), cards[3]);
+            Click(targets[1]);
+            ValidateAbility(detail, Member(1), cards[1]);
+            Click(targets[3]);
             Click(rollPlayers);
+            ValidateAbility(detail, Member(3), cards[3]);
+            Click(overviewTab);
+            Require(!overviewTab.IsInteractable() && abilityTab.IsInteractable() &&
+                sections.Where(section => section.gameObject.activeSelf).Select(section => section.name)
+                    .SequenceEqual(new[] { "person", "buttonType", "contract", "evaluation", "status", "characteristic" }),
+                "Returning to the overview must hide all ability sections and restore the four overview sections.");
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
             ValidateOverview(detail, Member(3), cards[3]);
             Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName && CardName(observer) == observerName,
@@ -292,6 +309,7 @@ namespace ESportsClub.Editor
             Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName,
                 "Rolling the observer must not touch the players or coach.");
 
+            Click(abilityTab);
             Click(back);
             Require(!roster.gameObject.activeSelf && !modal.gameObject.activeSelf && picker.gameObject.activeInHierarchy &&
                 picker.SelectedLeagueId == 231 && next.IsInteractable(), "Roster Back must restore the league picker.");
@@ -300,9 +318,57 @@ namespace ESportsClub.Editor
                 players.GetComponentsInChildren<LegacyRosterCard>().Select(Identity).SequenceEqual(identities),
                 "Re-entry must restore the same player identities and committed setting without cloning more cards.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
-            ValidateOverview(detail, Member(0), cards[0]);
+            ValidateAbility(detail, Member(0), cards[0]);
             Click(confirm);
+            Click(overviewTab);
+            ValidateOverview(detail, Member(0), cards[0]);
             Click(back);
+        }
+
+        private static void ValidateAbility(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member, LegacyRosterCard card)
+        {
+            Canvas.ForceUpdateCanvases();
+            var scroll = Bound<ScrollRect>(detail, "scroll");
+            var sections = scroll.content.Cast<RectTransform>().Where(section => section.gameObject.activeSelf).ToArray();
+            Require(Bound<Button>(detail, "overviewTab").interactable && !Bound<Button>(detail, "abilityTab").interactable &&
+                sections.Select(section => section.name).SequenceEqual(new[] { "person", "buttonType", "experience", "abilitiesandstates" }) &&
+                sections[2].anchoredPosition.y == -274 && sections[3].anchoredPosition.y == -319 &&
+                Mathf.Approximately(scroll.content.rect.height, 739),
+                "The ability tab must preserve identity and switch to originally spaced experience and ability sections.");
+
+            var ability = Bound<LegacyOpeningPlayerAbility>(detail, "ability");
+            var experience = Bound<LegacyRosterExperienceBar>(ability, "experience");
+            var front = Bound<GridLayoutGroup>(experience, "front");
+            var background = Bound<GridLayoutGroup>(experience, "background");
+            Require(front.transform.Cast<Transform>().Count(cell => cell.gameObject.activeSelf) == member.Experience &&
+                background.transform.Cast<Transform>().Count(cell => cell.gameObject.activeSelf) == member.Draft.Growth.ExperienceMax &&
+                ((RectTransform)front.transform).rect.width == 70,
+                "The original experience bar must render five filled cells and each member's exact capacity.");
+
+            var values = new SerializedObject(ability).FindProperty("values");
+            var names = new[] { "\u5355\u6740", "\u56E2\u6218", "\u53D1\u80B2", "\u610F\u8BC6", "\u5224\u65AD" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                var text = (Text)values.GetArrayElementAtIndex(i).objectReferenceValue;
+                Require(text.transform.parent.GetComponent<Text>().text == names[i] &&
+                    text.text == ((int)member.Draft.Abilities[i]).ToString(CultureInfo.InvariantCulture),
+                    $"Ability {i} must show the localized name and truncated value for member {member.Id}.");
+            }
+
+            var polygon = Bound<LegacyRosterAbilityPolygon>(ability, "polygon");
+            Require(polygon.transform.parent.GetComponent<Image>().sprite != null,
+                "The original ability graph must retain its grid sprite.");
+            var mesh = polygon.canvasRenderer.GetMesh();
+            Require(mesh != null && mesh.vertexCount == 6 && mesh.triangles.Length == 15 &&
+                Mathf.Abs(mesh.vertices[1].x) < .001f &&
+                Mathf.Approximately(mesh.vertices[1].y, 107 * member.Draft.Abilities[0] / 100f),
+                "The original ability graph must render all five points at data-scaled distances.");
+
+            var rating = Bound<LegacyRosterStars>(ability, "rating");
+            var cardRating = Bound<LegacyRosterStars>(card, "stars");
+            foreach (string field in new[] { "currentMask", "potentialMask" })
+                Require(Mathf.Approximately(Bound<RectTransform>(rating, field).sizeDelta.x, Bound<RectTransform>(cardRating, field).sizeDelta.x),
+                    $"The ability panel's {field} must follow the selected player's rating.");
         }
 
         private static void ValidateOverview(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member, LegacyRosterCard card)

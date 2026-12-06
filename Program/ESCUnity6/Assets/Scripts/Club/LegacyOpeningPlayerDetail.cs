@@ -22,6 +22,9 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyClubBadgeView badge;
         [SerializeField] private LegacyOpeningPlayerStatus status;
         [SerializeField] private LegacyOpeningPlayerOverview overview;
+        [SerializeField] private LegacyOpeningPlayerAbility ability;
+        [SerializeField] private Button overviewTab, abilityTab;
+        [SerializeField] private GameObject[] overviewSections, abilitySections;
         [SerializeField] private GameObject expiringSoon;
         [SerializeField] private ScrollRect scroll;
         [SerializeField] private float sectionGap;
@@ -32,10 +35,23 @@ namespace ESportsClub.Club
         {
             heading.richText = false;
             leagueName.richText = false;
-            LayoutSections();
+            overviewTab.onClick.AddListener(() => ShowAbility(false));
+            abilityTab.onClick.AddListener(() => ShowAbility(true));
+            ShowAbility(false);
         }
 
         private void LateUpdate() => LayoutSections();
+
+        private void ShowAbility(bool show)
+        {
+            overviewTab.interactable = show;
+            abilityTab.interactable = !show;
+            foreach (var section in overviewSections)
+                section.SetActive(!show);
+            foreach (var section in abilitySections)
+                section.SetActive(show);
+            LayoutSections();
+        }
 
         private void LayoutSections()
         {
@@ -85,6 +101,7 @@ namespace ESportsClub.Club
             expiringSoon.SetActive((contract.EndDate - date).Days <= 90);
             status.Show(member.Draft);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
+            ability.Show(member, league.RatingMagnification);
             LayoutSections();
         }
 
