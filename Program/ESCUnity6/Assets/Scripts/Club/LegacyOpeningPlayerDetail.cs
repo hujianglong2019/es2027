@@ -101,7 +101,7 @@ namespace ESportsClub.Club
             expiringSoon.SetActive((contract.EndDate - date).Days <= 90);
             status.Show(member.Draft);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
-            ability.Show(member, league.RatingMagnification);
+            ability.Show(member, league);
             LayoutSections();
         }
 

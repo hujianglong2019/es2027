@@ -32,6 +32,7 @@ namespace ESportsClub.Club
         public readonly string[][] LeagueClubRegions;
         public readonly string[] PlayerRegions;
         public readonly LegacyStarterGrowthRules.Catalog Growth;
+        public readonly LegacyStarterDevelopmentRules.Catalog Development;
         public readonly int BadgeShapes, BadgePatterns, BadgeLogos, BadgeColors;
 
         public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable badge, LuaTable rerolls, LuaTable members,
@@ -39,6 +40,7 @@ namespace ESportsClub.Club
             LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development)
         {
             Growth = growth;
+            Development = development;
             BadgeShapes = Integer(badge, "shapeCount", "CfgClubIcon");
             BadgePatterns = Integer(badge, "textureCount", "CfgClubIcon");
             BadgeLogos = Integer(badge, "logoCount", "CfgClubIcon");

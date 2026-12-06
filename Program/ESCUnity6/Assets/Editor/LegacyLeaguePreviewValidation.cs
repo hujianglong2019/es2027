@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
+using ESportsClub.Configuration;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Build;
@@ -12,6 +14,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using XLua;
 using EmailType = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Object = UnityEngine.Object;
 
@@ -181,6 +184,7 @@ namespace ESportsClub.Editor
             var detail = Bound<LegacyOpeningPlayerDetail>(roster, "playerDetail");
             var overviewTab = Bound<Button>(detail, "overviewTab");
             var abilityTab = Bound<Button>(detail, "abilityTab");
+            var champions = ReadChampions();
             var confirm = Bound<Button>(modal, "confirm");
             var blocked = Bound<GameObject>(modal, "blocked.content");
             Click(next);
@@ -285,12 +289,12 @@ namespace ESportsClub.Editor
             string coachName = CardName(coach);
             string observerName = CardName(observer);
             Click(abilityTab);
-            ValidateAbility(detail, Member(3), cards[3]);
+            ValidateAbility(detail, Member(3), cards[3], champions);
             Click(targets[1]);
-            ValidateAbility(detail, Member(1), cards[1]);
+            ValidateAbility(detail, Member(1), cards[1], champions);
             Click(targets[3]);
             Click(rollPlayers);
-            ValidateAbility(detail, Member(3), cards[3]);
+            ValidateAbility(detail, Member(3), cards[3], champions);
             Click(overviewTab);
             Require(!overviewTab.IsInteractable() && abilityTab.IsInteractable() &&
                 sections.Where(section => section.gameObject.activeSelf).Select(section => section.name)
@@ -318,23 +322,65 @@ namespace ESportsClub.Editor
                 players.GetComponentsInChildren<LegacyRosterCard>().Select(Identity).SequenceEqual(identities),
                 "Re-entry must restore the same player identities and committed setting without cloning more cards.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
-            ValidateAbility(detail, Member(0), cards[0]);
+            ValidateAbility(detail, Member(0), cards[0], champions);
+            ValidateHeroTieOrder(detail, league, champions);
             Click(confirm);
             Click(overviewTab);
             ValidateOverview(detail, Member(0), cards[0]);
             Click(back);
         }
 
-        private static void ValidateAbility(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member, LegacyRosterCard card)
+        private static void ValidateHeroTieOrder(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague league,
+            Dictionary<string, (int Id, string[] Roles)> champions)
+        {
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var noSkills = (LegacyStarterRoster.Specialization)typeof(LegacyStarterRoster.Specialization)
+                .GetConstructors(instance).Single().Invoke(new object[]
+                {
+                    Array.Empty<LegacyStarterRoster.HeroSkill>(), 20, 0f, Array.Empty<string>(), Array.Empty<float>(),
+                });
+            var pool = detail.GetComponentInChildren<LegacyOpeningHeroPool>();
+            var catalog = typeof(LegacyOpeningLeague).GetProperty("DevelopmentRules", instance).GetValue(league);
+            typeof(LegacyOpeningHeroPool).GetMethod("Show", instance).Invoke(pool, new[] { noSkills, catalog });
+            var portraits = pool.GetComponentsInChildren<Image>().Where(image => image.name == "Icon");
+            Require(portraits.Select(portrait => champions[portrait.sprite.name].Id).SequenceEqual(new[] { 20, 21, 22, 19 }),
+                "When all 30 heroes tie at level zero, the preview must use the Unity 5 comparator sort order.");
+        }
+
+        private static Dictionary<string, (int Id, string[] Roles)> ReadChampions()
+        {
+            using var lua = new LuaEnv();
+            var source = Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgMOBASimChampions.lua");
+            using var rows = LuaConfigLoader.LoadTable(lua, source, "CfgChampions");
+            var champions = new Dictionary<string, (int Id, string[] Roles)>(StringComparer.Ordinal);
+            rows.ForEach<int, LuaTable>((id, row) =>
+            {
+                using (row)
+                using (var roles = row.Get<string, LuaTable>("role"))
+                {
+                    string image = Path.GetFileNameWithoutExtension(row.Get<string, string>("image"));
+                    champions.Add(image, (id, Enumerable.Range(1, roles.Length).Select(roles.Get<int, string>).ToArray()));
+                    var sprite = Resources.Load<Sprite>("UI/Club/HeroPortraits/" + image);
+                    Require(sprite != null && sprite.pivot == Vector2.zero &&
+                        sprite.rect == new Rect(0, 0, sprite.texture.width - 1, sprite.texture.height - 1),
+                        $"Champion {id} needs the original cropped portrait.");
+                }
+            });
+            Require(champions.Count == 30, "The original base roster must retain all 30 club champions.");
+            return champions;
+        }
+
+        private static void ValidateAbility(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member, LegacyRosterCard card,
+            Dictionary<string, (int Id, string[] Roles)> champions)
         {
             Canvas.ForceUpdateCanvases();
             var scroll = Bound<ScrollRect>(detail, "scroll");
             var sections = scroll.content.Cast<RectTransform>().Where(section => section.gameObject.activeSelf).ToArray();
             Require(Bound<Button>(detail, "overviewTab").interactable && !Bound<Button>(detail, "abilityTab").interactable &&
-                sections.Select(section => section.name).SequenceEqual(new[] { "person", "buttonType", "experience", "abilitiesandstates" }) &&
+                sections.Select(section => section.name).SequenceEqual(new[] { "person", "buttonType", "experience", "abilitiesandstates", "heroPool" }) &&
                 sections[2].anchoredPosition.y == -274 && sections[3].anchoredPosition.y == -319 &&
-                Mathf.Approximately(scroll.content.rect.height, 739),
-                "The ability tab must preserve identity and switch to originally spaced experience and ability sections.");
+                sections[4].anchoredPosition.y == -749 && Mathf.Approximately(scroll.content.rect.height, 1037),
+                "The ability tab must preserve identity and restore the original scroll order and dimensions.");
 
             var ability = Bound<LegacyOpeningPlayerAbility>(detail, "ability");
             var experience = Bound<LegacyRosterExperienceBar>(ability, "experience");
@@ -369,6 +415,38 @@ namespace ESportsClub.Editor
             foreach (string field in new[] { "currentMask", "potentialMask" })
                 Require(Mathf.Approximately(Bound<RectTransform>(rating, field).sizeDelta.x, Bound<RectTransform>(cardRating, field).sizeDelta.x),
                     $"The ability panel's {field} must follow the selected player's rating.");
+
+            var specialization = member.Draft.Development;
+            var expectedLevels = champions.ToDictionary(entry => entry.Key, entry =>
+                specialization.Skills.Where(skill => skill.HeroId != 0
+                        ? skill.HeroId == entry.Value.Id : entry.Value.Roles.Contains(skill.Character))
+                    .Select(skill => skill.Stars).DefaultIfEmpty().Max(), StringComparer.Ordinal);
+            var heroPool = Bound<LegacyOpeningHeroPool>(ability, "heroPool");
+            var heroCards = new SerializedObject(heroPool).FindProperty("cards");
+            var levelLabels = new[] { "\u8DEF\u4EBA", "\u666E\u901A\u804C\u4E1A", "\u804C\u4E1A\u9AD8\u624B", "\u804C\u4E1A\u9876\u7EA7", "\u738B\u8005\u7EA7", "\u4F20\u5947\u7EA7" };
+            string[] portraits = new string[heroCards.arraySize];
+            for (int i = 0; i < portraits.Length; i++)
+            {
+                var heroCard = heroCards.GetArrayElementAtIndex(i);
+                var portrait = (Image)heroCard.FindPropertyRelative("portrait").objectReferenceValue;
+                var text = (Text)heroCard.FindPropertyRelative("level").objectReferenceValue;
+                var displayName = (Text)heroCard.FindPropertyRelative("displayName").objectReferenceValue;
+                Require(portrait.sprite != null && expectedLevels.TryGetValue(portrait.sprite.name, out int level) &&
+                    text.text == levelLabels[level] && displayName.text.Length > 0,
+                    $"Hero slot {i} must show the localized name, portrait and actual level of an original champion.");
+                portraits[i] = portrait.sprite.name;
+            }
+            Require(portraits.Length == 4 && portraits.Distinct().Count() == 4 &&
+                portraits.Select(image => expectedLevels[image]).SequenceEqual(expectedLevels.Values.OrderByDescending(level => level).Take(4)),
+                "The original preview must show four distinct champions with the greatest applicable role or specific skill levels.");
+            var depth = Bound<LegacyRosterExperienceBar>(heroPool, "depth");
+            var depthFront = Bound<GridLayoutGroup>(depth, "front");
+            var depthBackground = Bound<GridLayoutGroup>(depth, "background");
+            float cost = specialization.SkillCost;
+            float width = ((int)cost / 10) * 14 + (cost % 10) * 1.2f;
+            Require(Mathf.Approximately(((RectTransform)depthFront.transform).rect.width, width) &&
+                depthBackground.transform.Cast<Transform>().Count(cell => cell.gameObject.activeSelf) == Mathf.CeilToInt(specialization.Capacity / 10f),
+                "Hero depth must show the exact fractional specialization cost and current capacity.");
         }
 
         private static void ValidateOverview(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member, LegacyRosterCard card)

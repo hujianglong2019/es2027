@@ -11,8 +11,9 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyRosterAbilityPolygon polygon;
         [SerializeField] private LegacyRosterStars rating;
         [SerializeField] private Text[] values;
+        [SerializeField] private LegacyOpeningHeroPool heroPool;
 
-        internal void Show(LegacyOpeningLeague.LeagueMember member, float magnification)
+        internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league)
         {
             var draft = member.Draft;
             if (draft.Abilities.Count != values.Length)
@@ -24,7 +25,9 @@ namespace ESportsClub.Club
 
             // Opening morale is normal: the original ability display has no morale modifier.
             polygon.Show(draft.Abilities);
+            float magnification = league.RatingMagnification;
             rating.Show(draft.GetPotentialRating(magnification), draft.GetOverallRating(magnification));
+            heroPool.Show(draft.Development, league.DevelopmentRules);
         }
     }
 }

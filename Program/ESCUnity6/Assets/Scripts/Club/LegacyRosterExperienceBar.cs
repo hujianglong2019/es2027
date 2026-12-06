@@ -6,14 +6,23 @@ namespace ESportsClub.Club
     public sealed class LegacyRosterExperienceBar : MonoBehaviour
     {
         [SerializeField] private GridLayoutGroup front, background;
-        [SerializeField] private RectTransform frontTemplate, backgroundTemplate;
+        [SerializeField] private RectTransform frontTemplate, backgroundTemplate, backgroundMask;
 
-        internal void Show(int current, int capacity)
+        internal void Show(float current, float capacity)
         {
-            ShowCells(background, backgroundTemplate, capacity);
-            ShowCells(front, frontTemplate, current);
+            int totalCells = Mathf.CeilToInt(capacity);
+            ShowCells(background, backgroundTemplate, totalCells);
+            ShowCells(front, frontTemplate, Mathf.CeilToInt(current));
+            float whole = Mathf.Floor(current);
+            float width = whole * (front.cellSize.x + front.spacing.x) + (current - whole) * front.cellSize.x;
             var mask = (RectTransform)front.transform;
-            mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, current * (front.cellSize.x + front.spacing.x));
+            mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            if (backgroundMask != null)
+            {
+                float capacityWidth = Mathf.Floor(capacity) * (background.cellSize.x + background.spacing.x) +
+                    (capacity - totalCells) * background.cellSize.x - background.spacing.x;
+                backgroundMask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, capacityWidth);
+            }
         }
 
         private static void ShowCells(GridLayoutGroup grid, RectTransform template, int count)

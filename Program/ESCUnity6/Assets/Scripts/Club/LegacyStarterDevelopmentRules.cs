@@ -96,10 +96,26 @@ namespace ESportsClub.Club
 
         internal sealed class Catalog
         {
+            internal readonly struct Champion
+            {
+                public readonly int Id;
+                public readonly string NameKey, Image;
+                public readonly string[] Roles;
+
+                public Champion(int id, string nameKey, string image, string[] roles)
+                {
+                    Id = id;
+                    NameKey = nameKey;
+                    Image = image;
+                    Roles = roles;
+                }
+            }
+
             private readonly Dictionary<int, string[]> styles = new();
             private readonly Dictionary<string, SkillPool[]> skills = new(StringComparer.Ordinal);
             private readonly Dictionary<int, (float Common, float Specified)> costs = new();
             private readonly Dictionary<int, (float Min, float Max)> aging = new();
+            private readonly List<Champion> heroCatalog = new();
             private readonly int lastAge;
 
             public Catalog(LuaTable members, LuaTable champions)
@@ -110,9 +126,18 @@ namespace ESportsClub.Club
                 heroRows.ForEach<int, LuaTable>((id, row) =>
                 {
                     using (row)
-                        foreach (string role in Strings(row, "role", $"CfgChampions[{id}]").Distinct())
+                    {
+                        string context = $"CfgChampions[{id}]";
+                        string[] roles = Strings(row, "role", context);
+                        if (Integer(row, "id", context) != id || roles.Length == 0)
+                            throw new InvalidDataException($"{context} has an inconsistent ID or no roles.");
+                        heroCatalog.Add(new Champion(id, Text(row, "name", context), Text(row, "image", context), roles));
+                        foreach (string role in roles.Distinct())
                             Add(heroIds, role, id);
+                    }
                 });
+                // The unmodded champion table is an array; the old dictionary retains its insertion order.
+                heroCatalog.Sort((left, right) => left.Id.CompareTo(right.Id));
                 using var effectRows = Table(champions, "CfgMobaSkill", "CfgMOBASimChampions.lua");
                 effectRows.ForEach<int, LuaTable>((id, row) =>
                 {
@@ -182,6 +207,52 @@ namespace ESportsClub.Club
 
             public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
                 new(this, row, context, positionCount);
+
+            internal List<(Champion Hero, int Level)> RankHeroes(Specialization development)
+            {
+                var result = new List<(Champion Hero, int Level)>(heroCatalog.Count);
+                foreach (var hero in heroCatalog)
+                {
+                    int level = 0;
+                    foreach (var skill in development.Skills)
+                    {
+                        bool applies = skill.HeroId == 0 ? Array.IndexOf(hero.Roles, skill.Character) >= 0 : skill.HeroId == hero.Id;
+                        if (applies)
+                            level = Math.Max(level, skill.Stars);
+                    }
+                    result.Add((hero, level));
+                }
+                SortOriginalHeroLevels(result, 0, result.Count - 1);
+                return result;
+            }
+
+            // The original Mono comparator sort used a midpoint partition and swapped equal entries.
+            // Unity 6's library sort preserves a different set of heroes when a tie spans fourth place.
+            private static void SortOriginalHeroLevels(List<(Champion Hero, int Level)> heroes, int first, int last)
+            {
+                if (first >= last)
+                    return;
+
+                int left = first;
+                int right = last;
+                int pivotLevel = heroes[first + (last - first) / 2].Level;
+                while (true)
+                {
+                    while (left < last && heroes[left].Level > pivotLevel)
+                        left++;
+                    while (right > first && heroes[right].Level < pivotLevel)
+                        right--;
+                    if (left > right)
+                        break;
+
+                    (heroes[left], heroes[right]) = (heroes[right], heroes[left]);
+                    left++;
+                    right--;
+                }
+                SortOriginalHeroLevels(heroes, first, right);
+                SortOriginalHeroLevels(heroes, left, last);
+            }
+
             public string[] Styles(int id) => Required(styles, id, "CfgGameStyleRandom");
             public SkillPool[] SkillPools(string key) => Required(skills, key, "CfgMobaInitialHeroPool");
             public bool TryGetAging(int age, out (float Min, float Max) band) =>

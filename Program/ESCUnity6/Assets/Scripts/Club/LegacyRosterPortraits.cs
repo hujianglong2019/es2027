@@ -11,6 +11,7 @@ namespace ESportsClub.Club
         private static readonly Regex GeneratedFigure = new(
             @"\A(head[1-6])_(hair[1-6])_(glass[0-3])_(bread[0-4])_(eyebrow[1-4])_(eyes[1-6])\z");
         private static readonly Regex StaffFile = new(@"\A(?:coach|observers)_[0-9]+\.png\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex HeroFile = new(@"\Achampion[0-9]{3}\.png\z", RegexOptions.CultureInvariant);
         private static Dictionary<string, Sprite> faces, flags;
 
         public readonly struct Face
@@ -55,6 +56,16 @@ namespace ESportsClub.Club
             string key = $"UI/Club/StaffPortraits/{filename.Substring(0, filename.Length - 4).ToLowerInvariant()}";
             var portrait = Resources.Load<Sprite>(key);
             return portrait != null ? portrait : throw new InvalidOperationException($"Missing original staff portrait '{key}'.");
+        }
+
+        internal static Sprite ResolveHero(string filename)
+        {
+            if (!HeroFile.IsMatch(filename ?? string.Empty))
+                throw new ArgumentException($"Invalid original hero portrait filename '{filename}'.", nameof(filename));
+
+            string key = $"UI/Club/HeroPortraits/{filename.Substring(0, filename.Length - 4)}";
+            var portrait = Resources.Load<Sprite>(key);
+            return portrait != null ? portrait : throw new InvalidOperationException($"Missing original hero portrait '{key}'.");
         }
 
         public static bool TryFindNationFlag(string nation, out Sprite flag)

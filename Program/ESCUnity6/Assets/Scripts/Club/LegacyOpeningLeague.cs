@@ -94,6 +94,7 @@ namespace ESportsClub.Club
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
         internal float RatingMagnification => config.Contracts.RatingMagnification;
         internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;
+        internal LegacyStarterDevelopmentRules.Catalog DevelopmentRules => config.StarterRules.Development;
         internal LeagueTeam PlayerTeam
         {
             get
