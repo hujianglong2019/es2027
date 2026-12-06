@@ -7,9 +7,11 @@ namespace ESportsClub.Club
     public sealed class LegacyTeamInitView : MonoBehaviour
     {
         private const int MembersPerRow = 5;
+        private enum Detail { Player, Coach, Observer }
 
         [SerializeField] private LegacyRosterCard memberTemplate, coach, observer;
         [SerializeField] private LegacyOpeningPlayerDetail playerDetail;
+        [SerializeField] private LegacyOpeningStaffDetail staffDetail;
         [SerializeField] private Button rerollMembers, rerollCoach, rerollObserver, back, start;
         [SerializeField] private Vector2 cardSpacing;
         [SerializeField] private string[] positionKeys, positionLabels;
@@ -18,6 +20,7 @@ namespace ESportsClub.Club
         private LegacyRosterCard[] members;
         private CanvasGroup input;
         private int selectedMember;
+        private Detail selectedDetail;
 
         public event Action Back;
 
@@ -25,6 +28,8 @@ namespace ESportsClub.Club
         {
             input = gameObject.AddComponent<CanvasGroup>();
             start.interactable = false;
+            coach.BindSelection(() => ShowStaff(Detail.Coach));
+            observer.BindSelection(() => ShowStaff(Detail.Observer));
             rerollMembers.onClick.AddListener(() =>
             {
                 league.Reroll();
@@ -34,11 +39,15 @@ namespace ESportsClub.Club
             {
                 league.RerollCoach();
                 coach.Show(league.Coach.Value.Staff, league.OpeningDate);
+                if (selectedDetail == Detail.Coach)
+                    ShowStaff(Detail.Coach);
             });
             rerollObserver.onClick.AddListener(() =>
             {
                 league.RerollObserver();
                 observer.Show(league.Observer.Value.Staff, league.OpeningDate);
+                if (selectedDetail == Detail.Observer)
+                    ShowStaff(Detail.Observer);
             });
             back.onClick.AddListener(() => Back?.Invoke());
         }
@@ -50,8 +59,10 @@ namespace ESportsClub.Club
 
             league = state;
             selectedMember = 0;
+            selectedDetail = Detail.Player;
             gameObject.SetActive(true);
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, badgePalette);
+            staffDetail.SetClub(league.PlayerClub, badgePalette);
             ShowMembers();
             coach.Show(league.Coach.Value.Staff, league.OpeningDate);
             observer.Show(league.Observer.Value.Staff, league.OpeningDate);
@@ -71,13 +82,26 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Opening lineup size changed during team setup.");
             for (int i = 0; i < members.Length; i++)
                 members[i].Show(lineup[i].Draft, league.OpeningDate, league.RatingMagnification, PositionLabel);
-            ShowMemberDetail(selectedMember);
+            if (selectedDetail == Detail.Player)
+                ShowMemberDetail(selectedMember);
         }
 
         private void ShowMemberDetail(int index)
         {
             selectedMember = index;
+            selectedDetail = Detail.Player;
+            staffDetail.gameObject.SetActive(false);
+            playerDetail.SetVisible(true);
             playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel);
+        }
+
+        private void ShowStaff(Detail role)
+        {
+            selectedDetail = role;
+            bool isCoach = role == Detail.Coach;
+            var appointment = isCoach ? league.Coach.Value : league.Observer.Value;
+            playerDetail.SetVisible(false);
+            staffDetail.Show(appointment, league.OpeningDate, isCoach);
         }
 
         private LegacyRosterCard[] CreateMemberCards(int count)

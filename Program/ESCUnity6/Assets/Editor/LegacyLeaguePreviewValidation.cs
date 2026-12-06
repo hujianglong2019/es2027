@@ -176,6 +176,9 @@ namespace ESportsClub.Editor
             var players = Bound<LegacyRosterCard>(roster, "memberTemplate").transform.parent;
             var coach = Bound<LegacyRosterCard>(roster, "coach");
             var observer = Bound<LegacyRosterCard>(roster, "observer");
+            var selectCoach = Bound<Button>(coach, "selectPlayer");
+            var selectObserver = Bound<Button>(observer, "selectPlayer");
+            var staffDetail = Bound<LegacyOpeningStaffDetail>(roster, "staffDetail");
             var back = Bound<Button>(roster, "back");
             var start = Bound<Button>(roster, "start");
             var rollPlayers = Bound<Button>(roster, "rerollMembers");
@@ -244,7 +247,9 @@ namespace ESportsClub.Editor
             Require(targets.All(target => !target.IsInteractable()), "The settings modal must block player selection.");
             Click(targets[3]);
             Click(abilityTab);
-            Require(!overviewTab.interactable && abilityTab.interactable && !abilityTab.IsInteractable(),
+            Click(selectCoach);
+            Require(!overviewTab.interactable && abilityTab.interactable && !abilityTab.IsInteractable() &&
+                !staffDetail.gameObject.activeSelf && !selectObserver.IsInteractable(),
                 "The settings modal must also prevent tab changes.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
             foreach (var (staff, label) in new[] { (coach, "\u6559\u7EC3"), (observer, "\u5206\u6790\u5E08") })
@@ -313,7 +318,23 @@ namespace ESportsClub.Editor
             Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName,
                 "Rolling the observer must not touch the players or coach.");
 
+            Click(selectCoach);
+            ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
+            Click(rollPlayers);
+            Click(rollObserver);
+            ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
+            Click(rollCoach);
+            ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
+            Click(selectObserver);
+            ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
+            Click(rollObserver);
+            ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
+            Click(targets[3]);
+            Require(!staffDetail.gameObject.activeSelf, "Selecting a player must hide the staff panel.");
+            ValidatePlayerDetail(detail, Member(3), positions[3], generator);
+
             Click(abilityTab);
+            Click(selectObserver);
             Click(back);
             Require(!roster.gameObject.activeSelf && !modal.gameObject.activeSelf && picker.gameObject.activeInHierarchy &&
                 picker.SelectedLeagueId == 231 && next.IsInteractable(), "Roster Back must restore the league picker.");
@@ -321,6 +342,7 @@ namespace ESportsClub.Editor
             Require(modal.gameObject.activeSelf && welcome.isOn && players.childCount == 5 &&
                 players.GetComponentsInChildren<LegacyRosterCard>().Select(Identity).SequenceEqual(identities),
                 "Re-entry must restore the same player identities and committed setting without cloning more cards.");
+            Require(!staffDetail.gameObject.activeSelf, "Returning to the roster must show the first player rather than the last selected staff member.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
             ValidateAbility(detail, Member(0), cards[0], champions);
             ValidateHeroTieOrder(detail, league, champions);
@@ -328,6 +350,50 @@ namespace ESportsClub.Editor
             Click(overviewTab);
             ValidateOverview(detail, Member(0), cards[0]);
             Click(back);
+        }
+
+        private static void ValidateStaffDetail(LegacyOpeningStaffDetail detail, LegacyOpeningPlayerDetail player,
+            LegacyOpeningStaff.Appointment appointment, string role, LegacyRosterCard card, LegacyOpeningLeague league)
+        {
+            var other = role == "coach" ? "observer" : "coach";
+            var staff = appointment.Staff;
+            var scroll = Bound<ScrollRect>(detail, role + ".scroll");
+            string Text(string field) => Bound<Text>(detail, role + "." + field).text;
+            Require(detail.gameObject.activeInHierarchy && scroll.gameObject.activeInHierarchy &&
+                !Bound<ScrollRect>(detail, other + ".scroll").gameObject.activeSelf &&
+                !Bound<ScrollRect>(player, "scroll").gameObject.activeSelf &&
+                Bound<TMP_Text>(detail, "heading").text == staff.Name && Text("displayName") == staff.Name &&
+                Text("age") == (league.OpeningDate.Year - staff.BirthDate.Year).ToString(CultureInfo.InvariantCulture) &&
+                Text("birth") == staff.BirthDate.ToString("yyyy.M.d", CultureInfo.InvariantCulture) &&
+                Bound<Image>(detail, role + ".portrait").sprite == Bound<Image>(card, "portrait").sprite &&
+                Bound<Image>(detail, role + ".flag").sprite == Bound<Image>(card, "nationFlag").sprite &&
+                Text("nation").Length > 0,
+                $"The original staff details must match the selected {role} appointment and card.");
+            Require(Text("value") == FormattableString.Invariant($"\u8EAB\u4EF7 ${staff.Value:N0}") &&
+                Text("salary") == FormattableString.Invariant($"\u85AA\u6C34\u6BCF\u6708${appointment.MonthlySalary:N0}\n\u5408\u540C\u523027/12/2017\u5230\u671F") &&
+                Bound<TMP_Text>(Bound<LegacyClubBadgeView>(detail, role + ".badge"), "_textMeshName").text == league.PlayerClub.Name,
+                $"The {role} contract must show the assigned club and current staff salary, valuation and expiration.");
+
+            using var generator = new TextGenerator();
+            bool Renders(Text label, int lines) =>
+                generator.Populate(label.text, label.GetGenerationSettings(label.rectTransform.rect.size)) &&
+                generator.lineCount == lines && generator.characterCountVisible >= label.text.Length - (lines - 1);
+            var roleLabel = scroll.content.GetComponentsInChildren<Text>()
+                .Single(text => text.text == (role == "coach" ? "\u6559\u7EC3" : "\u5206\u6790\u5E08"));
+            Require(Renders(roleLabel, 1) && Renders(Bound<Text>(detail, role + ".salary"), 2),
+                $"The {role} tag and both contract lines must fit the migrated font.");
+            var binding = new SerializedObject(detail).FindProperty(role);
+            var values = binding.FindPropertyRelative("abilityValues");
+            var sliders = binding.FindPropertyRelative("abilitySliders");
+            Require(values.arraySize == staff.Abilities.Count && sliders.arraySize == staff.Abilities.Count,
+                $"The {role} panel must have its original ability slots.");
+            for (int i = 0; i < staff.Abilities.Count; i++)
+            {
+                var label = (Text)values.GetArrayElementAtIndex(i).objectReferenceValue;
+                Require(label.text == staff.Abilities[i].ToString("G7", CultureInfo.InvariantCulture) && Renders(label, 1) &&
+                    Mathf.Approximately(((RectTransform)sliders.GetArrayElementAtIndex(i).objectReferenceValue).localScale.x, staff.Abilities[i] / 100f),
+                    $"The {role} ability {i} must render its actual value and proportional bar.");
+            }
         }
 
         private static void ValidateHeroTieOrder(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague league,

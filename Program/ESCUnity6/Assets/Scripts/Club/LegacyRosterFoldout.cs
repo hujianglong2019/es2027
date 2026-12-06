@@ -40,4 +40,23 @@ namespace ESportsClub.Club
             arrow.localEulerAngles = new Vector3(0, 0, show ? 270 : 0);
         }
     }
+
+    internal static class LegacyRosterPanelLayout
+    {
+        internal static void Arrange(RectTransform content, float gap)
+        {
+            float height = 0;
+            foreach (RectTransform section in content)
+            {
+                if (!section.gameObject.activeSelf)
+                    continue;
+                if (height > 0)
+                    height += gap;
+                section.anchoredPosition = new Vector2(0, -height);
+                height += section.sizeDelta.y;
+            }
+            if (content.sizeDelta.y != height)
+                content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        }
+    }
 }

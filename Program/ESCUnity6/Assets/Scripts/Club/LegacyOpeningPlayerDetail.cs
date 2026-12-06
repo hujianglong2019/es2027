@@ -53,22 +53,9 @@ namespace ESportsClub.Club
             LayoutSections();
         }
 
-        private void LayoutSections()
-        {
-            var content = scroll.content;
-            float height = 0;
-            foreach (RectTransform section in content)
-            {
-                if (!section.gameObject.activeSelf)
-                    continue;
-                if (height > 0)
-                    height += sectionGap;
-                section.anchoredPosition = new Vector2(0, -height);
-                height += section.sizeDelta.y;
-            }
-            if (content.sizeDelta.y != height)
-                content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-        }
+        private void LayoutSections() => LegacyRosterPanelLayout.Arrange(scroll.content, sectionGap);
+
+        internal void SetVisible(bool visible) => scroll.gameObject.SetActive(visible);
 
         internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, Func<string, string> positionLabel)
         {
