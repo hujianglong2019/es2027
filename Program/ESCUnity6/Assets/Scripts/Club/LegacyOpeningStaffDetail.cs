@@ -31,6 +31,7 @@ namespace ESportsClub.Club
 
         [SerializeField] private TMP_Text heading;
         [SerializeField] private RoleView coach, observer;
+        [SerializeField] private LegacyOpeningObserverArea observerArea;
         [SerializeField] private float sectionGap;
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string valueLabel, salaryFormat;
@@ -83,6 +84,8 @@ namespace ESportsClub.Club
                 view.abilityValues[i].text = ability.ToString("G7", CultureInfo.InvariantCulture);
                 view.abilitySliders[i].localScale = new Vector3(ability / 100f, 1, 1);
             }
+            if (!isCoach)
+                observerArea.Show(staff.ScoutingAreas);
             LegacyRosterPanelLayout.Arrange(view.scroll.content, sectionGap);
         }
 

@@ -48,6 +48,18 @@ namespace ESportsClub.Club
             }
         }
 
+        public readonly struct ScoutingArea
+        {
+            public readonly int CompetitionId, Expertise;
+            public readonly string NameKey, Icon;
+
+            internal ScoutingArea((int Id, string NameKey, string Icon) competition, int expertise)
+            {
+                (CompetitionId, NameKey, Icon) = competition;
+                Expertise = expertise;
+            }
+        }
+
         public readonly int Id, Salary, Value, Patience, ContractAttitude, ConversationPoolId;
         public readonly string Region;
         public string Name { get; private set; }
@@ -56,6 +68,7 @@ namespace ESportsClub.Club
         public readonly DateTime BirthDate;
         public readonly IReadOnlyList<float> Abilities;
         public readonly IReadOnlyList<int> Skills, Functions, TeamClaims;
+        public readonly IReadOnlyList<ScoutingArea> ScoutingAreas;
 
         internal IdentityEdit CaptureIdentity(Role role) => new(Id, role, Name, Nation, Portrait);
 
@@ -66,7 +79,8 @@ namespace ESportsClub.Club
             Portrait = edit.Portrait;
         }
 
-        private LegacyOpeningStaff(Candidate candidate, (string Nation, string[] Regions)[] nations, Random random)
+        private LegacyOpeningStaff(Candidate candidate, (string Nation, string[] Regions)[] nations, Random random,
+            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions)
         {
             Id = candidate.Id;
             Name = candidate.Name;
@@ -86,6 +100,15 @@ namespace ESportsClub.Club
 
             Skills = DrawPool(random, candidate.Skills, candidate.SkillCount);
             Functions = DrawPool(random, candidate.Functions, candidate.FunctionCount);
+            if (scoutingCompetitions == null)
+                ScoutingAreas = Array.Empty<ScoutingArea>();
+            else
+            {
+                if (Skills.Count != Functions.Count || Skills.Any(level => level < 1 || level > 3))
+                    throw new InvalidDataException($"Observer {Id} has invalid scouting function and expertise pairs.");
+                ScoutingAreas = Array.AsReadOnly(Functions.Select((function, i) =>
+                    new ScoutingArea(scoutingCompetitions[function], Skills[i])).ToArray());
+            }
             Patience = DrawInclusive(random, candidate.Patience);
             TeamClaims = Array.AsReadOnly(Pick(random, candidate.TeamClaims));
             ContractAttitude = Pick(random, candidate.Attitudes);
@@ -125,10 +148,13 @@ namespace ESportsClub.Club
         {
             // Staff generation picks from EMNation's numeric order, excluding NONE, not CfgNation key order.
             private const string NationOrder = "AFG ARG AUS AUT BLR BEL BIH BRA CAN CHI CHN COL CRO CZE DEN EGY FIN FRA GER GRE HKG HUN IND IDN IRE ISR ITA JPN JOR KAZ PRK KOR MEX MGL NED NZL NOR PER PHI POL POR ROU RUS KSA SVK ESP RSA SIN SWE SUI TUN TPE THA TUR UKR UAE UK USA URU VIE";
+            private static readonly string[] Divisions = { "NONE", "CN", "AS", "KR", "EU", "AFME", "WC", "NASA", "NA" };
             private readonly (string Nation, string[] Regions)[] nations;
             private readonly Candidate[] coaches, observers;
+            private readonly Dictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions;
 
-            public Catalog(LegacyOpeningConfig config, LuaTable scope, LuaTable nationRows, LegacyStarterGrowthRules.Catalog growth)
+            public Catalog(LegacyOpeningConfig config, LuaTable scope, LuaTable nationRows, LuaTable competitions,
+                LegacyStarterGrowthRules.Catalog growth)
             {
                 nations = NationOrder.Split(' ').Select(key =>
                 {
@@ -157,6 +183,8 @@ namespace ESportsClub.Club
                 using var functions = Table(scope, "CfgStaffFunctionRandom", "CfgStaff.lua");
                 coaches = ReadPool("coach", "Coach", 5);
                 observers = ReadPool("observer", "Observer", 2);
+                scoutingCompetitions = ReadScoutingCompetitions(competitions, config.GameType,
+                    observers.SelectMany(observer => observer.Functions).ToHashSet());
 
                 Candidate[] ReadPool(string key, string type, int abilityCount) =>
                     RequiredIds(opening, key, $"CfgPlayerStaffRandom[{matching[0]}]").Select(id =>
@@ -217,9 +245,36 @@ namespace ESportsClub.Club
 
             public (LegacyOpeningStaff[] Coaches, LegacyOpeningStaff[] Observers) Generate(Random gameRandom)
             {
-                LegacyOpeningStaff[] GeneratePool(Candidate[] pool) => pool.Select(candidate =>
-                    new LegacyOpeningStaff(candidate, nations, new Random(gameRandom.Next()))).ToArray();
-                return (GeneratePool(coaches), GeneratePool(observers));
+                LegacyOpeningStaff[] GeneratePool(Candidate[] pool, bool isObserver) => pool.Select(candidate =>
+                    new LegacyOpeningStaff(candidate, nations, new Random(gameRandom.Next()),
+                        isObserver ? scoutingCompetitions : null)).ToArray();
+                return (GeneratePool(coaches, false), GeneratePool(observers, true));
+            }
+
+            private static Dictionary<int, (int Id, string NameKey, string Icon)> ReadScoutingCompetitions(
+                LuaTable competitions, Game game, HashSet<int> functions)
+            {
+                var result = new Dictionary<int, (int Id, string NameKey, string Icon)>();
+                string gameCode = game.ToString();
+                competitions.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                    {
+                        if (row.Get<string>("type") != gameCode + "LEAGUE" || row.Get<string>("game") != gameCode)
+                            return;
+                        int division = Array.IndexOf(Divisions, row.Get<string>("division"));
+                        int level = Integer(row, "level", $"CfgCompetition[{id}]");
+                        if (division < 1 || level is < 1 or > 9 || !functions.Contains(10 * division + level))
+                            return;
+                        string nameKey = row.Get<string>("name"), icon = row.Get<string>("icon");
+                        if (string.IsNullOrEmpty(nameKey) || string.IsNullOrEmpty(icon) ||
+                            !result.TryAdd(10 * division + level, (id, nameKey, icon)))
+                            throw new InvalidDataException($"CfgCompetition[{id}] has invalid or duplicate scouting league data.");
+                    }
+                });
+                if (result.Count != functions.Count)
+                    throw new InvalidDataException($"Missing scouting leagues for functions {string.Join(", ", functions.Except(result.Keys))}.");
+                return result;
             }
 
             private static int[] RequiredIds(LuaTable row, string key, string context)

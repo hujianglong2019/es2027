@@ -261,7 +261,7 @@ namespace ESportsClub.Club
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
-                config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, growth);
+                config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, leagues, growth);
             }
             return config;
         }

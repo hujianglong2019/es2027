@@ -204,6 +204,22 @@ namespace ESportsClub.Editor
                 firstObserver.BirthDate == new DateTime(1981, 9, 25) && firstObserver.Abilities.SequenceEqual(new[] { 33f, 56f }) &&
                 firstObserver.Salary == 1200 && firstObserver.Value == 38600 && firstObserver.Skills.SequenceEqual(new[] { 2, 2 }) &&
                 firstObserver.Functions.SequenceEqual(new[] { 32, 42 }), "Observer 112001 must retain its fixed identity and scouting regions.");
+            var scoutingLeagues = new System.Collections.Generic.Dictionary<int, (int Id, string Icon)>
+            {
+                [12] = (231, "moba6"), [32] = (232, "moba9"), [42] = (233, "moba12"),
+                [62] = (235, "moba1"), [82] = (234, "moba15")
+            };
+            foreach (var observer in observers.Values)
+            {
+                Require(observer.ScoutingAreas.Select(area => (area.CompetitionId, area.Icon))
+                    .SequenceEqual(observer.Functions.Select(function => scoutingLeagues[function])) &&
+                    observer.ScoutingAreas.Select(area => area.Expertise).SequenceEqual(observer.Skills),
+                    $"Observer {observer.Id} must retain the original pairing order, competition and expertise.");
+            }
+            Require(coaches.Values.All(coach => coach.ScoutingAreas.Count == 0) &&
+                observers.Values.SelectMany(observer => observer.ScoutingAreas).Select(area => area.CompetitionId)
+                    .Distinct().OrderBy(id => id).SequenceEqual(Enumerable.Range(231, 5)),
+                "Only analysts have scouting rows, and their opening pool spans five original competitions.");
 
             var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             replay.SelectLeague(231);

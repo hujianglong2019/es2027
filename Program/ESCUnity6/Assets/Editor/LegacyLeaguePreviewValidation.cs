@@ -327,8 +327,21 @@ namespace ESportsClub.Editor
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
             Click(selectObserver);
             ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
+            ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
+            var area = Bound<LegacyOpeningObserverArea>(staffDetail, "observerArea");
+            var scoutingFoldout = Bound<LegacyRosterFoldout>(area, "foldout");
+            Click(Bound<Button>(scoutingFoldout, "toggle"));
+            for (int i = 0; i < 10; i++)
+                scoutingFoldout.SendMessage("Update");
+            staffDetail.SendMessage("LateUpdate");
+            Require(((RectTransform)area.transform).sizeDelta.y == 33 &&
+                Bound<RectTransform>(scoutingFoldout, "arrow").localEulerAngles.z == 0,
+                "Collapsing the original scouting section must leave only its 33-unit header.");
+            Click(selectObserver);
+            ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
             Click(rollObserver);
             ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
+            ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
             Click(targets[3]);
             Require(!staffDetail.gameObject.activeSelf, "Selecting a player must hide the staff panel.");
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
@@ -425,6 +438,29 @@ namespace ESportsClub.Editor
             Click(reroll);
             Require(league.CapturePlayerEdits()[3].CustomFigure == "23.png" &&
                 Bound<Text>(cards[3], "displayName").text == "FourthSlot", "The portrait and nickname must survive player rerolls.");
+        }
+
+        private static void ValidateObserverArea(LegacyOpeningStaffDetail detail, LegacyOpeningStaff staff)
+        {
+            string[] divisions = { "中国", "韩国", "欧洲", "北美", "外卡" };
+            string[] levels = { "实用型", "平衡型", "潜力型" };
+            var area = Bound<LegacyOpeningObserverArea>(detail, "observerArea");
+            var panel = (RectTransform)area.transform;
+            var content = (RectTransform)panel.parent;
+            Canvas.ForceUpdateCanvases();
+            var rows = area.GetComponentsInChildren<LegacyOpeningObserverAreaRow>();
+            Require(rows.Length == staff.ScoutingAreas.Count && panel.sizeDelta.y == 67 + 88 * rows.Length &&
+                Mathf.Abs(content.rect.height + panel.anchoredPosition.y - panel.sizeDelta.y) < .1f,
+                "The scroll extent must include the complete original scouting section at its prefab row height.");
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var scouting = staff.ScoutingAreas[i];
+                Require(Bound<Image>(rows[i], "icon").sprite.name == scouting.Icon &&
+                    Bound<Text>(rows[i], "competition").text == divisions[scouting.CompetitionId - 231] + "区乙级联赛MOBA" &&
+                    Bound<Text>(rows[i], "expertise").text == levels[scouting.Expertise - 1] &&
+                    Mathf.Approximately(((RectTransform)rows[i].transform).rect.height, 88),
+                    $"Scouting row {i} must show the localized competition, its original logo and the analyst's expertise.");
+            }
         }
 
         private static void ValidateStaffEditor(LegacyOpeningStaffEditView editor, LegacyOpeningStaffDetail detail,

@@ -19,9 +19,9 @@ namespace ESportsClub.Club
         private void Update() =>
             SetHeight(panel, Mathf.MoveTowards(panel.sizeDelta.y, expanded ? expandedHeight : collapsedHeight, 50f));
 
-        internal void ResizeExpanded(float height)
+        internal void ResizeExpanded(float height, bool reset = false)
         {
-            if (expandedHeight == height)
+            if (!reset && expandedHeight == height)
                 return;
             expandedHeight = height;
             SetExpanded(true);
