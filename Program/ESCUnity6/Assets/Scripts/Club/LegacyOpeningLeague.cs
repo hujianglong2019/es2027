@@ -97,6 +97,32 @@ namespace ESportsClub.Club
                 new(Id, ClubId, OriginalSlotClubId, Name, BadgeFigure, Nation, Region, members);
         }
 
+        public readonly struct FriendlyFixture
+        {
+            public readonly int Team1Id, Team2Id;
+            public readonly DateTime Date;
+
+            internal FriendlyFixture(int team1Id, int team2Id, DateTime date)
+            {
+                Team1Id = team1Id;
+                Team2Id = team2Id;
+                Date = date;
+            }
+        }
+
+        public sealed class WelcomeLetter
+        {
+            public const string Sender = "CraftsmanGames";
+            public const string TitleKey = "STRINGS.UI.EMAIL.WELCOME.TITLE";
+            public const string ContentKey = "STRINGS.UI.EMAIL.WELCOME.CONTENT";
+            public readonly DateTime Date;
+            public bool IsRead { get; private set; }
+
+            internal WelcomeLetter(DateTime date) => Date = date;
+
+            public void MarkRead() => IsRead = true;
+        }
+
         private const int PlayerClubId = int.MaxValue;
         internal const string DefaultSecretaryName = "STRINGS.UI.STAFF.CLUBSECRETARY";
         private static readonly IReadOnlyDictionary<int, float> NoRelations =
@@ -114,6 +140,8 @@ namespace ESportsClub.Club
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
         public readonly IReadOnlyList<LegacyRegularSchedule.Fixture> RegularFixtures;
+        public IReadOnlyList<FriendlyFixture> FriendlyFixtures { get; private set; } = Array.Empty<FriendlyFixture>();
+        public WelcomeLetter WelcomeMail { get; private set; }
         public LegacyOpeningSettings Settings { get; } = new();
         public OpeningStage Stage { get; private set; }
         public LegacyOpeningStaff.Appointment? Coach { get; private set; }
@@ -335,8 +363,38 @@ namespace ESportsClub.Club
         public void ConfirmTeam()
         {
             RequireStage(OpeningStage.TeamSetup);
-            slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: true);
+            var lineup = MakePlayerTeam(confirmed: true);
+            var friendlyFixtures = BuildWelcomeFriendlies(lineup.Id);
+            slots[config.PlayerSlotIndex] = lineup;
+            FriendlyFixtures = friendlyFixtures;
+            if (Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
+                WelcomeMail = new WelcomeLetter(OpeningDate);
             Stage = OpeningStage.Confirmed;
+        }
+
+        private IReadOnlyList<FriendlyFixture> BuildWelcomeFriendlies(int playerTeamId)
+        {
+            var candidates = new List<int>();
+            foreach (int clubId in config.FriendlyOpponentClubIds)
+            {
+                var team = slots.FirstOrDefault(entry => entry.ClubId == clubId);
+                if (team != null && team.Id != playerTeamId && !candidates.Contains(team.Id))
+                    candidates.Add(team.Id);
+            }
+            if (candidates.Count < 2)
+            {
+                // The first season signs the league teams up in reverse configuration order.
+                for (int i = slots.Length - 1; i >= 0; i--)
+                    if (slots[i].Id != playerTeamId && !candidates.Contains(slots[i].Id))
+                        candidates.Add(slots[i].Id);
+            }
+
+            var (first, second) = generator.DrawFriendlyOpponents(candidates);
+            return Array.AsReadOnly(new[]
+            {
+                new FriendlyFixture(playerTeamId, first, OpeningDate.AddDays(3).AddHours(8)),
+                new FriendlyFixture(playerTeamId, second, OpeningDate.AddDays(7).AddHours(8)),
+            });
         }
 
         public LeagueTeam ResolveFixtureClub(int originalSlotClubId) =>

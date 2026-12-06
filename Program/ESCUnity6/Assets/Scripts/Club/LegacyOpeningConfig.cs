@@ -100,6 +100,7 @@ namespace ESportsClub.Club
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
+        internal IReadOnlyList<int> FriendlyOpponentClubIds { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
 
         private LegacyOpeningConfig(LuaTable league, Game game, string nation, string division, int level, int playerSlotIndex,
@@ -263,6 +264,8 @@ namespace ESportsClub.Club
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
                 using var training = LoadTable(lua, "CfgTraining");
                 config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, leagues, training, growth);
+                using var friendly = Table(common, "friendlyMatchOpponentClubPool", "CfgCommon");
+                config.FriendlyOpponentClubIds = Array.AsReadOnly(Integers(friendly, "value", "CfgCommon.friendlyMatchOpponentClubPool"));
             }
             return config;
         }

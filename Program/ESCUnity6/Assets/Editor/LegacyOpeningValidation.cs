@@ -363,6 +363,8 @@ namespace ESportsClub.Editor
             RequireUnsupported(() => league.SelectLeague(221));
             league.SelectLeague(231);
             var player = league.ResolveFixtureClub(1043);
+            Require(league.FriendlyFixtures.Count == 0 && league.WelcomeMail == null,
+                "The welcome event must not schedule friendlies or deliver mail before lineup confirmation.");
             Require(player.ClubId == int.MaxValue && player.Id == appa.Id && player.Name == club.Name &&
                 player.BadgeFigure == club.BadgeFigure && player.Nation == "CHN" && player.Region == "Zhejiang" &&
                 player.Members.Count == 5 && !player.Members.Select(m => m.Id).Intersect(ai.Select(m => m.Id)).Any() &&
@@ -398,6 +400,23 @@ namespace ESportsClub.Editor
                 "Re-entering team setup must reroll the cached players instead of creating new identities.");
             league.ConfirmTeam();
             var after = league.ResolveFixtureClub(1043);
+            Require(league.FriendlyFixtures.Select(match => match.Date).SequenceEqual(
+                    new[] { new DateTime(2017, 1, 22, 8, 0, 0), new DateTime(2017, 1, 26, 8, 0, 0) }) &&
+                league.FriendlyFixtures.All(match => match.Team1Id == after.Id) &&
+                league.FriendlyFixtures.Select(match => match.Team2Id).Distinct().Count() == 2 &&
+                league.FriendlyFixtures.Select(match => league.Teams.Single(team => team.Id == match.Team2Id).ClubId)
+                    .All(id => id is 1048 or 1049 or 1050),
+                "The original welcome event schedules two distinct league opponents before the first league fixture and excludes the final pool entry.");
+            Require(league.WelcomeMail == null, "Blocking the welcome mail must not suppress the scheduled friendlies.");
+            var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            replay.SelectLeague(231);
+            replay.Reroll();
+            replay.BackToLeagueSelection();
+            replay.SelectLeague(231);
+            replay.ConfirmTeam();
+            Require(replay.FriendlyFixtures.SequenceEqual(league.FriendlyFixtures) &&
+                replay.WelcomeMail != null && replay.WelcomeMail.Date == league.OpeningDate && !replay.WelcomeMail.IsRead,
+                "Replaying the opening draw must keep the same friendlies and deliver the enabled welcome letter unread.");
             Require(league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
                 after.Members[0].Personality == before.Members[0].Personality &&
                 after.Members.Skip(1).All(m => m.Relations[after.Members[0].Id] <= 18.0001f) &&

@@ -247,6 +247,23 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningStaff DrawStaff(IReadOnlyList<LegacyOpeningStaff> candidates) => Pick(gameRandom, candidates);
 
+        internal (int First, int Second) DrawFriendlyOpponents(IReadOnlyList<int> candidates)
+        {
+            // The original passes Count - 1 to Unity's exclusive integer upper bound.
+            int limit = candidates.Count - 1;
+            if (limit < 2)
+                throw new InvalidOperationException("The original friendly draw requires at least two eligible opponents before the last entry.");
+            return WithUnityRandom(() =>
+            {
+                int first = UnityRandom.Range(0, limit);
+                int second;
+                do
+                    second = UnityRandom.Range(0, limit);
+                while (second == first);
+                return (candidates[first], candidates[second]);
+            });
+        }
+
         internal (string Badge, string Region)[] CreateLeagueClubIdentity() => WithUnityRandom(() =>
             config.ClubSlots.Select((slot, index) =>
             {
