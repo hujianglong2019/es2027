@@ -33,9 +33,28 @@ namespace ESportsClub.Club
         [SerializeField] private RoleView coach, observer;
         [SerializeField] private LegacyOpeningCoachView coachOptions;
         [SerializeField] private LegacyOpeningObserverArea observerArea;
+        [SerializeField] private Button observerAbilityTab, observerTaskTab;
+        [SerializeField] private GameObject[] observerAbilitySections, observerTaskSections;
         [SerializeField] private float sectionGap;
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string valueLabel, salaryFormat;
+
+        private void Awake()
+        {
+            observerAbilityTab.onClick.AddListener(() => SelectObserverTab(false));
+            observerTaskTab.onClick.AddListener(() => SelectObserverTab(true));
+        }
+
+        private void SelectObserverTab(bool tasks)
+        {
+            observerAbilityTab.interactable = tasks;
+            observerTaskTab.interactable = !tasks;
+            foreach (var section in observerAbilitySections)
+                section.SetActive(!tasks);
+            foreach (var section in observerTaskSections)
+                section.SetActive(tasks);
+            LegacyRosterPanelLayout.Arrange(observer.scroll.content, sectionGap);
+        }
 
         internal void BindEdit(Action<LegacyOpeningStaff.Role> open)
         {

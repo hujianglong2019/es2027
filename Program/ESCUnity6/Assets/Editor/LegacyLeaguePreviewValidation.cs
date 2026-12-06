@@ -363,6 +363,8 @@ namespace ESportsClub.Editor
             Click(rollObserver);
             ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
             ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
+            ValidateObserverTaskTab(staffDetail, selectCoach, selectObserver, rollObserver);
+            ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
             Click(targets[3]);
             Require(!staffDetail.gameObject.activeSelf, "Selecting a player must hide the staff panel.");
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
@@ -585,6 +587,54 @@ namespace ESportsClub.Editor
             float actual = Bound<RectTransform>(bar, "fill").sizeDelta.x;
             Require(Mathf.Abs(actual - expected) < .01f,
                 $"Coach rating {rating} should fill {expected} units of the original segmented bar, but filled {actual}.");
+        }
+
+        private static void ValidateObserverTaskTab(LegacyOpeningStaffDetail detail, Button selectCoach,
+            Button selectObserver, Button rerollObserver)
+        {
+            var abilitiesTab = Bound<Button>(detail, "observerAbilityTab");
+            var tasksTab = Bound<Button>(detail, "observerTaskTab");
+            var seek = Bound<GameObject>(detail, "observerTaskSections.Array.data[0]");
+            var investigate = Bound<GameObject>(detail, "observerTaskSections.Array.data[1]");
+            var area = Bound<LegacyOpeningObserverArea>(detail, "observerArea");
+            Require(!abilitiesTab.interactable && tasksTab.IsInteractable() && !seek.activeSelf && !investigate.activeSelf,
+                "The appointed observer must open on the original ability tab.");
+
+            Click(tasksTab);
+            var search = seek.GetComponentsInChildren<Button>().Single(button => button.name == "btnSeek");
+            Require(abilitiesTab.IsInteractable() && !tasksTab.interactable && !area.gameObject.activeSelf &&
+                search.gameObject.activeInHierarchy && !search.IsInteractable() &&
+                investigate.GetComponentsInChildren<Text>().Count(label => label.text == "无") == 3,
+                "The original team setup shows a disabled search button and exactly three empty investigation slots.");
+
+            var seekFoldout = seek.GetComponentInChildren<LegacyRosterFoldout>();
+            var investigateFoldout = investigate.GetComponentInChildren<LegacyRosterFoldout>();
+            ToggleFoldout(seekFoldout);
+            Require(((RectTransform)seek.transform).sizeDelta.y == 33 &&
+                ((RectTransform)investigate.transform).sizeDelta.y == 204,
+                "The search foldout must collapse independently of investigation.");
+            ToggleFoldout(investigateFoldout);
+            Require(((RectTransform)investigate.transform).sizeDelta.y == 33,
+                "The investigation foldout must return to the original 33-unit header.");
+            ToggleFoldout(seekFoldout);
+            ToggleFoldout(investigateFoldout);
+
+            Click(selectCoach);
+            Click(selectObserver);
+            Click(rerollObserver);
+            Require(seek.activeInHierarchy && investigate.activeInHierarchy && !search.IsInteractable(),
+                "Changing roles or rerolling the appointed observer must not change the selected task tab or enable dispatch.");
+            Click(abilitiesTab);
+            Require(area.gameObject.activeInHierarchy && !seek.activeSelf && !investigate.activeSelf && tasksTab.IsInteractable(),
+                "Switching back to abilities must restore coverage and hide both task sections.");
+
+            void ToggleFoldout(LegacyRosterFoldout foldout)
+            {
+                Click(Bound<Button>(foldout, "toggle"));
+                for (int i = 0; i < 10; i++)
+                    foldout.SendMessage("Update");
+                detail.SendMessage("LateUpdate");
+            }
         }
 
         private static void ValidateObserverArea(LegacyOpeningStaffDetail detail, LegacyOpeningStaff staff)
