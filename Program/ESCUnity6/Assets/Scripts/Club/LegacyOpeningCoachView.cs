@@ -42,11 +42,17 @@ namespace ESportsClub.Club
 
         [SerializeField] private Section training, activities;
         [SerializeField] private Label[] localizedLabels;
+        [SerializeField] private LegacyOpeningTrainingInfo trainingInfo;
+        [SerializeField] private LegacyOpeningActivityInfo activityInfo;
+        [SerializeField] private string dayLabel, allRelationships;
+        [SerializeField] private string[] abilityNames, relationshipNames;
         private Dictionary<string, string> labels;
         private Sprite[] trainingLogos, activityLogos;
+        private RectTransform infoAnchor;
 
         internal void Show(LegacyOpeningStaff coach)
         {
+            HideInfo();
             if (labels == null)
             {
                 labels = localizedLabels.ToDictionary(label => label.key, label => label.text);
@@ -54,10 +60,80 @@ namespace ESportsClub.Club
                 activityLogos = Resources.LoadAll<Sprite>("UI/common2");
             }
 
-            training.Show(coach.TrainingPlans, (row, plan) =>
-                row.ShowTraining(Logo(trainingLogos, plan.Icon), TrainingName(plan), plan.Positions.Select(Position).ToArray()));
-            activities.Show(coach.TeamActivities, (row, activity) =>
-                row.ShowActivity(Logo(activityLogos, activity.Icon), Localize(activity.NameKey), Localize(activity.DescriptionKey)));
+            training.Show(coach.TrainingPlans, ShowPlanRow);
+            activities.Show(coach.TeamActivities, ShowActivityRow);
+        }
+
+        private void ShowPlanRow(LegacyOpeningCoachRow row, LegacyOpeningCoachOptions.TrainingPlan plan)
+        {
+            var logo = Logo(trainingLogos, plan.Icon);
+            string name = TrainingName(plan);
+            string[] positions = plan.Positions.Select(Position).ToArray();
+            row.ShowTraining(logo, name, positions);
+            row.BindInfo(anchor =>
+            {
+                trainingInfo.Show(plan, logo, name, FormattableString.Invariant($"{plan.Days} {dayLabel}"), positions, abilityNames);
+                Present((RectTransform)trainingInfo.transform, anchor);
+            }, HideFrom);
+        }
+
+        private void ShowActivityRow(LegacyOpeningCoachRow row, LegacyOpeningCoachOptions.TeamActivity activity)
+        {
+            var logo = Logo(activityLogos, activity.Icon);
+            string name = Localize(activity.NameKey), summary = Localize(activity.DescriptionKey);
+            row.ShowActivity(logo, name, summary);
+            row.BindInfo(anchor =>
+            {
+                string relationships = activity.Scope.Count == relationshipNames.Length ? allRelationships :
+                    string.Join(",", activity.Scope.Select(relation => relationshipNames[relation + 2]));
+                activityInfo.Show(activity, logo, name, summary, relationships,
+                    FormattableString.Invariant($"{activity.Days}{dayLabel}"));
+                Present((RectTransform)activityInfo.transform, anchor);
+            }, HideFrom);
+        }
+
+        private void Present(RectTransform popup, RectTransform anchor)
+        {
+            HideInfo();
+            var home = popup.parent;
+            var camera = anchor.GetComponentInParent<Canvas>().worldCamera;
+            Vector2 point = RectTransformUtility.WorldToScreenPoint(camera, anchor.position);
+            Vector2 corner = point.y > Screen.height / 2f ? Vector2.one : Vector2.right;
+            popup.SetParent(anchor, false);
+            popup.anchorMin = popup.anchorMax = popup.pivot = corner;
+            popup.anchoredPosition = Vector2.zero;
+            popup.SetParent(home, true);
+            popup.SetAsLastSibling();
+            KeepOnScreen(popup, camera);
+            infoAnchor = anchor;
+            popup.gameObject.SetActive(true);
+        }
+
+        private static void KeepOnScreen(RectTransform popup, Camera camera)
+        {
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(camera, popup.TransformPoint(popup.rect.min));
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(camera, popup.TransformPoint(popup.rect.max));
+            var offset = new Vector2(
+                Mathf.Max(0, -min.x) - Mathf.Max(0, max.x - Screen.width),
+                Mathf.Max(0, -min.y) - Mathf.Max(0, max.y - Screen.height));
+            if (offset != Vector2.zero && RectTransformUtility.ScreenPointToWorldPointInRectangle(popup,
+                RectTransformUtility.WorldToScreenPoint(camera, popup.position) + offset, camera, out var position))
+                popup.position = position;
+        }
+
+        private void HideFrom(RectTransform anchor)
+        {
+            if (infoAnchor == anchor)
+                HideInfo();
+        }
+
+        private void OnDisable() => HideInfo();
+
+        private void HideInfo()
+        {
+            infoAnchor = null;
+            trainingInfo.gameObject.SetActive(false);
+            activityInfo.gameObject.SetActive(false);
         }
 
         private string TrainingName(LegacyOpeningCoachOptions.TrainingPlan plan)

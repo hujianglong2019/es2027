@@ -322,6 +322,8 @@ namespace ESportsClub.Editor
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
             ValidateCoachOptions(staffDetail, league.Coach.Value.Staff);
             var coachOptions = Bound<LegacyOpeningCoachView>(staffDetail, "coachOptions");
+            var trainingInfo = Bound<LegacyOpeningTrainingInfo>(coachOptions, "trainingInfo");
+            var activityInfo = Bound<LegacyOpeningActivityInfo>(coachOptions, "activityInfo");
             var trainingFoldout = Bound<LegacyRosterFoldout>(coachOptions, "training.foldout");
             var activityPanel = Bound<RectTransform>(Bound<LegacyRosterFoldout>(coachOptions, "activities.foldout"), "panel");
             float activityOffset = activityPanel.anchoredPosition.y;
@@ -337,10 +339,14 @@ namespace ESportsClub.Editor
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
             Require(Bound<RectTransform>(trainingFoldout, "panel").sizeDelta.y == 33,
                 "Other roles' rerolls must not reopen the coach training panel.");
+            OpenCoachInfo(activityPanel.GetComponentInChildren<LegacyOpeningCoachRow>());
             Click(rollCoach);
+            Require(!activityInfo.gameObject.activeSelf, "Rerolling the coach must dismiss the previous coach's popup.");
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
             ValidateCoachOptions(staffDetail, league.Coach.Value.Staff);
+            OpenCoachInfo(Bound<RectTransform>(trainingFoldout, "panel").GetComponentInChildren<LegacyOpeningCoachRow>());
             Click(selectObserver);
+            Require(!trainingInfo.gameObject.activeSelf, "Changing roles must dismiss the coach popup.");
             ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
             ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
             var area = Bound<LegacyOpeningObserverArea>(staffDetail, "observerArea");
@@ -497,6 +503,88 @@ namespace ESportsClub.Editor
                     Mathf.Approximately(((RectTransform)team[i].transform).rect.height, 100),
                     $"Coach activity row {i} must use its original icon, name and translated description.");
             }
+
+            var trainingInfo = Bound<LegacyOpeningTrainingInfo>(coach, "trainingInfo");
+            var activityInfo = Bound<LegacyOpeningActivityInfo>(coach, "activityInfo");
+            string[] abilityNames = { "单杀", "团战", "发育", "意识", "判断" };
+            Require(!trainingInfo.gameObject.activeSelf && !activityInfo.gameObject.activeSelf,
+                "The coach popups must start hidden.");
+
+            int MarkerCount(string field)
+            {
+                var template = Bound<GameObject>(trainingInfo, field);
+                return template.transform.parent.Cast<Transform>().Count(marker => marker.gameObject.activeSelf &&
+                    (marker.name == template.name || marker.name == template.name + "(Clone)"));
+            }
+
+            for (int i = 0; i < plans.Length; i++)
+            {
+                var plan = staff.TrainingPlans[i];
+                var trigger = OpenCoachInfo(plans[i]);
+                Require(trainingInfo.isActiveAndEnabled && !activityInfo.gameObject.activeSelf &&
+                    Bound<Text>(trainingInfo, "title").text == Bound<Text>(plans[i], "title").text &&
+                    Bound<Text>(trainingInfo, "positionTags.Array.data[0]").text == roles[plan.Positions.Single()] &&
+                    Bound<Text>(trainingInfo, "age").text == "14-16" && Bound<Text>(trainingInfo, "duration").text == "7 天" &&
+                    MarkerCount("enduranceMarker") == 4 && MarkerCount("experienceMarker") == 2,
+                    $"Training popup {plan.Id} must show the plan's position, age, duration and costs.");
+                for (int slot = 0; slot < abilityNames.Length; slot++)
+                {
+                    var label = Bound<Text>(trainingInfo, $"abilities.Array.data[{slot}]");
+                    using var generator = new TextGenerator();
+                    Require(label.text == abilityNames[slot] &&
+                        generator.Populate(label.text, label.GetGenerationSettings(label.rectTransform.rect.size)) &&
+                        generator.vertexCount >= 4 * label.text.Length,
+                        $"Training popup {plan.Id} must render each MOBA ability name in original order.");
+                    ValidateCoachBar(Bound<LegacyRosterSegmentedBar>(trainingInfo, $"effects.Array.data[{slot}]"), plan.Effects[slot]);
+                }
+                CloseCoachInfo(trigger, trainingInfo);
+            }
+            string[] relationshipNames = { "恶劣", "冷漠", "普通", "友好", "亲密" };
+            for (int i = 0; i < team.Length; i++)
+            {
+                var activity = staff.TeamActivities[i];
+                var trigger = OpenCoachInfo(team[i]);
+                Require(activityInfo.isActiveAndEnabled && !trainingInfo.gameObject.activeSelf &&
+                    Bound<Text>(activityInfo, "title").text == activityNames[activity.Id] &&
+                    Bound<Text>(activityInfo, "description").text == Bound<Text>(team[i], "description").text &&
+                    Bound<Text>(activityInfo, "duration").text == $"{activity.Days}天" &&
+                    Bound<Text>(activityInfo, "cost").text == FormattableString.Invariant($"${activity.Cost:N0}") &&
+                    Bound<Text>(activityInfo, "members").text == (activity.MinMembers == activity.MaxMembers
+                        ? $"{activity.MinMembers}" : $"{activity.MinMembers}-{activity.MaxMembers}") &&
+                    Bound<Text>(activityInfo, "relationships").text == (activity.Scope.Count == 5
+                        ? "所有" : string.Join(",", activity.Scope.Select(relation => relationshipNames[relation + 2]))),
+                    $"Activity popup {activity.Id} must show its actual limits, scope, timing and grouped cost.");
+                ValidateCoachBar(Bound<LegacyRosterSegmentedBar>(activityInfo, "effect"), activity.Effect);
+                ValidateCoachBar(Bound<LegacyRosterSegmentedBar>(activityInfo, "risk"), activity.Risk);
+                CloseCoachInfo(trigger, activityInfo);
+            }
+        }
+
+        private static GameObject OpenCoachInfo(LegacyOpeningCoachRow row)
+        {
+            var trigger = row.GetComponentInChildren<LegacyOpeningCoachInfoTrigger>().gameObject;
+            Require(trigger.GetComponent<Graphic>().raycastTarget, "The original info icon must accept pointer events.");
+            ExecuteEvents.Execute(trigger, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            return trigger;
+        }
+
+        private static void CloseCoachInfo(GameObject trigger, MonoBehaviour popup)
+        {
+            Require(!popup.GetComponentsInChildren<Graphic>().Any(graphic => graphic.raycastTarget),
+                "Coach popups must never intercept hover events or scrolling.");
+            ExecuteEvents.Execute(trigger, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
+            Require(!popup.gameObject.activeSelf, "Moving off the info icon must hide the popup.");
+        }
+
+        private static void ValidateCoachBar(LegacyRosterSegmentedBar bar, float rating)
+        {
+            // The original single-precision subtraction crosses the gap at exactly 3/5 and 4/5.
+            int index = rating == 3f || rating == 4f ? (int)rating : Mathf.Clamp(Mathf.CeilToInt(rating) - 1, 0, 4);
+            var segment = Bound<RectTransform>(bar, $"segments.Array.data[{index}]");
+            float expected = segment.anchoredPosition.x + segment.sizeDelta.x * (rating - index);
+            float actual = Bound<RectTransform>(bar, "fill").sizeDelta.x;
+            Require(Mathf.Abs(actual - expected) < .01f,
+                $"Coach rating {rating} should fill {expected} units of the original segmented bar, but filled {actual}.");
         }
 
         private static void ValidateObserverArea(LegacyOpeningStaffDetail detail, LegacyOpeningStaff staff)
