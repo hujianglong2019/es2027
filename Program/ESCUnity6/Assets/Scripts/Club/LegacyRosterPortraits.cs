@@ -12,7 +12,8 @@ namespace ESportsClub.Club
         internal const int PlayerPortraitCount = 23;
         private static readonly Regex GeneratedFigure = new(
             @"\A(head[1-6])_(hair[1-6])_(glass[0-3])_(bread[0-4])_(eyebrow[1-4])_(eyes[1-6])\z");
-        private static readonly Regex StaffFile = new(@"\A(?:coach|observers)_[0-9]+\.png\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex StaffFile = new(@"\A(coach|observers|secretary)_([1-9][0-9]?)\.png\z",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         private static readonly Regex HeroFile = new(@"\Achampion[0-9]{3}\.png\z", RegexOptions.CultureInvariant);
         private static Dictionary<string, Sprite> faces, flags;
 
@@ -52,12 +53,28 @@ namespace ESportsClub.Club
 
         public static Sprite ResolveStaff(string filename)
         {
-            if (!StaffFile.IsMatch(filename ?? string.Empty))
+            if (!TryStaffPortrait(filename, out _))
                 throw new ArgumentException($"Invalid original staff portrait filename '{filename}'.", nameof(filename));
 
             string key = $"UI/Club/StaffPortraits/{filename.Substring(0, filename.Length - 4).ToLowerInvariant()}";
             var portrait = Resources.Load<Sprite>(key);
             return portrait != null ? portrait : throw new InvalidOperationException($"Missing original staff portrait '{key}'.");
+        }
+
+        internal static bool IsStaffPortrait(LegacyOpeningStaff.Role role, string filename) =>
+            TryStaffPortrait(filename, out var actual) && actual == role;
+
+        private static bool TryStaffPortrait(string filename, out LegacyOpeningStaff.Role role)
+        {
+            var parts = StaffFile.Match(filename ?? "").Groups;
+            role = parts[1].Value.ToLowerInvariant() switch
+            {
+                "coach" => LegacyOpeningStaff.Role.Coach,
+                "observers" => LegacyOpeningStaff.Role.Observer,
+                _ => LegacyOpeningStaff.Role.Secretary
+            };
+            return int.TryParse(parts[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int number) &&
+                number <= (role == LegacyOpeningStaff.Role.Secretary ? 5 : 15);
         }
 
         internal static string PlayerPortraitFilename(int number) =>

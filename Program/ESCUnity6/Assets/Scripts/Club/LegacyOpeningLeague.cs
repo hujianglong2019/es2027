@@ -108,7 +108,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningStaff[] coaches, observers;
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
         private string[] entryPlayerNames;
-        private LegacyCreateClubConfig playerEditConfig;
+        private LegacyCreateClubConfig editConfig;
 
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
@@ -117,6 +117,8 @@ namespace ESportsClub.Club
         public OpeningStage Stage { get; private set; }
         public LegacyOpeningStaff.Appointment? Coach { get; private set; }
         public LegacyOpeningStaff.Appointment? Observer { get; private set; }
+        public LegacyOpeningStaff.IdentityEdit Secretary { get; private set; } =
+            new(0, LegacyOpeningStaff.Role.Secretary, "STRINGS.UI.STAFF.CLUBSECRETARY", "NONE", "secretary_1.png");
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
         public int InitialCredit => config.InitialCredit;
@@ -125,7 +127,7 @@ namespace ESportsClub.Club
         internal float RatingMagnification => config.Contracts.RatingMagnification;
         internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;
         internal LegacyStarterDevelopmentRules.Catalog DevelopmentRules => config.StarterRules.Development;
-        internal LegacyCreateClubConfig PlayerEditConfig => playerEditConfig ??= new LegacyCreateClubConfig();
+        internal LegacyCreateClubConfig IdentityEditConfig => editConfig ??= new LegacyCreateClubConfig();
         internal LeagueTeam PlayerTeam
         {
             get
@@ -236,7 +238,7 @@ namespace ESportsClub.Club
             if (edits == null || edits.Count != playerDraft.Count)
                 throw new ArgumentException("Player edits must cover the current opening roster.", nameof(edits));
 
-            var editConfig = PlayerEditConfig;
+            var editConfig = IdentityEditConfig;
             foreach (var edit in edits)
             {
                 if (edit.Nickname == null || edit.FirstName == null || edit.LastName == null || edit.CustomFigure == null ||
@@ -278,6 +280,55 @@ namespace ESportsClub.Club
         {
             RequireStage(OpeningStage.TeamSetup);
             Observer = new LegacyOpeningStaff.Appointment(generator.DrawStaff(observers), replacedTeam.Id, config.Contracts);
+        }
+
+        public LegacyOpeningStaff.IdentityEdit[] CaptureStaffEdits()
+        {
+            RequireStage(OpeningStage.TeamSetup);
+            return new[]
+            {
+                Secretary,
+                Coach.Value.Staff.CaptureIdentity(LegacyOpeningStaff.Role.Coach),
+                Observer.Value.Staff.CaptureIdentity(LegacyOpeningStaff.Role.Observer),
+            };
+        }
+
+        public bool ApplyStaffEdits(IReadOnlyList<LegacyOpeningStaff.IdentityEdit> edits)
+        {
+            var current = CaptureStaffEdits();
+            if (edits == null || edits.Count != current.Length)
+                throw new ArgumentException("Staff edits must cover the current opening appointments.", nameof(edits));
+
+            var editConfig = IdentityEditConfig;
+            for (int i = 0; i < edits.Count; i++)
+            {
+                var edit = edits[i];
+                if (edit.StaffId != current[i].StaffId || edit.StaffRole != current[i].StaffRole ||
+                    edit.Name == null || (edit.Nation != current[i].Nation && !editConfig.Nations.Any(n => n.Code == edit.Nation)) ||
+                    !LegacyRosterPortraits.IsStaffPortrait(edit.StaffRole, edit.Portrait))
+                    throw new ArgumentException("A staff edit is stale or has an invalid identity.", nameof(edits));
+            }
+
+            for (int i = 0; i < edits.Count; i++)
+            {
+                var edit = edits[i];
+                if (editConfig.IsSensitive(edit.Name))
+                    return false; // As in the player editor, earlier accepted identities remain applied.
+
+                switch (edit.StaffRole)
+                {
+                    case LegacyOpeningStaff.Role.Secretary:
+                        Secretary = edit;
+                        break;
+                    case LegacyOpeningStaff.Role.Coach:
+                        Coach.Value.Staff.ApplyIdentity(edit);
+                        break;
+                    case LegacyOpeningStaff.Role.Observer:
+                        Observer.Value.Staff.ApplyIdentity(edit);
+                        break;
+                }
+            }
+            return true;
         }
 
         public void ConfirmTeam()

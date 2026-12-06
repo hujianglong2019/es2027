@@ -67,8 +67,9 @@ namespace ESportsClub.Editor
             ValidateOpeningLeague(config);
             ValidatePlayerEdits(config);
             ValidateOpeningStaff(config);
+            ValidateStaffEdits(config);
             ValidateRosterPortraits();
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, player edits, contracts, staff, portraits and league selection data.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, player and staff edits, contracts, portraits and league selection data.");
         }
 
         private static void ValidateRosterPortraits()
@@ -215,6 +216,52 @@ namespace ESportsClub.Editor
             league.ConfirmTeam();
             Require(league.Coach.Value.Equals(currentCoach) && league.Observer.Value.Equals(currentObserver),
                 "Confirmation must retain the selected staff and their contracts.");
+        }
+
+        private static void ValidateStaffEdits(LegacyOpeningConfig config)
+        {
+            var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            league.SelectLeague(231);
+            var initial = league.CaptureStaffEdits();
+            Require(initial.Select(edit => edit.StaffRole).SequenceEqual(new[]
+                { LegacyOpeningStaff.Role.Secretary, LegacyOpeningStaff.Role.Coach, LegacyOpeningStaff.Role.Observer }) &&
+                initial[0].Name == "STRINGS.UI.STAFF.CLUBSECRETARY" && initial[0].Portrait == "secretary_1.png",
+                "The original staff editing order must include the secretary before the two appointments.");
+            var all = new[] { (Prefix: "coach", Count: 15), (Prefix: "observers", Count: 15), (Prefix: "secretary", Count: 5) }
+                .SelectMany(role => Enumerable.Range(1, role.Count)
+                    .Select(number => LegacyRosterPortraits.ResolveStaff(FormattableString.Invariant($"{role.Prefix}_{number}.png"))))
+                .ToArray();
+            Require(all.Distinct().Count() == 35 && all.All(sprite =>
+                sprite.rect == new Rect(0, 0, sprite.texture.width - 1, sprite.texture.height - 1) && sprite.pivot == Vector2.zero),
+                "Each of the 35 bundled editor portraits must preserve the original crop and pivot.");
+
+            var coach = league.Coach.Value;
+            var observer = league.Observer.Value;
+            var edited = league.CaptureStaffEdits();
+            edited[0] = new LegacyOpeningStaff.IdentityEdit(0, LegacyOpeningStaff.Role.Secretary, "Morgan", "NONE", "secretary_5.png");
+            edited[1] = new LegacyOpeningStaff.IdentityEdit(coach.Staff.Id, LegacyOpeningStaff.Role.Coach, "tnnd", "CAN", "coach_15.png");
+            edited[2] = new LegacyOpeningStaff.IdentityEdit(observer.Staff.Id, LegacyOpeningStaff.Role.Observer, "Robin", "UK", "observers_15.png");
+            Require(league.CaptureStaffEdits().SequenceEqual(initial), "Staging staff edits must not mutate any live appointment.");
+            Require(!league.ApplyStaffEdits(edited) && league.Secretary.Equals(edited[0]) &&
+                league.CaptureStaffEdits().Skip(1).SequenceEqual(initial.Skip(1)),
+                "Invalid staff names must stop on the first invalid row without rolling back earlier rows.");
+            edited[1] = new LegacyOpeningStaff.IdentityEdit(coach.Staff.Id, LegacyOpeningStaff.Role.Coach, "Avery", "CAN", "coach_15.png");
+            Require(league.ApplyStaffEdits(edited) && league.CaptureStaffEdits().SequenceEqual(edited) &&
+                league.Coach.Value.Equals(coach) && league.Observer.Value.Equals(observer),
+                "Staff editor must update identities without replacing signed staff or contracts.");
+            for (int i = 0; i < 160 && league.Coach.Value.Staff.Id == coach.Staff.Id; i++)
+                league.RerollCoach();
+            Require(league.Coach.Value.Staff.Id != coach.Staff.Id && league.Observer.Value.Equals(observer),
+                "A coach reroll must not affect the secretary or observer.");
+            RequireRejected(() => league.ApplyStaffEdits(edited), "edits");
+            for (int i = 0; i < 160 && league.Coach.Value.Staff.Id != coach.Staff.Id; i++)
+                league.RerollCoach();
+            Require(league.CaptureStaffEdits().SequenceEqual(edited),
+                "Reappointing the edited staff member must retain the customization.");
+            league.BackToLeagueSelection();
+            league.SelectLeague(231);
+            Require(league.Secretary.Equals(edited[0]), "The secretary must remain customized after reopening team setup.");
         }
 
         private static void ValidateOpeningLeague(LegacyOpeningConfig config)

@@ -72,7 +72,7 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("The original opening editor can only show one page of players.");
             if (config == null)
             {
-                config = league.PlayerEditConfig;
+                config = league.IdentityEditConfig;
                 nationsByContinent = config.Continents.Select(key => config.Nations
                     .Where(entry => entry.Continent == key)
                     .OrderBy(entry => NationName(entry.Code)).ToArray()).ToArray();

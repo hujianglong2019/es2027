@@ -11,6 +11,24 @@ namespace ESportsClub.Club
 {
     public sealed class LegacyOpeningStaff
     {
+        public enum Role { Secretary, Coach, Observer }
+
+        public readonly struct IdentityEdit
+        {
+            public readonly int StaffId;
+            public readonly Role StaffRole;
+            public readonly string Name, Nation, Portrait;
+
+            public IdentityEdit(int staffId, Role role, string name, string nation, string portrait)
+            {
+                StaffId = staffId;
+                StaffRole = role;
+                Name = name ?? throw new ArgumentNullException(nameof(name));
+                Nation = nation ?? throw new ArgumentNullException(nameof(nation));
+                Portrait = portrait ?? throw new ArgumentNullException(nameof(portrait));
+            }
+        }
+
         public readonly struct Appointment
         {
             public readonly LegacyOpeningStaff Staff;
@@ -31,10 +49,22 @@ namespace ESportsClub.Club
         }
 
         public readonly int Id, Salary, Value, Patience, ContractAttitude, ConversationPoolId;
-        public readonly string Name, Portrait, Nation, Region;
+        public readonly string Region;
+        public string Name { get; private set; }
+        public string Portrait { get; private set; }
+        public string Nation { get; private set; }
         public readonly DateTime BirthDate;
         public readonly IReadOnlyList<float> Abilities;
         public readonly IReadOnlyList<int> Skills, Functions, TeamClaims;
+
+        internal IdentityEdit CaptureIdentity(Role role) => new(Id, role, Name, Nation, Portrait);
+
+        internal void ApplyIdentity(IdentityEdit edit)
+        {
+            Name = edit.Name;
+            Nation = edit.Nation;
+            Portrait = edit.Portrait;
+        }
 
         private LegacyOpeningStaff(Candidate candidate, (string Nation, string[] Regions)[] nations, Random random)
         {
