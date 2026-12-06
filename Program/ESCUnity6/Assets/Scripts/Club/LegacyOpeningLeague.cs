@@ -125,6 +125,7 @@ namespace ESportsClub.Club
         internal float RatingMagnification => config.Contracts.RatingMagnification;
         internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;
         internal LegacyStarterDevelopmentRules.Catalog DevelopmentRules => config.StarterRules.Development;
+        internal LegacyCreateClubConfig PlayerEditConfig => playerEditConfig ??= new LegacyCreateClubConfig();
         internal LeagueTeam PlayerTeam
         {
             get
@@ -235,12 +236,13 @@ namespace ESportsClub.Club
             if (edits == null || edits.Count != playerDraft.Count)
                 throw new ArgumentException("Player edits must cover the current opening roster.", nameof(edits));
 
-            playerEditConfig ??= new LegacyCreateClubConfig();
+            var editConfig = PlayerEditConfig;
             foreach (var edit in edits)
             {
                 if (edit.Nickname == null || edit.FirstName == null || edit.LastName == null || edit.CustomFigure == null ||
-                    !playerEditConfig.Nations.Any(nation => nation.Code == edit.Nation))
-                    throw new ArgumentException("A player edit is incomplete or has an unknown nationality.", nameof(edits));
+                    !editConfig.Nations.Any(nation => nation.Code == edit.Nation) ||
+                    (edit.CustomFigure.Length > 0 && !LegacyRosterPortraits.IsPlayerPortrait(edit.CustomFigure)))
+                    throw new ArgumentException("A player edit is incomplete or has an unknown nationality or portrait.", nameof(edits));
             }
 
             var draft = playerDraft.ToArray();
@@ -249,11 +251,11 @@ namespace ESportsClub.Club
             for (int i = 0; i < edits.Count; i++)
             {
                 var edit = edits[i];
-                if (playerEditConfig.IsSensitive(edit.Nickname))
+                if (editConfig.IsSensitive(edit.Nickname))
                     rejection |= PlayerEditRejection.Nickname;
-                if (playerEditConfig.IsSensitive(edit.FirstName))
+                if (editConfig.IsSensitive(edit.FirstName))
                     rejection |= PlayerEditRejection.FirstName;
-                if (playerEditConfig.IsSensitive(edit.LastName))
+                if (editConfig.IsSensitive(edit.LastName))
                     rejection |= PlayerEditRejection.LastName;
                 if (rejection != PlayerEditRejection.None)
                     break; // The original leaves the already-applied rows committed.

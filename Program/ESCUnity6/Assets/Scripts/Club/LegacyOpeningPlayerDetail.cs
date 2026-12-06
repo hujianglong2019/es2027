@@ -24,6 +24,7 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyOpeningPlayerOverview overview;
         [SerializeField] private LegacyOpeningPlayerAbility ability;
         [SerializeField] private Button overviewTab, abilityTab;
+        [SerializeField] private Button edit;
         [SerializeField] private GameObject[] overviewSections, abilitySections;
         [SerializeField] private GameObject expiringSoon;
         [SerializeField] private ScrollRect scroll;
@@ -41,6 +42,8 @@ namespace ESportsClub.Club
         }
 
         private void LateUpdate() => LayoutSections();
+
+        internal void BindEdit(UnityEngine.Events.UnityAction open) => edit.onClick.AddListener(open);
 
         private void ShowAbility(bool show)
         {
@@ -66,13 +69,14 @@ namespace ESportsClub.Club
             age.text = (date.Year - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture);
             birth.text = person.BirthDate.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
             int nation = Array.FindIndex(nationLabels, entry => entry.code == person.Nation);
-            if (nation < 0 || !LegacyRosterPortraits.TryFindNationFlag(person.Nation, out var flag))
+            if (nation < 0)
                 throw new InvalidOperationException($"Missing original opening player nation '{person.Nation}'.");
+            LegacyRosterPortraits.TryFindNationFlag(person.Nation, out var flag);
             nationFlag.sprite = flag;
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
             fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
             lineup.text = startingLabel;
-            face.Show(person.Figure);
+            face.Show(person.Figure, person.CustomFigure);
             for (int i = 0; i < positions.Length; i++)
             {
                 bool show = i < member.Draft.Positions.Count;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -8,6 +9,7 @@ namespace ESportsClub.Club
 {
     public static class LegacyRosterPortraits
     {
+        internal const int PlayerPortraitCount = 23;
         private static readonly Regex GeneratedFigure = new(
             @"\A(head[1-6])_(hair[1-6])_(glass[0-3])_(bread[0-4])_(eyebrow[1-4])_(eyes[1-6])\z");
         private static readonly Regex StaffFile = new(@"\A(?:coach|observers)_[0-9]+\.png\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
@@ -56,6 +58,23 @@ namespace ESportsClub.Club
             string key = $"UI/Club/StaffPortraits/{filename.Substring(0, filename.Length - 4).ToLowerInvariant()}";
             var portrait = Resources.Load<Sprite>(key);
             return portrait != null ? portrait : throw new InvalidOperationException($"Missing original staff portrait '{key}'.");
+        }
+
+        internal static string PlayerPortraitFilename(int number) =>
+            number.ToString(CultureInfo.InvariantCulture) + ".png";
+
+        internal static bool IsPlayerPortrait(string filename) =>
+            filename != null && filename.EndsWith(".png", StringComparison.Ordinal) &&
+            int.TryParse(filename.AsSpan(0, filename.Length - 4), NumberStyles.None, CultureInfo.InvariantCulture, out int number) &&
+            number is >= 1 and <= PlayerPortraitCount && PlayerPortraitFilename(number) == filename;
+
+        public static Sprite ResolvePlayer(string filename)
+        {
+            if (!IsPlayerPortrait(filename))
+                throw new ArgumentException($"Invalid original player portrait filename '{filename}'.", nameof(filename));
+            string key = $"UI/Club/PlayerPortraits/{filename.Substring(0, filename.Length - 4)}";
+            var portrait = Resources.Load<Sprite>(key);
+            return portrait != null ? portrait : throw new InvalidOperationException($"Missing original player portrait '{key}'.");
         }
 
         internal static Sprite ResolveHero(string filename)

@@ -23,11 +23,13 @@ namespace ESportsClub.Club
         private Detail selectedDetail;
 
         public event Action Back;
+        internal event Action<int> EditPlayer;
 
         private void Awake()
         {
             input = gameObject.AddComponent<CanvasGroup>();
             start.interactable = false;
+            playerDetail.BindEdit(() => EditPlayer?.Invoke(selectedMember));
             coach.BindSelection(() => ShowStaff(Detail.Coach));
             observer.BindSelection(() => ShowStaff(Detail.Observer));
             rerollMembers.onClick.AddListener(() =>
@@ -73,6 +75,8 @@ namespace ESportsClub.Club
             input.interactable = enabled;
             input.blocksRaycasts = enabled;
         }
+
+        internal void RefreshPlayerEdits() => ShowMembers();
 
         private void ShowMembers()
         {

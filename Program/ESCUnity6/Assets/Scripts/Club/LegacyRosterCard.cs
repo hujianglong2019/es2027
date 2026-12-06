@@ -21,7 +21,7 @@ namespace ESportsClub.Club
         internal void Show(LegacyStarterRoster.Starter member, DateTime date, float magnification, Func<string, string> positionLabel)
         {
             var person = member.PlayerIdentity;
-            face.Show(person.Figure);
+            face.Show(person.Figure, person.CustomFigure);
             SetIdentity(person.Nickname, date.Year - person.BirthDate.Year, person.Nation, hideAbsentFlag: false);
             stars.Show(member.GetPotentialRating(magnification), member.GetOverallRating(magnification));
             for (int i = 0; i < positions.Length; i++)

@@ -9,9 +9,8 @@ namespace ESportsClub.Club
     {
         [SerializeField] private Image head, hair, beard, brows, eyes, glasses;
 
-        public void Show(string figure)
+        public void Show(string figure, string customFigure = "")
         {
-            var face = LegacyRosterPortraits.ResolveFace(figure);
             if (head == null || hair == null || beard == null || glasses == null)
                 throw new InvalidOperationException($"Missing original face image bindings on '{name}'.");
 
@@ -21,6 +20,19 @@ namespace ESportsClub.Club
             if (eyes == null)
                 eyes = CloneEyeLayer("Eyes", 3);
 
+            if (customFigure.Length != 0)
+            {
+                head.preserveAspect = true;
+                SetLayer(head, LegacyRosterPortraits.ResolvePlayer(customFigure));
+                SetLayer(hair, null);
+                SetLayer(beard, null);
+                SetLayer(brows, null);
+                SetLayer(eyes, null);
+                SetLayer(glasses, null);
+                return;
+            }
+
+            var face = LegacyRosterPortraits.ResolveFace(figure);
             SetLayer(head, face.Head);
             SetLayer(hair, face.Hair);
             SetLayer(beard, face.Beard);

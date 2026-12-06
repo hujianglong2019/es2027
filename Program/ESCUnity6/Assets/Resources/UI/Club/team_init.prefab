@@ -9250,6 +9250,7 @@ MonoBehaviour:
   ability: {fileID: 11470810}
   overviewTab: {fileID: 11410942}
   abilityTab: {fileID: 11410662}
+  edit: {fileID: 11467648}
   overviewSections:
   - {fileID: 143640}
   - {fileID: 193868}
@@ -9265,12 +9266,126 @@ MonoBehaviour:
   - {fileID: 11489394}
   sectionGap: 10
   nationLabels:
+  - code: AFG
+    label: "阿富汗"
+  - code: ARG
+    label: "阿根廷"
+  - code: AUS
+    label: "澳大利亚"
+  - code: AUT
+    label: "奥地利"
+  - code: BEL
+    label: "比利时"
+  - code: BIH
+    label: "波黑"
+  - code: BLR
+    label: "白俄罗斯"
+  - code: BRA
+    label: "巴西"
+  - code: CAN
+    label: "加拿大"
+  - code: CHI
+    label: "智利"
   - code: CHN
     label: "中国"
+  - code: COL
+    label: "哥伦比亚"
+  - code: CRO
+    label: "克罗地亚"
+  - code: CZE
+    label: "捷克"
+  - code: DEN
+    label: "丹麦"
+  - code: EGY
+    label: "埃及"
+  - code: ESP
+    label: "西班牙"
+  - code: FIN
+    label: "芬兰"
+  - code: FRA
+    label: "法国"
+  - code: GER
+    label: "德国"
+  - code: GRE
+    label: "希腊"
   - code: HKG
     label: "中国"
+  - code: HUN
+    label: "匈牙利"
+  - code: IDN
+    label: "印度尼西亚"
+  - code: IND
+    label: "印度"
+  - code: IRE
+    label: "爱尔兰"
+  - code: ISR
+    label: "以色列"
+  - code: ITA
+    label: "意大利"
+  - code: JOR
+    label: "约旦"
+  - code: JPN
+    label: "日本"
+  - code: KAZ
+    label: "哈萨克斯坦"
+  - code: KOR
+    label: "韩国"
+  - code: KSA
+    label: "沙特"
+  - code: MEX
+    label: "墨西哥"
+  - code: MGL
+    label: "蒙古"
+  - code: NED
+    label: "荷兰"
+  - code: NOR
+    label: "挪威"
+  - code: NZL
+    label: "新西兰"
+  - code: PER
+    label: "秘鲁"
+  - code: PHI
+    label: "菲律宾"
+  - code: POL
+    label: "波兰"
+  - code: POR
+    label: "葡萄牙"
+  - code: PRK
+    label: "朝鲜"
+  - code: ROU
+    label: "罗马尼亚"
+  - code: RSA
+    label: "南非"
+  - code: RUS
+    label: "俄罗斯"
+  - code: SIN
+    label: "新加坡"
+  - code: SUI
+    label: "瑞士"
+  - code: SVK
+    label: "斯洛伐克"
+  - code: SWE
+    label: "瑞典"
+  - code: THA
+    label: "泰国"
   - code: TPE
     label: "中国"
+  - code: TUN
+    label: "突尼斯"
+  - code: TUR
+    label: "土耳其"
+  - code: UAE
+    label: "阿联酋"
+  - code: UK
+    label: "英国"
+  - code: UKR
+    label: "乌克兰"
+  - code: URU
+    label: "乌拉圭"
+  - code: USA
+    label: "美国"
+  - code: VIE
+    label: "越南"
   followersLabel: "粉丝"
   startingLabel: "首发"
   salaryFormat: "薪水每月{0:S}\n合同到{1:S}到期"
@@ -20559,7 +20674,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 11475294}
   m_OnClick:
     m_PersistentCalls:

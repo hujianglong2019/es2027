@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster cards and player details, rerolls, Back and opening settings.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back and opening settings.");
             }
             catch (Exception exception)
             {
@@ -349,7 +349,81 @@ namespace ESportsClub.Editor
             Click(confirm);
             Click(overviewTab);
             ValidateOverview(detail, Member(0), cards[0]);
+            ValidatePlayerEditor(host.GetComponentInChildren<LegacyOpeningPlayerEditView>(true), detail, cards, rollPlayers, league);
             Click(back);
+        }
+
+        private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,
+            LegacyRosterCard[] cards, Button reroll, LegacyOpeningLeague league)
+        {
+            var edit = Bound<Button>(detail, "edit");
+            var nickname = Bound<TMP_InputField>(editor, "nickname");
+            var firstName = Bound<TMP_InputField>(editor, "firstName");
+            var lastName = Bound<TMP_InputField>(editor, "lastName");
+            var continent = Bound<Dropdown>(editor, "continent");
+            var nation = Bound<Dropdown>(editor, "nation");
+            var apply = Bound<Button>(editor, "apply");
+            var cancel = Bound<Button>(editor, "cancel");
+            var scroll = Bound<ScrollRect>(editor, "portraits");
+            var before = league.CapturePlayerEdits();
+            Click(Bound<Button>(cards[3], "selectPlayer"));
+            Click(edit);
+            Require(editor.gameObject.activeInHierarchy && !reroll.IsInteractable() &&
+                nickname.text == before[3].Nickname && Bound<Text>(editor, "page").text == "1/1" &&
+                !Bound<Button>(editor, "next").IsInteractable() && !Bound<Button>(editor, "previous").IsInteractable(),
+                "The original edit button must open a single modal page on the selected player and block rerolls.");
+            var slots = editor.GetComponentsInChildren<LegacyRosterFaceView>();
+            var choices = scroll.content.GetComponentsInChildren<LegacyOpeningEditPortrait>();
+            var sprites = choices.Select(choice => Bound<Image>(choice, "portrait").sprite).ToArray();
+            Require(slots.Length == 5 && scroll.content.childCount == 3 && sprites.Length == 23 &&
+                sprites.All(sprite => sprite.texture.width == 128 && sprite.texture.height == 128 &&
+                    sprite.rect == new Rect(0, 0, 127, 127) && sprite.pivot == Vector2.zero) &&
+                sprites.Select(sprite => sprite.name).SequenceEqual(
+                    Enumerable.Range(1, 23).Select(i => i.ToString(CultureInfo.InvariantCulture)).OrderBy(s => s + ".png", StringComparer.Ordinal)),
+                "All original portraits must be loaded with the original crop and laid out as 11, 11 and 1.");
+            Require(editor.GetComponentsInChildren<Text>().Any(text => text.text == "\u9009\u624B\u7F16\u8F91"),
+                "The migrated modal must show the localized original title.");
+
+            nickname.text = "CancelledChange";
+            Click(choices[0].GetComponent<Button>());
+            Require(Bound<Image>(slots[3], "head").sprite == sprites[0] && !Bound<Image>(slots[3], "hair").gameObject.activeSelf,
+                "A custom portrait must preview on the staged selector without the generated layers.");
+            Click(cancel);
+            Require(!editor.gameObject.activeSelf && reroll.IsInteractable() && league.CapturePlayerEdits().SequenceEqual(before) &&
+                Bound<TMP_Text>(detail, "heading").text == before[3].Nickname,
+                "Cancel must discard all changes and restore the roster's input.");
+
+            Click(edit);
+            nickname.text = "FourthSlot";
+            continent.value = continent.options.FindIndex(option => option.text == "\u5317\u7F8E\u6D32");
+            nation.value = nation.options.FindIndex(option => option.text == "\u52A0\u62FF\u5927");
+            var choice23 = choices[Array.FindIndex(sprites, sprite => sprite.name == "23")];
+            Click(choice23.GetComponent<Button>());
+            Click(slots[1].GetComponent<Button>());
+            nickname.text = "tnnd";
+            Click(apply);
+            Require(editor.gameObject.activeSelf && nickname.text == "\u5305\u542B\u654F\u611F\u8BCD\u6C47" &&
+                league.CapturePlayerEdits().SequenceEqual(before), "A rejected name on an earlier slot must keep the modal open and leave subsequent edits staged.");
+            nickname.text = "SecondSlot";
+            firstName.text = "Robin";
+            lastName.text = "Field";
+            Click(slots[3].GetComponent<Button>());
+            Require(nickname.text == "FourthSlot" && nation.options[nation.value].text == "\u52A0\u62FF\u5927",
+                "Switching between players must retain each player's staged text, nationality and portrait.");
+            Click(apply);
+
+            var players = league.ResolveFixtureClub(1043).Members;
+            Require(!editor.gameObject.activeSelf && Bound<Text>(cards[1], "displayName").text == "SecondSlot" &&
+                players[1].Draft.PlayerIdentity.Name == "Field Robin" && players[3].Draft.PlayerIdentity.Nation == "CAN" &&
+                players[3].Draft.PlayerIdentity.CustomFigure == "23.png" &&
+                Bound<TMP_Text>(detail, "heading").text == "FourthSlot" &&
+                Bound<Text>(detail, "nationRegion").text.StartsWith("\u52A0\u62FF\u5927,", StringComparison.Ordinal) &&
+                Bound<Image>(Bound<LegacyRosterFaceView>(cards[3], "face"), "head").sprite == LegacyRosterPortraits.ResolvePlayer("23.png") &&
+                Bound<Image>(Bound<LegacyRosterFaceView>(detail, "face"), "head").sprite == LegacyRosterPortraits.ResolvePlayer("23.png"),
+                "Applying all staged rows must refresh the matching cards and the already-selected roster detail.");
+            Click(reroll);
+            Require(league.CapturePlayerEdits()[3].CustomFigure == "23.png" &&
+                Bound<Text>(cards[3], "displayName").text == "FourthSlot", "The portrait and nickname must survive player rerolls.");
         }
 
         private static void ValidateStaffDetail(LegacyOpeningStaffDetail detail, LegacyOpeningPlayerDetail player,
