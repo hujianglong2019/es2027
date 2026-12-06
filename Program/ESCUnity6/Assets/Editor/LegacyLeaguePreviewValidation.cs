@@ -320,11 +320,26 @@ namespace ESportsClub.Editor
 
             Click(selectCoach);
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
+            ValidateCoachOptions(staffDetail, league.Coach.Value.Staff);
+            var coachOptions = Bound<LegacyOpeningCoachView>(staffDetail, "coachOptions");
+            var trainingFoldout = Bound<LegacyRosterFoldout>(coachOptions, "training.foldout");
+            var activityPanel = Bound<RectTransform>(Bound<LegacyRosterFoldout>(coachOptions, "activities.foldout"), "panel");
+            float activityOffset = activityPanel.anchoredPosition.y;
+            Click(Bound<Button>(trainingFoldout, "toggle"));
+            for (int i = 0; i < 10; i++)
+                trainingFoldout.SendMessage("Update");
+            staffDetail.SendMessage("LateUpdate");
+            Require(Bound<RectTransform>(trainingFoldout, "panel").sizeDelta.y == 33 &&
+                activityPanel.anchoredPosition.y > activityOffset,
+                "Collapsing the original training panel must leave its header and lift the activities.");
             Click(rollPlayers);
             Click(rollObserver);
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
+            Require(Bound<RectTransform>(trainingFoldout, "panel").sizeDelta.y == 33,
+                "Other roles' rerolls must not reopen the coach training panel.");
             Click(rollCoach);
             ValidateStaffDetail(staffDetail, detail, league.Coach.Value, "coach", coach, league);
+            ValidateCoachOptions(staffDetail, league.Coach.Value.Staff);
             Click(selectObserver);
             ValidateStaffDetail(staffDetail, detail, league.Observer.Value, "observer", observer, league);
             ValidateObserverArea(staffDetail, league.Observer.Value.Staff);
@@ -438,6 +453,50 @@ namespace ESportsClub.Editor
             Click(reroll);
             Require(league.CapturePlayerEdits()[3].CustomFigure == "23.png" &&
                 Bound<Text>(cards[3], "displayName").text == "FourthSlot", "The portrait and nickname must survive player rerolls.");
+        }
+
+        private static void ValidateCoachOptions(LegacyOpeningStaffDetail detail, LegacyOpeningStaff staff)
+        {
+            var coach = Bound<LegacyOpeningCoachView>(detail, "coachOptions");
+            var training = Bound<RectTransform>(Bound<LegacyRosterFoldout>(coach, "training.foldout"), "panel");
+            var activities = Bound<RectTransform>(Bound<LegacyRosterFoldout>(coach, "activities.foldout"), "panel");
+            Canvas.ForceUpdateCanvases();
+            var plans = training.GetComponentsInChildren<LegacyOpeningCoachRow>();
+            var team = activities.GetComponentsInChildren<LegacyOpeningCoachRow>();
+            Require(plans.Length == staff.TrainingPlans.Count && team.Length == staff.TeamActivities.Count &&
+                training.sizeDelta.y == 37 + 108 * plans.Length && activities.sizeDelta.y == 37 + 108 * team.Length &&
+                Mathf.Abs(((RectTransform)activities.parent).rect.height + activities.anchoredPosition.y - activities.sizeDelta.y) < .1f,
+                "The coach scroll extent must include both original sections, using the current appointment.");
+
+            var roles = new Dictionary<string, string>
+            {
+                ["Top"] = "上单", ["Jungle"] = "打野", ["Mid"] = "中单", ["Adc"] = "射手", ["Support"] = "辅助"
+            };
+            var types = new Dictionary<string, string> { ["Kill"] = "击杀型", ["Team"] = "团队型", ["Lane"] = "线上压制型" };
+            var activityNames = new Dictionary<int, string>
+            {
+                [4] = "看电影", [5] = "看电影3D巨幕", [9] = "音乐酒吧", [102] = "谈论梦想",
+                [202] = "相互鼓励 II", [204] = "友好间的目标分享 I "
+            };
+            for (int i = 0; i < plans.Length; i++)
+            {
+                var plan = staff.TrainingPlans[i];
+                Require(Bound<Image>(plans[i], "icon").sprite.name == plan.Icon &&
+                    Bound<Text>(plans[i], "title").text == roles[plan.NamePosition] + "1级特训-" + types[plan.NameType] &&
+                    plans[i].GetComponentsInChildren<Text>().Single(label => label.transform.parent.name == "Position1").text ==
+                        roles[plan.Positions.Single()] &&
+                    Mathf.Approximately(((RectTransform)plans[i].transform).rect.height, 100),
+                    $"Coach training row {i} must preserve the localized name, position tag and original logo.");
+            }
+            for (int i = 0; i < team.Length; i++)
+            {
+                var activity = staff.TeamActivities[i];
+                Require(Bound<Image>(team[i], "icon").sprite.name == activity.Icon &&
+                    Bound<Text>(team[i], "title").text == activityNames[activity.Id] &&
+                    Bound<Text>(team[i], "description").text.Length > 10 &&
+                    Mathf.Approximately(((RectTransform)team[i].transform).rect.height, 100),
+                    $"Coach activity row {i} must use its original icon, name and translated description.");
+            }
         }
 
         private static void ValidateObserverArea(LegacyOpeningStaffDetail detail, LegacyOpeningStaff staff)
