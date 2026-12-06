@@ -96,7 +96,7 @@ namespace ESportsClub.Club
             private readonly Dictionary<int, List<(int Id, int Weight)>> traitsByGroup = new();
             private readonly List<int> traitGroups = new();
             private readonly List<(int Id, Difficulty Difficulty, string[] Positions)> claims = new();
-            private readonly HashSet<int> claimIds = new();
+            private readonly Dictionary<int, (string Category, int Difficulty)> claimDisplay = new();
             private readonly HashSet<int> teammateClaimIds = new();
             private readonly HashSet<int> attitudeIds, conversationIds;
 
@@ -109,9 +109,11 @@ namespace ESportsClub.Club
                     using (row)
                     {
                         string context = $"CfgTeamMemberClaim[{id}]";
-                        if (Integer(row, "id", context) != id || !claimIds.Add(id))
+                        string category = row.Get<string>("type");
+                        if (Integer(row, "id", context) != id ||
+                            !claimDisplay.TryAdd(id, (category, Integer(row, "difficulty", context))))
                             throw new InvalidDataException($"{context} has an inconsistent ID.");
-                        if (row.Get<string>("type") == "TeamMember")
+                        if (category == "TeamMember")
                             teammateClaimIds.Add(id);
                         claims.Add((id, ReadDifficulty(row, "difficultyType", context), Strings(row, "mobaPosition", context)));
                     }
@@ -170,7 +172,7 @@ namespace ESportsClub.Club
                             if (difficulty == Difficulty.Undefined)
                                 continue;
                             int claim = Integer(row, "ID" + i, context);
-                            if (difficulty == Difficulty.Limited && !claimIds.Contains(claim))
+                            if (difficulty == Difficulty.Limited && !claimDisplay.ContainsKey(claim))
                                 throw new InvalidDataException($"{context} references unknown fixed claim {claim}.");
                             // Unity 5 loads these Lua numbers into C# int fields before scaling by ability count.
                             int potential = Convert.ToInt32(Number(row, "potential" + i, context));
@@ -185,12 +187,14 @@ namespace ESportsClub.Club
 
             public LegacyStarterGrowthRules Read(LuaTable row, string context) => new(this, row, context);
             public bool IsTeammateClaim(int id) => teammateClaimIds.Contains(id);
+            internal (string Category, int Difficulty) GetClaimDisplay(int id) =>
+                Lookup(claimDisplay, id, "Opening potential goal", "CfgTeamMemberClaim");
 
             public int[] TeamPreset(int id, string context)
             {
                 var preset = Lookup(teamPresets, id, context, "CfgTeamMemberTeamClaim");
                 foreach (int claimId in preset)
-                    if (!claimIds.Contains(claimId))
+                    if (!claimDisplay.ContainsKey(claimId))
                         throw new InvalidDataException($"CfgTeamMemberTeamClaim[{id}] references unknown claim {claimId}.");
                 return preset;
             }

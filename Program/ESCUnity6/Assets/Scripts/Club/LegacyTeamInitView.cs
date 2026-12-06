@@ -77,7 +77,7 @@ namespace ESportsClub.Club
         private void ShowMemberDetail(int index)
         {
             selectedMember = index;
-            playerDetail.Show(league.PlayerTeam.Members[index], league.OpeningDate, PositionLabel);
+            playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel);
         }
 
         private LegacyRosterCard[] CreateMemberCards(int count)

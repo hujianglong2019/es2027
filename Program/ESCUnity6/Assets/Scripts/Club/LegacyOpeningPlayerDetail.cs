@@ -21,6 +21,7 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyRosterFaceView face;
         [SerializeField] private LegacyClubBadgeView badge;
         [SerializeField] private LegacyOpeningPlayerStatus status;
+        [SerializeField] private LegacyOpeningPlayerOverview overview;
         [SerializeField] private GameObject expiringSoon;
         [SerializeField] private ScrollRect scroll;
         [SerializeField] private float sectionGap;
@@ -53,8 +54,9 @@ namespace ESportsClub.Club
                 content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
         }
 
-        internal void Show(LegacyOpeningLeague.LeagueMember member, DateTime date, Func<string, string> positionLabel)
+        internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, Func<string, string> positionLabel)
         {
+            var date = league.OpeningDate;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
             fullName.text = person.LastName + " " + person.FirstName;
@@ -82,6 +84,8 @@ namespace ESportsClub.Club
             playerValue.text = valueLabel + " " + Dollars(contract.PlayerValue);
             expiringSoon.SetActive((contract.EndDate - date).Days <= 90);
             status.Show(member.Draft);
+            overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
+            LayoutSections();
         }
 
         internal void SetClubAndLeague(LegacyOpeningLeague.ClubIdentity club, string competition, Color[] badgePalette)

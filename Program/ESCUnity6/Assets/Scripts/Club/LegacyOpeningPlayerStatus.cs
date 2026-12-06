@@ -20,32 +20,14 @@ namespace ESportsClub.Club
             public int above, morale;
         }
 
-        [SerializeField] private Button toggle;
-        [SerializeField] private RectTransform arrow, segment;
+        [SerializeField] private RectTransform segment;
         [SerializeField] private Image moraleIcon;
-        [SerializeField] private float collapsedHeight, expandedHeight, segmentStep;
+        [SerializeField] private float segmentStep;
         [SerializeField] private EnduranceColor[] enduranceColors;
         [SerializeField] private EnduranceMorale[] enduranceMorale;
 
         private readonly List<Image> fills = new();
-        private RectTransform panel;
-        private bool expanded = true;
-
-        private void Awake()
-        {
-            panel = (RectTransform)transform;
-            fills.Add(segment.GetChild(0).GetComponent<Image>());
-            SetExpanded(true);
-            toggle.onClick.AddListener(() => SetExpanded(!expanded));
-        }
-
-        private void Update()
-        {
-            var size = panel.sizeDelta;
-            float height = Mathf.MoveTowards(size.y, expanded ? expandedHeight : collapsedHeight, 50f);
-            if (size.y != height)
-                panel.sizeDelta = new Vector2(size.x, height);
-        }
+        private void Awake() => fills.Add(segment.GetChild(0).GetComponent<Image>());
 
         internal void Show(LegacyStarterRoster.Starter member)
         {
@@ -86,10 +68,5 @@ namespace ESportsClub.Club
             moraleIcon.rectTransform.localEulerAngles = new Vector3(0, 0, rotation);
         }
 
-        private void SetExpanded(bool show)
-        {
-            expanded = show;
-            arrow.localEulerAngles = new Vector3(0, 0, show ? 270 : 0);
-        }
     }
 }

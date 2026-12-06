@@ -1,0 +1,43 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyRosterFoldout : MonoBehaviour
+    {
+        [SerializeField] private Button toggle;
+        [SerializeField] private RectTransform arrow, panel;
+        [SerializeField] private float collapsedHeight, expandedHeight;
+        private bool expanded = true;
+
+        private void Awake()
+        {
+            SetExpanded(true);
+            toggle.onClick.AddListener(() => SetExpanded(!expanded));
+        }
+
+        private void Update() =>
+            SetHeight(panel, Mathf.MoveTowards(panel.sizeDelta.y, expanded ? expandedHeight : collapsedHeight, 50f));
+
+        internal void ResizeExpanded(float height)
+        {
+            if (expandedHeight == height)
+                return;
+            expandedHeight = height;
+            SetExpanded(true);
+            SetHeight(panel, height);
+        }
+
+        internal static void SetHeight(RectTransform rect, float height)
+        {
+            if (rect.sizeDelta.y != height)
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, height);
+        }
+
+        private void SetExpanded(bool show)
+        {
+            expanded = show;
+            arrow.localEulerAngles = new Vector3(0, 0, show ? 270 : 0);
+        }
+    }
+}

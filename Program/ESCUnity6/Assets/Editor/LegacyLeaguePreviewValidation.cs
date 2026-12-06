@@ -221,8 +221,11 @@ namespace ESportsClub.Editor
             Canvas.ForceUpdateCanvases();
             using var generator = new TextGenerator();
             var detailsScroll = Bound<ScrollRect>(detail, "scroll");
-            Require(detailsScroll.viewport.rect.height > 800 && detailsScroll.content.rect.height == 659 &&
-                ((RectTransform)detailsScroll.content.GetChild(2)).anchoredPosition.y == -274,
+            var sections = detailsScroll.content.Cast<RectTransform>().ToArray();
+            Require(detailsScroll.viewport.rect.height > 800 &&
+                sections.Select(section => section.name).SequenceEqual(new[] { "person", "buttonType", "contract", "evaluation", "status", "characteristic" }) &&
+                sections[2].anchoredPosition.y == -274 && sections[3].anchoredPosition.y == -459 &&
+                Mathf.Approximately(detailsScroll.content.rect.height, sections.Sum(section => section.rect.height) + 50),
                 "The right panel must retain the original viewport and overview spacing.");
             Require(detailsScroll.content.GetComponentsInChildren<Image>().Single(image => image.name == "gameType").sprite.name == "MOBA",
                 "The detail panel must show the original MOBA icon rather than the prefab's FPS placeholder.");
@@ -230,6 +233,7 @@ namespace ESportsClub.Editor
                 Bound<TMP_Text>(Bound<LegacyClubBadgeView>(detail, "badge"), "_textMeshName").text == league.PlayerClub.Name,
                 "Player details must show the selected competition and the club that created the contract.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
+            ValidateOverview(detail, Member(0), cards[0]);
             Require(targets.All(target => !target.IsInteractable()), "The settings modal must block player selection.");
             Click(targets[3]);
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
@@ -255,21 +259,28 @@ namespace ESportsClub.Editor
                 "Mail confirmation must dismiss only the modal; the roster is usable but the unmigrated GameMain remains disabled.");
             Click(targets[3]);
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
+            ValidateOverview(detail, Member(3), cards[3]);
             var status = Bound<LegacyOpeningPlayerStatus>(detail, "status");
             Require(status.GetComponentsInChildren<Image>().Single(image => image.name == "bg").sprite != null,
                 "The original player status panel must render its imported background sprite.");
-            var toggleStatus = Bound<Button>(status, "toggle");
-            var statusArrow = Bound<RectTransform>(status, "arrow");
-            Click(toggleStatus);
-            Require(Mathf.Approximately(statusArrow.localEulerAngles.z, 0), "The original status header must close its foldout.");
-            Click(toggleStatus);
-            Require(Mathf.Approximately(statusArrow.localEulerAngles.z, 270), "The original status header must reopen its foldout.");
+            var overview = Bound<LegacyOpeningPlayerOverview>(detail, "overview");
+            foreach (var foldout in new[] { status.GetComponentInChildren<LegacyRosterFoldout>(),
+                Bound<LegacyRosterFoldout>(overview, "evaluation"), Bound<LegacyRosterFoldout>(overview, "characteristics") })
+            {
+                var button = Bound<Button>(foldout, "toggle");
+                var arrow = Bound<RectTransform>(foldout, "arrow");
+                Click(button);
+                Require(Mathf.Approximately(arrow.localEulerAngles.z, 0), $"The original {foldout.transform.parent.name} foldout must close.");
+                Click(button);
+                Require(Mathf.Approximately(arrow.localEulerAngles.z, 270), $"The original {foldout.transform.parent.name} foldout must reopen.");
+            }
 
             string[] identities = cards.Select(Identity).ToArray();
             string coachName = CardName(coach);
             string observerName = CardName(observer);
             Click(rollPlayers);
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
+            ValidateOverview(detail, Member(3), cards[3]);
             Require(cards.Select(Identity).SequenceEqual(identities) && CardName(coach) == coachName && CardName(observer) == observerName,
                 "Rolling players must retain their identities and both staff appointments.");
             Click(rollCoach);
@@ -289,8 +300,46 @@ namespace ESportsClub.Editor
                 players.GetComponentsInChildren<LegacyRosterCard>().Select(Identity).SequenceEqual(identities),
                 "Re-entry must restore the same player identities and committed setting without cloning more cards.");
             ValidatePlayerDetail(detail, Member(0), positions[0], generator);
+            ValidateOverview(detail, Member(0), cards[0]);
             Click(confirm);
             Click(back);
+        }
+
+        private static void ValidateOverview(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member, LegacyRosterCard card)
+        {
+            var overview = Bound<LegacyOpeningPlayerOverview>(detail, "overview");
+            var rating = Bound<LegacyRosterStars>(overview, "currentRating");
+            var cardRating = Bound<LegacyRosterStars>(card, "stars");
+            foreach (string field in new[] { "currentMask", "potentialMask" })
+                Require(Mathf.Approximately(Bound<RectTransform>(rating, field).sizeDelta.x, Bound<RectTransform>(cardRating, field).sizeDelta.x),
+                    $"The overview {field} must agree with the corresponding roster card.");
+
+            var goals = member.Draft.Growth.PotentialGoals;
+            var rows = Bound<RectTransform>(overview, "goalRows").Cast<RectTransform>().Where(row => row.gameObject.activeSelf).ToArray();
+            Require(rows.Length == goals.Count && Bound<GameObject>(overview, "noPotential").activeSelf == (goals.Count == 0),
+                $"The overview must show exactly {goals.Count} opening potential goals.");
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var stars = rows[i].GetComponentInChildren<LegacyRosterStars>();
+                var labels = rows[i].GetComponentsInChildren<Text>();
+                string category = labels.Single(text => text.name == "type").text;
+                string difficulty = labels.Single(text => text.name == "difficulty").text;
+                Require(rows[i].anchoredPosition.y == -38.5f * i &&
+                    Bound<RectTransform>(stars, "currentMask").sizeDelta.x == 0 &&
+                    Bound<RectTransform>(stars, "potentialMask").sizeDelta.x > 0 &&
+                    category.Length > 0 && difficulty.Length > 0 &&
+                    (category == "\u672A\u77E5") == !goals[i].ClaimId.HasValue &&
+                    labels.Single(text => text.name == "tip").text == "",
+                    "Original potential goals must show spaced rating and localized labels without fictional in-progress tasks.");
+            }
+
+            var labelsById = new SerializedObject(overview).FindProperty("traitLabels");
+            var traitNames = Enumerable.Range(0, labelsById.arraySize).Select(labelsById.GetArrayElementAtIndex)
+                .ToDictionary(row => row.FindPropertyRelative("id").intValue, row => row.FindPropertyRelative("label").stringValue);
+            var traits = Bound<RectTransform>(overview, "traitRows").GetComponentsInChildren<Text>();
+            Require(traits.Select(text => text.text).SequenceEqual(member.Draft.Growth.Traits.Select(id => traitNames[id])) &&
+                traits.Select((text, index) => ((RectTransform)text.transform.parent).anchoredPosition.y == -46.5f * index).All(match => match),
+                "The characteristics foldout must show the exact selected member's localized traits in original order and spacing.");
         }
 
         private static void ValidatePlayerDetail(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member,

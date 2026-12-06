@@ -15,6 +15,12 @@ namespace ESportsClub.Club
         {
             if (!expanded)
             {
+                if (!potentialMask.TryGetComponent<Mask>(out _))
+                {
+                    // The original detail strip creates this invisible mask when first shown.
+                    potentialMask.gameObject.AddComponent<Image>().raycastTarget = false;
+                    potentialMask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                }
                 Expand(currentStar);
                 Expand(potentialStar);
                 expanded = true;

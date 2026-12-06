@@ -93,6 +93,7 @@ namespace ESportsClub.Club
         public int SupportedLeagueId => config.LeagueId;
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
         internal float RatingMagnification => config.Contracts.RatingMagnification;
+        internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;
         internal LeagueTeam PlayerTeam
         {
             get
