@@ -24,12 +24,14 @@ namespace ESportsClub.Club
 
         public event Action Back;
         internal event Action<int> EditPlayer;
+        internal event Action<LegacyOpeningStaff.Role> EditStaff;
 
         private void Awake()
         {
             input = gameObject.AddComponent<CanvasGroup>();
             start.interactable = false;
             playerDetail.BindEdit(() => EditPlayer?.Invoke(selectedMember));
+            staffDetail.BindEdit(role => EditStaff?.Invoke(role));
             coach.BindSelection(() => ShowStaff(Detail.Coach));
             observer.BindSelection(() => ShowStaff(Detail.Observer));
             rerollMembers.onClick.AddListener(() =>
@@ -66,8 +68,7 @@ namespace ESportsClub.Club
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, badgePalette);
             staffDetail.SetClub(league.PlayerClub, badgePalette);
             ShowMembers();
-            coach.Show(league.Coach.Value.Staff, league.OpeningDate);
-            observer.Show(league.Observer.Value.Staff, league.OpeningDate);
+            RefreshStaffEdits();
         }
 
         internal void SetInputEnabled(bool enabled)
@@ -77,6 +78,14 @@ namespace ESportsClub.Club
         }
 
         internal void RefreshPlayerEdits() => ShowMembers();
+
+        internal void RefreshStaffEdits()
+        {
+            coach.Show(league.Coach.Value.Staff, league.OpeningDate);
+            observer.Show(league.Observer.Value.Staff, league.OpeningDate);
+            if (selectedDetail != Detail.Player)
+                ShowStaff(selectedDetail);
+        }
 
         private void ShowMembers()
         {

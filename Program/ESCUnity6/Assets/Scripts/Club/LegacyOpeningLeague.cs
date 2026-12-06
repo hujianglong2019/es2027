@@ -98,6 +98,7 @@ namespace ESportsClub.Club
         }
 
         private const int PlayerClubId = int.MaxValue;
+        internal const string DefaultSecretaryName = "STRINGS.UI.STAFF.CLUBSECRETARY";
         private static readonly IReadOnlyDictionary<int, float> NoRelations =
             new ReadOnlyDictionary<int, float>(new Dictionary<int, float>());
         private readonly LegacyOpeningConfig config;
@@ -118,7 +119,7 @@ namespace ESportsClub.Club
         public LegacyOpeningStaff.Appointment? Coach { get; private set; }
         public LegacyOpeningStaff.Appointment? Observer { get; private set; }
         public LegacyOpeningStaff.IdentityEdit Secretary { get; private set; } =
-            new(0, LegacyOpeningStaff.Role.Secretary, "STRINGS.UI.STAFF.CLUBSECRETARY", "NONE", "secretary_1.png");
+            new(0, LegacyOpeningStaff.Role.Secretary, DefaultSecretaryName, "NONE", "secretary_1.png");
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
         public int InitialCredit => config.InitialCredit;

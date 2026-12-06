@@ -350,6 +350,7 @@ namespace ESportsClub.Editor
             Click(overviewTab);
             ValidateOverview(detail, Member(0), cards[0]);
             ValidatePlayerEditor(host.GetComponentInChildren<LegacyOpeningPlayerEditView>(true), detail, cards, rollPlayers, league);
+            ValidateStaffEditor(host.GetComponentInChildren<LegacyOpeningStaffEditView>(true), staffDetail, coach, observer, league);
             Click(back);
         }
 
@@ -424,6 +425,72 @@ namespace ESportsClub.Editor
             Click(reroll);
             Require(league.CapturePlayerEdits()[3].CustomFigure == "23.png" &&
                 Bound<Text>(cards[3], "displayName").text == "FourthSlot", "The portrait and nickname must survive player rerolls.");
+        }
+
+        private static void ValidateStaffEditor(LegacyOpeningStaffEditView editor, LegacyOpeningStaffDetail detail,
+            LegacyRosterCard coach, LegacyRosterCard observer, LegacyOpeningLeague league)
+        {
+            var before = league.CaptureStaffEdits();
+            var selectCoach = Bound<Button>(coach, "selectPlayer");
+            var selectObserver = Bound<Button>(observer, "selectPlayer");
+            var coachEdit = Bound<Button>(detail, "coach.edit");
+            var observerEdit = Bound<Button>(detail, "observer.edit");
+            var staffName = Bound<TMP_InputField>(editor, "staffName");
+            var continentLocation = Bound<GameObject>(editor, "continentLocation");
+            var nationLocation = Bound<GameObject>(editor, "nationLocation");
+            var cancel = Bound<Button>(editor, "cancel");
+            var apply = Bound<Button>(editor, "apply");
+            var roster = new SerializedObject(editor).FindProperty("roster");
+            Button Slot(int index) => (Button)roster.GetArrayElementAtIndex(index).FindPropertyRelative("button").objectReferenceValue;
+            var scroll = Bound<ScrollRect>(editor, "portraits");
+            var heading = Bound<TMP_Text>(detail, "heading");
+            LegacyOpeningEditPortrait[] Choices() => scroll.content.GetComponentsInChildren<LegacyOpeningEditPortrait>();
+            string SpriteName(LegacyOpeningEditPortrait item) => Bound<Image>(item, "portrait").sprite.name;
+            void Pick(string sprite) => Click(Choices().Single(item => SpriteName(item) == sprite).GetComponent<Button>());
+
+            Click(selectCoach);
+            Click(coachEdit);
+            Require(editor.gameObject.activeSelf && !selectObserver.IsInteractable() && staffName.text == before[1].Name &&
+                continentLocation.activeSelf && nationLocation.activeSelf &&
+                Choices().Length == 15 && Choices().All(item => SpriteName(item).StartsWith("coach_", StringComparison.Ordinal)),
+                "The coach's edit button must open its original modal with the 15 coach portraits and block the roster.");
+            Click(Slot(0));
+            Require(staffName.text == "\u4FF1\u4E50\u90E8\u79D8\u4E66-\u5E7B\u6708" &&
+                !continentLocation.activeSelf && !nationLocation.activeSelf &&
+                Choices().Select(SpriteName).SequenceEqual(Enumerable.Range(1, 5).Select(i => "secretary_" + i)),
+                "The secretary must have the original localized name, no nation inputs and five original portraits.");
+            staffName.text = "CancelledSecretary";
+            Pick("secretary_5");
+            Click(cancel);
+            Require(!editor.gameObject.activeSelf && league.CaptureStaffEdits().SequenceEqual(before) &&
+                heading.text == before[1].Name, "Cancel must discard staff drafts and leave the coach detail selected.");
+
+            Click(selectObserver);
+            Click(observerEdit);
+            Require(editor.gameObject.activeSelf && staffName.text == before[2].Name && continentLocation.activeSelf &&
+                Choices().Length == 15 && Choices().All(item => SpriteName(item).StartsWith("observers_", StringComparison.Ordinal)),
+                "The analyst edit button must open the same modal on the analyst with its own portrait pool.");
+            staffName.text = "CoastScout";
+            Pick("observers_15");
+            Click(Slot(1));
+            staffName.text = "tnnd";
+            Click(apply);
+            Require(editor.gameObject.activeSelf && staffName.text == "\u5305\u542B\u654F\u611F\u8BCD\u6C47" &&
+                league.Observer.Value.Staff.Name == before[2].Name,
+                "A rejected coach name must not apply the later analyst row or close the modal.");
+            staffName.text = "HarborCoach";
+            Pick("coach_15");
+            Click(Slot(0));
+            staffName.text = "HarborSecretary";
+            Pick("secretary_5");
+            Click(apply);
+            Require(!editor.gameObject.activeSelf && league.Secretary.Name == "HarborSecretary" &&
+                league.Secretary.Portrait == "secretary_5.png" &&
+                Bound<Text>(coach, "displayName").text == "HarborCoach" &&
+                Bound<Image>(coach, "portrait").sprite.name == "coach_15" &&
+                heading.text == "CoastScout" && Bound<Image>(detail, "observer.portrait").sprite.name == "observers_15" &&
+                selectObserver.IsInteractable(),
+                "Apply must refresh both staff cards and the selected analyst detail without leaving the modal open.");
         }
 
         private static void ValidateStaffDetail(LegacyOpeningStaffDetail detail, LegacyOpeningPlayerDetail player,

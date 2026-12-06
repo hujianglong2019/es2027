@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyTeamInitView teamInitPrefab;
         [SerializeField] private LegacyOpeningSettingsView settingsPrefab;
         [SerializeField] private LegacyOpeningPlayerEditView playerEditPrefab;
+        [SerializeField] private LegacyOpeningStaffEditView staffEditPrefab;
         [SerializeField] private GameObject menu;
         [SerializeField] private Button reopen;
         [SerializeField] private Text status;
@@ -21,6 +22,7 @@ namespace ESportsClub.Club
         private LegacyTeamInitView teamInit;
         private LegacyOpeningSettingsView settings;
         private LegacyOpeningPlayerEditView playerEdit;
+        private LegacyOpeningStaffEditView staffEdit;
         private LegacyOpeningLeague league;
 
         private void Awake()
@@ -37,14 +39,19 @@ namespace ESportsClub.Club
             playerEdit = Instantiate(playerEditPrefab, transform);
             playerEdit.name = playerEditPrefab.name;
             playerEdit.gameObject.SetActive(false);
+            staffEdit = Instantiate(staffEditPrefab, transform);
+            staffEdit.name = staffEditPrefab.name;
+            staffEdit.gameObject.SetActive(false);
             form.Confirmed += OpenLeagueSelection;
             form.Cancelled += CloseForm;
             leagueSelection.Back += ReturnToForm;
             leagueSelection.Confirmed += OpenTeamInit;
             teamInit.Back += ReturnToLeagueSelection;
             teamInit.EditPlayer += OpenPlayerEditor;
+            teamInit.EditStaff += OpenStaffEditor;
             settings.Confirmed += EnableTeamInput;
             playerEdit.Closed += ClosePlayerEditor;
+            staffEdit.Closed += CloseStaffEditor;
             reopen.onClick.AddListener(ReopenForm);
         }
 
@@ -61,11 +68,14 @@ namespace ESportsClub.Club
             {
                 teamInit.Back -= ReturnToLeagueSelection;
                 teamInit.EditPlayer -= OpenPlayerEditor;
+                teamInit.EditStaff -= OpenStaffEditor;
             }
             if (settings != null)
                 settings.Confirmed -= EnableTeamInput;
             if (playerEdit != null)
                 playerEdit.Closed -= ClosePlayerEditor;
+            if (staffEdit != null)
+                staffEdit.Closed -= CloseStaffEditor;
             reopen.onClick.RemoveListener(ReopenForm);
         }
 
@@ -120,6 +130,18 @@ namespace ESportsClub.Club
         private void ClosePlayerEditor()
         {
             teamInit.RefreshPlayerEdits();
+            EnableTeamInput();
+        }
+
+        private void OpenStaffEditor(LegacyOpeningStaff.Role role)
+        {
+            staffEdit.Show(league, role);
+            teamInit.SetInputEnabled(false);
+        }
+
+        private void CloseStaffEditor()
+        {
+            teamInit.RefreshStaffEdits();
             EnableTeamInput();
         }
 

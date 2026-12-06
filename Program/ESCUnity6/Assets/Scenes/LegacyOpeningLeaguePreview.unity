@@ -159,6 +159,7 @@ MonoBehaviour:
   teamInitPrefab: {fileID: 11429704, guid: 0496caf66aa24c044aad3a269e44dda4, type: 3}
   settingsPrefab: {fileID: 11459750, guid: bab47233acb0dfc4ab6c9baaa8388879, type: 3}
   playerEditPrefab: {fileID: 11430896, guid: 299265518830d5f45a3af67a29822c10, type: 3}
+  staffEditPrefab: {fileID: 11462758, guid: d4c058c8772e11c4997bc4e0423eb75c, type: 3}
 --- !u!114 &187602011
 MonoBehaviour:
   m_ObjectHideFlags: 0

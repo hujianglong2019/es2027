@@ -23,6 +23,7 @@ namespace ESportsClub.Club
             public Image portrait, flag;
             public LegacyClubBadgeView badge;
             public LegacyRosterStars rating;
+            public Button edit;
             public GameObject expiringSoon;
             public Text[] abilityValues;
             public RectTransform[] abilitySliders;
@@ -33,6 +34,12 @@ namespace ESportsClub.Club
         [SerializeField] private float sectionGap;
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string valueLabel, salaryFormat;
+
+        internal void BindEdit(Action<LegacyOpeningStaff.Role> open)
+        {
+            coach.edit.onClick.AddListener(() => open(LegacyOpeningStaff.Role.Coach));
+            observer.edit.onClick.AddListener(() => open(LegacyOpeningStaff.Role.Observer));
+        }
 
         internal void SetClub(LegacyOpeningLeague.ClubIdentity club, Color[] badgePalette)
         {

@@ -14538,7 +14538,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 11464978}
   m_OnClick:
     m_PersistentCalls:
@@ -17425,6 +17425,7 @@ MonoBehaviour:
     badge: {fileID: 11459170}
     expiringSoon: {fileID: 107864}
     rating: {fileID: 11426376}
+    edit: {fileID: 11482456}
     abilityValues:
     - {fileID: 11446200}
     - {fileID: 11445272}
@@ -17450,6 +17451,7 @@ MonoBehaviour:
     badge: {fileID: 11455226}
     expiringSoon: {fileID: 192026}
     rating: {fileID: 11437120}
+    edit: {fileID: 11431138}
     abilityValues:
     - {fileID: 11429906}
     - {fileID: 11462684}
@@ -22726,7 +22728,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 11478504}
   m_OnClick:
     m_PersistentCalls:
