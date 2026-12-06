@@ -69,6 +69,8 @@ namespace ESportsClub.Club
         public readonly IReadOnlyList<float> Abilities;
         public readonly IReadOnlyList<int> Skills, Functions, TeamClaims;
         public readonly IReadOnlyList<ScoutingArea> ScoutingAreas;
+        public readonly IReadOnlyList<LegacyOpeningCoachOptions.TrainingPlan> TrainingPlans;
+        public readonly IReadOnlyList<LegacyOpeningCoachOptions.TeamActivity> TeamActivities;
 
         internal IdentityEdit CaptureIdentity(Role role) => new(Id, role, Name, Nation, Portrait);
 
@@ -80,7 +82,8 @@ namespace ESportsClub.Club
         }
 
         private LegacyOpeningStaff(Candidate candidate, (string Nation, string[] Regions)[] nations, Random random,
-            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions)
+            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions,
+            LegacyOpeningCoachOptions.Catalog coachOptions)
         {
             Id = candidate.Id;
             Name = candidate.Name;
@@ -100,6 +103,10 @@ namespace ESportsClub.Club
 
             Skills = DrawPool(random, candidate.Skills, candidate.SkillCount);
             Functions = DrawPool(random, candidate.Functions, candidate.FunctionCount);
+            TrainingPlans = coachOptions == null ? Array.Empty<LegacyOpeningCoachOptions.TrainingPlan>() :
+                Array.AsReadOnly(Skills.Select(id => coachOptions.Training[id]).ToArray());
+            TeamActivities = coachOptions == null ? Array.Empty<LegacyOpeningCoachOptions.TeamActivity>() :
+                Array.AsReadOnly(Functions.Select(id => coachOptions.Activities[id]).ToArray());
             if (scoutingCompetitions == null)
                 ScoutingAreas = Array.Empty<ScoutingArea>();
             else
@@ -152,8 +159,9 @@ namespace ESportsClub.Club
             private readonly (string Nation, string[] Regions)[] nations;
             private readonly Candidate[] coaches, observers;
             private readonly Dictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions;
+            private readonly LegacyOpeningCoachOptions.Catalog coachOptions;
 
-            public Catalog(LegacyOpeningConfig config, LuaTable scope, LuaTable nationRows, LuaTable competitions,
+            public Catalog(LegacyOpeningConfig config, LuaTable scope, LuaTable nationRows, LuaTable competitions, LuaTable training,
                 LegacyStarterGrowthRules.Catalog growth)
             {
                 nations = NationOrder.Split(' ').Select(key =>
@@ -183,6 +191,8 @@ namespace ESportsClub.Club
                 using var functions = Table(scope, "CfgStaffFunctionRandom", "CfgStaff.lua");
                 coaches = ReadPool("coach", "Coach", 5);
                 observers = ReadPool("observer", "Observer", 2);
+                coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
+                    coaches.SelectMany(coach => coach.Skills), coaches.SelectMany(coach => coach.Functions));
                 scoutingCompetitions = ReadScoutingCompetitions(competitions, config.GameType,
                     observers.SelectMany(observer => observer.Functions).ToHashSet());
 
@@ -247,7 +257,7 @@ namespace ESportsClub.Club
             {
                 LegacyOpeningStaff[] GeneratePool(Candidate[] pool, bool isObserver) => pool.Select(candidate =>
                     new LegacyOpeningStaff(candidate, nations, new Random(gameRandom.Next()),
-                        isObserver ? scoutingCompetitions : null)).ToArray();
+                        isObserver ? scoutingCompetitions : null, isObserver ? null : coachOptions)).ToArray();
                 return (GeneratePool(coaches, false), GeneratePool(observers, true));
             }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -69,7 +70,7 @@ namespace ESportsClub.Editor
             ValidateOpeningStaff(config);
             ValidateStaffEdits(config);
             ValidateRosterPortraits();
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, player and staff edits, contracts, portraits and league selection data.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
         }
 
         private static void ValidateRosterPortraits()
@@ -204,7 +205,7 @@ namespace ESportsClub.Editor
                 firstObserver.BirthDate == new DateTime(1981, 9, 25) && firstObserver.Abilities.SequenceEqual(new[] { 33f, 56f }) &&
                 firstObserver.Salary == 1200 && firstObserver.Value == 38600 && firstObserver.Skills.SequenceEqual(new[] { 2, 2 }) &&
                 firstObserver.Functions.SequenceEqual(new[] { 32, 42 }), "Observer 112001 must retain its fixed identity and scouting regions.");
-            var scoutingLeagues = new System.Collections.Generic.Dictionary<int, (int Id, string Icon)>
+            var scoutingLeagues = new Dictionary<int, (int Id, string Icon)>
             {
                 [12] = (231, "moba6"), [32] = (232, "moba9"), [42] = (233, "moba12"),
                 [62] = (235, "moba1"), [82] = (234, "moba15")
@@ -220,6 +221,7 @@ namespace ESportsClub.Editor
                 observers.Values.SelectMany(observer => observer.ScoutingAreas).Select(area => area.CompetitionId)
                     .Distinct().OrderBy(id => id).SequenceEqual(Enumerable.Range(231, 5)),
                 "Only analysts have scouting rows, and their opening pool spans five original competitions.");
+            ValidateCoachOptions(coaches, observers.Values);
 
             var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             replay.SelectLeague(231);
@@ -232,6 +234,49 @@ namespace ESportsClub.Editor
             league.ConfirmTeam();
             Require(league.Coach.Value.Equals(currentCoach) && league.Observer.Value.Equals(currentObserver),
                 "Confirmation must retain the selected staff and their contracts.");
+        }
+
+        private static void ValidateCoachOptions(IReadOnlyDictionary<int, LegacyOpeningStaff> coaches,
+            IEnumerable<LegacyOpeningStaff> observers)
+        {
+            int[][] plans =
+            {
+                new[] { 11201, 11301, 11401 }, new[] { 11101, 11501 }, new[] { 12201, 12301, 12401 },
+                new[] { 12101, 12501 }, new[] { 13201, 13301, 13401 }, new[] { 13101, 13501 },
+                new[] { 11101, 11201, 11301 }, new[] { 11401, 11501 }, new[] { 12101, 12201, 12301 },
+                new[] { 12401, 12501 }
+            };
+            int[][] activities =
+            {
+                new[] { 4 }, new[] { 102, 204 }, new[] { 5 }, new[] { 4, 9 }, new[] { 9 },
+                new[] { 202, 204 }, new[] { 102 }, new[] { 5, 9 }, new[] { 202 }, new[] { 4, 5 }
+            };
+            for (int i = 0; i < plans.Length; i++)
+            {
+                var coach = coaches[10001 + i];
+                Require(coach.TrainingPlans.Select(plan => plan.Id).SequenceEqual(plans[i]) &&
+                    coach.TeamActivities.Select(activity => activity.Id).SequenceEqual(activities[i]),
+                    $"Coach {coach.Id} must retain the original available training and activities in sorted draw order.");
+            }
+            var first = coaches[10001].TrainingPlans[0];
+            Require(first.NamePosition == "Jungle" && first.NameType == "Kill" && first.NameLevel == 1 &&
+                first.NameBuffer == "" && first.Icon == "icon_trainruning11" &&
+                first.Positions.SequenceEqual(new[] { "Jungle" }) && first.Days == 7 &&
+                first.MinAge == 14 && first.MaxAge == 16 && first.EnduranceCost == 4 && first.ExperienceCost == 2 &&
+                first.MainFocus.SequenceEqual(new[] { 1, 2, 3, 4, 5 }) &&
+                first.Effects.SequenceEqual(new[] { 2f, 1.1f, 1.1f, 1.7f, 1.6f, 1f }),
+                "Plan 11201 must retain its localized-name inputs, restrictions, costs and full original effect array.");
+            var normal = coaches[10001].TeamActivities.Single();
+            var morale = coaches[10002].TeamActivities[1];
+            Require(normal.Type == LegacyOpeningCoachOptions.ActivityType.Normal && normal.Icon == "icon_relation" &&
+                normal.MinMembers == 2 && normal.MaxMembers == 4 && normal.Cost == 3000 && normal.Days == 7 &&
+                normal.Scope.SequenceEqual(new[] { 2, 1, 0, -1 }) &&
+                morale.Type == LegacyOpeningCoachOptions.ActivityType.Morale && morale.Icon == "icon_morale" &&
+                morale.MinMembers == 2 && morale.MaxMembers == 2 && morale.Cost == 0 && morale.Days == 3 &&
+                morale.Scope.SequenceEqual(new[] { 2, 1 }) && morale.Effect == 2 && morale.Risk == 1,
+                "Activities must retain their original category, ordered relations, timing, cost and display ratings.");
+            Require(observers.All(staff => staff.TrainingPlans.Count == 0 && staff.TeamActivities.Count == 0),
+                "Analyst skill and function IDs must not be interpreted as coach options.");
         }
 
         private static void ValidateStaffEdits(LegacyOpeningConfig config)
