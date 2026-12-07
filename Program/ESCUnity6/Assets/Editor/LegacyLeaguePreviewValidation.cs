@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview and tactics.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics and isolated BP settings.");
             }
             catch (Exception exception)
             {
@@ -559,6 +559,7 @@ namespace ESportsClub.Editor
 
             ValidateMobaTacticsPanel(panel, league, first);
             ValidateLineups(first);
+            ValidateMobaBpPanel(panel.transform, league, first.Team1Id);
 
             var second = league.GetDuePlayerFixture(new DateTime(2017, 1, 26), _ => false);
             panel.Show(league, second);
@@ -606,6 +607,11 @@ namespace ESportsClub.Editor
                     team.Members.Select(member => member.Draft.PlayerIdentity.Nickname)) &&
                 rows.All(row => row.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "face_7")),
                 "The tactics list must show the actual first five and their opening calm icon.");
+            Canvas.ForceUpdateCanvases();
+            var firstCard = Bound<LegacyRosterCard>(rows[0], "card");
+            Require(RendersFullLabel(Bound<Text>(firstCard, "age")) &&
+                RendersFullLabel(Bound<Text>(firstCard, "positions.Array.data[0]")),
+                "The tactics age and position tag must not disappear with the migration font.");
 
             var dropdowns = new SerializedObject(tactics).FindProperty("instructions");
             Dropdown DropdownAt(int i) => (Dropdown)dropdowns.GetArrayElementAtIndex(i).objectReferenceValue;
@@ -642,6 +648,71 @@ namespace ESportsClub.Editor
             Require(!Bound<GameObject>(tactics, "wrongPositionWarning").activeSelf,
                 "Returning both players to their original positions must clear the warning.");
             Click(Bound<Button>(panel, "overviewTab"));
+        }
+
+        private static void ValidateMobaBpPanel(Transform parent, LegacyOpeningLeague league, int teamId)
+        {
+            var prefab = Resources.Load<LegacyOpeningMobaBpPanel>("UI/Club/moba_bp_settings");
+            Require(prefab != null, "The original BP settings panel is missing.");
+            var settings = Object.Instantiate(prefab, parent, false);
+            settings.Show(league);
+            foreach (Transform child in settings.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing original BP settings adapter on {child.name}.");
+            var mask = Bound<GameObject>(settings, "mask");
+            var hint = Bound<Text>(settings, "hint");
+            Toggle ModeToggle(int index) => Bound<Toggle>(settings, $"modes.Array.data[{index}].toggle");
+            Canvas.ForceUpdateCanvases();
+            Require(Enumerable.Range(0, 3).All(index => RendersFullLabel(ModeToggle(index).GetComponentInChildren<Text>())),
+                "All three BP mode labels must be readable, not just the checkboxes.");
+            Require(ModeToggle(0).isOn && mask.activeInHierarchy && hint.text.StartsWith("\u624B\u52A8", StringComparison.Ordinal),
+                "Club BP must default to manual and leave preferences masked.");
+            Click(ModeToggle(1));
+            Require(league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.FullAuto &&
+                mask.activeInHierarchy && !ModeToggle(0).isOn && hint.text.StartsWith("\u5168\u81EA\u52A8", StringComparison.Ordinal),
+                "Full Auto must update the match mode but keep preferences masked.");
+            Click(ModeToggle(2));
+            Require(league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.CustomAuto &&
+                !mask.activeSelf && !ModeToggle(1).isOn && hint.text.StartsWith("\u81EA\u5B9A\u4E49\u81EA\u52A8", StringComparison.Ordinal) &&
+                hint.preferredWidth <= hint.rectTransform.rect.width,
+                "Custom Auto must reveal preferences and fit the original mode hint.");
+
+            var team = league.Teams.Single(entry => entry.Id == teamId);
+            var content = Bound<ScrollRect>(settings, "lineup").content;
+            var rows = content.GetComponentsInChildren<LegacyOpeningMobaBpRow>();
+            string Nickname(LegacyOpeningMobaBpRow row) => Bound<Text>(row, "nickname").text;
+            Require(rows.Length == 5 && rows.Select(Nickname).SequenceEqual(
+                team.Members.Select(member => member.Draft.PlayerIdentity.Nickname)) &&
+                rows.All(row => RendersFullLabel(Bound<Text>(row, "positions.Array.data[0]"))),
+                "The BP preferences must show the current first five with readable role labels in starter order.");
+            Require(Bound<Image>(settings, "bans.Array.data[0].portrait").sprite.name == "champion017" &&
+                Bound<GameObject>(settings, "bans.Array.data[5].filled").activeInHierarchy,
+                "The initial ban preferences must display the original first and sixth portraits.");
+            var originalBans = team.MobaTactics.CreateBanDraft();
+            var bansWithHole = originalBans.ToArray();
+            bansWithHole[0] = 0;
+            team.MobaTactics.ApplyBanDraft(bansWithHole);
+            settings.Show(league);
+            Require(Bound<GameObject>(settings, "bans.Array.data[0].empty").activeInHierarchy &&
+                !Bound<GameObject>(settings, "bans.Array.data[0].filled").activeSelf &&
+                Bound<GameObject>(settings, "bans.Array.data[1].filled").activeInHierarchy,
+                "A cleared ban must show its numbered empty slot without moving later portraits.");
+            team.MobaTactics.ApplyBanDraft(originalBans);
+            var oldFirstPick = Bound<Image>(rows[0], "picks.Array.data[0].portrait").sprite;
+            Require(oldFirstPick != null && Bound<GameObject>(rows[0], "picks.Array.data[5].filled").activeSelf ==
+                (team.MobaTactics.GetPickPreferences(0)[5] != 0),
+                "The BP summary must display each starter's inherited preferences and original empty slots.");
+            league.ExchangeMobaStarters(0, 1);
+            settings.Show(league);
+            Require(content.GetComponentsInChildren<LegacyOpeningMobaBpRow>().SequenceEqual(rows) &&
+                Nickname(rows[1]) == team.Members[0].Draft.PlayerIdentity.Nickname &&
+                Bound<Image>(rows[1], "picks.Array.data[0].portrait").sprite == oldFirstPick &&
+                league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.CustomAuto,
+                "Refreshing BP settings must reuse rows and follow the edited starter and preference order.");
+            league.ExchangeMobaStarters(0, 1);
+            Click(ModeToggle(0));
+            settings.gameObject.SetActive(false);
+            Object.Destroy(settings.gameObject);
         }
 
         private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,
@@ -1305,6 +1376,14 @@ namespace ESportsClub.Editor
         private static void Click(Selectable control) =>
             ExecuteEvents.Execute(control.gameObject,
                 new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left }, ExecuteEvents.pointerClickHandler);
+
+        private static bool RendersFullLabel(Text label)
+        {
+            using var generator = new TextGenerator();
+            return label.gameObject.activeInHierarchy && label.text.Length > 0 &&
+                generator.Populate(label.text, label.GetGenerationSettings(label.rectTransform.rect.size)) &&
+                generator.characterCountVisible >= label.text.Length;
+        }
 
         private static T Bound<T>(Object target, string field) where T : Object =>
             new SerializedObject(target).FindProperty(field).objectReferenceValue as T ??

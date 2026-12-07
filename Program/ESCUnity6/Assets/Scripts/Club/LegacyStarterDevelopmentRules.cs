@@ -207,6 +207,13 @@ namespace ESportsClub.Club
 
             internal bool ContainsChampion(int id) => heroCatalog.Exists(hero => hero.Id == id);
 
+                internal Champion GetChampion(int id)
+                {
+                    int index = heroCatalog.FindIndex(hero => hero.Id == id);
+                    return index >= 0 ? heroCatalog[index] :
+                        throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown MOBA champion.");
+                }
+
             public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
                 new(this, row, context, positionCount);
 

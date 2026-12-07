@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -104,7 +103,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < rows.Length; i++)
             {
                 var member = league.PlayerTeam.Members[i].Draft;
-                bool misplaced = PositionIndex(member.Positions[0]) != i;
+                bool misplaced = LegacyOpeningMobaTactics.PositionIndex(member.Positions[0]) != i;
                 rows[i].Show(member, league, positionLabels[i], PositionLabel, misplaced);
                 wrongPosition |= misplaced;
             }
@@ -144,12 +143,6 @@ namespace ESportsClub.Club
                 instruction.Hide();
         }
 
-        private string PositionLabel(string position) => positionLabels[PositionIndex(position)];
-
-        private static int PositionIndex(string position) => position switch
-        {
-            "Top" => 0, "Jungle" => 1, "Mid" => 2, "Adc" => 3, "Support" => 4,
-            _ => throw new ArgumentOutOfRangeException(nameof(position), position, "Unknown opening MOBA position.")
-        };
+        private string PositionLabel(string position) => positionLabels[LegacyOpeningMobaTactics.PositionIndex(position)];
     }
 }

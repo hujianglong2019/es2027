@@ -152,6 +152,12 @@ namespace ESportsClub.Club
                 throw new ArgumentOutOfRangeException(nameof(hero), hero, "Unknown MOBA hero.");
         }
 
+        internal static int PositionIndex(string position) => position switch
+        {
+            "Top" => 0, "Jungle" => 1, "Mid" => 2, "Adc" => 3, "Support" => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(position), position, "Unknown opening MOBA position.")
+        };
+
         private static (int Min, int Max) InstructionRange(Instruction instruction) => instruction switch
         {
             Instruction.JungleGank => (0, 4),
