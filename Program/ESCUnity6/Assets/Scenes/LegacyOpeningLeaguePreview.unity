@@ -160,6 +160,9 @@ MonoBehaviour:
   settingsPrefab: {fileID: 11459750, guid: bab47233acb0dfc4ab6c9baaa8388879, type: 3}
   playerEditPrefab: {fileID: 11430896, guid: 299265518830d5f45a3af67a29822c10, type: 3}
   staffEditPrefab: {fileID: 11462758, guid: d4c058c8772e11c4997bc4e0423eb75c, type: 3}
+  homePrefab: {fileID: 11468998, guid: 11f08bd5d47057c41b9ba4ab058aade7, type: 3}
+  facilityPrefab: {fileID: 11475646, guid: 1c2d38f62df127a4ebad0af644086e7f, type: 3}
+  facilityCamera: {fileID: 187602017}
 --- !u!114 &187602011
 MonoBehaviour:
   m_ObjectHideFlags: 0

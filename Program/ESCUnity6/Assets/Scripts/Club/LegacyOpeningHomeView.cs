@@ -33,6 +33,8 @@ namespace ESportsClub.Club
         private CanvasGroup draftInputLock;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
+        internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
+            (pregame != null && pregame.gameObject.activeInHierarchy) || draftBoard != null;
 
         private void CreateNavigation()
         {
@@ -87,6 +89,7 @@ namespace ESportsClub.Club
             if (pregame != null)
                 pregame.Close();
             continueButton.gameObject.SetActive(true);
+            continueButton.interactable = false;
             email.SetSelected(false);
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false })

@@ -23,13 +23,15 @@ namespace ESportsClub.Club
         private Detail selectedDetail;
 
         public event Action Back;
+        internal event Action Confirmed;
         internal event Action<int> EditPlayer;
         internal event Action<LegacyOpeningStaff.Role> EditStaff;
 
         private void Awake()
         {
             input = gameObject.AddComponent<CanvasGroup>();
-            start.interactable = false;
+            start.interactable = true;
+            start.onClick.AddListener(() => Confirmed?.Invoke());
             playerDetail.BindEdit(() => EditPlayer?.Invoke(selectedMember));
             staffDetail.BindEdit(role => EditStaff?.Invoke(role));
             coach.BindSelection(() => ShowStaff(Detail.Coach));

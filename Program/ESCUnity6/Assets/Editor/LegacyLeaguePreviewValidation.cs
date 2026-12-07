@@ -167,6 +167,10 @@ namespace ESportsClub.Editor
                 "Back in the isolated preview must restore the unchanged club form.");
 
             ValidateSettings(host.transform);
+            Click(submit);
+            Click(next);
+            Click(Bound<Button>(host.GetComponentInChildren<LegacyOpeningSettingsView>(), "confirm"));
+            ValidateLiveFacilityEntry(host);
         }
 
         private static void ValidateRosterFlow(LegacyOpeningPreview host, LegacyLeagueSelectionView picker, Button next)
@@ -270,8 +274,8 @@ namespace ESportsClub.Editor
             Click(welcome);
             Click(confirm);
             Require(!modal.gameObject.activeSelf && roster.gameObject.activeInHierarchy &&
-                back.IsInteractable() && rollPlayers.IsInteractable() && !start.IsInteractable(),
-                "Mail confirmation must dismiss only the modal; the roster is usable but the unmigrated GameMain remains disabled.");
+                back.IsInteractable() && rollPlayers.IsInteractable() && start.IsInteractable(),
+                "Confirming mail settings must restore roster controls and allow the original home entry.");
             Click(targets[3]);
             ValidatePlayerDetail(detail, Member(3), positions[3], generator);
             ValidateOverview(detail, Member(3), cards[3]);
@@ -391,6 +395,29 @@ namespace ESportsClub.Editor
             ValidateHomeAndMailbox(picker.GetComponentInParent<Canvas>());
         }
 
+        private static void ValidateLiveFacilityEntry(LegacyOpeningPreview host)
+        {
+            var roster = host.GetComponentInChildren<LegacyTeamInitView>();
+            var league = (LegacyOpeningLeague)typeof(LegacyOpeningPreview)
+                .GetField("league", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(host);
+            var start = Bound<Button>(roster, "start");
+            Click(start);
+            var liveHome = host.GetComponentInChildren<LegacyOpeningHomeView>();
+            var facility = Object.FindFirstObjectByType<LegacyOpeningFacility>();
+            Require(league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && !roster.gameObject.activeSelf &&
+                liveHome != null && liveHome.GetComponentInChildren<LegacyOpeningMailbox>() != null &&
+                league.WelcomeMail is { IsRead: true }, "Confirming the lineup must open the real club HUD and welcome mailbox.");
+            Require(facility != null && facility.GetComponentsInChildren<LegacyFacilityItem>().Count(item =>
+                    item.Type == LegacyFacilityItem.ItemType.Computer) == 10,
+                "The original building must contain the recovered level-one training room.");
+            foreach (Transform node in facility.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(node.gameObject) == 0,
+                    $"Missing facility adapter on {node.name}.");
+            var facilityCamera = Bound<Camera>(host, "facilityCamera");
+            Require(facilityCamera.orthographic && Mathf.Approximately(facilityCamera.orthographicSize, 7f) &&
+                facilityCamera.cullingMask == 1536, "The home must activate the original facility camera settings.");
+        }
+
         private static void ValidateHomeAndMailbox(Canvas canvas)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
@@ -435,7 +462,7 @@ namespace ESportsClub.Editor
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
                 nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[^1] }) &&
-                !continueButton.IsInteractable(),
+                !continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
                 "The HUD must use the original navigation order and icons without enabling unmigrated actions.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             Require(mailbox != null && !Bound<Text>(nav[0], "unread").gameObject.activeInHierarchy &&
@@ -502,6 +529,7 @@ namespace ESportsClub.Editor
                 "Disabling welcome mail must produce an empty mailbox without removing its friendlies.");
             Click(Bound<Button>(mailbox, "close"));
             ValidateMobaPregame(home, nav[^1], blocked);
+            home.gameObject.SetActive(false);
             Object.Destroy(home.gameObject);
         }
 

@@ -14,6 +14,9 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyOpeningSettingsView settingsPrefab;
         [SerializeField] private LegacyOpeningPlayerEditView playerEditPrefab;
         [SerializeField] private LegacyOpeningStaffEditView staffEditPrefab;
+        [SerializeField] private LegacyOpeningHomeView homePrefab;
+        [SerializeField] private LegacyOpeningFacility facilityPrefab;
+        [SerializeField] private Camera facilityCamera;
         [SerializeField] private GameObject menu;
         [SerializeField] private Button reopen;
         [SerializeField] private Text status;
@@ -47,6 +50,7 @@ namespace ESportsClub.Club
             leagueSelection.Back += ReturnToForm;
             leagueSelection.Confirmed += OpenTeamInit;
             teamInit.Back += ReturnToLeagueSelection;
+            teamInit.Confirmed += EnterClubHome;
             teamInit.EditPlayer += OpenPlayerEditor;
             teamInit.EditStaff += OpenStaffEditor;
             settings.Confirmed += EnableTeamInput;
@@ -67,6 +71,7 @@ namespace ESportsClub.Club
             if (teamInit != null)
             {
                 teamInit.Back -= ReturnToLeagueSelection;
+                teamInit.Confirmed -= EnterClubHome;
                 teamInit.EditPlayer -= OpenPlayerEditor;
                 teamInit.EditStaff -= OpenStaffEditor;
             }
@@ -120,6 +125,19 @@ namespace ESportsClub.Club
         }
 
         private void EnableTeamInput() => teamInit.SetInputEnabled(true);
+
+        private void EnterClubHome()
+        {
+            if (league.Stage != LegacyOpeningLeague.OpeningStage.TeamSetup)
+                return;
+
+            league.ConfirmTeam();
+            teamInit.gameObject.SetActive(false);
+            var home = Instantiate(homePrefab, transform, false);
+            var facility = Instantiate(facilityPrefab);
+            facility.Show(facilityCamera, () => home.HasOpenPanel);
+            home.Show(league);
+        }
 
         private void OpenPlayerEditor(int index)
         {
