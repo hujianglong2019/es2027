@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,10 +32,15 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaOverview pregame;
         private LegacyOpeningMobaDraftBoard draftBoard;
         private CanvasGroup draftInputLock;
+        private Coroutine advancing;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
-            (pregame != null && pregame.gameObject.activeInHierarchy) || draftBoard != null;
+            (pregame != null && pregame.gameObject.activeInHierarchy) || draftBoard != null || advancing != null;
+
+        private void Awake() => continueButton.onClick.AddListener(Continue);
+
+        private void OnDisable() => StopCalendar();
 
         private void CreateNavigation()
         {
@@ -65,6 +71,7 @@ namespace ESportsClub.Club
                 throw new ArgumentNullException(nameof(state));
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
+            StopCalendar();
             league = state;
             if (draftBoard != null)
             {
@@ -89,11 +96,57 @@ namespace ESportsClub.Club
             if (pregame != null)
                 pregame.Close();
             continueButton.gameObject.SetActive(true);
-            continueButton.interactable = false;
+            continueButton.interactable = true;
             email.SetSelected(false);
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false })
                 OpenEmail();
+        }
+
+        private void Continue()
+        {
+            if (advancing != null || draftBoard != null)
+                return;
+            if (league.WelcomeMail is { IsRead: false })
+            {
+                OpenEmail();
+                return;
+            }
+            if (TryShowMatchDay(currentDate, isFixtureFinished))
+                return;
+
+            var nextFixture = league.GetNextPlayerFixture(currentDate, isFixtureFinished);
+            if (nextFixture == null)
+                return;
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            if (pregame != null)
+                pregame.Close();
+            email.SetSelected(false);
+            continueButton.interactable = false;
+            advancing = StartCoroutine(AdvanceToMatchDay(nextFixture.Date.Date));
+        }
+
+        private IEnumerator AdvanceToMatchDay(DateTime matchDay)
+        {
+            var delay = new WaitForSecondsRealtime(0.26f);
+            while (currentDate < matchDay)
+            {
+                yield return delay;
+                SetDate(currentDate.AddDays(1));
+            }
+            advancing = null;
+            continueButton.interactable = true;
+            TryShowMatchDay(currentDate, isFixtureFinished);
+        }
+
+        private void StopCalendar()
+        {
+            if (advancing == null)
+                return;
+            StopCoroutine(advancing);
+            advancing = null;
+            continueButton.interactable = true;
         }
 
         public bool TryShowMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished) =>
@@ -113,6 +166,7 @@ namespace ESportsClub.Club
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
+            pregameNav.SetSelected(true);
             return true;
         }
 
@@ -147,6 +201,8 @@ namespace ESportsClub.Club
 
         private void OpenEmail()
         {
+            if (advancing != null)
+                return;
             if (mailbox == null)
                 mailbox = Instantiate(mailboxPrefab, transform, false);
             if (pregame != null)
@@ -158,6 +214,8 @@ namespace ESportsClub.Club
 
         private void OpenPregame()
         {
+            if (advancing != null || TryShowMatchDay(currentDate, isFixtureFinished))
+                return;
             GetPregame().Show(league, league.GetNextPlayerFixture(currentDate, isFixtureFinished));
             continueButton.gameObject.SetActive(true);
             if (mailbox != null)

@@ -416,6 +416,13 @@ namespace ESportsClub.Editor
             var facilityCamera = Bound<Camera>(host, "facilityCamera");
             Require(facilityCamera.orthographic && Mathf.Approximately(facilityCamera.orthographicSize, 7f) &&
                 facilityCamera.cullingMask == 1536, "The home must activate the original facility camera settings.");
+            var mailbox = liveHome.GetComponentInChildren<LegacyOpeningMailbox>();
+            Click(Bound<Button>(mailbox, "close"));
+            var continueButton = Bound<Button>(liveHome, "continueButton");
+            Require(continueButton.IsInteractable(), "The live opening HUD must allow Continue.");
+            Click(continueButton);
+            Require(!continueButton.IsInteractable() && Bound<Text>(liveHome, "date").text == "19/01/2017",
+                "Continue must begin calendar progression without skipping the opening date or accepting a duplicate click.");
         }
 
         private static void ValidateHomeAndMailbox(Canvas canvas)
@@ -462,8 +469,8 @@ namespace ESportsClub.Editor
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
                 nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[^1] }) &&
-                !continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
-                "The HUD must use the original navigation order and icons without enabling unmigrated actions.");
+                continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
+                "The HUD must keep the original navigation and show the enabled opening calendar action.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             Require(mailbox != null && !Bound<Text>(nav[0], "unread").gameObject.activeInHierarchy &&
                 Bound<Image>(nav[0], "frame").color == new SerializedObject(nav[0]).FindProperty("selectedFrame").colorValue,
