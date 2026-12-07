@@ -35,6 +35,9 @@ namespace ESportsClub.Club
         private Coroutine advancing;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
+        internal event Action<DateTime> CheckpointChanged;
+        internal DateTime CurrentDate => currentDate;
+        internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) || draftBoard != null || advancing != null;
 
@@ -65,7 +68,9 @@ namespace ESportsClub.Club
             }
         }
 
-        public void Show(LegacyOpeningLeague state)
+        public void Show(LegacyOpeningLeague state) => Show(state, state?.OpeningDate ?? default);
+
+        internal void Show(LegacyOpeningLeague state, DateTime day)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -83,7 +88,7 @@ namespace ESportsClub.Club
             if (email == null)
                 CreateNavigation();
             gameObject.SetActive(true);
-            SetDate(league.OpeningDate);
+            SetDate(day);
             isFixtureFinished = _ => false;
             funds.text = FormattableString.Invariant($"${league.InitialFunds:N0}");
             funds.color = FundsColor(league);
@@ -134,6 +139,7 @@ namespace ESportsClub.Club
             {
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
+                CheckpointChanged?.Invoke(currentDate);
             }
             advancing = null;
             continueButton.interactable = true;
@@ -170,15 +176,17 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private void OpenDraft(LegacyOpeningMobaDraft draft)
+        internal void OpenDraft(LegacyOpeningMobaDraft draft)
         {
-            pregame.Close();
+            pregame?.Close();
             continueButton.gameObject.SetActive(false);
             if (draftInputLock == null)
                 draftInputLock = gameObject.AddComponent<CanvasGroup>();
             draftInputLock.interactable = false;
             draftBoard = Instantiate(draftBoardPrefab, transform, false);
+            draftBoard.SelectionCompleted += () => CheckpointChanged?.Invoke(currentDate);
             draftBoard.Show(league, draft);
+            CheckpointChanged?.Invoke(currentDate);
         }
 
         private void SetDate(DateTime day)
@@ -210,6 +218,7 @@ namespace ESportsClub.Club
             email.SetSelected(true);
             mailbox.Show(league, currentDate);
             UpdateUnread();
+            CheckpointChanged?.Invoke(currentDate);
         }
 
         private void OpenPregame()
@@ -234,6 +243,7 @@ namespace ESportsClub.Club
                 {
                     continueButton.gameObject.SetActive(true);
                     pregameNav.SetSelected(false);
+                    CheckpointChanged?.Invoke(currentDate);
                 };
             }
             return pregame;

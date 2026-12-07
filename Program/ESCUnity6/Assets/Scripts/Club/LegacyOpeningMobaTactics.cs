@@ -82,6 +82,13 @@ namespace ESportsClub.Club
         public int GetMentality(int position) => mentalities[CheckPosition(position)];
         public IReadOnlyList<int> GetPickPreferences(int position) => Array.AsReadOnly(picks[CheckPosition(position)]);
 
+        internal void RestorePickPreferences(int position, int[] order)
+        {
+            if (order?.Length != PickSlots || order.Any(hero => hero != 0 && !champions.ContainsChampion(hero)))
+                throw new ArgumentException("The saved pick order is invalid.", nameof(order));
+            Array.Copy(order, picks[CheckPosition(position)], PickSlots);
+        }
+
         public List<int> CreateBanDraft()
         {
             var draft = new List<int>(BanSlots);

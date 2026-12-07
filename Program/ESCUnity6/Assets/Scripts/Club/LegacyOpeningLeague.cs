@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using Save = ESportsClub.Club.LegacyOpeningSave;
 
 namespace ESportsClub.Club
 {
@@ -166,6 +167,8 @@ namespace ESportsClub.Club
         private IReadOnlyDictionary<DateTime, PlayerFixture> firstPlayerFixtureByDay;
         private string[] entryPlayerNames;
         private LegacyCreateClubConfig editConfig;
+        private readonly int gameSeed, unitySeed;
+        private readonly List<Save.SetupStep> setupSteps = new();
 
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
@@ -201,6 +204,8 @@ namespace ESportsClub.Club
 
         public LegacyOpeningLeague(LegacyOpeningConfig config, ClubIdentity club, int gameSeed, int unitySeed)
         {
+            this.gameSeed = gameSeed;
+            this.unitySeed = unitySeed;
             this.config = config ?? throw new ArgumentNullException(nameof(config));
             PlayerClub = club ?? throw new ArgumentNullException(nameof(club));
             if (club.Nation != config.Nation)
@@ -238,8 +243,9 @@ namespace ESportsClub.Club
             slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
             entryPlayerNames = playerDraft.Select(member => member.PlayerIdentity.Name).ToArray();
             Stage = OpeningStage.TeamSetup;
-            RerollCoach();
-            RerollObserver();
+            Coach = DrawStaff(coaches);
+            Observer = DrawStaff(observers);
+            RecordSetup(Save.Operation.Select);
         }
 
         public (IReadOnlyList<float> RoleWidths, float TotalWidth) GetLeagueSkillChart(int leagueId, float maxWidth)
@@ -267,6 +273,7 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.TeamSetup);
             playerDraft = generator.Reroll(playerDraft);
             slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
+            RecordSetup(Save.Operation.Reroll);
         }
 
         public void BackToLeagueSelection()
@@ -285,6 +292,7 @@ namespace ESportsClub.Club
             Coach = null;
             Observer = null;
             Stage = OpeningStage.LeagueSelection;
+            RecordSetup(Save.Operation.Back);
         }
 
         public PlayerEdit[] CapturePlayerEdits()
@@ -328,20 +336,32 @@ namespace ESportsClub.Club
             }
             playerDraft = Array.AsReadOnly(draft);
             slots[config.PlayerSlotIndex] = PlayerTeam.WithMembers(members);
+            setupSteps.Add(new Save.SetupStep
+            {
+                operation = Save.Operation.EditPlayers,
+                players = edits.Select(edit => new Save.PlayerEdit(edit)).ToArray()
+            });
             return rejection;
         }
 
         public void RerollCoach()
         {
             RequireStage(OpeningStage.TeamSetup);
-            Coach = new LegacyOpeningStaff.Appointment(generator.DrawStaff(coaches), replacedTeam.Id, config.Contracts);
+            Coach = DrawStaff(coaches);
+            RecordSetup(Save.Operation.Coach);
         }
 
         public void RerollObserver()
         {
             RequireStage(OpeningStage.TeamSetup);
-            Observer = new LegacyOpeningStaff.Appointment(generator.DrawStaff(observers), replacedTeam.Id, config.Contracts);
+            Observer = DrawStaff(observers);
+            RecordSetup(Save.Operation.Observer);
         }
+
+        private LegacyOpeningStaff.Appointment DrawStaff(LegacyOpeningStaff[] pool) =>
+            new(generator.DrawStaff(pool), replacedTeam.Id, config.Contracts);
+
+        private void RecordSetup(Save.Operation operation) => setupSteps.Add(new Save.SetupStep { operation = operation });
 
         public LegacyOpeningStaff.IdentityEdit[] CaptureStaffEdits()
         {
@@ -370,6 +390,11 @@ namespace ESportsClub.Club
                     throw new ArgumentException("A staff edit is stale or has an invalid identity.", nameof(edits));
             }
 
+            setupSteps.Add(new Save.SetupStep
+            {
+                operation = Save.Operation.EditStaff,
+                staff = edits.Select(edit => new Save.StaffEdit(edit)).ToArray()
+            });
             for (int i = 0; i < edits.Count; i++)
             {
                 var edit = edits[i];
@@ -403,6 +428,12 @@ namespace ESportsClub.Club
             if (Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
                 WelcomeMail = new WelcomeLetter(OpeningDate);
             Stage = OpeningStage.Confirmed;
+        }
+
+        internal Save.Checkpoint CaptureCheckpoint(DateTime day)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            return Save.Capture(this, day, gameSeed, unitySeed, setupSteps);
         }
 
         public PlayerFixture GetDuePlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)

@@ -58,6 +58,8 @@ namespace ESportsClub.Club
 
         private LegacyOpeningLeague league;
         private LegacyOpeningMobaDraft draft;
+        internal event System.Action SelectionCompleted;
+        internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draft.CaptureCompleted();
         private Team opposingTeam;
         private System.Random random;
         private LegacyOpeningMobaSkillGuide skillGuide;
@@ -154,6 +156,8 @@ namespace ESportsClub.Club
             ShowTime((int)timeRemaining);
             advicePosition = DefaultAdvicePosition();
             Refresh();
+            if (draft.IsComplete)
+                SelectionCompleted?.Invoke();
         }
 
         private int? DefaultAdvicePosition() =>
@@ -188,6 +192,7 @@ namespace ESportsClub.Club
             {
                 draft.SetPlayerSkill(position, index);
                 Refresh();
+                SelectionCompleted?.Invoke();
             }
         }
 

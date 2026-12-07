@@ -68,6 +68,48 @@ namespace ESportsClub.Club
         public bool RequiresPlayerChoice =>
             CurrentTurn is { IsPlayer: true } && !HasPassed && mode == Mode.Hand;
 
+        internal LegacyOpeningSave.CompletedDraft CaptureCompleted()
+        {
+            if (!IsComplete)
+                return null;
+            return new LegacyOpeningSave.CompletedDraft
+            {
+                fixtureTicks = Fixture.Date.Ticks, opponent = Fixture.Team2Id,
+                playerBans = playerBans.ToArray(), opponentBans = opponentBans.ToArray(),
+                playerHeroes = playerPicks.Select(pick => pick.Value.HeroId).ToArray(),
+                opponentHeroes = opponentPicks.Select(pick => pick.Value.HeroId).ToArray(),
+                playerSkills = playerPicks.Select(pick => pick.Value.SkillIndex).ToArray()
+            };
+        }
+
+        internal static LegacyOpeningMobaDraft RestoreCompleted(LegacyOpeningLeague league, DateTime day,
+            LegacyOpeningSave.CompletedDraft saved)
+        {
+            if (saved == null || saved.fixtureTicks == 0)
+                return null;
+            var draft = league.CreateDueMobaDraft(day, _ => false);
+            if (draft.Fixture.Date.Ticks != saved.fixtureTicks || draft.Fixture.Team2Id != saved.opponent ||
+                saved.playerBans?.Length != 3 || saved.opponentBans?.Length != 3 ||
+                saved.playerHeroes?.Length != 5 || saved.opponentHeroes?.Length != 5 || saved.playerSkills?.Length != 5)
+                throw new InvalidOperationException("The saved draft does not match the pending opening fixture.");
+            foreach (var turn in Turns)
+            {
+                int hero = turn.StarterPosition is int position
+                    ? (turn.IsPlayer ? saved.playerHeroes : saved.opponentHeroes)[position]
+                    : turn.IsPlayer ? saved.playerBans[draft.playerBans.Count] : saved.opponentBans[draft.opponentBans.Count];
+                if (!draft.IsAvailable(hero))
+                    throw new InvalidOperationException("The saved draft contains an unavailable hero.");
+                draft.CommitHero(turn, hero);
+            }
+            for (int lane = 0; lane < saved.playerSkills.Length; lane++)
+            {
+                if (saved.playerSkills[lane] == 0 && draft.playerPicks[lane].Value.SkillIndex == 0)
+                    continue;
+                draft.SetPlayerSkill(lane, saved.playerSkills[lane]);
+            }
+            return draft;
+        }
+
         public void SetMode(Mode newMode)
         {
             if (IsComplete || HasPassed)

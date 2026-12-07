@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
@@ -27,6 +28,8 @@ namespace ESportsClub.Club
         private LegacyOpeningPlayerEditView playerEdit;
         private LegacyOpeningStaffEditView staffEdit;
         private LegacyOpeningLeague league;
+        private LegacyOpeningHomeView home;
+        private LegacyOpeningSave save;
 
         private void Awake()
         {
@@ -84,6 +87,58 @@ namespace ESportsClub.Club
             reopen.onClick.RemoveListener(ReopenForm);
         }
 
+        private void Start()
+        {
+            if (Application.isEditor)
+                return; // Editor validation starts with a fresh opening and tests checkpoints in its own directory.
+            var store = new LegacyOpeningSave(Application.persistentDataPath);
+            try
+            {
+                var checkpoint = store.Load();
+                if (checkpoint != null)
+                {
+                    var resumed = checkpoint.Restore();
+                    var draft = LegacyOpeningMobaDraft.RestoreCompleted(resumed.League, resumed.Day, checkpoint.draft);
+                    league = resumed.League;
+                    form.gameObject.SetActive(false);
+                    OpenHome(resumed.Day);
+                    if (draft != null)
+                        home.OpenDraft(draft);
+                }
+                save = store;
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
+                InvalidOperationException or ArgumentException)
+            {
+                Debug.LogWarning($"Opening checkpoint could not be resumed: {error.Message}");
+                ShowStatus("无法读取开局存档。本次游戏不会覆盖现有存档。");
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (home != null)
+                SaveCheckpoint(home.CurrentDate);
+        }
+
+        private void SaveCheckpoint(DateTime day)
+        {
+            if (save == null)
+                return;
+            try
+            {
+                var checkpoint = league.CaptureCheckpoint(day);
+                checkpoint.draft = home.CaptureCompletedDraft();
+                save.Write(checkpoint);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                save = null;
+                Debug.LogWarning($"Opening checkpoint could not be saved: {error.Message}");
+                ShowStatus("开局存档写入失败，请检查目录权限或关闭另一个游戏实例。");
+            }
+        }
+
         private void OpenLeagueSelection(LegacyCreateClubForm.Request request)
         {
             if (request.Nation != "CHN" || request.GameType != (int)Game.MOBA || request.FinanceLevel != (int)Finance.Normal)
@@ -133,10 +188,17 @@ namespace ESportsClub.Club
 
             league.ConfirmTeam();
             teamInit.gameObject.SetActive(false);
-            var home = Instantiate(homePrefab, transform, false);
+            OpenHome(league.OpeningDate);
+            SaveCheckpoint(home.CurrentDate);
+        }
+
+        private void OpenHome(DateTime day)
+        {
+            home = Instantiate(homePrefab, transform, false);
             var facility = Instantiate(facilityPrefab);
             facility.Show(facilityCamera, () => home.HasOpenPanel);
-            home.Show(league);
+            home.Show(league, day);
+            home.CheckpointChanged += SaveCheckpoint;
         }
 
         private void OpenPlayerEditor(int index)

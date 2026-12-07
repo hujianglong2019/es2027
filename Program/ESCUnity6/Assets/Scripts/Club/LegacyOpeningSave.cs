@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
+using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningSave
+    {
+        internal enum Operation { Select, Back, Reroll, Coach, Observer, EditPlayers, EditStaff }
+
+        [Serializable]
+        internal struct PlayerEdit
+        {
+            public string nickname, firstName, lastName, nation, portrait;
+            internal PlayerEdit(LegacyOpeningLeague.PlayerEdit edit) =>
+                (nickname, firstName, lastName, nation, portrait) =
+                (edit.Nickname, edit.FirstName, edit.LastName, edit.Nation, edit.CustomFigure);
+            internal LegacyOpeningLeague.PlayerEdit Restore() => new(nickname, firstName, lastName, nation, portrait);
+        }
+
+        [Serializable]
+        internal struct StaffEdit
+        {
+            public int id;
+            public LegacyOpeningStaff.Role role;
+            public string name, nation, portrait;
+            internal StaffEdit(LegacyOpeningStaff.IdentityEdit edit) =>
+                (id, role, name, nation, portrait) = (edit.StaffId, edit.StaffRole, edit.Name, edit.Nation, edit.Portrait);
+            internal LegacyOpeningStaff.IdentityEdit Restore() => new(id, role, name, nation, portrait);
+        }
+
+        [Serializable]
+        internal struct SetupStep
+        {
+            public Operation operation;
+            public PlayerEdit[] players;
+            public StaffEdit[] staff;
+        }
+
+        [Serializable]
+        internal struct PickOrder
+        {
+            public int[] heroes;
+        }
+
+        [Serializable]
+        internal sealed class CompletedDraft
+        {
+            public long fixtureTicks;
+            public int opponent;
+            public int[] playerBans, opponentBans, playerHeroes, opponentHeroes, playerSkills;
+        }
+
+        [Serializable]
+        internal sealed class Checkpoint
+        {
+            public int version = 1;
+            public string clubName, manager, badge, nation, region;
+            public int leagueId, gameSeed, unitySeed, days;
+            public SetupStep[] setup;
+            public Email[] blocked, automatic;
+            public bool welcomeRead;
+            public LegacyOpeningMobaTactics.BanPickMode draftMode;
+            public int[] lineup, instructions, bans;
+            public PickOrder[] picks;
+            public CompletedDraft draft;
+
+            internal (LegacyOpeningLeague League, DateTime Day) Restore()
+            {
+                if (version != 1 || nation != "CHN" || leagueId != 231 ||
+                    setup == null || setup.Length > 100000 || days < 0 || days > 3 ||
+                    blocked == null || automatic == null ||
+                    lineup?.Length != LegacyOpeningMobaTactics.StarterCount ||
+                    instructions?.Length != 5 || bans?.Length != 6 || picks?.Length != lineup.Length)
+                    throw new InvalidDataException("Unsupported or incomplete opening checkpoint.");
+
+                var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, Finance.Normal);
+                var identity = new LegacyOpeningLeague.ClubIdentity(clubName, manager, badge, nation, region);
+                var league = new LegacyOpeningLeague(config, identity, gameSeed, unitySeed);
+                foreach (var step in setup)
+                {
+                    switch (step.operation)
+                    {
+                        case Operation.Select: league.SelectLeague(leagueId); break;
+                        case Operation.Back: league.BackToLeagueSelection(); break;
+                        case Operation.Reroll: league.Reroll(); break;
+                        case Operation.Coach: league.RerollCoach(); break;
+                        case Operation.Observer: league.RerollObserver(); break;
+                        case Operation.EditPlayers when step.players != null:
+                            league.ApplyPlayerEdits(step.players.Select(edit => edit.Restore()).ToArray());
+                            break;
+                        case Operation.EditStaff when step.staff != null:
+                            league.ApplyStaffEdits(step.staff.Select(edit => edit.Restore()).ToArray());
+                            break;
+                        default: throw new InvalidDataException("Unknown roster setup operation.");
+                    }
+                }
+                foreach (Email type in Enum.GetValues(typeof(Email)))
+                {
+                    league.Settings.SetEmailEnabled(type, !blocked.Contains(type));
+                    league.Settings.SetEmailAutoConfirmed(type, automatic.Contains(type));
+                }
+                league.ConfirmTeam();
+                if (welcomeRead)
+                    league.WelcomeMail?.MarkRead();
+
+                league.SetMobaBanPickMode(draftMode);
+                if (!lineup.OrderBy(id => id).SequenceEqual(league.PlayerTeam.Members.Select(member => member.Id).OrderBy(id => id)))
+                    throw new InvalidDataException("The saved starters do not match the opening lineup.");
+                for (int slot = 0; slot < lineup.Length; slot++)
+                {
+                    int previous = Array.FindIndex(league.PlayerTeam.Members.ToArray(), member => member.Id == lineup[slot]);
+                    league.ExchangeMobaStarters(slot, previous);
+                }
+                var tactics = league.PlayerTeam.MobaTactics;
+                for (int i = 0; i < instructions.Length; i++)
+                    tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
+                tactics.ApplyBanDraft(bans);
+                for (int i = 0; i < picks.Length; i++)
+                    tactics.RestorePickPreferences(i, picks[i].heroes);
+                return (league, league.OpeningDate.AddDays(days));
+            }
+        }
+
+        internal static Checkpoint Capture(LegacyOpeningLeague league, DateTime day,
+            int gameSeed, int unitySeed, IReadOnlyList<SetupStep> setup)
+        {
+            var identity = league.PlayerClub;
+            var team = league.PlayerTeam;
+            var emailTypes = Enum.GetValues(typeof(Email)).Cast<Email>().ToArray();
+            return new Checkpoint
+            {
+                clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
+                nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
+                gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
+                setup = setup.ToArray(),
+                blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
+                automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),
+                welcomeRead = league.WelcomeMail?.IsRead == true,
+                draftMode = league.MobaBanPickMode,
+                lineup = team.Members.Select(member => member.Id).ToArray(),
+                instructions = Enum.GetValues(typeof(LegacyOpeningMobaTactics.Instruction))
+                    .Cast<LegacyOpeningMobaTactics.Instruction>().Select(team.MobaTactics.GetInstructionOption).ToArray(),
+                bans = team.MobaTactics.BanPreferences.ToArray(),
+                picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)
+                    .Select(slot => new PickOrder { heroes = team.MobaTactics.GetPickPreferences(slot).ToArray() }).ToArray()
+            };
+        }
+
+        private readonly string path;
+        private string previous;
+
+        internal LegacyOpeningSave(string directory) => path = Path.Combine(directory, "legacy-opening.json");
+
+        internal Checkpoint Load()
+        {
+            previous = ReadFile();
+            return previous == null ? null : JsonUtility.FromJson<Checkpoint>(previous)
+                ?? throw new InvalidDataException("Opening checkpoint is empty.");
+        }
+
+        internal void Write(Checkpoint data)
+        {
+            string directory = Path.GetDirectoryName(path);
+            Directory.CreateDirectory(directory);
+            using var writeLock = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            if (ReadFile() != previous)
+                throw new IOException("The opening checkpoint has changed in another game instance.");
+            string next = JsonUtility.ToJson(data);
+            if (next == previous)
+                return;
+
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, next);
+                if (previous == null)
+                    File.Move(temporary, path);
+                else
+                    File.Replace(temporary, path, null);
+                previous = next;
+            }
+            finally
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+        }
+
+        private string ReadFile()
+        {
+            try { return File.ReadAllText(path); }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
+        }
+    }
+}
