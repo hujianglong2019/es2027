@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics and isolated BP settings and hero selectors.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics, and BP settings with both hero selectors.");
             }
             catch (Exception exception)
             {
@@ -544,7 +544,7 @@ namespace ESportsClub.Editor
                 map.rectTransform.rect.width > 290 && history.content.childCount == 0 &&
                 panel.GetComponentsInChildren<Button>().Where(button => button.IsInteractable())
                     .ToHashSet().SetEquals(new[] { Bound<Button>(panel, "close"), Bound<Button>(panel, "overviewTab"),
-                        Bound<Button>(panel, "tacticsTab"), Bound<Button>(panel, "adjust") }),
+                        Bound<Button>(panel, "tacticsTab"), Bound<Button>(panel, "bpTab"), Bound<Button>(panel, "adjust") }),
                 "The first BO1 must render both scheduled clubs, the original map and media, and no fabricated history or Start action.");
             foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
                 Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
@@ -559,7 +559,7 @@ namespace ESportsClub.Editor
 
             ValidateMobaTacticsPanel(panel, league, first);
             ValidateLineups(first);
-            ValidateMobaBpPanel(panel.transform, league, first.Team1Id);
+            ValidateMobaBpPanel(panel, league, first.Team1Id);
 
             var second = league.GetDuePlayerFixture(new DateTime(2017, 1, 26), _ => false);
             panel.Show(league, second);
@@ -650,36 +650,45 @@ namespace ESportsClub.Editor
             Click(Bound<Button>(panel, "overviewTab"));
         }
 
-        private static void ValidateMobaBpPanel(Transform parent, LegacyOpeningLeague league, int teamId)
+        private static void ValidateMobaBpPanel(LegacyOpeningMobaOverview panel, LegacyOpeningLeague league, int teamId)
         {
-            var prefab = Resources.Load<LegacyOpeningMobaBpPanel>("UI/Club/moba_bp_settings");
-            Require(prefab != null, "The original BP settings panel is missing.");
-            var settings = Object.Instantiate(prefab, parent, false);
-            settings.Show(league);
+            var tab = Bound<Button>(panel, "bpTab");
+            Click(tab);
+            var settings = panel.GetComponentInChildren<LegacyOpeningMobaBpPanel>();
+            Require(settings != null && !Bound<RectTransform>(panel, "body").gameObject.activeSelf &&
+                Bound<RectTransform>(panel, "selectedTab").anchoredPosition == ((RectTransform)tab.transform).anchoredPosition,
+                "The original third pregame tab must show BP settings instead of the overview and move the tab marker.");
             foreach (Transform child in settings.GetComponentsInChildren<Transform>(true))
                 Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
                     $"Missing original BP settings adapter on {child.name}.");
             var mask = Bound<GameObject>(settings, "mask");
             var hint = Bound<Text>(settings, "hint");
+            var banEdit = settings.GetComponentsInChildren<Button>().Single(button => button.name == "BanOrder");
+            var overviewTab = Bound<Button>(panel, "overviewTab");
+            var canvas = panel.GetComponentInParent<Canvas>().rootCanvas;
             Toggle ModeToggle(int index) => Bound<Toggle>(settings, $"modes.Array.data[{index}].toggle");
             Canvas.ForceUpdateCanvases();
             Require(Enumerable.Range(0, 3).All(index => RendersFullLabel(ModeToggle(index).GetComponentInChildren<Text>())),
                 "All three BP mode labels must be readable, not just the checkboxes.");
-            Require(ModeToggle(0).isOn && mask.activeInHierarchy && hint.text.StartsWith("\u624B\u52A8", StringComparison.Ordinal),
+            Require(ModeToggle(0).isOn && mask.activeInHierarchy && !banEdit.IsInteractable() &&
+                hint.text.StartsWith("\u624B\u52A8", StringComparison.Ordinal),
                 "Club BP must default to manual and leave preferences masked.");
             Click(ModeToggle(1));
             Require(league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.FullAuto &&
-                mask.activeInHierarchy && !ModeToggle(0).isOn && hint.text.StartsWith("\u5168\u81EA\u52A8", StringComparison.Ordinal),
+                mask.activeInHierarchy && !banEdit.IsInteractable() && !ModeToggle(0).isOn &&
+                hint.text.StartsWith("\u5168\u81EA\u52A8", StringComparison.Ordinal),
                 "Full Auto must update the match mode but keep preferences masked.");
             Click(ModeToggle(2));
             Require(league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.CustomAuto &&
-                !mask.activeSelf && !ModeToggle(1).isOn && hint.text.StartsWith("\u81EA\u5B9A\u4E49\u81EA\u52A8", StringComparison.Ordinal) &&
+                !mask.activeSelf && banEdit.IsInteractable() && !ModeToggle(1).isOn &&
+                hint.text.StartsWith("\u81EA\u5B9A\u4E49\u81EA\u52A8", StringComparison.Ordinal) &&
                 hint.preferredWidth <= hint.rectTransform.rect.width,
                 "Custom Auto must reveal preferences and fit the original mode hint.");
 
             var team = league.Teams.Single(entry => entry.Id == teamId);
             var content = Bound<ScrollRect>(settings, "lineup").content;
             var rows = content.GetComponentsInChildren<LegacyOpeningMobaBpRow>();
+            Button PickEdit(int index) => rows[index].GetComponentsInChildren<Button>().Single(button => button.name == "PickOrder");
             string Nickname(LegacyOpeningMobaBpRow row) => Bound<Text>(row, "nickname").text;
             Require(rows.Length == 5 && rows.Select(Nickname).SequenceEqual(
                 team.Members.Select(member => member.Draft.PlayerIdentity.Nickname)) &&
@@ -689,32 +698,67 @@ namespace ESportsClub.Editor
                 Bound<GameObject>(settings, "bans.Array.data[5].filled").activeInHierarchy,
                 "The initial ban preferences must display the original first and sixth portraits.");
             var originalBans = team.MobaTactics.CreateBanDraft();
-            var bansWithHole = originalBans.ToArray();
-            bansWithHole[0] = 0;
-            team.MobaTactics.ApplyBanDraft(bansWithHole);
-            settings.Show(league);
+            Click(banEdit);
+            var ban = canvas.GetComponentInChildren<LegacyOpeningMobaBanSelector>();
+            Require(ban != null && !overviewTab.IsInteractable() && !ModeToggle(0).IsInteractable() &&
+                !PickEdit(0).IsInteractable(), "The original ban priority button must open a modal and lock the pregame controls.");
+            Click(Bound<Button>(ban, "slots.Array.data[0].remove"));
+            ban.Cancel();
+            Require(team.MobaTactics.CreateBanDraft().SequenceEqual(originalBans) && overviewTab.IsInteractable(),
+                "Canceling the pregame Ban selector must leave the saved summary unchanged and restore navigation.");
+            Click(banEdit);
+            Click(Bound<Button>(ban, "slots.Array.data[0].remove"));
+            Click(Bound<Button>(ban, "confirm"));
             Require(Bound<GameObject>(settings, "bans.Array.data[0].empty").activeInHierarchy &&
                 !Bound<GameObject>(settings, "bans.Array.data[0].filled").activeSelf &&
                 Bound<GameObject>(settings, "bans.Array.data[1].filled").activeInHierarchy,
                 "A cleared ban must show its numbered empty slot without moving later portraits.");
+            Click(Bound<GameObject>(settings, "bans.Array.data[0].empty").GetComponent<Button>());
+            Require(ban.gameObject.activeInHierarchy, "The empty ban slot must reopen the Ban selector.");
+            panel.gameObject.SetActive(false);
+            Require(!ban.gameObject.activeSelf && !ban.transform.parent.gameObject.activeSelf,
+                "Hiding pregame must dismiss its root-canvas modal.");
+            panel.gameObject.SetActive(true);
+            Require(overviewTab.IsInteractable() && banEdit.IsInteractable(),
+                "Returning to pregame must not retain the dismissed modal's input lock.");
             team.MobaTactics.ApplyBanDraft(originalBans);
             var oldFirstPick = Bound<Image>(rows[0], "picks.Array.data[0].portrait").sprite;
             Require(oldFirstPick != null && Bound<GameObject>(rows[0], "picks.Array.data[5].filled").activeSelf ==
                 (team.MobaTactics.GetPickPreferences(0)[5] != 0),
                 "The BP summary must display each starter's inherited preferences and original empty slots.");
             league.ExchangeMobaStarters(0, 1);
-            settings.Show(league);
+            Click(overviewTab);
+            Click(tab);
             Require(content.GetComponentsInChildren<LegacyOpeningMobaBpRow>().SequenceEqual(rows) &&
                 Nickname(rows[1]) == team.Members[0].Draft.PlayerIdentity.Nickname &&
                 Bound<Image>(rows[1], "picks.Array.data[0].portrait").sprite == oldFirstPick &&
                 league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.CustomAuto,
                 "Refreshing BP settings must reuse rows and follow the edited starter and preference order.");
+            var picks = team.MobaTactics.GetPickPreferences(1).ToArray();
+            var otherPicks = team.MobaTactics.GetPickPreferences(0).ToArray();
+            Click(PickEdit(1));
+            var pick = canvas.GetComponentInChildren<LegacyOpeningMobaPickSelector>();
+            Require(pick != null && Bound<Image>(pick, "slots.Array.data[0].portrait").sprite == oldFirstPick &&
+                !overviewTab.IsInteractable(), "The swapped row must open its own starter's live Pick preferences as a modal.");
+            Click(Bound<Button>(pick, "slots.Array.data[0].remove"));
+            Click(Bound<Button>(pick, "close"));
+            Require(team.MobaTactics.GetPickPreferences(1).Where(id => id != 0).SequenceEqual(picks.Skip(1).Where(id => id != 0)) &&
+                team.MobaTactics.GetPickPreferences(0).SequenceEqual(otherPicks) &&
+                Bound<Image>(rows[1], "picks.Array.data[0].portrait").sprite == Bound<Image>(pick, "slots.Array.data[0].portrait").sprite,
+                "Returning from Pick must refresh the edited row without changing a teammate.");
+            for (int i = 0; i < picks.Length; i++)
+                team.MobaTactics.RemovePick(1, 0);
+            for (int i = 0; i < picks.Length; i++)
+                if (picks[i] != 0)
+                    team.MobaTactics.ReplacePick(1, i, picks[i]);
             league.ExchangeMobaStarters(0, 1);
-            ValidateMobaBanSelector(parent, league, team.MobaTactics);
-            ValidateMobaPickSelector(parent, league, team);
+            ValidateMobaBanSelector(panel.transform, league, team.MobaTactics);
+            ValidateMobaPickSelector(panel.transform, league, team);
             Click(ModeToggle(0));
-            settings.gameObject.SetActive(false);
-            Object.Destroy(settings.gameObject);
+            Require(!banEdit.IsInteractable() && !PickEdit(0).IsInteractable(), "Manual mode must relock both edit routes.");
+            Click(overviewTab);
+            Require(!settings.gameObject.activeSelf && overviewTab.IsInteractable(),
+                "Returning to the overview must hide settings and leave no modal input lock.");
         }
 
         private static void ValidateMobaBanSelector(Transform parent, LegacyOpeningLeague league, LegacyOpeningMobaTactics tactics)

@@ -55,9 +55,10 @@ namespace ESportsClub.Club
             public string key, text;
         }
 
-        [SerializeField] private Button close, overviewTab, tacticsTab, adjust;
+        [SerializeField] private Button close, overviewTab, tacticsTab, bpTab, adjust;
         [SerializeField] private RectTransform body, mediaItem, selectedTab;
         [SerializeField] private LegacyOpeningMobaTacticsPanel tacticsPrefab;
+        [SerializeField] private LegacyOpeningMobaBpPanel bpPrefab;
         [SerializeField] private Text noMatch, competition, phase, round, format, gameCount, date, kickoff, score;
         [SerializeField] private Text mediaName, mediaContent;
         [SerializeField] private ScrollRect mediaList, pastRecords;
@@ -70,14 +71,18 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.PlayerFixture currentFixture;
         private LegacyOpeningMobaTacticsPanel tactics;
+        private LegacyOpeningMobaBpPanel bp;
+        private CanvasGroup interactionGroup;
 
         internal event Action Closed;
 
         private void Awake()
         {
+            interactionGroup = gameObject.AddComponent<CanvasGroup>();
             close.onClick.AddListener(Close);
             overviewTab.onClick.AddListener(OpenOverview);
             tacticsTab.onClick.AddListener(OpenTactics);
+            bpTab.onClick.AddListener(OpenBpSettings);
             adjust.onClick.AddListener(OpenTactics);
             mediaItem.SetParent(mediaList.content, false);
             PlaceRow(mediaItem, 0);
@@ -103,6 +108,8 @@ namespace ESportsClub.Club
         {
             if (tactics != null)
                 tactics.gameObject.SetActive(false);
+            if (bp != null)
+                bp.gameObject.SetActive(false);
             body.gameObject.SetActive(true);
             if (currentFixture != null)
                 ShowFixture(league, currentFixture);
@@ -120,8 +127,24 @@ namespace ESportsClub.Club
                 tactics.transform.localPosition = Vector3.zero;
             }
             body.gameObject.SetActive(false);
+            if (bp != null)
+                bp.gameObject.SetActive(false);
             tactics.Show(league);
             SelectTab(tacticsTab);
+        }
+
+        private void OpenBpSettings()
+        {
+            if (bp == null)
+            {
+                bp = Instantiate(bpPrefab, body.parent, false);
+                bp.transform.localPosition = Vector3.zero;
+            }
+            body.gameObject.SetActive(false);
+            if (tactics != null)
+                tactics.gameObject.SetActive(false);
+            bp.Show(league, interactionGroup);
+            SelectTab(bpTab);
         }
 
         private void SelectTab(Button tab)

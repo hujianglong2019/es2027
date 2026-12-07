@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -13,6 +14,19 @@ namespace ESportsClub.Club
         [SerializeField] private Text nickname, lineupPosition;
         [SerializeField] private Text[] positions;
         [SerializeField] private LegacyOpeningMobaBpPanel.Preference[] picks;
+        [SerializeField] private Button[] pickEdits;
+
+        internal void BindPickEditor(UnityAction open)
+        {
+            foreach (var button in pickEdits)
+                button.onClick.AddListener(open);
+        }
+
+        internal void SetPickEditable(bool editable)
+        {
+            foreach (var button in pickEdits)
+                button.interactable = editable;
+        }
 
         internal void Show(LegacyStarterRoster.Starter member, float magnification, string slot,
             string[] positionLabels, IReadOnlyList<int> preferences,

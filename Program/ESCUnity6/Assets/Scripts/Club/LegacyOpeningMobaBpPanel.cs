@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using LocalizedCopy = ESportsClub.Club.LegacyOpeningMobaHeroDetail.LocalizedCopy;
 using Mode = ESportsClub.Club.LegacyOpeningMobaTactics.BanPickMode;
@@ -37,8 +38,11 @@ namespace ESportsClub.Club
         [SerializeField] private Text hint;
         [SerializeField] private GameObject mask;
         [SerializeField] private Preference[] bans;
+        [SerializeField] private Button[] banEdits;
         [SerializeField] private ScrollRect lineup;
         [SerializeField] private LegacyOpeningMobaBpRow rowTemplate;
+        [SerializeField] private LegacyOpeningMobaBanSelector banSelectorPrefab;
+        [SerializeField] private LegacyOpeningMobaPickSelector pickSelectorPrefab;
         [SerializeField] private float rowGap;
         [SerializeField] private string[] positionLabels;
         [SerializeField] private string benchLabel;
@@ -46,9 +50,16 @@ namespace ESportsClub.Club
 
         private readonly List<LegacyOpeningMobaBpRow> rows = new();
         private LegacyOpeningLeague league;
+        private CanvasGroup panelInput, ownerInput;
+        private RectTransform selectorLayer;
+        private LegacyOpeningMobaBanSelector banSelector;
+        private LegacyOpeningMobaPickSelector pickSelector;
 
         private void Awake()
         {
+            panelInput = gameObject.AddComponent<CanvasGroup>();
+            foreach (var button in banEdits)
+                button.onClick.AddListener(OpenBanSelector);
             foreach (var option in modes)
                 option.toggle.onValueChanged.AddListener(selected =>
                 {
@@ -57,7 +68,9 @@ namespace ESportsClub.Club
                 });
         }
 
-        public void Show(LegacyOpeningLeague state)
+        public void Show(LegacyOpeningLeague state) => Show(state, null);
+
+        internal void Show(LegacyOpeningLeague state, CanvasGroup pregameInput)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -66,6 +79,7 @@ namespace ESportsClub.Club
 
             league = state;
             gameObject.SetActive(true);
+            ownerInput = pregameInput != null ? pregameInput : panelInput;
             ShowMode();
             RefreshPreferences();
             lineup.StopMovement();
@@ -86,7 +100,12 @@ namespace ESportsClub.Club
             var mode = modes[index];
             mode.toggle.SetIsOnWithoutNotify(true);
             hint.text = mode.hint;
-            mask.SetActive(!league.CanEditMobaPreferences);
+            bool editable = league.CanEditMobaPreferences;
+            mask.SetActive(!editable);
+            foreach (var button in banEdits)
+                button.interactable = editable;
+            foreach (var row in rows)
+                row.SetPickEditable(editable);
         }
 
         private void RefreshPreferences()
@@ -105,17 +124,91 @@ namespace ESportsClub.Club
                     var rect = (RectTransform)row.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                     rect.anchoredPosition = new Vector2(0f, -i * (height + rowGap));
+                    int starterPosition = i;
+                    row.BindPickEditor(() => OpenPickSelector(starterPosition));
                     rows.Add(row);
                 }
                 rows[i].Show(team.Members[i].Draft, league.RatingMagnification,
                     i < positionLabels.Length ? positionLabels[i] : benchLabel,
                     positionLabels, team.MobaTactics.GetPickPreferences(i), ResolveHero);
+                rows[i].SetPickEditable(league.CanEditMobaPreferences);
                 rows[i].gameObject.SetActive(true);
             }
             for (int i = count; i < rows.Count; i++)
                 rows[i].gameObject.SetActive(false);
             lineup.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
                 count == 0 ? 0f : count * (height + rowGap) - rowGap);
+        }
+
+        private bool TryOpenSelectorLayer()
+        {
+            if (!league.CanEditMobaPreferences || (selectorLayer != null && selectorLayer.gameObject.activeSelf))
+                return false;
+            if (selectorLayer == null)
+            {
+                var layer = new GameObject("BP selector layer", typeof(RectTransform), typeof(Image));
+                selectorLayer = (RectTransform)layer.transform;
+                var canvas = GetComponentInParent<Canvas>().rootCanvas;
+                selectorLayer.SetParent(canvas.transform, false);
+                selectorLayer.anchorMin = Vector2.zero;
+                selectorLayer.anchorMax = Vector2.one;
+                selectorLayer.offsetMin = selectorLayer.offsetMax = Vector2.zero;
+                var blocker = layer.GetComponent<Image>();
+                blocker.color = Color.clear;
+                blocker.canvasRenderer.cullTransparentMesh = false;
+            }
+            selectorLayer.SetAsLastSibling();
+            selectorLayer.gameObject.SetActive(true);
+            ownerInput.interactable = false;
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
+            return true;
+        }
+
+        private void OpenBanSelector()
+        {
+            if (!TryOpenSelectorLayer())
+                return;
+            if (banSelector == null)
+            {
+                banSelector = Instantiate(banSelectorPrefab, selectorLayer, false);
+                banSelector.Closed += OnSelectorClosed;
+            }
+            banSelector.Show(league);
+        }
+
+        private void OpenPickSelector(int position)
+        {
+            if (!TryOpenSelectorLayer())
+                return;
+            if (pickSelector == null)
+            {
+                pickSelector = Instantiate(pickSelectorPrefab, selectorLayer, false);
+                pickSelector.Closed += OnSelectorClosed;
+            }
+            pickSelector.Show(league, position);
+        }
+
+        private void OnSelectorClosed()
+        {
+            selectorLayer.gameObject.SetActive(false);
+            ownerInput.interactable = true;
+            if (isActiveAndEnabled)
+                RefreshPreferences();
+        }
+
+        private void OnDisable()
+        {
+            if (banSelector != null)
+                banSelector.Cancel();
+            if (pickSelector != null)
+                pickSelector.Close();
+        }
+
+        private void OnDestroy()
+        {
+            if (selectorLayer != null)
+                Destroy(selectorLayer.gameObject);
         }
 
         private (Sprite Portrait, string Label) ResolveHero(int heroId)
