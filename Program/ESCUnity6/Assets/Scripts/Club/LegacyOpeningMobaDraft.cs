@@ -39,6 +39,7 @@ namespace ESportsClub.Club
         private readonly Pick?[] playerPicks = new Pick?[LegacyOpeningMobaTactics.StarterCount];
         private readonly Pick?[] opponentPicks = new Pick?[LegacyOpeningMobaTactics.StarterCount];
         private readonly HashSet<int> used = new();
+        private readonly HashSet<int> banWarningPositions = new();
         private int turnIndex;
         private Mode mode;
 
@@ -53,6 +54,7 @@ namespace ESportsClub.Club
             OpponentBans = opponentBans.AsReadOnly();
             PlayerPicks = Array.AsReadOnly(playerPicks);
             OpponentPicks = Array.AsReadOnly(opponentPicks);
+            UpdateBanWarnings();
         }
 
         public LegacyOpeningLeague.PlayerFixture Fixture { get; }
@@ -129,6 +131,65 @@ namespace ESportsClub.Club
             playerPicks[position] = new Pick(pick.MemberId, pick.HeroId, skillIndex, options[option].Skill.EffectId);
         }
 
+        public IReadOnlyList<int> GetBanWarningPositions()
+        {
+            if (CurrentTurn is not { StarterPosition: null })
+                throw new InvalidOperationException("Ban warnings are available only during the ban phase.");
+            return banWarningPositions.OrderBy(position => position).ToArray();
+        }
+
+        private void UpdateBanWarnings()
+        {
+            var threats = new List<(int Position, int Level, int Count, float SkillCost)>();
+            for (int position = 0; position < opponentPicks.Length; position++)
+            {
+                var development = opponent.Members[position].Draft.Development;
+                var available = league.DevelopmentRules.GetHeroPool(development)
+                    .Where(entry => IsAvailable(entry.Hero.Id)).ToList();
+                int level = available.Max(entry => entry.Level);
+                threats.Add((position, level, available.Count(entry => entry.Level == level), development.SkillCost));
+            }
+            Catalog.SortOriginal(threats, (left, right) =>
+            {
+                if (left.Level != right.Level)
+                    return right.Level.CompareTo(left.Level);
+                if (left.Count != right.Count)
+                    return right.Count.CompareTo(left.Count);
+                return right.SkillCost.CompareTo(left.SkillCost);
+            });
+            // A warning already raised in an earlier player ban round stays raised for this draft.
+            foreach (var threat in threats.Take(3))
+                banWarningPositions.Add(threat.Position);
+        }
+
+        public IReadOnlyList<(int HeroId, int Level, bool CanChoose)> GetHeroSuggestions(int banPosition)
+        {
+            if (CurrentTurn is not { } turn)
+                throw new InvalidOperationException("Hero suggestions are available only before the draft is finished.");
+
+            var isBan = !turn.StarterPosition.HasValue;
+            if (isBan && (banPosition < 0 || banPosition >= opponentPicks.Length))
+                throw new ArgumentOutOfRangeException(nameof(banPosition));
+            var member = isBan ? opponent.Members[banPosition]
+                : (turn.IsPlayer ? player : opponent).Members[turn.StarterPosition.Value];
+            var ranked = league.DevelopmentRules.RankHeroes(member.Draft.Development);
+            // Ban suggestions keep taken entries visible but disabled. Pick suggestions omit them before taking six.
+            if (!isBan)
+                ranked.RemoveAll(entry => !IsAvailable(entry.Hero.Id));
+            bool canChoose = RequiresPlayerChoice;
+            return ranked.Take(6).Select(entry =>
+                (entry.Hero.Id, entry.Level, canChoose && IsAvailable(entry.Hero.Id))).ToArray();
+        }
+
+        public IReadOnlyList<(LegacyStarterRoster.HeroSkill Skill, int Index)> GetPlayerSkillSuggestions(int position)
+        {
+            if (!IsComplete)
+                throw new InvalidOperationException("Skill suggestions are available only after the draft is finished.");
+            if (position < 0 || position >= playerPicks.Length)
+                throw new ArgumentOutOfRangeException(nameof(position));
+            return RankedSkillOptions(player, position, playerPicks[position].Value.HeroId).Take(6).ToArray();
+        }
+
         private bool IsAvailable(int heroId) => league.DevelopmentRules.ContainsChampion(heroId) && !used.Contains(heroId);
 
         private void CommitHero(Turn turn, int heroId)
@@ -136,9 +197,7 @@ namespace ESportsClub.Club
             if (turn.StarterPosition is int position)
             {
                 var team = turn.IsPlayer ? player : opponent;
-                var options = SkillOptions(team, position, heroId);
-                Catalog.SortOriginal(options, (left, right) => right.Skill.Stars.CompareTo(left.Skill.Stars));
-                var (skill, index) = options.FirstOrDefault();
+                var (skill, index) = RankedSkillOptions(team, position, heroId).FirstOrDefault();
                 var picks = turn.IsPlayer ? playerPicks : opponentPicks;
                 picks[position] = new Pick(team.Members[position].Id, heroId, index, skill.EffectId);
             }
@@ -149,6 +208,8 @@ namespace ESportsClub.Club
 
             used.Add(heroId);
             turnIndex++;
+            if (CurrentTurn is { IsPlayer: true, StarterPosition: null })
+                UpdateBanWarnings();
         }
 
         private int AutoBan(Team actingTeam, Team otherTeam, Random random)
@@ -194,6 +255,13 @@ namespace ESportsClub.Club
             var hero = league.DevelopmentRules.GetChampion(heroId);
             return team.Members[position].Draft.Development.Skills.Select((skill, i) => (Skill: skill, Index: i + 1))
                 .Where(entry => Catalog.AppliesTo(entry.Skill, hero)).ToList();
+        }
+
+        private List<(LegacyStarterRoster.HeroSkill Skill, int Index)> RankedSkillOptions(Team team, int position, int heroId)
+        {
+            var options = SkillOptions(team, position, heroId);
+            Catalog.SortOriginal(options, (left, right) => right.Skill.Stars.CompareTo(left.Skill.Stars));
+            return options;
         }
     }
 }

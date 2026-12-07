@@ -411,6 +411,7 @@ namespace ESportsClub.Editor
                 "The original welcome event schedules two distinct league opponents before the first league fixture and excludes the final pool entry.");
             Require(league.WelcomeMail == null, "Blocking the welcome mail must not suppress the scheduled friendlies.");
             ValidatePlayerFixtureQueries(league);
+            ValidateManualDraftSuggestions(league);
             ValidateMobaDraft(league);
             var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             replay.SelectLeague(231);
@@ -558,6 +559,79 @@ namespace ESportsClub.Editor
                 Rolls++;
                 return Samples.Dequeue();
             }
+        }
+
+        private static void ValidateManualDraftSuggestions(LegacyOpeningLeague league)
+        {
+            var draft = league.CreateDueMobaDraft(league.FriendlyFixtures[0].Date, _ => false);
+            var opponent = league.Teams.Single(team => team.Id == draft.Fixture.Team2Id);
+            var random = new System.Random(4455);
+            using var lua = new LuaEnv();
+            using var rules = LuaConfigLoader.LoadTable(lua,
+                Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgMOBASimChampions.lua"), "CfgChampions");
+            var heroRoles = new Dictionary<int, HashSet<string>>();
+            rules.ForEach<int, LuaTable>((id, row) =>
+            {
+                using (row)
+                using (var roles = row.Get<LuaTable>("role"))
+                {
+                    var names = new HashSet<string>();
+                    roles.ForEach<int, string>((_, role) => names.Add(role));
+                    heroRoles.Add(id, names);
+                }
+            });
+            (int Level, int Count, float SkillCost) Threat(int position)
+            {
+                var development = opponent.Members[position].Draft.Development;
+                var values = heroRoles.Where(hero => !draft.PlayerBans.Contains(hero.Key) && !draft.OpponentBans.Contains(hero.Key))
+                    .Select(hero => development.Skills.Where(skill => skill.HeroId == hero.Key ||
+                        (skill.HeroId == 0 && hero.Value.Contains(skill.Character))).Select(skill => skill.Stars).DefaultIfEmpty().Max())
+                    .ToArray();
+                return (values.Max(), values.Count(level => level == values.Max()), development.SkillCost);
+            }
+
+            var initial = draft.GetHeroSuggestions(0);
+            var initialWarnings = draft.GetBanWarningPositions();
+            Require(initialWarnings.Count == 3 && initialWarnings.All(position =>
+                    Enumerable.Range(0, 5).Except(initialWarnings).All(other => Threat(position).CompareTo(Threat(other)) >= 0)),
+                "The first three warning positions must use maximum mastery, its count, and total skill cost in that order.");
+            Require(initial.Count == 6 && initial.All(hero => hero.CanChoose) && initial[0].Level >= initial[5].Level,
+                "The first manual ban must show six available opponent heroes ranked by mastery.");
+            draft.ChooseHero(initial[0].HeroId);
+            Require(draft.GetHeroSuggestions(0).All(hero => !hero.CanChoose),
+                "Opponent turns may show the advice but cannot accept manual bans.");
+            draft.AdvanceAutomatic(random);
+            var next = draft.GetHeroSuggestions(0);
+            Require(next.Select(hero => hero.HeroId).SequenceEqual(initial.Select(hero => hero.HeroId)) && !next[0].CanChoose &&
+                next.Any(hero => hero.CanChoose), "A taken ban recommendation must stay in the six-card list and be disabled.");
+            var warnings = draft.GetBanWarningPositions();
+            var unmarked = Enumerable.Range(0, 5).Except(warnings);
+            Require(initialWarnings.All(warnings.Contains) && warnings.Count(position =>
+                    unmarked.All(other => Threat(position).CompareTo(Threat(other)) >= 0)) >= 3,
+                "Each player ban must add the new leading threats without clearing warnings raised in earlier rounds.");
+            draft.ChooseHero(next.First(hero => hero.CanChoose).HeroId);
+            draft.AdvanceAutomatic(random);
+            draft.ChooseHero(draft.GetHeroSuggestions(1).First(hero => hero.CanChoose).HeroId);
+            draft.AdvanceAutomatic(random);
+
+            var picks = draft.GetHeroSuggestions(0);
+            Require(picks.Count == 6 && picks.All(hero => hero.CanChoose &&
+                !draft.PlayerBans.Contains(hero.HeroId) && !draft.OpponentBans.Contains(hero.HeroId)),
+                "Pick recommendations must omit unavailable heroes and refill the list to six.");
+            draft.ChooseHero(picks[0].HeroId);
+            draft.PassRemainingTurns();
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+            var top = draft.PlayerPicks[0].Value;
+            var options = draft.GetPlayerSkillSuggestions(0);
+            Require(top.HeroId == picks[0].HeroId && options.Count > 0 && top.SkillIndex == options[0].Index &&
+                options.All(option => option.Skill.HeroId == top.HeroId ||
+                    (option.Skill.HeroId == 0 && heroRoles[top.HeroId].Contains(option.Skill.Character))),
+                "Once finished, skill suggestions must belong to the actually picked hero and start with its default skill.");
+            var choice = options[options.Count - 1];
+            draft.SetPlayerSkill(0, choice.Index);
+            Require(draft.PlayerPicks[0].Value.SkillEffectId == choice.Skill.EffectId,
+                "Choosing a suggested skill must apply its original effect for the picked hero.");
         }
 
         private static void ValidateMobaDraft(LegacyOpeningLeague league)
