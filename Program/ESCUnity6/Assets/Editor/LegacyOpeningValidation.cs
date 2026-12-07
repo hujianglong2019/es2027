@@ -70,7 +70,7 @@ namespace ESportsClub.Editor
             ValidateOpeningStaff(config);
             ValidateStaffEdits(config);
             ValidateRosterPortraits();
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, player fixture queries, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
         }
 
         private static void ValidateRosterPortraits()
@@ -408,6 +408,7 @@ namespace ESportsClub.Editor
                     .All(id => id is 1048 or 1049 or 1050),
                 "The original welcome event schedules two distinct league opponents before the first league fixture and excludes the final pool entry.");
             Require(league.WelcomeMail == null, "Blocking the welcome mail must not suppress the scheduled friendlies.");
+            ValidatePlayerFixtureQueries(league);
             var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             replay.SelectLeague(231);
             replay.Reroll();
@@ -439,6 +440,41 @@ namespace ESportsClub.Editor
                 league.ResolveFixtureClub(1048).Name == "Mad Dog" && league.Teams.Where(t => t.OriginalSlotClubId != 1043)
                     .SequenceEqual(aiTeams.Where(t => t.OriginalSlotClubId != 1043)) && UnityEngine.Random.state.Equals(ambient),
                 "Team selection must not alter any opponent, fixture, or ambient Unity random state.");
+        }
+
+        private static void ValidatePlayerFixtureQueries(LegacyOpeningLeague league)
+        {
+            var finished = new HashSet<LegacyOpeningLeague.PlayerFixture>();
+            Require(league.GetDuePlayerFixture(league.OpeningDate, finished.Contains) == null,
+                "The opening-day preview must not gate Continue before the first match day.");
+            foreach (var scheduled in league.FriendlyFixtures)
+            {
+                DateTime day = scheduled.Date.Date;
+                var preview = league.GetNextPlayerFixture(day.AddDays(-1), finished.Contains);
+                var due = league.GetDuePlayerFixture(day, finished.Contains);
+                Require(due != null && due == preview && due.IsFriendly && due.BestOf == 1 &&
+                    due.Date == scheduled.Date && due.Team1Id == scheduled.Team1Id && due.Team2Id == scheduled.Team2Id,
+                    "Preview and the day gate must return the same scheduled BO1 and both original friendly sides, even before kickoff.");
+                finished.Add(due);
+                Require(league.GetDuePlayerFixture(day.AddHours(23), finished.Contains) == null,
+                    "A completed friendly must not gate Continue again on the same day.");
+            }
+
+            var firstFriendly = league.FriendlyFixtures[0];
+            Require(league.GetNextPlayerFixture(firstFriendly.Date.Date.AddDays(-30), _ => false)?.Date == firstFriendly.Date &&
+                league.GetNextPlayerFixture(firstFriendly.Date.Date.AddDays(-31), _ => false) == null,
+                "The original 31-day overview window includes today and day 30, but excludes day 31.");
+
+            var next = league.GetNextPlayerFixture(league.FriendlyFixtures[1].Date, finished.Contains);
+            var regularDate = new DateTime(2017, 2, 3, 11, 0, 0);
+            var regular = league.RegularFixtures.Single(match => match.MatchId == 3);
+            Require(next != null && next.RegularFixture is { } source && source.Equals(regular) &&
+                next.Date == regularDate && next.BestOf == regular.MatchType &&
+                next.Team1Id == league.ResolveFixtureClub(1043).Id && next.Team2Id == league.ResolveFixtureClub(1048).Id &&
+                league.GetDuePlayerFixture(regularDate.AddDays(-1), finished.Contains) == null &&
+                league.GetDuePlayerFixture(regularDate.Date, finished.Contains) == next &&
+                league.GetDuePlayerFixture(regularDate.AddYears(1), finished.Contains) == null,
+                "Once both friendlies finish, the next match must be the cross-month Mad Dog fixture with the player on side one and no cross-year date alias.");
         }
 
         private static void ValidatePlayerEdits(LegacyOpeningConfig config)

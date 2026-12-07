@@ -110,6 +110,31 @@ namespace ESportsClub.Club
             }
         }
 
+        public sealed class PlayerFixture
+        {
+            public readonly int Team1Id, Team2Id, BestOf;
+            public readonly DateTime Date;
+            public readonly LegacyRegularSchedule.Fixture? RegularFixture;
+            public bool IsFriendly => !RegularFixture.HasValue;
+
+            internal PlayerFixture(FriendlyFixture fixture)
+            {
+                Team1Id = fixture.Team1Id;
+                Team2Id = fixture.Team2Id;
+                Date = fixture.Date;
+                BestOf = 1; // Welcome friendlies retain the original EMMatch constructor's BO1.
+            }
+
+            internal PlayerFixture(LegacyRegularSchedule.Fixture fixture, int team1Id, int team2Id)
+            {
+                Team1Id = team1Id;
+                Team2Id = team2Id;
+                Date = fixture.Date;
+                BestOf = fixture.MatchType;
+                RegularFixture = fixture;
+            }
+        }
+
         public sealed class WelcomeLetter
         {
             public const string Sender = "CraftsmanGames";
@@ -135,6 +160,7 @@ namespace ESportsClub.Club
         private readonly int firstPlayerMemberId;
         private readonly LegacyOpeningStaff[] coaches, observers;
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
+        private IReadOnlyDictionary<DateTime, PlayerFixture> firstPlayerFixtureByDay;
         private string[] entryPlayerNames;
         private LegacyCreateClubConfig editConfig;
 
@@ -366,11 +392,58 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.TeamSetup);
             var lineup = MakePlayerTeam(confirmed: true);
             var friendlyFixtures = BuildWelcomeFriendlies(lineup.Id);
+            firstPlayerFixtureByDay = IndexFirstPlayerFixtures(lineup.OriginalSlotClubId, friendlyFixtures);
             slots[config.PlayerSlotIndex] = lineup;
             FriendlyFixtures = friendlyFixtures;
             if (Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
                 WelcomeMail = new WelcomeLetter(OpeningDate);
             Stage = OpeningStage.Confirmed;
+        }
+
+        public PlayerFixture GetDuePlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (isFinished == null)
+                throw new ArgumentNullException(nameof(isFinished));
+            return FindUnfinishedPlayerFixture(currentDate.Date, isFinished);
+        }
+
+        public PlayerFixture GetNextPlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (isFinished == null)
+                throw new ArgumentNullException(nameof(isFinished));
+            var day = currentDate.Date;
+            for (int i = 0; i < 31; i++)
+            {
+                var match = FindUnfinishedPlayerFixture(day, isFinished);
+                if (match != null)
+                    return match;
+                if (day == DateTime.MaxValue.Date)
+                    break;
+                day = day.AddDays(1);
+            }
+            return null;
+        }
+
+        private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
+            firstPlayerFixtureByDay.TryGetValue(day, out var match) && !isFinished(match) ? match : null;
+
+        private IReadOnlyDictionary<DateTime, PlayerFixture> IndexFirstPlayerFixtures(int playerSlotClubId,
+            IReadOnlyList<FriendlyFixture> friendlies)
+        {
+            var byDay = new Dictionary<DateTime, PlayerFixture>();
+            // EMTeam appends friendlies after league fixtures, then the day gate considers only the first entry.
+            foreach (var fixture in RegularFixtures)
+            {
+                var (club1, club2) = fixture.GetClubModeSides(playerSlotClubId);
+                if (club1 == playerSlotClubId)
+                    byDay.TryAdd(fixture.Date.Date,
+                        new PlayerFixture(fixture, ResolveFixtureClub(club1).Id, ResolveFixtureClub(club2).Id));
+            }
+            foreach (var fixture in friendlies)
+                byDay.TryAdd(fixture.Date.Date, new PlayerFixture(fixture));
+            return byDay;
         }
 
         private IReadOnlyList<FriendlyFixture> BuildWelcomeFriendlies(int playerTeamId)
