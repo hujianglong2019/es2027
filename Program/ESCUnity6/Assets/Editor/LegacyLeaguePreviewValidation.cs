@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back and opening settings.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings and welcome mailbox.");
             }
             catch (Exception exception)
             {
@@ -388,6 +388,86 @@ namespace ESportsClub.Editor
             ValidatePlayerEditor(host.GetComponentInChildren<LegacyOpeningPlayerEditView>(true), detail, cards, rollPlayers, league);
             ValidateStaffEditor(host.GetComponentInChildren<LegacyOpeningStaffEditView>(true), staffDetail, coach, observer, league);
             Click(back);
+            ValidateWelcomeMailbox(picker.GetComponentInParent<Canvas>());
+        }
+
+        private static void ValidateWelcomeMailbox(Canvas canvas)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            LegacyOpeningLeague Confirmed(bool welcomeEnabled)
+            {
+                var opening = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+                opening.SelectLeague(231);
+                opening.Settings.SetEmailEnabled(EmailType.Welcome, welcomeEnabled);
+                opening.ConfirmTeam();
+                return opening;
+            }
+
+            var prefab = Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox");
+            Require(prefab != null, "The original mailbox prefab must be available to the club UI.");
+            var mailbox = Object.Instantiate(prefab, canvas.transform, false);
+            foreach (Transform child in mailbox.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing mailbox script on {child.name}.");
+            var league = Confirmed(true);
+            Require(!league.WelcomeMail.IsRead, "The welcome letter must be unread before entering the mailbox.");
+            mailbox.Show(league, league.OpeningDate);
+            Canvas.ForceUpdateCanvases();
+
+            var message = Bound<GameObject>(mailbox, "message");
+            var unread = Bound<Text>(mailbox, "unreadCount");
+            var empty = Bound<Text>(mailbox, "noMessage");
+            var category = Bound<Dropdown>(mailbox, "category");
+            var mailScroll = Bound<ScrollRect>(mailbox, "messageScroll");
+            var groups = Bound<ScrollRect>(mailbox, "list").content.GetComponentsInChildren<LegacyOpeningMailGroup>();
+            var row = Bound<Button>(groups[0], "row");
+            var icons = message.GetComponentsInChildren<LegacyClubBadgeView>();
+            var fixtureTeams = league.FriendlyFixtures.SelectMany(fixture => new[] { fixture.Team1Id, fixture.Team2Id })
+                .Select(id => league.Teams.Single(team => team.Id == id)).ToArray();
+            var title = Bound<Text>(groups[0], "title");
+            Require(league.WelcomeMail.IsRead && unread.text == "0" && !empty.gameObject.activeSelf &&
+                message.activeInHierarchy && row.gameObject.activeInHierarchy && category.options.Count == 10 &&
+                title.color == Bound<Text>(groups[0], "date").color &&
+                Bound<Text>(mailbox, "sender").text.EndsWith(":" + LegacyOpeningLeague.WelcomeLetter.Sender, StringComparison.Ordinal) &&
+                message.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "mail_sender_icon"),
+                "The original mailbox must auto-open the unread welcome letter with the sender icon and mark it read.");
+            Require(icons.Length == 4 && icons.Select(icon => Bound<TMP_Text>(icon, "_textMeshName").text)
+                    .SequenceEqual(fixtureTeams.Select(team => team.Name)) &&
+                icons.Select(icon => Bound<Image>(icon, "_logo").sprite.name)
+                    .SequenceEqual(fixtureTeams.Select(team => "club_icon_logo_" + team.BadgeFigure.Split('_')[4])),
+                "The two welcome cards must use the scheduled teams in order with their real badges.");
+            Require(new[] { "22/01/2017", "26/01/2017" }.All(date =>
+                    message.GetComponentsInChildren<Text>().Any(label => label.text == date &&
+                        label.preferredWidth <= label.rectTransform.rect.width)),
+                "The two welcome cards must display the full original dates without the time of day.");
+            var body = Bound<RectTransform>(mailbox, "welcomeLayout");
+            Require(body.rect.height > 304 && Mathf.Approximately(mailScroll.content.rect.height, body.rect.height),
+                $"The scroll rect must fit the welcome layout, including the 304-unit fixture section " +
+                $"(scroll {mailScroll.content.rect.height}, body {body.rect.height}).");
+
+            Click(Bound<Button>(groups[0], "header"));
+            mailbox.SendMessage("LateUpdate");
+            mailbox.SendMessage("LateUpdate");
+            Require(Mathf.Approximately(((RectTransform)groups[0].transform).rect.height,
+                ((RectTransform)Bound<Button>(groups[0], "header").transform).rect.height),
+                "The first group foldout must shrink to its original header.");
+            category.value = 1;
+            Require(empty.gameObject.activeSelf && !row.gameObject.activeSelf && message.activeSelf,
+                "A non-All filter must hide the row but keep the message that was already open.");
+            category.value = 0;
+            Require(row.gameObject.activeSelf && !empty.gameObject.activeSelf,
+                "Returning to All must restore the welcome row.");
+            Click(Bound<Button>(mailbox, "close"));
+            Require(!mailbox.gameObject.activeSelf, "The message panel's original close button must hide the mailbox.");
+
+            var blocked = Confirmed(false);
+            mailbox.Show(blocked, blocked.OpeningDate);
+            Require(empty.gameObject.activeSelf && !message.activeSelf && unread.text == "0" &&
+                !groups.Any(group => Bound<Button>(group, "row").gameObject.activeSelf) &&
+                blocked.FriendlyFixtures.Count == 2,
+                "Disabling welcome mail must produce an empty mailbox without removing its friendlies.");
+            Object.Destroy(mailbox.gameObject);
         }
 
         private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,
