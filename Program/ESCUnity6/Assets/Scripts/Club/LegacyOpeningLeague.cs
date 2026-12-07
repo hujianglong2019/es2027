@@ -79,9 +79,10 @@ namespace ESportsClub.Club
             public readonly int Id, ClubId, OriginalSlotClubId;
             public readonly string Name, BadgeFigure, Nation, Region;
             public readonly IReadOnlyList<LeagueMember> Members;
+            public readonly LegacyOpeningMobaTactics MobaTactics;
 
             internal LeagueTeam(int id, int clubId, int originalSlotClubId, string name, string badgeFigure,
-                string nation, string region, LeagueMember[] members)
+                string nation, string region, LeagueMember[] members, LegacyOpeningMobaTactics mobaTactics)
             {
                 Id = id;
                 ClubId = clubId;
@@ -91,10 +92,11 @@ namespace ESportsClub.Club
                 Nation = nation;
                 Region = region;
                 Members = Array.AsReadOnly(members);
+                MobaTactics = mobaTactics;
             }
 
             internal LeagueTeam WithMembers(LeagueMember[] members) =>
-                new(Id, ClubId, OriginalSlotClubId, Name, BadgeFigure, Nation, Region, members);
+                new(Id, ClubId, OriginalSlotClubId, Name, BadgeFigure, Nation, Region, members, MobaTactics);
         }
 
         public readonly struct FriendlyFixture
@@ -160,6 +162,7 @@ namespace ESportsClub.Club
         private readonly int firstPlayerMemberId;
         private readonly LegacyOpeningStaff[] coaches, observers;
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
+        private LegacyOpeningMobaTactics playerMobaTactics;
         private IReadOnlyDictionary<DateTime, PlayerFixture> firstPlayerFixtureByDay;
         private string[] entryPlayerNames;
         private LegacyCreateClubConfig editConfig;
@@ -170,6 +173,8 @@ namespace ESportsClub.Club
         public IReadOnlyList<FriendlyFixture> FriendlyFixtures { get; private set; } = Array.Empty<FriendlyFixture>();
         public WelcomeLetter WelcomeMail { get; private set; }
         public LegacyOpeningSettings Settings { get; } = new();
+        public LegacyOpeningMobaTactics.BanPickMode MobaBanPickMode { get; private set; } = LegacyOpeningMobaTactics.BanPickMode.Hand;
+        public bool CanEditMobaPreferences => MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.CustomAuto;
         public OpeningStage Stage { get; private set; }
         public LegacyOpeningStaff.Appointment? Coach { get; private set; }
         public LegacyOpeningStaff.Appointment? Observer { get; private set; }
@@ -216,7 +221,7 @@ namespace ESportsClub.Club
                 var members = rosters[i].Select(entry => new LeagueMember(nextMemberId++, teamId, entry.Member,
                     entry.Contract, 0, entry.Member.Growth.Personality, entry.Member.Growth.TeamClaims, NoRelations)).ToArray();
                 slots[i] = new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, clubIdentities[i].Badge,
-                    slot.Nation, clubIdentities[i].Region, members);
+                    slot.Nation, clubIdentities[i].Region, members, CreateMobaTactics(slot, members.Length));
             }
             replacedTeam = slots[config.PlayerSlotIndex];
             firstPlayerMemberId = nextMemberId;
@@ -408,6 +413,31 @@ namespace ESportsClub.Club
             return FindUnfinishedPlayerFixture(currentDate.Date, isFinished);
         }
 
+        public void SetMobaBanPickMode(LegacyOpeningMobaTactics.BanPickMode mode)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (!Enum.IsDefined(typeof(LegacyOpeningMobaTactics.BanPickMode), mode))
+                throw new ArgumentOutOfRangeException(nameof(mode));
+            MobaBanPickMode = mode;
+        }
+
+        public void ExchangeMobaStarters(int first, int second)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (first < 0 || first >= LegacyOpeningMobaTactics.StarterCount)
+                throw new ArgumentOutOfRangeException(nameof(first));
+            if (second < 0 || second >= LegacyOpeningMobaTactics.StarterCount)
+                throw new ArgumentOutOfRangeException(nameof(second));
+            if (first == second)
+                return;
+
+            var team = PlayerTeam;
+            var members = team.Members.ToArray();
+            (members[first], members[second]) = (members[second], members[first]);
+            team.MobaTactics.ExchangeMembers(first, second);
+            slots[config.PlayerSlotIndex] = team.WithMembers(members);
+        }
+
         public PlayerFixture GetNextPlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
         {
             RequireStage(OpeningStage.Confirmed);
@@ -515,9 +545,14 @@ namespace ESportsClub.Club
                 members[i] = new LeagueMember(firstPlayerMemberId + i, replacedTeam.Id, draft,
                     config.Contracts.CreatePlayer(draft, OpeningDate), 5, personalities[i], claims, relations);
             }
+            // The original reuses the AI team object and replaces its members, not its tactics or preferences.
+            playerMobaTactics ??= CreateMobaTactics(config.PlayerSlot, members.Length);
             return new LeagueTeam(replacedTeam.Id, PlayerClubId, replacedTeam.OriginalSlotClubId, PlayerClub.Name,
-                PlayerClub.BadgeFigure, PlayerClub.Nation, PlayerClub.Region, members);
+                PlayerClub.BadgeFigure, PlayerClub.Nation, PlayerClub.Region, members, playerMobaTactics);
         }
+
+        private LegacyOpeningMobaTactics CreateMobaTactics(LegacyOpeningConfig.ClubSlot slot, int rosterSize) =>
+            new(config.MobaTactics[slot.TeamTemplateId], rosterSize, DevelopmentRules);
 
         private void RequireStage(OpeningStage expected)
         {

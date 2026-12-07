@@ -13,6 +13,8 @@ using UnityEngine.UI;
 using XLua;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
+using MobaInstruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
+using MobaBanPickMode = ESportsClub.Club.LegacyOpeningMobaTactics.BanPickMode;
 
 namespace ESportsClub.Editor
 {
@@ -441,6 +443,73 @@ namespace ESportsClub.Editor
                 league.ResolveFixtureClub(1048).Name == "Mad Dog" && league.Teams.Where(t => t.OriginalSlotClubId != 1043)
                     .SequenceEqual(aiTeams.Where(t => t.OriginalSlotClubId != 1043)) && UnityEngine.Random.state.Equals(ambient),
                 "Team selection must not alter any opponent, fixture, or ambient Unity random state.");
+            ValidateMobaTactics(league, replay, before);
+        }
+
+        private static void ValidateMobaTactics(LegacyOpeningLeague league, LegacyOpeningLeague replay,
+            LegacyOpeningLeague.LeagueTeam beforeConfirmation)
+        {
+            var team = league.ResolveFixtureClub(1043);
+            var tactics = team.MobaTactics;
+            var topPicks = new[] { 5, 13, 14, 2, 3, 7, 8, 10, 9 };
+            var junglePicks = new[] { 4, 10, 13, 14, 2, 3, 5, 8, 9 };
+            var bans = new[] { 1, 6, 12, 16, 21, 26 };
+            Require(tactics == beforeConfirmation.MobaTactics &&
+                ((MobaInstruction[])Enum.GetValues(typeof(MobaInstruction))).Select(tactics.GetInstruction)
+                    .SequenceEqual(new[] { 3, 3, 1, 1, 1 }) &&
+                Enumerable.Range(0, 5).Select(tactics.GetMentality).SequenceEqual(new[] { 2, 1, 0, 1, 0 }) &&
+                tactics.BanPreferences.SequenceEqual(bans) && tactics.GetPickPreferences(0).SequenceEqual(topPicks) &&
+                tactics.GetPickPreferences(1).SequenceEqual(junglePicks),
+                "The confirmed player team must retain the APPA template's instructions, mentalities and ordered BP preferences.");
+            Require(league.ResolveFixtureClub(1048).MobaTactics.GetPickPreferences(2)
+                    .SequenceEqual(new[] { 18, 14, 16, 30, 12, 11, 26, 7, 11 }),
+                "Opponent presets must retain their original ordering, including repeated hero preferences.");
+
+            Require(league.MobaBanPickMode == MobaBanPickMode.Hand && !league.CanEditMobaPreferences,
+                "Club mode starts with manual BP and masks the settings editor.");
+            league.SetMobaBanPickMode(MobaBanPickMode.FullAuto);
+            Require(!league.CanEditMobaPreferences, "Full Auto must also mask the settings editor.");
+            league.SetMobaBanPickMode(MobaBanPickMode.CustomAuto);
+            Require(league.CanEditMobaPreferences, "Only Custom Auto must unlock the preferences.");
+
+            tactics.SetInstructionOption(MobaInstruction.MidGank, 0);
+            tactics.SetInstructionOption(MobaInstruction.JungleGank, 0);
+            Require(tactics.GetInstruction(MobaInstruction.MidGank) == 1 &&
+                tactics.GetInstructionOption(MobaInstruction.MidGank) == 0 &&
+                tactics.GetInstruction(MobaInstruction.JungleGank) == 0,
+                "Mid's first option must skip ganking mid; jungle's first option must still allow it.");
+            RequireRejected(() => tactics.SetInstructionOption(MobaInstruction.MidGank, 4), "option");
+
+            var banDraft = tactics.CreateBanDraft();
+            banDraft[1] = 0;
+            banDraft[5] = 3;
+            Require(tactics.BanPreferences.SequenceEqual(bans), "Ban edits must be staged until Confirm.");
+            tactics.ApplyBanDraft(banDraft);
+            RequireRejected(() => tactics.ApplyBanDraft(new[] { 1, 999 }), "draft");
+            Require(tactics.BanPreferences.SequenceEqual(new[] { 1, 0, 12, 16, 21, 3 }),
+                "Confirm must preserve ban order and empty slots; an invalid draft must not partially apply.");
+
+            tactics.RemovePick(0, 2);
+            tactics.AddPick(0, 2); // Already in the list.
+            tactics.AddPick(0, 30);
+            tactics.ReplacePick(0, 1, 5); // Unlike adding, replacing accepts an already-preferred hero.
+            var editedPicks = new[] { 5, 5, 2, 3, 7, 8, 10, 9, 30 };
+            Require(tactics.GetPickPreferences(0).SequenceEqual(editedPicks),
+                "Live pick edits must compact removals, append via the first vacancy, and preserve explicit replacements.");
+
+            league.ExchangeMobaStarters(0, 1);
+            var reordered = league.ResolveFixtureClub(1043);
+            Require(reordered.Members[0] == team.Members[1] && reordered.Members[1] == team.Members[0] &&
+                reordered.Members.Skip(2).SequenceEqual(team.Members.Skip(2)) &&
+                tactics.GetMentality(0) == 1 && tactics.GetMentality(1) == 2 &&
+                tactics.GetPickPreferences(0).SequenceEqual(junglePicks) &&
+                tactics.GetPickPreferences(1).SequenceEqual(editedPicks),
+                "A lineup swap must carry each player's pick preference and mentality without regenerating either player.");
+            RequireRejected(() => league.ExchangeMobaStarters(0, 5), "second");
+            Require(league.ResolveFixtureClub(1042).MobaTactics.GetPickPreferences(0).SequenceEqual(topPicks) &&
+                replay.ResolveFixtureClub(1043).MobaTactics.BanPreferences.SequenceEqual(bans) &&
+                replay.MobaBanPickMode == MobaBanPickMode.Hand,
+                "Edits must not leak into another team with the same template or a new opening.");
         }
 
         private static void ValidatePlayerFixtureQueries(LegacyOpeningLeague league)

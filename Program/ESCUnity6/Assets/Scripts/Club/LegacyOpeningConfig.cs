@@ -101,6 +101,7 @@ namespace ESportsClub.Club
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
         internal LegacyOpeningMatchMedia MatchMedia { get; private set; }
+        internal IReadOnlyDictionary<int, LegacyOpeningMobaTactics.Template> MobaTactics { get; private set; }
         internal IReadOnlyList<int> FriendlyOpponentClubIds { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
 
@@ -257,6 +258,11 @@ namespace ESportsClub.Club
                 var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);
                 using var champions = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMOBASimChampions.lua"));
                 var development = new LegacyStarterDevelopmentRules.Catalog(memberScope, champions);
+                config.MobaTactics = slots.Select(slot => slot.TeamTemplateId).Distinct().ToDictionary(id => id, id =>
+                {
+                    using var team = Table(teams, id, "CfgTeamRandom");
+                    return new LegacyOpeningMobaTactics.Template(team, $"CfgTeamRandom[{id}]", development);
+                });
                 using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
                 config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
                     abilityKeys, growth, development);

@@ -205,6 +205,8 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("CfgAbilityAging is empty.");
             }
 
+            internal bool ContainsChampion(int id) => heroCatalog.Exists(hero => hero.Id == id);
+
             public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
                 new(this, row, context, positionCount);
 
