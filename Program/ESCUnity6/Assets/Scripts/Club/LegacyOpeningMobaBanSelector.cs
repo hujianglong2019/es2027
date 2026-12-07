@@ -40,7 +40,8 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private int[] draft;
         private int focusedHero, draggedHero;
-        private Image dragImage;
+        private LegacyOpeningMobaHeroDrag drag;
+        private RectTransform[] dropTargets;
 
         internal event Action Closed;
 
@@ -58,11 +59,8 @@ namespace ESportsClub.Club
                     if (selected)
                         RebuildGrid();
                 });
-            var dragObject = new GameObject("Dragged champion", typeof(RectTransform), typeof(Image));
-            dragObject.transform.SetParent(transform, false);
-            dragImage = dragObject.GetComponent<Image>();
-            dragImage.raycastTarget = false;
-            dragObject.SetActive(false);
+            drag = new LegacyOpeningMobaHeroDrag((RectTransform)transform);
+            dropTargets = slots.Select(slot => slot.area).ToArray();
         }
 
         public void Show(LegacyOpeningLeague state)
@@ -147,48 +145,27 @@ namespace ESportsClub.Club
                 return false;
             SelectHero(heroId);
             draggedHero = heroId;
-            dragImage.sprite = portrait;
-            dragImage.SetNativeSize();
-            dragImage.gameObject.SetActive(true);
-            MoveHeroDrag(eventData);
+            drag.Start(portrait, eventData);
             return true;
         }
 
-        internal void MoveHeroDrag(PointerEventData eventData)
-        {
-            if (RectTransformUtility.ScreenPointToWorldPointInRectangle((RectTransform)transform, eventData.position,
-                eventData.pressEventCamera, out var position))
-                dragImage.rectTransform.position = position;
-        }
+        internal void MoveHeroDrag(PointerEventData eventData) => drag.Move(eventData);
 
         internal void EndHeroDrag(PointerEventData eventData)
         {
-            int nearest = -1;
-            float minDistance = 50f * 50f;
-            for (int i = 0; i < slots.Length; i++)
-            {
-                var area = slots[i].area;
-                var center = RectTransformUtility.WorldToScreenPoint(eventData.pressEventCamera, area.TransformPoint(area.rect.center));
-                float distance = (eventData.position - center).sqrMagnitude;
-                if (distance <= minDistance && (nearest == -1 || distance < minDistance))
-                {
-                    nearest = i;
-                    minDistance = distance;
-                }
-            }
+            int nearest = drag.Finish(eventData, dropTargets);
             if (nearest >= 0 && draggedHero != 0)
             {
                 draft[nearest] = draggedHero;
                 RefreshDraft();
             }
-            CancelHeroDrag();
+            draggedHero = 0;
         }
 
         internal void CancelHeroDrag()
         {
             draggedHero = 0;
-            if (dragImage != null)
-                dragImage.gameObject.SetActive(false);
+            drag?.Stop();
         }
 
         private void RemoveFromDraft(int slot)

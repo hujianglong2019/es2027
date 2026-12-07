@@ -134,6 +134,7 @@ namespace ESportsClub.Club
             private readonly Dictionary<int, Champion> heroById = new();
             private readonly Dictionary<string, (string NameKey, string DetailKey)> heroCopy = new(StringComparer.Ordinal);
             private readonly Dictionary<int, List<int>> counteredBy = new();
+            private readonly Dictionary<int, string> skillNames = new();
             private readonly int lastAge;
 
             internal IReadOnlyList<Champion> Champions { get; }
@@ -187,7 +188,11 @@ namespace ESportsClub.Club
                 effectRows.ForEach<int, LuaTable>((id, row) =>
                 {
                     using (row)
-                        Add(effects, Text(row, "skillType", $"CfgMobaSkill[{id}]"), id);
+                    {
+                        string context = $"CfgMobaSkill[{id}]";
+                        Add(effects, Text(row, "skillType", context), id);
+                        skillNames.Add(id, Text(row, "name", context));
+                    }
                 });
                 using var costRows = Table(champions, "CfgMobaSkillCost", "CfgMOBASimChampions.lua");
                 costRows.ForEach<int, LuaTable>((id, row) =>
@@ -258,6 +263,8 @@ namespace ESportsClub.Club
             internal (string NameKey, string DetailKey) GetHeroCopy(string key) =>
                 Required(heroCopy, key, "CfgContentText");
 
+            internal string GetSkillNameKey(int effectId) => Required(skillNames, effectId, "CfgMobaSkill");
+
             internal IReadOnlyList<int> GetCounteredBy(int id)
             {
                 GetChampion(id);
@@ -267,20 +274,29 @@ namespace ESportsClub.Club
             public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
                 new(this, row, context, positionCount);
 
-            internal List<(Champion Hero, int Level)> RankHeroes(Specialization development)
+            private static bool AppliesTo(HeroSkill skill, Champion hero) =>
+                skill.HeroId == 0 ? Array.IndexOf(hero.Roles, skill.Character) >= 0 : skill.HeroId == hero.Id;
+
+            internal IEnumerable<HeroSkill> GetHeroSkills(Specialization development, Champion hero) =>
+                development.Skills.Where(skill => AppliesTo(skill, hero));
+
+            internal List<(Champion Hero, int Level)> GetHeroPool(Specialization development)
             {
                 var result = new List<(Champion Hero, int Level)>(heroCatalog.Count);
                 foreach (var hero in heroCatalog)
                 {
                     int level = 0;
                     foreach (var skill in development.Skills)
-                    {
-                        bool applies = skill.HeroId == 0 ? Array.IndexOf(hero.Roles, skill.Character) >= 0 : skill.HeroId == hero.Id;
-                        if (applies)
+                        if (AppliesTo(skill, hero))
                             level = Math.Max(level, skill.Stars);
-                    }
                     result.Add((hero, level));
                 }
+                return result;
+            }
+
+            internal List<(Champion Hero, int Level)> RankHeroes(Specialization development)
+            {
+                var result = GetHeroPool(development);
                 SortOriginalHeroLevels(result, 0, result.Count - 1);
                 return result;
             }

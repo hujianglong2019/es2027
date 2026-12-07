@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics and isolated BP settings and ban selector.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics and isolated BP settings and hero selectors.");
             }
             catch (Exception exception)
             {
@@ -711,6 +711,7 @@ namespace ESportsClub.Editor
                 "Refreshing BP settings must reuse rows and follow the edited starter and preference order.");
             league.ExchangeMobaStarters(0, 1);
             ValidateMobaBanSelector(parent, league, team.MobaTactics);
+            ValidateMobaPickSelector(parent, league, team);
             Click(ModeToggle(0));
             settings.gameObject.SetActive(false);
             Object.Destroy(settings.gameObject);
@@ -815,6 +816,114 @@ namespace ESportsClub.Editor
             Require(!selector.gameObject.activeSelf && tactics.CreateBanDraft().SequenceEqual(new[] { 0, 2, 12, 16, 21, 26 }),
                 "Confirm must persist the ordered draft, including a zero hole, and close the modal.");
             tactics.ApplyBanDraft(original);
+            Object.Destroy(selector.gameObject);
+        }
+
+        private static void ValidateMobaPickSelector(Transform parent, LegacyOpeningLeague league, LegacyOpeningLeague.LeagueTeam team)
+        {
+            var prefab = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
+            Require(prefab != null, "The original Pick selector prefab is missing.");
+            var selector = Object.Instantiate(prefab, parent, false);
+            foreach (Transform child in selector.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing original Pick selector adapter on {child.name}.");
+            selector.Show(league, 0);
+            Canvas.ForceUpdateCanvases();
+
+            var tactics = team.MobaTactics;
+            var original = tactics.GetPickPreferences(0).ToArray();
+            var other = tactics.GetPickPreferences(1).ToArray();
+            var grid = Bound<ScrollRect>(selector, "grid").content;
+            LegacyOpeningMobaPickCard[] Cards() => grid.GetComponentsInChildren<LegacyOpeningMobaPickCard>();
+            Image Portrait(LegacyOpeningMobaPickCard card) => Bound<Image>(card, "portrait");
+            Text Level(LegacyOpeningMobaPickCard card) => Bound<Text>(card, "levelLabel");
+            T Slot<T>(int index, string field) where T : Object => Bound<T>(selector, $"slots.Array.data[{index}].{field}");
+            Toggle Filter(string field, int index) => Bound<Toggle>(selector, $"{field}Filters.Array.data[{index}]");
+            var cards = Cards();
+            Require(cards.Length == 30 && Portrait(cards[0]).sprite.name == "champion017" &&
+                Portrait(cards[1]).sprite.name == "champion023" && cards.All(card => RendersFullLabel(Level(card))) &&
+                cards.GroupBy(card => card.transform.parent).Select(row => row.Count()).SequenceEqual(new[] { 10, 10, 10 }),
+                "The full Pick pool must show all 30 heroes in configuration order with readable mastery labels.");
+            Require(original.Length == 9 && Enumerable.Range(0, 9).All(i => Slot<GameObject>(i, "empty").activeSelf == (original[i] == 0)),
+                "All nine actual ordered preferences and their empty markers must be represented.");
+            var detail = Bound<LegacyOpeningMobaHeroDetail>(selector, "detail");
+            Require(Enumerable.Range(0, 3).All(i => RendersFullLabel(Bound<Text>(detail, $"counteredBy.Array.data[{i}].label"))),
+                "The full names of all three reverse counters must fit before the skills header.");
+
+            var development = team.Members[0].Draft.Development;
+            var detailContent = Bound<ScrollRect>(selector, "detailScroll").content;
+            (int Id, string OtherRole)[] anchors = { (1, "Master"), (3, "Assassin"), (5, "Tank"), (7, "Shooter"), (9, "Support") };
+            var sample = anchors
+                .Select(anchor => (anchor.Id, Skills: development.Skills.Where(skill => skill.HeroId == anchor.Id ||
+                    skill.HeroId == 0 && (skill.Character == "Fighters" || skill.Character == anchor.OtherRole)).ToArray()))
+                .First(anchor => anchor.Skills.Length > 0);
+            var sampleCard = cards[sample.Id - 1];
+            Click(Bound<Button>(sampleCard, "button"));
+            var skillCards = detailContent.GetComponentsInChildren<LegacyOpeningMobaPickSkill>();
+            Require(skillCards.Length == sample.Skills.Length &&
+                skillCards.Select(card => Bound<Image>(card, "targetIcon").sprite.name).SequenceEqual(
+                    sample.Skills.Select(skill => skill.HeroId == 0 ?
+                        $"icon_character_{skill.Character}" : Portrait(sampleCard).sprite.name)) &&
+                skillCards.All(card => Bound<Image>(card, "typeIcon").sprite != null && RendersFullLabel(Bound<Text>(card, "skillName"))),
+                $"Hero {sample.Id} must show the starter's {sample.Skills.Length} applicable skills in member order: " +
+                string.Join(", ", skillCards.Select(card =>
+                    $"{Bound<Image>(card, "targetIcon").sprite.name}/{Bound<Text>(card, "skillName").text}/{RendersFullLabel(Bound<Text>(card, "skillName"))}")));
+            var relations = Bound<RectTransform>(selector, "relations.panel");
+            Click(Bound<Button>(selector, "relations.toggle"));
+            Require(relations.rect.height == 36f && Bound<RectTransform>(selector, "skills.panel").anchoredPosition.y > -400f,
+                "Collapsing the original relationship panel must move the skills up in the detail scroll.");
+
+            const string novice = "\u8DEF\u4EBA";
+            int novices = cards.Count(card => Level(card).text == novice);
+            Click(Filter("level", 6));
+            Require(novices > 0 && novices < 30 && Cards().Length == novices && Cards().All(card => Level(card).text == novice),
+                "Level zero heroes must remain in the pool and be selectable with the original level-zero filter.");
+            Click(Filter("role", 4));
+            Require(Cards().Length <= novices && Cards().All(card => Level(card).text == novice),
+                "Role and level filters must intersect without resetting each other.");
+            Click(Filter("level", 0));
+            Require(Cards().Length == 8 && Filter("role", 4).isOn, "The original Tank filter must show all eight Tank heroes.");
+            Click(Filter("role", 0));
+
+            void Drop(int hero, int slot)
+            {
+                var card = Cards()[hero - 1];
+                var data = new PointerEventData(EventSystem.current)
+                {
+                    button = PointerEventData.InputButton.Left,
+                    pointerPressRaycast = new RaycastResult { gameObject = Portrait(card).gameObject },
+                    position = RectTransformUtility.WorldToScreenPoint(null, Slot<RectTransform>(slot, "area").position)
+                };
+                ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.beginDragHandler);
+                ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.endDragHandler);
+            }
+
+            void LoadPicks(IReadOnlyList<int> values)
+            {
+                for (int i = 0; i < original.Length; i++)
+                    tactics.RemovePick(0, 0);
+                for (int i = 0; i < values.Count; i++)
+                    if (values[i] != 0)
+                        tactics.ReplacePick(0, i, values[i]);
+            }
+
+            LoadPicks(new[] { 1, 0, 0, 6, 12 });
+            selector.Show(league, 0);
+            Drop(2, 8);
+            Require(tactics.GetPickPreferences(0)[1] == 2 && tactics.GetPickPreferences(0)[8] == 0 &&
+                !Portrait(Cards()[1]).raycastTarget, "Dropping on an empty ninth slot must append to the first gap immediately.");
+            Drop(3, 0);
+            Drop(2, 8);
+            Require(tactics.GetPickPreferences(0)[0] == 3 && tactics.GetPickPreferences(0).Count(id => id == 2) == 1,
+                "Dropping on an occupied slot must replace it; a picked portrait cannot be dragged a second time.");
+            Click(Slot<Button>(0, "remove"));
+            Click(Bound<Button>(selector, "close"));
+            selector.Show(league, 0);
+            Require(tactics.GetPickPreferences(0).SequenceEqual(new[] { 2, 6, 12, 0, 0, 0, 0, 0, 0 }) &&
+                tactics.GetPickPreferences(1).SequenceEqual(other) && Cards().Length == 30,
+                "Removing a Pick must compact the starter's preferences; closing and reopening must keep the edit and leave teammates unchanged.");
+            LoadPicks(original);
+            selector.Close();
             Object.Destroy(selector.gameObject);
         }
 
