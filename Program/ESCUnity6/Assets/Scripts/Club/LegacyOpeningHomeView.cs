@@ -25,12 +25,14 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyOpeningMailbox mailboxPrefab;
         [SerializeField] private LegacyOpeningMobaOverview pregamePrefab;
         [SerializeField] private LegacyOpeningMobaDraftBoard draftBoardPrefab;
+        [SerializeField] private LegacyTeamInitView rosterPrefab;
 
         private LegacyOpeningLeague league;
-        private LegacyOpeningHomeNav email, pregameNav;
+        private LegacyOpeningHomeNav email, pregameNav, staffNav;
         private LegacyOpeningMailbox mailbox;
         private LegacyOpeningMobaOverview pregame;
         private LegacyOpeningMobaDraftBoard draftBoard;
+        private LegacyTeamInitView roster;
         private CanvasGroup draftInputLock;
         private Coroutine advancing;
         private DateTime currentDate;
@@ -39,7 +41,8 @@ namespace ESportsClub.Club
         internal DateTime CurrentDate => currentDate;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
-            (pregame != null && pregame.gameObject.activeInHierarchy) || draftBoard != null || advancing != null;
+            (pregame != null && pregame.gameObject.activeInHierarchy) ||
+            (roster != null && roster.gameObject.activeInHierarchy) || draftBoard != null || advancing != null;
 
         private void Awake() => continueButton.onClick.AddListener(Continue);
 
@@ -61,6 +64,10 @@ namespace ESportsClub.Club
                     case "pergame":
                         pregameNav = button;
                         open = OpenPregame;
+                        break;
+                    case "staff":
+                        staffNav = button;
+                        open = OpenRoster;
                         break;
                 }
                 button.Bind(item.icon, open);
@@ -87,6 +94,7 @@ namespace ESportsClub.Club
             }
             if (email == null)
                 CreateNavigation();
+            CloseRoster();
             gameObject.SetActive(true);
             SetDate(day);
             isFixtureFinished = _ => false;
@@ -112,6 +120,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || draftBoard != null)
                 return;
+            CloseRoster();
             if (league.WelcomeMail is { IsRead: false })
             {
                 OpenEmail();
@@ -167,6 +176,7 @@ namespace ESportsClub.Club
                 return false;
 
             SetDate(day);
+            CloseRoster();
             isFixtureFinished = isFinished;
             continueButton.gameObject.SetActive(false);
             if (mailbox != null)
@@ -178,6 +188,7 @@ namespace ESportsClub.Club
 
         internal void OpenDraft(LegacyOpeningMobaDraft draft)
         {
+            CloseRoster();
             pregame?.Close();
             continueButton.gameObject.SetActive(false);
             if (draftInputLock == null)
@@ -211,6 +222,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null)
                 return;
+            CloseRoster();
             if (mailbox == null)
                 mailbox = Instantiate(mailboxPrefab, transform, false);
             if (pregame != null)
@@ -225,12 +237,40 @@ namespace ESportsClub.Club
         {
             if (advancing != null || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
+            CloseRoster();
             GetPregame().Show(league, league.GetNextPlayerFixture(currentDate, isFixtureFinished));
             continueButton.gameObject.SetActive(true);
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
             pregameNav.SetSelected(true);
+        }
+
+        private void OpenRoster()
+        {
+            if (advancing != null || draftBoard != null)
+                return;
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            pregame?.Close();
+            email.SetSelected(false);
+            staffNav.SetSelected(true);
+            if (roster == null)
+            {
+                roster = Instantiate(rosterPrefab, transform, false);
+                roster.Back += CloseRoster;
+            }
+            roster.transform.SetAsLastSibling();
+            roster.ShowConfirmedRoster(league, "LTPL", currentDate);
+        }
+
+        private void CloseRoster()
+        {
+            if (roster != null)
+            {
+                roster.gameObject.SetActive(false);
+                staffNav.SetSelected(false);
+            }
         }
 
         private LegacyOpeningMobaOverview GetPregame()

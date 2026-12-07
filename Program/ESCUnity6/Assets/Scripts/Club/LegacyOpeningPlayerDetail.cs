@@ -44,6 +44,7 @@ namespace ESportsClub.Club
         private void LateUpdate() => LayoutSections();
 
         internal void BindEdit(UnityEngine.Events.UnityAction open) => edit.onClick.AddListener(open);
+        internal void SetEditVisible(bool visible) => edit.gameObject.SetActive(visible);
 
         private void ShowAbility(bool show)
         {
@@ -60,9 +61,9 @@ namespace ESportsClub.Club
 
         internal void SetVisible(bool visible) => scroll.gameObject.SetActive(visible);
 
-        internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, Func<string, string> positionLabel)
+        internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
+            Func<string, string> positionLabel, DateTime date)
         {
-            var date = league.OpeningDate;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
             fullName.text = person.Name;

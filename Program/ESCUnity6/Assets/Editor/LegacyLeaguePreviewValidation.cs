@@ -468,13 +468,37 @@ namespace ESportsClub.Editor
             var continueButton = home.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Next");
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
-                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[^1] }) &&
+                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[3], nav[^1] }) &&
                 continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
                 "The HUD must keep the original navigation and show the enabled opening calendar action.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             Require(mailbox != null && !Bound<Text>(nav[0], "unread").gameObject.activeInHierarchy &&
                 Bound<Image>(nav[0], "frame").color == new SerializedObject(nav[0]).FindProperty("selectedFrame").colorValue,
                 "Auto-opening the welcome letter must select Email and clear its unread badge.");
+            Click(Bound<Button>(nav[3], "button"));
+            var roster = home.GetComponentInChildren<LegacyTeamInitView>();
+            var staff = Bound<LegacyOpeningStaffDetail>(roster, "staffDetail");
+            Require(!mailbox.gameObject.activeInHierarchy &&
+                Bound<TMP_Text>(staff, "heading").text == league.Coach.Value.Staff.Name &&
+                !Bound<Button>(roster, "start").gameObject.activeSelf &&
+                !Bound<Button>(roster, "rerollMembers").gameObject.activeSelf &&
+                !Bound<Button>(roster, "rerollCoach").gameObject.activeSelf &&
+                !Bound<Button>(roster, "rerollObserver").gameObject.activeSelf,
+                "Club personnel must open the appointed coach without enabling team-creation actions.");
+            var observer = Bound<LegacyRosterCard>(roster, "observer");
+            Click(Bound<Button>(observer, "selectPlayer"));
+            Require(Bound<TMP_Text>(staff, "heading").text == league.Observer.Value.Staff.Name,
+                "The club roster must show the confirmed analyst.");
+            var player = Bound<LegacyRosterCard>(roster, "memberTemplate");
+            Click(Bound<Button>(player, "selectPlayer"));
+            var detail = Bound<LegacyOpeningPlayerDetail>(roster, "playerDetail");
+            Require(Bound<TMP_Text>(detail, "heading").text == league.Teams.Single(team => team.ClubId == int.MaxValue)
+                .Members[0].Draft.PlayerIdentity.Nickname && !Bound<Button>(detail, "edit").gameObject.activeSelf,
+                "The personnel view must show the confirmed starter without exposing the setup editor.");
+            Click(Bound<Button>(roster, "back"));
+            Require(!roster.gameObject.activeSelf && continueButton.IsInteractable(),
+                "Back from club personnel must restore the home controls.");
+            Click(email);
 
             var message = Bound<GameObject>(mailbox, "message");
             var unread = Bound<Text>(mailbox, "unreadCount");

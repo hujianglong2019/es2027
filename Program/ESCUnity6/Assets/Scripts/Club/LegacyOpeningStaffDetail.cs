@@ -68,6 +68,12 @@ namespace ESportsClub.Club
             observer.badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
         }
 
+        internal void SetEditVisible(bool visible)
+        {
+            coach.edit.gameObject.SetActive(visible);
+            observer.edit.gameObject.SetActive(visible);
+        }
+
         internal void Show(LegacyOpeningStaff.Appointment appointment, DateTime date, bool isCoach)
         {
             var view = isCoach ? coach : observer;

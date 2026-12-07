@@ -17,6 +17,7 @@ namespace ESportsClub.Club
         [SerializeField] private string[] positionKeys, positionLabels;
 
         private LegacyOpeningLeague league;
+        private DateTime viewDate;
         private LegacyRosterCard[] members;
         private CanvasGroup input;
         private int selectedMember;
@@ -63,10 +64,31 @@ namespace ESportsClub.Club
             if (state == null || state.Stage != LegacyOpeningLeague.OpeningStage.TeamSetup)
                 throw new InvalidOperationException("The original team setup view needs an opening lineup.");
 
+            ShowLineup(state, competition, badgePalette, state.OpeningDate, false);
+        }
+
+        internal void ShowConfirmedRoster(LegacyOpeningLeague state, string competition, DateTime day)
+        {
+            if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
+                throw new InvalidOperationException("Confirm the lineup before viewing club personnel.");
+            ShowLineup(state, competition, state.IdentityEditConfig.Colors, day, true);
+            ShowStaff(Detail.Coach);
+        }
+
+        private void ShowLineup(LegacyOpeningLeague state, string competition, Color[] badgePalette,
+            DateTime day, bool readOnly)
+        {
             league = state;
+            viewDate = day;
             selectedMember = 0;
             selectedDetail = Detail.Player;
             gameObject.SetActive(true);
+            rerollMembers.gameObject.SetActive(!readOnly);
+            rerollCoach.gameObject.SetActive(!readOnly);
+            rerollObserver.gameObject.SetActive(!readOnly);
+            start.gameObject.SetActive(!readOnly);
+            playerDetail.SetEditVisible(!readOnly);
+            staffDetail.SetEditVisible(!readOnly);
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, badgePalette);
             staffDetail.SetClub(league.PlayerClub, badgePalette);
             ShowMembers();
@@ -83,8 +105,8 @@ namespace ESportsClub.Club
 
         internal void RefreshStaffEdits()
         {
-            coach.Show(league.Coach.Value.Staff, league.OpeningDate);
-            observer.Show(league.Observer.Value.Staff, league.OpeningDate);
+            coach.Show(league.Coach.Value.Staff, viewDate);
+            observer.Show(league.Observer.Value.Staff, viewDate);
             if (selectedDetail != Detail.Player)
                 ShowStaff(selectedDetail);
         }
@@ -96,7 +118,7 @@ namespace ESportsClub.Club
             if (lineup.Count != members.Length)
                 throw new InvalidOperationException("Opening lineup size changed during team setup.");
             for (int i = 0; i < members.Length; i++)
-                members[i].Show(lineup[i].Draft, league.OpeningDate, league.RatingMagnification, PositionLabel);
+                members[i].Show(lineup[i].Draft, viewDate, league.RatingMagnification, PositionLabel);
             if (selectedDetail == Detail.Player)
                 ShowMemberDetail(selectedMember);
         }
@@ -107,7 +129,7 @@ namespace ESportsClub.Club
             selectedDetail = Detail.Player;
             staffDetail.gameObject.SetActive(false);
             playerDetail.SetVisible(true);
-            playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel);
+            playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel, viewDate);
         }
 
         private void ShowStaff(Detail role)
@@ -116,7 +138,7 @@ namespace ESportsClub.Club
             bool isCoach = role == Detail.Coach;
             var appointment = isCoach ? league.Coach.Value : league.Observer.Value;
             playerDetail.SetVisible(false);
-            staffDetail.Show(appointment, league.OpeningDate, isCoach);
+            staffDetail.Show(appointment, viewDate, isCoach);
         }
 
         private LegacyRosterCard[] CreateMemberCards(int count)
