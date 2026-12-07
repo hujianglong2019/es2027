@@ -20,6 +20,7 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyClubBadgeView clubBadge;
         [SerializeField] private LegacyOpeningHomeNav navTemplate;
         [SerializeField] private Navigation[] navigation;
+        [SerializeField] private Button continueButton;
         [SerializeField] private LegacyOpeningMailbox mailboxPrefab;
         [SerializeField] private LegacyOpeningMobaOverview pregamePrefab;
 
@@ -27,6 +28,8 @@ namespace ESportsClub.Club
         private LegacyOpeningHomeNav email, pregameNav;
         private LegacyOpeningMailbox mailbox;
         private LegacyOpeningMobaOverview pregame;
+        private DateTime currentDate;
+        private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
 
         private void CreateNavigation()
         {
@@ -61,9 +64,8 @@ namespace ESportsClub.Club
             if (email == null)
                 CreateNavigation();
             gameObject.SetActive(true);
-            var openingDate = league.OpeningDate;
-            date.text = openingDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-            weekday.text = weekdayLabels[(int)openingDate.DayOfWeek];
+            SetDate(league.OpeningDate);
+            isFixtureFinished = _ => false;
             funds.text = FormattableString.Invariant($"${league.InitialFunds:N0}");
             funds.color = FundsColor(league);
             credit.text = league.InitialCredit.ToString(CultureInfo.InvariantCulture);
@@ -74,10 +76,35 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             if (pregame != null)
                 pregame.Close();
+            continueButton.gameObject.SetActive(true);
             email.SetSelected(false);
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false })
                 OpenEmail();
+        }
+
+        public bool TryShowMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished,
+            Action<LegacyOpeningMobaDraft> openDraft)
+        {
+            if (league == null)
+                throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
+            if (!GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
+                return false;
+
+            SetDate(day);
+            isFixtureFinished = isFinished;
+            continueButton.gameObject.SetActive(false);
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            email.SetSelected(false);
+            return true;
+        }
+
+        private void SetDate(DateTime day)
+        {
+            currentDate = day.Date;
+            date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
         }
 
         private Color FundsColor(LegacyOpeningLeague state)
@@ -98,23 +125,33 @@ namespace ESportsClub.Club
             if (pregame != null)
                 pregame.Close();
             email.SetSelected(true);
-            mailbox.Show(league, league.OpeningDate);
+            mailbox.Show(league, currentDate);
             UpdateUnread();
         }
 
         private void OpenPregame()
         {
-            if (pregame == null)
-            {
-                pregame = Instantiate(pregamePrefab, transform, false);
-                pregame.Closed += () => pregameNav.SetSelected(false);
-            }
-            // This HUD is scoped to the confirmed opening, before any results or day advancement exist.
-            pregame.Show(league, league.GetNextPlayerFixture(league.OpeningDate, _ => false));
+            GetPregame().Show(league, league.GetNextPlayerFixture(currentDate, isFixtureFinished));
+            continueButton.gameObject.SetActive(true);
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
             pregameNav.SetSelected(true);
+        }
+
+        private LegacyOpeningMobaOverview GetPregame()
+        {
+            if (pregame == null)
+            {
+                pregame = Instantiate(pregamePrefab, transform, false);
+                pregame.gameObject.SetActive(false);
+                pregame.Closed += () =>
+                {
+                    continueButton.gameObject.SetActive(true);
+                    pregameNav.SetSelected(false);
+                };
+            }
+            return pregame;
         }
 
         private void UpdateUnread() =>

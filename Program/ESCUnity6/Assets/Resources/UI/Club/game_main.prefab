@@ -2154,6 +2154,7 @@ MonoBehaviour:
   cupPoints: {fileID: 11431506}
   clubBadge: {fileID: 11464658}
   navTemplate: {fileID: 11447624}
+  continueButton: {fileID: 11495310}
   weekdayLabels:
   - "星期日"
   - "星期一"

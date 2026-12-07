@@ -55,7 +55,7 @@ namespace ESportsClub.Club
             public string key, text;
         }
 
-        [SerializeField] private Button close, overviewTab, tacticsTab, bpTab, adjust;
+        [SerializeField] private Button close, startMatch, overviewTab, tacticsTab, bpTab, adjust;
         [SerializeField] private RectTransform body, mediaItem, selectedTab;
         [SerializeField] private LegacyOpeningMobaTacticsPanel tacticsPrefab;
         [SerializeField] private LegacyOpeningMobaBpPanel bpPrefab;
@@ -73,6 +73,8 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaTacticsPanel tactics;
         private LegacyOpeningMobaBpPanel bp;
         private CanvasGroup interactionGroup;
+        private Action requestDraft;
+        private int matchDayStep;
 
         internal event Action Closed;
 
@@ -80,6 +82,7 @@ namespace ESportsClub.Club
         {
             interactionGroup = gameObject.AddComponent<CanvasGroup>();
             close.onClick.AddListener(Close);
+            startMatch.onClick.AddListener(AdvanceMatchPreparation);
             overviewTab.onClick.AddListener(OpenOverview);
             tacticsTab.onClick.AddListener(OpenTactics);
             bpTab.onClick.AddListener(OpenBpSettings);
@@ -90,7 +93,24 @@ namespace ESportsClub.Club
             pastRecords.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 0f);
         }
 
-        public void Show(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture)
+        public void Show(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture) =>
+            Show(state, fixture, null);
+
+        internal bool TryShowMatchDay(LegacyOpeningLeague state, DateTime currentDate,
+            Predicate<LegacyOpeningLeague.PlayerFixture> isFinished, Action<LegacyOpeningMobaDraft> openDraft)
+        {
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+            if (openDraft == null)
+                throw new ArgumentNullException(nameof(openDraft));
+            var fixture = state.GetDuePlayerFixture(currentDate, isFinished);
+            if (fixture == null)
+                return false;
+            Show(state, fixture, () => openDraft(state.CreateDueMobaDraft(currentDate, isFinished)));
+            return true;
+        }
+
+        private void Show(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture, Action startDraft)
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
@@ -99,9 +119,35 @@ namespace ESportsClub.Club
 
             league = state;
             currentFixture = fixture;
+            requestDraft = startDraft;
+            matchDayStep = 0;
+            startMatch.gameObject.SetActive(startDraft != null);
             OpenOverview();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
+        }
+
+        private void AdvanceMatchPreparation()
+        {
+            if (requestDraft == null)
+                return;
+            switch (matchDayStep)
+            {
+                case 0:
+                    matchDayStep++;
+                    OpenTactics();
+                    break;
+                case 1:
+                    matchDayStep++;
+                    OpenBpSettings();
+                    break;
+                default:
+                    var open = requestDraft;
+                    requestDraft = null;
+                    startMatch.gameObject.SetActive(false);
+                    open();
+                    break;
+            }
         }
 
         private void OpenOverview()
@@ -158,6 +204,8 @@ namespace ESportsClub.Club
         {
             if (!gameObject.activeSelf)
                 return;
+            requestDraft = null;
+            startMatch.gameObject.SetActive(false);
             gameObject.SetActive(false);
             Closed?.Invoke();
         }

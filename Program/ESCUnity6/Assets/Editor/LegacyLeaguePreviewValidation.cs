@@ -587,6 +587,49 @@ namespace ESportsClub.Editor
             Require(home.GetComponentsInChildren<LegacyOpeningMobaOverview>(true).Single() == panel &&
                 TextValue("date") == "22/01/2017" && left.gameObject.activeInHierarchy,
                 "The original navigation must reopen a single overview on the upcoming opening match.");
+            ValidateMatchDayPregame(home, panel, first, regular);
+        }
+
+        private static void ValidateMatchDayPregame(LegacyOpeningHomeView home, LegacyOpeningMobaOverview panel,
+            LegacyOpeningLeague.PlayerFixture first, LegacyOpeningLeague.PlayerFixture regular)
+        {
+            var start = Bound<Button>(panel, "startMatch");
+            var continueButton = Bound<Button>(home, "continueButton");
+            var tacticsTab = Bound<Button>(panel, "tacticsTab");
+            var bpTab = Bound<Button>(panel, "bpTab");
+            var marker = Bound<RectTransform>(panel, "selectedTab");
+            var opened = new List<LegacyOpeningMobaDraft>();
+
+            Require(!home.TryShowMatchDay(first.Date.AddDays(-1), _ => false, opened.Add) &&
+                !home.TryShowMatchDay(first.Date, match => match == first, opened.Add) &&
+                !start.gameObject.activeInHierarchy && continueButton.gameObject.activeInHierarchy,
+                "An upcoming or completed fixture must not gain the match-day Start action.");
+            Require(home.TryShowMatchDay(first.Date.Date, _ => false, opened.Add) &&
+                start.gameObject.activeInHierarchy && !continueButton.gameObject.activeInHierarchy &&
+                Bound<Text>(home, "date").text == "22/01/2017",
+                "A due friendly must show Start Match instead of Continue and retain its actual date before kickoff.");
+            Canvas.ForceUpdateCanvases();
+            Require(RendersFullLabel(start.GetComponentInChildren<Text>()), "The original Start Match label must render in full.");
+
+            Click(bpTab);
+            Click(start);
+            Require(marker.anchoredPosition == ((RectTransform)tacticsTab.transform).anchoredPosition && opened.Count == 0,
+                "The first Start click must open tactics even if the player already viewed BP manually.");
+            Click(start);
+            Require(marker.anchoredPosition == ((RectTransform)bpTab.transform).anchoredPosition && opened.Count == 0,
+                "The second Start click must open the original BP settings before entering the active draft.");
+            Click(start);
+            Require(opened.Count == 1 && opened[0].Fixture == first && opened[0].RequiresPlayerChoice &&
+                !start.gameObject.activeInHierarchy, "The third click must request a single active draft for the due friendly.");
+
+            Require(home.TryShowMatchDay(regular.Date.Date, _ => false, opened.Add),
+                "Match-day preparation must also accept the first league fixture.");
+            Click(start);
+            Require(marker.anchoredPosition == ((RectTransform)tacticsTab.transform).anchoredPosition && opened.Count == 1,
+                "A new match-day entry must start its preparation sequence from the overview again.");
+            Click(Bound<Button>(panel, "close"));
+            Require(!start.gameObject.activeInHierarchy && continueButton.gameObject.activeInHierarchy && opened.Count == 1,
+                "Closing match-day preparation must clear Start Match and restore Continue.");
         }
 
         private static void ValidateMobaTacticsPanel(LegacyOpeningMobaOverview panel, LegacyOpeningLeague league,
