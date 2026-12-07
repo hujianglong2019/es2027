@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings and welcome mailbox.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD and welcome mailbox.");
             }
             catch (Exception exception)
             {
@@ -388,10 +388,10 @@ namespace ESportsClub.Editor
             ValidatePlayerEditor(host.GetComponentInChildren<LegacyOpeningPlayerEditView>(true), detail, cards, rollPlayers, league);
             ValidateStaffEditor(host.GetComponentInChildren<LegacyOpeningStaffEditView>(true), staffDetail, coach, observer, league);
             Click(back);
-            ValidateWelcomeMailbox(picker.GetComponentInParent<Canvas>());
+            ValidateHomeAndMailbox(picker.GetComponentInParent<Canvas>());
         }
 
-        private static void ValidateWelcomeMailbox(Canvas canvas)
+        private static void ValidateHomeAndMailbox(Canvas canvas)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -404,16 +404,43 @@ namespace ESportsClub.Editor
                 return opening;
             }
 
-            var prefab = Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox");
-            Require(prefab != null, "The original mailbox prefab must be available to the club UI.");
-            var mailbox = Object.Instantiate(prefab, canvas.transform, false);
-            foreach (Transform child in mailbox.GetComponentsInChildren<Transform>(true))
-                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
-                    $"Missing mailbox script on {child.name}.");
+            var prefab = Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main");
+            Require(prefab != null, "The original HUD prefab must be available to the club UI.");
+            var home = Object.Instantiate(prefab, canvas.transform, false);
             var league = Confirmed(true);
-            Require(!league.WelcomeMail.IsRead, "The welcome letter must be unread before entering the mailbox.");
-            mailbox.Show(league, league.OpeningDate);
+            Require(!league.WelcomeMail.IsRead, "The welcome letter must be unread before entering the club home.");
+            home.Show(league);
             Canvas.ForceUpdateCanvases();
+            foreach (Transform child in home.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing home or mailbox script on {child.name}.");
+            foreach (var (field, expected) in new[]
+                { ("date", "19/01/2017"), ("weekday", "\u661F\u671F\u56DB"), ("funds", "$300,000"), ("credit", "5"), ("cupPoints", "0") })
+            {
+                var label = Bound<Text>(home, field);
+                var size = label.rectTransform.rect.size;
+                Require(label.text == expected && label.preferredWidth <= size.x &&
+                    (label.preferredHeight <= size.y || label.verticalOverflow == VerticalWrapMode.Overflow),
+                    $"The full opening {field} must fit in the original HUD ({label.text}).");
+            }
+            var badge = Bound<LegacyClubBadgeView>(home, "clubBadge");
+            Require(Bound<Text>(badge, "_name").text == league.PlayerClub.Name &&
+                Bound<Image>(badge, "_logo").sprite.name == "club_icon_logo_1",
+                "The header must use the created club's actual badge and legacy uGUI name label.");
+            string[] navNames =
+                { "email", "construction", "business", "staff", "scouting", "teamrelationmanager", "training", "communication", "pergame" };
+            var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>();
+            var email = Bound<Button>(nav[0], "button");
+            var continueButton = home.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Next");
+            Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
+                nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
+                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(nav.Take(1)) &&
+                !continueButton.IsInteractable(),
+                "The HUD must use the original navigation order and icons without enabling unmigrated actions.");
+            var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            Require(mailbox != null && !Bound<Text>(nav[0], "unread").gameObject.activeInHierarchy &&
+                Bound<Image>(nav[0], "frame").color == new SerializedObject(nav[0]).FindProperty("selectedFrame").colorValue,
+                "Auto-opening the welcome letter must select Email and clear its unread badge.");
 
             var message = Bound<GameObject>(mailbox, "message");
             var unread = Bound<Text>(mailbox, "unreadCount");
@@ -460,14 +487,20 @@ namespace ESportsClub.Editor
                 "Returning to All must restore the welcome row.");
             Click(Bound<Button>(mailbox, "close"));
             Require(!mailbox.gameObject.activeSelf, "The message panel's original close button must hide the mailbox.");
+            Click(email);
+            Require(message.activeInHierarchy && home.GetComponentsInChildren<LegacyOpeningMailbox>(true).Length == 1,
+                "The original Email button must reopen the read welcome letter without cloning the inbox.");
 
             var blocked = Confirmed(false);
-            mailbox.Show(blocked, blocked.OpeningDate);
+            home.Show(blocked);
+            Require(!mailbox.gameObject.activeSelf,
+                "Opening the HUD with welcome mail disabled must not automatically open the inbox.");
+            Click(email);
             Require(empty.gameObject.activeSelf && !message.activeSelf && unread.text == "0" &&
                 !groups.Any(group => Bound<Button>(group, "row").gameObject.activeSelf) &&
                 blocked.FriendlyFixtures.Count == 2,
                 "Disabling welcome mail must produce an empty mailbox without removing its friendlies.");
-            Object.Destroy(mailbox.gameObject);
+            Object.Destroy(home.gameObject);
         }
 
         private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,

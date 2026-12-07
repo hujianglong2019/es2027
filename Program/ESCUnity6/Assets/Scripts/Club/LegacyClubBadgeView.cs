@@ -15,6 +15,7 @@ namespace ESportsClub.Club
         [SerializeField] private Image _di2;
         [SerializeField] private Image _logo;
         [SerializeField] private TMP_Text _textMeshName;
+        [SerializeField] private Text _name;
 
         private static readonly Dictionary<string, Sprite> Sprites = new();
 
@@ -50,8 +51,18 @@ namespace ESportsClub.Club
                     throw new InvalidDataException($"Invalid legacy club badge '{figure}'.");
             if (values[2] >= palette.Length || values[3] >= palette.Length || values[5] >= palette.Length)
                 throw new ArgumentOutOfRangeException(nameof(figure), figure, "Legacy club badge colors are outside the palette.");
-            _textMeshName.richText = false;
-            _textMeshName.text = clubName;
+            if (_textMeshName == null && _name == null)
+                throw new InvalidOperationException("The legacy club badge has no club name label.");
+            if (_textMeshName != null)
+            {
+                _textMeshName.richText = false;
+                _textMeshName.text = clubName;
+            }
+            if (_name != null)
+            {
+                _name.supportRichText = false;
+                _name.text = clubName;
+            }
             ShowBadge(values[0], values[1], palette[values[2]], palette[values[3]], values[4], palette[values[5]]);
         }
 

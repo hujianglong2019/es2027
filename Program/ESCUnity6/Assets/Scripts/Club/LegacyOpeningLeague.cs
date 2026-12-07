@@ -124,6 +124,7 @@ namespace ESportsClub.Club
         }
 
         private const int PlayerClubId = int.MaxValue;
+        public const int InitialCupPoints = 0;
         internal const string DefaultSecretaryName = "STRINGS.UI.STAFF.CLUBSECRETARY";
         private static readonly IReadOnlyDictionary<int, float> NoRelations =
             new ReadOnlyDictionary<int, float>(new Dictionary<int, float>());
