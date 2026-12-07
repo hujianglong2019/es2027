@@ -96,18 +96,33 @@ namespace ESportsClub.Club
 
         internal sealed class Catalog
         {
-            internal readonly struct Champion
+            internal sealed class Champion
             {
                 public readonly int Id;
                 public readonly string NameKey, Image;
-                public readonly string[] Roles;
+                public readonly int Defense, Offense, Difficulty;
+                public readonly string[] Roles, StrongTerms;
+                public readonly int[] RoleRatings, Partners, Counters;
+                public readonly string GoldNeed;
 
-                public Champion(int id, string nameKey, string image, string[] roles)
+                public Champion(int id, LuaTable row)
                 {
+                    string context = $"CfgChampions[{id}]";
                     Id = id;
-                    NameKey = nameKey;
-                    Image = image;
-                    Roles = roles;
+                    NameKey = Text(row, "name", context);
+                    Image = Text(row, "image", context);
+                    Defense = Integer(row, "defenseAbility", context);
+                    Offense = Integer(row, "offenseAbility", context);
+                    Difficulty = Integer(row, "playDiffculty", context);
+                    Roles = Strings(row, "role", context);
+                    RoleRatings = Integers(row, "roleAbility", context);
+                    StrongTerms = Strings(row, "strongTerm", context);
+                    GoldNeed = Text(row, "goldNeed", context);
+                    Partners = Integers(row, "partnerChampions", context);
+                    Counters = Integers(row, "restraintChampions", context);
+                    if (Integer(row, "id", context) != Id || Roles.Length == 0 || Roles.Length != RoleRatings.Length ||
+                        Defense is < 0 or > 10 || Offense is < 0 or > 10 || Difficulty is < 0 or > 10)
+                        throw new InvalidDataException($"{context} has an inconsistent ID, role ratings or ability bar values.");
                 }
             }
 
@@ -116,7 +131,12 @@ namespace ESportsClub.Club
             private readonly Dictionary<int, (float Common, float Specified)> costs = new();
             private readonly Dictionary<int, (float Min, float Max)> aging = new();
             private readonly List<Champion> heroCatalog = new();
+            private readonly Dictionary<int, Champion> heroById = new();
+            private readonly Dictionary<string, (string NameKey, string DetailKey)> heroCopy = new(StringComparer.Ordinal);
+            private readonly Dictionary<int, List<int>> counteredBy = new();
             private readonly int lastAge;
+
+            internal IReadOnlyList<Champion> Champions { get; }
 
             public Catalog(LuaTable members, LuaTable champions)
             {
@@ -127,17 +147,42 @@ namespace ESportsClub.Club
                 {
                     using (row)
                     {
-                        string context = $"CfgChampions[{id}]";
-                        string[] roles = Strings(row, "role", context);
-                        if (Integer(row, "id", context) != id || roles.Length == 0)
-                            throw new InvalidDataException($"{context} has an inconsistent ID or no roles.");
-                        heroCatalog.Add(new Champion(id, Text(row, "name", context), Text(row, "image", context), roles));
-                        foreach (string role in roles.Distinct())
+                        var hero = new Champion(id, row);
+                        heroCatalog.Add(hero);
+                        heroById.Add(id, hero);
+                        foreach (string role in hero.Roles.Distinct())
                             Add(heroIds, role, id);
                     }
                 });
                 // The unmodded champion table is an array; the old dictionary retains its insertion order.
                 heroCatalog.Sort((left, right) => left.Id.CompareTo(right.Id));
+                Champions = heroCatalog.AsReadOnly();
+                using var contentRows = Table(champions, "CfgContentText", "CfgMOBASimChampions.lua");
+                contentRows.ForEach<string, LuaTable>((id, row) =>
+                {
+                    using (row)
+                    {
+                        string context = $"CfgContentText[{id}]";
+                        if (Text(row, "id", context) != id)
+                            throw new InvalidDataException($"{context} has an inconsistent ID.");
+                        heroCopy.Add(id, (Text(row, "name", context), Text(row, "detail", context)));
+                    }
+                });
+                foreach (var hero in heroCatalog)
+                {
+                    foreach (string key in hero.Roles.Concat(hero.StrongTerms).Append(hero.GoldNeed))
+                        if (!heroCopy.ContainsKey(key))
+                            throw new InvalidDataException($"Champion {hero.Id} references unknown hero copy '{key}'.");
+                    foreach (int id in hero.Partners.Concat(hero.Counters))
+                        if (!heroById.ContainsKey(id))
+                            throw new InvalidDataException($"Champion {hero.Id} references unknown champion {id}.");
+                    foreach (int opponent in hero.Counters)
+                    {
+                        if (!counteredBy.TryGetValue(opponent, out var counters))
+                            counteredBy.Add(opponent, counters = new List<int>());
+                        counters.Add(hero.Id);
+                    }
+                }
                 using var effectRows = Table(champions, "CfgMobaSkill", "CfgMOBASimChampions.lua");
                 effectRows.ForEach<int, LuaTable>((id, row) =>
                 {
@@ -205,14 +250,19 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("CfgAbilityAging is empty.");
             }
 
-            internal bool ContainsChampion(int id) => heroCatalog.Exists(hero => hero.Id == id);
+            internal bool ContainsChampion(int id) => heroById.ContainsKey(id);
 
-                internal Champion GetChampion(int id)
-                {
-                    int index = heroCatalog.FindIndex(hero => hero.Id == id);
-                    return index >= 0 ? heroCatalog[index] :
-                        throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown MOBA champion.");
-                }
+            internal Champion GetChampion(int id) => heroById.TryGetValue(id, out var champion) ? champion :
+                throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown MOBA champion.");
+
+            internal (string NameKey, string DetailKey) GetHeroCopy(string key) =>
+                Required(heroCopy, key, "CfgContentText");
+
+            internal IReadOnlyList<int> GetCounteredBy(int id)
+            {
+                GetChampion(id);
+                return counteredBy.TryGetValue(id, out var counters) ? counters.AsReadOnly() : Array.Empty<int>();
+            }
 
             public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
                 new(this, row, context, positionCount);

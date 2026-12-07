@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics and isolated BP settings.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics and isolated BP settings and ban selector.");
             }
             catch (Exception exception)
             {
@@ -710,9 +710,112 @@ namespace ESportsClub.Editor
                 league.MobaBanPickMode == LegacyOpeningMobaTactics.BanPickMode.CustomAuto,
                 "Refreshing BP settings must reuse rows and follow the edited starter and preference order.");
             league.ExchangeMobaStarters(0, 1);
+            ValidateMobaBanSelector(parent, league, team.MobaTactics);
             Click(ModeToggle(0));
             settings.gameObject.SetActive(false);
             Object.Destroy(settings.gameObject);
+        }
+
+        private static void ValidateMobaBanSelector(Transform parent, LegacyOpeningLeague league, LegacyOpeningMobaTactics tactics)
+        {
+            var prefab = Resources.Load<LegacyOpeningMobaBanSelector>("UI/Club/moba_ban_preferences");
+            Require(prefab != null, "The original ban selector is missing.");
+            var selector = Object.Instantiate(prefab, parent, false);
+            foreach (Transform child in selector.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing original ban selector adapter on {child.name}.");
+            selector.Show(league);
+            Canvas.ForceUpdateCanvases();
+
+            var grid = Bound<ScrollRect>(selector, "grid");
+            LegacyOpeningMobaBanCard[] Cards() => grid.content.GetComponentsInChildren<LegacyOpeningMobaBanCard>();
+            Image Portrait(LegacyOpeningMobaBanCard card) => Bound<Image>(card, "portrait");
+            T Slot<T>(int index, string field) where T : Object => Bound<T>(selector, $"slots.Array.data[{index}].{field}");
+            Toggle Filter(int index) => Bound<Toggle>(selector, $"filters.Array.data[{index}].toggle");
+            var cards = Cards();
+            Require(cards.Length == 30 && cards.GroupBy(card => card.transform.parent).Select(row => row.Count())
+                .SequenceEqual(new[] { 10, 10, 10 }) &&
+                cards.Select(Portrait).All(image => image.sprite != null) &&
+                cards.Select(card => Portrait(card).sprite).Distinct().Count() == 30,
+                "The full ban catalog must show 30 distinct source portraits in three ten-hero rows.");
+            Require(Portrait(cards[0]).sprite.name == "champion017" &&
+                ((Color32)Portrait(cards[0]).color).a == 30 && !Portrait(cards[0]).raycastTarget &&
+                Bound<GameObject>(cards[0], "highlight").activeInHierarchy &&
+                Enumerable.Range(0, 6).All(index => Slot<Button>(index, "remove").isActiveAndEnabled),
+                "The original six preferences must be filled, and the first catalog hero selected but not draggable.");
+
+            var detail = Bound<LegacyOpeningMobaHeroDetail>(selector, "detail");
+            Text TextEntry(string field, int i) => Bound<Text>(detail, $"{field}.Array.data[{i}]");
+            Image Related(string field, int i) => Bound<Image>(detail, $"{field}.Array.data[{i}].portrait");
+            Text RelatedLabel(string field, int i) => Bound<Text>(detail, $"{field}.Array.data[{i}].label");
+            Require(Bound<Text>(detail, "heroName").text == "\u514B\u91CC\u592B" &&
+                Bound<RectTransform>(detail, "defense").localScale.x == 0.6f &&
+                Bound<RectTransform>(detail, "offense").localScale.x == 0.8f &&
+                Bound<RectTransform>(detail, "difficulty").localScale.x == 1f &&
+                TextEntry("roles", 0).text == "\u6218\u58EB" && TextEntry("roles", 1).isActiveAndEnabled &&
+                !TextEntry("roles", 2).isActiveAndEnabled && TextEntry("strongTerms", 0).text == "\u4E2D\u671F" &&
+                Bound<Text>(detail, "equipment").text == "\u4E2D" && Related("partners", 0).sprite.name == "champion029" &&
+                RelatedLabel("partners", 0).text == Bound<Text>(cards[24], "heroName").text &&
+                !Related("counters", 0).isActiveAndEnabled &&
+                Enumerable.Range(0, 3).Select(i => Related("counteredBy", i).sprite.name)
+                    .SequenceEqual(new[] { "champion022", "champion010", "champion002" }),
+                "The first hero must show original ratings, localized role and phase, partner and the first three reverse counters.");
+
+            int[] roleCounts = { 30, 10, 11, 10, 8, 9, 9 };
+            for (int i = 1; i < roleCounts.Length; i++)
+            {
+                Click(Filter(i));
+                Require(Filter(i).isOn && !Filter(i - 1).isOn && Cards().Length == roleCounts[i] &&
+                    RendersFullLabel(Filter(i).GetComponentInChildren<Text>()),
+                    $"Ban role filter {i} must render its original label and list only matching heroes.");
+            }
+            Click(Filter(0));
+            Require(Cards().SequenceEqual(cards), "Returning to All must restore the complete original grid.");
+
+            void Drop(LegacyOpeningMobaBanCard card, int index, float offset)
+            {
+                var area = Slot<RectTransform>(index, "area");
+                var data = new PointerEventData(EventSystem.current)
+                {
+                    button = PointerEventData.InputButton.Left,
+                    pointerPressRaycast = new RaycastResult { gameObject = Portrait(card).gameObject },
+                    position = RectTransformUtility.WorldToScreenPoint(null, area.position) + Vector2.down * offset
+                };
+                ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.beginDragHandler);
+                ExecuteEvents.Execute(card.gameObject, data, ExecuteEvents.endDragHandler);
+            }
+
+            var original = tactics.CreateBanDraft();
+            Click(Slot<Button>(0, "remove"));
+            Require(!Slot<Button>(0, "remove").gameObject.activeSelf && Slot<Button>(1, "remove").isActiveAndEnabled &&
+                Portrait(cards[0]).raycastTarget && tactics.CreateBanDraft().SequenceEqual(original),
+                "Removing a draft ban must keep its hole, re-enable the portrait and not persist.");
+            Click(Bound<Button>(cards[1], "button"));
+            Require(Related("counters", 0).sprite.name == "champion020" &&
+                RelatedLabel("counters", 0).text == Bound<Text>(cards[18], "heroName").text &&
+                Bound<Text>(detail, "heroName").text != "\u514B\u91CC\u592B",
+                "Selecting a different catalog card must change the detail and show its real counter portraits.");
+            Drop(cards[1], 0, 51f);
+            Drop(cards[5], 0, 0f);
+            Require(!Slot<Button>(0, "remove").gameObject.activeSelf,
+                "A drop 51 screen pixels from a slot or a duplicate ban must not fill it.");
+            Drop(cards[1], 0, 50f);
+            Drop(cards[2], 1, 0f);
+            Require(Slot<Image>(0, "portrait").sprite.name == "champion023" &&
+                Slot<Image>(1, "portrait").sprite.name == "champion014" && tactics.CreateBanDraft().SequenceEqual(original),
+                "A drop exactly 50 screen pixels away must fill the draft hole; an occupied slot must be replaced only in the draft.");
+            selector.Cancel();
+            selector.Show(league);
+            Require(Slot<Image>(0, "portrait").sprite.name == "champion017" &&
+                Slot<Image>(1, "portrait").sprite != Portrait(cards[2]).sprite,
+                "Reopening after Cancel must reconstruct the draft from stored preferences.");
+            Click(Slot<Button>(0, "remove"));
+            Drop(cards[1], 1, 0f);
+            Click(Bound<Button>(selector, "confirm"));
+            Require(!selector.gameObject.activeSelf && tactics.CreateBanDraft().SequenceEqual(new[] { 0, 2, 12, 16, 21, 26 }),
+                "Confirm must persist the ordered draft, including a zero hole, and close the modal.");
+            tactics.ApplyBanDraft(original);
+            Object.Destroy(selector.gameObject);
         }
 
         private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,

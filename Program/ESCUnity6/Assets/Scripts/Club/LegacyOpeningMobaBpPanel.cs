@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using LocalizedCopy = ESportsClub.Club.LegacyOpeningMobaHeroDetail.LocalizedCopy;
 using Mode = ESportsClub.Club.LegacyOpeningMobaTactics.BanPickMode;
 
 namespace ESportsClub.Club
@@ -14,12 +15,6 @@ namespace ESportsClub.Club
             public Mode mode;
             public Toggle toggle;
             public string hint;
-        }
-
-        [Serializable]
-        private struct HeroLabel
-        {
-            public string key, label;
         }
 
         [Serializable]
@@ -47,7 +42,7 @@ namespace ESportsClub.Club
         [SerializeField] private float rowGap;
         [SerializeField] private string[] positionLabels;
         [SerializeField] private string benchLabel;
-        [SerializeField] private HeroLabel[] heroLabels;
+        [SerializeField] private LocalizedCopy[] heroLabels;
 
         private readonly List<LegacyOpeningMobaBpRow> rows = new();
         private LegacyOpeningLeague league;
@@ -126,10 +121,7 @@ namespace ESportsClub.Club
         private (Sprite Portrait, string Label) ResolveHero(int heroId)
         {
             var champion = league.DevelopmentRules.GetChampion(heroId);
-            int index = Array.FindIndex(heroLabels, hero => hero.key == champion.NameKey);
-            if (index < 0)
-                throw new InvalidOperationException($"Missing original display label for champion {heroId}.");
-            return (LegacyRosterPortraits.ResolveHero(champion.Image), heroLabels[index].label);
+            return (LegacyRosterPortraits.ResolveHero(champion.Image), LocalizedCopy.Resolve(heroLabels, champion.NameKey));
         }
     }
 }
