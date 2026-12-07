@@ -1,0 +1,22 @@
+source_project,source_path,unity_target_path,guid
+EMGame_A3_ShenCha,Assets/Resources/Build/Facility/SceneUnit/TrainingRoom/Level1/TrainingRoom1.prefab,Assets/Resources/Build/Facility/SceneUnit/TrainingRoom/Level1/TrainingRoom1.prefab,d53401baf32aa0a46950ebc2aa7f76eb
+EMGame_A4,Assets/Assets/Facility/ComputerScreen.cs,Assets/Scripts/Club/Facility/LegacyTrainingComputerScreen.cs,35a7faf6a2484174492e723906367509
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_aircondition.FBX,Assets/Content/Facility/FBX/model1_aircondition.FBX,112a2c2ca9dc0cd43a2c64025c1712f6
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_blackboard.FBX,Assets/Content/Facility/FBX/model1_blackboard.FBX,b4d9ec0f128321b40a539c44a8efec8d
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_bookrack.FBX,Assets/Content/Facility/FBX/model1_bookrack.FBX,8d8546948afc46b40abaf89a895621ab
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_cabinet.FBX,Assets/Content/Facility/FBX/model1_cabinet.FBX,87d8a343125e9854d84cff9432f13d9e
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_chair.FBX,Assets/Content/Facility/FBX/model1_chair.FBX,b6a9c4ddd18bce64b972d32dbc0a1718
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_computer.FBX,Assets/Content/Facility/FBX/model1_computer.FBX,7735272f2fde94d41a67d0f5fedcdcbd
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_mat.FBX,Assets/Content/Facility/FBX/model1_mat.FBX,b8448b22ecac8c148b19a7b02dd62b3d
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model1_table.FBX,Assets/Content/Facility/FBX/model1_table.FBX,6ff43839775ae634497f0efc6ec7c960
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/FBX/model_waterdrink.FBX,Assets/Content/Facility/FBX/model_waterdrink.FBX,5dd3e791f30a3b34c8af7e5249ab9c8d
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/GameScreen/Game1.png,Assets/Content/Facility/GameScreen/Game1.png,78b058d666ec4874aacb953d5a61a8ba
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/GameScreen/Game2.png,Assets/Content/Facility/GameScreen/Game2.png,61e28fe773cd60142b0c38cbbef9dc08
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/GameScreen/Game3.png,Assets/Content/Facility/GameScreen/Game3.png,df0a98312b3b82e4c9727687bc5e9428
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/GameScreen/Game4.png,Assets/Content/Facility/GameScreen/Game4.png,b006dc4fc901d8449885119e025dd529
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/Material/Sc1_WaterDrink.mat,Assets/Content/Facility/Material/Sc1_WaterDrink.mat,31f7e70cb30246d4897fa1a3f5d9f0e5
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/Material/Sc1_WaterDrink.png,Assets/Content/Facility/Material/Sc1_WaterDrink.png,2d32755feefa7344bbf4e93268ae31d4
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/Material/Scene_Texture.mat,Assets/Content/Facility/Material/Scene_Texture.mat,c8e858e4bfc7c1346b53630e8c425177
+EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/Material/Scene_Texture.png,Assets/Content/Facility/Material/Scene_Texture.png,f1c735577011ad3419b2b93cd8cb4d9d
+EMGame_A4,Assets/Scripts/Facility/3D/FacilityItem3D.cs,Assets/Scripts/Club/Facility/LegacyFacilityItem.cs,6bfa87b8edeee39438da50986014b151
+EMGame_A4,Assets/Standard Assets/Effects/ToonShading/Shaders/ToonLit.shader,Assets/Content/Facility/Standard Assets/Effects/ToonShading/Shaders/ToonLit.shader,48dca5b99d113b8d11006bab44295342
