@@ -12,7 +12,8 @@ namespace ESportsClub.Club
         internal void Show(string name, Sprite type, Sprite target, int level)
         {
             skillName.text = name;
-            typeIcon.sprite = type;
+            if (typeIcon != null)
+                typeIcon.sprite = type;
             targetIcon.sprite = target;
             stars.Show(level / 5f);
             gameObject.SetActive(true);

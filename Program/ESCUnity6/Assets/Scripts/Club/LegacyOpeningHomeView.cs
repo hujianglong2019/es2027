@@ -23,11 +23,14 @@ namespace ESportsClub.Club
         [SerializeField] private Button continueButton;
         [SerializeField] private LegacyOpeningMailbox mailboxPrefab;
         [SerializeField] private LegacyOpeningMobaOverview pregamePrefab;
+        [SerializeField] private LegacyOpeningMobaDraftBoard draftBoardPrefab;
 
         private LegacyOpeningLeague league;
         private LegacyOpeningHomeNav email, pregameNav;
         private LegacyOpeningMailbox mailbox;
         private LegacyOpeningMobaOverview pregame;
+        private LegacyOpeningMobaDraftBoard draftBoard;
+        private CanvasGroup draftInputLock;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
 
@@ -61,6 +64,13 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             league = state;
+            if (draftBoard != null)
+            {
+                draftBoard.gameObject.SetActive(false);
+                Destroy(draftBoard.gameObject);
+                draftBoard = null;
+                draftInputLock.interactable = true;
+            }
             if (email == null)
                 CreateNavigation();
             gameObject.SetActive(true);
@@ -83,12 +93,15 @@ namespace ESportsClub.Club
                 OpenEmail();
         }
 
+        public bool TryShowMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished) =>
+            TryShowMatchDay(day, isFinished, OpenDraft);
+
         public bool TryShowMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished,
             Action<LegacyOpeningMobaDraft> openDraft)
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (!GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
+            if (draftBoard != null || !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
 
             SetDate(day);
@@ -98,6 +111,17 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
             return true;
+        }
+
+        private void OpenDraft(LegacyOpeningMobaDraft draft)
+        {
+            pregame.Close();
+            continueButton.gameObject.SetActive(false);
+            if (draftInputLock == null)
+                draftInputLock = gameObject.AddComponent<CanvasGroup>();
+            draftInputLock.interactable = false;
+            draftBoard = Instantiate(draftBoardPrefab, transform, false);
+            draftBoard.Show(league, draft);
         }
 
         private void SetDate(DateTime day)

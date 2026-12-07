@@ -50,19 +50,21 @@ namespace ESportsClub.Club
             ShowMorale(member);
         }
 
-        internal void ShowMorale(LegacyStarterRoster.Starter member)
+        internal int GetOpeningMorale(LegacyStarterRoster.Starter member)
         {
             int endurance = member.Growth.Endurance;
             // The new member's base morale and calm emotion contribute zero.
-            int morale = 0;
             foreach (var band in enduranceMorale)
             {
-                if (endurance <= band.above)
-                    continue;
-                morale = band.morale;
-                break;
+                if (endurance > band.above)
+                    return band.morale;
             }
-            (Color tint, float rotation) = morale switch
+            return 0;
+        }
+
+        internal void ShowMorale(LegacyStarterRoster.Starter member)
+        {
+            (Color tint, float rotation) = GetOpeningMorale(member) switch
             {
                 >= 7 => (Color.green, 0f),
                 >= 3 => (new Color(0.5f, 1, 0), -45f),

@@ -41,6 +41,8 @@ namespace ESportsClub.Club
             public Sprite sprite;
         }
 
+        internal static Color32 MasteryColor(int level) => LevelColors[level];
+
         private static readonly Color32[] LevelColors =
         {
             new(86, 89, 104, 255), new(77, 156, 54, 255), new(40, 160, 147, 255),
@@ -97,7 +99,7 @@ namespace ESportsClub.Club
                         RefreshGrid();
                 });
             for (int i = 0; i < levelSwatches.Length; i++)
-                levelSwatches[i].color = LevelColors[i];
+                levelSwatches[i].color = MasteryColor(i);
             relationsHeight = relations.panel.rect.height;
             relations.toggle.onClick.AddListener(() => { relationsExpanded = !relationsExpanded; LayoutDetails(); });
             skills.toggle.onClick.AddListener(() => { skillsExpanded = !skillsExpanded; LayoutDetails(); });
@@ -167,7 +169,7 @@ namespace ESportsClub.Club
                 {
                     var (hero, stars) = visible[i];
                     cards[i].Show(hero.Id, LegacyRosterPortraits.ResolveHero(hero.Image), Localize(hero.NameKey),
-                        levelLabels[stars], LevelColors[stars]);
+                        levelLabels[stars], MasteryColor(stars));
                 }
                 else
                     cards[i].gameObject.SetActive(false);

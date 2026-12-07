@@ -2187,6 +2187,7 @@ MonoBehaviour:
     icon: {fileID: 21300094, guid: e34f74be941087a4c871f9fb053e3d62, type: 3}
   mailboxPrefab: {fileID: 11486550, guid: e29a19bee361f3d4b8f998926fd86089, type: 3}
   pregamePrefab: {fileID: 11448860, guid: 312ea8f7e5891bf42bbfd82582725504, type: 3}
+  draftBoardPrefab: {fileID: 11448308, guid: d37847e5b05da01458f371163bdd5d23, type: 3}
 --- !u!114 &11472722
 MonoBehaviour:
   m_ObjectHideFlags: 0

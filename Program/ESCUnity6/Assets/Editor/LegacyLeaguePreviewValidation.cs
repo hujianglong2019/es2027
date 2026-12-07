@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview, tactics, and BP settings with both hero selectors.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame, both BP preference selectors, and the active draft board.");
             }
             catch (Exception exception)
             {
@@ -630,6 +630,53 @@ namespace ESportsClub.Editor
             Click(Bound<Button>(panel, "close"));
             Require(!start.gameObject.activeInHierarchy && continueButton.gameObject.activeInHierarchy && opened.Count == 1,
                 "Closing match-day preparation must clear Start Match and restore Continue.");
+
+            ValidateActiveMobaDraft(home, start, first);
+        }
+
+        private static void ValidateActiveMobaDraft(LegacyOpeningHomeView home, Button start,
+            LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            Require(home.TryShowMatchDay(fixture.Date, _ => false), "The due friendly must have a board destination.");
+            Click(start);
+            Click(start);
+            Require(home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>() == null,
+                "The tactics and settings steps must not instantiate the match draft.");
+            Click(start);
+            var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+            Require(board != null && !start.gameObject.activeInHierarchy &&
+                board.GetComponentsInChildren<LegacyOpeningMobaDraftRow>().Length == 10,
+                "The third click must swap the preparation screen for the original ten-starter draft board.");
+            foreach (Transform child in board.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing draft adapter on {child.name}.");
+            Require(Bound<Image>(board, "player.bans.Array.data[0].portrait").transform.parent.gameObject.activeInHierarchy &&
+                board.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "BG Match"),
+                "The draft must use the converted active slots and original match background.");
+
+            var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard)
+                .GetField("draft", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(board);
+            Click(Bound<Button>(board, "manual"));
+            var card = board.GetComponentsInChildren<LegacyOpeningMobaDraftHero>()
+                .First(entry => Bound<Button>(entry, "ban").IsInteractable());
+            Canvas.ForceUpdateCanvases();
+            Require(RendersFullLabel(Bound<Text>(board, "timer")) &&
+                RendersFullLabel(Bound<Text>(board, "turnTip")) &&
+                RendersFullLabel(Bound<Text>(board, "player.phase")) &&
+                RendersFullLabel(Bound<Text>(board.GetComponentsInChildren<LegacyOpeningMobaDraftRow>()[0], "position")) &&
+                RendersFullLabel(Bound<Text>(card, "levelLabel")) &&
+                RendersFullLabel(Bound<Button>(card, "ban").GetComponentInChildren<Text>()),
+                "The draft countdown, prompts, positions, mastery and actions must fit the converted font.");
+            Click(Bound<Button>(card, "ban"));
+            Require(draft.Fixture == fixture && draft.PlayerBans.Count == 1 &&
+                Bound<Image>(board, "player.bans.Array.data[0].portrait").sprite != null,
+                "A recommendation must update the real draft and the original blue ban slot.");
+            var pass = Bound<Button>(board, "pass");
+            Click(pass);
+            Require(draft.IsComplete && draft.PlayerPicks.All(pick => pick.HasValue) &&
+                draft.OpponentPicks.All(pick => pick.HasValue) && !pass.IsInteractable() &&
+                !home.TryShowMatchDay(fixture.Date, _ => false),
+                "A finished board must not start a match or let the same fixture bypass the active draft.");
         }
 
         private static void ValidateMobaTacticsPanel(LegacyOpeningMobaOverview panel, LegacyOpeningLeague league,

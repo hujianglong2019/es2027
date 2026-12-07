@@ -1,0 +1,59 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningMobaDraftRow : MonoBehaviour
+    {
+        [SerializeField] private Text nickname, position;
+        [SerializeField] private LegacyRosterFaceView face;
+        [SerializeField] private LegacyRosterStars stars;
+        [SerializeField] private LegacyOpeningPlayerStatus status;
+        [SerializeField] private LegacyOpeningMobaDraftHero hero;
+        [SerializeField] private LegacyOpeningMobaPickSkill skill;
+        [SerializeField] private GameObject activePick, activeAdvice, skillDown;
+        [SerializeField] private Button adviceButton, rowButton;
+        [SerializeField] private GameObject warning, highWarning;
+        [SerializeField] private Image feedbackFace;
+
+        private LegacyStarterRoster.Starter member;
+
+        internal void Bind(LegacyStarterRoster.Starter starter, string lane, float magnification, Action showAdvice)
+        {
+            member = starter;
+            position.text = lane;
+            nickname.supportRichText = false;
+            nickname.text = starter.PlayerIdentity.Nickname;
+            face.Show(starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
+            stars.Show(starter.GetPotentialRating(magnification), starter.GetOverallRating(magnification));
+            status.ShowMorale(starter);
+            if (adviceButton != null)
+            {
+                adviceButton.onClick.AddListener(() => showAdvice());
+                rowButton.onClick.AddListener(() => showAdvice());
+            }
+        }
+
+        internal int Morale => status.GetOpeningMorale(member);
+        internal LegacyOpeningMobaDraftHero Hero => hero;
+        internal LegacyOpeningMobaPickSkill Skill => skill;
+
+        internal void Refresh(bool picking, bool showWarnings, bool highThreat, bool isAdviceTarget,
+            Sprite feedback, bool hasSkill, bool canRequestAdvice)
+        {
+            activePick.SetActive(picking);
+            if (skillDown != null)
+                skillDown.SetActive(hasSkill && Morale <= -3);
+            if (adviceButton == null)
+                return;
+            activeAdvice.SetActive(isAdviceTarget);
+            adviceButton.gameObject.SetActive(!isAdviceTarget && (showWarnings || feedback != null));
+            adviceButton.interactable = rowButton.interactable = canRequestAdvice;
+            warning.SetActive(showWarnings && !highThreat);
+            highWarning.SetActive(showWarnings && highThreat);
+            feedbackFace.gameObject.SetActive(feedback != null);
+            feedbackFace.sprite = feedback;
+        }
+    }
+}
