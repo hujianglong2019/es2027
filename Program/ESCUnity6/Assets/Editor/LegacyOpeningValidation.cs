@@ -70,7 +70,7 @@ namespace ESportsClub.Editor
             ValidateOpeningStaff(config);
             ValidateStaffEdits(config);
             ValidateRosterPortraits();
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, player fixture queries, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, player fixture queries, MOBA media predictions, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
         }
 
         private static void ValidateRosterPortraits()
@@ -418,6 +418,7 @@ namespace ESportsClub.Editor
             Require(replay.FriendlyFixtures.SequenceEqual(league.FriendlyFixtures) &&
                 replay.WelcomeMail != null && replay.WelcomeMail.Date == league.OpeningDate && !replay.WelcomeMail.IsRead,
                 "Replaying the opening draw must keep the same friendlies and deliver the enabled welcome letter unread.");
+            ValidateMediaPredictions(league, replay);
             Require(league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
                 after.Members[0].Personality == before.Members[0].Personality &&
                 after.Members.Skip(1).All(m => m.Relations[after.Members[0].Id] <= 18.0001f) &&
@@ -475,6 +476,25 @@ namespace ESportsClub.Editor
                 league.GetDuePlayerFixture(regularDate.Date, finished.Contains) == next &&
                 league.GetDuePlayerFixture(regularDate.AddYears(1), finished.Contains) == null,
                 "Once both friendlies finish, the next match must be the cross-month Mad Dog fixture with the player on side one and no cross-year date alias.");
+        }
+
+        private static void ValidateMediaPredictions(LegacyOpeningLeague league, LegacyOpeningLeague replay)
+        {
+            // The seeded opening's first fives are about 824.6 vs 615.4 / 605.7; both opponents fall in tier 1.
+            var fixtures = league.FriendlyFixtures.Select(friendly => friendly.Date)
+                .Append(new DateTime(2017, 2, 3)).Select(date => league.GetDuePlayerFixture(date, _ => false)).ToArray();
+            const string media = "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA";
+            const string copy = "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION";
+            Require(fixtures.Select(league.GetMobaMediaPrediction).SequenceEqual(new[]
+            {
+                (media + "1", copy + "1", true),
+                (media + "5", copy + "2", true),
+                (media + "3", copy + "1", true),
+            }), "Original media selection must use both local team IDs and the actual match date, and only the five starters' raw abilities.");
+            var replayFixture = replay.GetNextPlayerFixture(replay.OpeningDate, _ => false);
+            Require(replay.GetMobaMediaPrediction(replayFixture) == league.GetMobaMediaPrediction(fixtures[0]),
+                "The seeded prediction must be reproducible and independent of the welcome mail setting.");
+            RequireRejected(() => league.GetMobaMediaPrediction(replayFixture), "fixture");
         }
 
         private static void ValidatePlayerEdits(LegacyOpeningConfig config)

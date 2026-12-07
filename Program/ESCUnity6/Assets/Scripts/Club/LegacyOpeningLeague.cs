@@ -426,6 +426,17 @@ namespace ESportsClub.Club
             return null;
         }
 
+        public (string MediaKey, string DescriptionKey, bool PrefersPlayer) GetMobaMediaPrediction(PlayerFixture fixture)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (fixture == null)
+                throw new ArgumentNullException(nameof(fixture));
+            if (!firstPlayerFixtureByDay.TryGetValue(fixture.Date.Date, out var ownFixture) || ownFixture != fixture)
+                throw new ArgumentException("The selected fixture does not belong to this opening league.", nameof(fixture));
+            var opponent = Teams.Single(team => team.Id == fixture.Team2Id);
+            return config.MatchMedia.Predict(fixture.Date, PlayerTeam, opponent);
+        }
+
         private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
             firstPlayerFixtureByDay.TryGetValue(day, out var match) && !isFinished(match) ? match : null;
 

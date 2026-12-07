@@ -1,0 +1,109 @@
+--[[
+	媒体配置表 
+	
+]]
+
+
+
+
+CfgMedia={
+	[1]={
+		id=1,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA1"
+
+	},
+	[2]={
+		id=2,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA2"
+
+	},
+	[3]={
+		id=3,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA3"
+
+	},
+	[4]={
+		id=4,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA4"
+
+	},
+	[5]={
+		id=5,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA5"
+
+	},
+	[6]={
+		id=6,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA6"
+
+	},
+	[7]={
+		id=7,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA7"
+
+	},
+	[8]={
+		id=8,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA8"
+
+	}
+}
+
+CfgMediaPrediction={
+	[1]={
+		id=1,
+		type=1,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION1"
+
+	},
+	[2]={
+		id=2,
+		type=1,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION2"
+
+	},
+	[3]={
+		id=3,
+		type=1,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION3"
+
+	},
+	[4]={
+		id=4,
+		type=2,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION4"
+
+	},
+	[5]={
+		id=5,
+		type=2,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION5"
+
+	},
+	[6]={
+		id=6,
+		type=2,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION6"
+
+	},
+	[7]={
+		id=7,
+		type=3,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION7"
+
+	},
+	[8]={
+		id=8,
+		type=3,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION8"
+
+	},
+	[9]={
+		id=9,
+		type=3,
+		description="STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION9"
+
+	}
+}
+
+

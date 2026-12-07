@@ -84,12 +84,14 @@ namespace ESportsClub.Club
                 new(identity, TemplateId, Positions, Abilities,
                     Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development);
 
-            internal float GetOverallRating(float magnification)
+            internal float GetOverallRating(float magnification) => GetOverallAbility() / Abilities.Count * magnification;
+
+            internal float GetOverallAbility()
             {
                 float sum = 0;
                 foreach (float ability in Abilities)
                     sum += ability;
-                return sum / Abilities.Count * magnification;
+                return sum;
             }
 
             internal float GetPotentialRating(float magnification) => (float)Potential / Abilities.Count * magnification;
