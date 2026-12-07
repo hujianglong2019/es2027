@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox and MOBA pregame overview.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame overview and tactics.");
             }
             catch (Exception exception)
             {
@@ -543,7 +543,8 @@ namespace ESportsClub.Editor
                 TextValue("mediaContent").Contains(league.Teams.Single(team => team.Id == first.Team2Id).Name, StringComparison.Ordinal) &&
                 map.rectTransform.rect.width > 290 && history.content.childCount == 0 &&
                 panel.GetComponentsInChildren<Button>().Where(button => button.IsInteractable())
-                    .SequenceEqual(new[] { Bound<Button>(panel, "close") }),
+                    .ToHashSet().SetEquals(new[] { Bound<Button>(panel, "close"), Bound<Button>(panel, "overviewTab"),
+                        Bound<Button>(panel, "tacticsTab"), Bound<Button>(panel, "adjust") }),
                 "The first BO1 must render both scheduled clubs, the original map and media, and no fabricated history or Start action.");
             foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
                 Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
@@ -555,6 +556,9 @@ namespace ESportsClub.Editor
                     (label.preferredHeight <= label.rectTransform.rect.height || label.verticalOverflow == VerticalWrapMode.Overflow),
                     $"The original pregame {field} label must render in full ({label.text}).");
             }
+
+            ValidateMobaTacticsPanel(panel, league, first);
+            ValidateLineups(first);
 
             var second = league.GetDuePlayerFixture(new DateTime(2017, 1, 26), _ => false);
             panel.Show(league, second);
@@ -582,6 +586,62 @@ namespace ESportsClub.Editor
             Require(home.GetComponentsInChildren<LegacyOpeningMobaOverview>(true).Single() == panel &&
                 TextValue("date") == "22/01/2017" && left.gameObject.activeInHierarchy,
                 "The original navigation must reopen a single overview on the upcoming opening match.");
+        }
+
+        private static void ValidateMobaTacticsPanel(LegacyOpeningMobaOverview panel, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            Click(Bound<Button>(panel, "adjust"));
+            var tactics = panel.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+            Require(tactics != null && !Bound<RectTransform>(panel, "body").gameObject.activeInHierarchy,
+                "Adjust must select the original Tactics tab, not start a match or keep the overview visible.");
+            foreach (Transform child in tactics.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing original tactics adapter on {child.name}.");
+            var team = league.Teams.Single(entry => entry.Id == fixture.Team1Id);
+            var rows = Bound<ScrollRect>(tactics, "lineup").content.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>();
+            string Nickname(LegacyOpeningMobaTacticsRow row) =>
+                Bound<Text>(Bound<LegacyRosterCard>(row, "card"), "displayName").text;
+            Require(rows.Length == 5 && rows.Select(Nickname).SequenceEqual(
+                    team.Members.Select(member => member.Draft.PlayerIdentity.Nickname)) &&
+                rows.All(row => row.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "face_7")),
+                "The tactics list must show the actual first five and their opening calm icon.");
+
+            var dropdowns = new SerializedObject(tactics).FindProperty("instructions");
+            Dropdown DropdownAt(int i) => (Dropdown)dropdowns.GetArrayElementAtIndex(i).objectReferenceValue;
+            var mid = DropdownAt(1);
+            Require(DropdownAt(0).options.Count == 5 && mid.options.Count == 4 && mid.value == 2 &&
+                mid.options[0].text == "\u6E38\u8D70\u4E0A\u8DEF" && Enumerable.Range(2, 3).All(i => DropdownAt(i).options.Count == 3),
+                "The original instructions must populate from the active template, with no mid-lane gank option for mid.");
+            mid.value = 0;
+            var description = (Text)new SerializedObject(tactics).FindProperty("descriptions").GetArrayElementAtIndex(1).objectReferenceValue;
+            Require(team.MobaTactics.GetInstruction(LegacyOpeningMobaTactics.Instruction.MidGank) == 1 &&
+                description.text == "\u5C06\u66F4\u591A\u5C1D\u8BD5\u6E38\u8D70\u654C\u65B9\u4E0A\u8DEF",
+                "A dropdown change must update the original description and the actual match instruction.");
+
+            Click(Bound<Button>(rows[0], "change"));
+            var menu = Bound<RectTransform>(tactics, "swapMenu");
+            Require(menu.gameObject.activeInHierarchy && menu.childCount == 5,
+                "The position selector must show the five actual swap candidates.");
+            Click(menu.GetChild(1).GetComponent<Button>());
+            var reordered = league.Teams.Single(entry => entry.Id == fixture.Team1Id);
+            Require(!menu.gameObject.activeSelf && reordered.Members[0] == team.Members[1] &&
+                Nickname(rows[0]) == team.Members[1].Draft.PlayerIdentity.Nickname &&
+                Bound<GameObject>(tactics, "wrongPositionWarning").activeInHierarchy,
+                "A selection must swap actual starters, update their row names, and flag off-role positions.");
+
+            Click(Bound<Button>(panel, "overviewTab"));
+            var overviewRows = Bound<ScrollRect>(panel, "player.lineup").content.GetComponentsInChildren<LegacyOpeningMobaLineupRow>();
+            Require(!tactics.gameObject.activeSelf && Bound<TMP_Text>(overviewRows[0], "nickname").text == Nickname(rows[0]),
+                "The overview tab must read the swapped first five rather than the old lineup.");
+            Click(Bound<Button>(panel, "tacticsTab"));
+            Require(panel.GetComponentsInChildren<LegacyOpeningMobaTacticsPanel>(true).Single() == tactics && mid.value == 0,
+                "Returning to Tactics must reuse the panel and keep the edited dropdown state.");
+            Click(Bound<Button>(rows[0], "change"));
+            Click(menu.GetChild(1).GetComponent<Button>());
+            Require(!Bound<GameObject>(tactics, "wrongPositionWarning").activeSelf,
+                "Returning both players to their original positions must clear the warning.");
+            Click(Bound<Button>(panel, "overviewTab"));
         }
 
         private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,

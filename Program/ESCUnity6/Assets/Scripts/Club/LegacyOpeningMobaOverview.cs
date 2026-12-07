@@ -55,8 +55,9 @@ namespace ESportsClub.Club
             public string key, text;
         }
 
-        [SerializeField] private Button close;
-        [SerializeField] private RectTransform body, mediaItem;
+        [SerializeField] private Button close, overviewTab, tacticsTab, adjust;
+        [SerializeField] private RectTransform body, mediaItem, selectedTab;
+        [SerializeField] private LegacyOpeningMobaTacticsPanel tacticsPrefab;
         [SerializeField] private Text noMatch, competition, phase, round, format, gameCount, date, kickoff, score;
         [SerializeField] private Text mediaName, mediaContent;
         [SerializeField] private ScrollRect mediaList, pastRecords;
@@ -66,11 +67,18 @@ namespace ESportsClub.Club
         [SerializeField] private string gameCountFormat, friendlyName, regularPhase;
         [SerializeField] private LocalizedCopy[] copy;
 
+        private LegacyOpeningLeague league;
+        private LegacyOpeningLeague.PlayerFixture currentFixture;
+        private LegacyOpeningMobaTacticsPanel tactics;
+
         internal event Action Closed;
 
         private void Awake()
         {
             close.onClick.AddListener(Close);
+            overviewTab.onClick.AddListener(OpenOverview);
+            tacticsTab.onClick.AddListener(OpenTactics);
+            adjust.onClick.AddListener(OpenTactics);
             mediaItem.SetParent(mediaList.content, false);
             PlaceRow(mediaItem, 0);
             mediaList.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mediaItem.rect.height);
@@ -84,13 +92,43 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original pregame overview.");
 
-            if (fixture != null)
-                ShowFixture(state, fixture);
-            foreach (Transform child in body)
-                child.gameObject.SetActive(fixture != null && child != noMatch.transform);
-            noMatch.gameObject.SetActive(fixture == null);
+            league = state;
+            currentFixture = fixture;
+            OpenOverview();
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
+        }
+
+        private void OpenOverview()
+        {
+            if (tactics != null)
+                tactics.gameObject.SetActive(false);
+            body.gameObject.SetActive(true);
+            if (currentFixture != null)
+                ShowFixture(league, currentFixture);
+            foreach (Transform child in body)
+                child.gameObject.SetActive(currentFixture != null && child != noMatch.transform);
+            noMatch.gameObject.SetActive(currentFixture == null);
+            SelectTab(overviewTab);
+        }
+
+        private void OpenTactics()
+        {
+            if (tactics == null)
+            {
+                tactics = Instantiate(tacticsPrefab, body.parent, false);
+                tactics.transform.localPosition = Vector3.zero;
+            }
+            body.gameObject.SetActive(false);
+            tactics.Show(league);
+            SelectTab(tacticsTab);
+        }
+
+        private void SelectTab(Button tab)
+        {
+            var rect = (RectTransform)tab.transform;
+            selectedTab.anchoredPosition = rect.anchoredPosition;
+            selectedTab.sizeDelta = rect.sizeDelta;
         }
 
         internal void Close()

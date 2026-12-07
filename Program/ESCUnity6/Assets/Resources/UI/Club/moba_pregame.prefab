@@ -53,6 +53,10 @@ MonoBehaviour:
   close: {fileID: 111476252}
   body: {fileID: 222475092}
   noMatch: {fileID: 211478876}
+  overviewTab: {fileID: 111463272}
+  tacticsTab: {fileID: 111408560}
+  adjust: {fileID: 211480518}
+  selectedTab: {fileID: 122451958}
   competition: {fileID: 211471336}
   phase: {fileID: 211480508}
   round: {fileID: 211458538}
@@ -66,6 +70,7 @@ MonoBehaviour:
   mediaItem: {fileID: 222424792}
   mediaList: {fileID: 211441244}
   pastRecords: {fileID: 211400822}
+  tacticsPrefab: {fileID: 11497824, guid: b7318b2c2f1448c4baa715c4c87a6c97, type: 3}
   player:
     badge: {fileID: 211450724}
     title: {fileID: 211493014}
@@ -732,7 +737,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
   m_Color: {r: 0.98039216, g: 0.972549, b: 0.99215686, a: 0.2}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -1140,7 +1145,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 111491066}
   m_OnClick:
     m_PersistentCalls:
@@ -1427,7 +1432,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 111490388}
   m_OnClick:
     m_PersistentCalls:
@@ -13582,7 +13587,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 211452742}
   m_OnClick:
     m_PersistentCalls:
