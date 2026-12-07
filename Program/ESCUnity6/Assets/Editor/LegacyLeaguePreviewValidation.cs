@@ -672,11 +672,59 @@ namespace ESportsClub.Editor
                 Bound<Image>(board, "player.bans.Array.data[0].portrait").sprite != null,
                 "A recommendation must update the real draft and the original blue ban slot.");
             var pass = Bound<Button>(board, "pass");
+            ValidateDraftSkillGuide(board, draft, pass);
             Click(pass);
             Require(draft.IsComplete && draft.PlayerPicks.All(pick => pick.HasValue) &&
                 draft.OpponentPicks.All(pick => pick.HasValue) && !pass.IsInteractable() &&
                 !home.TryShowMatchDay(fixture.Date, _ => false),
                 "A finished board must not start a match or let the same fixture bypass the active draft.");
+            var guideButton = board.GetComponentsInChildren<Button>().Single(button => button.name == "BtnRestraint");
+            Click(guideButton);
+            Click(ActiveSkillGuide(board).GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Close"));
+            Require(draft.IsComplete && !pass.IsInteractable(),
+                "The guide must also open after the draft without re-enabling the simulator handoff.");
+        }
+
+        private static Transform ActiveSkillGuide(LegacyOpeningMobaDraftBoard board) =>
+            board.GetComponentsInChildren<LegacyOpeningMobaSkillGuide>().Single().transform;
+
+        private static void ValidateDraftSkillGuide(LegacyOpeningMobaDraftBoard board, LegacyOpeningMobaDraft draft, Button pass)
+        {
+            var help = board.GetComponentsInChildren<Button>().Single(button => button.name == "BtnRestraint");
+            Require(help.IsInteractable(), "The live board must enable its original skill-restraint guide button.");
+            Click(help);
+            var guide = ActiveSkillGuide(board);
+            var close = guide.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Close");
+            Require(!pass.IsInteractable() && !help.IsInteractable() && close.IsInteractable(),
+                "The skill guide must own input while the draft is behind it.");
+            Require(guide.GetComponentsInChildren<ScrollRect>().Length == 4 &&
+                guide.GetComponentsInChildren<Text>().Any(title => title.text == "技巧克制说明" && RendersFullLabel(title)),
+                "The guide must use the original header and all four scrollable explanations.");
+            foreach (Transform child in guide.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing skill guide adapter on {child.name}.");
+            var support = guide.GetComponentsInChildren<TextMeshProUGUI>().Single(label => label.name == "SupportText");
+            support.ForceMeshUpdate();
+            var icons = support.textInfo.characterInfo.Take(support.textInfo.characterCount)
+                .Where(character => character.elementType == TMP_TextElementType.Sprite)
+                .Select(character => ((TMP_SpriteCharacter)character.textElement).name);
+            Require(icons.Distinct().OrderBy(name => name).SequenceEqual(new[] { "Dart", "MeleeAttack", "RemotePoke" }),
+                "The support explanation must render the three original inline counter icons.");
+            var examples = Enumerable.Range(1, 3).Select(i =>
+                guide.GetComponentsInChildren<Transform>().Single(child => child.name == $"Hero{i}"));
+            Require(examples.Select(hero => hero.GetComponentsInChildren<Image>().Single(image => image.name == "Icon").sprite.name)
+                .SequenceEqual(new[] { "champion017", "champion023", "champion014" }),
+                "The guide must show the first three configured heroes in ascending ID order.");
+
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(LegacyOpeningMobaDraftBoard).GetField("timeRemaining", flags).SetValue(board, 0f);
+            typeof(LegacyOpeningMobaDraftBoard).GetMethod("Update", flags).Invoke(board, null);
+            Require(draft.OpponentBans.Count == 1 && draft.PlayerBans.Count == 1 && draft.RequiresPlayerChoice &&
+                ActiveSkillGuide(board) == guide, "The opponent's timed ban must advance without closing the guide.");
+            Click(close);
+            Require(!guide.gameObject.activeInHierarchy && pass.IsInteractable() && help.IsInteractable() &&
+                draft.PlayerBans.Count == 1 && draft.OpponentBans.Count == 1,
+                "Closing the guide must return input to the same draft without changing its bans.");
         }
 
         private static void ValidateMobaTacticsPanel(LegacyOpeningMobaOverview panel, LegacyOpeningLeague league,

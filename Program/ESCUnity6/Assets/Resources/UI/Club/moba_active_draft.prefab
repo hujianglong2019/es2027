@@ -1252,6 +1252,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 22466370}
+  - component: {fileID: 22500002}
   m_Layer: 5
   m_Name: UIBanPickNew
   m_TagString: Untagged
@@ -7630,6 +7631,9 @@ MonoBehaviour:
   customAuto: {fileID: 11442128}
   pass: {fileID: 11491434}
   advice: {fileID: 11479290}
+  restraint: {fileID: 11461528}
+  boardInput: {fileID: 22500002}
+  skillGuidePrefab: {fileID: 11419900, guid: d59096c0193eac64390996089c975f6a, type: 3}
   roundSeconds: 3
   rowGap: 10
   lanes:
@@ -8555,7 +8559,7 @@ MonoBehaviour:
     m_HighlightedTrigger: Highlighted
     m_PressedTrigger: Pressed
     m_DisabledTrigger: Disabled
-  m_Interactable: 0
+  m_Interactable: 1
   m_TargetGraphic: {fileID: 11491288}
   m_OnClick:
     m_PersistentCalls:
@@ -21542,3 +21546,15 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 1
+--- !u!225 &22500002
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 128746}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0

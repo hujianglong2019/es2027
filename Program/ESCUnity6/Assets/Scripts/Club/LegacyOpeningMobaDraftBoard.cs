@@ -45,7 +45,9 @@ namespace ESportsClub.Club
 
         [SerializeField] private Side player, opponent;
         [SerializeField] private Text timer, turnTip, passLabel;
-        [SerializeField] private Button manual, fullAuto, customAuto, pass;
+        [SerializeField] private Button manual, fullAuto, customAuto, pass, restraint;
+        [SerializeField] private CanvasGroup boardInput;
+        [SerializeField] private LegacyOpeningMobaSkillGuide skillGuidePrefab;
         [SerializeField] private LegacyOpeningMobaDraftAdvice advice;
         [SerializeField] private string[] lanes, levelLabels;
         [SerializeField] private Sprite[] expressions;
@@ -58,6 +60,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaDraft draft;
         private Team opposingTeam;
         private System.Random random;
+        private LegacyOpeningMobaSkillGuide skillGuide;
         private int? advicePosition;
         private float timeRemaining;
         private int shownSeconds = -1;
@@ -75,8 +78,37 @@ namespace ESportsClub.Club
             fullAuto.onClick.AddListener(() => SelectMode(Mode.FullAuto));
             customAuto.onClick.AddListener(() => SelectMode(Mode.CustomAuto));
             pass.onClick.AddListener(Pass);
+            restraint.onClick.AddListener(OpenSkillGuide);
             gameObject.SetActive(true);
             BeginTurn();
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        private void OpenSkillGuide()
+        {
+            if (skillGuide == null)
+            {
+                skillGuide = Instantiate(skillGuidePrefab, transform, false);
+                skillGuide.Bind(league.DevelopmentRules, ShowHero, CloseSkillGuide);
+            }
+            if (skillGuide.gameObject.activeSelf)
+                return;
+
+            SetBoardInput(false);
+            skillGuide.Show();
+        }
+
+        private void CloseSkillGuide()
+        {
+            skillGuide.gameObject.SetActive(false);
+            SetBoardInput(true);
+        }
+
+        private void SetBoardInput(bool enabled)
+        {
+            boardInput.interactable = enabled;
+            boardInput.blocksRaycasts = enabled;
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null);
         }
