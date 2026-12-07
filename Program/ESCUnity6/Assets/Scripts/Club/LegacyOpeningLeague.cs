@@ -413,6 +413,14 @@ namespace ESportsClub.Club
             return FindUnfinishedPlayerFixture(currentDate.Date, isFinished);
         }
 
+        public LegacyOpeningMobaDraft CreateDueMobaDraft(DateTime currentDate, Predicate<PlayerFixture> isFinished)
+        {
+            var fixture = GetDuePlayerFixture(currentDate, isFinished);
+            if (fixture == null)
+                throw new InvalidOperationException("There is no unfinished opening MOBA fixture on this day.");
+            return new LegacyOpeningMobaDraft(this, fixture);
+        }
+
         public void SetMobaBanPickMode(LegacyOpeningMobaTactics.BanPickMode mode)
         {
             RequireStage(OpeningStage.Confirmed);

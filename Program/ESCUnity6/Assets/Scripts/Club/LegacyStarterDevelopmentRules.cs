@@ -274,7 +274,7 @@ namespace ESportsClub.Club
             public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
                 new(this, row, context, positionCount);
 
-            private static bool AppliesTo(HeroSkill skill, Champion hero) =>
+            internal static bool AppliesTo(HeroSkill skill, Champion hero) =>
                 skill.HeroId == 0 ? Array.IndexOf(hero.Roles, skill.Character) >= 0 : skill.HeroId == hero.Id;
 
             internal IEnumerable<HeroSkill> GetHeroSkills(Specialization development, Champion hero) =>
@@ -297,35 +297,37 @@ namespace ESportsClub.Club
             internal List<(Champion Hero, int Level)> RankHeroes(Specialization development)
             {
                 var result = GetHeroPool(development);
-                SortOriginalHeroLevels(result, 0, result.Count - 1);
+                SortOriginal(result, (left, right) => right.Level.CompareTo(left.Level));
                 return result;
             }
 
             // The original Mono comparator sort used a midpoint partition and swapped equal entries.
-            // Unity 6's library sort preserves a different set of heroes when a tie spans fourth place.
-            private static void SortOriginalHeroLevels(List<(Champion Hero, int Level)> heroes, int first, int last)
+            internal static void SortOriginal<T>(List<T> entries, Comparison<T> compare) =>
+                SortOriginal(entries, compare, 0, entries.Count - 1);
+
+            private static void SortOriginal<T>(List<T> entries, Comparison<T> compare, int first, int last)
             {
                 if (first >= last)
                     return;
 
                 int left = first;
                 int right = last;
-                int pivotLevel = heroes[first + (last - first) / 2].Level;
+                T pivot = entries[first + (last - first) / 2];
                 while (true)
                 {
-                    while (left < last && heroes[left].Level > pivotLevel)
+                    while (left < last && compare(entries[left], pivot) < 0)
                         left++;
-                    while (right > first && heroes[right].Level < pivotLevel)
+                    while (right > first && compare(entries[right], pivot) > 0)
                         right--;
                     if (left > right)
                         break;
 
-                    (heroes[left], heroes[right]) = (heroes[right], heroes[left]);
+                    (entries[left], entries[right]) = (entries[right], entries[left]);
                     left++;
                     right--;
                 }
-                SortOriginalHeroLevels(heroes, first, right);
-                SortOriginalHeroLevels(heroes, left, last);
+                SortOriginal(entries, compare, first, right);
+                SortOriginal(entries, compare, left, last);
             }
 
             public string[] Styles(int id) => Required(styles, id, "CfgGameStyleRandom");

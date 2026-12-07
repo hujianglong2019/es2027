@@ -72,7 +72,7 @@ namespace ESportsClub.Editor
             ValidateOpeningStaff(config);
             ValidateStaffEdits(config);
             ValidateRosterPortraits();
-            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, player fixture queries, MOBA media predictions, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
+            Debug.Log("Legacy opening validation passed: league 231, 132 fixtures, player fixture queries, MOBA media predictions and active draft, AI rosters, staff options, player and staff edits, contracts, portraits and league selection data.");
         }
 
         private static void ValidateRosterPortraits()
@@ -411,6 +411,7 @@ namespace ESportsClub.Editor
                 "The original welcome event schedules two distinct league opponents before the first league fixture and excludes the final pool entry.");
             Require(league.WelcomeMail == null, "Blocking the welcome mail must not suppress the scheduled friendlies.");
             ValidatePlayerFixtureQueries(league);
+            ValidateMobaDraft(league);
             var replay = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             replay.SelectLeague(231);
             replay.Reroll();
@@ -545,6 +546,139 @@ namespace ESportsClub.Editor
                 league.GetDuePlayerFixture(regularDate.Date, finished.Contains) == next &&
                 league.GetDuePlayerFixture(regularDate.AddYears(1), finished.Contains) == null,
                 "Once both friendlies finish, the next match must be the cross-month Mad Dog fixture with the player on side one and no cross-year date alias.");
+        }
+
+        private sealed class DraftRandom : System.Random
+        {
+            public readonly Queue<double> Samples = new();
+            public int Rolls { get; private set; }
+
+            public override double NextDouble()
+            {
+                Rolls++;
+                return Samples.Dequeue();
+            }
+        }
+
+        private static void ValidateMobaDraft(LegacyOpeningLeague league)
+        {
+            var fixtureDates = league.FriendlyFixtures.Select(fixture => fixture.Date)
+                .Append(new DateTime(2017, 2, 3)).ToArray();
+            var firstDay = fixtureDates[0];
+            var team = league.ResolveFixtureClub(1043);
+            var preferences = team.MobaTactics.CreateBanDraft();
+            var finished = new HashSet<LegacyOpeningLeague.PlayerFixture>();
+            LegacyOpeningMobaDraft Open(DateTime day) => league.CreateDueMobaDraft(day, finished.Contains);
+            void ExpectUnavailable(Action action)
+            {
+                try
+                {
+                    action();
+                }
+                catch (InvalidOperationException)
+                {
+                    return;
+                }
+                throw new InvalidOperationException("The draft accepted an action that must remain unavailable.");
+            }
+            ExpectUnavailable(() => Open(firstDay.AddDays(-1)));
+
+            var draft = Open(firstDay);
+            var opponent = league.Teams.Single(entry => entry.Id == draft.Fixture.Team2Id);
+            Require(draft.Fixture.Team1Id == team.Id && draft.RequiresPlayerChoice &&
+                draft.CurrentTurn is { IsPlayer: true, StarterPosition: null }, "A scheduled friendly must start with the owner's manual ban.");
+            ExpectUnavailable(() => draft.AdvanceAutomatic(new System.Random(5)));
+            RequireRejected(() => draft.ChooseHero(0), "heroId");
+            draft.ChooseHero(7);
+            ExpectUnavailable(() => draft.ChooseHero(8));
+
+            var scripted = new DraftRandom();
+            foreach (double roll in new[] { 0.76, 0.76, 0.76, 0.6 })
+                scripted.Samples.Enqueue(roll);
+            draft.AdvanceAutomatic(scripted);
+            int opposingBan = draft.OpponentBans[0];
+            Require(scripted.Rolls == 4 && opposingBan != 7,
+                "The opposing auto-ban must use three 75% rolls before the 60% group, accept equality, and skip an existing ban.");
+            RequireRejected(() => draft.ChooseHero(opposingBan), "heroId");
+
+            draft.SetMode(MobaBanPickMode.CustomAuto);
+            Require(!draft.RequiresPlayerChoice, "Switching from Manual to Custom Auto must release the current player turn.");
+            int preferred = Enumerable.Range(1, 30).Last(id => id != 7 && id != opposingBan);
+            team.MobaTactics.ApplyBanDraft(new[] { 0, opposingBan, 7, preferred });
+            draft.AdvanceAutomatic(scripted);
+            Require(draft.PlayerBans.SequenceEqual(new[] { 7, preferred }) && scripted.Rolls == 4,
+                "Custom Auto must skip an empty slot and used heroes, then accept the next preference without a random draw.");
+
+            var random = new System.Random(7789);
+            draft.AdvanceAutomatic(random);
+            scripted.Samples.Enqueue(0);
+            draft.AdvanceAutomatic(scripted);
+            Require(draft.PlayerBans.Count == 3 && scripted.Rolls == 5,
+                "When every ban preference is empty or taken, Custom Auto must fall back to opponent mastery.");
+            team.MobaTactics.ApplyBanDraft(preferences);
+            draft.AdvanceAutomatic(random);
+            int topPreference = team.MobaTactics.GetPickPreferences(0).First(id => id != 0 &&
+                !draft.PlayerBans.Contains(id) && !draft.OpponentBans.Contains(id));
+            draft.AdvanceAutomatic(random);
+            Require(draft.PlayerPicks[0]?.HeroId == topPreference,
+                "The first Custom Auto pick must use the top starter's first available preference.");
+            int[] remainingPickOrder = { 10, 11, 1, 2, 12, 13, 3, 4, 14 };
+            foreach (int originalSlot in remainingPickOrder)
+            {
+                Require(draft.CurrentTurn is { } turn && turn.IsPlayer == (originalSlot < 10) &&
+                    turn.StarterPosition == originalSlot % 10, "The remaining pick turns must follow the original player/opponent order.");
+                draft.AdvanceAutomatic(random);
+            }
+            VerifyDraft(draft, opponent);
+            finished.Add(draft.Fixture);
+            ExpectUnavailable(() => Open(firstDay));
+            ExpectUnavailable(() => draft.AdvanceAutomatic(random));
+
+            draft = Open(fixtureDates[1]);
+            draft.SetMode(MobaBanPickMode.Hand);
+            draft.PassRemainingTurns();
+            ExpectUnavailable(() => draft.SetMode(MobaBanPickMode.CustomAuto));
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+            VerifyDraft(draft, league.Teams.Single(entry => entry.Id == draft.Fixture.Team2Id));
+            Require(league.MobaBanPickMode == MobaBanPickMode.Hand, "Passing the current draft must not change the default mode of later fixtures.");
+
+            draft = Open(fixtureDates[2]);
+            draft.SetMode(MobaBanPickMode.FullAuto);
+            var fullAuto = new DraftRandom();
+            fullAuto.Samples.Enqueue(0.75);
+            draft.AdvanceAutomatic(fullAuto);
+            Require(fullAuto.Rolls == 1 && draft.PlayerBans.Count == 1,
+                "Full Auto must use the opponent mastery route, starting at rank zero on the inclusive 75% boundary.");
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+            VerifyDraft(draft, league.ResolveFixtureClub(1048));
+            league.SetMobaBanPickMode(MobaBanPickMode.Hand);
+
+            void VerifyDraft(LegacyOpeningMobaDraft completed, LegacyOpeningLeague.LeagueTeam other)
+            {
+                var picks = completed.PlayerPicks.Concat(completed.OpponentPicks).ToArray();
+                Require(completed.IsComplete && completed.CurrentTurn == null &&
+                    completed.PlayerBans.Count == 3 && completed.OpponentBans.Count == 3 &&
+                    picks.All(pick => pick.HasValue) &&
+                    completed.PlayerBans.Concat(completed.OpponentBans).Concat(picks.Select(pick => pick.Value.HeroId))
+                        .Distinct().Count() == 16 &&
+                    team.Members.Take(5).Concat(other.Members.Take(5)).Select(member => member.Id)
+                        .SequenceEqual(picks.Select(pick => pick.Value.MemberId)),
+                    "A completed draft must have six bans and ten unique, starter-bound picks and no remaining turn.");
+
+                int position = Array.FindIndex(completed.PlayerPicks.ToArray(), pick => pick.Value.SkillIndex > 0);
+                Require(position >= 0, "The seeded starters must have at least one picked hero with a default skill.");
+                var assigned = completed.PlayerPicks[position].Value;
+                var memberSkills = team.Members[position].Draft.Development.Skills;
+                Require(assigned.SkillEffectId == memberSkills[assigned.SkillIndex - 1].EffectId,
+                    "The stored skill index is the starter's one-based index, not the effect ID.");
+                RequireRejected(() => completed.SetPlayerSkill(position, memberSkills.Count + 1), "skillIndex");
+                completed.SetPlayerSkill(position, assigned.SkillIndex);
+                Require(completed.PlayerPicks[position].Value.HeroId == assigned.HeroId &&
+                    completed.PlayerPicks[position].Value.SkillEffectId == assigned.SkillEffectId,
+                    "The finished draft must accept an applicable player skill without changing the hero.");
+            }
         }
 
         private static void ValidateMediaPredictions(LegacyOpeningLeague league, LegacyOpeningLeague replay)
