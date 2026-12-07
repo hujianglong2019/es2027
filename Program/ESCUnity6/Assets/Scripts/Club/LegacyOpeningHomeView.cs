@@ -21,10 +21,12 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyOpeningHomeNav navTemplate;
         [SerializeField] private Navigation[] navigation;
         [SerializeField] private LegacyOpeningMailbox mailboxPrefab;
+        [SerializeField] private LegacyOpeningMobaOverview pregamePrefab;
 
         private LegacyOpeningLeague league;
-        private LegacyOpeningHomeNav email;
+        private LegacyOpeningHomeNav email, pregameNav;
         private LegacyOpeningMailbox mailbox;
+        private LegacyOpeningMobaOverview pregame;
 
         private void CreateNavigation()
         {
@@ -32,11 +34,20 @@ namespace ESportsClub.Club
             {
                 var button = Instantiate(navTemplate, navTemplate.transform.parent, false);
                 button.name = item.name;
-                bool isEmail = item.name == "email";
-                button.Bind(item.icon, isEmail ? OpenEmail : null);
+                Action open = null;
+                switch (item.name)
+                {
+                    case "email":
+                        email = button;
+                        open = OpenEmail;
+                        break;
+                    case "pergame":
+                        pregameNav = button;
+                        open = OpenPregame;
+                        break;
+                }
+                button.Bind(item.icon, open);
                 button.gameObject.SetActive(true);
-                if (isEmail)
-                    email = button;
             }
         }
 
@@ -61,6 +72,8 @@ namespace ESportsClub.Club
             clubBadge.ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            if (pregame != null)
+                pregame.Close();
             email.SetSelected(false);
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false })
@@ -82,9 +95,26 @@ namespace ESportsClub.Club
         {
             if (mailbox == null)
                 mailbox = Instantiate(mailboxPrefab, transform, false);
+            if (pregame != null)
+                pregame.Close();
             email.SetSelected(true);
             mailbox.Show(league, league.OpeningDate);
             UpdateUnread();
+        }
+
+        private void OpenPregame()
+        {
+            if (pregame == null)
+            {
+                pregame = Instantiate(pregamePrefab, transform, false);
+                pregame.Closed += () => pregameNav.SetSelected(false);
+            }
+            // This HUD is scoped to the confirmed opening, before any results or day advancement exist.
+            pregame.Show(league, league.GetNextPlayerFixture(league.OpeningDate, _ => false));
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            email.SetSelected(false);
+            pregameNav.SetSelected(true);
         }
 
         private void UpdateUnread() =>

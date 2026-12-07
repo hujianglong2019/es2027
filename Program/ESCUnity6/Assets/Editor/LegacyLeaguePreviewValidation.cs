@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
             try
             {
                 Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD and welcome mailbox.");
+                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox and MOBA pregame overview.");
             }
             catch (Exception exception)
             {
@@ -434,7 +434,7 @@ namespace ESportsClub.Editor
             var continueButton = home.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Next");
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
-                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(nav.Take(1)) &&
+                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[^1] }) &&
                 !continueButton.IsInteractable(),
                 "The HUD must use the original navigation order and icons without enabling unmigrated actions.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
@@ -500,7 +500,88 @@ namespace ESportsClub.Editor
                 !groups.Any(group => Bound<Button>(group, "row").gameObject.activeSelf) &&
                 blocked.FriendlyFixtures.Count == 2,
                 "Disabling welcome mail must produce an empty mailbox without removing its friendlies.");
+            Click(Bound<Button>(mailbox, "close"));
+            ValidateMobaPregame(home, nav[^1], blocked);
             Object.Destroy(home.gameObject);
+        }
+
+        private static void ValidateMobaPregame(LegacyOpeningHomeView home, LegacyOpeningHomeNav nav, LegacyOpeningLeague league)
+        {
+            Click(Bound<Button>(nav, "button"));
+            var panel = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            Require(panel != null, "The original pregame navigation item must open the upcoming match.");
+            var left = Bound<ScrollRect>(panel, "player.lineup");
+            var right = Bound<ScrollRect>(panel, "opponent.lineup");
+            var history = Bound<ScrollRect>(panel, "pastRecords");
+            var map = panel.GetComponentsInChildren<Image>().Single(image => image.sprite != null && image.sprite.name == "map2");
+            string TextValue(string binding) => Bound<Text>(panel, binding).text;
+            LegacyOpeningMobaLineupRow[] Rows(ScrollRect list) => list.content.GetComponentsInChildren<LegacyOpeningMobaLineupRow>();
+
+            void ValidateLineups(LegacyOpeningLeague.PlayerFixture fixture)
+            {
+                foreach (var (list, teamId) in new[] { (left, fixture.Team1Id), (right, fixture.Team2Id) })
+                {
+                    var team = league.Teams.Single(entry => entry.Id == teamId);
+                    var rows = Rows(list);
+                    Require(rows.Length == 5 && rows.Select(row => Bound<TMP_Text>(row, "nickname").text)
+                            .SequenceEqual(team.Members.Take(5).Select(member => member.Draft.PlayerIdentity.Nickname)) &&
+                        rows.Select(row => Bound<Text>(row, "position").text).SequenceEqual(
+                            new[] { "\u4E0A\u5355", "\u6253\u91CE", "\u4E2D\u5355", "\u5C04\u624B", "\u8F85\u52A9" }) &&
+                        rows.All(row => Bound<Image>(Bound<LegacyRosterFaceView>(row, "face"), "head").sprite != null),
+                        $"The original pregame row must display the first five actual members and portraits for {team.Name}.");
+                }
+            }
+
+            var first = league.GetNextPlayerFixture(league.OpeningDate, _ => false);
+            Canvas.ForceUpdateCanvases();
+            ValidateLineups(first);
+            Require(TextValue("date") == "22/01/2017" && TextValue("kickoff") == "AM 8:00" &&
+                TextValue("format") == "BO1" && TextValue("score") == "0 : 0" &&
+                TextValue("competition") == "\u53CB\u8C0A\u8D5B" && TextValue("round") == "" &&
+                TextValue("player.rank") == "" && TextValue("opponent.rank") == "" &&
+                TextValue("mediaContent").Contains(league.PlayerClub.Name, StringComparison.Ordinal) &&
+                TextValue("mediaContent").Contains(league.Teams.Single(team => team.Id == first.Team2Id).Name, StringComparison.Ordinal) &&
+                map.rectTransform.rect.width > 290 && history.content.childCount == 0 &&
+                panel.GetComponentsInChildren<Button>().Where(button => button.IsInteractable())
+                    .SequenceEqual(new[] { Bound<Button>(panel, "close") }),
+                "The first BO1 must render both scheduled clubs, the original map and media, and no fabricated history or Start action.");
+            foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
+                Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
+                    $"Missing original pregame adapter on {child.name}.");
+            foreach (string field in new[] { "date", "kickoff", "format", "gameCount" })
+            {
+                var label = Bound<Text>(panel, field);
+                Require(label.preferredWidth <= label.rectTransform.rect.width &&
+                    (label.preferredHeight <= label.rectTransform.rect.height || label.verticalOverflow == VerticalWrapMode.Overflow),
+                    $"The original pregame {field} label must render in full ({label.text}).");
+            }
+
+            var second = league.GetDuePlayerFixture(new DateTime(2017, 1, 26), _ => false);
+            panel.Show(league, second);
+            ValidateLineups(second);
+            Require(TextValue("date") == "26/01/2017" && TextValue("opponent.title") !=
+                league.Teams.Single(team => team.Id == first.Team2Id).Name,
+                "Opening the second friendly must refresh the existing opponent rows instead of cloning or keeping stale data.");
+
+            var regular = league.GetDuePlayerFixture(new DateTime(2017, 2, 3), _ => false);
+            panel.Show(league, regular);
+            ValidateLineups(regular);
+            Require(TextValue("date") == "03/02/2017" && TextValue("kickoff") == "AM 11:00" &&
+                TextValue("opponent.title") == "Mad Dog" && TextValue("player.rank") == "1st" &&
+                TextValue("opponent.rank") == "4th" && TextValue("phase") != "" && TextValue("round") != "",
+                "The league fixture must render the original player-first pair, kickoff and opening ranks, not the friendly placeholders.");
+
+            panel.Show(league, null);
+            Require(Bound<Text>(panel, "noMatch").gameObject.activeInHierarchy && !left.gameObject.activeInHierarchy,
+                "A missing next fixture must hide the previous overview instead of showing stale clubs.");
+            Click(Bound<Button>(panel, "close"));
+            Require(!panel.gameObject.activeSelf &&
+                Bound<Image>(nav, "frame").color == new SerializedObject(nav).FindProperty("frameColor").colorValue,
+                "Closing the pregame panel must restore the home navigation.");
+            Click(Bound<Button>(nav, "button"));
+            Require(home.GetComponentsInChildren<LegacyOpeningMobaOverview>(true).Single() == panel &&
+                TextValue("date") == "22/01/2017" && left.gameObject.activeInHierarchy,
+                "The original navigation must reopen a single overview on the upcoming opening match.");
         }
 
         private static void ValidatePlayerEditor(LegacyOpeningPlayerEditView editor, LegacyOpeningPlayerDetail detail,

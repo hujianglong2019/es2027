@@ -27,10 +27,10 @@ namespace ESportsClub.Club
         [SerializeField] private EnduranceMorale[] enduranceMorale;
 
         private readonly List<Image> fills = new();
-        private void Awake() => fills.Add(segment.GetChild(0).GetComponent<Image>());
-
         internal void Show(LegacyStarterRoster.Starter member)
         {
+            if (fills.Count == 0)
+                fills.Add(segment.GetChild(0).GetComponent<Image>());
             // Opening generation and rerolls both call ResetEndurance, so all segments are full.
             int endurance = member.Growth.Endurance;
             int colorIndex = Array.FindIndex(enduranceColors, entry => endurance <= entry.max);
@@ -47,6 +47,12 @@ namespace ESportsClub.Club
                 fills[i].color = color;
             }
 
+            ShowMorale(member);
+        }
+
+        internal void ShowMorale(LegacyStarterRoster.Starter member)
+        {
+            int endurance = member.Growth.Endurance;
             // The new member's base morale and calm emotion contribute zero.
             int morale = 0;
             foreach (var band in enduranceMorale)

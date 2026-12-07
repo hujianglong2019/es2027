@@ -1,0 +1,170 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningMobaOverview : MonoBehaviour
+    {
+        [Serializable]
+        private sealed class Side
+        {
+            public LegacyClubBadgeView badge;
+            public Text title, rank;
+            public Text[] mapNames;
+            public ScrollRect lineup;
+            public LegacyOpeningMobaLineupRow template;
+            public float rowGap;
+
+            private LegacyOpeningMobaLineupRow[] rows;
+
+            public void Show(LegacyOpeningLeague.LeagueTeam team, LegacyOpeningLeague state,
+                string[] lanes, string rankText, Color rankColor, bool showEndurance)
+            {
+                badge.ShowNamedBadge(team.Name, team.BadgeFigure, state.IdentityEditConfig.Colors);
+                title.text = team.Name;
+                rank.text = rankText;
+                rank.color = rankColor;
+                rows ??= new LegacyOpeningMobaLineupRow[lanes.Length];
+                int count = Math.Min(lanes.Length, team.Members.Count);
+                float height = ((RectTransform)template.transform).rect.height;
+                for (int i = 0; i < lanes.Length; i++)
+                {
+                    if (i < count && rows[i] == null)
+                    {
+                        rows[i] = Instantiate(template, lineup.content, false);
+                        PlaceRow((RectTransform)rows[i].transform, i * (height + rowGap));
+                    }
+                    if (rows[i] != null)
+                        rows[i].gameObject.SetActive(i < count);
+                    if (i < count)
+                        rows[i].Show(team.Members[i].Draft, lanes[i], state.RatingMagnification, showEndurance);
+                    mapNames[i].text = i < count ? team.Members[i].Draft.PlayerIdentity.Nickname : string.Empty;
+                }
+                lineup.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                    count == 0 ? 0f : count * (height + rowGap) - rowGap);
+                ResetScroll(lineup);
+            }
+        }
+
+        [Serializable]
+        private struct LocalizedCopy
+        {
+            public string key, text;
+        }
+
+        [SerializeField] private Button close;
+        [SerializeField] private RectTransform body, mediaItem;
+        [SerializeField] private Text noMatch, competition, phase, round, format, gameCount, date, kickoff, score;
+        [SerializeField] private Text mediaName, mediaContent;
+        [SerializeField] private ScrollRect mediaList, pastRecords;
+        [SerializeField] private Side player, opponent;
+        [SerializeField] private string[] lanes;
+        [SerializeField] private Color[] topRankColors;
+        [SerializeField] private string gameCountFormat, friendlyName, regularPhase;
+        [SerializeField] private LocalizedCopy[] copy;
+
+        internal event Action Closed;
+
+        private void Awake()
+        {
+            close.onClick.AddListener(Close);
+            mediaItem.SetParent(mediaList.content, false);
+            PlaceRow(mediaItem, 0);
+            mediaList.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mediaItem.rect.height);
+            pastRecords.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 0f);
+        }
+
+        public void Show(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+            if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
+                throw new InvalidOperationException("Confirm the lineup before displaying the original pregame overview.");
+
+            if (fixture != null)
+                ShowFixture(state, fixture);
+            foreach (Transform child in body)
+                child.gameObject.SetActive(fixture != null && child != noMatch.transform);
+            noMatch.gameObject.SetActive(fixture == null);
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+        }
+
+        internal void Close()
+        {
+            if (!gameObject.activeSelf)
+                return;
+            gameObject.SetActive(false);
+            Closed?.Invoke();
+        }
+
+        private void ShowFixture(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            var prediction = state.GetMobaMediaPrediction(fixture);
+            var first = state.Teams.Single(team => team.Id == fixture.Team1Id);
+            var second = state.Teams.Single(team => team.Id == fixture.Team2Id);
+            int opponentRank = -1;
+            if (fixture.RegularFixture is { } regular)
+            {
+                var ranks = state.Teams.OrderByDescending(team => team.Id).ToArray();
+                int index = Array.IndexOf(ranks, first);
+                // At the start every club is tied; SortRankData swaps the player with the first team.
+                (ranks[0], ranks[index]) = (ranks[index], ranks[0]);
+                opponentRank = Array.IndexOf(ranks, second);
+                competition.text = Localize(state.LeagueOptions.Single(option => option.Id == state.SupportedLeagueId).NameKey);
+                phase.text = regularPhase;
+                round.text = ApplyFormat(gameCountFormat, (regular.RoundIndex + 1).ToString(CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                competition.text = friendlyName;
+                phase.text = round.text = string.Empty;
+            }
+            string RankLabel(int rank) => rank switch
+            {
+                -1 => string.Empty, 0 => "1st", 1 => "2nd", 2 => "3rd",
+                _ => FormattableString.Invariant($"{rank + 1}th")
+            };
+            Color RankColor(int rank) => rank >= 0 && rank < topRankColors.Length ? topRankColors[rank] : Color.white;
+
+            int playerRank = fixture.IsFriendly ? -1 : 0;
+            player.Show(first, state, lanes, RankLabel(playerRank), RankColor(playerRank), showEndurance: true);
+            opponent.Show(second, state, lanes, RankLabel(opponentRank), RankColor(opponentRank), showEndurance: false);
+            format.text = FormattableString.Invariant($"BO{fixture.BestOf}");
+            gameCount.text = ApplyFormat(gameCountFormat, FormattableString.Invariant($"1/{fixture.BestOf}"));
+            date.text = fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            int hour = fixture.Date.Hour;
+            kickoff.text = hour < 12 ? FormattableString.Invariant($"AM {hour}:00") :
+                FormattableString.Invariant($"PM {hour - 12}:00");
+            score.text = "0 : 0";
+
+            mediaName.text = Localize(prediction.MediaKey);
+            mediaContent.text = ApplyFormat(Localize(prediction.DescriptionKey),
+                prediction.PrefersPlayer ? first.Name : second.Name,
+                prediction.PrefersPlayer ? second.Name : first.Name);
+            mediaItem.gameObject.SetActive(true);
+            ResetScroll(mediaList);
+            ResetScroll(pastRecords);
+        }
+
+        private string Localize(string key) => copy.Single(entry => entry.key == key).text;
+
+        private static string ApplyFormat(string text, params string[] arguments) =>
+            string.Format(CultureInfo.InvariantCulture, text, arguments);
+
+        private static void PlaceRow(RectTransform rect, float offset)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = new Vector2(0, -offset);
+        }
+
+        private static void ResetScroll(ScrollRect list)
+        {
+            list.StopMovement();
+            list.verticalNormalizedPosition = 1f;
+        }
+    }
+}
