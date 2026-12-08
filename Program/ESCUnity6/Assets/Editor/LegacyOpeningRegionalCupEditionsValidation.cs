@@ -55,6 +55,9 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate London and Golden Mouse Cups")]
         public static void RunSmallGroupPlayoffs() => LegacyOpeningRegularSeasonValidation.ValidateSmallGroupPlayoffCups();
+
+        [MenuItem("Tools/ESports Club/Validate the 2022 Fixed-Club and Group Cups")]
+        public static void Run2022FixedAndGroupCups() => LegacyOpeningRegularSeasonValidation.Validate2022FixedAndGroupCups();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
@@ -468,6 +471,54 @@ namespace ESportsClub.Editor
             Require(league.CupPoints == 30 && league.Balance == league.InitialFunds + 80400,
                 "All four January choices and fixed qualification draws must survive real awards and a checkpoint.");
             Debug.Log("Fixed January cups passed: four choices in one letter, original named clubs, player-vacated SPC fallback, all four brackets and prizes.");
+        }
+
+        internal static void Validate2022FixedAndGroupCups()
+        {
+            var league = CreateLeague();
+            league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+            var seasonStarts = new[] { league.OpeningDate, league.NextSeasonStartDate, league.WinterSeasonStartDate,
+                league.Summer2018StartDate, league.Spring2019StartDate, league.Summer2019StartDate,
+                league.Spring2020StartDate, league.Summer2020StartDate, league.Spring2021StartDate, league.Summer2021StartDate };
+            var divisions = new HashSet<int>();
+            foreach (var start in seasonStarts)
+            {
+                var schedule = (IReadOnlyList<LegacyRegularSchedule.Fixture>)InvokeRegionalCup(league, "GetActiveRegularFixtures", start);
+                Require(schedule.Count == 132 && divisions.Add(schedule[0].SeasonId),
+                    "The 2022 fixed and grouped cups need each actual prior domestic season and its membership exchanges.");
+                SettleControlledSeason(league, schedule, 12);
+            }
+
+            var january = new DateTime(2022, 1, 1);
+            (league, _) = Reload(league, january);
+            RegisterRegionalCups(league, january, 1, 2, 3, 4);
+            var storm = new DateTime(2022, 1, 7);
+            league = PlayThreeRoundRegionalGroup(league, 1, storm, nativeFirst: false);
+            ClaimRegionalAward(league, 1, storm.AddDays(1), 8400, 5);
+            var singapore = new DateTime(2022, 1, 12);
+            PlayRegionalDays(league, singapore, singapore.AddDays(2));
+            ClaimRegionalAward(league, 3, singapore.AddDays(3), 28000, 10);
+            var vanguard = new DateTime(2022, 1, 16);
+            league = PlayTwoRoundRegionalCup(league, 2, vanguard, nativeFinal: false);
+            ClaimRegionalAward(league, 2, vanguard.AddDays(1), 14000, 5);
+            var cruise = new DateTime(2022, 1, 21);
+            PlayRegionalDays(league, cruise, cruise.AddDays(2));
+            ClaimRegionalAward(league, 4, cruise.AddDays(3), 30000, 10);
+
+            RegisterRegionalCups(league, new DateTime(2022, 2, 1), 7);
+            var london = new DateTime(2022, 2, 23);
+            league = PlaySmallGroupPlayoff(league, 7, london, groupCount: 4, opponentGroup: 2, playoffRounds: 3);
+            ClaimRegionalAward(league, 7, london.AddDays(4), 60000, 40);
+            RegisterRegionalCups(league, new DateTime(2022, 3, 1), 10);
+            var mouse = new DateTime(2022, 3, 12);
+            league = PlaySmallGroupPlayoff(league, 10, mouse, groupCount: 2, opponentGroup: 0, playoffRounds: 2);
+            ClaimRegionalAward(league, 10, mouse.AddDays(3), 28000, 10);
+            (league, _) = Reload(league, mouse.AddDays(3));
+            Require(league.Balance == league.InitialFunds + 168400 && league.CupPoints == 80 &&
+                new[] { 1, 2, 3, 4, 7, 10 }.All(id => (int?)InvokeRegionalCup(
+                    InvokeRegionalCup(league, "GetOpeningCupEdition", id, 2022), "FinalRank") == 1),
+                "The complete 2022 January, London and Golden Mouse editions must retain all six titles and the exact awards.");
+            Debug.Log("2022 fixed and group championships passed after ten real domestic seasons, including the January quartet and native London BO3.");
         }
 
         internal static void ValidateSmallGroupPlayoffCups()
