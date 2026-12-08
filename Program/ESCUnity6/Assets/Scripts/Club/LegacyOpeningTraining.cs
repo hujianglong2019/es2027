@@ -103,11 +103,13 @@ namespace ESportsClub.Club
             internal IReadOnlyList<float> Before { get; }
             internal IReadOnlyList<float> After { get; }
             internal IReadOnlyList<float> FacilityBonus { get; }
+            internal IReadOnlyList<float> AgingReduction { get; }
 
             internal Completion(int id, string name, int planId, DateTime started,
-                IReadOnlyList<float> before, IReadOnlyList<float> after, IReadOnlyList<float> facilityBonus) =>
-                (MemberId, MemberName, PlanId, Started, Before, After, FacilityBonus) =
-                (id, name, planId, started, before, after, facilityBonus);
+                IReadOnlyList<float> before, IReadOnlyList<float> after, IReadOnlyList<float> facilityBonus,
+                IReadOnlyList<float> agingReduction) =>
+                (MemberId, MemberName, PlanId, Started, Before, After, FacilityBonus, AgingReduction) =
+                (id, name, planId, started, before, after, facilityBonus, agingReduction);
         }
 
         internal sealed class Report
@@ -162,7 +164,7 @@ namespace ESportsClub.Club
             public int id, planId;
             public long startedTicks;
             public string name;
-            public float[] before, after, facilityBonus;
+            public float[] before, after, facilityBonus, agingReduction;
         }
 
         private readonly LegacyOpeningLeague league;
@@ -263,8 +265,9 @@ namespace ESportsClub.Club
                             var bonus = CompleteFacilityTraining(course, draft, through);
                             abilities = bonus.Abilities;
                             string name = PlayerName(member);
+                            var reduction = league.Aging.GetTrainingAgingReduction(member.Id, course.Started, through);
                             completions.Add(new Completion(member.Id, name,
-                                course.PlanId, course.Started, course.Before, abilities, bonus.Added));
+                                course.PlanId, course.Started, course.Before, abilities, bonus.Added, reduction));
                         }
                         else
                             abilities = Train(member, course, through, rules);
@@ -274,6 +277,7 @@ namespace ESportsClub.Club
                 }
                 if (completions.Count != 0 && league.Settings.IsEmailEnabled(Email.PlayerTrainingResult))
                     reports.Add(new Report(through, completions.ToArray()));
+                league.Aging.AdvanceOn(through);
             }
         }
 
@@ -434,7 +438,7 @@ namespace ESportsClub.Club
                     {
                         id = result.MemberId, planId = result.PlanId, name = result.MemberName,
                         startedTicks = result.Started.Ticks, before = result.Before.ToArray(), after = result.After.ToArray(),
-                        facilityBonus = result.FacilityBonus.ToArray()
+                        facilityBonus = result.FacilityBonus.ToArray(), agingReduction = result.AgingReduction.ToArray()
                     }).ToArray()
                 }).ToArray()
             };
@@ -489,7 +493,8 @@ namespace ESportsClub.Club
                     if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrWhiteSpace(result.name))
                         throw new InvalidDataException("Invalid opening training completion.");
                     return new Completion(result.id, result.name, plan.Id, started,
-                        SavedAbilities(result.before), SavedAbilities(result.after), SavedFacilityBonus(result.facilityBonus));
+                        SavedAbilities(result.before), SavedAbilities(result.after), SavedFacilityBonus(result.facilityBonus),
+                        result.agingReduction is { Length: > 0 } ? SavedAbilities(result.agingReduction) : Array.Empty<float>());
                 }).ToArray();
                 reports.Add(new Report(delivered, completions, entry.read, entry.acknowledged));
             }

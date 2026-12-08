@@ -183,6 +183,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeagueSponsors.Saved leagueSponsors;
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
             public LegacyOpeningTraining.Saved training;
+            public LegacyOpeningAging.Saved aging;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -414,6 +415,7 @@ namespace ESportsClub.Club
                 league.Scouting.Restore(scouting, day);
                 league.RestoreStartingLineup(lineup);
                 league.Training.Restore(training, day);
+                league.Aging.Restore(aging, day);
                 var tactics = league.PlayerTeam.MobaTactics;
                 for (int i = 0; i < instructions.Length; i++)
                     tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
@@ -460,6 +462,7 @@ namespace ESportsClub.Club
                 leagueSponsors = league.CaptureLeagueSponsors(),
                 cupRegistrations = league.CaptureCupRegistration(),
                 training = league.Training.Capture(day),
+                aging = league.Aging.Capture(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

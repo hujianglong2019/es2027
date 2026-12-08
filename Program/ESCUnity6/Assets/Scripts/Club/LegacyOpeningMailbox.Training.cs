@@ -116,8 +116,16 @@ namespace ESportsClub.Club
             var planName = plan == null ? FormattableString.Invariant($"训练计划 {completion.PlanId}") :
                 LegacyOpeningCoachView.TrainingPlanName(plan);
             trainingReportMember.text = $"{completion.MemberName}  ·  {planName}";
-            trainingReportDetails.text = string.Join("\n", names.Select((name, index) => FormattableString.Invariant(
-                $"{name}    {completion.Before[index]:0.00} → {completion.After[index]:0.00}")));
+            trainingReportDetails.text = string.Join("\n", names.Select((name, index) =>
+            {
+                string net = FormattableString.Invariant($"{name}    {completion.Before[index]:0.00} → {completion.After[index]:0.00}");
+                float facility = completion.FacilityBonus[index];
+                if (facility != 0f)
+                    net += FormattableString.Invariant($"  ·  训练房 {facility:+0.00;-0.00}");
+                if (index < completion.AgingReduction.Count && completion.AgingReduction[index] > 0f)
+                    net += FormattableString.Invariant($"  ·  年龄衰退 −{completion.AgingReduction[index]:0.00}");
+                return net;
+            }));
             trainingReportPage.text = FormattableString.Invariant($"{traineeIndex + 1} / {report.Completions.Count}");
             bool paged = report.Completions.Count > 1;
             previousTrainee.gameObject.SetActive(paged);
