@@ -13,14 +13,23 @@
 | 联赛／杯赛赞助 | `Email_Content.prefab` 内 900 和 1002 的活动内容树、`UI/UISponsorLogo/SponsorLogo.png` | 用实际候选填充品牌卡。联赛先选卡再确认签约，杯赛提醒显示六个品牌，可确认或进入商务。完整 Play Mode 覆盖来信、卡片、直接跳转、入账、自动回复和存档恢复。 |
 | 队员训练事件 | `Email_Content.prefab/Content_Event`、事件配置和原多语言文本 | 已接入特训性格、练习达人和说唱三种事件。特训选项可改变训练倍率、体力或士气。说唱信沿用单个确定动作，发信时确定的属性在确认后减少 0.25，读档保留这次预览与回复。 |
 
-仍需按原工程验收的项目有观战世界特效、回放战报、结束比赛过场，其余随机事件，以及赛前分析、赛果、本轮和赛季四种来信。工资、建设、训练、伤病、外交、研发仍须逐封核对原正文。其他模块按各自的 [模块文档](README.md) 继续跟踪。
+## 待核对的原始资源
+
+| 模块 | 原工程入口 | 验收场景 |
+| --- | --- | --- |
+| MOBA 世界表现 | `MobaGame.prefab`、`MobaCoreMapRender`、`MobaCorePlayerRender` | 用同一时刻对照单位位移、受击、阵亡、战斗特效与声音。 |
+| MOBA 战报和结束过场 | `MobaUIProgress`、`MobaUIRecord`、`UIFinishMatch.prefab` | 回看既有战报、观看整局结束过场，并从暂停或倍速直接结算同一场比赛。 |
+| 比赛类邮件 | `Content_PreGameAnelyze`、`Content_GameEndResult`、`Content_ThisRoundResult`、`Content_ThisSeasonResult` | 触发四类真实来信，检查投递日期、参赛方、比分、积分与关联赛程。 |
+| 其他事件和业务邮件 | `CfgEvent.lua.txt`、`Email_Content.prefab` 中各类别专用正文 | 对照触发、必须回复、选项效果和资源。工资、建设、训练、伤病、外交、研发按现存业务流程逐封验收。 |
+
+其他模块按各自的 [模块文档](README.md) 跟踪。
 
 ## 复验入口
 
 - `LegacyLeaguePreviewValidation.RunMobaSpectator` 从真实赛前入口走完 BP、观战和结算。另有 `LegacyMobaSpectatorDetailsValidation.Run` 核对每项实时数据。
 - `LegacyOpeningMailboxTimelineValidation.Run` 核对同日跨类别混排、原始色条、未读和必回的自动打开顺序、筛选与折叠。
 - `LegacyLeaguePreviewValidation.RunLeagueSponsorMail` 验证两种原版赞助信在实际日历中的来信、签约、自动确认和读档。
-- `LegacyOpeningMailboxTimelineValidation.RunMemberEvent` 验证原版队员事件的发信、正文、回复和存档。
+- `LegacyOpeningMailboxTimelineValidation.RunMemberEvent` 与 `RunRapMemberEvent` 验证原版队员事件的发信、正文、回复和存档。
 - Unity 6 已用 1280 × 720 实际渲染检查观战和队员邮件。原版实机与迁移版验收使用各自的测试阵容，尚无同一档案同一比赛帧的像素比对。
 
 ## 迁移前基线
