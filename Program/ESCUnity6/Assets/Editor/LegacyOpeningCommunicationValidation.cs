@@ -62,11 +62,12 @@ namespace ESportsClub.Editor
             float beforeExp = Member(league, recipient).Experience;
             long beforeCash = league.Balance;
             int id = Id(trade);
-            Invoke(league, "DebitPayroll", beforeCash);
+            var financeKind = Read(league, "FinanceLedger").GetType().GetNestedType("Kind", BindingFlags.NonPublic);
+            Invoke(league, "PostCash", day, Enum.Parse(financeKind, "Payroll"), -beforeCash, "Balance fixture");
             Require(!(bool)Invoke(communication, "TryAcceptTrade", id, day, null) && league.Balance == 0 &&
                 Member(league, recipient).Experience == beforeExp && Name(trade, "Status") == "Waiting",
                 "Insufficient funds leave both parties and the pending trade untouched.");
-            Invoke(league, "CreditLeagueSponsor", beforeCash);
+            Invoke(league, "PostCash", day, Enum.Parse(financeKind, "Sponsorship"), beforeCash, "Balance fixture");
             Require((bool)Invoke(communication, "TryAcceptTrade", id, day, null) &&
                 league.Balance == beforeCash - (long)(float)Read(cash, "Amount") &&
                 Member(league, recipient).Experience > beforeExp && Name(trade, "Status") == "Accepted",

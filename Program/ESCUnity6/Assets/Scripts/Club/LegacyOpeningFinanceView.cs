@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningBusinessView;
 
 namespace ESportsClub.Club
 {
@@ -11,7 +12,8 @@ namespace ESportsClub.Club
         private static readonly Color PanelColor = new(0.10f, 0.15f, 0.23f, 1f);
         private static readonly Color MutedText = new(0.71f, 0.79f, 0.87f, 1f);
 
-        private readonly GameObject root;
+        private readonly GameObject root, currentCard;
+        private readonly LegacyOpeningSeasonFinanceView season;
         private readonly Text balance, months, total;
         private readonly Text reserveLabel, reserveSalary;
         private readonly Text[] names = new Text[LegacyOpeningMobaTactics.StarterCount + 2];
@@ -30,9 +32,10 @@ namespace ESportsClub.Club
             root.GetComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
 
             var card = Place("Finance Details", overlay, new Vector2(700, 545), Vector2.zero);
+            currentCard = card.gameObject;
             card.gameObject.AddComponent<Image>().color = PanelColor;
-            Label(card, font, "Title", "当前财务", 28, new Vector2(270, 48), new Vector2(-178, 210), TextAnchor.MiddleLeft);
-            var close = Place("Close Finance", card, new Vector2(84, 40), new Vector2(270, 210));
+            Label(card, font, "Title", "当前财务", 28, new Vector2(270, 48), new Vector2(-178, 230), TextAnchor.MiddleLeft);
+            var close = Place("Close Finance", card, new Vector2(84, 40), new Vector2(270, 230));
             var background = close.gameObject.AddComponent<Image>();
             background.color = new Color(0.19f, 0.28f, 0.40f, 1f);
             var button = close.gameObject.AddComponent<Button>();
@@ -50,10 +53,24 @@ namespace ESportsClub.Club
             reserveLabel.name = "Reserve wages";
             reserveSalary.name = "Reserve wages amount";
             total = Row(card, font, "每月合计", -232).value;
+            season = new LegacyOpeningSeasonFinanceView(overlay, font, () =>
+            {
+                season.Close();
+                currentCard.SetActive(true);
+            }, Close);
+            AddButton("Open Season Finance", card, font, "赛季财务", new Vector2(0.66f, 0.81f),
+                new Vector2(0.947f, 0.873f), () =>
+                {
+                    currentCard.SetActive(false);
+                    season.Open();
+                });
         }
 
         internal void Show(LegacyOpeningLeague league, Color affordability, DateTime day)
         {
+            season.SetCareer(league, day);
+            season.Close();
+            currentCard.SetActive(true);
             balance.text = Dollars(league.Balance);
             balance.color = affordability;
             long monthly = league.MonthlyPayrollOn(day);

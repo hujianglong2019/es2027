@@ -206,7 +206,7 @@ namespace ESportsClub.Club
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
             !ClaimAchieved(listing.Player, Math.Clamp(listing.SellerLevel + 9999, 10001, 10003), date)
                 ? "俱乐部未达到对方联赛要求。" :
-            !league.CanAffordCash(listing.Cash) ? "可用资金不足。" :
+            !league.IsReplayingFinance && !listing.HasCash(league.Balance) ? "可用资金不足。" :
             league.CupPoints < CupPointsFor(listing, date) ? "杯赛积分不足。" : "";
 
         internal int CupPointsFor(Listing listing, DateTime day)

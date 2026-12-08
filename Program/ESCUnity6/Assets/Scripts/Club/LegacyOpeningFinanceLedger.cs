@@ -166,10 +166,10 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningLeague
     {
         private LegacyOpeningFinanceLedger financeLedger;
-        private bool replayingFinance;
+        internal bool IsReplayingFinance { get; private set; }
         internal LegacyOpeningFinanceLedger FinanceLedger => financeLedger ??= new LegacyOpeningFinanceLedger(this);
 
-        internal bool CanAffordCash(long cost) => cost >= 0 && (cost == 0 || replayingFinance || Balance >= cost);
+        internal bool CanAffordCash(long cost) => cost >= 0 && (cost == 0 || IsReplayingFinance || Balance >= cost);
 
         internal bool TrySpend(long cost, DateTime day, Kind kind, string title)
         {
@@ -196,14 +196,14 @@ namespace ESportsClub.Club
         }
 
         // The checkpoint replays one business type at a time, so a later-replayed income may have funded a purchase.
-        internal void BeginFinanceReplay() => replayingFinance = true;
+        internal void BeginFinanceReplay() => IsReplayingFinance = true;
 
         internal void RestoreFinanceLedger(LegacyOpeningFinanceLedger.Saved saved, DateTime day)
         {
             long adjustment = Communication.RestoreTradeCash();
             Balance = checked(Balance + adjustment);
             FinanceLedger.Restore(saved, day, adjustment);
-            replayingFinance = false;
+            IsReplayingFinance = false;
         }
     }
 }

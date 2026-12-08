@@ -103,7 +103,8 @@ namespace ESportsClub.Editor
                     Reserves(paid).Length == 5 && Starters(paid).SequenceEqual(Starters(league)),
                     "restart preserves the full lineup and charges each actual expense once.");
                 var poor = old;
-                Invoke(poor, "DebitPayroll", poor.InitialFunds + 1);
+                var financeKind = Read(poor, "FinanceLedger").GetType().GetNestedType("Kind", BindingFlags.NonPublic);
+                Invoke(poor, "PostCash", date, Enum.Parse(financeKind, "Payroll"), -(poor.InitialFunds + 1), "Balance fixture");
                 var poorMarket = Read(poor, "Recruitment");
                 var free = ((IEnumerable)Invoke(poorMarket, "Market", date)).Cast<object>().First();
                 Check(!(bool)Invoke(poorMarket, "TrySign", free, date, Choice(poorMarket, 0, 0, 0, 2)) &&
