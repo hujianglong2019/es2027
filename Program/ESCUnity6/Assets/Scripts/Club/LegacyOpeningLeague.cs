@@ -167,6 +167,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaTactics playerMobaTactics;
         private IReadOnlyDictionary<DateTime, PlayerFixture> firstPlayerFixtureByDay;
         private readonly Dictionary<PlayerFixture, LegacyOpeningMobaResult> matchResults = new();
+        internal LegacyOpeningMobaDraft RunningMobaDraft { get; private set; }
         private string[] entryPlayerNames;
         private LegacyCreateClubConfig editConfig;
         private readonly int gameSeed, unitySeed;
@@ -459,6 +460,20 @@ namespace ESportsClub.Club
             return Save.Capture(this, day, gameSeed, unitySeed, setupSteps);
         }
 
+        internal bool TryLockMobaDraft(LegacyOpeningMobaDraft draft)
+        {
+            if (RunningMobaDraft != null)
+                return false;
+            RunningMobaDraft = draft;
+            return true;
+        }
+
+        internal void UnlockMobaDraft(LegacyOpeningMobaDraft draft)
+        {
+            if (RunningMobaDraft == draft)
+                RunningMobaDraft = null;
+        }
+
         public bool TryRecordMobaResult(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
             LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent)
         {
@@ -524,6 +539,8 @@ namespace ESportsClub.Club
         public void ExchangeMobaStarters(int first, int second)
         {
             RequireStage(OpeningStage.Confirmed);
+            if (RunningMobaDraft != null)
+                throw new InvalidOperationException("The starting lineup is locked during the match.");
             if (first < 0 || first >= LegacyOpeningMobaTactics.StarterCount)
                 throw new ArgumentOutOfRangeException(nameof(first));
             if (second < 0 || second >= LegacyOpeningMobaTactics.StarterCount)

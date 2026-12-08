@@ -31,6 +31,13 @@ namespace ESportsClub.Club
         private LegacyOpeningHomeView home;
         private LegacyOpeningFacility facility;
         private LegacyOpeningSave save;
+        private LegacyOpeningMobaMatchRunner matchRunner;
+
+        public void SetMobaMatchRunner(LegacyOpeningMobaMatchRunner runner)
+        {
+            matchRunner = runner;
+            home?.SetMobaMatchRunner(runner);
+        }
 
         private void Awake()
         {
@@ -205,6 +212,7 @@ namespace ESportsClub.Club
             home = Instantiate(homePrefab, transform, false);
             facility = Instantiate(facilityPrefab);
             facility.Show(facilityCamera, () => home.HasOpenPanel);
+            home.SetMobaMatchRunner(matchRunner);
             home.Show(league, day);
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;

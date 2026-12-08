@@ -85,6 +85,14 @@ namespace ESportsClub.Club
             league.DevelopmentRules.GetHeroSkills(team.Members[position].Draft.Development,
                 league.DevelopmentRules.GetChampion(heroId)).Select(skill => skill.Stars).DefaultIfEmpty().Max();
 
+        private void RequireEditablePicks()
+        {
+            if (!IsComplete)
+                throw new InvalidOperationException("Finish drafting all heroes before changing them.");
+            if (league.RunningMobaDraft == this)
+                throw new InvalidOperationException("The completed draft is locked during the match.");
+        }
+
         internal LegacyOpeningSave.CompletedDraft CaptureCompleted()
         {
             if (!IsComplete)
@@ -178,8 +186,7 @@ namespace ESportsClub.Club
 
         public void SetPlayerSkill(int position, int skillIndex)
         {
-            if (!IsComplete)
-                throw new InvalidOperationException("Finish drafting all heroes before changing their skills.");
+            RequireEditablePicks();
             if (position < 0 || position >= playerPicks.Length)
                 throw new ArgumentOutOfRangeException(nameof(position));
             var pick = playerPicks[position].Value;
@@ -192,8 +199,7 @@ namespace ESportsClub.Club
 
         public void SwapPlayerHeroes(int firstPosition, int secondPosition)
         {
-            if (!IsComplete)
-                throw new InvalidOperationException("Finish drafting all heroes before exchanging them.");
+            RequireEditablePicks();
             if (firstPosition < 0 || firstPosition >= playerPicks.Length)
                 throw new ArgumentOutOfRangeException(nameof(firstPosition));
             if (secondPosition < 0 || secondPosition >= playerPicks.Length)

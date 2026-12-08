@@ -40,12 +40,16 @@ namespace ESportsClub.Club
         private LegacyOpeningScheduleView schedule;
         private LegacyOpeningScoutingView scouting;
         private CanvasGroup draftInputLock;
-        private Coroutine advancing;
+        private Coroutine advancing, matchCoroutine;
+        private LegacyOpeningMobaMatchRunner matchRunner;
+        private LegacyOpeningMobaMatchRun matchRun;
+        private int? matchSeed;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
         private Text continueLabel;
         private string continueText;
         internal event Action<DateTime> CheckpointChanged;
+        public bool IsMobaMatchRunning => matchRun != null;
         internal DateTime CurrentDate => currentDate;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
@@ -66,7 +70,24 @@ namespace ESportsClub.Club
             dateButton.onClick.AddListener(OpenSchedule);
         }
 
-        private void OnDisable() => StopCalendar();
+        private void OnDisable()
+        {
+            StopCalendar();
+            var run = matchRun;
+            if (run == null)
+                return;
+            var coroutine = matchCoroutine;
+            ReleaseMatchRun(run);
+            if (coroutine != null)
+                StopCoroutine(coroutine);
+            draftBoard?.SetMatchRunning(false);
+        }
+
+        public void SetMobaMatchRunner(LegacyOpeningMobaMatchRunner runner)
+        {
+            matchRunner = runner;
+            draftBoard?.SetMatchRunnerAvailable(runner != null);
+        }
 
         private void CreateNavigation()
         {
@@ -107,6 +128,8 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime day)
         {
+            if (IsMobaMatchRunning)
+                return;
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
@@ -223,6 +246,8 @@ namespace ESportsClub.Club
 
         internal void OpenDraft(LegacyOpeningMobaDraft draft)
         {
+            if (IsMobaMatchRunning)
+                return;
             finance?.Close();
             CloseFacility();
             CloseScouting();
@@ -236,11 +261,85 @@ namespace ESportsClub.Club
             draftBoard = Instantiate(draftBoardPrefab, transform, false);
             draftBoard.SelectionCompleted += () => CheckpointChanged?.Invoke(currentDate);
             draftBoard.ReturnToClub += ParkDraft;
+            draftBoard.StartMatch += StartMobaMatch;
+            draftBoard.SetMatchRunnerAvailable(matchRunner != null);
             draftBoard.Show(league, draft);
             CheckpointChanged?.Invoke(currentDate);
         }
 
+        private void StartMobaMatch(LegacyOpeningMobaDraft draft)
+        {
+            var runner = matchRunner;
+            if (runner == null || IsMobaMatchRunning || !DraftOpen || draftBoard.Fixture != draft.Fixture ||
+                draft.Fixture.Date.Date != currentDate || !draft.IsComplete)
+                return;
+
+            LegacyOpeningMobaMatchInput input;
+            try
+            {
+                matchSeed ??= Guid.NewGuid().GetHashCode();
+                input = draft.CreateMatchInput(matchSeed.Value);
+            }
+            catch (InvalidOperationException error)
+            {
+                ReportMatchFailure(error.Message);
+                return;
+            }
+            if (!league.TryLockMobaDraft(draft))
+                return;
+
+            var run = new LegacyOpeningMobaMatchRun(draft);
+            matchRun = run;
+            draftBoard.SetMatchRunning(true);
+            matchCoroutine = StartCoroutine(RunMobaMatch(run, runner, input));
+        }
+
+        private IEnumerator RunMobaMatch(LegacyOpeningMobaMatchRun run, LegacyOpeningMobaMatchRunner runner,
+            LegacyOpeningMobaMatchInput input)
+        {
+            yield return null;
+            yield return run.Execute(runner, input);
+            if (matchRun != run)
+                yield break;
+
+            string failure = run.Error?.Message;
+            bool settled = false;
+            try
+            {
+                if (failure == null && run.Result is { } result)
+                    settled = CompleteMobaMatch(input, result.Clock, result.Player, result.Opponent);
+            }
+            catch (Exception error)
+            {
+                failure = error.Message;
+            }
+            finally
+            {
+                ReleaseMatchRun(run);
+            }
+            if (!settled)
+                ReportMatchFailure(failure ?? "The match runner did not return a settled result.");
+        }
+
+        private void ReleaseMatchRun(LegacyOpeningMobaMatchRun run)
+        {
+            matchRun = null;
+            matchCoroutine = null;
+            league.UnlockMobaDraft(run.Draft);
+            run.Dispose();
+        }
+
+        private void ReportMatchFailure(string reason)
+        {
+            draftBoard?.SetMatchRunning(false, failed: true);
+            Debug.LogWarning($"Opening MOBA match could not finish: {reason}");
+        }
+
         public bool TryCompleteMobaMatch(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
+            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent) =>
+            !IsMobaMatchRunning && CompleteMobaMatch(input, clock, player, opponent);
+
+        private bool CompleteMobaMatch(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
             LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent)
         {
             if (input == null)
@@ -266,12 +365,13 @@ namespace ESportsClub.Club
             draftBoard.gameObject.SetActive(false);
             Destroy(draftBoard.gameObject);
             draftBoard = null;
+            matchSeed = null;
             draftInputLock.interactable = true;
         }
 
         internal void ParkDraft()
         {
-            if (!DraftOpen || !draftBoard.IsComplete)
+            if (IsMobaMatchRunning || !DraftOpen || !draftBoard.IsComplete)
                 return;
             draftBoard.gameObject.SetActive(false);
             draftInputLock.interactable = true;

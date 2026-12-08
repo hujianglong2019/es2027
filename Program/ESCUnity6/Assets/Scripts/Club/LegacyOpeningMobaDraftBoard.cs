@@ -60,6 +60,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaDraft draft;
         internal event System.Action SelectionCompleted;
         internal event System.Action ReturnToClub;
+        internal event System.Action<LegacyOpeningMobaDraft> StartMatch;
         internal bool IsComplete => draft?.IsComplete == true;
         internal LegacyOpeningLeague.PlayerFixture Fixture => draft?.Fixture;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draft.CaptureCompleted();
@@ -68,6 +69,8 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaSkillGuide skillGuide;
         private LegacyOpeningMobaDraftDetails draftDetails;
         private Button returnToClub;
+        private bool matchRunnerAvailable, matchRunning;
+        private bool CanStartMatch => matchRunnerAvailable && Fixture?.BestOf == 1 && !matchRunning;
         private LegacyOpeningMobaDraftSwap.Session heroSwap;
         private int? advicePosition;
         private float timeRemaining;
@@ -85,21 +88,45 @@ namespace ESportsClub.Club
             manual.onClick.AddListener(() => SelectMode(Mode.Hand));
             fullAuto.onClick.AddListener(() => SelectMode(Mode.FullAuto));
             customAuto.onClick.AddListener(() => SelectMode(Mode.CustomAuto));
-            pass.onClick.AddListener(Pass);
+            pass.onClick.AddListener(PassOrStart);
             restraint.onClick.AddListener(OpenSkillGuide);
             detail.onClick.AddListener(OpenDraftDetails);
             returnToClub = Instantiate(customAuto, customAuto.transform.parent, false);
             returnToClub.name = "Return To Club";
             returnToClub.GetComponentInChildren<Text>(true).text = "返回俱乐部";
-            returnToClub.onClick.AddListener(() => ReturnToClub?.Invoke());
+            returnToClub.onClick.AddListener(() =>
+            {
+                if (!matchRunning)
+                    ReturnToClub?.Invoke();
+            });
             gameObject.SetActive(true);
             BeginTurn();
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null);
         }
 
+        internal void SetMatchRunnerAvailable(bool available)
+        {
+            matchRunnerAvailable = available;
+            if (IsComplete)
+                pass.interactable = CanStartMatch;
+        }
+
+        internal void SetMatchRunning(bool running, bool failed = false)
+        {
+            matchRunning = running;
+            SetBoardInput(!running);
+            pass.interactable = CanStartMatch;
+            if (running)
+                turnTip.text = "比赛进行中";
+            else if (failed)
+                turnTip.text = "比赛未完成，请重试";
+        }
+
         private void OpenSkillGuide()
         {
+            if (matchRunning)
+                return;
             if (skillGuide == null)
             {
                 skillGuide = Instantiate(skillGuidePrefab, transform, false);
@@ -120,7 +147,7 @@ namespace ESportsClub.Club
 
         private void OpenDraftDetails()
         {
-            if ((!draft.IsComplete && !draft.RequiresPlayerChoice) || draftDetails?.IsOpen == true ||
+            if (matchRunning || (!draft.IsComplete && !draft.RequiresPlayerChoice) || draftDetails?.IsOpen == true ||
                 (skillGuide != null && skillGuide.gameObject.activeSelf))
                 return;
             draftDetails ??= new LegacyOpeningMobaDraftDetails(transform, turnTip.font, lanes, levelLabels,
@@ -148,7 +175,7 @@ namespace ESportsClub.Club
             if (!enabled)
                 heroSwap?.Cancel();
             boardInput.interactable = enabled;
-            boardInput.blocksRaycasts = enabled;
+            boardInput.blocksRaycasts = enabled || matchRunning;
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null);
         }
@@ -208,8 +235,16 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private void Pass()
+        private void PassOrStart()
         {
+            if (matchRunning || !boardInput.interactable)
+                return;
+            if (draft.IsComplete)
+            {
+                if (CanStartMatch)
+                    StartMatch?.Invoke(draft);
+                return;
+            }
             draft.PassRemainingTurns();
             while (!draft.IsComplete)
                 draft.AdvanceAutomatic(random);
@@ -232,6 +267,8 @@ namespace ESportsClub.Club
 
         private void ApplyDetailedSkill(int position, int index)
         {
+            if (matchRunning)
+                return;
             draft.SetPlayerSkill(position, index);
             Refresh();
             SelectionCompleted?.Invoke();
@@ -239,6 +276,8 @@ namespace ESportsClub.Club
 
         private void Inspect(int position)
         {
+            if (matchRunning)
+                return;
             if (draft.IsComplete || draft.RequiresPlayerChoice && draft.CurrentTurn.Value.StarterPosition == null)
             {
                 advicePosition = position;
@@ -283,7 +322,7 @@ namespace ESportsClub.Club
             SetModeButton(customAuto, !done, mode != Mode.CustomAuto);
             SetModeButton(returnToClub, done, true);
             passLabel.text = Copy(done ? "STARTMATCH" : "PASS");
-            pass.interactable = !done; // There is no match simulator handoff yet.
+            pass.interactable = !done || CanStartMatch;
             detail.interactable = done || draft.RequiresPlayerChoice;
 
             if (advicePosition is not int position)
@@ -304,6 +343,8 @@ namespace ESportsClub.Club
 
         private void SwapPlayerHeroes(int first, int second)
         {
+            if (matchRunning)
+                return;
             draft.SwapPlayerHeroes(first, second);
             Refresh();
             SelectionCompleted?.Invoke();

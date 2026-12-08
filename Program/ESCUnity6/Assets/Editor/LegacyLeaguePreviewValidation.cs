@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -27,6 +28,7 @@ namespace ESportsClub.Editor
         private const string Scene = "Assets/Scenes/LegacyOpeningLeaguePreview.unity";
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
+        private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
 
@@ -76,6 +78,12 @@ namespace ESportsClub.Editor
                 return;
             if (state == PlayModeStateChange.EnteredPlayMode)
                 EditorApplication.update += ValidateAndExit;
+            else if (state == PlayModeStateChange.ExitingPlayMode)
+            {
+                EditorApplication.update -= ValidateAndExit;
+                (matchLaunchProbe as IDisposable)?.Dispose();
+                matchLaunchProbe = null;
+            }
             else if (state == PlayModeStateChange.EnteredEditMode)
             {
                 SessionState.EraseBool(Running);
@@ -86,21 +94,26 @@ namespace ESportsClub.Editor
 
         private static void ValidateAndExit()
         {
-            EditorApplication.update -= ValidateAndExit;
             try
             {
-                Validate();
-                Debug.Log("Legacy league preview validation passed: league picker, roster detail and editing, rerolls, Back, opening settings, home HUD, welcome mailbox, MOBA pregame, both BP preference selectors, and the active draft board.");
+                if (matchLaunchProbe == null)
+                {
+                    Validate();
+                    matchLaunchProbe = LegacyMobaMatchLaunchValidation.Run();
+                }
+                if (matchLaunchProbe.MoveNext())
+                    return;
+                Debug.Log("Legacy league preview validation passed, including the BO1 match runner lifecycle.");
             }
             catch (Exception exception)
             {
                 SessionState.SetBool(Failed, true);
                 Debug.LogException(exception);
             }
-            finally
-            {
-                EditorApplication.ExitPlaymode();
-            }
+            EditorApplication.update -= ValidateAndExit;
+            (matchLaunchProbe as IDisposable)?.Dispose();
+            matchLaunchProbe = null;
+            EditorApplication.ExitPlaymode();
         }
 
         private static void Validate()
