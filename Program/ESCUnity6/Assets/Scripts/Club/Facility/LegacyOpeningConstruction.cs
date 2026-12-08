@@ -35,6 +35,7 @@ namespace ESportsClub.Club
         {
             internal readonly Quote Quote;
             internal readonly DateTime CompletionDay;
+            internal bool ReportRead { get; set; }
 
             internal Project(Quote quote, DateTime completionDay)
             {

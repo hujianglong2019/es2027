@@ -189,6 +189,10 @@ namespace ESportsClub.Club
         public long Balance { get; private set; }
         private LegacyOpeningConstruction construction;
         internal LegacyOpeningConstruction Construction => construction ??= new LegacyOpeningConstruction(this);
+        internal LegacyOpeningConstruction.Project FacilityMail =>
+            Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.ClubFacilityRomeLevelUp) ? construction?.LastCompleted : null;
+        internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
+            (FacilityMail is { ReportRead: false } ? 1 : 0);
 
         internal bool TrySpend(long cost)
         {

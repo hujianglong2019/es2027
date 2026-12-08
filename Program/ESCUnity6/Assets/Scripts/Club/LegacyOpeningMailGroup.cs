@@ -24,12 +24,14 @@ namespace ESportsClub.Club
             row.onClick.AddListener(() => openMail());
         }
 
-        internal void Show(bool visible, string dateLabel)
+        internal void Show(bool visible, string dateLabel, string subject = null, string from = null)
         {
             hasMail = visible;
             row.gameObject.SetActive(visible);
             date.text = dateLabel;
-            sender.text = LegacyOpeningLeague.WelcomeLetter.Sender;
+            sender.text = from ?? LegacyOpeningLeague.WelcomeLetter.Sender;
+            if (subject != null)
+                title.text = subject;
             SetExpanded(true);
             StepLayout(true);
         }

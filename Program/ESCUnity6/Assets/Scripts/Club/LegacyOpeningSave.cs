@@ -72,6 +72,7 @@ namespace ESportsClub.Club
             public bool draftAtHome;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
+            public long readConstructionReportTicks;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -128,7 +129,12 @@ namespace ESportsClub.Club
                     tactics.RestorePickPreferences(i, picks[i].heroes);
                 var day = league.OpeningDate.AddDays(days);
                 if (construction != null && construction.Length > 0)
+                {
                     league.Construction.Restore(construction, day);
+                    var completed = league.Construction.LastCompleted;
+                    if (completed != null && completed.CompletionDay.Ticks == readConstructionReportTicks)
+                        completed.ReportRead = true;
+                }
                 league.Scouting.Restore(scouting, day);
                 return (league, day);
             }
@@ -150,6 +156,8 @@ namespace ESportsClub.Club
                 automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),
                 welcomeRead = league.WelcomeMail?.IsRead == true,
                 construction = league.Construction.Capture(),
+                readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
+                    ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enum.GetValues(typeof(LegacyOpeningMobaTactics.Instruction))

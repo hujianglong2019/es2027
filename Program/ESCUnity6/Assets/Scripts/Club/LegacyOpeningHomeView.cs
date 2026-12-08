@@ -183,6 +183,7 @@ namespace ESportsClub.Club
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
                 league.Construction.AdvanceThrough(currentDate);
+                UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
             }
             advancing = null;
@@ -304,7 +305,14 @@ namespace ESportsClub.Club
             CloseFacility();
             CloseRoster();
             if (mailbox == null)
+            {
                 mailbox = Instantiate(mailboxPrefab, transform, false);
+                mailbox.FacilityReportRead += () =>
+                {
+                    UpdateUnread();
+                    CheckpointChanged?.Invoke(currentDate);
+                };
+            }
             if (pregame != null)
                 pregame.Close();
             email.SetSelected(true);
@@ -468,6 +476,6 @@ namespace ESportsClub.Club
         }
 
         private void UpdateUnread() =>
-            email.SetUnreadCount(league.WelcomeMail is { IsRead: false } ? 1 : 0);
+            email.SetUnreadCount(league.UnreadMailCount);
     }
 }

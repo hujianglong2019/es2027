@@ -745,6 +745,35 @@ namespace ESportsClub.Editor
             var completed = Reload(restored, completionDay);
             Require(completed.Balance == 297500 && BedRoomLevel(Projects(completed)) == 1,
                 "Restoring completed construction must retain the level and avoid duplicate deduction.");
+            var mailboxPrefab = Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox");
+            var reports = Object.Instantiate(mailboxPrefab, home.transform.parent, false);
+            try
+            {
+                reports.Show(completed, completionDay);
+                var receipt = reports.GetComponentsInChildren<Text>().Single(label => label.name == "Facility Completion Details");
+                Require(receipt.text.Contains("设施建造完成") && receipt.text.Contains("休息室 · 1 级") &&
+                    receipt.text.Contains("22/01/2017") && receipt.text.Contains("$2,500") && receipt.text.Contains("$313") &&
+                    Bound<Text>(reports, "unreadCount").text == "0",
+                    "The original construction category needs a readable receipt with the actual finished room and costs.");
+                Bound<Dropdown>(reports, "category").value = 9;
+                Require(receipt.gameObject.activeInHierarchy && !Bound<GameObject>(reports, "message").activeSelf,
+                    "Filtering to construction must show the completion receipt.");
+                Bound<Dropdown>(reports, "category").value = 0;
+                var welcome = reports.GetComponentsInChildren<LegacyOpeningMailGroup>().Single(group =>
+                    Bound<Button>(group, "row").gameObject.activeSelf && Bound<Text>(group, "title").text != "设施建造完成");
+                Click(Bound<Button>(welcome, "row"));
+                Require(Bound<GameObject>(reports, "message").activeInHierarchy && !receipt.gameObject.activeInHierarchy,
+                    "The original welcome letter must still be selectable from the same mailbox.");
+                var readState = Reload(completed, completionDay);
+                reports.Show(readState, completionDay);
+                Require(!receipt.gameObject.activeInHierarchy && Bound<Text>(reports, "unreadCount").text == "0",
+                    "Reopening a saved club must not mark a read completion as new mail.");
+            }
+            finally
+            {
+                reports.gameObject.SetActive(false);
+                Object.Destroy(reports.gameObject);
+            }
             Click(card.Find("Close Facility").GetComponent<Button>());
         }
 

@@ -36,9 +36,16 @@ namespace ESportsClub.Club
         [SerializeField] private string addressLabel, todayLabel, daysAgoFormat;
 
         private LegacyOpeningMailGroup[] groups;
+        private LegacyOpeningMailGroup facilityGroup;
+        private Text facilityReceipt;
         private LegacyOpeningLeague league;
         private DateTime currentDate;
         private int welcomeGroup;
+        private bool showingFacility;
+
+        internal event Action FacilityReportRead;
+        private static string FacilitySubject(LegacyOpeningConstruction.Project report) =>
+            report.Quote.Level == 1 ? "设施建造完成" : "设施升级完成";
 
         private void Awake()
         {
@@ -67,6 +74,9 @@ namespace ESportsClub.Club
             gameObject.SetActive(true);
             category.SetValueWithoutNotify(0);
             message.SetActive(false);
+            if (facilityReceipt != null)
+                facilityReceipt.transform.parent.gameObject.SetActive(false);
+            showingFacility = false;
             Refresh();
         }
 
@@ -87,11 +97,33 @@ namespace ESportsClub.Club
             }
             for (int i = 0; i < groups.Length; i++)
                 groups[i].Show(i == welcomeGroup, dateLabel);
-            noMessage.gameObject.SetActive(!visible);
+            var report = league.FacilityMail;
+            const int constructionCategory = 9;
+            bool facilityVisible = report != null && (category.value == 0 || category.value == constructionCategory);
+            if (facilityVisible)
+            {
+                if (facilityGroup == null)
+                {
+                    facilityGroup = Instantiate(groupTemplate, list.content, false);
+                    var rect = (RectTransform)facilityGroup.transform;
+                    rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+                    facilityGroup.Initialize("建设", OpenFacilityReport);
+                }
+                facilityGroup.gameObject.SetActive(true);
+                string date = report.CompletionDay == currentDate.Date ? todayLabel :
+                    string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - report.CompletionDay).Days);
+                facilityGroup.Show(true, date, FacilitySubject(report), "俱乐部设施");
+                facilityGroup.SetReadState(report.ReportRead, showingFacility);
+            }
+            else if (facilityGroup != null)
+                facilityGroup.gameObject.SetActive(false);
+            noMessage.gameObject.SetActive(!visible && !facilityVisible);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
-            if (visible)
+            if (facilityVisible && (!visible || !report.ReportRead || showingFacility))
+                OpenFacilityReport();
+            else if (visible)
                 OpenWelcome();
             else
                 RefreshUnreadCount();
@@ -105,6 +137,11 @@ namespace ESportsClub.Club
             for (int i = 0; i < friendlies.Length; i++)
                 friendlies[i].Show(league.FriendlyFixtures[i], league, league.IdentityEditConfig.Colors);
             sender.text = addressLabel + ":" + LegacyOpeningLeague.WelcomeLetter.Sender;
+            showingFacility = false;
+            if (facilityReceipt != null)
+                facilityReceipt.transform.parent.gameObject.SetActive(false);
+            if (facilityGroup != null && league.FacilityMail is { } report)
+                facilityGroup.SetReadState(report.ReportRead, selected: false);
             groups[welcomeGroup].SetExpanded(true);
             message.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate(welcomeLayout);
@@ -116,8 +153,58 @@ namespace ESportsClub.Club
             RefreshUnreadCount();
         }
 
+        private void OpenFacilityReport()
+        {
+            var report = league.FacilityMail;
+            if (report == null)
+                return;
+            if (facilityReceipt == null)
+            {
+                var original = (RectTransform)message.transform;
+                var panel = new GameObject("Facility Completion Report", typeof(RectTransform), typeof(Image));
+                var rect = (RectTransform)panel.transform;
+                rect.SetParent(original.parent, false);
+                rect.anchorMin = original.anchorMin;
+                rect.anchorMax = original.anchorMax;
+                rect.pivot = original.pivot;
+                rect.sizeDelta = original.sizeDelta;
+                rect.anchoredPosition = original.anchoredPosition;
+                panel.GetComponent<Image>().color = new Color(0.12f, 0.17f, 0.24f, 0.98f);
+                var content = new GameObject("Facility Completion Details", typeof(RectTransform), typeof(Text));
+                var body = (RectTransform)content.transform;
+                body.SetParent(rect, false);
+                body.anchorMin = Vector2.zero;
+                body.anchorMax = Vector2.one;
+                body.offsetMin = new Vector2(28, 22);
+                body.offsetMax = new Vector2(-28, -30);
+                facilityReceipt = content.GetComponent<Text>();
+                facilityReceipt.font = sender.font;
+                facilityReceipt.fontSize = 26;
+                facilityReceipt.lineSpacing = 1.4f;
+                facilityReceipt.color = new Color(0.93f, 0.96f, 1f, 1f);
+                facilityReceipt.raycastTarget = false;
+            }
+            showingFacility = true;
+            message.SetActive(false);
+            if (welcomeGroup >= 0)
+                groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
+            facilityReceipt.transform.parent.gameObject.SetActive(true);
+            var quote = report.Quote;
+            string room = LegacyOpeningFacilityCatalog.Name(quote.RoomId);
+            facilityReceipt.text = FacilitySubject(report) + "\n\n" + room + $" · {quote.Level} 级\n" +
+                "完工日期：" + report.CompletionDay.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) + "\n" +
+                FormattableString.Invariant($"建设费用：${quote.Terms.Price:N0}\n每月维护费：${quote.Terms.MonthlyFee:N0}");
+            bool changed = !report.ReportRead;
+            report.ReportRead = true;
+            facilityGroup.SetExpanded(true);
+            facilityGroup.SetReadState(read: true, selected: true);
+            RefreshUnreadCount();
+            if (changed)
+                FacilityReportRead?.Invoke();
+        }
+
         private void RefreshUnreadCount() =>
-            unreadCount.text = league.WelcomeMail is { IsRead: false } ? "1" : "0";
+            unreadCount.text = league.UnreadMailCount.ToString(CultureInfo.InvariantCulture);
 
         private void LateUpdate()
         {
@@ -136,6 +223,12 @@ namespace ESportsClub.Club
                 if (rect.anchoredPosition != position)
                     rect.anchoredPosition = position;
                 y += group.StepLayout(immediate) + gap;
+            }
+            if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
+            {
+                var rect = (RectTransform)facilityGroup.transform;
+                rect.anchoredPosition = new Vector2(0, -y);
+                y += facilityGroup.StepLayout(immediate) + gap;
             }
             if (list.content.sizeDelta.y != y - gap)
                 list.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, y - gap);
