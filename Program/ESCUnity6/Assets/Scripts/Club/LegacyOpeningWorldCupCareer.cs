@@ -237,11 +237,11 @@ namespace ESportsClub.Club
                     return true;
                 }
 
+                // The original cup sums each map's player rows in EMMatch.Result.team1/team2.
                 private static float PlayerRating(IReadOnlyList<LegacyOpeningMobaResult> games, bool player) => games
                     .Where(game => game.Statistics != null)
                     .SelectMany(game => player ? game.Statistics.Player : game.Statistics.Opponent)
-                    .GroupBy(member => member.MemberId)
-                    .Sum(member => member.Sum(row => row.Kills + row.Assists) / (float)(member.Sum(row => row.Deaths) + 1));
+                    .Sum(row => (row.Kills + row.Assists) / (float)(row.Deaths + 1));
 
                 internal void AdvanceThrough(DateTime day)
                 {

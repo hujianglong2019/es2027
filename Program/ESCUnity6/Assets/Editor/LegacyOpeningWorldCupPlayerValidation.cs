@@ -47,7 +47,7 @@ namespace ESportsClub.Editor
             Require(definition.TryCreateGroupStage(definition.QualificationDate, ranks, player.Id,
                 pool.Select(team => team.Id).ToArray(), new LegacyMobaRandom(1729), out var groups),
                 "The original qualification rules admit the 211 winner.");
-            InstallEdition(league, definition, groups, reporting, pool);
+            object edition = InstallEdition(league, definition, groups, reporting, pool);
 
             var openingFixtures = PlayerFixtures(league, FirstDay);
             Require(openingFixtures.Length == 3 && openingFixtures.SequenceEqual(PlayerFixtures(league, FirstDay)) &&
@@ -95,6 +95,10 @@ namespace ESportsClub.Editor
             Require(league.GetMobaResult(semifinal) == null && PlayerFixtures(league, finalDay).Length == 0,
                 "A BO5 cannot advance the player on two wins.");
             RestoreGame(league, semifinal, player, contender, 3);
+            var series = ((IDictionary)Read(edition, "results"))[(int)Read(semifinal, "MatchId")];
+            string ratingField = (bool)Invoke(league, "WorldCupPlayerOnOriginalFirst", semifinal) ? "FirstRating" : "SecondRating";
+            Require((float)Read(series, ratingField) == 22.5f,
+                "The official BO5 tiebreak sums ratings from each completed map's player rows.");
 
             var final = PlayerFixtures(league, finalDay).Single();
             Require(final.BestOf == 5 && (string)Invoke(league, "GetWorldCupRoundName", final) == "决赛",
@@ -115,13 +119,14 @@ namespace ESportsClub.Editor
             Debug.Log("Qualified 2018 world cup player passed: identical-time BO1s, original side/KDA, three-win BO5 advancement and next-day award.");
         }
 
-        private static void InstallEdition(LegacyOpeningLeague league, Cup definition, Cup.GroupStage groups,
+        private static object InstallEdition(LegacyOpeningLeague league, Cup definition, Cup.GroupStage groups,
             Dictionary<int, LegacyOpeningStandings> rankings, IEnumerable<LegacyOpeningLeague.LeagueTeam> roster)
         {
             object career = Read(league, "WorldCups");
             var type = career.GetType().GetNestedType("Edition", BindingFlags.NonPublic);
             var edition = Activator.CreateInstance(type, Instance, null, new object[] { league, definition, groups, rankings, roster }, null);
             ((IDictionary)Read(career, "editions")).Add((2018, definition.Id), edition);
+            return edition;
         }
 
         private static void RestoreGame(LegacyOpeningLeague league, PlayerFixture fixture,
