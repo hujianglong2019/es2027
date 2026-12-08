@@ -15,15 +15,22 @@ namespace ESportsClub.Editor
     {
         private const string Session = "ESportsClub.ValidateMailboxTimeline";
         private const string Failed = Session + ".Failed";
+        private const string EventMail = Session + ".EventMail";
         private static IEnumerator validation;
 
         static LegacyOpeningMailboxTimelineValidation() => EditorApplication.playModeStateChanged += PlayModeChanged;
 
         [MenuItem("Tools/ESports Club/Validate Original Mail Timeline")]
-        public static void Run()
+        public static void Run() => Begin(eventMail: false);
+
+        [MenuItem("Tools/ESports Club/Validate Original Member Event Mail")]
+        public static void RunMemberEvent() => Begin(eventMail: true);
+
+        private static void Begin(bool eventMail)
         {
             SessionState.SetBool(Session, true);
             SessionState.SetBool(Failed, false);
+            SessionState.SetBool(EventMail, eventMail);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
             EditorApplication.isPlaying = true;
         }
@@ -34,7 +41,9 @@ namespace ESportsClub.Editor
                 return;
             if (state == PlayModeStateChange.EnteredPlayMode)
             {
-                validation = LegacyOpeningRegularSeasonValidation.ValidateMailboxTimeline();
+                validation = SessionState.GetBool(EventMail, false)
+                    ? LegacyOpeningRegularSeasonValidation.ValidateTrainingMemberEventMail()
+                    : LegacyOpeningRegularSeasonValidation.ValidateMailboxTimeline();
                 EditorApplication.update += Step;
             }
             if (state == PlayModeStateChange.EnteredEditMode)
@@ -42,6 +51,7 @@ namespace ESportsClub.Editor
                 bool failed = SessionState.GetBool(Failed, false);
                 SessionState.EraseBool(Session);
                 SessionState.EraseBool(Failed);
+                SessionState.EraseBool(EventMail);
                 if (Application.isBatchMode)
                     EditorApplication.Exit(failed ? 1 : 0);
             }
