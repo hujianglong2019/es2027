@@ -34,6 +34,8 @@ namespace ESportsClub.Simulation
         public abstract void AddExperience(float value);
         public abstract float GetFarmBonus(IReadOnlyList<LegacyMobaBattlefieldPlayer> nearbyAllies);
         public abstract void AddMonsterBuff(LegacyMobaMonsterType type, LegacyMobaMonsterBuff? buff);
+
+        internal virtual void BindBattlefield(LegacyMobaBattlefield field) { }
     }
 
     public sealed class LegacyMobaBattlefield
@@ -75,6 +77,8 @@ namespace ESportsClub.Simulation
                     monsters[side, (int)balance.Type] = monster;
                     monster.Killed += attacker => RecordMonsterKill(monster, attacker);
                 }
+                foreach (var player in players[side])
+                    player.BindBattlefield(this);
             }
         }
 

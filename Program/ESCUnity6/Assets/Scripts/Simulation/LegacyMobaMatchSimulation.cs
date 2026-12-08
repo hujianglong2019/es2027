@@ -60,7 +60,7 @@ namespace ESportsClub.Simulation
                 turnOrder.Clear();
                 turnOrder.AddRange(Battlefield.GetPlayers(0));
                 turnOrder.AddRange(Battlefield.GetPlayers(1));
-                turnOrder.Sort((left, right) => left.Agility.CompareTo(right.Agility));
+                LegacyMobaOrdering.Sort(turnOrder, (left, right) => left.Agility.CompareTo(right.Agility));
 
                 bool recoverSpirit = Clock.TickCount % 60 == 0;
                 foreach (var player in turnOrder)

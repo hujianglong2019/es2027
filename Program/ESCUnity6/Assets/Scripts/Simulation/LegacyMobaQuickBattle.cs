@@ -130,7 +130,7 @@ namespace ESportsClub.Simulation
             turnOrder.AddRange(available[0]);
             turnOrder.AddRange(available[1]);
             // The original reads randomized agility inside the comparator.
-            turnOrder.Sort((left, right) => left.Agility.CompareTo(right.Agility));
+            LegacyMobaOrdering.Sort(turnOrder, (left, right) => left.Agility.CompareTo(right.Agility));
             foreach (var fighter in turnOrder)
             {
                 if (fighter.IsDead)

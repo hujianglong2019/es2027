@@ -1051,6 +1051,7 @@ namespace ESportsClub.Editor
                 "The Feb 3 league BO1 must use its scheduled teams and their actual drafted starters.");
             ValidateOriginalMobaRandom(leagueDraft.CreateMatchInput(40102));
             LegacyMobaMatchTickValidation.Run(leagueInput);
+            LegacyMobaHeroTravelValidation.Run(leagueInput);
 
             ValidateActiveMobaDraft(home, start, first);
             ValidateMobaResultSettlement(home, leagueInput);

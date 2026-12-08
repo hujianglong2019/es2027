@@ -216,7 +216,7 @@ namespace ESportsClub.Simulation
             foreach (var wave in pool)
                 if (Matches(wave, side, lane) && LegacyMobaBattlefield.GridDistance(wave.Position, position) <= range)
                     candidates.Add(wave);
-            candidates.Sort((left, right) => left.CurrentHealth.CompareTo(right.CurrentHealth));
+            LegacyMobaOrdering.Sort(candidates, (left, right) => left.CurrentHealth.CompareTo(right.CurrentHealth));
             return candidates.Count == 0 ? null : candidates[0];
         }
 
