@@ -142,10 +142,11 @@ namespace ESportsClub.Club
         private bool IsAiFixture(LegacyRegularSchedule.Fixture fixture) =>
             fixture.ScheduledClub1Id != PlayerTeam.OriginalSlotClubId && fixture.ScheduledClub2Id != PlayerTeam.OriginalSlotClubId;
 
-        private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture)
+        private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture) =>
+            SimulateAiMatch(fixture, ResolveFixtureClub(fixture.ScheduledClub1Id), ResolveFixtureClub(fixture.ScheduledClub2Id));
+
+        private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture, LeagueTeam first, LeagueTeam second)
         {
-            var first = ResolveFixtureClub(fixture.ScheduledClub1Id);
-            var second = ResolveFixtureClub(fixture.ScheduledClub2Id);
             // Isolate the migrated season's random streams from UI and match-player random draws.
             int FixtureSeed(int seed) => unchecked((seed * 397 ^ fixture.SeasonId ^ (fixture.MatchId + 1)) & int.MaxValue);
             var gameRandom = new LegacyMobaRandom(FixtureSeed(gameSeed));

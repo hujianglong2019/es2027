@@ -219,7 +219,7 @@ namespace ESportsClub.Club
                 return;
 
             var nextFixture = league.GetNextPlayerFixture(currentDate, isFixtureFinished);
-            if (nextFixture == null && currentDate >= league.RegularSeasonEndDate)
+            if (nextFixture == null && currentDate >= league.CalendarEndDate)
             {
                 OpenSchedule();
                 return;
@@ -230,7 +230,9 @@ namespace ESportsClub.Club
                 pregame.Close();
             email.SetSelected(false);
             continueButton.interactable = false;
-            advancing = StartCoroutine(AdvanceToMatchDay(nextFixture?.Date.Date ?? league.RegularSeasonEndDate));
+            var milestone = currentDate < league.RegularSeasonEndDate ? league.RegularSeasonEndDate : league.CalendarEndDate;
+            var target = nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
+            advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
 
         private IEnumerator AdvanceToMatchDay(DateTime matchDay)
@@ -241,6 +243,7 @@ namespace ESportsClub.Club
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
                 league.AdvanceAiMatchesThrough(currentDate);
+                league.AdvancePromotionThrough(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();
@@ -488,7 +491,7 @@ namespace ESportsClub.Club
             currentDate = day.Date;
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
-            continueLabel.text = currentDate >= league.RegularSeasonEndDate ? "查看常规赛结果" : continueText;
+            continueLabel.text = currentDate >= league.CalendarEndDate ? "查看下季参赛" : continueText;
         }
 
         private Color FundsColor(LegacyOpeningLeague state)

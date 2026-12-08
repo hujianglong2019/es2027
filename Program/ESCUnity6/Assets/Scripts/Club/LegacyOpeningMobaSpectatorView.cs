@@ -45,8 +45,8 @@ namespace ESportsClub.Club
 
             teamNames = new[]
             {
-                league.Teams.First(team => team.Id == input.Fixture.Team1Id).Name,
-                league.Teams.First(team => team.Id == input.Fixture.Team2Id).Name
+                league.GetMatchTeam(input.Fixture.Team1Id).Name,
+                league.GetMatchTeam(input.Fixture.Team2Id).Name
             };
             Label("Blue Club", overlay, font, teamNames[0], 25, 0.03f, 0.42f, 0.933f, 0.986f).color = TeamColors[0];
             Label("Red Club", overlay, font, teamNames[1], 25, 0.58f, 0.97f, 0.933f, 0.986f).color = TeamColors[1];

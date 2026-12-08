@@ -44,7 +44,7 @@ namespace ESportsClub.Club
             Close();
         }
 
-        internal void Show(LegacyOpeningStandings standings, LegacyOpeningLeague.RegularSeasonResult? result)
+        internal void Show(LegacyOpeningStandings standings, LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason)
         {
             coverage.text = FormattableString.Invariant(
                 $"截至 {standings.ThroughDate:MM/dd}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
@@ -58,6 +58,8 @@ namespace ESportsClub.Club
                     _ => "未获得晋级资格"
                 };
                 seasonResult.text = FormattableString.Invariant($"常规赛结束   本队第 {final.PlayerRank} 名   {qualification}");
+                if (!string.IsNullOrEmpty(nextSeason))
+                    seasonResult.text += "   " + nextSeason;
             }
             for (int i = 0; i < rows.Length; i++)
             {

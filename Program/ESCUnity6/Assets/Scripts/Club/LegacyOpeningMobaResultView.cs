@@ -87,8 +87,8 @@ namespace ESportsClub.Club
             this.continueSeries = continueSeries;
             games = league.GetMobaGames(result.Fixture);
             closeLabel.text = continueSeries == null ? "返回" : "下一局";
-            var player = league.Teams.First(team => team.Id == result.Fixture.Team1Id);
-            var opponent = league.Teams.First(team => team.Id == result.Fixture.Team2Id);
+            var player = league.GetMatchTeam(result.Fixture.Team1Id);
+            var opponent = league.GetMatchTeam(result.Fixture.Team2Id);
             var (blue, red) = league.GetMobaSeriesScore(result.Fixture);
             score.text = FormattableString.Invariant($"{blue} : {red}");
             teamNames[0].text = player.Name;
@@ -114,7 +114,7 @@ namespace ESportsClub.Club
             outcome.text = isSeries ? "本局" + gameOutcome : gameOutcome;
             outcome.color = result.WinnerSide == 0 ? Blue : Red;
             int seconds = result.FinishedTick * LegacyMobaMatchClock.SecondsPerTick;
-            string matchType = result.Fixture.IsFriendly ? "友谊赛" : "联赛";
+            string matchType = result.Fixture.IsPromotionPlayoff ? "晋级附加赛" : result.Fixture.IsFriendly ? "友谊赛" : "联赛";
             string reason = result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed ? "基地摧毁" : "时间结束";
             string game = isSeries ? FormattableString.Invariant($" 第 {result.GameNumber} 局") : string.Empty;
             details.text = FormattableString.Invariant(

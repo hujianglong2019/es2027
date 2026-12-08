@@ -121,6 +121,7 @@ namespace ESportsClub.Club
                 .Where(fixture => fixture.ScheduledClub1Id == club || fixture.ScheduledClub2Id == club)
                 .Select(fixture => fixture.Date)
                 .Concat(league.FriendlyFixtures.Select(fixture => fixture.Date))
+                .Append(league.CalendarEndDate)
                 .DefaultIfEmpty(today)
                 .Max();
             lastMonth = MonthOf(lastMatch > today ? lastMatch : today);
@@ -163,7 +164,18 @@ namespace ESportsClub.Club
             {
                 standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count);
                 var table = league.GetStandings(today);
-                standings.Show(table, league.GetRegularSeasonResult(table));
+                var closing = league.GetRegularSeasonResult(table);
+                string nextSeason = null;
+                if (closing.HasValue && league.GetNextSeasonMembership(today) is { } membership)
+                {
+                    var option = league.LeagueOptions.Single(option => option.Id == membership.LeagueId);
+                    string division = option.Level == 3 ? "甲级联赛" : "乙级联赛";
+                    nextSeason = FormattableString.Invariant($"下季 {membership.StartsOn:MM/dd} 参赛 {division}");
+                }
+                else if (closing?.Qualification == LegacyOpeningLeague.PromotionQualification.Playoff &&
+                    league.GetPromotionPlayoff() is { } playoff)
+                    nextSeason = FormattableString.Invariant($"附加赛 {playoff.Date:MM/dd} {league.GetMatchTeam(playoff.Team2Id).Name}");
+                standings.Show(table, closing, nextSeason);
             }
             else
             {
@@ -216,7 +228,7 @@ namespace ESportsClub.Club
                 cell.Number.color = inMonth ? Color.white : Muted;
                 cell.Number.text = day.Day.ToString(CultureInfo.InvariantCulture);
                 cell.Opponent.text = fixture == null ? string.Empty :
-                    league.Teams.First(team => team.Id == fixture.Team2Id).Name;
+                    league.GetMatchTeam(fixture.Team2Id).Name;
                 string timing = fixture?.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
                 if (result != null)
                 {
@@ -224,7 +236,8 @@ namespace ESportsClub.Club
                     timing = FormattableString.Invariant($"{blue}-{red}");
                 }
                 cell.Kickoff.text = fixture == null ? string.Empty : timing + " · " +
-                    (fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" : "友谊赛");
+                    (fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
+                        fixture.IsPromotionPlayoff ? "晋级附加赛" : "友谊赛");
             }
         }
 

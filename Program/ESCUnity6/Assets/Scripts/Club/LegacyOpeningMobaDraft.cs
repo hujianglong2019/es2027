@@ -50,7 +50,7 @@ namespace ESportsClub.Club
             Fixture = fixture;
             GameNumber = league.GetNextMobaGameNumber(fixture);
             player = league.PlayerTeam;
-            opponent = league.Teams.Single(team => team.Id == fixture.Team2Id);
+            opponent = league.GetMatchTeam(fixture.Team2Id);
             mode = league.MobaBanPickMode;
             PlayerBans = playerBans.AsReadOnly();
             OpponentBans = opponentBans.AsReadOnly();

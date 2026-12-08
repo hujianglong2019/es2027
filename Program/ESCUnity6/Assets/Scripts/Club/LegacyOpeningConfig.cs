@@ -98,6 +98,9 @@ namespace ESportsClub.Club
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
         internal readonly IReadOnlyList<int> DirectPromotionRanks, PromotionPlayoffRanks;
+        internal readonly int HigherLeagueId, RelegationMatchType;
+        internal readonly string LeagueNameChinese;
+        internal readonly IReadOnlyList<int> DirectRelegationRanks, RelegationPlayoffRanks, RelegationRoundGaps;
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
@@ -119,6 +122,7 @@ namespace ESportsClub.Club
             Nation = nation;
             Division = division;
             LeagueNameKey = league.Get<string>("name");
+            LeagueNameChinese = league.Get<string>("nameCN");
             PlayerSlotIndex = playerSlotIndex;
             (InitialFunds, InitialCredit) = finance;
             ClubSlots = Array.AsReadOnly(slots);
@@ -126,6 +130,12 @@ namespace ESportsClub.Club
             RoundGaps = Array.AsReadOnly(Integers(league, "regularRoundDay", context));
             RegularLoops = Integer(league, "regularLoops", context);
             MatchType = Integer(league, "regularMatchType", context);
+            HigherLeagueId = Integer(league, "nextId", context);
+            bool hasRelegation = Integer(league, "relegationGame", context) == 1;
+            RelegationMatchType = Integer(league, "relegationMatchType", context);
+            DirectRelegationRanks = Array.AsReadOnly(hasRelegation ? Integers(league, "relegationTeam", context) : Array.Empty<int>());
+            RelegationPlayoffRanks = Array.AsReadOnly(hasRelegation ? Integers(league, "relegationGameTeam", context) : Array.Empty<int>());
+            RelegationRoundGaps = Array.AsReadOnly(hasRelegation ? Integers(league, "relegationGameRoundDay", context) : Array.Empty<int>());
             bool hasPromotion = Integer(league, "promotionGame", context) == 1;
             DirectPromotionRanks = Array.AsReadOnly(hasPromotion ? Integers(league, "promotionTeam", context) : Array.Empty<int>());
             PromotionPlayoffRanks = Array.AsReadOnly(hasPromotion ? Integers(league, "promotionGameTeam", context) : Array.Empty<int>());
@@ -139,7 +149,13 @@ namespace ESportsClub.Club
 
         public ClubSlot PlayerSlot => ClubSlots[PlayerSlotIndex];
 
-        public static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance)
+        public static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance) =>
+            Load(nation, game, level, finance, preparePromotionLeague: false);
+
+        internal static LegacyOpeningConfig LoadPromotionLeague(int level) =>
+            Load("CHN", Game.MOBA, level, Finance.Normal, preparePromotionLeague: true);
+
+        private static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance, bool preparePromotionLeague)
         {
             if (string.IsNullOrWhiteSpace(nation))
                 throw new ArgumentException("A nation code is required.", nameof(nation));
@@ -255,9 +271,9 @@ namespace ESportsClub.Club
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
             var config = new LegacyOpeningConfig(league, game, nation, division, level, playerSlot, openingFinance, slots,
                 ReadNames(names, nation));
-            if (config.LeagueId == 231 && config.Nation == "CHN")
+            if (supportedOpening || (preparePromotionLeague && config.LeagueId == 221))
             {
-                if (!options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))
+                if (supportedOpening && !options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))
                     throw new InvalidDataException("Expected one league selection entry for each opening level 2 through 4.");
                 config.LeagueOptions = Array.AsReadOnly(options.OrderBy(option => option.Level).ToArray());
                 using var rerolls = Table(memberScope, "CfgPlayerMemberRandom", "CfgTeamMember.lua");

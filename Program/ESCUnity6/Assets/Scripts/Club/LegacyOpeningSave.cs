@@ -79,7 +79,7 @@ namespace ESportsClub.Club
         internal struct MatchResult
         {
             public long fixtureTicks;
-            public bool isFriendly;
+            public bool isFriendly, isPromotionPlayoff;
             public int team1, team2, seasonId, matchId, seed, winnerSide, finishedTick, gameNumber;
             public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
             public LegacyMobaMatchClock.EndReason reason;
@@ -90,10 +90,11 @@ namespace ESportsClub.Club
                 var fixture = result.Fixture;
                 fixtureTicks = fixture.Date.Ticks;
                 isFriendly = fixture.IsFriendly;
+                isPromotionPlayoff = fixture.IsPromotionPlayoff;
                 team1 = fixture.Team1Id;
                 team2 = fixture.Team2Id;
-                seasonId = fixture.RegularFixture?.SeasonId ?? 0;
-                matchId = fixture.RegularFixture?.MatchId ?? 0;
+                seasonId = fixture.SeasonId;
+                matchId = fixture.MatchId;
                 seed = result.Seed;
                 winnerSide = result.WinnerSide;
                 gameNumber = result.GameNumber;
@@ -110,7 +111,7 @@ namespace ESportsClub.Club
                 var date = new DateTime(fixtureTicks);
                 if (date.Date > day || league.GetScheduledPlayerFixture(date) is not { } fixture ||
                     fixture.Date != date || fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
-                    (fixture.RegularFixture?.SeasonId ?? 0) != seasonId || (fixture.RegularFixture?.MatchId ?? 0) != matchId)
+                    fixture.IsPromotionPlayoff != isPromotionPlayoff || fixture.SeasonId != seasonId || fixture.MatchId != matchId)
                     throw new InvalidDataException("The saved result does not match its opening fixture.");
 
                 LegacyOpeningMobaResult.Scorecard statistics = null;
@@ -149,6 +150,8 @@ namespace ESportsClub.Club
             public bool draftAtHome;
             public MatchResult[] matchResults;
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
+            public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
+            public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
@@ -198,13 +201,18 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                if (days > league.LastScheduledDay)
+                if (days > (league.NextSeasonStartDate - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
-                if (matchResults != null)
-                    foreach (var result in matchResults)
-                        result.Restore(league, day);
                 league.RestoreAiResults(aiMatchResults, day);
+                league.RestorePromotionLeague(promotionLeagueResults, day);
+                if (matchResults != null)
+                    foreach (var result in matchResults.OrderBy(result => result.fixtureTicks))
+                        result.Restore(league, day);
+                league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
+                if (days > league.LastScheduledDay || (nextCompetitionId != 0 &&
+                    (day < league.NextSeasonStartDate || league.GetEnrolledLeagueId(day) != nextCompetitionId)))
+                    throw new InvalidDataException("The saved next season does not match the settled competition.");
                 if (construction != null && construction.Length > 0)
                 {
                     league.Construction.Restore(construction, day);
@@ -258,6 +266,9 @@ namespace ESportsClub.Club
                 draftMode = league.MobaBanPickMode,
                 matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
                 aiMatchResults = league.CaptureAiResults(day),
+                nextCompetitionId = day.Date >= league.NextSeasonStartDate ? league.GetEnrolledLeagueId(day) : 0,
+                promotionLeagueResults = league.CapturePromotionLeague(day),
+                promotionAiPlayoff = league.CapturePromotionAiPlayoff(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
                     .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),

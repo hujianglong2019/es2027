@@ -82,7 +82,7 @@ namespace ESportsClub.Club
             league = state;
             draft = activeDraft;
             random = new System.Random();
-            opposingTeam = state.Teams.Single(team => team.Id == draft.Fixture.Team2Id);
+            opposingTeam = state.GetMatchTeam(draft.Fixture.Team2Id);
             BindSide(player, league.PlayerTeam, true);
             BindSide(opponent, opposingTeam, false);
             advice.Bind(ChooseHero, ChooseSkill);

@@ -119,7 +119,11 @@ namespace ESportsClub.Club
             public readonly int Team1Id, Team2Id, BestOf;
             public readonly DateTime Date;
             public readonly LegacyRegularSchedule.Fixture? RegularFixture;
-            public bool IsFriendly => !RegularFixture.HasValue;
+            public int CompetitionId { get; }
+            internal int SeasonId { get; }
+            internal int MatchId { get; }
+            public bool IsPromotionPlayoff { get; }
+            public bool IsFriendly => !RegularFixture.HasValue && !IsPromotionPlayoff;
 
             internal PlayerFixture(FriendlyFixture fixture)
             {
@@ -136,6 +140,16 @@ namespace ESportsClub.Club
                 Date = fixture.Date;
                 BestOf = fixture.MatchType;
                 RegularFixture = fixture;
+                SeasonId = fixture.SeasonId;
+                MatchId = fixture.MatchId;
+                CompetitionId = fixture.SeasonId % 1000;
+            }
+
+            internal PlayerFixture(DateTime date, int team1Id, int team2Id, int bestOf, int competitionId, int seasonId, int matchId)
+            {
+                (Date, Team1Id, Team2Id, BestOf) = (date, team1Id, team2Id, bestOf);
+                (CompetitionId, SeasonId, MatchId) = (competitionId, seasonId, matchId);
+                IsPromotionPlayoff = true;
             }
         }
 
@@ -508,10 +522,13 @@ namespace ESportsClub.Club
         internal PlayerFixture GetScheduledPlayerFixture(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
-            return firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture) ? fixture : null;
+            if (firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture))
+                return fixture;
+            return day.Date >= RegularSeasonEndDate && GetPromotionPlayoff() is { } playoff && playoff.Date.Date == day.Date
+                ? playoff : null;
         }
 
-        internal int LastScheduledDay => (RegularSeasonEndDate - OpeningDate).Days;
+        internal int LastScheduledDay => (CalendarEndDate - OpeningDate).Days;
 
         internal bool RestoreMobaResult(LegacyOpeningMobaResult result) => RecordMobaGame(result);
 
@@ -581,14 +598,14 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (fixture == null)
                 throw new ArgumentNullException(nameof(fixture));
-            if (!firstPlayerFixtureByDay.TryGetValue(fixture.Date.Date, out var ownFixture) || ownFixture != fixture)
+            if (GetScheduledPlayerFixture(fixture.Date) != fixture)
                 throw new ArgumentException("The selected fixture does not belong to this opening league.", nameof(fixture));
-            var opponent = Teams.Single(team => team.Id == fixture.Team2Id);
+            var opponent = GetMatchTeam(fixture.Team2Id);
             return config.MatchMedia.Predict(fixture.Date, PlayerTeam, opponent);
         }
 
         private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
-            firstPlayerFixtureByDay.TryGetValue(day, out var match) && !matchResults.ContainsKey(match) && !isFinished(match) ? match : null;
+            GetScheduledPlayerFixture(day) is { } match && !matchResults.ContainsKey(match) && !isFinished(match) ? match : null;
 
         private IReadOnlyDictionary<DateTime, PlayerFixture> IndexFirstPlayerFixtures(int playerSlotClubId,
             IReadOnlyList<FriendlyFixture> friendlies)

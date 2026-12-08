@@ -17,12 +17,7 @@ namespace ESportsClub.Editor
 
         internal static IEnumerator Run()
         {
-            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
-            var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
-            var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
-            league.SelectLeague(config.LeagueId);
-            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
-            league.ConfirmTeam();
+            var league = CreateLeague();
 
             var finalMatchDay = league.RegularSeasonEndDate.AddDays(-1);
             Require(league.RegularSeasonEndDate == new DateTime(2017, 5, 29) &&
@@ -71,11 +66,10 @@ namespace ESportsClub.Editor
                 while ((!advance.IsInteractable() || CurrentDate() == finalMatchDay) &&
                     Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
-                Require(CurrentDate() == league.RegularSeasonEndDate &&
-                    advance.GetComponentInChildren<Text>().text == "查看常规赛结果",
+                Require(CurrentDate() == league.RegularSeasonEndDate && advance.IsInteractable(),
                     "The home screen must advance one more day after the last game and expose the results.");
 
-                advance.onClick.Invoke();
+                ((Button)homeType.GetField("dateButton", Internal).GetValue(home)).onClick.Invoke();
                 var resultLabel = home.transform.Find("Club Schedule/Schedule Panel/League Standings/Regular Season Result");
                 var finalDay = CurrentDate();
                 var finalTable = league.GetStandings(finalDay);
@@ -102,12 +96,189 @@ namespace ESportsClub.Editor
                     restoredTable.Rows.Select(row => (row.TeamId, row.Points)).SequenceEqual(finalTable.Rows.Select(row => (row.TeamId, row.Points))) &&
                     restoredResult.HasValue && restoredResult.Value.PlayerRank == playerRank && restoredResult.Value.Qualification == expected,
                     "Reload must keep the season finale, final points and qualification.");
-                Debug.Log($"Complete regular season passed: 22 native player BO1s, 110 AI fixtures, final rank {playerRank} ({expected}).");
+                var nextStart = new DateTime(2017, 7, 1);
+                Require(resumed.NextSeasonStartDate == nextStart && resumed.GetEnrolledLeagueId(finalDay) == 231,
+                    "The new entry must only take effect at the next original season start.");
+                var membership = resumed.GetNextSeasonMembership(nextStart);
+                Require(membership.HasValue && membership.Value.StartsOn == nextStart &&
+                    membership.Value.LeagueId == resumed.GetEnrolledLeagueId(nextStart),
+                    "A settled season must provide an effective July 1 league identity.");
+                if (expected == LegacyOpeningLeague.PromotionQualification.Direct)
+                    Require(membership.Value.LeagueId == 221 && membership.Value.ReplacedClubId is >= 1020 and <= 1031,
+                        "Direct promotion must take the original higher division's relegated slot.");
+                var nextCheckpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal)
+                    .Invoke(resumed, new object[] { nextStart });
+                var nextSave = JsonUtility.FromJson(JsonUtility.ToJson(nextCheckpoint), nextCheckpoint.GetType());
+                var (nextReload, nextDay) = ((LegacyOpeningLeague, DateTime))nextSave.GetType()
+                    .GetMethod("Restore", Internal).Invoke(nextSave, null);
+                Require(nextDay == nextStart && nextReload.GetEnrolledLeagueId(nextDay) == membership.Value.LeagueId &&
+                    nextReload.GetNextSeasonMembership(nextDay)?.ReplacedClubId == membership.Value.ReplacedClubId,
+                    "Reload must preserve the resolved league entry and the actual replaced club.");
+                Debug.Log($"Complete regular season passed: 22 native player BO1s, 110 AI fixtures, final rank {playerRank} ({expected}), next league {membership.Value.LeagueId}.");
             }
             finally
             {
                 Object.DestroyImmediate(home.gameObject);
             }
+            var routes = ValidatePromotionRoutes();
+            while (routes.MoveNext())
+                yield return routes.Current;
+        }
+
+        private static IEnumerator ValidatePromotionRoutes()
+        {
+            var direct = CreateLeague();
+            SettleControlledRegularSeason(direct, false);
+            var closing = direct.RegularSeasonEndDate;
+            var july = direct.NextSeasonStartDate;
+            var champion = direct.GetNextSeasonMembership(closing);
+            var exchanges = direct.GetPromotionExchanges(july);
+            var (directReload, directDay) = Reload(direct, july);
+            Require(champion.HasValue && champion.Value.LeagueId == 221 &&
+                champion.Value.ReplacedClubId is >= 1020 and <= 1031 && direct.GetEnrolledLeagueId(closing) == 231 &&
+                directDay == july && directReload.GetEnrolledLeagueId(july) == 221 &&
+                exchanges.SequenceEqual(directReload.GetPromotionExchanges(july)) && exchanges.Count is 1 or 2 &&
+                !exchanges[0].IsPlayoff && exchanges[0].UpperClubId == champion.Value.ReplacedClubId &&
+                typeof(LegacyOpeningLeague).GetMethod("CapturePromotionAiPlayoff", Internal)
+                    .Invoke(directReload, new object[] { july }) is Array { Length: 1 },
+                "The real relegated slot and the AI playoff must determine the exchange and survive reload.");
+
+            var runnerUp = CreateLeague();
+            SettleControlledRegularSeason(runnerUp, true);
+            var date = new DateTime(2017, 5, 31);
+            var fixture = runnerUp.GetDuePlayerFixture(date, _ => false);
+            Require(fixture is { IsPromotionPlayoff: true, IsFriendly: false, BestOf: 1, CompetitionId: 221 } &&
+                fixture.Team2Id is >= 1020 and <= 1031 && fixture.Date == date.AddHours(11) &&
+                runnerUp.GetNextSeasonMembership(date) == null && runnerUp.GetPromotionExchanges(date).Count == 0,
+                "The runner-up must await the real 221 relegation opponent in the original May 31 BO1.");
+            var (league, restoredDay) = Reload(runnerUp, closing);
+            Require(restoredDay == closing && league.GetDuePlayerFixture(date, _ => false)?.Team2Id == fixture.Team2Id,
+                "Reload must preserve the unresolved playoff opponent.");
+            fixture = league.GetDuePlayerFixture(date, _ => false);
+
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                var homeType = typeof(LegacyOpeningHomeView);
+                homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, closing });
+                home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+                var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
+                advance.onClick.Invoke();
+                double deadline = Time.realtimeSinceStartupAsDouble + 8;
+                while ((!advance.IsInteractable() || home.GetComponentInChildren<LegacyOpeningMailbox>() == null) &&
+                    Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+                Require((DateTime)homeType.GetProperty("CurrentDate", Internal).GetValue(home) == date &&
+                    mailbox != null && !home.TryShowMatchDay(date, _ => false),
+                    "The May 31 payroll must pause the playoff before kickoff.");
+                var pay = mailbox.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Payroll");
+                Require(pay.IsInteractable(), "May payroll payment must be accessible.");
+                pay.onClick.Invoke();
+                advance.onClick.Invoke();
+
+                var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                Require(pregame != null, "Continue after payroll must open the same-day playoff.");
+                var prepare = (Button)typeof(LegacyOpeningMobaOverview).GetField("startMatch", Internal).GetValue(pregame);
+                for (int i = 0; i < 3; i++)
+                {
+                    Require(prepare.IsInteractable(), "The playoff pregame must advance to draft.");
+                    prepare.onClick.Invoke();
+                }
+                var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+                Require(board != null, "The playoff must have both draft lineups.");
+                const int seed = 88221;
+                typeof(LegacyOpeningMobaDraftBoard).GetField("random", Internal).SetValue(board, new Random(seed));
+                var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", Internal).GetValue(board);
+                typeof(LegacyOpeningMobaDraft).GetField("simulationSeed", Internal).SetValue(draft, seed);
+                var start = (Button)typeof(LegacyOpeningMobaDraftBoard).GetField("pass", Internal).GetValue(board);
+                start.onClick.Invoke();
+                Require(start.IsInteractable(), "Completing the playoff draft must enable the real native match.");
+                start.onClick.Invoke();
+                deadline = Time.realtimeSinceStartupAsDouble + 30;
+                while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+
+                var played = league.GetMobaResult(fixture);
+                Require(!home.IsMobaMatchRunning && played != null && played.Statistics != null &&
+                    home.transform.Find("MOBA Result/Result Panel")?.gameObject.activeInHierarchy == true &&
+                    league.GetStandings(date).SettledMatches == 132,
+                    "The actual scorecard must open without adding a regular-season fixture.");
+                int expected = played.WinnerTeamId == fixture.Team1Id ? 221 : 231;
+                var (restored, resumed) = Reload(league, july);
+                var restoredFixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
+                    .GetMethod("GetScheduledPlayerFixture", Internal).Invoke(restored, new object[] { date });
+                var restoredResult = restored.GetMobaResult(restoredFixture);
+                Require(resumed == july && restored.GetEnrolledLeagueId(july) == expected &&
+                    restoredResult.WinnerTeamId == played.WinnerTeamId && restoredResult.Statistics != null &&
+                    restored.GetPromotionExchanges(july).Count == (expected == 221 ? 2 : 1),
+                    "The actual playoff winner, scorecard and July registration must survive reload.");
+                Debug.Log($"Promotion routes passed: direct to 221, settled AI playoff, paid May 31 payroll, native BO1 versus {fixture.Team2Id}, winner {played.WinnerTeamId}, July league {expected}.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
+        private static LegacyOpeningLeague CreateLeague()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.ConfirmTeam();
+            return league;
+        }
+
+        private static void SettleControlledRegularSeason(LegacyOpeningLeague league, bool runnerUp)
+        {
+            var closing = league.RegularSeasonEndDate;
+            var rounds = league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct().ToArray();
+            league.AdvanceAiMatchesThrough(closing);
+            var leaders = league.GetStandings(closing).Rows.Where(row => !row.IsPlayer).OrderByDescending(row => row.Wins).ToArray();
+            int[] losses = new int[leaders.Length];
+            if (runnerUp)
+            {
+                // Control only regular-season outcomes to reach the runner-up branch. The playoff runs the real simulator.
+                int wins = leaders[0].Wins + 1;
+                int remaining = rounds.Length - wins - 2;
+                losses[0] = 2;
+                for (int i = 1; i < leaders.Length; i++)
+                {
+                    losses[i] = Math.Min(remaining, Math.Min(2, wins - leaders[i].Wins));
+                    remaining -= losses[i];
+                }
+                Require(remaining == 0, "The test can reach second place while preserving all AI results.");
+            }
+            foreach (var round in rounds)
+            {
+                var draft = league.CreateDueMobaDraft(round, _ => false);
+                draft.PassRemainingTurns();
+                var random = new Random(draft.Fixture.Team2Id);
+                while (!draft.IsComplete)
+                    draft.AdvanceAutomatic(random);
+                int index = Array.FindIndex(leaders, rival => rival.TeamId == draft.Fixture.Team2Id);
+                bool win = losses[index] == 0;
+                if (!win)
+                    losses[index]--;
+                var clock = new LegacyMobaMatchClock(false);
+                clock.BeginTick(!win, win, 0, 0);
+                Require(league.TryRecordMobaResult(draft.CreateMatchInput(1), clock, default, default),
+                    "Each controlled regular-season fixture must settle once.");
+            }
+            Require(league.GetStandings(closing).Rows.Single(row => row.IsPlayer).Rank == (runnerUp ? 2 : 1),
+                "The controlled fixtures must reach the intended promotion branch.");
+        }
+
+        private static (LegacyOpeningLeague League, DateTime Day) Reload(LegacyOpeningLeague league, DateTime day)
+        {
+            var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal)
+                .Invoke(league, new object[] { day });
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            return ((LegacyOpeningLeague, DateTime))checkpoint.GetType().GetMethod("Restore", Internal).Invoke(saved, null);
         }
 
         private static LegacyOpeningLeague.RegularSeasonResult? GetSeasonResult(LegacyOpeningLeague league, LegacyOpeningStandings standings) =>

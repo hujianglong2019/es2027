@@ -214,8 +214,8 @@ namespace ESportsClub.Club
         private void ShowFixture(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture)
         {
             var prediction = state.GetMobaMediaPrediction(fixture);
-            var first = state.Teams.Single(team => team.Id == fixture.Team1Id);
-            var second = state.Teams.Single(team => team.Id == fixture.Team2Id);
+            var first = state.GetMatchTeam(fixture.Team1Id);
+            var second = state.GetMatchTeam(fixture.Team2Id);
             int playerRank = -1, opponentRank = -1;
             if (fixture.RegularFixture is { } regular)
             {
@@ -225,6 +225,12 @@ namespace ESportsClub.Club
                 competition.text = Localize(state.LeagueOptions.Single(option => option.Id == state.SupportedLeagueId).NameKey);
                 phase.text = regularPhase;
                 round.text = ApplyFormat(gameCountFormat, (regular.RoundIndex + 1).ToString(CultureInfo.InvariantCulture));
+            }
+            else if (fixture.IsPromotionPlayoff)
+            {
+                competition.text = state.PromotionLeagueName;
+                phase.text = "晋级附加赛";
+                round.text = ApplyFormat(gameCountFormat, "1");
             }
             else
             {
