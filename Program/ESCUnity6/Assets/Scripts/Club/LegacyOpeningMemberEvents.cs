@@ -13,7 +13,7 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningMemberEvents
     {
-        private enum EffectType { AddMemberEndurance, AddMemberMorale, PlusTraining }
+        private enum EffectType { AddMemberEndurance, AddMemberMorale, PlusTraining, RandomMemberAbility }
 
         private sealed class Rules
         {
@@ -36,11 +36,13 @@ namespace ESportsClub.Club
                     {
                         var conditions = Strings(row, "condition", id);
                         const string trait = "MemberHaveCharacteristic_";
+                        string traitCondition = conditions.LastOrDefault() ?? "";
+                        bool requiresTraining = conditions.Length == 2 && conditions[0] == "MemberIsTraining";
                         if (row.Get<string, string>("type") != "Member" ||
-                            conditions.Length != 2 || conditions[0] != "MemberIsTraining" ||
-                            !conditions[1].StartsWith(trait, StringComparison.Ordinal))
-                            throw new InvalidDataException($"Invalid member training event {id}.");
-                        int required = int.Parse(conditions[1].Substring(trait.Length), CultureInfo.InvariantCulture);
+                            (conditions.Length != 1 && !requiresTraining) ||
+                            !traitCondition.StartsWith(trait, StringComparison.Ordinal))
+                            throw new InvalidDataException($"Invalid member event {id}.");
+                        int required = int.Parse(traitCondition.Substring(trait.Length), CultureInfo.InvariantCulture);
                         var options = Strings(row, "option", id);
                         using var effects = Table(row, "effect", id);
                         if (options.Length != effects.Length)
@@ -52,7 +54,7 @@ namespace ESportsClub.Club
                                 .Select(i => DecodeEffect(items.Get<int, string>(i))).ToArray();
                             return new Choice(Label(key), decoded);
                         }).ToArray();
-                        definitions.Add(new Definition(id, required, (float)Number(row, "probability", id), Integer(row, "cooldown", id),
+                        definitions.Add(new Definition(id, required, requiresTraining, (float)Number(row, "probability", id), Integer(row, "cooldown", id),
                             Label(row.Get<string, string>("name")), Label(row.Get<string, string>("content")), choices));
                     }
                 });
@@ -64,10 +66,15 @@ namespace ESportsClub.Club
             private static Effect DecodeEffect(string value)
             {
                 string[] fields = value.Split('_');
-                if (!Enum.TryParse(fields[0], out EffectType kind) ||
-                    (kind == EffectType.PlusTraining ? fields.Length != 2 : fields.Length != 3 || fields[1] != fields[2]))
-                    throw new InvalidDataException($"Unsupported training event effect {value}.");
-                return new Effect(kind, float.Parse(fields[1], CultureInfo.InvariantCulture));
+                if (Enum.TryParse(fields[0], out EffectType kind))
+                {
+                    if (kind == EffectType.RandomMemberAbility && fields.Length == 4 && fields[1] == "1" && fields[2] == fields[3])
+                        return new Effect(kind, float.Parse(fields[2], CultureInfo.InvariantCulture));
+                    if ((kind == EffectType.PlusTraining && fields.Length == 2) ||
+                        (kind is EffectType.AddMemberEndurance or EffectType.AddMemberMorale && fields.Length == 3 && fields[1] == fields[2]))
+                        return new Effect(kind, float.Parse(fields[1], CultureInfo.InvariantCulture));
+                }
+                throw new InvalidDataException($"Unsupported member event effect {value}.");
             }
         }
 
@@ -89,11 +96,14 @@ namespace ESportsClub.Club
         {
             internal readonly string Id, Title, Content;
             internal readonly int Trait, Cooldown;
+            internal readonly bool RequiresTraining;
             internal readonly float Probability;
             internal readonly Choice[] Choices;
 
-            internal Definition(string id, int trait, float probability, int cooldown, string title, string content, Choice[] choices) =>
-                (Id, Trait, Probability, Cooldown, Title, Content, Choices) = (id, trait, probability, cooldown, title, content, choices);
+            internal Definition(string id, int trait, bool requiresTraining, float probability, int cooldown, string title,
+                string content, Choice[] choices) =>
+                (Id, Trait, RequiresTraining, Probability, Cooldown, Title, Content, Choices) =
+                (id, trait, requiresTraining, probability, cooldown, title, content, choices);
         }
 
         internal sealed class Notice
@@ -103,12 +113,15 @@ namespace ESportsClub.Club
             internal int MemberId { get; }
             internal string MemberName { get; }
             internal DateTime Day { get; }
+            internal int ReplySeed { get; }
             internal bool IsRead { get; set; }
             internal int Selected { get; set; }
             internal bool Pending => Selected < 0;
 
-            internal Notice(int id, string eventId, int memberId, string name, DateTime day, bool read = false, int selected = -1) =>
-                (Id, EventId, MemberId, MemberName, Day, IsRead, Selected) = (id, eventId, memberId, name, day, read, selected);
+            internal Notice(int id, string eventId, int memberId, string name, DateTime day, int replySeed,
+                bool read = false, int selected = -1) =>
+                (Id, EventId, MemberId, MemberName, Day, ReplySeed, IsRead, Selected) =
+                (id, eventId, memberId, name, day, replySeed, read, selected);
         }
 
         [Serializable]
@@ -130,7 +143,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct Entry
         {
-            public int id, member, selected;
+            public int id, member, selected, replySeed;
             public string eventId, name;
             public long dayTicks;
             public bool read;
@@ -166,6 +179,12 @@ namespace ESportsClub.Club
                 const string prefix = "STRINGS.GAME_EVENT.EFFECT.";
                 if (effect.Kind == EffectType.PlusTraining)
                     return string.Format(CultureInfo.InvariantCulture, Original.Value.Label(prefix + "TRAINEFFECT_0S"), effect.Value);
+                if (effect.Kind == EffectType.RandomMemberAbility)
+                {
+                    var names = LegacyOpeningCoachView.TrainingAbilityNames;
+                    return names[ReplyAbilityIndex(notice, names.Count)] +
+                        "    " + effect.Value.ToString("+0.##;-0.##;0", CultureInfo.InvariantCulture);
+                }
                 string key = effect.Kind == EffectType.AddMemberEndurance ? "ENDURANCE_0S" : "MORALE_0S";
                 string value = effect.Value.ToString(effect.Kind == EffectType.AddMemberMorale ? "+0.0;-0.0;0.0" : "+0;-0;0",
                     CultureInfo.InvariantCulture);
@@ -184,12 +203,12 @@ namespace ESportsClub.Club
                 bool sendMail = league.Settings.IsEmailEnabled(Email.Event);
                 foreach (var member in league.AllPlayerMembers)
                 {
-                    if (league.Training.GetActive(member.Id) is not { } course || through <= course.Started || through >= course.EndsOn)
-                        continue;
+                    bool training = league.Training.GetActive(member.Id) is { } course &&
+                        through > course.Started && through < course.EndsOn;
                     foreach (var definition in Original.Value.Definitions)
                     {
                         var key = (member.Id, definition.Id);
-                        if (!member.Draft.Growth.Traits.Contains(definition.Trait) ||
+                        if ((definition.RequiresTraining && !training) || !member.Draft.Growth.Traits.Contains(definition.Trait) ||
                             (last.TryGetValue(key, out var previous) && (through - previous).Days <= definition.Cooldown) ||
                             Draw(member.Id, definition.Trait, through) > definition.Probability)
                             continue;
@@ -199,7 +218,8 @@ namespace ESportsClub.Club
                         var identity = member.Draft.PlayerIdentity;
                         string name = !string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Nickname : identity.Name;
                         notices.Add(new Notice(notices.Count + 1, definition.Id, member.Id,
-                            string.IsNullOrWhiteSpace(name) ? $"选手 {member.Id}" : name, through));
+                            string.IsNullOrWhiteSpace(name) ? $"选手 {member.Id}" : name, through,
+                            CreateReplySeed(member.Id, definition.Trait, through)));
                     }
                 }
             }
@@ -234,6 +254,12 @@ namespace ESportsClub.Club
                         case EffectType.PlusTraining:
                             league.Training.ApplyMemberEventMultiplier(member.Id, effect.Value);
                             break;
+                        case EffectType.RandomMemberAbility:
+                            float[] abilities = member.Draft.Abilities.ToArray();
+                            int index = ReplyAbilityIndex(notice, abilities.Length);
+                            abilities[index] = Math.Clamp(abilities[index] + effect.Value, 0f, 100f);
+                            league.ReplaceTrainingMember(member, member.Experience, Array.AsReadOnly(abilities), member.Draft.Endurance);
+                            break;
                     }
                 }
             notice.Selected = choice;
@@ -244,6 +270,13 @@ namespace ESportsClub.Club
         private float Draw(int member, int trait, DateTime day) =>
             (float)new System.Random(unchecked(seed * 16_777_619 ^ member * 397 ^ trait * 173 ^ (int)(day.Ticks / TimeSpan.TicksPerDay))).NextDouble();
 
+        private int CreateReplySeed(int member, int trait, DateTime day) =>
+            new System.Random(unchecked(seed * 397 ^ member * 16_777_619 ^ trait * 65537 ^ (int)(day.Ticks / TimeSpan.TicksPerDay)))
+                .Next(1000);
+
+        // UIEmailContentItemEvent and EMEventManager both start from the email seed for this single fixed-magnitude option.
+        private static int ReplyAbilityIndex(Notice notice, int count) => new System.Random(notice.ReplySeed).Next() % count;
+
         private static Definition DefinitionFor(string id) => Original.Value.Definitions.First(definition => definition.Id == id);
 
         internal Saved Capture() => new()
@@ -252,7 +285,7 @@ namespace ESportsClub.Club
             notices = notices.Select(notice => new Entry
             {
                 id = notice.Id, eventId = notice.EventId, member = notice.MemberId, name = notice.MemberName,
-                dayTicks = notice.Day.Ticks, selected = notice.Selected, read = notice.IsRead
+                dayTicks = notice.Day.Ticks, selected = notice.Selected, read = notice.IsRead, replySeed = notice.ReplySeed
             }).ToArray(),
             cooldowns = last.Where(item => (through - item.Value).Days <= DefinitionFor(item.Key.EventId).Cooldown)
                 .Select(item => new Cooldown { member = item.Key.MemberId, eventId = item.Key.EventId, dayTicks = item.Value.Ticks }).ToArray()
@@ -270,10 +303,11 @@ namespace ESportsClub.Club
                 var definition = Original.Value.Definitions.FirstOrDefault(item => item.Id == row.eventId);
                 var key = (row.member, row.eventId);
                 if (definition == null || row.id != notices.Count + 1 || row.member <= 0 || string.IsNullOrWhiteSpace(row.name) ||
+                    row.replySeed is < 0 or >= 1000 ||
                     row.selected < -1 || row.selected >= definition.Choices.Length || (row.selected >= 0 && !row.read) ||
                     (last.TryGetValue(key, out var previous) && (date - previous).Days <= definition.Cooldown))
                     throw new InvalidDataException("Invalid saved member event.");
-                notices.Add(new Notice(row.id, row.eventId, row.member, row.name, date, row.read, row.selected));
+                notices.Add(new Notice(row.id, row.eventId, row.member, row.name, date, row.replySeed, row.read, row.selected));
                 last[key] = date;
             }
             var seen = new HashSet<(int, string)>();

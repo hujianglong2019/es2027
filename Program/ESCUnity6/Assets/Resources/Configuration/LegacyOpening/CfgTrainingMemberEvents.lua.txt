@@ -24,6 +24,20 @@ CfgEvent={
         option={"STRINGS.WORD.REFUSE","STRINGS.WORD.AGREE"},
         effect={{"AddMemberMorale_-2_-2"},{"AddMemberEndurance_-4_-4","PlusTraining_2"}},
         shareCD=0
+    },
+    ["MemberRAPSongTooMuchEvent"]={
+        id="MemberRAPSongTooMuchEvent",
+        ex="RAP爱好者事件2",
+        name="STRINGS.GAME_EVENT.CHARACTER_EVENT.RAP_SONG_TOO_MUCH_EVENT.TITLE",
+        content="STRINGS.GAME_EVENT.CHARACTER_EVENT.RAP_SONG_TOO_MUCH_EVENT.MAILCONTENT",
+        type="Member",
+        condition={"MemberHaveCharacteristic_14"},
+        probability=0.03,
+        cooldown=35,
+        immediateEffect={},
+        option={"STRINGS.WORD.CONFIRM"},
+        effect={{"RandomMemberAbility_1_-0.25_-0.25"}},
+        shareCD=3
     }
 }
 
@@ -32,8 +46,11 @@ EventStrings={
     ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_DILIGENTEVENT.MAILCONTENT"]="{0}选手表示他自己可以在这次特训中进一步投入，预计能产生超预期的特训效果！",
     ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_TRAININGMASTEREVENT.TITLE"]="队员想要更疯狂的特训",
     ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_TRAININGMASTEREVENT.MAILCONTENT"]="对于当前的特训，{0}选手认为他完全可以做到更好，希望能够让他更疯狂的投入特训！",
+    ["STRINGS.GAME_EVENT.CHARACTER_EVENT.RAP_SONG_TOO_MUCH_EVENT.TITLE"]="队员最在说唱中投入了太多精力",
+    ["STRINGS.GAME_EVENT.CHARACTER_EVENT.RAP_SONG_TOO_MUCH_EVENT.MAILCONTENT"]="{0}选手最近太过于专注说唱，有一些忽视了电竞比赛的练习和准备。",
     ["STRINGS.WORD.REFUSE"]="拒绝",
     ["STRINGS.WORD.AGREE"]="同意",
+    ["STRINGS.WORD.CONFIRM"]="确定",
     ["STRINGS.GAME_EVENT.EFFECT.ENDURANCE_0S"]="{0} 耐力",
     ["STRINGS.GAME_EVENT.EFFECT.MORALE_0S"]="{0} 士气",
     ["STRINGS.GAME_EVENT.EFFECT.TRAINEFFECT_0S"]="训练效果变为{0}倍",
