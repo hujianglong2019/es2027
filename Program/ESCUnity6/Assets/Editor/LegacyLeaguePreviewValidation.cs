@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022 }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023 }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -87,6 +87,12 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate 2022 Summer Season")]
         public static void RunSummer2022() => EnterValidation(Scope.Summer2022);
+
+        [MenuItem("Tools/ESports Club/Validate 2023 Spring Season")]
+        public static void RunSpring2023() => EnterValidation(Scope.Spring2023);
+
+        [MenuItem("Tools/ESports Club/Validate 2023 World Cup Career")]
+        public static void RunWorldCup2023() => EnterValidation(Scope.WorldCup2023);
 
         private static void EnterValidation(Scope scope)
         {
@@ -177,6 +183,8 @@ namespace ESportsClub.Editor
                         Scope.Spring2022 => LegacyOpeningRegularSeasonValidation.ValidateSpring2022Career(),
                         Scope.WorldCup2022 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2022Career(),
                         Scope.Summer2022 => LegacyOpeningRegularSeasonValidation.ValidateSummer2022Career(),
+                        Scope.Spring2023 => LegacyOpeningRegularSeasonValidation.ValidateSpring2023Career(),
+                        Scope.WorldCup2023 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2023Career(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
@@ -201,6 +209,8 @@ namespace ESportsClub.Editor
                     Scope.Spring2022 => "2022 spring Play Mode validation passed.",
                     Scope.WorldCup2022 => "2022 World Cup Career Play Mode validation passed.",
                     Scope.Summer2022 => "2022 summer Play Mode validation passed.",
+                    Scope.Spring2023 => "2023 spring Play Mode validation passed.",
+                    Scope.WorldCup2023 => "2023 World Cup Career Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }

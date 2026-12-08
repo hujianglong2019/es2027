@@ -26,6 +26,8 @@ namespace ESportsClub.Editor
 
         internal static IEnumerator ValidateWorldCup2022Career() => ValidateWorldCupCareer(2022);
 
+        internal static IEnumerator ValidateWorldCup2023Career() => ValidateWorldCupCareer(2023);
+
         private static IEnumerator ValidateWorldCupCareer(int year)
         {
             var league = CreateLeague();
@@ -92,13 +94,30 @@ namespace ESportsClub.Editor
                 ValidateTransferSellers(league, january, league.GetSpring2022Fixtures);
             }
 
+            if (year >= 2023)
+            {
+                SettleControlledSeason(league, league.GetSpring2022Fixtures(211, january), 1);
+                SettlePriorWorldCup(league, MidSeason, january);
+                var july2022 = league.Summer2022StartDate;
+                (league, _) = Reload(league, july2022);
+                SettleControlledSeason(league, league.GetSummer2022Fixtures(211, july2022), 1);
+                SettlePriorWorldCup(league, GlobalFinals, july2022);
+                (league, january) = Reload(league, league.Spring2023StartDate);
+                var pastFinals = league.GetWorldCupStatus(GlobalFinals, january.AddDays(-1));
+                Require(league.GetEnrolledLeagueId(january) == 211 && pastFinals.ChampionTeamId.HasValue &&
+                    pastFinals.SettledAiMatches.Count + pastFinals.SettledPlayerMatches.Count == 55,
+                    "The 2023 signup must retain the actual Super League seat and all 2022 World Finals results.");
+                ValidateTransferSellers(league, january, league.GetSpring2023Fixtures);
+            }
+
             var spring = year switch
             {
                 2018 => league.GetSpring2018Fixtures(211, january),
                 2019 => league.GetSpring2019Fixtures(211, january),
                 2020 => league.GetSpring2020Fixtures(211, january),
                 2021 => league.GetSpring2021Fixtures(211, january),
-                _ => league.GetSpring2022Fixtures(211, january)
+                2022 => league.GetSpring2022Fixtures(211, january),
+                _ => league.GetSpring2023Fixtures(211, january)
             };
             SettleControlledSeason(league, spring, 1);
             var springEnd = spring[^1].Date.Date.AddDays(1);
@@ -252,6 +271,15 @@ namespace ESportsClub.Editor
                         "The June checkpoint must preserve the paid salary, the new title and the previous year's Finals.");
                     league = archived;
                     Debug.Log($"{year} Midseason career passed: actual tables, native BO1 and BO5, partial-series reload, June 17 prize and June 30 payroll.");
+                    if (year == 2023)
+                    {
+                        Show(league, juneEnd);
+                        advance.onClick.Invoke();
+                        Require(CurrentDate() == juneEnd &&
+                            home.transform.Find("Club Schedule/Schedule Panel")?.gameObject.activeInHierarchy == true,
+                            "At the end of June the player must be able to review the schedule and completed spring season.");
+                        yield break;
+                    }
                     if (year == 2022)
                     {
                         Show(league, juneEnd);
