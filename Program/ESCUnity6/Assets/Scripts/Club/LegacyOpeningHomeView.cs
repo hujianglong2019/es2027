@@ -200,7 +200,7 @@ namespace ESportsClub.Club
             continueButton.interactable = true;
             email.SetSelected(false);
             UpdateUnread();
-            if (league.WelcomeMail is { IsRead: false } || league.Payroll.HasPending)
+            if (league.WelcomeMail is { IsRead: false } || league.MandatoryClubMailPending)
                 OpenEmail();
         }
 
@@ -213,7 +213,7 @@ namespace ESportsClub.Club
             if (ResumeDraft())
                 return;
             CloseRoster();
-            if (league.WelcomeMail is { IsRead: false } || league.Payroll.HasPending)
+            if (league.WelcomeMail is { IsRead: false } || league.MandatoryClubMailPending)
             {
                 OpenEmail();
                 return;
@@ -253,12 +253,12 @@ namespace ESportsClub.Club
                 league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
-                if (league.Payroll.HasPending)
+                if (league.MandatoryClubMailPending)
                     break;
             }
             advancing = null;
             continueButton.interactable = true;
-            if (league.Payroll.HasPending)
+            if (league.MandatoryClubMailPending)
                 OpenEmail();
             else
                 TryShowMatchDay(currentDate, isFixtureFinished);
@@ -281,7 +281,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || mobaResult?.IsOpen == true || league.Payroll.HasPending ||
+            if (draftBoard != null || mobaResult?.IsOpen == true || league.MandatoryClubMailPending ||
                 !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
 
@@ -514,6 +514,13 @@ namespace ESportsClub.Club
             funds.color = FundsColor(league);
         }
 
+        private void OnClubMailSettlement()
+        {
+            RefreshBalance();
+            UpdateUnread();
+            CheckpointChanged?.Invoke(currentDate);
+        }
+
         private void OpenEmail()
         {
             if (advancing != null)
@@ -525,12 +532,8 @@ namespace ESportsClub.Club
             if (mailbox == null)
             {
                 mailbox = Instantiate(mailboxPrefab, transform, false);
-                mailbox.PayrollChanged += () =>
-                {
-                    RefreshBalance();
-                    UpdateUnread();
-                    CheckpointChanged?.Invoke(currentDate);
-                };
+                mailbox.PayrollChanged += OnClubMailSettlement;
+                mailbox.CupRewardsChanged += OnClubMailSettlement;
                 mailbox.FacilityReportRead += () =>
                 {
                     UpdateUnread();

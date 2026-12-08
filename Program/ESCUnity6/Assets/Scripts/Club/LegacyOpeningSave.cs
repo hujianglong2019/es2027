@@ -166,6 +166,7 @@ namespace ESportsClub.Club
             public LegacyOpeningRecruitment.Entry[] recruitment;
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
+            public LegacyOpeningCupRewards.Saved[] cupRewards;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -230,6 +231,8 @@ namespace ESportsClub.Club
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetEnrolledLeagueId(day) != nextCompetitionId)))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
+                if (cupRewards is { Length: > 0 })
+                    league.CupRewards.Restore(cupRewards, day);
                 if (construction != null && construction.Length > 0)
                 {
                     league.Construction.Restore(construction, day);
@@ -282,6 +285,7 @@ namespace ESportsClub.Club
                 recruitment = league.CaptureRecruitment(),
                 contractMarket = league.CaptureContractMarket(),
                 earnedCupPoints = league.EarnedCupPoints,
+                cupRewards = league.CaptureCupRewards(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

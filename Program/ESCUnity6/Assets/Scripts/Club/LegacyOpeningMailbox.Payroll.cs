@@ -72,6 +72,7 @@ namespace ESportsClub.Club
 
         private void OpenPayroll(Statement statement)
         {
+            HideCupReward();
             HidePayroll();
             if (payrollLetter == null)
                 CreatePayrollLetter();

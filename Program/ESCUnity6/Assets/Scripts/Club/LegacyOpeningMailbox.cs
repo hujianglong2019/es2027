@@ -85,6 +85,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 return;
+            HideCupReward();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
             welcomeGroup = -1;
@@ -119,12 +120,15 @@ namespace ESportsClub.Club
             else if (facilityGroup != null)
                 facilityGroup.gameObject.SetActive(false);
             var payrollReport = RefreshPayrollGroups();
-            noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null);
+            var cupAward = RefreshCupRewardGroups();
+            noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
             if (payrollReport != null && (category.value == FinanceCategory || league.Payroll.HasPending))
                 OpenPayroll(payrollReport);
+            else if (cupAward != null && (category.value == CupCompetitionCategory || league.HasPendingCupRewards))
+                OpenCupReward(cupAward);
             else if (facilityVisible && (!visible || !report.ReportRead || showingFacility))
                 OpenFacilityReport();
             else if (visible)
@@ -135,6 +139,7 @@ namespace ESportsClub.Club
 
         private void OpenWelcome()
         {
+            HideCupReward();
             HidePayroll();
             var letter = league.WelcomeMail;
             if (league.FriendlyFixtures.Count != friendlies.Length)
@@ -163,6 +168,7 @@ namespace ESportsClub.Club
             var report = league.FacilityMail;
             if (report == null)
                 return;
+            HideCupReward();
             HidePayroll();
             if (facilityReceipt == null)
             {
@@ -230,6 +236,7 @@ namespace ESportsClub.Club
                     rect.anchoredPosition = position;
                 y += group.StepLayout(immediate) + gap;
             }
+            LayoutCupRewardGroups(ref y, gap, immediate);
             LayoutPayrollGroups(ref y, gap, immediate);
             if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
             {
