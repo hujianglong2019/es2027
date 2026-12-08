@@ -18,6 +18,7 @@ namespace ESportsClub.Editor
     {
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private const string Baseline2017 = "147422f2c032b481c4e8f8692be5147df62a09ace34ec7caafb42028390fa61c";
+        private const string Baseline2018 = "e411914313f0f3d52988deadb4fa62fb55658448e34e9a6dcd196f9e91997f4e";
         private static readonly MethodInfo GetForeignSchedule = typeof(LegacyOpeningLeague)
             .GetMethod("GetWorldForeignSchedule", Hidden);
         private static readonly MethodInfo GetForeignStandings = typeof(LegacyOpeningLeague)
@@ -28,14 +29,13 @@ namespace ESportsClub.Editor
         public static void Run()
         {
             var league = CreateLeague();
-            string fingerprint = Fingerprint2017(league);
-            Require(fingerprint == Baseline2017, $"The 2017 overseas seasons changed. Expected {Baseline2017}, got {fingerprint}.");
 
             var teams = league.GetWorldMobaTeams().ToDictionary(team => team.Id);
             var spring2018 = new DateTime(2018, 5, 31);
             var summer2018 = new DateTime(2018, 11, 30);
-            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018 };
-            var currentDays = new[] { previousDays[1], spring2018, summer2018 };
+            var spring2019 = new DateTime(2019, 5, 31);
+            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018 };
+            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019 };
             string[] regions = { "KR", "EU", "NA", "WC" };
             for (int region = 0; region < regions.Length; region++)
             {
@@ -79,11 +79,22 @@ namespace ESportsClub.Editor
                     Require(early.SettledMatches == 6 && early.Rows.All(row => row.Played == 1),
                         "A historical standings query may only use that day's results.");
                 }
+                var june = league.GetWorldTopDivisionStandings(topId, new DateTime(2019, 6, 1));
+                Require(june.SeasonId == 2019000000 + topId && june.Rows.SequenceEqual(
+                        league.GetWorldTopDivisionStandings(topId, spring2019).Rows) &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2019, 7, 1)).Count == 0 &&
+                    league.GetWorldTopDivisionStandings(topId, new DateTime(2019, 11, 30)) == null,
+                    "June must retain the completed 2019 spring field and no later foreign season may be generated.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
                 "An unplayed Chinese career must wait for real 2017 domestic results before producing the 2018 field.");
-            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each, three consecutive exchanges and both 2018 top tables.");
+            Require(league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2019, 6, 1)).Entry ==
+                LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
+                "Overseas standings without a settled Chinese table do not qualify a world cup.");
+            Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018,
+                "The 2019 qualification must preserve every previous top-division fixture and settled ranking.");
+            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and four real signup transitions through 2019 spring.");
         }
 
         public static void RunDomestic()
@@ -151,10 +162,10 @@ namespace ESportsClub.Editor
                 "The actual league seeds must qualify, with one eligible additional wildcard only in December.");
         }
 
-        private static string Fingerprint2017(LegacyOpeningLeague league)
+        private static string Fingerprint(LegacyOpeningLeague league, int year)
         {
             var summary = new StringBuilder();
-            foreach (var through in new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30) })
+            foreach (var through in new[] { new DateTime(year, 5, 31), new DateTime(year, 11, 30) })
             {
                 foreach (int leagueId in Enumerable.Range(212, 4))
                 {
