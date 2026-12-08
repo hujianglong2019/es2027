@@ -8,6 +8,7 @@ using ESportsClub.Club;
 using UnityEngine;
 using Fixture = ESportsClub.Club.LegacyRegularSchedule.Fixture;
 using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
+using Career = ESportsClub.Editor.LegacyOpeningWorldCupCareerValidation;
 
 namespace ESportsClub.Editor
 {
@@ -81,6 +82,41 @@ namespace ESportsClub.Editor
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
                 "An unplayed Chinese career must wait for real 2017 domestic results before producing the 2018 field.");
             Debug.Log("World qualifiers passed: four overseas regions, three active tiers each, three consecutive exchanges and both 2018 top tables.");
+        }
+
+        public static void RunDomestic()
+        {
+            var league = CreateLeague();
+            Career.PlaySeason(league, league.RegularFixtures);
+            if (Career.PlayerPlayoff(league, "GetPromotionPlayoff") is { } promotion)
+                Career.Play(league, promotion.Date, 79621);
+            Career.PlaySeason(league, league.GetNextSeasonFixtures(league.NextSeasonStartDate));
+            if (Career.PlayerPlayoff(league, "GetWinterPlayoff") is { } playoff)
+                Career.Play(league, playoff.Date, 118229);
+
+            var winter = league.WinterSeasonStartDate;
+            var spring = league.GetSpring2018Fixtures(league.GetEnrolledLeagueId(winter), winter);
+            Career.PlaySeason(league, spring);
+            var may31 = new DateTime(2018, 5, 31);
+            league.AdvanceAiMatchesThrough(may31);
+            var chinese = league.GetWorldTopDivisionStandings(211, may31);
+            var actual = league.GetSpring2018Standings(211, may31);
+            Require(ReferenceEquals(league.GetWorldTopDivisionFixtures(211, may31), league.GetSpring2018Fixtures(211, may31)) &&
+                chinese?.SeasonId == 2018000211 && chinese.Rows.SequenceEqual(actual.Rows),
+                "June qualification must read the actual Chinese 211 spring career table.");
+            VerifyQualificationSnapshot(league, may31, 2018000000);
+            Debug.Log("2018 spring world qualification passed against five complete May 31 career snapshots.");
+        }
+
+        private static void VerifyQualificationSnapshot(LegacyOpeningLeague league, DateTime day, int seasonPrefix)
+        {
+            foreach (int leagueId in Enumerable.Range(211, 5))
+            {
+                var table = league.GetWorldTopDivisionStandings(leagueId, day);
+                Require(table?.SeasonId == seasonPrefix + leagueId && table.ThroughDate == day &&
+                    table.SettledMatches == 132 && table.Rows.All(row => row.Played == 22),
+                    $"Qualification must use league {leagueId}'s complete original {day:yyyy-MM-dd} table.");
+            }
         }
 
         private static string Fingerprint2017(LegacyOpeningLeague league)

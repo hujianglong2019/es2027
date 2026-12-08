@@ -143,10 +143,10 @@ namespace ESportsClub.Editor
         private static (int Id, int Winner, int LosingWins) Score(LegacyOpeningAiMatchResult result) =>
             (result.Fixture.MatchId, result.WinnerSide, result.LosingWins);
 
-        private static LegacyOpeningLeague.PlayerFixture PlayerPlayoff(LegacyOpeningLeague league, string method) =>
+        internal static LegacyOpeningLeague.PlayerFixture PlayerPlayoff(LegacyOpeningLeague league, string method) =>
             (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod(method, Hidden).Invoke(league, null);
 
-        private static void PlaySeason(LegacyOpeningLeague league, IReadOnlyList<Fixture> schedule)
+        internal static void PlaySeason(LegacyOpeningLeague league, IReadOnlyList<Fixture> schedule)
         {
             foreach (var round in schedule.Select(fixture => fixture.Date.Date).Distinct())
             {
@@ -155,7 +155,7 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static void Play(LegacyOpeningLeague league, DateTime day, int seed)
+        internal static void Play(LegacyOpeningLeague league, DateTime day, int seed)
         {
             var draft = league.CreateDueMobaDraft(day, _ => false);
             draft.PassRemainingTurns();
