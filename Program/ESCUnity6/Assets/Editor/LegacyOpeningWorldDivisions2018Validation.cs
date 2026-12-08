@@ -22,6 +22,7 @@ namespace ESportsClub.Editor
         private const string Baseline2019 = "37a58698997610ebd9751b465d91ce6d51bf853ee5faa9c9ab691f620f6fa4db";
         private const string Baseline2020 = "d8f7e214d048fcefde76234bf7f40ae0a165d7fc1bbdc80b356d1f38856c0960";
         private const string Baseline2021 = "556c657df07cc65cf317d1a8d4f85c9a23a1215ae7d11dab4bb123df7f618efc";
+        private const string BaselineSpring2022 = "98fb1248ca4a539571900df2fa76c268cac3682a27537b111b296bd2d0fe93e7";
         private static readonly int[] Midseason2019Order = { 1003, 2002, 3001, 4000, 5002, 1001, 2005, 3000, 4002, 5008 };
         private static readonly int[] Midseason2020Order = { 1001, 2007, 3000, 4007, 5001, 1004, 2001, 3020, 4005, 5002 };
         private static readonly int[] Midseason2021Order = { 1004, 2004, 3005, 4004, 5001, 1001, 2003, 3000, 4001, 5004 };
@@ -46,8 +47,9 @@ namespace ESportsClub.Editor
             var spring2021 = new DateTime(2021, 5, 31);
             var summer2021 = new DateTime(2021, 11, 30);
             var spring2022 = new DateTime(2022, 5, 31);
-            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021, summer2021 };
-            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021, summer2021, spring2022 };
+            var summer2022 = new DateTime(2022, 11, 30);
+            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021, summer2021, spring2022 };
+            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021, summer2021, spring2022, summer2022 };
             string[] regions = { "KR", "EU", "NA", "WC" };
             for (int region = 0; region < regions.Length; region++)
             {
@@ -126,15 +128,19 @@ namespace ESportsClub.Editor
                     finalsTable2021.SeasonId == firstSummer2021.SeasonId && finalsTable2021.SettledMatches == 132 &&
                     finalsTable2021.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2021).Rows),
                     "The 2021 summer schedule must switch on July 1 and supply the settled November table in December.");
-                var fixtures2022 = league.GetWorldTopDivisionFixtures(topId, spring2022);
+                var fixtures2022 = league.GetWorldTopDivisionFixtures(topId, summer2022);
                 var springTable2022 = league.GetWorldTopDivisionStandings(topId, spring2022);
-                Require(fixtures2022.Count == 132 && fixtures2022[0].Date == new DateTime(2022, 2, 3, 11, 0, 0) &&
-                    fixtures2022[^1].Date == new DateTime(2022, 5, 28, 11, 0, 0) &&
+                var firstSummer2022 = league.GetWorldTopDivisionStandings(topId, new DateTime(2022, 7, 1));
+                var finalsTable2022 = league.GetWorldTopDivisionStandings(topId, new DateTime(2022, 12, 1));
+                Require(fixtures2022.Count == 132 && fixtures2022[0].Date == new DateTime(2022, 8, 3, 11, 0, 0) &&
+                    fixtures2022[^1].Date == new DateTime(2022, 11, 25, 11, 0, 0) &&
                     springTable2022.SeasonId == 2022000000 + topId &&
                     springTable2022.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, new DateTime(2022, 6, 30)).Rows) &&
-                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2022, 7, 1)).Count == 0 &&
-                    league.GetWorldTopDivisionStandings(topId, new DateTime(2022, 11, 30)) == null,
-                    "The 2022 spring schedule must supply the June table without opening summer fixtures.");
+                    firstSummer2022.SeasonId == 2022001000 + topId && firstSummer2022.SettledMatches == 0 &&
+                    finalsTable2022.SeasonId == firstSummer2022.SeasonId && finalsTable2022.SettledMatches == 132 &&
+                    finalsTable2022.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2022).Rows) &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2023, 1, 1)).Count == 0,
+                    "July 1 must switch to the original summer table and December must read its completed standings without opening 2023.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
@@ -152,13 +158,15 @@ namespace ESportsClub.Editor
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2021, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
                 league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2022, 6, 1)).Entry ==
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2022, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
                 "Overseas standings without a settled Chinese table do not qualify a world cup.");
             Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018 &&
                 Fingerprint(league, 2019) == Baseline2019 && Fingerprint(league, 2020) == Baseline2020 &&
-                Fingerprint(league, 2021) == Baseline2021,
+                Fingerprint(league, 2021) == Baseline2021 && Fingerprint(league, spring2022) == BaselineSpring2022,
                 "The 2022 qualification must preserve every previous top-division fixture and settled ranking.");
-            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and ten real signup transitions through 2022 spring.");
+            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and eleven real signup transitions through 2022 summer.");
         }
 
         public static void RunDomestic()
@@ -298,9 +306,9 @@ namespace ESportsClub.Editor
             Require(finals.KnockoutDates.SequenceEqual(new[] { new DateTime(2021, 12, 18, 11, 0, 0),
                     new DateTime(2021, 12, 19, 11, 0, 0), new DateTime(2021, 12, 21, 11, 0, 0) }) &&
                 june.Groups.SelectMany(group => group).Select(team => team.Id).SequenceEqual(Midseason2021Order) &&
-                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2022, 12, 1)).Entry ==
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2023, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
-                "The World Finals must keep the original December dates and June archive without qualifying the 2022 World Finals.");
+                "The World Finals must keep the original December dates and June archive without qualifying the 2023 World Finals.");
             Debug.Log($"2021 World Finals qualification passed: five settled November 30 tables, 16 entrants and December 11 kickoff. " +
                 $"Group order {string.Join(",", finalists)}.");
             return league;
@@ -377,9 +385,9 @@ namespace ESportsClub.Editor
             Require(finals.KnockoutDates.SequenceEqual(new[] { new DateTime(2020, 12, 17, 11, 0, 0),
                     new DateTime(2020, 12, 18, 11, 0, 0), new DateTime(2020, 12, 20, 11, 0, 0) }) &&
                 june.Groups.SelectMany(group => group).Select(team => team.Id).SequenceEqual(Midseason2020Order) &&
-                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2022, 12, 1)).Entry ==
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2023, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
-                "The original leap-year World Finals dates must preserve the archived June field and leave 2022 unavailable.");
+                "The original leap-year World Finals dates must preserve the archived June field and leave 2023 unavailable.");
             Debug.Log($"2020 World Finals qualification passed: five settled November 30 tables, 16 entrants and December 10 kickoff. " +
                 $"Group order {string.Join(",", finalists)}.");
             return league;
