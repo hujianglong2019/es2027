@@ -14,7 +14,8 @@ namespace ESportsClub.Club
         private readonly Action onRegistered;
         private readonly Text title, dates, registrationStatus;
         private readonly Text[] rows = new Text[8];
-        private readonly Button register, previous, next, playerMatches, groupA, groupB, previousPage, nextPage;
+        private readonly Button register, previous, next, playerMatches, previousPage, nextPage;
+        private readonly Button[] groupButtons = new Button[4];
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.OpeningCup[] cups;
         private int selection, group, page;
@@ -41,11 +42,17 @@ namespace ESportsClub.Club
                 rows[index] = AddText("Match Details", row, font, "", 18, 0, 1);
             }
             playerMatches = AddButton("Cup Player Matches", panel, font, "赛程", 0.04f, 0.14f, () => ShowGroup(-1));
-            groupA = AddButton("Cup Group A", panel, font, "A 组", 0.15f, 0.245f, () => ShowGroup(0));
-            groupB = AddButton("Cup Group B", panel, font, "B 组", 0.255f, 0.35f, () => ShowGroup(1));
-            previousPage = AddButton("Cup Previous Page", panel, font, "上一页", 0.39f, 0.50f, () => ChangePage(-1));
-            nextPage = AddButton("Cup Next Page", panel, font, "下一页", 0.51f, 0.62f, () => ChangePage(1));
-            register = AddButton("Register Cup", panel, font, "确认报名", 0.65f, 0.8f, Register);
+            for (int index = 0; index < groupButtons.Length; index++)
+            {
+                int tab = index;
+                char letter = (char)('A' + index);
+                float left = 0.15f + index * 0.083f;
+                groupButtons[index] = AddButton($"Cup Group {letter}", panel, font, $"{letter} 组", left, left + 0.074f,
+                    () => ShowGroup(tab));
+            }
+            previousPage = AddButton("Cup Previous Page", panel, font, "上一页", 0.482f, 0.57f, () => ChangePage(-1));
+            nextPage = AddButton("Cup Next Page", panel, font, "下一页", 0.58f, 0.67f, () => ChangePage(1));
+            register = AddButton("Register Cup", panel, font, "确认报名", 0.68f, 0.81f, Register);
             AddButton("Close Club Cup", panel, font, "返回", 0.82f, 0.96f, Close);
             Close();
         }
@@ -85,14 +92,14 @@ namespace ESportsClub.Club
             registrationStatus.text = cup.FinalRank() is int rank ? $"最终名次  第 {rank} 名" :
                 cup.Entered ? "已报名" : today < cup.RegistrationOpen ? "报名尚未开始" :
                 today >= cup.FirstDay ? "报名已结束" : "报名开放";
-            bool groupsAvailable = cup.GroupCount > 0;
-            playerMatches.gameObject.SetActive(groupsAvailable);
-            groupA.gameObject.SetActive(groupsAvailable);
-            groupA.GetComponentInChildren<Text>(true).text = cup.GroupCount == 1 ? "积分榜" : "A 组";
-            groupB.gameObject.SetActive(cup.GroupCount > 1);
+            playerMatches.gameObject.SetActive(cup.GroupCount > 0);
+            groupButtons[0].GetComponentInChildren<Text>(true).text = cup.GroupCount == 1 ? "积分榜" : "A 组";
+            for (int index = 0; index < groupButtons.Length; index++)
+            {
+                groupButtons[index].gameObject.SetActive(index < cup.GroupCount);
+                groupButtons[index].interactable = index != group;
+            }
             playerMatches.interactable = group >= 0;
-            groupA.interactable = group != 0;
-            groupB.interactable = group != 1;
             if (group >= 0)
             {
                 ShowStandings(cup);

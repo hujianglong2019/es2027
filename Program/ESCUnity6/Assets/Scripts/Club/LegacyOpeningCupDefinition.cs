@@ -10,10 +10,8 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningCupDefinition
     {
-        private const int ShanghaiCupId = 18;
-        private const int NewYorkCupId = 36;
         private static readonly int[] SupportedCups =
-            { 1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, ShanghaiCupId, 19, 20, 22, 23, 24, 26, 27, 29, 32, NewYorkCupId, 501 };
+            { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 29, 32, 36, 501 };
 
         internal readonly struct Invitation
         {
@@ -29,7 +27,7 @@ namespace ESportsClub.Club
                     (Division, Count, ClubId) = (null, 1, clubId);
                     return;
                 }
-                if (parts.Length != 3 || parts[0] != "RAND" || parts[1].Length != 3 ||
+                if (parts.Length != 3 || parts[0] != "RAND" || (parts[1].Length != 3 && parts[1] != "KR") ||
                     !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count <= 0)
                     throw new InvalidDataException($"{context} has an unsupported invitation '{rule}'.");
                 (Division, Count, ClubId) = (parts[1], count, 0);
@@ -62,7 +60,10 @@ namespace ESportsClub.Club
             (FirstYear, RepeatYears) = (cycle[0], cycle[1]);
 
             using var groups = Table(cup, "phase", context);
-            if (id is ShanghaiCupId or NewYorkCupId)
+            if (groups.Length is < 1 or > 2)
+                throw new InvalidDataException($"{context} is not a supported cup bracket.");
+            using var openingGroups = Table(groups, 1, context + ".phase");
+            if (openingGroups.Length > 1)
             {
                 GroupStage = new LegacyOpeningCupGroupDefinition(phases, groups, context);
                 Invitations = GroupStage.Groups.SelectMany(group => group.Invitations).ToArray();
@@ -72,8 +73,6 @@ namespace ESportsClub.Club
                     .Concat(GroupStage.PlayoffFormats).ToArray();
                 return;
             }
-            if (groups.Length is < 1 or > 2)
-                throw new InvalidDataException($"{context} is not a supported cup bracket.");
             using var firstGroup = Phase(phases, groups, 1, context);
             if (groups.Length == 1 && firstGroup.Get<string>("type") == "RoundRobin")
             {

@@ -103,6 +103,8 @@ namespace ESportsClub.Club
 
         private IEnumerable<LeagueTeam> GetRegisteredCupTeams(string division, DateTime day)
         {
+            if (division == "KR")
+                return new[] { "KR4", "KR3", "KR2", "KR1" }.SelectMany(tier => GetRegisteredCupTeams(tier, day));
             int level = division[2] - '0';
             if (division.StartsWith("CN", StringComparison.Ordinal))
                 return GetCupDomesticTeams(level, day);
@@ -366,14 +368,14 @@ namespace ESportsClub.Club
                     return null;
                 if (final.Player != null)
                     return winner.Id == league.PlayerTeam.Id ? 1 : 2;
+                if (groupStage != null && !bracket[0].Any(match => match.Player != null))
+                    return groupStage.TeamCount;
                 if (bracket.Length == 2)
                     return RankEliminatedClubs(bracket[0], 3);
                 if (bracket[1].Any(match => match.Player != null))
                     return 3;
                 if (definition.ReseedSemifinals)
                     return 8;
-                if (groupStage != null && !bracket[0].Any(match => match.Player != null))
-                    return groupStage.TeamCount;
                 return RankEliminatedClubs(bracket[0], 5);
             }
 

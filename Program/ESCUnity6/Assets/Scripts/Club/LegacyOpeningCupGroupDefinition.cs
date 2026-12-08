@@ -55,30 +55,35 @@ namespace ESportsClub.Club
         {
             using var groupIds = Table(stages, 1, context + ".phase");
             using var playoffIds = Table(stages, 2, context + ".phase");
-            if (stages.Length != 2 || groupIds.Length != 2 || playoffIds.Length != 1)
-                throw new InvalidDataException($"{context} requires two groups and a knockout stage.");
+            if (stages.Length != 2 || groupIds.Length is not (2 or 4) || playoffIds.Length != 1)
+                throw new InvalidDataException($"{context} requires two or four groups and a knockout stage.");
+            using var playoff = Table(phases, Integer(playoffIds, 1, context + ".phase"), "CfgCupPhase");
+            int playoffTeams = Integer(playoff, "teamCount", context);
+            if (playoffTeams is not (4 or 8) || playoffTeams / groupIds.Length is not (2 or 4))
+                throw new InvalidDataException($"{context} has an unsupported number of playoff entries.");
+            int promotion = playoffTeams / groupIds.Length;
+            int playoffRounds = playoffTeams == 4 ? 2 : 3;
 
             Groups = Enumerable.Range(1, groupIds.Length).Select(index =>
             {
                 int id = Integer(groupIds, index, context + ".phase");
                 using var row = Table(phases, id, "CfgCupPhase");
-                return new Group(row, $"CfgCupPhase[{id}]", expectedCount: 8, expectedPromotion: 4);
+                return new Group(row, $"CfgCupPhase[{id}]", expectedCount: promotion * 2, expectedPromotion: promotion);
             }).ToArray();
-            if (Groups[0].Invitations.Sum(invite => invite.Count) != Groups[0].Count ||
-                Groups[1].Invitations.Sum(invite => invite.Count) != Groups[1].Count - 1)
-                throw new InvalidDataException($"{context} must leave the original single player slot in group B.");
-
-            using var playoff = Table(phases, Integer(playoffIds, 1, context + ".phase"), "CfgCupPhase");
+            if (Groups.Take(Groups.Length - 1).Any(group => group.Invitations.Sum(invite => invite.Count) != group.Count) ||
+                Groups[^1].Invitations.Sum(invite => invite.Count) != Groups[^1].Count - 1)
+                throw new InvalidDataException($"{context} must leave the original single player slot in its last group.");
             PlayoffSeeds = Strings(playoff, "teams", context).Select(rule => ReadSeed(rule, context)).ToArray();
             GroupDates = Groups.SelectMany(group => group.Days).Distinct().OrderBy(day => day).ToArray();
             int groupDuration = GroupDates[^1] + 1;
             PlayoffDays = Integers(playoff, "roundDay", context).Select(day => day + groupDuration).ToArray();
             PlayoffFormats = LegacyOpeningCupDefinition.ReadSystems(playoff, context);
-            if (Integer(playoff, "teamCount", context) != 8 || playoff.Get<string>("type") != "KnockOut" ||
-                PlayoffSeeds.Length != 8 || PlayoffSeeds.Distinct().Count() != 8 || PlayoffDays.Length != 3 ||
+            if (playoff.Get<string>("type") != "KnockOut" ||
+                PlayoffSeeds.Length != playoffTeams || PlayoffSeeds.Distinct().Count() != playoffTeams ||
+                PlayoffDays.Length != playoffRounds ||
                 !PlayoffDays.SequenceEqual(PlayoffDays.Distinct().OrderBy(day => day)) || PlayoffDays[0] < groupDuration ||
                 PlayoffFormats.Length != PlayoffDays.Length || PlayoffFormats.Any(format => format != 3))
-                throw new InvalidDataException($"{context} has an invalid eight-team playoff bracket.");
+                throw new InvalidDataException($"{context} has an invalid playoff bracket.");
         }
 
         private (int, int) ReadSeed(string rule, string context)
