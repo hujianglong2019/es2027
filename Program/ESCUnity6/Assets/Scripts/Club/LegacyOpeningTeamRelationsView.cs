@@ -7,6 +7,7 @@ using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Activity = ESportsClub.Club.LegacyOpeningCoachOptions.TeamActivity;
 using ActivityType = ESportsClub.Club.LegacyOpeningCoachOptions.ActivityType;
+using Emotion = ESportsClub.Club.LegacyOpeningTeamRelations.EmotionState;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 
 namespace ESportsClub.Club
@@ -159,7 +160,7 @@ namespace ESportsClub.Club
             date.text = FormattableString.Invariant($"{day:yyyy/MM/dd}");
             SetRow(relationsTab, "选手关系", page == Page.Relations);
             SetRow(arrangeTab, "安排团建", page == Page.Arrange);
-            int activeCount = model.ActivePlans.Count();
+            int activeCount = model.ActivePlans.Count;
             string current = activeCount == 0 ? "进行中的团建" : $"进行中的团建（{activeCount}）";
             SetRow(activeTab, current, page == Page.Active);
             relationsPage.gameObject.SetActive(page == Page.Relations);
@@ -192,9 +193,9 @@ namespace ESportsClub.Club
 
             relationTitle.text = Name(focused);
             int morale = (int)model.GetMoraleState(focusedMember);
-            string emotion = model.GetEmotion(focusedMember).ToString() switch
+            string emotion = model.GetEmotion(focusedMember) switch
             {
-                "Excited" => "兴奋", "Calm" => "平静", "Low" => "低落", "Sad" => "悲伤", _ => "—"
+                Emotion.Excited => "兴奋", Emotion.Calm => "平静", Emotion.Low => "低落", Emotion.Sad => "悲伤", _ => "—"
             };
             string concern = model.HasWaitingEmotion(focusedMember) ? "  ·  观望中" :
                 model.HasDiscontent(focusedMember) ? "  ·  存在不满" : "";
@@ -269,13 +270,13 @@ namespace ESportsClub.Club
 
         private void RefreshActive()
         {
-            var plans = model.ActivePlans.ToArray();
-            activeSummary.text = plans.Length == 0 ? "暂无进行中的团建" : $"进行中的团建 · {plans.Length} 项";
+            var plans = model.ActivePlans;
+            activeSummary.text = plans.Count == 0 ? "暂无进行中的团建" : $"进行中的团建 · {plans.Count} 项";
             for (int index = 0; index < activeRows.Length; index++)
             {
                 var row = activeRows[index];
-                row.gameObject.SetActive(index < plans.Length);
-                if (index >= plans.Length)
+                row.gameObject.SetActive(index < plans.Count);
+                if (index >= plans.Count)
                     continue;
                 var plan = plans[index];
                 string organizer = MemberName(plan.MemberIds.First());
