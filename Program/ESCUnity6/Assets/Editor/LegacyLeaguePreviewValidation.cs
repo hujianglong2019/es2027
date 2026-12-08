@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019 }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019 }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -45,6 +45,12 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate 2019 Spring Season")]
         public static void RunSpring2019() => EnterValidation(Scope.Spring2019);
+
+        [MenuItem("Tools/ESports Club/Validate 2019 World Cup Career")]
+        public static void RunWorldCup2019() => EnterValidation(Scope.WorldCup2019);
+
+        [MenuItem("Tools/ESports Club/Validate 2019 Summer Season")]
+        public static void RunSummer2019() => EnterValidation(Scope.Summer2019);
 
         private static void EnterValidation(Scope scope)
         {
@@ -121,6 +127,8 @@ namespace ESportsClub.Editor
                         Scope.SuperLeague2018 => LegacyOpeningRegularSeasonValidation.ValidatePromotedTopSpring2018(),
                         Scope.WorldCup2018 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2018Career(),
                         Scope.Spring2019 => LegacyOpeningRegularSeasonValidation.ValidateSpring2019(),
+                        Scope.WorldCup2019 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2019Career(),
+                        Scope.Summer2019 => LegacyOpeningRegularSeasonValidation.ValidateSummer2019Career(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
@@ -131,6 +139,8 @@ namespace ESportsClub.Editor
                     Scope.SuperLeague2018 => "2018 Super League Play Mode validation passed.",
                     Scope.WorldCup2018 => "2018 World Cup Career Play Mode validation passed.",
                     Scope.Spring2019 => "2019 spring Play Mode validation passed.",
+                    Scope.WorldCup2019 => "2019 World Cup Career Play Mode validation passed.",
+                    Scope.Summer2019 => "2019 summer Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }
