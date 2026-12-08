@@ -88,11 +88,29 @@ namespace ESportsClub.Simulation
         {
             internal readonly Vector2Int Position;
             internal readonly float Health;
-            internal readonly int Kills, Deaths, Assists;
+            internal readonly int Kills, Deaths, Assists, LastHits, Level;
+            internal readonly float Gold, DamageDealt, DamageTaken;
+            internal readonly HeroValue HitPoints, Attack;
 
-            internal Player(LegacyMobaHeroActor hero) =>
-                (Position, Health, Kills, Deaths, Assists) =
-                (hero.Position, hero.CurrentHealth / hero.MaximumHealth, hero.Kills, hero.Deaths, hero.Assists);
+            internal Player(LegacyMobaHeroActor hero)
+            {
+                Position = hero.Position;
+                Health = hero.CurrentHealth / hero.MaximumHealth;
+                (Kills, Deaths, Assists, LastHits) = (hero.Kills, hero.Deaths, hero.Assists, hero.LastHits);
+                (Gold, DamageDealt, DamageTaken, Level) = (hero.Gold, hero.DamageDealt, hero.DamageTaken, hero.ChampionLevel);
+                var stats = hero.SpectatorStats;
+                HitPoints = new HeroValue(stats.BaseHealth, stats.GoldHealth, stats.MonsterHealth);
+                Attack = new HeroValue(stats.BaseAttack, stats.GoldAttack, stats.MonsterAttack);
+            }
+        }
+
+        internal readonly struct HeroValue
+        {
+            internal readonly float Base, Economy, Monster;
+            internal float Total => Base + Economy + Monster;
+
+            internal HeroValue(float basis, float economy, float monster) =>
+                (Base, Economy, Monster) = (basis, economy, monster);
         }
 
         internal readonly struct Marker
@@ -135,10 +153,14 @@ namespace ESportsClub.Simulation
         internal readonly Totals Blue, Red;
         internal readonly float BlueGold, RedGold;
 
-        internal LegacyMobaLiveFrame(LegacyMobaNativeRuntime runtime, Totals blue, Totals red)
+        internal readonly LegacyMobaSpectatorTimeline.Snapshot Economy;
+
+        internal LegacyMobaLiveFrame(LegacyMobaNativeRuntime runtime, Totals blue, Totals red,
+            LegacyMobaSpectatorTimeline.Snapshot economy = null)
         {
             var match = runtime.Match;
             var world = match.Battlefield;
+            Economy = economy;
             Map = world.Map;
             GameSeconds = match.Clock.GameSeconds;
             Phase = match.Events.Phase;

@@ -53,6 +53,7 @@ namespace ESportsClub.Simulation
         public LegacyMobaHeroTravel Travel { get; private set; }
         public LegacyMobaHeroProfile Profile => stats.Hero;
         public float Gold => stats.Gold;
+        internal LegacyMobaHeroStats SpectatorStats => stats;
         public int LastHits { get; private set; }
         public float Stress => stress;
         public float SpiritLimit { get; set; }

@@ -29,10 +29,11 @@ namespace ESportsClub.Simulation
 
             var runtime = new LegacyMobaNativeRuntime(input);
             var match = runtime.Match;
+            var timeline = observe != null ? new LegacyMobaSpectatorTimeline(runtime) : null;
             var player = runtime.GetTotals(0);
             var opponent = runtime.GetTotals(1);
             progress?.Invoke(match.Clock, player, opponent);
-            observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent));
+            observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent, timeline?.Capture()));
             yield return null;
 
             while (!match.Clock.Result.HasValue)
@@ -49,14 +50,17 @@ namespace ESportsClub.Simulation
                     runtime.ApplyLiveTactics(playback.Instructions, playback.CustomLanes);
                 int ticksToAdvance = playback is { FastForward: false } ? 1 : TicksPerFrame;
                 for (int tick = 0; tick < ticksToAdvance; tick++)
+                {
                     if (!match.AdvanceTick())
                         break;
+                    timeline?.RecordMinute();
+                }
 
                 player = runtime.GetTotals(0);
                 opponent = runtime.GetTotals(1);
                 progress?.Invoke(match.Clock, player, opponent);
                 if (playback is { FastForward: false })
-                    observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent));
+                    observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent, timeline?.Capture()));
                 if (match.Clock.Result.HasValue)
                 {
                     complete(new LegacyOpeningMobaMatchRunResult(match.Clock, player, opponent, runtime.CaptureScorecard()));

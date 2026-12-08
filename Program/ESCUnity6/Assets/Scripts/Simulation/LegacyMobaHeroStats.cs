@@ -106,6 +106,9 @@ namespace ESportsClub.Simulation
         public int GoldHealth => (int)(Math.Clamp(Gold, 0, 20000) / 100 * 1.5f * Hero.DefenseAbility);
         public int GoldAttack => (int)(Math.Clamp(Gold, 0, 20000) / 100 * 0.2f * Hero.OffenseAbility);
 
+        internal float MonsterHealth => (BaseHealth + GoldHealth) * SumMonsterBonus(health: true);
+        internal float MonsterAttack => (BaseAttack + GoldAttack) * SumMonsterBonus(health: false);
+
         public float Attack
         {
             get

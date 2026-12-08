@@ -25,6 +25,9 @@ namespace ESportsClub.Club
             public int ActiveSkillEffectId { get; }
             public int HeroSkillLevel { get; }
             public IReadOnlyList<float> Abilities { get; }
+            internal IReadOnlyList<float> BaseAbilities { get; }
+            internal IReadOnlyList<float> MoraleBonuses { get; }
+            internal string MainPosition { get; }
             public float RecallHealthFraction { get; }
 
             internal Starter(LegacyOpeningLeague.LeagueMember member, Position lane, Pick pick, int mastery,
@@ -47,8 +50,12 @@ namespace ESportsClub.Club
                 HeroSkillLevel = Math.Max(0, mastery - (morale == Rules.Morale.Poor ? 1 : 0));
                 float positionMultiplier = string.Equals(member.Draft.Positions[0], lane.ToString(),
                     StringComparison.OrdinalIgnoreCase) ? 1f : rules.PositionDebuff;
-                Abilities = Array.AsReadOnly(member.Draft.Abilities.Select((ability, index) =>
-                    (ability + Rules.AbilityMoraleModifier(ability, index, morale)) * positionMultiplier * injuryFactor).ToArray());
+                MainPosition = member.Draft.Positions[0];
+                BaseAbilities = member.Draft.Abilities;
+                MoraleBonuses = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
+                    Rules.AbilityMoraleModifier(ability, index, morale)).ToArray());
+                Abilities = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
+                    (ability + MoraleBonuses[index]) * positionMultiplier * injuryFactor).ToArray());
             }
         }
 
