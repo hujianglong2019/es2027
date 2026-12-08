@@ -55,7 +55,7 @@ namespace ESportsClub.Editor
             Check(ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text.Contains("02/14–02/16"),
                 "The invitation shows the unchanged original dates.");
             Invoke(registration, "ProcessDay", FebruaryMail);
-            Check(home.GetComponentsInChildren<LegacyOpeningMailGroup>().Count(group => group.name == "Cup Registration Mail") == 1,
+            Check(((IEnumerable)Invoke(registration, "Visible", FebruaryMail)).Cast<object>().Count() == 1,
                 "A repeat calendar tick cannot duplicate the monthly letter.");
 
             Click(home, "Toggle Cup Registration 501");
@@ -112,6 +112,8 @@ namespace ESportsClub.Editor
             var league = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(Email.Welcome, false);
+            league.Settings.SetEmailEnabled(Email.LeagueSponsorGet, false);
+            league.Settings.SetEmailEnabled(Email.CupSponsorRemind, false);
             league.ConfirmTeam();
             return league;
         }
