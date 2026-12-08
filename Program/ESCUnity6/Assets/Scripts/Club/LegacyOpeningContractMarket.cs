@@ -206,7 +206,7 @@ namespace ESportsClub.Club
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
             !ClaimAchieved(listing.Player, Math.Clamp(listing.SellerLevel + 9999, 10001, 10003), date)
                 ? "俱乐部未达到对方联赛要求。" :
-            !listing.HasCash(league.Balance) ? "可用资金不足。" :
+            !league.CanAffordCash(listing.Cash) ? "可用资金不足。" :
             league.CupPoints < CupPointsFor(listing, date) ? "杯赛积分不足。" : "";
 
         internal int CupPointsFor(Listing listing, DateTime day)
@@ -228,7 +228,8 @@ namespace ESportsClub.Club
             var (player, contract) = generator.CreateTransferReplacement(listing.Player.Draft, listing.Seller.Nation, day.Date);
             var replacement = new Member(league.TransferReplacementId(transferCount), listing.Seller.Id, player, contract,
                 0, player.Growth.Personality, player.Growth.TeamClaims, new Dictionary<int, float>());
-            if (listing.Cash > 0 && !league.TrySpend(listing.Cash))
+            if (listing.Cash > 0 && !league.TrySpend(listing.Cash, day, LegacyOpeningFinanceLedger.Kind.Transfer,
+                    "购买选手 · " + listing.Player.Draft.PlayerIdentity.Nickname))
                 return false;
             var incoming = PlayerAfterAgingOn(listing.Player, day);
             league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day));
@@ -322,7 +323,8 @@ namespace ESportsClub.Club
             if (RenewalBlock(member, day, restoring).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice))
                 return false;
             var offer = QuoteRenewal(member, day, choice, starter);
-            if (!offer.Accepted || (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee)))
+            if (!offer.Accepted || (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee, day,
+                    LegacyOpeningFinanceLedger.Kind.Transfer, "续约 · " + member.Draft.PlayerIdentity.Nickname)))
                 return false;
             if (!renewals.TryGetValue(member.Id, out var list))
                 renewals.Add(member.Id, list = new List<Terms>());

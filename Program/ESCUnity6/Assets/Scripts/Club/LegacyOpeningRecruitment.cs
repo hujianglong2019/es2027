@@ -180,7 +180,7 @@ namespace ESportsClub.Club
         internal Offer Quote(Candidate candidate, DateTime day, Choice choice) =>
             Rules.Quote(contracts, candidate, day.Date, choice, salaryMultiplier);
 
-        internal bool CanAfford(Offer offer) => offer.SigningFee == 0 || league.Balance >= offer.SigningFee;
+        internal bool CanAfford(Offer offer) => league.CanAffordCash(offer.SigningFee);
 
         internal bool TrySign(Candidate candidate, DateTime day, Choice choice)
         {
@@ -190,7 +190,8 @@ namespace ESportsClub.Club
                 return false;
             var offer = Quote(candidate, day, choice);
             if (!offer.Accepted || !CanAfford(offer) ||
-                (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee)))
+                (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee, day, LegacyOpeningFinanceLedger.Kind.Transfer,
+                    "签约自由选手 · " + candidate.Player.PlayerIdentity.Nickname)))
                 return false;
 
             AddSigned(candidate, day.Date, choice, offer.Terms);

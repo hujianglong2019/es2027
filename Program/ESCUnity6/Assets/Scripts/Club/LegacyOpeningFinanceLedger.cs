@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Kind = ESportsClub.Club.LegacyOpeningFinanceLedger.Kind;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningFinanceLedger
+    {
+        internal enum Kind
+        {
+            Sponsorship, TournamentPrize, DiplomacyIncome,
+            Payroll, Construction, Transfer, DiplomacyExpense,
+            MediaExpense, ProductRevenue
+        }
+
+        [Serializable]
+        internal struct Entry
+        {
+            public long dateTicks;
+            public Kind kind;
+            public long amount;
+            public string title;
+
+            internal DateTime Day => new(dateTicks);
+
+            internal Entry(DateTime day, Kind kind, long amount, string title) =>
+                (dateTicks, this.kind, this.amount, this.title) = (day.Date.Ticks, kind, amount, title);
+        }
+
+        [Serializable]
+        internal sealed class Saved
+        {
+            public Entry[] entries;
+            public long legacyBalance, legacyDayTicks;
+        }
+
+        internal sealed class SeasonReport
+        {
+            internal DateTime Start { get; }
+            internal DateTime Through { get; }
+            internal long Opening { get; }
+            internal long Income { get; }
+            internal long Expense { get; }
+            internal long Net => checked(Income - Expense);
+            internal long LegacyAdjustment { get; }
+            internal long Closing => checked(Opening + Net + LegacyAdjustment);
+            internal IReadOnlyList<Entry> Entries { get; }
+
+            internal SeasonReport(DateTime start, DateTime through, long opening, long adjustment, Entry[] entries)
+            {
+                (Start, Through, Opening, LegacyAdjustment) = (start, through, opening, adjustment);
+                Income = entries.Where(entry => entry.amount > 0).Sum(entry => entry.amount);
+                Expense = -entries.Where(entry => entry.amount < 0).Sum(entry => entry.amount);
+                Entries = Array.AsReadOnly(entries);
+            }
+        }
+
+        private readonly LegacyOpeningLeague league;
+        private readonly List<Entry> entries = new();
+        private long legacyBalance;
+        private DateTime legacyDay;
+
+        internal LegacyOpeningFinanceLedger(LegacyOpeningLeague league) => this.league = league;
+
+        internal static bool IncomeKind(Kind kind) =>
+            kind is Kind.Sponsorship or Kind.TournamentPrize or Kind.DiplomacyIncome or Kind.ProductRevenue;
+
+        internal static string Category(Kind kind) => kind switch
+        {
+            Kind.Sponsorship => "赞助收入",
+            Kind.TournamentPrize => "赛事奖金",
+            Kind.DiplomacyIncome => "外交收入",
+            Kind.Payroll => "选手与职员工资",
+            Kind.Construction => "设施建设",
+            Kind.Transfer => "转会与签约",
+            Kind.DiplomacyExpense => "外交支出",
+            Kind.MediaExpense => "媒体宣传",
+            Kind.ProductRevenue => "周边收入",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        internal void Record(DateTime day, Kind kind, long amount, string title)
+        {
+            if (amount == 0)
+                return;
+            var entry = new Entry(day, kind, amount, title);
+            if (!Valid(entry, day))
+                throw new ArgumentException("Invalid cash movement.");
+            entries.Add(entry);
+        }
+
+        internal DateTime[] SeasonStarts(DateTime through)
+        {
+            var starts = new List<DateTime> { league.OpeningDate.Date };
+            for (int year = league.OpeningDate.Year; year <= through.Year; year++)
+            {
+                var january = new DateTime(year, 1, 1);
+                // The original domestic competition calendar starts its summer split on ordinal day 182.
+                var summer = january.AddDays(181);
+                if (january > league.OpeningDate.Date && january <= through.Date)
+                    starts.Add(january);
+                if (summer <= through.Date)
+                    starts.Add(summer);
+            }
+            return starts.ToArray();
+        }
+
+        internal SeasonReport Report(DateTime start, DateTime day)
+        {
+            var periods = SeasonStarts(day);
+            int index = Array.IndexOf(periods, start.Date);
+            if (index < 0)
+                throw new ArgumentOutOfRangeException(nameof(start));
+            var end = index + 1 < periods.Length ? periods[index + 1].AddDays(-1) : day.Date;
+            long opening = checked(league.InitialFunds + entries.Where(entry => entry.dateTicks < start.Date.Ticks)
+                .Sum(entry => entry.amount) + (legacyDay != default && legacyDay < start.Date ? legacyBalance : 0));
+            long adjustment = legacyDay >= start.Date && legacyDay <= end ? legacyBalance : 0;
+            var periodEntries = entries.Where(entry => entry.dateTicks >= start.Date.Ticks && entry.dateTicks <= end.Ticks)
+                .Reverse().OrderByDescending(entry => entry.dateTicks).ToArray();
+            return new SeasonReport(start.Date, end, opening, adjustment, periodEntries);
+        }
+
+        internal Saved Capture() => new()
+            { entries = entries.ToArray(), legacyBalance = legacyBalance, legacyDayTicks = legacyDay.Ticks };
+
+        internal void Restore(Saved saved, DateTime day, long recoveredLegacyBalance)
+        {
+            bool fromOldCheckpoint = saved == null ||
+                ((saved.entries?.Length ?? 0) == 0 && saved.legacyDayTicks == 0 && saved.legacyBalance == 0);
+            if (fromOldCheckpoint)
+            {
+                legacyBalance = recoveredLegacyBalance;
+                legacyDay = recoveredLegacyBalance == 0 ? default : day.Date;
+            }
+            else
+            {
+                var archived = saved.entries ?? Array.Empty<Entry>();
+                if (archived.Any(entry => !Valid(entry, day)) || saved.legacyBalance != recoveredLegacyBalance ||
+                    (saved.legacyBalance == 0 ? saved.legacyDayTicks != 0 :
+                        saved.legacyDayTicks < league.OpeningDate.Ticks || saved.legacyDayTicks > day.Date.Ticks ||
+                        saved.legacyDayTicks % TimeSpan.TicksPerDay != 0) ||
+                    !Comparable(archived).SequenceEqual(Comparable(entries)))
+                    throw new InvalidDataException("The finance journal does not match settled club operations.");
+                entries.Clear();
+                entries.AddRange(archived);
+                legacyBalance = saved.legacyBalance;
+                legacyDay = new DateTime(saved.legacyDayTicks);
+            }
+            if (checked(league.InitialFunds + entries.Sum(entry => entry.amount) + legacyBalance) != league.Balance)
+                throw new InvalidDataException("The finance journal does not match the saved club balance.");
+        }
+
+        private bool Valid(Entry entry, DateTime day) =>
+            entry.dateTicks >= league.OpeningDate.Ticks && entry.dateTicks <= day.Date.Ticks &&
+            entry.dateTicks % TimeSpan.TicksPerDay == 0 && !string.IsNullOrWhiteSpace(entry.title) &&
+            Enum.IsDefined(typeof(Kind), entry.kind) && (IncomeKind(entry.kind) ? entry.amount > 0 : entry.amount < 0);
+
+        private static IEnumerable<(long, Kind, long, string)> Comparable(IEnumerable<Entry> source) =>
+            source.OrderBy(entry => entry.dateTicks).ThenBy(entry => entry.kind).ThenBy(entry => entry.amount)
+                .ThenBy(entry => entry.title, StringComparer.Ordinal)
+                .Select(entry => (entry.dateTicks, entry.kind, entry.amount, entry.title));
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningFinanceLedger financeLedger;
+        private bool replayingFinance;
+        internal LegacyOpeningFinanceLedger FinanceLedger => financeLedger ??= new LegacyOpeningFinanceLedger(this);
+
+        internal bool CanAffordCash(long cost) => cost >= 0 && (cost == 0 || replayingFinance || Balance >= cost);
+
+        internal bool TrySpend(long cost, DateTime day, Kind kind, string title)
+        {
+            if (!CanAffordCash(cost))
+                return false;
+            PostCash(day, kind, -cost, title);
+            return true;
+        }
+
+        internal void PostCash(DateTime day, Kind kind, long amount, string title)
+        {
+            long total = checked(Balance + amount);
+            FinanceLedger.Record(day, kind, amount, title);
+            Balance = total;
+        }
+
+        internal bool TryPostDiplomacyCash(DateTime day, string title, long debit, long credit)
+        {
+            if ((debit > 0 && Balance < debit) || Balance > long.MaxValue - credit)
+                return false;
+            PostCash(day, Kind.DiplomacyExpense, -debit, title);
+            PostCash(day, Kind.DiplomacyIncome, credit, title);
+            return true;
+        }
+
+        // The checkpoint replays one business type at a time, so a later-replayed income may have funded a purchase.
+        internal void BeginFinanceReplay() => replayingFinance = true;
+
+        internal void RestoreFinanceLedger(LegacyOpeningFinanceLedger.Saved saved, DateTime day)
+        {
+            long adjustment = Communication.RestoreTradeCash();
+            Balance = checked(Balance + adjustment);
+            FinanceLedger.Restore(saved, day, adjustment);
+            replayingFinance = false;
+        }
+    }
+}

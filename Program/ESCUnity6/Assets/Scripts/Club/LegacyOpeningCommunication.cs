@@ -49,6 +49,7 @@ namespace ESportsClub.Club
             internal DateTime OfferedOn { get; }
             internal DateTime ExpiresOn => OfferedOn.AddDays(RequestDays);
             internal DateTime CompletesOn { get; set; }
+            internal DateTime AcceptedOn { get; set; }
             internal int TargetPosition { get; }
             internal int TargetHeroRole { get; }
             internal bool IsRead { get; set; }
@@ -260,15 +261,15 @@ namespace ESportsClub.Club
             if (error.Length != 0)
                 return false;
             var offer = Find(id);
-            long debit = offer.Requested.Where(entry => entry.Kind == ResourceKind.Money).Sum(entry => (long)entry.Amount);
-            long credit = offer.Offered.Where(entry => entry.Kind == ResourceKind.Money).Sum(entry => (long)entry.Amount);
-            if (!league.TrySetCommunicationBalance(debit, credit))
+            var (debit, credit) = CashTerms(offer);
+            if (!league.TryPostDiplomacyCash(day, TradeTitle(offer), debit, credit))
                 return Fail("当前资金无法完成这笔交易。", out error);
             foreach (var entry in offer.Requested)
                 ApplyTradeResource(entry, -1);
             foreach (var entry in offer.Offered)
                 ApplyTradeResource(entry, 1);
             offer.Status = OfferStatus.Accepted;
+            offer.AcceptedOn = day.Date;
             offer.IsRead = true;
             return true;
         }
@@ -300,7 +301,7 @@ namespace ESportsClub.Club
             public string name;
             public OfferKind kind;
             public OfferStatus status;
-            public long created, completes;
+            public long created, completes, acceptedOn;
             public bool read, deferred, completionRead, completionAcknowledged;
             public SavedResource[] requested, offered, rewards;
             public SavedSelection[] selections;
@@ -337,7 +338,8 @@ namespace ESportsClub.Club
             offers = offers.Select(offer => new SavedOffer
             {
                 id = offer.Id, club = offer.ClubId, name = offer.ClubName, kind = offer.Kind, status = offer.Status,
-                created = offer.OfferedOn.Ticks, completes = offer.CompletesOn.Ticks, position = offer.TargetPosition,
+                created = offer.OfferedOn.Ticks, completes = offer.CompletesOn.Ticks, acceptedOn = offer.AcceptedOn.Ticks,
+                position = offer.TargetPosition,
                 role = offer.TargetHeroRole, duration = offer.TrainingDays, read = offer.IsRead, deferred = offer.IsDeferred,
                 completionRead = offer.IsCompletionRead, completionAcknowledged = offer.IsCompletionAcknowledged,
                 requested = SaveResources(offer.Requested), offered = SaveResources(offer.Offered), rewards = SaveResources(offer.Rewards),
@@ -387,9 +389,12 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Invalid club communication request.");
                 var created = ReadDay(row.created);
                 var completes = ReadDay(row.completes);
+                var accepted = ReadDay(row.acceptedOn);
                 if (created < league.OpeningDate.Date || created > latestDay ||
                     (row.status == OfferStatus.Waiting && created.AddDays(RequestDays) <= latestDay) ||
-                    (row.status == OfferStatus.Expired && created.AddDays(RequestDays) > latestDay))
+                    (row.status == OfferStatus.Expired && created.AddDays(RequestDays) > latestDay) ||
+                    (accepted != default && (row.kind != OfferKind.Trade || row.status != OfferStatus.Accepted ||
+                        accepted < created || accepted >= created.AddDays(RequestDays) || accepted > day)))
                     throw new InvalidDataException("Invalid club communication offer date.");
 
                 var requested = RestoreResources(row.requested);
@@ -419,7 +424,8 @@ namespace ESportsClub.Club
 
                 offers.Add(new Offer(row.id, row.kind, row.club, row.name, created, row.position, row.role, requested, offered)
                 {
-                    Status = row.status, CompletesOn = completes, TrainingDays = row.duration, IsRead = row.read, IsDeferred = row.deferred,
+                    Status = row.status, CompletesOn = completes, AcceptedOn = accepted, TrainingDays = row.duration,
+                    IsRead = row.read, IsDeferred = row.deferred,
                     IsCompletionRead = row.completionRead, IsCompletionAcknowledged = row.completionAcknowledged,
                     Rewards = rewards, Selections = selections, MemberIds = Array.AsReadOnly(selections.Select(selection => selection.MemberId).ToArray())
                 });
@@ -433,6 +439,29 @@ namespace ESportsClub.Club
 
         private int AcceptedTradeCupCost() => offers.Where(offer => offer.Status == OfferStatus.Accepted)
             .SelectMany(offer => offer.Requested).Where(entry => entry.Kind == ResourceKind.CupPoints).Sum(entry => (int)entry.Amount);
+
+        internal long RestoreTradeCash()
+        {
+            long undated = 0;
+            foreach (var offer in offers.Where(offer => offer.Kind == OfferKind.Trade && offer.Status == OfferStatus.Accepted))
+            {
+                var (debit, credit) = CashTerms(offer);
+                if (offer.AcceptedOn == default)
+                {
+                    undated = checked(undated + credit - debit);
+                    continue;
+                }
+                league.PostCash(offer.AcceptedOn, LegacyOpeningFinanceLedger.Kind.DiplomacyExpense, -debit, TradeTitle(offer));
+                league.PostCash(offer.AcceptedOn, LegacyOpeningFinanceLedger.Kind.DiplomacyIncome, credit, TradeTitle(offer));
+            }
+            return undated;
+        }
+
+        private static (long Debit, long Credit) CashTerms(Offer offer) =>
+            (offer.Requested.Where(entry => entry.Kind == ResourceKind.Money).Sum(entry => (long)entry.Amount),
+             offer.Offered.Where(entry => entry.Kind == ResourceKind.Money).Sum(entry => (long)entry.Amount));
+
+        private static string TradeTitle(Offer offer) => "俱乐部交易 · " + offer.ClubName;
 
         private static DateTime ReadDay(long ticks) => ticks >= 0 && ticks <= DateTime.MaxValue.Ticks &&
             ticks % TimeSpan.TicksPerDay == 0 ? new DateTime(ticks) :
@@ -832,14 +861,6 @@ namespace ESportsClub.Club
 
         internal long CommunicationMonthlyCosts(DateTime day) =>
             MonthlyPayrollOn(day) + LegacyOpeningFacilityCatalog.Rooms.Sum(room => Construction.MonthlyFee(room.Id));
-
-        internal bool TrySetCommunicationBalance(long debit, long credit)
-        {
-            if (debit > 0 && Balance < debit || Balance > long.MaxValue - credit)
-                return false;
-            Balance = Balance - debit + credit;
-            return true;
-        }
 
         internal void SpendCommunicationCupPoints(int amount) => CupPoints -= amount;
     }

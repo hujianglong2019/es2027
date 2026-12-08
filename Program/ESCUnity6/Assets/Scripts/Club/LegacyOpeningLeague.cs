@@ -231,16 +231,6 @@ namespace ESportsClub.Club
             WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) +
             TeamRelationsUnread + (communication?.UnreadCount ?? 0);
 
-        // Confirmed wage reports are unavoidable expenses in EMFinance.Expense.
-        internal void DebitPayroll(long amount) => Balance = checked(Balance - amount);
-
-        internal bool TrySpend(long cost)
-        {
-            if (cost < 0 || Balance < cost)
-                return false;
-            Balance -= cost;
-            return true;
-        }
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
             Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
         public int InitialCredit => config.InitialCredit;

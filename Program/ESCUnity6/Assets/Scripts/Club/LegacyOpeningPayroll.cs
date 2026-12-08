@@ -85,7 +85,7 @@ namespace ESportsClub.Club
         {
             if (statement == null || statement.IsPaid || !statements.Contains(statement))
                 return false;
-            league.DebitPayroll(statement.Amount);
+            PostStatement(statement);
             statement.IsRead = statement.IsPaid = true;
             return true;
         }
@@ -115,9 +115,12 @@ namespace ESportsClub.Club
                 restored.Add(new Statement(day, (Line[])entry.salaries.Clone(), entry.read, entry.paid));
             }
 
-            long settled = restored.Where(statement => statement.IsPaid).Sum(statement => statement.Amount);
-            league.DebitPayroll(settled);
+            foreach (var statement in restored.Where(statement => statement.IsPaid))
+                PostStatement(statement);
             statements.AddRange(restored);
         }
+
+        private void PostStatement(Statement statement) => league.PostCash(statement.Day,
+            LegacyOpeningFinanceLedger.Kind.Payroll, -statement.Amount, "月末工资账单");
     }
 }

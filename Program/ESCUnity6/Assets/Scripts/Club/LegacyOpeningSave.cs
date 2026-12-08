@@ -188,6 +188,7 @@ namespace ESportsClub.Club
             public LegacyOpeningInjuries.Saved injuries;
             public LegacyOpeningTeamRelations.Saved teamRelations;
             public LegacyOpeningCommunication.Saved communication;
+            public LegacyOpeningFinanceLedger.Saved financeLedger;
             public long aiAgingStartsOnTicks;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
@@ -427,6 +428,7 @@ namespace ESportsClub.Club
                     (day >= league.Spring2023StartDate && !league.GetSpring2023EndDate(day).HasValue) ||
                     (day >= league.Summer2023StartDate && !league.GetSummer2023EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
+                league.BeginFinanceReplay();
                 league.RestoreCupSponsors(cupSponsors, day);
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (cupRewards is { Length: > 0 })
@@ -467,6 +469,7 @@ namespace ESportsClub.Club
                     league.CupRegistration.Restore(cupRegistrations, day);
                 league.FinishRestoringWorldCupCareer(day);
                 league.AdvanceWorldCupRewardsThrough(day);
+                league.RestoreFinanceLedger(financeLedger, day);
                 return (league, day);
             }
         }
@@ -502,6 +505,7 @@ namespace ESportsClub.Club
                 injuries = league.Injuries.Capture(),
                 teamRelations = league.TeamRelations.Capture(),
                 communication = league.Communication.Capture(),
+                financeLedger = league.FinanceLedger.Capture(),
                 aiAgingStartsOnTicks = league.CaptureAiAgingStart(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,

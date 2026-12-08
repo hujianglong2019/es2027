@@ -97,7 +97,7 @@ namespace ESportsClub.Club
             }
             if (requirement.Length == 0 && Active != null)
                 requirement = "已有工程在施工";
-            if (requirement.Length == 0 && terms.Price > league.Balance)
+            if (requirement.Length == 0 && !league.CanAffordCash(terms.Price))
                 requirement = "资金不足";
             return new Quote(roomId, target, terms, requirement);
         }
@@ -112,7 +112,8 @@ namespace ESportsClub.Club
             if (!quote.IsAvailable)
                 return false;
             var completionDay = date.Date.AddDays(quote.Terms.Days);
-            if (!league.TrySpend(quote.Terms.Price))
+            string title = $"{LegacyOpeningFacilityCatalog.Name(roomId)} · {quote.Level} 级";
+            if (!league.TrySpend(quote.Terms.Price, date, LegacyOpeningFinanceLedger.Kind.Construction, title))
                 return false;
             Active = new Project(quote, completionDay);
             orders.Add(new Order { roomId = roomId, day = day });

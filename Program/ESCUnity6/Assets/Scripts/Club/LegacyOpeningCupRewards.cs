@@ -170,7 +170,7 @@ namespace ESportsClub.Club
             if (award == null || award.IsClaimed ||
                 !awards.TryGetValue((award.CupId, award.Day.Year), out var current) || current != award)
                 return false;
-            league.CreditCupRewards(award.Cash, award.Points);
+            league.CreditCupRewards(award);
             award.IsRead = award.IsClaimed = true;
             return true;
         }
@@ -179,8 +179,6 @@ namespace ESportsClub.Club
 
         internal void Restore(Saved[] entries, DateTime checkpointDay)
         {
-            long cash = 0;
-            int points = 0;
             foreach (var saved in entries)
             {
                 DateTime day = new(saved.dayTicks);
@@ -192,12 +190,8 @@ namespace ESportsClub.Club
                 var award = new Award(definition, saved.rank, day, sponsorCash, saved.read, saved.claimed);
                 awards.Add((award.CupId, day.Year), award);
                 if (award.IsClaimed)
-                {
-                    cash = checked(cash + award.Cash);
-                    points = checked(points + award.Points);
-                }
+                    league.CreditCupRewards(award);
             }
-            league.CreditCupRewards(cash, points);
         }
     }
 
@@ -223,11 +217,12 @@ namespace ESportsClub.Club
                 QueueCupRewards(cupId, rank, delivery);
         }
 
-        internal void CreditCupRewards(long cash, int points)
+        internal void CreditCupRewards(LegacyOpeningCupRewards.Award award)
         {
-            long balance = checked(Balance + cash);
-            int cupPoints = checked(CupPoints + points);
-            Balance = balance;
+            _ = checked(Balance + award.Cash);
+            int cupPoints = checked(CupPoints + award.Points);
+            PostCash(award.Day, LegacyOpeningFinanceLedger.Kind.TournamentPrize, award.Cash - award.SponsorCash, award.CupName);
+            PostCash(award.Day, LegacyOpeningFinanceLedger.Kind.Sponsorship, award.SponsorCash, award.CupName + "赞助");
             CupPoints = cupPoints;
         }
     }

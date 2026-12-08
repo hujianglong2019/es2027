@@ -220,8 +220,19 @@ namespace ESportsClub.Club
         private void Add(Entry entry)
         {
             if (entry.paid)
-                league.CreditLeagueSponsor(Amount(entry));
+                PostPayment(entry);
             entries.Add(entry);
+        }
+
+        private void PostPayment(Entry entry)
+        {
+            string title = entry.kind switch
+            {
+                Funding.Signing => "联赛赞助签约款",
+                Funding.NextSeason => "联赛赞助续季款",
+                _ => "联赛赞助晋级奖金"
+            };
+            league.PostCash(new DateTime(entry.dayTicks), LegacyOpeningFinanceLedger.Kind.Sponsorship, Amount(entry), title);
         }
 
         internal long Amount(Entry entry)
@@ -249,7 +260,7 @@ namespace ESportsClub.Club
             if (index < 0)
                 return false;
             var entry = entries[index];
-            league.CreditLeagueSponsor(Amount(entry));
+            PostPayment(entry);
             entry.paid = entry.mailRead = true;
             entries[index] = entry;
             return true;
@@ -368,7 +379,6 @@ namespace ESportsClub.Club
         internal int LeagueSponsorUnread => leagueSponsors?.UnreadMailCount ?? 0;
         internal IEnumerable<LegacyOpeningLeagueSponsors.Notice> LeagueSponsorNotices(DateTime day) =>
             leagueSponsors?.Notices(day) ?? Enumerable.Empty<LegacyOpeningLeagueSponsors.Notice>();
-        internal void CreditLeagueSponsor(long amount) => Balance = checked(Balance + amount);
 
         internal void RestoreLeagueSponsors(LegacyOpeningLeagueSponsors.Saved saved, DateTime day)
         {
