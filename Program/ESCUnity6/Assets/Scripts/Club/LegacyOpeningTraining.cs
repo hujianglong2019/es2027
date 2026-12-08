@@ -255,7 +255,8 @@ namespace ESportsClub.Club
                         if (through >= course.EndsOn)
                         {
                             active.Remove(member.Id);
-                            completions.Add(new Completion(member.Id, draft.PlayerIdentity.Nickname,
+                            string name = PlayerName(member);
+                            completions.Add(new Completion(member.Id, name,
                                 course.PlanId, course.Started, course.Before, abilities));
                         }
                         else
@@ -295,7 +296,10 @@ namespace ESportsClub.Club
                 float third = abilities.OrderByDescending(value => value).ElementAt(2);
                 float growth = plan.Factors[index] / plan.Days * Coefficient(rules.Third, third, false)
                     * ageFactor * (1f + traits + coach);
-                if (draft.Potential > abilities.Sum())
+                float total = 0f;
+                foreach (float ability in abilities)
+                    total += ability;
+                if (draft.Potential > total)
                     abilities[index] += growth;
             }
             return Array.AsReadOnly(abilities);
@@ -333,6 +337,14 @@ namespace ESportsClub.Club
 
         private static float Rating(LegacyOpeningMobaResult.PlayerStatistics result) =>
             (result.Kills + result.Assists) / (float)(result.Deaths + 1);
+
+        private static string PlayerName(Member member)
+        {
+            var identity = member.Draft.PlayerIdentity;
+            if (!string.IsNullOrWhiteSpace(identity.Nickname))
+                return identity.Nickname;
+            return !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : $"选手 {member.Id}";
+        }
 
         internal IEnumerable<Report> Visible(DateTime day) => reports
             .Where(report => report.Day <= day.Date && (!report.IsAcknowledged || report.Day >= day.Date.AddDays(-30)))
@@ -428,7 +440,7 @@ namespace ESportsClub.Club
                 {
                     var plan = FindPlan(result.planId);
                     DateTime started = SavedDay(result.startedTicks, delivered);
-                    if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrEmpty(result.name))
+                    if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrWhiteSpace(result.name))
                         throw new InvalidDataException("Invalid opening training completion.");
                     return new Completion(result.id, result.name, plan.Id, started,
                         SavedAbilities(result.before), SavedAbilities(result.after));

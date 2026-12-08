@@ -5,7 +5,6 @@ using UnityEditor;
 using UnityEngine;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Plan = ESportsClub.Club.LegacyOpeningCoachOptions.TrainingPlan;
-using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
 namespace ESportsClub.Editor
 {
@@ -20,6 +19,7 @@ namespace ESportsClub.Editor
         internal static void ValidateIndividualTraining()
         {
             VerifyTrainingCourses();
+            VerifyTrainingBoundary();
             VerifyTrainingExperience();
             Debug.Log("Individual training validated: plan costs, concurrent coach load, daily growth, cancellation, checkpoint, reports and native match XP.");
         }
@@ -155,6 +155,43 @@ namespace ESportsClub.Editor
                 Require(after.Experience == member.Experience && after.Draft.Endurance == member.Draft.Endurance,
                     "The training checkpoint must preserve real earned experience and spent endurance without replay.");
             }
+        }
+
+        private static void VerifyTrainingBoundary()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("Training Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
+            league.SelectLeague(config.LeagueId);
+            var edits = league.CapturePlayerEdits();
+            var player = edits[0];
+            edits[0] = new LegacyOpeningLeague.PlayerEdit(" ", "Avery", "Shore", player.Nation, player.CustomFigure);
+            league.ApplyPlayerEdits(edits);
+            Require(league.CapturePlayerEdits()[0].Nickname == " ",
+                "The original identity flow can preserve a whitespace-only nickname.");
+            league.ConfirmTeam();
+            var member = TrainingMembers(league)[0];
+            Require(member.Draft.Potential > 140f, "The controlled attribute fixture must leave original potential for growth.");
+            float[] borderline = { 99.99f, 10f, 10f, 10f, 10f };
+            InvokeRegionalCup(league, "ReplaceTrainingMember", member, member.Experience,
+                Array.AsReadOnly(borderline), member.Draft.Endurance);
+            var training = ReadRegionalCup(league, "Training");
+            var day = league.OpeningDate;
+            Require((bool)InvokeRegionalCup(training, "TryStart", member.Id, 10101, false, day),
+                "The player with an empty nickname can start the original training course.");
+            InvokeRegionalCup(training, "AdvanceThrough", day.AddDays(1));
+            Require(TrainingMember(league, member.Id).Draft.Abilities[0] > 100f,
+                "The original daily addition can take a sub-100 attribute over 100.");
+            InvokeRegionalCup(training, "AdvanceThrough", day.AddDays(2));
+            Require(TrainingMember(league, member.Id).Draft.Abilities[0] == 100f,
+                "The original next training day caps an existing 100 or higher ability before calculating growth.");
+            DateTime finish = day.AddDays(7);
+            InvokeRegionalCup(training, "AdvanceThrough", finish);
+            var copy = ReadRegionalCup(ReloadTraining(league, finish), "Training");
+            var report = RegionalCupItems(InvokeRegionalCup(copy, "Visible", finish)).Single();
+            var completion = RegionalCupItems(ReadRegionalCup(report, "Completions")).Single();
+            Require((string)ReadRegionalCup(completion, "MemberName") == member.Draft.PlayerIdentity.Name,
+                "An empty nickname falls back to the player's regular name in the saved completion mail.");
         }
 
         private static LegacyOpeningLeague ReloadTraining(LegacyOpeningLeague club, DateTime day)
