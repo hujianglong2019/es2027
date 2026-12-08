@@ -50,7 +50,7 @@ namespace ESportsClub.Club
 
         internal void RestoreWinterTransfer(LegacyOpeningWinterTransfer.Saved saved, DateTime checkpointDay)
         {
-            if (saved == null)
+            if (saved == null || (saved.openedTicks == 0 && !saved.acknowledged))
                 return;
             var opened = new DateTime(saved.openedTicks);
             if (opened > checkpointDay.Date || opened != Spring2019StartDate || ContractMarket.WindowStart(opened) != opened)
