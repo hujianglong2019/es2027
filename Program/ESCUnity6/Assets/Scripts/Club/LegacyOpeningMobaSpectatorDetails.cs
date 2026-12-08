@@ -130,7 +130,10 @@ namespace ESportsClub.Club
             if (overlay == null)
                 return;
             overlay.gameObject.SetActive(false);
-            UnityEngine.Object.Destroy(overlay.gameObject);
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(overlay.gameObject);
+            else
+                UnityEngine.Object.DestroyImmediate(overlay.gameObject);
             overlay = null;
         }
 
@@ -331,7 +334,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            league.Scouting.TryGetReport(starter.MemberId, date, out var report);
+            var report = league.Scouting.GetSpectatorReport(starter.MemberId, date);
             int count = starter.BaseAbilities.Count;
             int exactCount = (int)(report.Current * count);
             fullyKnown[index] = exactCount == count;

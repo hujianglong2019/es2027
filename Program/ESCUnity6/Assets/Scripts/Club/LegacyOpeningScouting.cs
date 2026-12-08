@@ -79,17 +79,17 @@ namespace ESportsClub.Club
             return assignments.Count(item => item.startedDay <= day && day - item.startedDay < rules.Days);
         }
 
-        internal bool TryGetReport(int memberId, DateTime date, out Report report)
-        {
-            bool known = targets.Contains(memberId);
-            report = known ? GetReport(memberId, date) : default;
-            return known;
-        }
+        internal Report GetSpectatorReport(int memberId, DateTime date) => CalculateReport(memberId, date);
 
         internal Report GetReport(int memberId, DateTime date)
         {
             if (!targets.Contains(memberId))
                 throw new ArgumentException("The member is not in a rival club.", nameof(memberId));
+            return CalculateReport(memberId, date);
+        }
+
+        private Report CalculateReport(int memberId, DateTime date)
+        {
             int day = Day(date);
             int remaining = 0, completed = 0;
             foreach (var item in assignments)
