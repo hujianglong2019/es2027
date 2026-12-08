@@ -15,17 +15,18 @@ namespace ESportsClub.Club
             internal sealed class Cup
             {
                 internal readonly int Id, Entrants;
-                internal readonly string Name;
+                internal readonly string Name, Type;
                 private readonly float[] cashRates;
                 private readonly long prizePool;
                 private readonly bool finalKnockout;
                 private readonly int[] tierPoints;
 
-                internal Cup(int id, string name, int entrants, long prizePool, float[] cashRates,
+                internal Cup(int id, string name, string type, int entrants, long prizePool, float[] cashRates,
                     bool finalKnockout, int[] tierPoints)
                 {
                     Id = id;
                     Name = name;
+                    Type = type;
                     Entrants = entrants;
                     this.prizePool = prizePool;
                     this.cashRates = cashRates;
@@ -100,7 +101,7 @@ namespace ESportsClub.Club
                             rates[i] = (float)Number(bonusRates, i + 1, context + ".bonusRate");
                         if (rates.Any(rate => !(rate >= 0 && rate <= 1)))
                             throw new InvalidDataException($"{context} has an invalid cup prize rate.");
-                        definitions.Add(cupId, new Cup(cupId, name, entrants, pool, rates, knockout, points));
+                        definitions.Add(cupId, new Cup(cupId, name, tier, entrants, pool, rates, knockout, points));
                     }
                 });
             }
@@ -121,15 +122,15 @@ namespace ESportsClub.Club
         {
             internal readonly int CupId, Rank, Points;
             internal readonly string CupName;
-            internal readonly long Cash;
+            internal readonly long Cash, SponsorCash;
             internal readonly DateTime Day;
             internal bool IsRead { get; set; }
             internal bool IsClaimed { get; set; }
 
-            internal Award(Catalog.Cup cup, int rank, DateTime day, bool read, bool claimed)
+            internal Award(Catalog.Cup cup, int rank, DateTime day, long sponsorCash, bool read, bool claimed)
             {
                 (CupId, CupName, Rank, Day, IsRead, IsClaimed) = (cup.Id, cup.Name, rank, day, read, claimed);
-                (Cash, Points) = (cup.Prize(rank), cup.Points(rank));
+                (Cash, SponsorCash, Points) = (checked(cup.Prize(rank) + sponsorCash), sponsorCash, cup.Points(rank));
             }
 
             internal Saved Capture() =>
@@ -153,12 +154,12 @@ namespace ESportsClub.Club
             award.Day <= day.Date && (!award.IsClaimed || award.Day >= day.Date.AddDays(-30)))
             .OrderByDescending(award => award.Day).ThenBy(award => award.CupId);
 
-        internal bool TryQueue(int cupId, int rank, DateTime day)
+        internal bool TryQueue(int cupId, int rank, DateTime day, long sponsorCash)
         {
             if (day.Date < league.OpeningDate || !league.Settings.IsEmailEnabled(Email.CupSecretaryEnd) ||
                 !catalog.TryFind(cupId, rank, out var definition))
                 return false;
-            return awards.TryAdd((cupId, day.Year), new Award(definition, rank, day.Date, read: false, claimed: false));
+            return awards.TryAdd((cupId, day.Year), new Award(definition, rank, day.Date, sponsorCash, read: false, claimed: false));
         }
 
         internal bool TryClaim(Award award)
@@ -184,7 +185,8 @@ namespace ESportsClub.Club
                     !catalog.TryFind(saved.cupId, saved.rank, out var definition) || awards.ContainsKey((saved.cupId, day.Year)))
                     throw new InvalidDataException("Invalid cup rewards in opening checkpoint.");
 
-                var award = new Award(definition, saved.rank, day, saved.read, saved.claimed);
+                long sponsorCash = league.CupSponsors.SavedPrize(saved.cupId, saved.rank, day);
+                var award = new Award(definition, saved.rank, day, sponsorCash, saved.read, saved.claimed);
                 awards.Add((award.CupId, day.Year), award);
                 if (award.IsClaimed)
                 {
@@ -204,8 +206,13 @@ namespace ESportsClub.Club
         internal bool HasPendingCupRewards => cupRewards?.HasPending == true;
         internal int CupRewardsUnread => cupRewards?.UnreadCount ?? 0;
 
-        internal bool QueueCupRewards(int cupId, int rank, DateTime deliveryDay) =>
-            Stage == OpeningStage.Confirmed && CupRewards.TryQueue(cupId, rank, deliveryDay);
+        internal bool QueueCupRewards(int cupId, int rank, DateTime deliveryDay)
+        {
+            if (Stage != OpeningStage.Confirmed || !config.CupRewards.TryFind(cupId, rank, out _))
+                return false;
+            long sponsorCash = CupSponsors.Settle(cupId, rank, deliveryDay);
+            return CupRewards.TryQueue(cupId, rank, deliveryDay, sponsorCash);
+        }
 
         internal void AdvanceWorldCupRewardsThrough(DateTime day)
         {

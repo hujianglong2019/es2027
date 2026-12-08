@@ -109,7 +109,9 @@ namespace ESportsClub.Club
             cupRewardPanel.gameObject.SetActive(true);
             cupRewardHeading.text = award.CupName + "结算";
             cupRank.text = string.Format(CultureInfo.InvariantCulture, "最终名次  第 {0} 名", award.Rank);
-            cupPrize.text = "杯赛奖金  $" + award.Cash.ToString("N0", CultureInfo.InvariantCulture);
+            cupPrize.text = FormattableString.Invariant($"杯赛奖金  ${award.Cash - award.SponsorCash:N0}");
+            if (award.SponsorCash > 0)
+                cupPrize.text += FormattableString.Invariant($"    赞助  ${award.SponsorCash:N0}");
             cupPointsAward.text = string.Format(CultureInfo.InvariantCulture, "杯赛积分  +{0}", award.Points);
             cupRewardStatus.text = award.IsClaimed ? "奖励已入账" : "待确认";
             confirmCupReward.gameObject.SetActive(!award.IsClaimed);

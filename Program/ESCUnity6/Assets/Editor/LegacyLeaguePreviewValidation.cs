@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020 }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -60,6 +60,9 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate 2020 Summer Season")]
         public static void RunSummer2020() => EnterValidation(Scope.Summer2020);
+
+        [MenuItem("Tools/ESports Club/Validate Cup Sponsor Business")]
+        public static void RunCupSponsorBusiness() => EnterValidation(Scope.CupSponsorBusiness);
 
         private static void EnterValidation(Scope scope)
         {
@@ -141,6 +144,7 @@ namespace ESportsClub.Editor
                         Scope.WorldCup2020 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2020Career(),
                         Scope.Spring2020 => LegacyOpeningRegularSeasonValidation.ValidateSpring2020Career(),
                         Scope.Summer2020 => LegacyOpeningRegularSeasonValidation.ValidateSummer2020Career(),
+                        Scope.CupSponsorBusiness => LegacyOpeningRegularSeasonValidation.ValidateCupSponsorBusiness(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
@@ -156,6 +160,7 @@ namespace ESportsClub.Editor
                     Scope.WorldCup2020 => "2020 World Cup Career Play Mode validation passed.",
                     Scope.Spring2020 => "2020 spring Play Mode validation passed.",
                     Scope.Summer2020 => "2020 summer Play Mode validation passed.",
+                    Scope.CupSponsorBusiness => "Cup sponsor business Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }

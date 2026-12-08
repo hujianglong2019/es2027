@@ -51,7 +51,7 @@ namespace ESportsClub.Club
         }
 
         internal bool IsOpen => root.activeSelf;
-        private void Close() => root.SetActive(false);
+        internal void Close() => root.SetActive(false);
 
         internal void Show(LegacyOpeningLeague state, DateTime day)
         {

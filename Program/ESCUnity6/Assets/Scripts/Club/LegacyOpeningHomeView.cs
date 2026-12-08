@@ -43,6 +43,8 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaSpectatorView mobaSpectator;
         private LegacyMobaPlayback mobaPlayback;
         private LegacyOpeningScoutingView scouting;
+        private LegacyOpeningBusinessView business;
+        private LegacyOpeningHomeNav businessNav;
         private CanvasGroup draftInputLock;
         private Coroutine advancing, matchCoroutine;
         private LegacyOpeningMobaMatchRunner matchRunner;
@@ -61,7 +63,7 @@ namespace ESportsClub.Club
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
-            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || DraftOpen || advancing != null;
+            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -154,6 +156,10 @@ namespace ESportsClub.Club
                         constructionNav = button;
                         open = OpenFacility;
                         break;
+                    case "business":
+                        businessNav = button;
+                        open = () => OpenBusiness(null);
+                        break;
                     case "scouting":
                         scoutingNav = button;
                         open = OpenScouting;
@@ -176,6 +182,7 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             StopCalendar();
             CloseMobaResult();
+            CloseBusiness();
             finance?.Close();
             CloseFacility();
             CloseScouting();
@@ -208,7 +215,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
-                recruitment?.IsOpen == true || mobaResult?.IsOpen == true)
+                recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true)
                 return;
             if (ResumeDraft())
                 return;
@@ -257,6 +264,8 @@ namespace ESportsClub.Club
                 league.AdvanceWinterPromotionThrough(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
                 league.AdvanceWorldCupRewardsThrough(currentDate);
+                if (currentDate.Day == 1)
+                    league.CupSponsors.ProcessDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessWinterTransferWindow(currentDate);
@@ -314,6 +323,9 @@ namespace ESportsClub.Club
         {
             if (IsMobaMatchRunning)
                 return;
+            if (draft.Fixture.IsCup)
+                league.CupSponsors.Lock(draft.Fixture);
+            CloseBusiness();
             finance?.Close();
             CloseFacility();
             CloseScouting();
@@ -614,6 +626,39 @@ namespace ESportsClub.Club
             roster.ShowConfirmedRoster(league, "LTPL", currentDate);
         }
 
+        private void OpenBusiness(LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            if (advancing != null || DraftOpen)
+                return;
+
+            if (fixture == null)
+            {
+                CloseScouting();
+                CloseFacility();
+                CloseRoster();
+                finance?.Close();
+                schedule?.Close();
+                cupView?.Close();
+                if (mailbox != null)
+                    mailbox.gameObject.SetActive(false);
+                pregame?.Close();
+                email.SetSelected(false);
+            }
+
+            business ??= new LegacyOpeningBusinessView(transform, funds.font,
+                () => CheckpointChanged?.Invoke(currentDate), CloseBusiness);
+            businessNav.SetSelected(fixture == null);
+            business.Show(league, currentDate, fixture);
+        }
+
+        private void CloseBusiness()
+        {
+            if (business == null)
+                return;
+            business.Close();
+            businessNav.SetSelected(false);
+        }
+
         private void OpenFinance()
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true)
@@ -737,6 +782,7 @@ namespace ESportsClub.Club
             {
                 pregame = Instantiate(pregamePrefab, transform, false);
                 pregame.gameObject.SetActive(false);
+                pregame.CupSponsorsRequested += OpenBusiness;
                 pregame.Closed += () =>
                 {
                     continueButton.gameObject.SetActive(true);

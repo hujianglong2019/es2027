@@ -74,9 +74,11 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaBpPanel bp;
         private CanvasGroup interactionGroup;
         private Action requestDraft;
+        private Button sponsorButton;
         private int matchDayStep;
 
         internal event Action Closed;
+        internal event Action<LegacyOpeningLeague.PlayerFixture> CupSponsorsRequested;
 
         private void Awake()
         {
@@ -91,6 +93,9 @@ namespace ESportsClub.Club
             PlaceRow(mediaItem, 0);
             mediaList.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mediaItem.rect.height);
             pastRecords.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 0f);
+            sponsorButton = LegacyOpeningBusinessView.AddButton("Open Match Cup Sponsors", body, competition.font, "杯赛赞助",
+                new Vector2(0.73f, 0.015f), new Vector2(0.95f, 0.08f), () => CupSponsorsRequested?.Invoke(currentFixture));
+            sponsorButton.gameObject.SetActive(false);
         }
 
         public void Show(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture fixture) =>
@@ -163,6 +168,7 @@ namespace ESportsClub.Club
             foreach (Transform child in body)
                 child.gameObject.SetActive(currentFixture != null && child != noMatch.transform);
             noMatch.gameObject.SetActive(currentFixture == null);
+            sponsorButton.gameObject.SetActive(currentFixture is { IsCup: true });
             SelectTab(overviewTab);
         }
 

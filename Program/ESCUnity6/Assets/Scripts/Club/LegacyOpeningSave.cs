@@ -178,6 +178,7 @@ namespace ESportsClub.Club
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
             public LegacyOpeningCupRewards.Saved[] cupRewards;
+            public LegacyOpeningCupSponsors.Saved cupSponsors;
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
@@ -323,6 +324,7 @@ namespace ESportsClub.Club
                     (day >= league.Spring2020StartDate && !league.GetSpring2020EndDate(day).HasValue) ||
                     (day >= league.Summer2020StartDate && !league.GetSummer2020EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
+                league.RestoreCupSponsors(cupSponsors, day);
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);
                 if (construction != null && construction.Length > 0)
@@ -383,6 +385,7 @@ namespace ESportsClub.Club
                 contractMarket = league.CaptureContractMarket(),
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),
+                cupSponsors = league.CaptureCupSponsors(),
                 cupRegistrations = league.CaptureCupRegistration(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,

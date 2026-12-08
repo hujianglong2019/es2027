@@ -520,6 +520,8 @@ namespace ESportsClub.Club
                 return false;
             if (clock.Result is not { } finish)
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
+            if (input.Fixture.IsCup)
+                CupSponsors.Lock(input.Fixture);
             bool recorded = RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
                 finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
             if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
