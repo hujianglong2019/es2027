@@ -11,7 +11,15 @@ namespace ESportsClub.Editor
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
         internal static IEnumerator ValidateLeagueSponsorBusiness() => ValidateLeagueSponsorFlow(fromMail: false);
-        internal static IEnumerator ValidateLeagueSponsorMail() => ValidateLeagueSponsorFlow(fromMail: true);
+        internal static IEnumerator ValidateLeagueSponsorMail()
+        {
+            var league = ValidateLeagueSponsorFlow(fromMail: true);
+            while (league.MoveNext())
+                yield return league.Current;
+            var cup = ValidateCupSponsorMail();
+            while (cup.MoveNext())
+                yield return cup.Current;
+        }
 
         private static IEnumerator ValidateLeagueSponsorFlow(bool fromMail)
         {
@@ -25,6 +33,7 @@ namespace ESportsClub.Editor
                 var state = new LegacyOpeningLeague(config, identity, seed, 38467);
                 state.SelectLeague(config.LeagueId);
                 state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+                state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupSponsorRemind, false);
                 state.ConfirmTeam();
                 return state;
             }
@@ -38,7 +47,7 @@ namespace ESportsClub.Editor
                     (int)ReadRegionalCup(offer, "Months") == 12 && (int)ReadRegionalCup(offer, "PromotionBonus") > 0);
             }
             Require(chosen != null, "The original sponsor pool must offer a two-season contract with a promotion bonus.");
-            var signedDay = league.OpeningDate.AddDays(fromMail ? 3 : 0);
+            var signedDay = league.OpeningDate.AddDays(fromMail ? 1 : 0);
             int key = (int)ReadRegionalCup(chosen, "Key");
             int promotion = (int)ReadRegionalCup(chosen, "PromotionBonus");
             int renewal = (int)ReadRegionalCup(chosen, "Money");
@@ -77,8 +86,8 @@ namespace ESportsClub.Editor
                         yield return calendar.Current;
                     var notices = RegionalCupItems(InvokeRegionalCup(league, "LeagueSponsorNotices", signedDay)).ToArray();
                     Require(notices.Length == 1 && (DateTime)ReadRegionalCup(notices[0], "Day") == league.OpeningDate.AddDays(1) &&
-                        !(bool)ReadRegionalCup(notices[0], "IsRead"),
-                        "The first Continuing day must issue a single unread sponsor proposal before the opening friendly.");
+                        (bool)ReadRegionalCup(notices[0], "Pending") && ButtonNamed("Confirm League Sponsor Mail").IsInteractable(),
+                        "The first Continuing day must issue and open the required sponsor proposal before the opening friendly.");
                 }
                 (league, _) = Reload(league, signedDay);
                 Open(signedDay);
@@ -87,16 +96,35 @@ namespace ESportsClub.Editor
                 string statusLabel = fromMail ? "Sponsor Mail Detail" : "League Sponsor Settlement";
                 string subjectLabel = fromMail ? "Sponsor Mail Subject" : statusLabel;
                 long cash = league.Balance;
-                ButtonNamed($"{signButton} {offerIndex}").onClick.Invoke();
-                Require(league.Balance == cash + signing && home.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == statusLabel && label.text.Contains("已到账")) && home.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == subjectLabel && label.text.Contains(fromMail ? "签约回执" : "签约款")),
-                    "The signed offer must immediately post and display its original signing amount.");
+                var selected = ButtonNamed($"{signButton} {offerIndex}");
+                selected.onClick.Invoke();
+                if (fromMail)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var card = selected.transform;
+                    Require(league.Balance == cash && card.Find("select").gameObject.activeInHierarchy &&
+                        !card.Find("select").GetChild(0).gameObject.activeSelf &&
+                        card.Find("product/icon").GetComponent<Image>().sprite?.name.StartsWith("sponsorname", StringComparison.Ordinal) == true &&
+                        card.Find("Image1/money").GetComponent<Text>().text == "每赛季赞助金额" &&
+                        card.Find("Image2/bonus").GetComponent<Text>().text == "联赛晋级奖金" &&
+                        card.Find("Image3/time").GetComponent<Text>().text == "合同时间",
+                        "An original league card with a logo and three live contract terms must select without settling cash.");
+                    ButtonNamed("Confirm League Sponsor Mail").onClick.Invoke();
+                    Require(card.Find("select").GetChild(0).gameObject.activeInHierarchy &&
+                        home.GetComponentsInChildren<Text>().Any(label => label.text.Contains("签订了赞助合同")),
+                        "Confirm must stamp the selected card and preserve the original signing copy.");
+                }
+                else
+                    Require(home.GetComponentsInChildren<Text>().Any(label => label.name == statusLabel && label.text.Contains("已到账")),
+                        "The Business view must display its original signing settlement.");
+                Require(league.Balance == cash + signing, "The signed offer must post its original signing amount once.");
                 (league, _) = Reload(league, signedDay);
                 Open(signedDay);
                 Require(league.Balance == cash + signing &&
-                    home.GetComponentsInChildren<Button>().All(button => !button.name.StartsWith(signButton, StringComparison.Ordinal)),
-                    "Reload must preserve the contract and prevent re-signing an active deal.");
+                    home.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith(signButton, StringComparison.Ordinal))
+                        .All(button => !button.IsInteractable()) &&
+                    (!fromMail || ButtonNamed($"{signButton} {offerIndex}").transform.Find("select").GetChild(0).gameObject.activeInHierarchy),
+                    "Reload must preserve the selected contract card and prevent re-signing an active deal.");
 
                 SettleControlledSeason(league, league.RegularFixtures, 1);
                 var close = league.RegularSeasonEndDate;
@@ -141,6 +169,58 @@ namespace ESportsClub.Editor
                 Object.DestroyImmediate(home.gameObject);
             }
             yield return null;
+        }
+
+        private static IEnumerator ValidateCupSponsorMail()
+        {
+            var league = CreateLeague();
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupSponsorRemind, true);
+            var day = league.OpeningDate.AddDays(1);
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            Button Action(string name) => home.GetComponentsInChildren<Button>()
+                .Single(button => button.name == name);
+            void Show() => InvokeRegionalCup(home, "Show", league, day);
+            try
+            {
+                InvokeRegionalCup(home, "Show", league, league.OpeningDate);
+                var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
+                var calendar = ContinueSummer2019Calendar(home, advance, day);
+                while (calendar.MoveNext())
+                    yield return calendar.Current;
+                var source = ReadRegionalCup(league, "CupSponsors");
+                var letters = RegionalCupItems(InvokeRegionalCup(source, "Reminders", day)).ToArray();
+                Require(letters.Length == 1 && (bool)ReadRegionalCup(source, "HasPendingMail") &&
+                    ((int[])ReadRegionalCup(letters[0], "sponsorIds")).Length == 6,
+                    "The first January calendar day must deliver the six actual original cup-sponsor options.");
+                Canvas.ForceUpdateCanvases();
+                var rows = home.GetComponentsInChildren<RectTransform>().Where(rect =>
+                    rect.name.StartsWith("Cup Sponsor Mail Brand Row ", StringComparison.Ordinal)).ToArray();
+                var logoNames = rows.SelectMany(row => row.Cast<Transform>()).Select(brand => brand.GetComponent<Image>().sprite?.name).ToArray();
+                Require(rows.Length == 2 && rows.All(row => row.childCount == 3) &&
+                    logoNames.All(name => name?.StartsWith("sponsorname", StringComparison.Ordinal) == true) &&
+                    logoNames.Distinct().Count() == 6 &&
+                    Action("Confirm Cup Sponsor Mail").IsInteractable() && Action("Choose Cup Sponsor").IsInteractable(),
+                    "The original two rows must display six distinct actual brand logos and both footer actions.");
+                long balance = league.Balance;
+                Action("Confirm Cup Sponsor Mail").onClick.Invoke();
+                Require(!Action("Confirm Cup Sponsor Mail").IsInteractable() && league.Balance == balance &&
+                    !(bool)ReadRegionalCup(source, "HasPendingMail"),
+                    "Acknowledging the cup notice must leave every contract unsigned.");
+                (league, _) = Reload(league, day);
+                Show();
+                var email = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+                ((Button)typeof(LegacyOpeningHomeNav).GetField("button", Internal).GetValue(email)).onClick.Invoke();
+                Require(!Action("Confirm Cup Sponsor Mail").IsInteractable(), "Reload must preserve the cup notice response.");
+                Action("Choose Cup Sponsor").onClick.Invoke();
+                Require(home.GetComponentsInChildren<Button>().Any(button => button.name == "Open League Sponsors") &&
+                    league.Balance == balance, "Choose sponsor must navigate to Business after acknowledging the notice without signing.");
+                Debug.Log("Original sponsor mail validated: January calendar, six logos, both cup actions and checkpoint recovery.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
         }
 
         internal static IEnumerator ValidateCupSponsorBusiness()
