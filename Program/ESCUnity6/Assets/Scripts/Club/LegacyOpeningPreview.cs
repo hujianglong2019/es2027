@@ -29,6 +29,7 @@ namespace ESportsClub.Club
         private LegacyOpeningStaffEditView staffEdit;
         private LegacyOpeningLeague league;
         private LegacyOpeningHomeView home;
+        private LegacyOpeningFacility facility;
         private LegacyOpeningSave save;
 
         private void Awake()
@@ -64,6 +65,8 @@ namespace ESportsClub.Club
 
         private void OnDestroy()
         {
+            if (facility != null && league != null)
+                league.Construction.LevelsChanged -= RefreshFacilityRooms;
             form.Confirmed -= OpenLeagueSelection;
             form.Cancelled -= CloseForm;
             if (leagueSelection != null)
@@ -200,10 +203,18 @@ namespace ESportsClub.Club
         private void OpenHome(DateTime day)
         {
             home = Instantiate(homePrefab, transform, false);
-            var facility = Instantiate(facilityPrefab);
+            facility = Instantiate(facilityPrefab);
             facility.Show(facilityCamera, () => home.HasOpenPanel);
             home.Show(league, day);
+            RefreshFacilityRooms();
+            league.Construction.LevelsChanged += RefreshFacilityRooms;
             home.CheckpointChanged += SaveCheckpoint;
+        }
+
+        private void RefreshFacilityRooms()
+        {
+            var construction = league.Construction;
+            facility.RefreshOpeningRooms(construction.GetLevel("BedRoom"), construction.GetLevel("EntertainmentRoom"));
         }
 
         private void OpenPlayerEditor(int index)
