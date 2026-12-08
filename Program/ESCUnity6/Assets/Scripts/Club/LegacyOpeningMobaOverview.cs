@@ -229,16 +229,14 @@ namespace ESportsClub.Club
                 var ranks = state.GetStandings(fixture.Date).Rows;
                 playerRank = ranks.Single(row => row.TeamId == first.Id).Rank - 1;
                 opponentRank = ranks.Single(row => row.TeamId == second.Id).Rank - 1;
-                competition.text = fixture.CompetitionId == state.SupportedLeagueId
-                    ? Localize(state.LeagueOptions.Single(option => option.Id == fixture.CompetitionId).NameKey)
-                    : state.PromotionLeagueName;
+                competition.text = state.GetDomesticLeagueName(fixture.CompetitionId);
                 phase.text = regularPhase;
                 round.text = ApplyFormat(gameCountFormat, (regular.RoundIndex + 1).ToString(CultureInfo.InvariantCulture));
             }
             else if (fixture.IsPromotionPlayoff)
             {
-                competition.text = state.PromotionLeagueName;
-                phase.text = "晋级附加赛";
+                competition.text = state.GetDomesticLeagueName(fixture.CompetitionId);
+                phase.text = fixture.PlayoffName;
                 round.text = ApplyFormat(gameCountFormat, "1");
             }
             else

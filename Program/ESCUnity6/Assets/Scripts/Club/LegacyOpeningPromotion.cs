@@ -44,7 +44,8 @@ namespace ESportsClub.Club
         // The opening is S1; this is the first original configured season start after the opening day.
         public DateTime NextSeasonStartDate => new DateTime(OpeningDate.Year, 1, 1)
             .AddDays(config.SeasonStartDays.First(day => day > OpeningDate.DayOfYear) - 1);
-        internal string PromotionLeagueName => GetPromotionLeague().Config.LeagueNameChinese;
+        internal string GetDomesticLeagueName(int leagueId) => leagueId == config.LeagueId ? config.LeagueNameChinese :
+            leagueId == config.HigherLeagueId ? GetMiddleRoster().Config.LeagueNameChinese : GetTopRoster().Config.LeagueNameChinese;
 
         public NextSeasonMembership? GetNextSeasonMembership(DateTime day)
         {
@@ -70,8 +71,13 @@ namespace ESportsClub.Club
             return new NextSeasonMembership(config.LeagueId, 0, NextSeasonStartDate);
         }
 
-        public int GetEnrolledLeagueId(DateTime day) =>
-            day.Date >= NextSeasonStartDate && GetNextSeasonMembership(day) is { } membership ? membership.LeagueId : config.LeagueId;
+        public int GetEnrolledLeagueId(DateTime day)
+        {
+            if (day.Date >= WinterSeasonStartDate && GetWinterMembership(day) is { } winter)
+                return winter.LeagueId;
+            return day.Date >= NextSeasonStartDate && GetNextSeasonMembership(day) is { } membership
+                ? membership.LeagueId : config.LeagueId;
+        }
 
         internal PlayerFixture GetPromotionPlayoff()
         {

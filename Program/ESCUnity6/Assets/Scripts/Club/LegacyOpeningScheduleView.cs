@@ -126,7 +126,8 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            SetStandingsOpen(today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= calendarEnd));
+            SetStandingsOpen(today >= league.RegularSeasonEndDate &&
+                (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }
 
         internal void Close() => root.SetActive(false);
@@ -179,8 +180,19 @@ namespace ESportsClub.Club
                 else if (closing?.Qualification == LegacyOpeningLeague.PromotionQualification.Playoff &&
                     league.GetPromotionPlayoff() is { } playoff)
                     nextSeason = FormattableString.Invariant($"附加赛 {playoff.Date:MM/dd} {league.GetMatchTeam(playoff.Team2Id).Name}");
-                bool summerComplete = summer && tableDay >= calendarEnd &&
+                bool summerComplete = summer && tableDay >= league.GetSummerSeasonEndDate(tableDay) &&
                     table.SettledMatches == league.GetNextSeasonFixtures(tableDay).Count;
+                if (summerComplete)
+                {
+                    if (league.GetWinterMembership(today) is { } winter)
+                    {
+                        string division = league.GetDomesticLeagueName(winter.LeagueId);
+                        nextSeason = FormattableString.Invariant($"下季 {winter.StartsOn:yyyy/MM/dd} 参赛 {division}");
+                    }
+                    else if (league.GetWinterPlayoff() is { } winterPlayoff)
+                        nextSeason = FormattableString.Invariant(
+                            $"{winterPlayoff.PlayoffName} {winterPlayoff.Date:MM/dd} {league.GetMatchTeam(winterPlayoff.Team2Id).Name}");
+                }
                 standings.Show(table, closing, nextSeason, summerComplete);
             }
             else
@@ -247,7 +259,7 @@ namespace ESportsClub.Club
                 cell.Kickoff.text = fixture == null ? string.Empty : timing + " · " +
                     (fixture.IsCup ? league.GetOpeningCup(fixture.CompetitionId).RoundName(fixture.CupRound) :
                         fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
-                        fixture.IsPromotionPlayoff ? "晋级附加赛" : "友谊赛");
+                        fixture.IsPromotionPlayoff ? fixture.PlayoffName : "友谊赛");
             }
         }
 

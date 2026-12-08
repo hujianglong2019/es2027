@@ -107,9 +107,8 @@ namespace ESportsClub.Club
 
         internal DateTime GetCalendarEndDate(DateTime day)
         {
-            var secondSeason = GetNextSeasonFixtures(day);
-            if (secondSeason.Count > 0)
-                return secondSeason[^1].Date.Date.AddDays(1);
+            if (GetSummerSeasonEndDate(day) is { } summerEnd)
+                return GetWinterPlayoffDate(day).HasValue ? WinterSeasonStartDate : summerEnd;
             return GetClosingResult().HasValue ? NextSeasonStartDate : RegularSeasonEndDate;
         }
     }

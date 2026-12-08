@@ -235,6 +235,8 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             continueButton.interactable = false;
             var milestone = currentDate < league.RegularSeasonEndDate ? league.RegularSeasonEndDate : calendarEnd;
+            if (league.GetSummerSeasonEndDate(currentDate) is { } summerEnd && currentDate < summerEnd)
+                milestone = summerEnd;
             var target = nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
             advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
@@ -249,6 +251,7 @@ namespace ESportsClub.Club
                 league.CupRegistration.ProcessDay(currentDate);
                 league.AdvanceAiMatchesThrough(currentDate);
                 league.AdvancePromotionThrough(currentDate);
+                league.AdvanceWinterPromotionThrough(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
@@ -497,7 +500,8 @@ namespace ESportsClub.Club
             currentDate = day.Date;
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
-            string calendarEndCaption = currentDate > league.NextSeasonStartDate ? "查看联赛积分榜" : "查看下季参赛";
+            string calendarEndCaption = currentDate >= league.WinterSeasonStartDate || currentDate <= league.NextSeasonStartDate
+                ? "查看下季参赛" : "查看联赛积分榜";
             continueLabel.text = currentDate >= league.GetCalendarEndDate(currentDate) ? calendarEndCaption : continueText;
         }
 

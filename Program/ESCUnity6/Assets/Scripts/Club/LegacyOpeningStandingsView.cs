@@ -61,9 +61,9 @@ namespace ESportsClub.Club
                     _ => "未获得晋级资格"
                 };
                 seasonResult.text = FormattableString.Invariant($"常规赛结束   本队第 {final.PlayerRank} 名   {qualification}");
-                if (!string.IsNullOrEmpty(nextSeason))
-                    seasonResult.text += "   " + nextSeason;
             }
+            if (!string.IsNullOrEmpty(nextSeason))
+                seasonResult.text += "   " + nextSeason;
             for (int i = 0; i < rows.Length; i++)
             {
                 var entry = standings.Rows[i];

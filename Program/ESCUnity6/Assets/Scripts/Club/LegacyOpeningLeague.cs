@@ -123,6 +123,8 @@ namespace ESportsClub.Club
             internal int SeasonId { get; }
             internal int MatchId { get; }
             public bool IsPromotionPlayoff { get; }
+            public bool IsRelegationPlayoff { get; }
+            internal string PlayoffName => IsRelegationPlayoff ? "保级附加赛" : "晋级附加赛";
             public int CupRound { get; } = -1;
             public bool IsCup => CupRound >= 0;
             public bool IsFriendly => !RegularFixture.HasValue && !IsPromotionPlayoff && !IsCup;
@@ -148,12 +150,13 @@ namespace ESportsClub.Club
             }
 
             internal PlayerFixture(DateTime date, int team1Id, int team2Id, int bestOf, int competitionId, int seasonId, int matchId,
-                int cupRound = -1)
+                int cupRound = -1, bool isRelegationPlayoff = false)
             {
                 (Date, Team1Id, Team2Id, BestOf) = (date, team1Id, team2Id, bestOf);
                 (CompetitionId, SeasonId, MatchId) = (competitionId, seasonId, matchId);
                 CupRound = cupRound;
                 IsPromotionPlayoff = !IsCup;
+                IsRelegationPlayoff = isRelegationPlayoff;
             }
         }
 
@@ -535,8 +538,11 @@ namespace ESportsClub.Club
             if (GetOpeningCupFixture(day) is { } cupFixture)
                 return cupFixture;
             if (day.Date >= NextSeasonStartDate)
-                return GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day.Date, out fixture)
-                    ? fixture : null;
+            {
+                if (GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day.Date, out fixture))
+                    return fixture;
+                return GetWinterPlayoffDate(day)?.Date == day.Date ? GetWinterPlayoff() : null;
+            }
             return day.Date >= RegularSeasonEndDate && GetPromotionPlayoff() is { } playoff && playoff.Date.Date == day.Date
                 ? playoff : null;
         }

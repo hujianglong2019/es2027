@@ -159,7 +159,7 @@ namespace ESportsClub.Club
             public MatchResult[] matchResults;
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
-            public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff;
+            public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
@@ -212,7 +212,7 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                var calendarYearEnd = new DateTime(league.OpeningDate.Year, 12, 31);
+                var calendarYearEnd = league.WinterSeasonStartDate;
                 if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
@@ -233,8 +233,10 @@ namespace ESportsClub.Club
                 league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId != firstSeasonId), day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks >= secondSeasonStart))
                     result.Restore(league, day);
+                league.RestoreWinterPlayoffs(winterPlayoffs, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
-                    (day < league.NextSeasonStartDate || league.GetEnrolledLeagueId(day) != nextCompetitionId)))
+                    (day < league.NextSeasonStartDate || league.GetNextSeasonMembership(day)?.LeagueId != nextCompetitionId)) ||
+                    (day == league.WinterSeasonStartDate && !league.GetWinterMembership(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);
@@ -298,11 +300,12 @@ namespace ESportsClub.Club
                 draftMode = league.MobaBanPickMode,
                 matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
                 aiMatchResults = league.CaptureAiResults(day),
-                nextCompetitionId = day.Date >= league.NextSeasonStartDate ? league.GetEnrolledLeagueId(day) : 0,
+                nextCompetitionId = day.Date >= league.NextSeasonStartDate ? league.GetNextSeasonMembership(day)?.LeagueId ?? 0 : 0,
                 promotionLeagueResults = league.CapturePromotionLeague(day),
                 promotionAiPlayoff = league.CapturePromotionAiPlayoff(day),
                 topLeagueResults = league.CaptureTopLeague(day),
                 topPromotionAiPlayoff = league.CaptureTopPromotionAiPlayoff(day),
+                winterPlayoffs = league.CaptureWinterPlayoffs(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
                     .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),
