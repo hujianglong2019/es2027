@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/LegacyOpeningLeaguePreview.unity
+    guid: d300a8a3988f4dbca67ae3e49c5cb7e1
+  - enabled: 0
     path: Assets/Scenes/CreateClub.unity
     guid: a089ee5bcde799f4081595ad25e612ab
   m_configObjects: {}

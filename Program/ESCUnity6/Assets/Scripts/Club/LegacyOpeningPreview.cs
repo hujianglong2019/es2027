@@ -108,19 +108,23 @@ namespace ESportsClub.Club
             try
             {
                 var checkpoint = store.Load();
-                if (checkpoint != null)
+                if (checkpoint == null)
                 {
-                    var resumed = checkpoint.Restore();
-                    var draft = LegacyOpeningMobaDraft.RestoreCompleted(resumed.League, resumed.Day, checkpoint.draft);
-                    league = resumed.League;
-                    form.gameObject.SetActive(false);
-                    OpenHome(resumed.Day);
-                    if (draft != null)
-                    {
-                        home.OpenDraft(draft);
-                        if (checkpoint.draftAtHome)
-                            home.ParkDraft();
-                    }
+                    save = store;
+                    CloseForm();
+                    return;
+                }
+
+                var resumed = checkpoint.Restore();
+                var draft = LegacyOpeningMobaDraft.RestoreCompleted(resumed.League, resumed.Day, checkpoint.draft);
+                league = resumed.League;
+                form.gameObject.SetActive(false);
+                OpenHome(resumed.Day);
+                if (draft != null)
+                {
+                    home.OpenDraft(draft);
+                    if (checkpoint.draftAtHome)
+                        home.ParkDraft();
                 }
                 save = store;
             }
@@ -161,7 +165,7 @@ namespace ESportsClub.Club
         {
             if (request.Nation != "CHN" || request.GameType != (int)Game.MOBA || request.FinanceLevel != (int)Finance.Normal)
             {
-                ShowStatus("\u6B64\u9884\u89C8\u4EC5\u652F\u6301\u4E2D\u56FD\u3001MOBA\u3001\u666E\u901A\u8D22\u653F\u3002");
+                ShowStatus("当前可创建中国 MOBA 俱乐部，财务请选择普通。");
                 return;
             }
 
@@ -177,7 +181,7 @@ namespace ESportsClub.Club
         {
             leagueSelection.gameObject.SetActive(true);
             leagueSelection.Show(league, form.BadgePalette);
-            ShowStatus("\u9884\u89C8\uFF1A\u7532\u7EA7\u548C\u8D85\u7EA7\u4EC5\u5C55\u793A\u8D44\u6599\u3002");
+            ShowStatus("可加入二级联赛，也可查看甲级和超级联赛资料。");
         }
 
         private void OpenTeamInit(int leagueId)
