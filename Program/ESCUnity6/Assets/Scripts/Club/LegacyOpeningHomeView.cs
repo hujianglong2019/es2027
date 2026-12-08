@@ -39,6 +39,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFacilityView facility;
         private LegacyOpeningScheduleView schedule;
         private LegacyOpeningMobaResultView mobaResult;
+        private LegacyOpeningMobaSpectatorView mobaSpectator;
         private LegacyOpeningScoutingView scouting;
         private CanvasGroup draftInputLock;
         private Coroutine advancing, matchCoroutine;
@@ -90,6 +91,19 @@ namespace ESportsClub.Club
         {
             matchRunner = runner;
             draftBoard?.SetMatchRunnerAvailable(runner != null);
+        }
+
+        public void EnableNativeMobaMatchRunner() => SetMobaMatchRunner(WatchNativeMobaMatch);
+
+        private IEnumerator WatchNativeMobaMatch(LegacyOpeningMobaMatchInput input,
+            Action<LegacyOpeningMobaMatchRunResult> complete)
+        {
+            var playback = new LegacyMobaPlayback();
+            return LegacyMobaNativeRunner.Watch(input, complete, playback, frame =>
+            {
+                mobaSpectator ??= new LegacyOpeningMobaSpectatorView(transform, funds.font, league, input, playback, frame);
+                mobaSpectator.Show(frame);
+            });
         }
 
         public void UpdateMobaMatchStatus(LegacyMobaMatchClock clock, LegacyOpeningMobaResult.TeamTotals player,
@@ -347,6 +361,8 @@ namespace ESportsClub.Club
 
         private void ReleaseMatchRun(LegacyOpeningMobaMatchRun run)
         {
+            mobaSpectator?.Close();
+            mobaSpectator = null;
             matchRun = null;
             matchCoroutine = null;
             league.UnlockMobaDraft(run.Draft);

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
@@ -219,9 +218,10 @@ namespace ESportsClub.Club
             home = Instantiate(homePrefab, transform, false);
             facility = Instantiate(facilityPrefab);
             facility.Show(facilityCamera, () => home.HasOpenPanel);
-            var openedHome = home;
-            home.SetMobaMatchRunner(hasMatchRunnerOverride ? matchRunner :
-                (input, complete) => LegacyMobaNativeRunner.Run(input, complete, openedHome.UpdateMobaMatchStatus));
+            if (hasMatchRunnerOverride)
+                home.SetMobaMatchRunner(matchRunner);
+            else
+                home.EnableNativeMobaMatchRunner();
             home.Show(league, day);
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;

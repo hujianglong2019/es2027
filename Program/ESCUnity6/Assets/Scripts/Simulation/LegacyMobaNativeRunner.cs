@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using ESportsClub.Club;
+using UnityEngine;
 using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
 
 namespace ESportsClub.Simulation
@@ -13,7 +14,13 @@ namespace ESportsClub.Simulation
             Run(input, complete, null);
 
         public static IEnumerator Run(LegacyOpeningMobaMatchInput input, Action<LegacyOpeningMobaMatchRunResult> complete,
-            Action<LegacyMobaMatchClock, Totals, Totals> progress)
+            Action<LegacyMobaMatchClock, Totals, Totals> progress) => RunCore(input, complete, progress, null, null);
+
+        internal static IEnumerator Watch(LegacyOpeningMobaMatchInput input, Action<LegacyOpeningMobaMatchRunResult> complete,
+            LegacyMobaPlayback playback, Action<LegacyMobaLiveFrame> observe) => RunCore(input, complete, null, playback, observe);
+
+        private static IEnumerator RunCore(LegacyOpeningMobaMatchInput input, Action<LegacyOpeningMobaMatchRunResult> complete,
+            Action<LegacyMobaMatchClock, Totals, Totals> progress, LegacyMobaPlayback playback, Action<LegacyMobaLiveFrame> observe)
         {
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
@@ -22,18 +29,32 @@ namespace ESportsClub.Simulation
 
             var runtime = new LegacyMobaNativeRuntime(input);
             var match = runtime.Match;
-            progress?.Invoke(match.Clock, runtime.GetTotals(0), runtime.GetTotals(1));
+            var player = runtime.GetTotals(0);
+            var opponent = runtime.GetTotals(1);
+            progress?.Invoke(match.Clock, player, opponent);
+            observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent));
             yield return null;
 
             while (!match.Clock.Result.HasValue)
             {
-                for (int tick = 0; tick < TicksPerFrame; tick++)
+                float elapsed = 0f;
+                while (playback is { FastForward: false } && (playback.Paused || elapsed < playback.SecondsPerTick))
+                {
+                    yield return null;
+                    if (!playback.Paused)
+                        elapsed += Time.unscaledDeltaTime;
+                }
+
+                int ticksToAdvance = playback is { FastForward: false } ? 1 : TicksPerFrame;
+                for (int tick = 0; tick < ticksToAdvance; tick++)
                     if (!match.AdvanceTick())
                         break;
 
-                var player = runtime.GetTotals(0);
-                var opponent = runtime.GetTotals(1);
+                player = runtime.GetTotals(0);
+                opponent = runtime.GetTotals(1);
                 progress?.Invoke(match.Clock, player, opponent);
+                if (playback is { FastForward: false })
+                    observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent));
                 if (match.Clock.Result.HasValue)
                 {
                     complete(new LegacyOpeningMobaMatchRunResult(match.Clock, player, opponent, runtime.CaptureScorecard()));

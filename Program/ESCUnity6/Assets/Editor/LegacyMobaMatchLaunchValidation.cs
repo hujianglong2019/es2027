@@ -145,15 +145,17 @@ namespace ESportsClub.Editor
                 home.gameObject.SetActive(false);
                 Object.Destroy(home.gameObject);
             }
-            var native = LegacyMobaNativeClubValidation.Run();
-            try
+            foreach (var probe in new[] { LegacyMobaNativeClubValidation.Run(), LegacyMobaSpectatorValidation.Run() })
             {
-                while (native.MoveNext())
-                    yield return native.Current;
-            }
-            finally
-            {
-                (native as IDisposable)?.Dispose();
+                try
+                {
+                    while (probe.MoveNext())
+                        yield return probe.Current;
+                }
+                finally
+                {
+                    (probe as IDisposable)?.Dispose();
+                }
             }
         }
 

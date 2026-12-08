@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Club;
+using UnityEngine;
+using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
+
+namespace ESportsClub.Simulation
+{
+    internal sealed class LegacyMobaPlayback
+    {
+        internal int Speed { get; private set; } = 1;
+        internal bool Paused { get; private set; }
+        internal bool FastForward { get; private set; }
+
+        // MobaGame.TickWaitTime divides the original one-second interval by 2^speed.
+        internal float SecondsPerTick => 1f / (1 << Speed);
+        internal void TogglePause() => Paused = !Paused;
+        internal void CycleSpeed() => Speed = Speed % 4 + 1;
+        internal void Finish()
+        {
+            Paused = false;
+            FastForward = true;
+        }
+    }
+
+    internal sealed class LegacyMobaLiveFrame
+    {
+        internal readonly struct Player
+        {
+            internal readonly Vector2Int Position;
+            internal readonly float Health;
+            internal readonly int Kills, Deaths, Assists;
+
+            internal Player(LegacyMobaHeroActor hero) =>
+                (Position, Health, Kills, Deaths, Assists) =
+                (hero.Position, hero.CurrentHealth / hero.MaximumHealth, hero.Kills, hero.Deaths, hero.Assists);
+        }
+
+        internal readonly struct Marker
+        {
+            internal readonly Vector2Int Position;
+            internal readonly int Side;
+            internal readonly float Health;
+
+            internal Marker((int X, int Y) position, int side, LegacyMobaCombatActor actor)
+                : this(new Vector2Int(position.X, position.Y), side,
+                    actor.IsDead ? 0f : actor.CurrentHealth / actor.MaximumHealth) { }
+
+            internal Marker(Vector2Int position, int side, float health) =>
+                (Position, Side, Health) = (position, side, health);
+        }
+
+        internal readonly struct Encounter
+        {
+            internal readonly LegacyMobaEventType Type;
+            internal readonly LegacyMobaLane Lane;
+            internal readonly int Side, ScheduledSeconds;
+            internal readonly bool Finished;
+
+            internal Encounter(LegacyMobaScheduledEvent encounter, bool finished) =>
+                (Type, Lane, Side, ScheduledSeconds, Finished) =
+                (encounter.Type, encounter.Lane, encounter.AttackingSide, encounter.ScheduledSeconds, finished);
+        }
+
+        private static readonly LegacyMobaTowerType[] TowerTypes = LegacyMobaBalance.Towers
+            .Select(balance => balance.Type).ToArray();
+        private static readonly LegacyMobaMonsterType[] MonsterTypes = LegacyMobaBalance.Monsters
+            .Select(balance => balance.Type).ToArray();
+
+        internal readonly LegacyMobaMap Map;
+        internal readonly int GameSeconds;
+        internal readonly LegacyMobaEventPhase Phase;
+        internal readonly Encounter? ActiveEncounter;
+        internal readonly IReadOnlyList<Player> Players;
+        internal readonly IReadOnlyList<Marker> Towers, Monsters, Waves;
+        internal readonly Totals Blue, Red;
+        internal readonly float BlueGold, RedGold;
+
+        internal LegacyMobaLiveFrame(LegacyMobaNativeRuntime runtime, Totals blue, Totals red)
+        {
+            var match = runtime.Match;
+            var world = match.Battlefield;
+            Map = world.Map;
+            GameSeconds = match.Clock.GameSeconds;
+            Phase = match.Events.Phase;
+            if (match.Events.ActiveEvent is { } active)
+                ActiveEncounter = new Encounter(active, match.Events.ActiveEventFinished);
+            (Blue, Red) = (blue, red);
+            (BlueGold, RedGold) = (runtime.GetSide(0).Gold, runtime.GetSide(1).Gold);
+
+            var players = new List<Player>(10);
+            var towers = new List<Marker>(2 * TowerTypes.Length);
+            var monsters = new List<Marker>(2 * MonsterTypes.Length);
+            for (int side = 0; side < 2; side++)
+            {
+                foreach (LegacyMobaHeroActor hero in world.GetPlayers(side))
+                    players.Add(new Player(hero));
+                foreach (var type in TowerTypes)
+                {
+                    var tower = world.GetTower(side, type);
+                    towers.Add(new Marker(tower.Position, side, tower));
+                }
+                foreach (var type in MonsterTypes)
+                {
+                    var monster = world.GetMonster(side, type);
+                    monsters.Add(new Marker(monster.Position, side, monster));
+                }
+            }
+            Players = players.AsReadOnly();
+            Towers = towers.AsReadOnly();
+            Monsters = monsters.AsReadOnly();
+            Waves = world.Waves.Where(wave => !wave.IsDead)
+                .Select(wave => new Marker(wave.Position, wave.Side, wave.CurrentHealth / wave.MaximumHealth)).ToList().AsReadOnly();
+        }
+    }
+}
