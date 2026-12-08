@@ -38,6 +38,14 @@ namespace ESportsClub.Editor
             DateTime CurrentDate() => (DateTime)date.GetValue(home);
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, newYear });
             home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+            var dateButton = (Button)homeType.GetField("dateButton", Internal).GetValue(home);
+            dateButton.onClick.Invoke();
+            var panel = home.transform.Find("Club Schedule/Schedule Panel");
+            panel.Find("Next Month").GetComponent<Button>().onClick.Invoke();
+            Require(panel.Find("Schedule Title").GetComponent<Text>().text == "2018 春季赛程" &&
+                panel.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 联赛第 1 轮"),
+                "The January calendar must display the new 2018 spring schedule and the first round in February.");
+            panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             advance.onClick.Invoke();
             var payrollDay = new DateTime(2018, 1, 31);
             double deadline = Time.realtimeSinceStartupAsDouble + 18;
@@ -136,6 +144,12 @@ namespace ESportsClub.Editor
                 rejected = true;
             }
             Require(rejected, "A checkpoint past the last supported spring date must be rejected.");
+            dateButton.onClick.Invoke();
+            Require(panel.Find("Schedule Title").GetComponent<Text>().text == "2018 春季积分榜" &&
+                panel.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&
+                    label.text.Contains("常规赛结束")),
+                "The final calendar must present the settled 2018 spring standings.");
+            panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             Debug.Log("2018 spring passed: actual winter signups, January payroll, 22 native player BO1s, 374 AI fixtures, May 29 close and three-season reload.");
         }
 
