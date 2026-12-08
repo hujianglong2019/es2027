@@ -72,6 +72,7 @@ namespace ESportsClub.Club
 
         private void OpenPayroll(Statement statement)
         {
+            HideSponsor();
             HideWinterTransfer();
             HideRegistration();
             HideCupReward();

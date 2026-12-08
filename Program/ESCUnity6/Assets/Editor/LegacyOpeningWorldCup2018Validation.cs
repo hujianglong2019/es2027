@@ -226,15 +226,14 @@ namespace ESportsClub.Editor
                     Require(archivedDay == juneEnd && archived.GetWorldCupStatus(MidSeason, archivedDay).ChampionTeamId == playerId &&
                         archived.GetWorldCupStatus(GlobalFinals, new DateTime(2020, 12, 31)).ChampionTeamId.HasValue,
                         "The June checkpoint must preserve both the new title and the archived 2020 finals.");
+                    league = archived;
                     Debug.Log("2021 Midseason career passed: actual tables, native BO1 and BO5, partial-series reload, June 17 prize and June 30 payroll.");
                 }
-                else
-                {
-                    var december = ValidateDecemberWorldCup(league, home, year);
-                    while (december.MoveNext())
-                        yield return december.Current;
-                    Debug.Log($"{year} world career passed: both events qualified from five-region tables, native BO1 and BO5, full BO5 reload and both original championship rewards.");
-                }
+
+                var december = ValidateDecemberWorldCup(league, home, year);
+                while (december.MoveNext())
+                    yield return december.Current;
+                Debug.Log($"{year} world career passed: both events qualified from five-region tables, native BO1 and BO5, full BO5 reload and both original championship rewards.");
             }
             finally
             {
@@ -244,13 +243,19 @@ namespace ESportsClub.Editor
 
         private static IEnumerator ValidateDecemberWorldCup(LegacyOpeningLeague league, LegacyOpeningHomeView home, int year)
         {
-            var summerStart = year == 2020 ? league.Summer2020StartDate : new DateTime(year, 7, 1);
+            var summerStart = year switch
+            {
+                2020 => league.Summer2020StartDate,
+                2021 => league.Summer2021StartDate,
+                _ => new DateTime(year, 7, 1)
+            };
             (league, _) = Reload(league, summerStart);
             Func<int, DateTime, IReadOnlyList<Fixture>> getFixtures = year switch
             {
                 2018 => league.GetSummer2018Fixtures,
                 2019 => league.GetSummer2019Fixtures,
-                _ => league.GetSummer2020Fixtures
+                2020 => league.GetSummer2020Fixtures,
+                _ => league.GetSummer2021Fixtures
             };
             if (year >= 2019)
                 ValidateTransferSellers(league, summerStart, getFixtures);
@@ -264,6 +269,10 @@ namespace ESportsClub.Editor
                 Require(summerStart == new DateTime(2020, 6, 30) && firstMatch == new DateTime(2020, 12, 10) &&
                     edition.KnockoutDates.Select(day => day.Day).SequenceEqual(new[] { 17, 18, 20 }),
                     "The leap-year Global Finals must retain its original December day offsets.");
+            if (year == 2021)
+                Require(summerStart == new DateTime(2021, 7, 1) && firstMatch == new DateTime(2021, 12, 11) &&
+                    edition.KnockoutDates.Select(day => day.Day).SequenceEqual(new[] { 18, 19, 21 }),
+                    "The 2021 World Finals must use the original non-leap-year offsets.");
             league.AdvanceAiMatchesThrough(qualifies);
             var global = league.GetWorldCupStatus(GlobalFinals, qualifies);
             Require(global.Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified &&
@@ -333,12 +342,13 @@ namespace ESportsClub.Editor
             Require(league.Balance == balance + 1000000 && league.CupPoints == points + 200 &&
                 league.GetWorldCupStatus(GlobalFinals, deliveryDay).ChampionTeamId == playerId,
                 "The original Global Finals title and 1,000,000 cash and 200 points must survive the December reload.");
-            if (year == 2020)
+            if (year >= 2020)
             {
-                Require(deliveryDay == new DateTime(2020, 12, 21), "The leap-year final must pay on December 21.");
+                Require(deliveryDay == new DateTime(year, 12, year == 2020 ? 21 : 22),
+                    "The Global Finals must pay the day after its original final.");
                 homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, deliveryDay });
                 var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
-                var yearEnd = new DateTime(2020, 12, 31);
+                var yearEnd = new DateTime(year, 12, 31);
                 var calendar = ContinueSummer2019Calendar(home, advance, yearEnd);
                 while (calendar.MoveNext())
                     yield return calendar.Current;
@@ -348,7 +358,7 @@ namespace ESportsClub.Editor
                 var (archived, dateAfterReload) = Reload(league, yearEnd);
                 Require(dateAfterReload == yearEnd &&
                     archived.GetWorldCupStatus(GlobalFinals, yearEnd).ChampionTeamId == playerId,
-                    "The year-end checkpoint must keep the finished 2020 Global Finals.");
+                    "The year-end checkpoint must keep the finished Global Finals.");
             }
         }
 

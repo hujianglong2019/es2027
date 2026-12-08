@@ -223,7 +223,7 @@ namespace ESportsClub.Club
             HasPendingWinterTransfer;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
-            WinterTransferUnread;
+            WinterTransferUnread + LeagueSponsorUnread;
 
         // Confirmed wage reports are unavoidable expenses in EMFinance.Expense.
         internal void DebitPayroll(long amount) => Balance = checked(Balance - amount);

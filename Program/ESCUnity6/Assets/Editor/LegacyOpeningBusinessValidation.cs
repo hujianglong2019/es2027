@@ -10,24 +10,35 @@ namespace ESportsClub.Editor
 {
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
-        internal static IEnumerator ValidateLeagueSponsorBusiness()
+        internal static IEnumerator ValidateLeagueSponsorBusiness() => ValidateLeagueSponsorFlow(fromMail: false);
+        internal static IEnumerator ValidateLeagueSponsorMail() => ValidateLeagueSponsorFlow(fromMail: true);
+
+        private static IEnumerator ValidateLeagueSponsorFlow(bool fromMail)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             LegacyOpeningLeague league = null;
             object chosen = null;
+            int chosenSeed = 0;
             var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            LegacyOpeningLeague OpenClub(int seed)
+            {
+                var state = new LegacyOpeningLeague(config, identity, seed, 38467);
+                state.SelectLeague(config.LeagueId);
+                state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+                state.ConfirmTeam();
+                return state;
+            }
             for (int seed = 17729; seed < 17749 && chosen == null; seed++)
             {
-                league = new LegacyOpeningLeague(config, identity, seed, 38467);
-                league.SelectLeague(config.LeagueId);
-                league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
-                league.ConfirmTeam();
-                var offers = InvokeRegionalCup(ReadRegionalCup(league, "LeagueSponsors"), "OffersOn", league.OpeningDate);
+                chosenSeed = seed;
+                league = OpenClub(seed);
+                var offers = InvokeRegionalCup(ReadRegionalCup(league, "LeagueSponsors"), "OffersOn",
+                    league.OpeningDate.AddDays(fromMail ? 1 : 0));
                 chosen = RegionalCupItems(offers).FirstOrDefault(offer =>
                     (int)ReadRegionalCup(offer, "Months") == 12 && (int)ReadRegionalCup(offer, "PromotionBonus") > 0);
             }
             Require(chosen != null, "The original sponsor pool must offer a two-season contract with a promotion bonus.");
-            var signedDay = league.OpeningDate;
+            var signedDay = league.OpeningDate.AddDays(fromMail ? 3 : 0);
             int key = (int)ReadRegionalCup(chosen, "Key");
             int promotion = (int)ReadRegionalCup(chosen, "PromotionBonus");
             int renewal = (int)ReadRegionalCup(chosen, "Money");
@@ -42,24 +53,49 @@ namespace ESportsClub.Editor
             void Open(DateTime date)
             {
                 homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, date });
-                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "business");
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                    .Single(item => item.name == (fromMail ? "email" : "business"));
                 ((Button)typeof(LegacyOpeningHomeNav).GetField("button", Internal).GetValue(nav)).onClick.Invoke();
-                ButtonNamed("Open League Sponsors").onClick.Invoke();
+                if (fromMail)
+                {
+                    var inbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+                    ((Dropdown)typeof(LegacyOpeningMailbox).GetField("category", Internal).GetValue(inbox)).value = 4;
+                }
+                else
+                    ButtonNamed("Open League Sponsors").onClick.Invoke();
             }
 
             try
             {
+                if (fromMail)
+                {
+                    league = OpenClub(chosenSeed);
+                    homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, league.OpeningDate });
+                    var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
+                    var calendar = ContinueSummer2019Calendar(home, advance, signedDay);
+                    while (calendar.MoveNext())
+                        yield return calendar.Current;
+                    var notices = RegionalCupItems(InvokeRegionalCup(league, "LeagueSponsorNotices", signedDay)).ToArray();
+                    Require(notices.Length == 1 && (DateTime)ReadRegionalCup(notices[0], "Day") == league.OpeningDate.AddDays(1) &&
+                        !(bool)ReadRegionalCup(notices[0], "IsRead"),
+                        "The first Continuing day must issue a single unread sponsor proposal before the opening friendly.");
+                }
                 (league, _) = Reload(league, signedDay);
                 Open(signedDay);
+                string signButton = fromMail ? "Sign Sponsor Mail Offer" : "Sign League Sponsor";
+                string claimButton = fromMail ? "Claim Sponsor Mail" : "Claim League Sponsor Payment";
+                string statusLabel = fromMail ? "Sponsor Mail Detail" : "League Sponsor Settlement";
+                string subjectLabel = fromMail ? "Sponsor Mail Subject" : statusLabel;
                 long cash = league.Balance;
-                ButtonNamed($"Sign League Sponsor {offerIndex}").onClick.Invoke();
+                ButtonNamed($"{signButton} {offerIndex}").onClick.Invoke();
                 Require(league.Balance == cash + signing && home.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == "League Sponsor Settlement" && label.text.Contains("已到账") && label.text.Contains("签约款")),
+                    label.name == statusLabel && label.text.Contains("已到账")) && home.GetComponentsInChildren<Text>().Any(label =>
+                    label.name == subjectLabel && label.text.Contains(fromMail ? "签约回执" : "签约款")),
                     "The signed offer must immediately post and display its original signing amount.");
                 (league, _) = Reload(league, signedDay);
                 Open(signedDay);
                 Require(league.Balance == cash + signing &&
-                    home.GetComponentsInChildren<Button>().All(button => !button.name.StartsWith("Sign League Sponsor", StringComparison.Ordinal)),
+                    home.GetComponentsInChildren<Button>().All(button => !button.name.StartsWith(signButton, StringComparison.Ordinal)),
                     "Reload must preserve the contract and prevent re-signing an active deal.");
 
                 SettleControlledSeason(league, league.RegularFixtures, 1);
@@ -69,11 +105,11 @@ namespace ESportsClub.Editor
                 (league, _) = Reload(league, close);
                 Open(close);
                 Require(home.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == "League Sponsor Settlement" && label.text.Contains("赛季成绩奖金")),
+                    label.name == subjectLabel && label.text.Contains("成绩奖金")),
                     "A real champion promoted from the original lower division must receive the configured bonus.");
-                ButtonNamed("Claim League Sponsor Payment").onClick.Invoke();
+                ButtonNamed(claimButton).onClick.Invoke();
                 Require(league.Balance == cash + signing + promotion &&
-                    CareerButton(home, "Claim League Sponsor Payment") == null,
+                    CareerButton(home, claimButton) == null,
                     "A promotion bonus must settle exactly once.");
 
                 var july = league.NextSeasonStartDate;
@@ -82,9 +118,9 @@ namespace ESportsClub.Editor
                 (league, _) = Reload(league, july);
                 Open(july);
                 Require(home.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == "League Sponsor Settlement" && label.text.Contains("续季赞助款")),
+                    label.name == subjectLabel && label.text.Contains("续季赞助款")),
                     "The opening transfer day must queue the original payment for a contract with more than 30 days remaining.");
-                ButtonNamed("Claim League Sponsor Payment").onClick.Invoke();
+                ButtonNamed(claimButton).onClick.Invoke();
                 (league, _) = Reload(league, july);
                 InvokeRegionalCup(league, "AdvanceLeagueSponsors", july);
                 Require(league.Balance == cash + signing + promotion + renewal &&
@@ -98,7 +134,7 @@ namespace ESportsClub.Editor
                 Require(!RegionalCupItems(InvokeRegionalCup(sponsors, "OffersOn", expires)).Any() &&
                     RegionalCupItems(InvokeRegionalCup(sponsors, "OffersOn", expires.AddDays(1))).Any(),
                     "The original six-month season multiplier must reopen offers on the day after contract expiration.");
-                Debug.Log("League sponsors passed: original offers, Home contract signing, real promotion bonus, transfer-window renewal payment and expiry without duplicate income.");
+                Debug.Log($"League sponsors passed through {(fromMail ? "the inbox" : "Business")}: signing, promotion, transfer-window payment and expiry without duplicate income.");
             }
             finally
             {

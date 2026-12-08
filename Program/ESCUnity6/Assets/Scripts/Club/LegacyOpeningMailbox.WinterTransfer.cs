@@ -66,6 +66,7 @@ namespace ESportsClub.Club
             HideRegistration();
             HideCupReward();
             HidePayroll();
+            HideSponsor();
             HideWinterTransfer();
             message.SetActive(false);
             showingFacility = false;

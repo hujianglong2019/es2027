@@ -87,6 +87,7 @@ namespace ESportsClub.Club
                 return;
             HideCupReward();
             HideRegistration();
+            HideSponsor();
             HideWinterTransfer();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
@@ -125,8 +126,9 @@ namespace ESportsClub.Club
             var cupAward = RefreshCupRewardGroups();
             var registration = RefreshRegistrationGroups();
             var transfer = RefreshWinterTransferGroup();
+            var sponsor = RefreshSponsorGroups();
             noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null &&
-                registration == null && transfer == null);
+                registration == null && transfer == null && sponsor == null);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
@@ -144,12 +146,15 @@ namespace ESportsClub.Club
                 OpenFacilityReport();
             else if (visible)
                 OpenWelcome();
+            else if (sponsor is { } sponsorship)
+                OpenSponsorNotice(sponsorship);
             else
                 RefreshUnreadCount();
         }
 
         private void OpenWelcome()
         {
+            HideSponsor();
             HideWinterTransfer();
             HideRegistration();
             HideCupReward();
@@ -181,6 +186,7 @@ namespace ESportsClub.Club
             var report = league.FacilityMail;
             if (report == null)
                 return;
+            HideSponsor();
             HideWinterTransfer();
             HideRegistration();
             HideCupReward();
@@ -255,6 +261,7 @@ namespace ESportsClub.Club
             LayoutCupRewardGroups(ref y, gap, immediate);
             LayoutPayrollGroups(ref y, gap, immediate);
             LayoutWinterTransferGroup(ref y, gap, immediate);
+            LayoutSponsorGroups(ref y, gap, immediate);
             if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
             {
                 var rect = (RectTransform)facilityGroup.transform;

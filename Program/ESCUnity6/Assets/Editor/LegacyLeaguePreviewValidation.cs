@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -64,7 +64,7 @@ namespace ESportsClub.Editor
         [MenuItem("Tools/ESports Club/Validate Cup Sponsor Business")]
         public static void RunCupSponsorBusiness() => EnterValidation(Scope.CupSponsorBusiness);
 
-        [MenuItem("Tools/ESports Club/Validate 2021 Midseason Career")]
+        [MenuItem("Tools/ESports Club/Validate 2021 World Cup Career")]
         public static void RunWorldCup2021() => EnterValidation(Scope.WorldCup2021);
 
         [MenuItem("Tools/ESports Club/Validate 2021 Spring Season")]
@@ -72,6 +72,12 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate League Sponsor Business")]
         public static void RunLeagueSponsorBusiness() => EnterValidation(Scope.LeagueSponsorBusiness);
+
+        [MenuItem("Tools/ESports Club/Validate 2021 Summer Season")]
+        public static void RunSummer2021() => EnterValidation(Scope.Summer2021);
+
+        [MenuItem("Tools/ESports Club/Validate League Sponsor Mail")]
+        public static void RunLeagueSponsorMail() => EnterValidation(Scope.LeagueSponsorMail);
 
         private static void EnterValidation(Scope scope)
         {
@@ -141,7 +147,7 @@ namespace ESportsClub.Editor
                 var scope = (Scope)SessionState.GetInt(ValidationScope, (int)Scope.All);
                 if (matchLaunchProbe == null)
                 {
-                    if (scope == Scope.All)
+                    if (scope is Scope.All or Scope.LeagueSponsorMail)
                         Validate();
                     matchLaunchProbe = scope switch
                     {
@@ -157,6 +163,8 @@ namespace ESportsClub.Editor
                         Scope.WorldCup2021 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2021Career(),
                         Scope.Spring2021 => LegacyOpeningRegularSeasonValidation.ValidateSpring2021Career(),
                         Scope.LeagueSponsorBusiness => LegacyOpeningRegularSeasonValidation.ValidateLeagueSponsorBusiness(),
+                        Scope.Summer2021 => LegacyOpeningRegularSeasonValidation.ValidateSummer2021Career(),
+                        Scope.LeagueSponsorMail => LegacyOpeningRegularSeasonValidation.ValidateLeagueSponsorMail(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
@@ -173,9 +181,11 @@ namespace ESportsClub.Editor
                     Scope.Spring2020 => "2020 spring Play Mode validation passed.",
                     Scope.Summer2020 => "2020 summer Play Mode validation passed.",
                     Scope.CupSponsorBusiness => "Cup sponsor business Play Mode validation passed.",
-                    Scope.WorldCup2021 => "2021 Midseason Career Play Mode validation passed.",
+                    Scope.WorldCup2021 => "2021 World Cup Career Play Mode validation passed.",
                     Scope.Spring2021 => "2021 spring Play Mode validation passed.",
                     Scope.LeagueSponsorBusiness => "League sponsor business Play Mode validation passed.",
+                    Scope.Summer2021 => "2021 summer Play Mode validation passed.",
+                    Scope.LeagueSponsorMail => "League sponsor inbox Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }
