@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.Serialization;
+using ESportsClub.Simulation;
+using UnityEngine;
+using Role = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
+using Starter = ESportsClub.Club.LegacyOpeningMobaMatchInput.Starter;
+using Lane = ESportsClub.Simulation.LegacyMobaLane;
+using Tower = ESportsClub.Simulation.LegacyMobaTowerType;
+
+public static class LegacyMobaLaneActionValidation
+{
+    public static void Run()
+    {
+        VerifyLaneCanReachNexus();
+        VerifyJungleAndRecall();
+        VerifyOriginalSkillTable();
+        Debug.Log("Legacy MOBA lane action validation passed.");
+    }
+
+    private static void VerifyLaneCanReachNexus()
+    {
+        var arena = new Arena();
+        var top = arena.Blue[0];
+        var nexus = arena.Field.GetTower(1, Tower.Nexus);
+        for (int tick = 21; tick <= 1200 && !nexus.IsDead; tick++)
+        {
+            arena.Field.Tick(tick);
+            top.Tick(tick);
+        }
+
+        Check(nexus.IsDead && nexus.LastAttackingPlayer == top,
+            "An advancing hero must reach and attack the actual enemy Nexus.");
+        Check(arena.Field.GetTower(1, Tower.OuterTowerTop).IsDead &&
+            arena.Field.GetTower(1, Tower.InnerTowerTop).IsDead &&
+            arena.Field.GetTower(1, Tower.InhibTowerTop).IsDead,
+            "The lane is opened by destroying its outer, inner, and inhibitor towers.");
+        Check(arena.Field.TowerKills(0) >= 4, "Actual world tower totals include the destroyed Nexus.");
+        Debug.Log($"One-lane push ended at tick {arena.Field.TickCount} with {arena.Field.TowerKills(0)} destroyed towers.");
+    }
+
+    private static void VerifyJungleAndRecall()
+    {
+        var arena = new Arena();
+        var jungle = arena.Blue[(int)Role.Jungle];
+        Check(arena.Actions.GetAssignedLane(jungle) == Lane.None, "The opening jungler starts without a lane task.");
+        int killedCamps = 0;
+        foreach (LegacyMobaMonsterType camp in Enum.GetValues(typeof(LegacyMobaMonsterType)))
+            arena.Field.GetMonster(0, camp).Killed += attacker =>
+            {
+                if (attacker == jungle)
+                    killedCamps++;
+            };
+
+        for (int tick = 21; tick <= 300 && killedCamps == 0; tick++)
+        {
+            arena.Field.Tick(tick);
+            jungle.Tick(tick);
+        }
+        Check(killedCamps > 0, "The jungler must reach and kill a real spawned camp.");
+
+        int lastTick = arena.Field.TickCount;
+        var fountain = new Vector2Int(0, 0);
+        Check(jungle.Position != fountain, "The jungler must move away from its fountain.");
+        jungle.CurrentHealth = 1;
+        var startingTile = jungle.Position;
+        for (int tick = lastTick + 1; tick <= lastTick + 2; tick++)
+        {
+            arena.Field.Tick(tick);
+            jungle.Tick(tick);
+            Check(jungle.Position == startingTile && jungle.CurrentHealth == 1, "Recall stops movement while channeling.");
+        }
+        arena.Field.Tick(lastTick + 3);
+        jungle.Tick(lastTick + 3);
+        Check(jungle.Position == fountain && jungle.CurrentHealth == jungle.MaximumHealth,
+            "The third recall update returns the hero to its own fountain and restores health.");
+    }
+
+    private static void VerifyOriginalSkillTable()
+    {
+        var arena = new Arena();
+        var blue = arena.Blue[(int)Role.Top];
+        var red = arena.Red[(int)Role.Top];
+        int lost = 0;
+        for (int attempt = 0; attempt < 20; attempt++)
+            lost += (int)arena.Actions.LostCreeps(blue, new LegacyMobaBattlefieldPlayer[] { red }, true);
+        Check(lost > 0, "Original skill 104 must deny last hits against its countered opponent.");
+        Check(arena.Actions.LostCreeps(red, new LegacyMobaBattlefieldPlayer[] { blue }, true) == 0,
+            "The lower mastery hero cannot deny minions from the higher mastery hero.");
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    private sealed class Arena
+    {
+        public readonly LegacyMobaLaneActions Actions;
+        public readonly LegacyMobaHeroActor[] Blue = new LegacyMobaHeroActor[5];
+        public readonly LegacyMobaHeroActor[] Red = new LegacyMobaHeroActor[5];
+        public readonly LegacyMobaBattlefield Field;
+
+        public Arena()
+        {
+            var random = new LegacyMobaRandom(1729);
+            var heroes = LegacyMobaHeroCatalog.LoadOriginal();
+            Actions = new LegacyMobaLaneActions(random);
+            for (int role = 0; role < Blue.Length; role++)
+            {
+                Blue[role] = new LegacyMobaHeroActor(0, CreateStarter(0, (Role)role), heroes, random, Actions);
+                Red[role] = new LegacyMobaHeroActor(1, CreateStarter(1, (Role)role), heroes, random, Actions);
+            }
+
+            Field = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), Blue, Red);
+            Actions.BindBattlefield(Field);
+        }
+
+        private static Starter CreateStarter(int side, Role role)
+        {
+            var starter = (Starter)FormatterServices.GetUninitializedObject(typeof(Starter));
+            int slot = side * 5 + (int)role + 1;
+            Set(starter, "MemberId", slot);
+            Set(starter, "HeroId", slot);
+            Set(starter, "Lane", role);
+            Set(starter, "RecallHealthFraction", 0.5f);
+            Set(starter, "Abilities", Array.AsReadOnly(new[] { 60f, 60f, 60f, 60f, 60f }));
+            if (role == Role.Top)
+            {
+                Set(starter, "ActiveSkillEffectId", side == 0 ? 201 : 104);
+                Set(starter, "HeroSkillLevel", side == 0 ? 1 : 2);
+            }
+            return starter;
+        }
+
+        private static void Set(Starter starter, string property, object value)
+        {
+            typeof(Starter).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(starter, value);
+        }
+    }
+}
