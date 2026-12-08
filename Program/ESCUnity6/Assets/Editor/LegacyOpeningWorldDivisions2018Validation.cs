@@ -329,7 +329,7 @@ namespace ESportsClub.Editor
             return reloaded;
         }
 
-        internal static void ValidateContinuedWorldCareer()
+        public static void ValidateContinuedWorldCareer()
         {
             var league = LegacyOpeningRegularSeasonValidation.StartContinuedTopDivisionValidation();
             var may31 = new DateTime(2024, 5, 31);
