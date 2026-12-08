@@ -13,11 +13,11 @@ namespace ESportsClub.Club
         private readonly GameObject root;
         private readonly Action onRegistered;
         private readonly Text title, dates, registrationStatus;
-        private readonly Text[] rows = new Text[7];
-        private readonly Button register, previous, next;
+        private readonly Text[] rows = new Text[8];
+        private readonly Button register, previous, next, playerMatches, groupA, groupB, previousPage, nextPage;
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.OpeningCup[] cups;
-        private int selection;
+        private int selection, group, page;
         private DateTime today;
 
         internal LegacyOpeningCupView(Transform parent, Font font, Action onRegistered)
@@ -35,11 +35,16 @@ namespace ESportsClub.Club
             next = AddButton("Next Cup", panel, font, "下一项", 0.855f, 0.965f, () => Move(1), 0.90f, 0.975f);
             for (int index = 0; index < rows.Length; index++)
             {
-                float top = 0.72f - index * 0.078f;
-                var row = Rect($"Match {index + 1}", panel, new Vector2(0.04f, top - 0.07f), new Vector2(0.96f, top));
+                float top = 0.72f - index * 0.068f;
+                var row = Rect($"Match {index + 1}", panel, new Vector2(0.04f, top - 0.06f), new Vector2(0.96f, top));
                 row.gameObject.AddComponent<Image>().color = Line;
                 rows[index] = AddText("Match Details", row, font, "", 18, 0, 1);
             }
+            playerMatches = AddButton("Cup Player Matches", panel, font, "赛程", 0.04f, 0.14f, () => ShowGroup(-1));
+            groupA = AddButton("Cup Group A", panel, font, "A 组", 0.15f, 0.245f, () => ShowGroup(0));
+            groupB = AddButton("Cup Group B", panel, font, "B 组", 0.255f, 0.35f, () => ShowGroup(1));
+            previousPage = AddButton("Cup Previous Page", panel, font, "上一页", 0.39f, 0.50f, () => ChangePage(-1));
+            nextPage = AddButton("Cup Next Page", panel, font, "下一页", 0.51f, 0.62f, () => ChangePage(1));
             register = AddButton("Register Cup", panel, font, "确认报名", 0.65f, 0.8f, Register);
             AddButton("Close Club Cup", panel, font, "返回", 0.82f, 0.96f, Close);
             Close();
@@ -56,7 +61,7 @@ namespace ESportsClub.Club
             selection = Array.FindIndex(cups, cup => today <= cup.LastDay);
             if (selection < 0)
                 selection = cups.Length - 1;
-            Refresh();
+            ShowGroup(-1);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
         }
@@ -80,12 +85,33 @@ namespace ESportsClub.Club
             registrationStatus.text = cup.FinalRank() is int rank ? $"最终名次  第 {rank} 名" :
                 cup.Entered ? "已报名" : today < cup.RegistrationOpen ? "报名尚未开始" :
                 today >= cup.FirstDay ? "报名已结束" : "报名开放";
-            var matches = cup.Matches.ToArray();
+            bool groupsAvailable = cup.GroupCount > 0;
+            playerMatches.gameObject.SetActive(groupsAvailable);
+            groupA.gameObject.SetActive(groupsAvailable);
+            groupB.gameObject.SetActive(groupsAvailable);
+            playerMatches.interactable = group >= 0;
+            groupA.interactable = group != 0;
+            groupB.interactable = group != 1;
+            if (group >= 0)
+            {
+                ShowStandings(cup);
+                return;
+            }
+
+            var matches = cup.Matches.Where(match => match.GroupIndex < 0 || match.Player != null).ToArray();
+            int totalPages = Math.Max(1, (matches.Length + rows.Length - 1) / rows.Length);
+            page = Math.Clamp(page, 0, totalPages - 1);
+            previousPage.gameObject.SetActive(totalPages > 1);
+            nextPage.gameObject.SetActive(totalPages > 1);
+            previousPage.interactable = page > 0;
+            nextPage.interactable = page < totalPages - 1;
+            matches = matches.Skip(page * rows.Length).Take(rows.Length).ToArray();
             int count = matches.Length;
+            int previewCount = cup.RoundCount;
             for (int index = 0; index < rows.Length; index++)
             {
                 var row = rows[index];
-                row.transform.parent.gameObject.SetActive(index < count || (count == 0 && index < 3));
+                row.transform.parent.gameObject.SetActive(index < count || (count == 0 && index < previewCount));
                 if (index < count)
                 {
                     var match = matches[index];
@@ -103,7 +129,7 @@ namespace ESportsClub.Club
                     row.text = FormattableString.Invariant(
                         $"{match.Fixture.Date:MM/dd HH:mm}    {cup.RoundName(match.Fixture.RoundIndex)}  BO{match.Fixture.MatchType}    {match.First.Name}   {score}   {match.Second.Name}");
                 }
-                else if (count == 0 && index < 3)
+                else if (count == 0 && index < previewCount)
                 {
                     row.text = FormattableString.Invariant(
                         $"{cup.RoundDate(index):MM/dd HH:mm}    {cup.RoundName(index)}  BO{cup.SeriesFormat(index)}");
@@ -117,7 +143,38 @@ namespace ESportsClub.Club
             if ((uint)index >= cups.Length)
                 return;
             selection = index;
+            ShowGroup(-1);
+        }
+
+        private void ShowGroup(int index)
+        {
+            group = index;
+            page = 0;
             Refresh();
+        }
+
+        private void ChangePage(int direction)
+        {
+            page += direction;
+            Refresh();
+        }
+
+        private void ShowStandings(LegacyOpeningLeague.OpeningCup cup)
+        {
+            previousPage.gameObject.SetActive(false);
+            nextPage.gameObject.SetActive(false);
+            var standings = cup.GetGroupStandings(group);
+            for (int index = 0; index < rows.Length; index++)
+            {
+                var row = rows[index];
+                row.transform.parent.gameObject.SetActive(index < standings.Count);
+                if (index >= standings.Count)
+                    continue;
+                var entry = standings[index];
+                string ownTeam = entry.Team.Id == league.PlayerTeam.Id ? " · 本队" : "";
+                row.text = FormattableString.Invariant(
+                    $"{index + 1,2}    {entry.Team.Name}{ownTeam}    {entry.Wins} 胜 {entry.Losses} 负    场均评分 {entry.AverageRating:0.00}");
+            }
         }
 
         private static Text AddText(string name, Transform parent, Font font, string text, int size, float bottom, float top) =>

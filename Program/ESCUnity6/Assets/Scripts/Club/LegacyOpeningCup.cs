@@ -58,7 +58,7 @@ namespace ESportsClub.Club
             GetOpeningCup(seasonId % 1000000).AdvanceThrough(day.Date);
 
         internal IEnumerable<PlayerFixture> GetOpeningCupFixtures(DateTime day) => openingCups.Values
-            .Select(cup => cup.GetPlayerFixture(day.Date)).Where(fixture => fixture != null).OrderBy(fixture => fixture.MatchId);
+            .SelectMany(cup => cup.GetPlayerFixtures(day)).OrderBy(fixture => fixture.MatchId);
 
         private LeagueTeam GetOpeningCupOpponent(int teamId) => openingCups.Values
             .Select(cup => cup.GetOpponent(teamId)).FirstOrDefault(team => team != null);
@@ -84,6 +84,7 @@ namespace ESportsClub.Club
             string nation = division.Substring(0, 2) switch
             {
                 "EU" => "GER", "NA" => "USA", "WC" => "AUS",
+                "KR" => "KOR",
                 _ => throw new InvalidDataException($"Unsupported cup division '{division}'.")
             };
             var definition = LegacyOpeningConfig.LoadCupOpponentLeague(nation, level);
@@ -103,7 +104,7 @@ namespace ESportsClub.Club
             return guests;
         }
 
-        internal sealed class OpeningCup
+        internal sealed partial class OpeningCup
         {
             internal const int YouthCupId = 501;
 
@@ -112,11 +113,12 @@ namespace ESportsClub.Club
                 internal readonly Fixture Fixture;
                 internal readonly LeagueTeam First, Second;
                 internal readonly PlayerFixture Player;
+                internal readonly int GroupIndex;
                 internal LegacyOpeningAiMatchResult AiResult;
 
-                internal Match(Fixture fixture, LeagueTeam first, LeagueTeam second, LeagueTeam player, int cupId)
+                internal Match(Fixture fixture, LeagueTeam first, LeagueTeam second, LeagueTeam player, int cupId, int groupIndex = -1)
                 {
-                    (Fixture, First, Second) = (fixture, first, second);
+                    (Fixture, First, Second, GroupIndex) = (fixture, first, second, groupIndex);
                     if (first.Id == player.Id || second.Id == player.Id)
                     {
                         int opponent = first.Id == player.Id ? second.Id : first.Id;
@@ -166,6 +168,7 @@ namespace ESportsClub.Club
             private readonly Dictionary<int, LeagueTeam> guests = new();
             private readonly Dictionary<int, LegacyOpeningAiMatchResult.Saved> savedAi = new();
             private DateTime? registration;
+            private int[] originalEntrants;
 
             internal int Id => definition.Id;
             internal string Name => definition.Name;
@@ -183,19 +186,27 @@ namespace ESportsClub.Club
                 RegistrationOpen = new DateTime(rounds[0].Year, rounds[0].Month, 1);
             }
 
+            internal int RoundCount => rounds.Length;
             internal DateTime RoundDate(int index) => rounds[index];
             internal int SeriesFormat(int index) => definition.Systems[index];
-            internal string RoundName(int index) => index == 0 && !definition.ReseedSemifinals ? "四分之一决赛" : CupRoundNames[index];
+            internal string RoundName(int index)
+            {
+                int playoffRound = index - definition.PlayoffRoundOffset;
+                if (playoffRound < 0)
+                    return "小组赛";
+                return playoffRound == 0 && !definition.ReseedSemifinals ? "四分之一决赛" : CupRoundNames[playoffRound];
+            }
 
             internal bool CanRegister(DateTime day) => !Entered && day.Date >= RegistrationOpen && day.Date < FirstDay &&
                 !league.openingCups.Values.Any(other => other.Entered && FirstDay <= other.LastDay && LastDay >= other.FirstDay) &&
-                !rounds.Any(date => league.GetScheduledPlayerFixture(date) != null);
+                (HasGroups || !rounds.Any(date => league.GetScheduledPlayerFixture(date) != null));
 
             internal bool Register(DateTime day) => Register(day, null);
 
             private bool Register(DateTime day, int[] entrantIds)
             {
-                if (!CanRegister(day) || (entrantIds != null && entrantIds.Length != 7))
+                int aiSlots = definition.Invitations.Sum(invitation => invitation.Count);
+                if (!CanRegister(day) || (entrantIds != null && entrantIds.Length != aiSlots))
                     return false;
                 var random = new LegacyMobaRandom(unchecked((league.gameSeed ^ Id) & int.MaxValue));
                 var invitees = new List<LeagueTeam>();
@@ -215,18 +226,22 @@ namespace ESportsClub.Club
                         pool.RemoveAt(picked);
                     }
                 }
-                invitees.Add(league.PlayerTeam);
-                var qualifiers = Pair(0, invitees);
-                foreach (var guest in invitees.Take(invitees.Count - 1))
+                originalEntrants = invitees.Select(team => team.Id).ToArray();
+                foreach (var guest in invitees)
                     guests.Add(guest.Id, guest);
-                bracket[0] = qualifiers;
+                invitees.Add(league.PlayerTeam);
+                if (HasGroups)
+                    groupStage = new GroupStage(this, invitees);
+                else
+                    bracket[0] = Pair(0, invitees);
                 registration = day.Date;
                 return true;
             }
 
             private Match[] Pair(int round, IReadOnlyList<LeagueTeam> participants)
             {
-                var date = rounds[round];
+                int phaseRound = round + definition.PlayoffRoundOffset;
+                var date = rounds[phaseRound];
                 var matches = new Match[participants.Count / 2];
                 for (int i = 0; i < matches.Length; i++)
                 {
@@ -234,8 +249,8 @@ namespace ESportsClub.Club
                     var second = participants[i * 2 + 1];
                     int seasonId = checked(date.Year * 1000000 + Id);
                     int matchId = date.DayOfYear * 1000 + i + 1;
-                    var fixture = new Fixture(seasonId, matchId, round, i * 2, i * 2 + 1,
-                        first.OriginalSlotClubId, second.OriginalSlotClubId, SeriesFormat(round), date);
+                    var fixture = new Fixture(seasonId, matchId, phaseRound, i * 2, i * 2 + 1,
+                        first.OriginalSlotClubId, second.OriginalSlotClubId, SeriesFormat(phaseRound), date);
                     matches[i] = new Match(fixture, first, second, league.PlayerTeam, Id);
                 }
                 return matches;
@@ -245,6 +260,16 @@ namespace ESportsClub.Club
             {
                 if (!Entered)
                     return;
+                if (groupStage != null && bracket[0] == null)
+                {
+                    foreach (var match in groupStage.Matches)
+                        if (match.Fixture.Date.Date <= day.Date)
+                            SettleAiMatch(match);
+                    if (!groupStage.IsComplete(league))
+                        return;
+                    bracket[0] = Pair(0, groupStage.SeedPlayoffs(this));
+                }
+
                 for (int round = 0; round < bracket.Length; round++)
                 {
                     if (round > 0 && bracket[round] == null)
@@ -257,21 +282,27 @@ namespace ESportsClub.Club
                             ? previous.OrderByDescending(match => match.RatingFor(league, match.Winner(league).Id)) : previous.AsEnumerable();
                         bracket[round] = Pair(round, ordered.Select(match => match.Winner(league)).ToArray());
                     }
-                    if (rounds[round].Date > day.Date)
+                    if (rounds[round + definition.PlayoffRoundOffset].Date > day.Date)
                         break;
                     foreach (var match in bracket[round])
-                        if (match.Player == null && match.AiResult == null)
-                            match.AiResult = savedAi.Remove(match.Fixture.MatchId, out var saved)
-                                ? saved.Restore(match.Fixture) : league.SimulateAiMatch(match.Fixture,
-                                    league.GetMatchTeam(match.First.Id), league.GetMatchTeam(match.Second.Id));
+                        SettleAiMatch(match);
                 }
             }
 
-            internal PlayerFixture GetPlayerFixture(DateTime day) => Matches
-                .FirstOrDefault(match => match.Player != null && match.Fixture.Date.Date == day.Date)?.Player;
+            private void SettleAiMatch(Match match)
+            {
+                if (match.Player == null && match.AiResult == null)
+                    match.AiResult = savedAi.Remove(match.Fixture.MatchId, out var saved)
+                        ? saved.Restore(match.Fixture) : league.SimulateAiMatch(match.Fixture,
+                            league.GetMatchTeam(match.First.Id), league.GetMatchTeam(match.Second.Id));
+            }
+
+            internal IEnumerable<PlayerFixture> GetPlayerFixtures(DateTime day) => Matches
+                .Where(match => match.Player != null && match.Fixture.Date.Date == day.Date).Select(match => match.Player);
 
             internal LeagueTeam GetOpponent(int teamId) => guests.TryGetValue(teamId, out var team) ? team : null;
-            internal IEnumerable<Match> Matches => bracket.Where(round => round != null).SelectMany(round => round);
+            internal IEnumerable<Match> Matches => (groupStage?.Matches ?? Enumerable.Empty<Match>())
+                .Concat(bracket.Where(round => round != null).SelectMany(round => round));
 
             internal int? FinalRank()
             {
@@ -283,6 +314,8 @@ namespace ESportsClub.Club
                     return 3;
                 if (definition.ReseedSemifinals)
                     return 8;
+                if (groupStage != null && !bracket[0].Any(match => match.Player != null))
+                    return groupStage.TeamCount;
                 var eliminated = bracket[0].Select(match => (Match: match,
                     Team: match.Winner(league).Id == match.First.Id ? match.Second : match.First))
                     .OrderByDescending(entry => entry.Match.RatingFor(league, entry.Team.Id)).Select(entry => entry.Team.Id).ToArray();
@@ -293,8 +326,7 @@ namespace ESportsClub.Club
             {
                 cupId = Id,
                 registrationTicks = registration.Value.Ticks,
-                entrants = bracket[0].SelectMany(match => new[] { match.First.Id, match.Second.Id })
-                    .Where(id => id != league.PlayerTeam.Id).ToArray(),
+                entrants = originalEntrants,
                 opponents = Matches.Where(match => match.Fixture.Date.Date <= day.Date && match.AiResult != null)
                     .Select(match => new LegacyOpeningAiMatchResult.Saved(match.AiResult)).ToArray()
             } : null;

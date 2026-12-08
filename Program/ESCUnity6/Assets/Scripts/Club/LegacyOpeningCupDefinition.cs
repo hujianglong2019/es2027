@@ -10,7 +10,7 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningCupDefinition
     {
-        private static readonly int[] SupportedCups = { 501, 14, 22, 29, 32 };
+        private static readonly int[] SupportedCups = { 501, 14, LegacyOpeningCupGroupDefinition.ShanghaiCupId, 22, 29, 32 };
 
         internal readonly struct Invitation
         {
@@ -32,6 +32,8 @@ namespace ESportsClub.Club
         internal readonly int[] Days, Systems;
         internal readonly bool ReseedSemifinals;
         internal readonly Invitation[] Invitations;
+        internal readonly LegacyOpeningCupGroupDefinition GroupStage;
+        internal int PlayoffRoundOffset => GroupStage?.GroupDates.Length ?? 0;
 
         internal LegacyOpeningCupDefinition(int id, LuaTable cups, LuaTable phases)
         {
@@ -47,6 +49,15 @@ namespace ESportsClub.Club
             (FirstYear, RepeatYears) = (cycle[0], cycle[1]);
 
             using var groups = Table(cup, "phase", context);
+            if (id == LegacyOpeningCupGroupDefinition.ShanghaiCupId)
+            {
+                GroupStage = new LegacyOpeningCupGroupDefinition(phases, groups, context);
+                Invitations = GroupStage.Groups.SelectMany(group => group.Invitations).ToArray();
+                Days = GroupStage.GroupDates.Concat(GroupStage.PlayoffDays).ToArray();
+                Systems = GroupStage.GroupDates.Select(_ => GroupStage.Groups[0].Format)
+                    .Concat(GroupStage.PlayoffFormats).ToArray();
+                return;
+            }
             if (groups.Length is < 1 or > 2)
                 throw new InvalidDataException($"{context} is not an eight-team knockout cup.");
             using var firstGroup = Phase(phases, groups, 1, context);
@@ -106,7 +117,7 @@ namespace ESportsClub.Club
             return Table(phases, Integer(group, 1, context + ".phase"), "CfgCupPhase");
         }
 
-        private static int[] ReadSystems(LuaTable phase, string context) =>
+        internal static int[] ReadSystems(LuaTable phase, string context) =>
             Strings(phase, "system", context).Select(value => value.StartsWith("BO", StringComparison.Ordinal) &&
                 int.TryParse(value.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int format) ? format : 0).ToArray();
     }

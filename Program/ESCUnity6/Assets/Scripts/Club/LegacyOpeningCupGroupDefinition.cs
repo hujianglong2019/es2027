@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+using Invitation = ESportsClub.Club.LegacyOpeningCupDefinition.Invitation;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningCupGroupDefinition
+    {
+        internal const int ShanghaiCupId = 18;
+        internal readonly Group[] Groups;
+        internal readonly (int Group, int Place)[] PlayoffSeeds;
+        internal readonly int[] PlayoffDays, PlayoffFormats, GroupDates;
+
+        internal sealed class Group
+        {
+            internal readonly int Count, Format, Promotion;
+            internal readonly int[] Days;
+            internal readonly Invitation[] Invitations;
+
+            internal Group(LuaTable row, string context)
+            {
+                Count = Integer(row, "teamCount", context);
+                Promotion = Integer(row, "promotionCount", context);
+                Days = Integers(row, "roundDay", context);
+                Invitations = Strings(row, "teams", context).Select(rule => new Invitation(rule, context)).ToArray();
+                var systems = LegacyOpeningCupDefinition.ReadSystems(row, context);
+                if (Count != 8 || Promotion != 4 || Integer(row, "forceEntry", context) != 0 ||
+                    row.Get<string>("type") != "RoundRobin" || Integer(row, "rounds", context) is < 0 or > 1 ||
+                    Days.Length != Count - 1 || Days[0] != 0 || !Days.SequenceEqual(Days.OrderBy(day => day)) ||
+                    systems.Length != Days.Length || systems.Any(format => format != 1))
+                    throw new InvalidDataException($"{context} does not define the original Shanghai single round robin.");
+                Format = systems[0];
+            }
+        }
+
+        internal LegacyOpeningCupGroupDefinition(LuaTable phases, LuaTable stages, string context)
+        {
+            using var groupIds = Table(stages, 1, context + ".phase");
+            using var playoffIds = Table(stages, 2, context + ".phase");
+            if (stages.Length != 2 || groupIds.Length != 2 || playoffIds.Length != 1)
+                throw new InvalidDataException($"{context} requires two groups and a knockout stage.");
+
+            Groups = Enumerable.Range(1, groupIds.Length).Select(index =>
+            {
+                int id = Integer(groupIds, index, context + ".phase");
+                using var row = Table(phases, id, "CfgCupPhase");
+                return new Group(row, $"CfgCupPhase[{id}]");
+            }).ToArray();
+            if (Groups[0].Invitations.Sum(invite => invite.Count) != Groups[0].Count ||
+                Groups[1].Invitations.Sum(invite => invite.Count) != Groups[1].Count - 1)
+                throw new InvalidDataException($"{context} must leave the original single player slot in group B.");
+
+            using var playoff = Table(phases, Integer(playoffIds, 1, context + ".phase"), "CfgCupPhase");
+            PlayoffSeeds = Strings(playoff, "teams", context).Select(rule => ReadSeed(rule, context)).ToArray();
+            GroupDates = Groups.SelectMany(group => group.Days).Distinct().OrderBy(day => day).ToArray();
+            int groupDuration = GroupDates[^1] + 1;
+            PlayoffDays = Integers(playoff, "roundDay", context).Select(day => day + groupDuration).ToArray();
+            PlayoffFormats = LegacyOpeningCupDefinition.ReadSystems(playoff, context);
+            if (Integer(playoff, "teamCount", context) != 8 || playoff.Get<string>("type") != "KnockOut" ||
+                PlayoffSeeds.Length != 8 || PlayoffSeeds.Distinct().Count() != 8 || PlayoffDays.Length != 3 ||
+                !PlayoffDays.SequenceEqual(PlayoffDays.Distinct().OrderBy(day => day)) || PlayoffDays[0] < groupDuration ||
+                PlayoffFormats.Length != PlayoffDays.Length || PlayoffFormats.Any(format => format != 3))
+                throw new InvalidDataException($"{context} has an invalid eight-team Shanghai bracket.");
+        }
+
+        private (int, int) ReadSeed(string rule, string context)
+        {
+            string[] parts = rule.Split('-');
+            if (parts.Length != 3 || parts[0] != "GPS" ||
+                !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int group) ||
+                !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int place) ||
+                group < 1 || group > Groups.Length || place < 1 || place > Groups[group - 1].Promotion)
+                throw new InvalidDataException($"{context} has an invalid group seed '{rule}'.");
+            return (group - 1, place - 1);
+        }
+
+        internal static IEnumerable<(int Round, int First, int Second)> Pairings(int count)
+        {
+            // EMCup.BuildMatches rotates across the first n-1 slots and reverses the fixed slot each round.
+            int first = 0;
+            for (int round = 0; round < count - 1; round++)
+            {
+                int second = first;
+                yield return round % 2 == 0 ? (round, first, count - 1) : (round, count - 1, first);
+                first = (first + 1) % (count - 1);
+                for (int pair = 1; pair < count / 2; pair++)
+                {
+                    second = (second + count - 2) % (count - 1);
+                    yield return (round, first, second);
+                    first = (first + 1) % (count - 1);
+                }
+            }
+        }
+    }
+}
