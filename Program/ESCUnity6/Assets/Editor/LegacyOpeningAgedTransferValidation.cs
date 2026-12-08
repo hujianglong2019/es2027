@@ -17,17 +17,22 @@ namespace ESportsClub.Editor
     {
         internal static void ValidateAgedTransferMarket()
         {
-            var opening = CreateLeague();
-            SettleControlledSeason(opening, opening.RegularFixtures, 12);
-            var (summer2017, firstSummer) = Reload(opening, opening.NextSeasonStartDate);
-            SettleControlledSeason(summer2017, summer2017.GetNextSeasonFixtures(firstSummer), 12);
-            var (spring2018, firstWinter) = Reload(summer2017, summer2017.WinterSeasonStartDate);
-            SettleControlledSeason(spring2018, spring2018.GetSpring2018Fixtures(231, firstWinter), 12);
-            var (summer2018, july2018) = Reload(spring2018, spring2018.Summer2018StartDate);
-
-            var (legacyWindow, _) = Reload(summer2018, july2018);
-            var (converted, _) = Reload(summer2018, july2018);
+            DateTime july2018 = new(2018, 7, 1);
             DateTime purchase = july2018.AddDays(14);
+            var opening = CreateLeague();
+            InvokeRegionalCup(opening, "RestoreAiAging", 0L, purchase.AddDays(-1));
+            SettleControlledSeason(opening, opening.RegularFixtures, 12);
+            var firstSummer = opening.NextSeasonStartDate;
+            var summer2017 = ReloadOldMarketCheckpoint(opening, firstSummer);
+            InvokeRegionalCup(summer2017, "RestoreAiAging", 0L, purchase.AddDays(-1));
+            SettleControlledSeason(summer2017, summer2017.GetNextSeasonFixtures(firstSummer), 12);
+            var firstWinter = summer2017.WinterSeasonStartDate;
+            var spring2018 = ReloadOldMarketCheckpoint(summer2017, firstWinter);
+            InvokeRegionalCup(spring2018, "RestoreAiAging", 0L, purchase.AddDays(-1));
+            SettleControlledSeason(spring2018, spring2018.GetSpring2018Fixtures(231, firstWinter), 12);
+
+            var legacyWindow = ReloadOldMarketCheckpoint(spring2018, july2018);
+            var converted = ReloadOldMarketCheckpoint(spring2018, july2018);
             InvokeRegionalCup(legacyWindow, "RestoreAiAging", 0L, purchase);
             InvokeRegionalCup(converted, "RestoreAiAging", 0L, purchase.AddDays(-1));
             var market = ReadRegionalCup(converted, "ContractMarket");
@@ -56,7 +61,7 @@ namespace ESportsClub.Editor
                 points <= (int)ReadRegionalCup(legacyOffer, "CupPoints"),
                 "A listing made before conversion must keep its cash fee while the live cup quote uses the purchase-day rating.");
 
-            var preAgedMarket = ReadRegionalCup(summer2018, "ContractMarket");
+            var preAgedMarket = ReadRegionalCup(CreateLeague(), "ContractMarket");
             var preAgedOffer = ListingFor(preAgedMarket, seller.Id, july2018);
             Require((long)ReadRegionalCup(preAgedOffer, "Cash") < cash,
                 "A career already running aging before July must lock in the lower value at listing time.");
@@ -78,14 +83,21 @@ namespace ESportsClub.Editor
 
             Require((bool)InvokeRegionalCup(oldMarket, "TryBuy", legacyOffer, purchase),
                 "The same transfer in a legacy career must remain purchasable.");
-            object oldSnapshot = InvokeRegionalCup(legacyWindow, "CaptureCheckpoint", purchase);
-            oldSnapshot.GetType().GetField("aiAgingStartsOnTicks").SetValue(oldSnapshot, 0L);
-            var oldShape = JsonUtility.FromJson(JsonUtility.ToJson(oldSnapshot), oldSnapshot.GetType());
-            var (legacyRead, _) = ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(oldShape, "Restore");
+            var legacyRead = ReloadOldMarketCheckpoint(legacyWindow, purchase);
             Require(legacyRead.Balance == legacyWindow.Balance && legacyRead.CupPoints == legacyWindow.CupPoints &&
                 TrainingMember(legacyRead, seller.Id).Draft.Abilities.SequenceEqual(seller.Draft.Abilities),
                 "An older transaction without an activation field keeps its recorded price and unaged signed abilities.");
             Debug.Log($"Aged transfer validated: July listing price, purchase-day cup points, acquired abilities, no double-decay and old/new transaction replay for {seller.Id}.");
+        }
+
+        private static LegacyOpeningLeague ReloadOldMarketCheckpoint(LegacyOpeningLeague league, DateTime day)
+        {
+            object snapshot = InvokeRegionalCup(league, "CaptureCheckpoint", day);
+            snapshot.GetType().GetField("aiAgingStartsOnTicks").SetValue(snapshot, 0L);
+            var oldShape = JsonUtility.FromJson(JsonUtility.ToJson(snapshot), snapshot.GetType());
+            var (restored, restoredDay) = ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(oldShape, "Restore");
+            Require(restoredDay == day, "The pre-aging checkpoint must preserve its original date.");
+            return restored;
         }
 
         private static Member Aged(LegacyOpeningLeague league, Member member, DateTime day) =>
