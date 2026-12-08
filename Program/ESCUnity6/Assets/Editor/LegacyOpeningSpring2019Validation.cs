@@ -98,6 +98,11 @@ namespace ESportsClub.Editor
                         (league, _) = Reload(league, boundary);
                         homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, boundary });
                         league = Validate2019WinterTransfer(home, league, boundary);
+                        var skip = CareerButton(home, "Skip Cup Registration");
+                        Require(skip != null && skip.IsInteractable() &&
+                            CareerButton(home, "Toggle Cup Registration 4") != null,
+                            "The January cruise cup offer must remain after the winter market notice is acknowledged.");
+                        skip.onClick.Invoke();
                     }
                     else if (boundary == februaryRegistration)
                     {
