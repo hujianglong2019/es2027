@@ -532,7 +532,7 @@ namespace ESportsClub.Club
             {
                 Training.RecordGame(input.Fixture, finish.WinnerSide, statistics);
                 if (matchResults.ContainsKey(input.Fixture))
-                    Injuries.RecordSeries(input);
+                    Injuries.RecordSeries(input.Fixture);
             }
             if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
                 RecordWorldCupPlayerResult(input.Fixture);

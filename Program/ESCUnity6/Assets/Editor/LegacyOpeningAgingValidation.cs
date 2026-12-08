@@ -124,7 +124,7 @@ namespace ESportsClub.Editor
             Debug.Log($"Player aging validated: January rates, monthly boundary, paid reserve, unchanged random stream, 15th/16th reports and old/new checkpoints ({year}).");
         }
 
-        private static Member SignAgingReserve(LegacyOpeningLeague league)
+        internal static Member SignAgingReserve(LegacyOpeningLeague league)
         {
             var market = ReadRegionalCup(league, "Recruitment");
             var choiceType = market.GetType().GetNestedType("Choice", BindingFlags.NonPublic);

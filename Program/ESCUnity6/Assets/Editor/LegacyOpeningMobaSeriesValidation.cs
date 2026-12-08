@@ -103,6 +103,48 @@ namespace ESportsClub.Editor
             }
         }
 
+        internal static void ValidateHealthForLineupChange()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Series Health", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = CreateLeague(config, club);
+            var reserve = LegacyOpeningRegularSeasonValidation.SignAgingReserve(league);
+            var fixture = InstallSeriesFixture(league, 3);
+            var injuries = typeof(LegacyOpeningLeague).GetProperty("Injuries", PrivateInstance).GetValue(league);
+            var getHealth = injuries.GetType().GetMethod("GetHealth", PrivateInstance);
+            float Physical(int id)
+            {
+                object health = getHealth.Invoke(injuries, new object[] { id });
+                return (float)health.GetType().GetProperty("Physical", PrivateInstance).GetValue(health);
+            }
+            void Play(LegacyOpeningMobaMatchInput match)
+            {
+                LegacyOpeningMobaMatchRunResult? result = null;
+                var runner = LegacyMobaNativeRunner.Run(match, completed => result = completed);
+                while (runner.MoveNext()) { }
+                Require(result.HasValue && league.TryRecordMobaResult(match, Finish(0),
+                    result.Value.Player, result.Value.Opponent, result.Value.Statistics),
+                    "Record the native scorecard for each game of the test series.");
+            }
+
+            var first = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
+            int outgoing = first.Player.Starters[0].MemberId;
+            var retained = league.Teams.Single(team => team.Id == fixture.Team1Id).Members[1];
+            Play(first);
+            Require(Physical(outgoing) == 100f && Physical(retained.Id) == 100f,
+                "An unfinished series must leave both starters' health untouched.");
+            var substitute = typeof(LegacyOpeningLeague).GetMethod("TryStartReserve", PrivateInstance);
+            Require((bool)substitute.Invoke(league, new object[] { reserve, 0 }), "A reserve must be able to start the next game.");
+            var second = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false));
+            Play(second);
+            int age = fixture.Date.Year - retained.Draft.PlayerIdentity.BirthDate.Year;
+            float endurance = retained.Draft.BodyEndurance * Math.Max(0f, 1f - 0.2f * Math.Max(0, age - 23));
+            float once = 100f - (4f + 6f * (100f - endurance) / 100f);
+            Require(second.Player.Starters[0].MemberId == reserve.Id && league.GetMobaResult(fixture) != null &&
+                Physical(outgoing) < 100f && Physical(reserve.Id) < 100f && Math.Abs(Physical(retained.Id) - once) < 0.0001f,
+                "Settling the series must charge both rotated players and charge the retained starter only once.");
+        }
+
         private static LegacyOpeningMobaMatchInput CompleteDraft(LegacyOpeningMobaDraft draft)
         {
             var random = new System.Random(1729);

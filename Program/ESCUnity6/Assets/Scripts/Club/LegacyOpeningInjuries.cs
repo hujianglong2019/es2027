@@ -294,19 +294,21 @@ namespace ESportsClub.Club
                 (int)Math.Ceiling(missing / dailyRecovery));
         }
 
-        internal void RecordSeries(LegacyOpeningMobaMatchInput input)
+        internal void RecordSeries(LegacyOpeningLeague.PlayerFixture fixture)
         {
-            DateTime matchDay = input.Fixture.Date.Date;
+            DateTime matchDay = fixture.Date.Date;
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || matchDay < openDay)
                 return;
             AdvanceTo(matchDay);
-            var fixture = input.Fixture;
             int level = fixture.IsFriendly || fixture.IsCup ? 0 : league.LeagueOptions.Single(option => option.Id == fixture.CompetitionId).Level;
             var roster = league.AllPlayerMembers.ToDictionary(member => member.Id);
             var rules = Rules.Value;
-            foreach (var starter in input.Player.Starters)
+            // A series can use a different lineup in each game, including before a checkpoint reload.
+            var participants = league.GetMobaGames(fixture).Where(game => game.Statistics != null)
+                .SelectMany(game => game.Statistics.Player).Select(player => player.MemberId).Distinct();
+            foreach (int memberId in participants)
             {
-                if (!roster.TryGetValue(starter.MemberId, out var member))
+                if (!roster.TryGetValue(memberId, out var member))
                     continue;
                 var state = players.TryGetValue(member.Id, out var stored) ? stored : new PlayerState(member.Id);
                 int age = matchDay.Year - member.Draft.PlayerIdentity.BirthDate.Year;

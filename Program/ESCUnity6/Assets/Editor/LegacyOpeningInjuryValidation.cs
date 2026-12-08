@@ -15,6 +15,7 @@ namespace ESportsClub.Editor
 
         public static void Run()
         {
+            LegacyOpeningMobaSeriesValidation.ValidateHealthForLineupChange();
             var (league, member, matchDay, nextMatch, expectedChannel, seed) = PlayNativeFixture();
             var injuries = Read(league, "Injuries");
             var afterMatch = Invoke(injuries, "GetHealth", member.Id);
