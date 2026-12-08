@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -199,22 +198,16 @@ namespace ESportsClub.Editor
                 "The November BO1 must determine the actual exchange and preserve the regular-season table.");
             panel.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
 
-            foreach (var boundary in new[] { new DateTime(2018, 11, 30), end })
-            {
-                advance.onClick.Invoke();
-                deadline = Time.realtimeSinceStartupAsDouble + 18;
-                while ((CurrentDate() != boundary || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
-                    yield return null;
-                Require(CurrentDate() == boundary && advance.IsInteractable(),
-                    $"The career calendar must continue through {boundary:yyyy-MM-dd}.");
-                if (boundary != end)
-                {
-                    var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
-                        .SingleOrDefault(button => button.name == "Confirm Payroll");
-                    Require(pay != null && pay.IsInteractable(), "The November payroll must pause the December transition.");
-                    pay.onClick.Invoke();
-                }
-            }
+            var payrollDay = new DateTime(2018, 11, 30);
+            advance.onClick.Invoke();
+            deadline = Time.realtimeSinceStartupAsDouble + 18;
+            while ((CurrentDate() != payrollDay || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
+                .SingleOrDefault(button => button.name == "Confirm Payroll");
+            Require(CurrentDate() == payrollDay && pay != null && pay.IsInteractable(),
+                "The November payroll must pause the December transition.");
+            pay.onClick.Invoke();
             var (archived, finalDay) = Reload(league, end);
             var archivedFixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
                 .GetMethod("GetSummer2018Playoff", Internal).Invoke(archived, null);
@@ -222,16 +215,14 @@ namespace ESportsClub.Editor
                 archived.GetMobaResult(archivedFixture)?.WinnerSide == played.WinnerSide &&
                 new[] { 211, 221 }.All(id => Summer2018Exchanges(league, id, end).SequenceEqual(Summer2018Exchanges(archived, id, end))),
                 "The December checkpoint must keep the result and both exchanges until the next calendar year.");
-            bool rejected = false;
-            try
-            {
-                Reload(archived, end.AddDays(1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejected = true;
-            }
-            Require(rejected, "The migrated calendar must reject a checkpoint past December 22.");
+            var followingYear = league.Spring2019StartDate;
+            var (december, dayAfterFinals) = Reload(archived, end.AddDays(1));
+            var (january, januaryDay) = Reload(december, followingYear);
+            int expected2019 = played.WinnerTeamId == fixture.Team1Id ? upper : active;
+            Require(dayAfterFinals == end.AddDays(1) && december.GetEnrolledLeagueId(dayAfterFinals) == active &&
+                januaryDay == followingYear && january.GetEnrolledLeagueId(januaryDay) == expected2019 &&
+                january.GetSpring2019Fixtures(expected2019, januaryDay).Count == 132,
+                "The archived native November result must take effect in the real new season on January 1.");
             Debug.Log($"November 28 native playoff passed: opponent {opponent}, winner {played.WinnerTeamId}, both exchanges and December 22 checkpoint archived.");
         }
 
