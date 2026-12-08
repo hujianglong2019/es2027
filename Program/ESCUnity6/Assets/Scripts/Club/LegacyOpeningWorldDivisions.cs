@@ -125,14 +125,13 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             var top = GetTopRoster();
             string tag = WorldTopDivisionTag(leagueId);
-            int lastSpringYear = Spring2021StartDate.Year;
-            if (day.Year < OpeningDate.Year || day.Year > lastSpringYear ||
-                (day.Year == lastSpringYear && day.DayOfYear >= top.Config.SeasonStartDays[1]))
+            int lastLeagueYear = Spring2021StartDate.Year;
+            if (day.Year < OpeningDate.Year || day.Year > lastLeagueYear)
                 return Array.Empty<Fixture>();
             if (leagueId == top.Config.LeagueId)
             {
-                if (day.Year == lastSpringYear)
-                    return GetSpring2021Fixtures(leagueId, day);
+                if (day.Year == lastLeagueYear)
+                    return day.DayOfYear < top.Config.SeasonStartDays[1] ? GetSpring2021Fixtures(leagueId, day) : Array.Empty<Fixture>();
                 if (day.Year == Spring2020StartDate.Year)
                     return day.Date < Summer2020StartDate ? GetSpring2020Fixtures(leagueId, day) : GetSummer2020Fixtures(leagueId, day);
                 if (day.Year > WinterSeasonStartDate.Year)

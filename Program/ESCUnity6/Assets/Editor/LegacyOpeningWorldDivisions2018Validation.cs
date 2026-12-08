@@ -21,6 +21,7 @@ namespace ESportsClub.Editor
         private const string Baseline2018 = "e411914313f0f3d52988deadb4fa62fb55658448e34e9a6dcd196f9e91997f4e";
         private const string Baseline2019 = "37a58698997610ebd9751b465d91ce6d51bf853ee5faa9c9ab691f620f6fa4db";
         private const string Baseline2020 = "d8f7e214d048fcefde76234bf7f40ae0a165d7fc1bbdc80b356d1f38856c0960";
+        private const string BaselineSpring2021 = "1ff59a1c3236338bb92d49774d4e777e341e9c1f63be31e37f10b15c7dba8b8c";
         private static readonly int[] Midseason2019Order = { 1003, 2002, 3001, 4000, 5002, 1001, 2005, 3000, 4002, 5008 };
         private static readonly int[] Midseason2020Order = { 1001, 2007, 3000, 4007, 5001, 1004, 2001, 3020, 4005, 5002 };
         private static readonly MethodInfo GetForeignSchedule = typeof(LegacyOpeningLeague)
@@ -42,8 +43,9 @@ namespace ESportsClub.Editor
             var spring2020 = new DateTime(2020, 5, 31);
             var summer2020 = new DateTime(2020, 11, 30);
             var spring2021 = new DateTime(2021, 5, 31);
-            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019, spring2020, summer2020 };
-            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021 };
+            var summer2021 = new DateTime(2021, 11, 30);
+            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021 };
+            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021, summer2021 };
             string[] regions = { "KR", "EU", "NA", "WC" };
             for (int region = 0; region < regions.Length; region++)
             {
@@ -110,15 +112,19 @@ namespace ESportsClub.Editor
                     finalsTable.SeasonId == firstSummerDay.SeasonId && finalsTable.SettledMatches == 132 &&
                     finalsTable.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2020).Rows),
                     "The leap-year schedule must switch on June 30 and use the November table for December.");
-                var newSpring = league.GetWorldTopDivisionFixtures(topId, spring2021);
-                var newTable = league.GetWorldTopDivisionStandings(topId, spring2021);
-                Require(newSpring.Count == 132 && newSpring[0].Date == new DateTime(2021, 2, 3, 11, 0, 0) &&
-                    newSpring[^1].Date == new DateTime(2021, 5, 28, 11, 0, 0) &&
-                    newTable.SeasonId == 2021000000 + topId &&
-                    newTable.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 6, 30)).Rows) &&
-                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2021, 7, 1)).Count == 0 &&
-                    league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 11, 30)) == null,
-                    "The 2021 spring standings must retain the non-leap-year dates and stop at the July 1 boundary.");
+                var fixtures2021 = league.GetWorldTopDivisionFixtures(topId, summer2021);
+                var springTable2021 = league.GetWorldTopDivisionStandings(topId, spring2021);
+                var firstSummer2021 = league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 7, 1));
+                var finalsTable2021 = league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 12, 1));
+                Require(springTable2021.SeasonId == 2021000000 + topId && springTable2021.Rows.SequenceEqual(
+                        league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 6, 30)).Rows) &&
+                    firstSummer2021.SeasonId == 2021001000 + topId && firstSummer2021.SettledMatches == 0 &&
+                    fixtures2021.Count == 132 && fixtures2021[0].Date == new DateTime(2021, 8, 3, 11, 0, 0) &&
+                    fixtures2021[^1].Date == new DateTime(2021, 11, 25, 11, 0, 0) &&
+                    finalsTable2021.SeasonId == firstSummer2021.SeasonId && finalsTable2021.SettledMatches == 132 &&
+                    finalsTable2021.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2021).Rows) &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2022, 1, 1)).Count == 0,
+                    "The non-leap-year schedule must switch on July 1 and read the settled November standings in December without opening 2022.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
@@ -132,12 +138,15 @@ namespace ESportsClub.Editor
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2020, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
                 league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2021, 6, 1)).Entry ==
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2021, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
                 "Overseas standings without a settled Chinese table do not qualify a world cup.");
             Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018 &&
-                Fingerprint(league, 2019) == Baseline2019 && Fingerprint(league, 2020) == Baseline2020,
+                Fingerprint(league, 2019) == Baseline2019 && Fingerprint(league, 2020) == Baseline2020 &&
+                Fingerprint(league, spring2021) == BaselineSpring2021,
                 "The 2021 qualification must preserve every previous top-division fixture and settled ranking.");
-            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and eight real signup transitions through 2021 spring.");
+            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and nine real signup transitions through 2021 summer.");
         }
 
         public static void RunDomestic()
