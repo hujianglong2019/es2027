@@ -1,9 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
 using ESportsClub.Club;
 using ESportsClub.Simulation;
 using UnityEngine;
@@ -16,31 +14,7 @@ namespace ESportsClub.Editor
     {
         internal static IEnumerator ValidateSummer2023Career()
         {
-            var opening = CreateLeague();
-            SettleControlledSeason(opening, opening.RegularFixtures, 12);
-            var (summer2017, july2017) = Reload(opening, opening.NextSeasonStartDate);
-            SettleControlledSeason(summer2017, summer2017.GetSummerRegularFixtures(231, july2017), 12);
-            var (spring2018, january2018) = Reload(summer2017, summer2017.WinterSeasonStartDate);
-            SettleControlledSeason(spring2018, spring2018.GetSpring2018Fixtures(231, january2018), 12);
-            var (summer2018, july2018) = Reload(spring2018, spring2018.Summer2018StartDate);
-            SettleControlledSeason(summer2018, summer2018.GetSummer2018Fixtures(231, july2018), 12);
-            var (spring2019, january2019) = Reload(summer2018, summer2018.Spring2019StartDate);
-            SettleControlledSeason(spring2019, spring2019.GetSpring2019Fixtures(231, january2019), 12);
-            var (summer2019, july2019) = Reload(spring2019, spring2019.Summer2019StartDate);
-            SettleControlledSeason(summer2019, summer2019.GetSummer2019Fixtures(231, july2019), 12);
-            var (spring2020, january2020) = Reload(summer2019, summer2019.Spring2020StartDate);
-            SettleControlledSeason(spring2020, spring2020.GetSpring2020Fixtures(231, january2020), 12);
-            var (summer2020, june2020) = Reload(spring2020, spring2020.Summer2020StartDate);
-            SettleControlledSeason(summer2020, summer2020.GetSummer2020Fixtures(231, june2020), 12);
-            var (spring2021, january2021) = Reload(summer2020, summer2020.Spring2021StartDate);
-            SettleControlledSeason(spring2021, spring2021.GetSpring2021Fixtures(231, january2021), 12);
-            var (summer2021, july2021) = Reload(spring2021, spring2021.Summer2021StartDate);
-            SettleControlledSeason(summer2021, summer2021.GetSummer2021Fixtures(231, july2021), 12);
-            var (spring2022, january2022) = Reload(summer2021, summer2021.Spring2022StartDate);
-            SettleControlledSeason(spring2022, spring2022.GetSpring2022Fixtures(231, january2022), 12);
-            var (summer2022, july2022) = Reload(spring2022, spring2022.Summer2022StartDate);
-            SettleControlledSeason(summer2022, summer2022.GetSummer2022Fixtures(231, july2022), 12);
-            var (career, january2023) = Reload(summer2022, summer2022.Spring2023StartDate);
+            var (career, january2023) = StartSpring2023Validation();
             SettleControlledSeason(career, career.GetSpring2023Fixtures(231, january2023), 2);
 
             var mayPlayoff = new DateTime(2023, 5, 31);
@@ -180,6 +154,36 @@ namespace ESportsClub.Editor
             }
         }
 
+        private static (LegacyOpeningLeague League, DateTime Day) StartSpring2023Validation()
+        {
+            var opening = CreateLeague();
+            SettleControlledSeason(opening, opening.RegularFixtures, 12);
+            var (summer2017, july2017) = Reload(opening, opening.NextSeasonStartDate);
+            SettleControlledSeason(summer2017, summer2017.GetSummerRegularFixtures(231, july2017), 12);
+            var (spring2018, january2018) = Reload(summer2017, summer2017.WinterSeasonStartDate);
+            SettleControlledSeason(spring2018, spring2018.GetSpring2018Fixtures(231, january2018), 12);
+            var (summer2018, july2018) = Reload(spring2018, spring2018.Summer2018StartDate);
+            SettleControlledSeason(summer2018, summer2018.GetSummer2018Fixtures(231, july2018), 12);
+            var (spring2019, january2019) = Reload(summer2018, summer2018.Spring2019StartDate);
+            SettleControlledSeason(spring2019, spring2019.GetSpring2019Fixtures(231, january2019), 12);
+            var (summer2019, july2019) = Reload(spring2019, spring2019.Summer2019StartDate);
+            SettleControlledSeason(summer2019, summer2019.GetSummer2019Fixtures(231, july2019), 12);
+            var (spring2020, january2020) = Reload(summer2019, summer2019.Spring2020StartDate);
+            SettleControlledSeason(spring2020, spring2020.GetSpring2020Fixtures(231, january2020), 12);
+            var (summer2020, june2020) = Reload(spring2020, spring2020.Summer2020StartDate);
+            SettleControlledSeason(summer2020, summer2020.GetSummer2020Fixtures(231, june2020), 12);
+            var (spring2021, january2021) = Reload(summer2020, summer2020.Spring2021StartDate);
+            SettleControlledSeason(spring2021, spring2021.GetSpring2021Fixtures(231, january2021), 12);
+            var (summer2021, july2021) = Reload(spring2021, spring2021.Summer2021StartDate);
+            SettleControlledSeason(summer2021, summer2021.GetSummer2021Fixtures(231, july2021), 12);
+            var (spring2022, january2022) = Reload(summer2021, summer2021.Spring2022StartDate);
+            SettleControlledSeason(spring2022, spring2022.GetSpring2022Fixtures(231, january2022), 12);
+            var (summer2022, july2022) = Reload(spring2022, spring2022.Summer2022StartDate);
+            SettleControlledSeason(summer2022, summer2022.GetSummer2022Fixtures(231, july2022), 12);
+            var (spring2023, january2023) = Reload(summer2022, summer2022.Spring2023StartDate);
+            return (spring2023, january2023);
+        }
+
         private static void ValidateSummer2023Rosters(LegacyOpeningLeague league, DateTime start, DateTime first, DateTime last)
         {
             var lower = Spring2023Exchanges(league, 221, start);
@@ -259,23 +263,18 @@ namespace ESportsClub.Editor
             Require(archivedDay == end && archived.Balance == before - amount && archived.GetEnrolledLeagueId(end) == active &&
                 report?.WinnerSide == result.WinnerSide && report.Statistics?.Player.SequenceEqual(result.Statistics.Player) == true &&
                 new[] { 211, 221 }.All(id => Summer2023Exchanges(league, id, end).SequenceEqual(Summer2023Exchanges(archived, id, end))) &&
-                archived.GetNextPlayerFixture(end.AddDays(1), _ => false) == null,
-                "The year-end checkpoint must keep the exact paid salary, the actual postseason and the 2023 league registration.");
+                archived.GetNextPlayerFixture(end.AddDays(1), _ => false)?.Date == new DateTime(2024, 2, 3, 11, 0, 0),
+                "The year-end checkpoint must keep the paid salary, actual postseason and first fixture in the earned 2024 division.");
 
-            advance.onClick.Invoke();
-            var currentDate = typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Internal);
-            Require((DateTime)currentDate.GetValue(home) == end, "Home must stop on December 31 after payroll.");
-            bool rejectsUnmigratedDate = false;
-            try
-            {
-                Reload(archived, end.AddDays(1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejectsUnmigratedDate = true;
-            }
-            Require(rejectsUnmigratedDate, "An unsupported January 1 checkpoint must remain outside the current career.");
-            Debug.Log($"2023 November and year-end passed: native winner {result.WinnerTeamId}, both exchanges, salary and December 31 boundary.");
+            var january = end.AddDays(1);
+            advancing = ContinueSummer2019Calendar(home, advance, january);
+            while (advancing.MoveNext())
+                yield return advancing.Current;
+            var (spring, springDay) = Reload(pending, january);
+            Require(springDay == january && spring.GetEnrolledLeagueId(january) == (result.WinnerSide == 0 ? upper : active) &&
+                spring.GetMobaResult(LookupSpring2020Fixture(spring, date))?.WinnerSide == result.WinnerSide,
+                "February's new division and the deciding November playoff must survive the January checkpoint.");
+            Debug.Log($"2023 November and year-end passed: native winner {result.WinnerTeamId}, both exchanges, salary and 2024 signup.");
         }
 
         private static IReadOnlyList<LegacyOpeningLeague.PromotionExchange> Summer2023Exchanges(

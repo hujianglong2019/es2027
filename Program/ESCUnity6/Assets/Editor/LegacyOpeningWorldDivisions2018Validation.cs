@@ -156,8 +156,8 @@ namespace ESportsClub.Editor
                     firstSummer2023.SeasonId == 2023001000 + topId && firstSummer2023.SettledMatches == 0 &&
                     finalsTable2023.SeasonId == firstSummer2023.SeasonId && finalsTable2023.SettledMatches == 132 &&
                     finalsTable2023.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2023).Rows) &&
-                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2024, 1, 1)).Count == 0,
-                    "The 2023 calendar must switch on July 1, read the settled November table in December and leave 2024 unavailable.");
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2024, 1, 1)).Count == 132,
+                    "The 2023 calendar must read the settled November table in December and publish the next overseas schedule on January 1.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
@@ -246,7 +246,7 @@ namespace ESportsClub.Editor
             Require(league.GetWorldTopDivisionFixtures(211, november30).SequenceEqual(league.GetSummer2023Fixtures(211, november30)) &&
                 actual211?.SeasonId == 2023001211 && actual211.Rows.SequenceEqual(expected211.Rows) &&
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2024, 12, 1)).Entry == LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
-                "The World Finals must use the actual 211 summer table and leave 2024 unavailable.");
+                "The World Finals must use the actual 211 summer table and await the 2024 domestic results.");
             var final = VerifyAndPlayFinals(league, new DateTime(2023, 12, 11, 11, 0, 0));
             var december22 = new DateTime(2023, 12, 22);
             var reloaded = ReloadCareer(league, december22);
@@ -597,7 +597,7 @@ namespace ESportsClub.Editor
                 june.Groups.SelectMany(group => group).Select(team => team.Id).SequenceEqual(Midseason2020Order) &&
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2024, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
-                "The original leap-year World Finals dates must preserve the archived June field and leave 2024 unavailable.");
+                "The original leap-year World Finals dates must preserve the archived June field while the next domestic qualification awaits results.");
             Debug.Log($"2020 World Finals qualification passed: five settled November 30 tables, 16 entrants and December 10 kickoff. " +
                 $"Group order {string.Join(",", finalists)}.");
             return league;
