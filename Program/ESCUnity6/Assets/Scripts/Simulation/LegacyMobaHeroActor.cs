@@ -40,6 +40,13 @@ namespace ESportsClub.Simulation
             this.stats = stats;
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             this.actions = actions ?? throw new ArgumentNullException(nameof(actions));
+            // The original tree enables its jungle task twice before rolling the combat health floor.
+            // Each OnAwake reads a route index and a camp index; camp targeting itself uses nearest distance.
+            for (int enable = 0; enable < 2; enable++)
+            {
+                random.Next();
+                random.Next();
+            }
             MinimumCombatHealthFraction = 0.7f + (float)random.NextDouble() * (0.8f - 0.7f);
         }
 

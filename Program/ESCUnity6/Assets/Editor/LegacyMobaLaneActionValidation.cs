@@ -13,10 +13,39 @@ public static class LegacyMobaLaneActionValidation
 {
     public static void Run()
     {
+        VerifyOriginalOpening();
         VerifyLaneCanReachNexus();
         VerifyJungleAndRecall();
         VerifyOriginalSkillTable();
         Debug.Log("Legacy MOBA lane action validation passed.");
+    }
+
+    private static void VerifyOriginalOpening()
+    {
+        var arena = new Arena();
+        IReadOnlyList<LegacyMobaHeroActor>[] teams = { arena.Blue, arena.Red };
+        // Original Steam replay input for 2017-02-03, immediately after MobaCoreGame.Init.
+        float[] expectedFloors =
+        {
+            0.739746451f, 0.784631133f, 0.732221067f, 0.7291909f, 0.716568768f,
+            0.7529599f, 0.7651859f, 0.764095843f, 0.7073121f, 0.7188956f
+        };
+        for (int side = 0; side < teams.Length; side++)
+            for (int role = 0; role < teams[side].Count; role++)
+                Check(teams[side][role].MinimumCombatHealthFraction == expectedFloors[side * 5 + role],
+                    $"Original seeded combat health floor for side {side}, role {role}.");
+
+        // The first moving tick chooses the closest live camp on each side, then follows the native route.
+        arena.Field.Tick(21);
+        foreach (var side in teams)
+            foreach (var hero in side)
+                hero.Tick(21);
+        Check(arena.Blue[(int)Role.Jungle].Travel.Target == new Vector2Int(4, 7) &&
+            arena.Red[(int)Role.Jungle].Travel.Target == new Vector2Int(13, 10),
+            "Original opening jungle targets.");
+        Check(arena.Blue[(int)Role.Mid].Travel.Target == new Vector2Int(7, 7) &&
+            arena.Red[(int)Role.Mid].Travel.Target == new Vector2Int(10, 10),
+            "Original opening middle-lane targets.");
     }
 
     private static void VerifyLaneCanReachNexus()
@@ -109,10 +138,9 @@ public static class LegacyMobaLaneActionValidation
             var heroes = LegacyMobaHeroCatalog.LoadOriginal();
             Actions = new LegacyMobaLaneActions(random);
             for (int role = 0; role < Blue.Length; role++)
-            {
                 Blue[role] = new LegacyMobaHeroActor(0, CreateStarter(0, (Role)role), heroes, random, Actions);
+            for (int role = 0; role < Red.Length; role++)
                 Red[role] = new LegacyMobaHeroActor(1, CreateStarter(1, (Role)role), heroes, random, Actions);
-            }
 
             Field = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), Blue, Red);
             Actions.BindBattlefield(Field);
