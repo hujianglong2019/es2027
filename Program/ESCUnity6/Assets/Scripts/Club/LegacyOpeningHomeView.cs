@@ -213,6 +213,7 @@ namespace ESportsClub.Club
             {
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
+                league.AdvanceAiMatchesThrough(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();
@@ -261,6 +262,7 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
             pregameNav.SetSelected(true);
+            CheckpointChanged?.Invoke(currentDate);
             return true;
         }
 

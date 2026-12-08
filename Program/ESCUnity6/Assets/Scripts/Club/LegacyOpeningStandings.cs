@@ -43,24 +43,33 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             var date = throughDate.Date;
             int playerId = PlayerTeam.Id;
-            int playerSlot = PlayerTeam.OriginalSlotClubId;
             var due = RegularFixtures.Where(fixture => fixture.Date.Date <= date).ToArray();
-            int dueAi = due.Count(fixture => fixture.ScheduledClub1Id != playerSlot && fixture.ScheduledClub2Id != playerSlot);
+            int dueAi = due.Count(IsAiFixture);
             var settled = matchResults.Values.Where(result => result.Fixture.RegularFixture.HasValue &&
                 result.Fixture.Date.Date <= date).ToArray();
-            int settledAi = settled.Count(result => result.Fixture.Team1Id != playerId && result.Fixture.Team2Id != playerId);
+            var settledAi = aiMatchResults.Values.Where(result => result.Fixture.Date.Date <= date).ToArray();
 
             var records = Teams.ToDictionary(team => team.Id, _ => (Wins: 0, Draws: 0, Losses: 0));
-            foreach (var result in settled)
+            void RecordWin(int winner, int loser)
             {
-                int winner = result.WinnerTeamId;
-                int loser = result.WinnerSide == 0 ? result.Fixture.Team2Id : result.Fixture.Team1Id;
                 var winningRecord = records[winner];
                 var losingRecord = records[loser];
                 winningRecord.Wins++;
                 losingRecord.Losses++;
                 records[winner] = winningRecord;
                 records[loser] = losingRecord;
+            }
+
+            foreach (var result in settled)
+                RecordWin(result.WinnerTeamId, result.WinnerSide == 0 ? result.Fixture.Team2Id : result.Fixture.Team1Id);
+            foreach (var result in settledAi)
+            {
+                int first = ResolveFixtureClub(result.Fixture.ScheduledClub1Id).Id;
+                int second = ResolveFixtureClub(result.Fixture.ScheduledClub2Id).Id;
+                if (result.WinnerSide == 0)
+                    RecordWin(first, second);
+                else
+                    RecordWin(second, first);
             }
 
             int Points(LeagueTeam team) => records[team.Id].Wins * 3 + records[team.Id].Draws;
@@ -72,7 +81,7 @@ namespace ESportsClub.Club
             (order[firstTied], order[playerRank]) = (order[playerRank], order[firstTied]);
             var rows = order.Select((team, index) => new LegacyOpeningStandings.Entry(index + 1, team, team.Id == playerId,
                 records[team.Id])).ToArray();
-            return new LegacyOpeningStandings(date, due.Length, settled.Length, dueAi, settledAi, rows);
+            return new LegacyOpeningStandings(date, due.Length, settled.Length + settledAi.Length, dueAi, settledAi.Length, rows);
         }
     }
 }

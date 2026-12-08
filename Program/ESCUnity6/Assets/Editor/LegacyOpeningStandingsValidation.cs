@@ -22,7 +22,7 @@ namespace ESportsClub.Editor
                 "Before results the original ID order must swap the player with the first tied club.");
 
             var standings = league.GetStandings(day);
-            Require(standings.ThroughDate == day && standings.Rows.Count == 12 && standings.SettledAiMatches == 0,
+            Require(standings.ThroughDate == day && standings.Rows.Count == 12,
                 "The opening table must contain all clubs and identify AI results separately.");
 
             if (result.Fixture.IsFriendly)
@@ -33,19 +33,43 @@ namespace ESportsClub.Editor
                 return standings;
             }
 
-            Require(standings.DueMatches == 6 && standings.DueAiMatches == 5 && standings.SettledMatches == 1,
-                "The first settled league result must leave all five AI fixtures unreported.");
+            Require(standings.DueMatches == 6 && standings.DueAiMatches == 5 && standings.SettledMatches == 6 &&
+                standings.SettledAiMatches == 5 && league.AdvanceAiMatchesThrough(day) == 0,
+                "The first round must include the player and all five AI fixtures exactly once.");
+
+            foreach (var fixture in league.GetAiFixturesOn(day))
+            {
+                var ai = league.GetAiResult(fixture);
+                var first = league.ResolveFixtureClub(fixture.ScheduledClub1Id);
+                var second = league.ResolveFixtureClub(fixture.ScheduledClub2Id);
+                Require(ai != null && ai.Team1Players.Select(player => player.MemberId).SequenceEqual(first.Members.Take(5).Select(member => member.Id)) &&
+                    ai.Team2Players.Select(player => player.MemberId).SequenceEqual(second.Members.Take(5).Select(member => member.Id)),
+                    "Every AI result must use the actual first five starters of its scheduled clubs.");
+            }
             var winner = standings.Rows.Single(row => row.TeamId == result.WinnerTeamId);
             int losingId = result.WinnerSide == 0 ? result.Fixture.Team2Id : result.Fixture.Team1Id;
             var loser = standings.Rows.Single(row => row.TeamId == losingId);
             Require(winner.Rank == 1 && winner.Wins == 1 && winner.Points == 3 &&
-                loser.Losses == 1 && loser.Points == 0 && standings.Rows.Sum(row => row.Played) == 2 &&
-                standings.Rows.Sum(row => row.Points) == 3,
-                "The real BO1 must award three points and its win and loss only to the participating clubs.");
+                loser.Losses == 1 && loser.Points == 0 && standings.Rows.Sum(row => row.Played) == 12 &&
+                standings.Rows.Sum(row => row.Points) == 18,
+                "Each of the six settled BO1 fixtures must contribute one win, one loss and three points.");
             return standings;
         }
 
-        internal static void CheckView(Transform schedule, LegacyOpeningStandings standings)
+        internal static void CheckRestoredAiMatches(LegacyOpeningLeague original, LegacyOpeningLeague restored, DateTime day)
+        {
+            foreach (var fixture in original.GetAiFixturesOn(day))
+            {
+                var expected = original.GetAiResult(fixture);
+                var actual = restored.GetAiResult(fixture);
+                Require(expected != null && actual != null && actual.WinnerSide == expected.WinnerSide &&
+                    actual.Team1WinType == expected.Team1WinType && actual.Team1Players.SequenceEqual(expected.Team1Players) &&
+                    actual.Team2Players.SequenceEqual(expected.Team2Players),
+                    "The checkpoint must restore the same AI winner, result type and all ten player statistics.");
+            }
+        }
+
+        internal static void CheckView(Transform schedule, LegacyOpeningLeague league, LegacyOpeningStandings standings)
         {
             var toggle = schedule.Find("Toggle Standings").GetComponent<Button>();
             var calendar = schedule.Find("Days");
@@ -72,6 +96,33 @@ namespace ESportsClub.Editor
             Click(toggle);
             Require(!table.gameObject.activeSelf && calendar.gameObject.activeSelf,
                 "Switching back must restore the existing calendar and its settled result cells.");
+
+            var aiFixtures = league.GetAiFixturesOn(standings.ThroughDate).ToArray();
+            if (aiFixtures.Length == 0)
+                return;
+            var day = standings.ThroughDate;
+            int cellIndex = day.Day - 1 + (int)new DateTime(day.Year, day.Month, 1).DayOfWeek;
+            var aiButton = calendar.GetChild(cellIndex).Find("AI Schedule").GetComponent<Button>();
+            var aiBadge = aiButton.GetComponentInChildren<Text>();
+            Require(aiBadge.text == "AI 5/5" && Renders(aiBadge), "The first league day must advertise all five settled AI fixtures.");
+            Click(aiButton);
+            var aiResults = schedule.Find("AI Match Results");
+            Require(aiResults.gameObject.activeInHierarchy && !calendar.gameObject.activeSelf,
+                "Opening the AI badge must show its schedule and scores.");
+            for (int i = 0; i < aiFixtures.Length; i++)
+            {
+                var fixture = aiFixtures[i];
+                var row = aiResults.Find("AI Game " + (i + 1));
+                var result = league.GetAiResult(fixture);
+                var score = row.Find("Score").GetComponent<Text>();
+                Require(row.Find("Team 1").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name &&
+                    row.Find("Team 2").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name &&
+                    score.text == (result.WinnerSide == 0 ? "1-0" : "0-1") && Renders(score),
+                    "Each AI score row must display the actual scheduled opponents and the stored result.");
+            }
+            Click(toggle);
+            Require(!aiResults.gameObject.activeSelf && calendar.gameObject.activeSelf,
+                "Closing the AI matchup view must return to the same calendar.");
         }
 
         private static bool Renders(Text label)

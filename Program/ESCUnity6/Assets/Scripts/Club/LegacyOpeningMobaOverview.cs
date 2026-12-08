@@ -106,6 +106,7 @@ namespace ESportsClub.Club
             var fixture = state.GetDuePlayerFixture(currentDate, isFinished);
             if (fixture == null)
                 return false;
+            state.AdvanceAiMatchesThrough(currentDate);
             Show(state, fixture, () => openDraft(state.CreateDueMobaDraft(currentDate, isFinished)));
             return true;
         }

@@ -190,7 +190,7 @@ namespace ESportsClub.Editor
                     Require(scoreCell.text.StartsWith(score, StringComparison.Ordinal) && RendersFullLabel(scoreCell),
                         "The visible club calendar must show the actual BO1 score on the played date.");
                     var standings = LegacyOpeningStandingsValidation.Check(league, day, played);
-                    LegacyOpeningStandingsValidation.CheckView(schedule, standings);
+                    LegacyOpeningStandingsValidation.CheckView(schedule, league, standings);
                     Click(scheduleDay.GetComponent<Button>());
                     Require(!schedule.gameObject.activeInHierarchy && scorecard.gameObject.activeInHierarchy,
                         "Choosing a played fixture on the calendar must reopen the scorecard.");
@@ -217,6 +217,18 @@ namespace ESportsClub.Editor
                     Require(restoredStandings.SettledMatches == standings.SettledMatches &&
                         restoredStandings.Rows.SequenceEqual(standings.Rows),
                         "The actual result must reconstruct identical season standings after a save round trip.");
+                    LegacyOpeningStandingsValidation.CheckRestoredAiMatches(league, restored, day);
+                    if (!friendly)
+                    {
+                        var checkpointType = saved.GetType();
+                        checkpointType.GetField("aiMatchResults").SetValue(saved, null);
+                        var (oldSave, oldDay) = ((LegacyOpeningLeague, DateTime))checkpointType.GetMethod("Restore", Fields)
+                            .Invoke(saved, null);
+                        Require(oldDay == day && oldSave.GetStandings(day).SettledAiMatches == 5 &&
+                            oldSave.AdvanceAiMatchesThrough(day) == 0,
+                            "A checkpoint from before AI simulation must fill its missing fixtures once.");
+                        LegacyOpeningStandingsValidation.CheckRestoredAiMatches(league, oldSave, day);
+                    }
                     var next = league.GetNextPlayerFixture(day, _ => false);
                     Require(next != null && next.Date.Date > day, "The calendar must provide the next scheduled fixture.");
                     Click(Bound<Button>(home, "continueButton"));
@@ -225,6 +237,13 @@ namespace ESportsClub.Editor
                         yield return null;
                     Require(ShowsDueMatch(home, next.Date.Date),
                         "The normal Continue button must advance past the settled match to the next pregame.");
+                    if (!friendly)
+                    {
+                        var afterContinue = league.GetStandings(next.Date);
+                        Require(afterContinue.SettledAiMatches == 10 && afterContinue.SettledMatches == 11 &&
+                            league.GetStandings(day).Rows.SequenceEqual(standings.Rows),
+                            "Continue must settle the next day's five AI fixtures without rewriting the first round.");
+                    }
                     var firstTower = progress.First(sample => sample.Player.Towers + sample.Opponent.Towers > 0);
                     Debug.Log(FormattableString.Invariant(
                         $"Native BO1 club flow passed for {day:yyyy-MM-dd} (seed {seed}, tick {played.FinishedTick}, {score}, {played.Reason}). Kills {played.Player.Kills}-{played.Opponent.Kills}, towers {played.Player.Towers}-{played.Opponent.Towers}, dragons {played.Player.Dragons}-{played.Opponent.Dragons}. First nonzero samples: kills tick {firstKill.Tick}, towers tick {firstTower.Tick}."));

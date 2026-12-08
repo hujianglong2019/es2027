@@ -143,6 +143,7 @@ namespace ESportsClub.Club
             public CompletedDraft draft;
             public bool draftAtHome;
             public MatchResult[] matchResults;
+            public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
@@ -207,6 +208,7 @@ namespace ESportsClub.Club
                 if (matchResults != null)
                     foreach (var result in matchResults)
                         result.Restore(league, day);
+                league.RestoreAiResults(aiMatchResults, day);
                 if (construction != null && construction.Length > 0)
                 {
                     league.Construction.Restore(construction, day);
@@ -241,6 +243,7 @@ namespace ESportsClub.Club
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,
                 matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
+                aiMatchResults = league.CaptureAiResults(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enum.GetValues(typeof(LegacyOpeningMobaTactics.Instruction))
                     .Cast<LegacyOpeningMobaTactics.Instruction>().Select(team.MobaTactics.GetInstructionOption).ToArray(),

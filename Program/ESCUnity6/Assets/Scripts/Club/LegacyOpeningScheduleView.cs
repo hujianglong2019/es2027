@@ -18,11 +18,13 @@ namespace ESportsClub.Club
         private readonly struct DayCell
         {
             public readonly Image Background;
-            public readonly Button ResultButton;
-            public readonly Text Number, Opponent, Kickoff;
+            public readonly Button ResultButton, AiButton;
+            public readonly Text Number, Opponent, Kickoff, AiCount;
 
-            public DayCell(Image background, Button resultButton, Text number, Text opponent, Text kickoff) =>
-                (Background, ResultButton, Number, Opponent, Kickoff) = (background, resultButton, number, opponent, kickoff);
+            public DayCell(Image background, Button resultButton, Text number, Text opponent, Text kickoff,
+                Button aiButton, Text aiCount) =>
+                (Background, ResultButton, Number, Opponent, Kickoff, AiButton, AiCount) =
+                    (background, resultButton, number, opponent, kickoff, aiButton, aiCount);
         }
 
         private readonly GameObject root;
@@ -34,7 +36,8 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningMobaResult[] dayResults = new LegacyOpeningMobaResult[Columns * Rows];
         private readonly Func<LegacyOpeningMobaResult, bool> showResult;
         private LegacyOpeningStandingsView standings;
-        private bool standingsOpen;
+        private LegacyOpeningAiResultsView aiResults;
+        private bool standingsOpen, aiResultsOpen;
         private LegacyOpeningLeague league;
         private DateTime today, month, firstMonth, lastMonth;
 
@@ -96,7 +99,13 @@ namespace ESportsClub.Club
                 var kickoff = Label("Kickoff", cell, font, string.Empty, 15,
                     new Vector2(0.08f, 0.02f), new Vector2(0.92f, 0.31f), TextAnchor.MiddleLeft);
                 kickoff.color = Muted;
-                days[index] = new DayCell(background, resultButton, number, opponent, kickoff);
+                var aiBadge = Rect("AI Schedule", cell, new Vector2(0.48f, 0.67f), new Vector2(0.95f, 0.98f));
+                aiBadge.gameObject.AddComponent<Image>().color = MatchSurface;
+                var aiButton = aiBadge.gameObject.AddComponent<Button>();
+                int aiIndex = index;
+                aiButton.onClick.AddListener(() => OpenAiDay(aiIndex));
+                var aiCount = Label("AI Coverage", aiBadge, font, string.Empty, 13, Vector2.zero, Vector2.one);
+                days[index] = new DayCell(background, resultButton, number, opponent, kickoff, aiButton, aiCount);
             }
             Close();
         }
@@ -129,18 +138,27 @@ namespace ESportsClub.Club
                 Close();
         }
 
-        private void ToggleStandings() => SetStandingsOpen(!standingsOpen);
+        private void OpenAiDay(int index)
+        {
+            var day = CalendarStart().AddDays(index);
+            aiResultsOpen = true;
+            title.text = "AI 对局";
+            standingsToggleLabel.text = "赛程";
+            SetCalendarVisible(false);
+            aiResults ??= new LegacyOpeningAiResultsView(panel, font);
+            aiResults.Show(league, day);
+        }
+
+        private void ToggleStandings() => SetStandingsOpen(!standingsOpen && !aiResultsOpen);
 
         private void SetStandingsOpen(bool open)
         {
+            aiResultsOpen = false;
+            aiResults?.Close();
             standingsOpen = open;
             title.text = open ? "联赛积分榜" : "俱乐部赛程";
             standingsToggleLabel.text = open ? "赛程" : "积分榜";
-            grid.gameObject.SetActive(!open);
-            weekdays.gameObject.SetActive(!open);
-            monthTitle.gameObject.SetActive(!open);
-            previous.gameObject.SetActive(!open);
-            next.gameObject.SetActive(!open);
+            SetCalendarVisible(!open);
             if (open)
             {
                 standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count);
@@ -154,6 +172,17 @@ namespace ESportsClub.Club
             }
         }
 
+        private void SetCalendarVisible(bool visible)
+        {
+            grid.gameObject.SetActive(visible);
+            weekdays.gameObject.SetActive(visible);
+            monthTitle.gameObject.SetActive(visible);
+            previous.gameObject.SetActive(visible);
+            next.gameObject.SetActive(visible);
+        }
+
+        private DateTime CalendarStart() => month.AddDays(-(int)month.DayOfWeek);
+
         private void MoveMonth(int direction)
         {
             month = month.AddMonths(direction);
@@ -165,12 +194,19 @@ namespace ESportsClub.Club
             monthTitle.text = month.ToString("yyyy年 M月", CultureInfo.InvariantCulture);
             previous.interactable = month > firstMonth;
             next.interactable = month < lastMonth;
-            var start = month.AddDays(-(int)month.DayOfWeek);
+            var start = CalendarStart();
             for (int index = 0; index < days.Length; index++)
             {
                 var day = start.AddDays(index);
                 var cell = days[index];
                 bool inMonth = day.Month == month.Month;
+                var aiFixtures = inMonth ? league.GetAiFixturesOn(day).ToArray() : Array.Empty<LegacyRegularSchedule.Fixture>();
+                cell.AiButton.gameObject.SetActive(aiFixtures.Length > 0);
+                if (aiFixtures.Length > 0)
+                {
+                    int settled = aiFixtures.Count(ai => league.GetAiResult(ai) != null);
+                    cell.AiCount.text = FormattableString.Invariant($"AI {settled}/{aiFixtures.Length}");
+                }
                 var fixture = inMonth ? league.GetScheduledPlayerFixture(day) : null;
                 var result = fixture == null ? null : league.GetMobaResult(fixture);
                 dayResults[index] = result;
