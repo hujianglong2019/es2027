@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -136,8 +135,10 @@ namespace ESportsClub.Editor
             while (CurrentDate() != close && Time.realtimeSinceStartupAsDouble < deadline)
                 yield return null;
             var (finalReload, finalDay) = Reload(restored, close);
-            Require(CurrentDate() == close && finalDay == close && finalReload.GetNextPlayerFixture(close, _ => false) == null,
-                "Home must stop at the original May 29 regular-season settlement with no unresolved spring fixture.");
+            var nextFixture = finalReload.GetNextPlayerFixture(close, _ => false);
+            Require(CurrentDate() == close && finalDay == close &&
+                (nextFixture == null || nextFixture.Date.Date >= close.AddDays(2)),
+                "Home must stop at the original May 29 regular-season settlement before any postseason fixture.");
             foreach (int leagueId in new[] { 211, 221, 231 })
             {
                 var final = finalReload.GetSpring2018Standings(leagueId, finalDay);
@@ -149,16 +150,9 @@ namespace ESportsClub.Editor
                         restored.GetAiResult(game).WinnerSide == finalReload.GetAiResult(game)?.WinnerSide),
                     "All three 2018 spring divisions must preserve their settled points and AI results after reload.");
             }
-            bool rejected = false;
-            try
-            {
-                Reload(finalReload, close.AddDays(1));
-            }
-            catch (TargetInvocationException exception) when (exception.InnerException is InvalidDataException)
-            {
-                rejected = true;
-            }
-            Require(rejected, "A checkpoint past the last supported spring date must be rejected.");
+            var (transition, transitionDay) = Reload(finalReload, close.AddDays(1));
+            Require(transitionDay == close.AddDays(1) && transition.GetStandings(transitionDay).SettledMatches == 132,
+                "An advance past the settled spring season must retain its final table before the first postseason fixture.");
             dateButton.onClick.Invoke();
             Require(panel.Find("Schedule Title").GetComponent<Text>().text == "2018 春季积分榜" &&
                 panel.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&

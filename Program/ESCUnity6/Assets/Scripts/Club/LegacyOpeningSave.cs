@@ -159,7 +159,7 @@ namespace ESportsClub.Club
             public MatchResult[] matchResults;
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
-            public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs;
+            public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs, spring2018Playoffs;
             public LegacyOpeningLeague.WorldCupCareer.Saved[] worldCupCareer;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
@@ -246,6 +246,7 @@ namespace ESportsClub.Club
                 league.RestoreSpring2018AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2018SeasonId), day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks >= spring2018Start))
                     result.Restore(league, day);
+                league.RestoreSpring2018Playoffs(spring2018Playoffs, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetNextSeasonMembership(day)?.LeagueId != nextCompetitionId)) ||
                     (day >= league.WinterSeasonStartDate && !league.GetSpring2018EndDate(day).HasValue))
@@ -319,6 +320,7 @@ namespace ESportsClub.Club
                 topLeagueResults = league.CaptureTopLeague(day),
                 topPromotionAiPlayoff = league.CaptureTopPromotionAiPlayoff(day),
                 winterPlayoffs = league.CaptureWinterPlayoffs(day),
+                spring2018Playoffs = league.CaptureSpring2018Playoffs(day),
                 worldCupCareer = league.CaptureWorldCupCareer(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)

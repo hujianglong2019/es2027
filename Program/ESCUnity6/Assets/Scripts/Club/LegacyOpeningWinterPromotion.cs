@@ -7,7 +7,7 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
-        private sealed class WinterExchange
+        private sealed class SeasonExchange
         {
             internal int LowerLeagueId;
             internal PromotionExchange Direct;
@@ -16,7 +16,7 @@ namespace ESportsClub.Club
             internal LegacyOpeningAiMatchResult AiResult;
         }
 
-        private Dictionary<int, WinterExchange> winterExchanges;
+        private Dictionary<int, SeasonExchange> winterExchanges;
 
         public DateTime WinterSeasonStartDate => new(OpeningDate.Year + 1, 1, 1);
 
@@ -37,16 +37,21 @@ namespace ESportsClub.Club
         {
             if (GetSummerSeasonEndDate(day) is not { } close || day.Date < close || GetWinterExchanges() is not { } exchanges)
                 return null;
-
             int summerLeague = GetNextSeasonFixtures(day)[0].SeasonId % 1000;
+            return GetPostseasonMembership(exchanges, summerLeague, WinterSeasonStartDate, day);
+        }
+
+        private NextSeasonMembership? GetPostseasonMembership(Dictionary<int, SeasonExchange> exchanges,
+            int currentLeague, DateTime nextStart, DateTime day)
+        {
             int playerSlot = PlayerTeam.OriginalSlotClubId;
             foreach (var pair in exchanges)
             {
                 var direct = pair.Value.Direct;
                 if (direct.LowerClubId == playerSlot)
-                    return new NextSeasonMembership(pair.Key, direct.UpperClubId, WinterSeasonStartDate);
+                    return new NextSeasonMembership(pair.Key, direct.UpperClubId, nextStart);
                 if (direct.UpperClubId == playerSlot)
-                    return new NextSeasonMembership(pair.Value.LowerLeagueId, direct.LowerClubId, WinterSeasonStartDate);
+                    return new NextSeasonMembership(pair.Value.LowerLeagueId, direct.LowerClubId, nextStart);
 
                 if (pair.Value.PlayerMatch is not { } playoff)
                     continue;
@@ -58,16 +63,20 @@ namespace ESportsClub.Club
                 {
                     int newLeague = playoff.IsRelegationPlayoff ? pair.Value.LowerLeagueId : pair.Key;
                     int opponent = GetMatchTeam(playoff.Team2Id).OriginalSlotClubId;
-                    return new NextSeasonMembership(newLeague, opponent, WinterSeasonStartDate);
+                    return new NextSeasonMembership(newLeague, opponent, nextStart);
                 }
             }
 
-            return new NextSeasonMembership(summerLeague, 0, WinterSeasonStartDate);
+            return new NextSeasonMembership(currentLeague, 0, nextStart);
         }
 
-        internal IReadOnlyList<PromotionExchange> GetWinterPromotionExchanges(int upperLeagueId, DateTime day)
+        internal IReadOnlyList<PromotionExchange> GetWinterPromotionExchanges(int upperLeagueId, DateTime day) =>
+            GetCompletedPromotionExchanges(GetWinterPlayoffDate(day).HasValue ? winterExchanges : null, upperLeagueId, day);
+
+        private IReadOnlyList<PromotionExchange> GetCompletedPromotionExchanges(
+            Dictionary<int, SeasonExchange> exchanges, int upperLeagueId, DateTime day)
         {
-            if (GetWinterPlayoffDate(day) is null || !winterExchanges.TryGetValue(upperLeagueId, out var exchange) ||
+            if (exchanges == null || !exchanges.TryGetValue(upperLeagueId, out var exchange) ||
                 day.Date < exchange.Playoff.Date.Date)
                 return Array.Empty<PromotionExchange>();
 
@@ -91,36 +100,47 @@ namespace ESportsClub.Club
             return new[] { exchange.Direct, new PromotionExchange(lower, upper, true) };
         }
 
-        internal void AdvanceWinterPromotionThrough(DateTime day)
+        internal void AdvanceWinterPromotionThrough(DateTime day) =>
+            AdvanceDomesticPlayoffs(GetWinterPlayoffDate(day).HasValue ? winterExchanges : null, day);
+
+        private void AdvanceDomesticPlayoffs(Dictionary<int, SeasonExchange> exchanges, DateTime day)
         {
-            if (GetWinterPlayoffDate(day) is not { } playoff || day.Date < playoff.Date)
+            if (exchanges == null)
                 return;
-            foreach (int leagueId in winterExchanges.Keys)
-                GetWinterPromotionExchanges(leagueId, day);
+            foreach (int leagueId in exchanges.Keys)
+                GetCompletedPromotionExchanges(exchanges, leagueId, day);
         }
 
         internal LegacyOpeningAiMatchResult.Saved[] CaptureWinterPlayoffs(DateTime day) =>
-            winterExchanges?.Values.Where(exchange => exchange.AiResult != null && exchange.Playoff.Date.Date <= day.Date)
+            CaptureDomesticPlayoffs(winterExchanges, day);
+
+        private static LegacyOpeningAiMatchResult.Saved[] CaptureDomesticPlayoffs(
+            Dictionary<int, SeasonExchange> exchanges, DateTime day) =>
+            exchanges?.Values.Where(exchange => exchange.AiResult != null && exchange.Playoff.Date.Date <= day.Date)
                 .Select(exchange => new LegacyOpeningAiMatchResult.Saved(exchange.AiResult)).ToArray();
 
-        internal void RestoreWinterPlayoffs(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
+        internal void RestoreWinterPlayoffs(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day) =>
+            RestoreDomesticPlayoffs(GetWinterPlayoffDate(day).HasValue ? winterExchanges : null, saved, day);
+
+        private void RestoreDomesticPlayoffs(Dictionary<int, SeasonExchange> exchanges,
+            LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
         {
             if (saved is { Length: > 0 })
             {
-                if (GetWinterPlayoffDate(day) is not { } playoff || day.Date < playoff.Date)
-                    throw new InvalidDataException("The saved winter playoffs precede their scheduled date.");
+                if (exchanges == null)
+                    throw new InvalidDataException("The saved playoffs have no completed regular season.");
                 foreach (var record in saved)
                 {
-                    if (!winterExchanges.TryGetValue(record.seasonId % 1000, out var exchange) ||
+                    if (!exchanges.TryGetValue(record.seasonId % 1000, out var exchange) || day.Date < exchange.Playoff.Date.Date ||
                         exchange.PlayerMatch != null || exchange.AiResult != null)
-                        throw new InvalidDataException("The saved winter playoff has no eligible AI matchup.");
+                        throw new InvalidDataException("The saved playoff has no eligible AI matchup on this date.");
                     exchange.AiResult = record.Restore(exchange.Playoff);
                 }
             }
-            AdvanceWinterPromotionThrough(day);
+            AdvanceDomesticPlayoffs(exchanges, day);
         }
 
-        private Dictionary<int, WinterExchange> GetWinterExchanges()
+        private Dictionary<int, SeasonExchange> GetWinterExchanges()
         {
             if (winterExchanges != null)
                 return winterExchanges;
@@ -129,16 +149,21 @@ namespace ESportsClub.Club
             if (summer.Count == 0)
                 return null;
             var close = summer[^1].Date.Date.AddDays(1);
-            if (GetStandings(close).SettledMatches != summer.Count)
-                return null;
+            return winterExchanges = BuildDomesticPlayoffs(GetSummerRegularFixtures, close);
+        }
 
+        private Dictionary<int, SeasonExchange> BuildDomesticPlayoffs(
+            Func<int, DateTime, IReadOnlyList<LegacyRegularSchedule.Fixture>> getSchedule, DateTime close)
+        {
             var divisions = new[] { config, GetMiddleRoster().Config, GetTopRoster().Config };
-            var schedules = divisions.Select(division => GetSummerRegularFixtures(division.LeagueId, close)).ToArray();
-            var tables = divisions.Select(division => GetSummerStandings(division.LeagueId, close)).ToArray();
+            var schedules = divisions.Select(division => getSchedule(division.LeagueId, close)).ToArray();
+            if (schedules.Any(schedule => schedule.Count == 0))
+                return null;
+            var tables = schedules.Select(schedule => CalculateStandings(schedule, close)).ToArray();
             if (tables.Where((table, i) => table.SettledMatches != schedules[i].Count).Any())
                 return null;
 
-            var exchanges = new Dictionary<int, WinterExchange>();
+            var exchanges = new Dictionary<int, SeasonExchange>();
             for (int i = 0; i < divisions.Length - 1; i++)
             {
                 var lower = divisions[i];
@@ -156,7 +181,7 @@ namespace ESportsClub.Club
                 var fixture = new LegacyRegularSchedule.Fixture(upperTable.SeasonId, upperSchedule.Count, 0,
                     upper.RelegationPlayoffRanks.Single() - 1, lower.PromotionPlayoffRanks.Single() - 1,
                     upperPlayoff.OriginalSlotClubId, lowerPlayoff.OriginalSlotClubId, upper.RelegationMatchType, date);
-                var exchange = new WinterExchange { LowerLeagueId = lower.LeagueId, Direct = new PromotionExchange(lowerDirect, upperDirect, false), Playoff = fixture };
+                var exchange = new SeasonExchange { LowerLeagueId = lower.LeagueId, Direct = new PromotionExchange(lowerDirect, upperDirect, false), Playoff = fixture };
                 if (upperPlayoff.Id == PlayerTeam.Id || lowerPlayoff.Id == PlayerTeam.Id)
                 {
                     bool defending = upperPlayoff.Id == PlayerTeam.Id;
@@ -166,7 +191,7 @@ namespace ESportsClub.Club
                 }
                 exchanges.Add(upper.LeagueId, exchange);
             }
-            return winterExchanges = exchanges;
+            return exchanges;
         }
     }
 }

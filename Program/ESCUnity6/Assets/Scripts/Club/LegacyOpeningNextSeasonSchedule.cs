@@ -111,7 +111,7 @@ namespace ESportsClub.Club
         internal DateTime GetCalendarEndDate(DateTime day)
         {
             if (GetSpring2018EndDate(day) is { } springEnd)
-                return springEnd;
+                return GetSpring2018PlayoffDate(day).HasValue ? Summer2018StartDate : springEnd;
             if (GetSummerSeasonEndDate(day) is { } summerEnd)
                 return GetWinterPlayoffDate(day).HasValue ? WinterSeasonStartDate : summerEnd;
             return GetClosingResult().HasValue ? NextSeasonStartDate : RegularSeasonEndDate;

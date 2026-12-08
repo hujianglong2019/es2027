@@ -133,6 +133,9 @@ namespace ESportsClub.Editor
             var winter = ValidateWinterSeason();
             while (winter.MoveNext())
                 yield return winter.Current;
+            var springPlayoffs = ValidateSpring2018Postseason();
+            while (springPlayoffs.MoveNext())
+                yield return springPlayoffs.Current;
         }
 
         private static IEnumerator ValidateSummerSeason(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
@@ -716,6 +719,7 @@ namespace ESportsClub.Editor
             {
                 1 => new int[leaders.Length],
                 2 => RunnerUpLosses(leaders, rounds.Length),
+                11 => RelegationPlayoffLosses(leaders, rounds.Length),
                 12 => Enumerable.Repeat(2, leaders.Length).ToArray(),
                 _ => throw new ArgumentOutOfRangeException(nameof(placement))
             };

@@ -553,7 +553,8 @@ namespace ESportsClub.Club
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
             if (day >= WinterSeasonStartDate)
-                return GetSpring2018PlayerFixture(day);
+                return GetSpring2018PlayerFixture(day) ??
+                    (GetSpring2018PlayoffDate(day)?.Date == day ? GetSpring2018Playoff() : null);
             if (day >= NextSeasonStartDate)
             {
                 if (GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day, out fixture))

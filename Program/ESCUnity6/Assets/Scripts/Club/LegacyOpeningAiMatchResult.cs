@@ -119,6 +119,7 @@ namespace ESportsClub.Club
                 if (ReferenceEquals(schedule, active))
                     counted += advanced;
             }
+            AdvanceSpring2018PromotionThrough(day);
             AdvanceWorldCupCareerThrough(day);
             return counted;
         }
