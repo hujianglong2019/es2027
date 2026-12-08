@@ -40,6 +40,14 @@ namespace ESportsClub.Editor
                     "January must draw one original age band rate per ability, including the terminal band.");
             }
 
+            foreach (var trainee in trainees.Select(member => TrainingMember(league, member.Id)))
+            {
+                int attributes = trainee.Draft.Abilities.Count;
+                float eligible = (trainee.Draft.Potential / attributes) * 0.6f + 3f;
+                InvokeRegionalCup(league, "ReplaceTrainingMember", trainee, trainee.Experience,
+                    Array.AsReadOnly(Enumerable.Repeat(eligible, attributes).ToArray()), trainee.Draft.Endurance);
+            }
+
             DateTime fifteenth = new(year, 2, 15);
             Require((bool)InvokeRegionalCup(training, "TryStart", trainees[0].Id, 10101, false, fifteenth.AddDays(-7)) &&
                 (bool)InvokeRegionalCup(training, "TryStart", trainees[1].Id, 10101, false, fifteenth.AddDays(-6)),
