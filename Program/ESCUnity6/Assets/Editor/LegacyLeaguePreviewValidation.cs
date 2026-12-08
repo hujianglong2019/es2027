@@ -934,6 +934,7 @@ namespace ESportsClub.Editor
                 "A recommendation must update the real draft and the original blue ban slot.");
             var pass = Bound<Button>(board, "pass");
             ValidateDraftSkillGuide(board, draft, pass);
+            ValidateDraftDetailedChoice(board, draft, pass);
             Click(pass);
             Require(draft.IsComplete && draft.PlayerPicks.All(pick => pick.HasValue) &&
                 draft.OpponentPicks.All(pick => pick.HasValue) && !pass.IsInteractable() &&
@@ -945,6 +946,7 @@ namespace ESportsClub.Editor
             Require(draft.IsComplete && !pass.IsInteractable(),
                 "The guide must also open after the draft without re-enabling the simulator handoff.");
             ValidateDraftHeroSwap(board, draft);
+            ValidateDraftDetailedSkills(board, draft);
             var returnToClub = board.GetComponentsInChildren<Button>().Single(button => button.name == "Return To Club");
             var playerHeroes = draft.PlayerPicks.Select(pick => pick.Value.HeroId).ToArray();
             Require(RendersFullLabel(returnToClub.GetComponentInChildren<Text>()),
@@ -965,6 +967,92 @@ namespace ESportsClub.Editor
                 Bound<Text>(home, "date").text == fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 "Resuming a draft must retain the exact picks and fixture day.");
         }
+
+        private static void ValidateDraftDetailedChoice(LegacyOpeningMobaDraftBoard board,
+            LegacyOpeningMobaDraft draft, Button pass)
+        {
+            var detail = Bound<Button>(board, "detail");
+            Require(detail.IsInteractable() && draft.RequiresPlayerChoice,
+                "Details must enable on the player's manual turn.");
+            Click(detail);
+            var panel = board.transform.Find("Draft Details");
+            var red = panel.Find("Details Frame/Red Details");
+            var blue = panel.Find("Details Frame/Blue Details");
+            var confirm = NamedButton(panel, "Confirm Selection");
+            int fullCount = blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal));
+            Require(fullCount > 6 && fullCount == red.GetComponentsInChildren<Button>()
+                .Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) &&
+                !pass.IsInteractable() && !confirm.IsInteractable(),
+                "The detail overlay must expose both full hero pools and suspend controls below it.");
+            Click(NamedButton(blue, "Mastery Filter"));
+            Require(blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) < fullCount,
+                "The original exact mastery filter must narrow the active hero pool.");
+            Click(NamedButton(blue, "Role Filter"));
+            Click(NamedButton(blue, "Starter 2"));
+            Require(blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) == fullCount,
+                "Selecting a different starter must clear both filters.");
+            Click(NamedButton(red, "Hero " + draft.OpponentBans[0]));
+            Require(!confirm.IsInteractable(), "Already used heroes can be inspected without being selected.");
+            int candidate = draft.GetHeroSuggestions(0).First(entry => entry.CanChoose).HeroId;
+            Click(NamedButton(red, "Hero " + candidate));
+            Require(confirm.IsInteractable() && draft.PlayerBans.Count == 1,
+                "Selecting an available opponent-pool hero must wait for confirmation.");
+            Click(NamedButton(panel, "Close Details"));
+            Require(!panel.gameObject.activeSelf && draft.PlayerBans.Count == 1 && pass.IsInteractable(),
+                "Closing details must discard the unconfirmed hero.");
+
+            var random = new System.Random(42);
+            var begin = typeof(LegacyOpeningMobaDraftBoard).GetMethod("BeginTurn", BindingFlags.Instance | BindingFlags.NonPublic);
+            while (draft.CurrentTurn is { StarterPosition: null })
+            {
+                if (!draft.RequiresPlayerChoice)
+                {
+                    draft.AdvanceAutomatic(random);
+                    begin.Invoke(board, null);
+                    continue;
+                }
+                int ban = draft.GetHeroSuggestions(0).First(entry => entry.CanChoose).HeroId;
+                Click(detail);
+                Click(NamedButton(red, "Hero " + ban));
+                Click(confirm);
+                Require(draft.PlayerBans.Last() == ban && !panel.gameObject.activeSelf && !detail.IsInteractable(),
+                    "Confirming details must commit the chosen ban and close the manual-only overlay on the red turn.");
+            }
+            Require(draft.CurrentTurn?.StarterPosition == 0 && draft.RequiresPlayerChoice,
+                "The completed ban phase must reach the first manual hero pick.");
+            int pick = draft.GetHeroSuggestions(0).First(entry => entry.CanChoose).HeroId;
+            Click(detail);
+            Click(NamedButton(blue, "Hero " + pick));
+            Require(draft.PlayerPicks[0] == null, "Selecting a hero in pick details must not commit before confirmation.");
+            Click(confirm);
+            Require(draft.PlayerPicks[0]?.HeroId == pick && !panel.gameObject.activeSelf,
+                "Confirming pick details must place the exact selected hero on the current starter.");
+        }
+
+        private static void ValidateDraftDetailedSkills(LegacyOpeningMobaDraftBoard board, LegacyOpeningMobaDraft draft)
+        {
+            Click(Bound<Button>(board, "detail"));
+            var panel = board.transform.Find("Draft Details");
+            var blue = panel.Find("Details Frame/Blue Details");
+            var red = panel.Find("Details Frame/Red Details");
+            int lane = Enumerable.Range(0, 5).First(position => draft.GetPlayerSkillSuggestions(position).Count > 0);
+            Click(NamedButton(blue, "Starter " + (lane + 1)));
+            var skill = NamedButton(blue, "Hero Skill 1");
+            var choices = draft.GetPlayerSkillSuggestions(lane).Select(option => option.Index).OrderBy(index => index).ToArray();
+            Require(skill.IsInteractable(), "Finished details must enable applicable skills on the selected blue hero.");
+            Click(skill);
+            Require(draft.PlayerPicks[lane].Value.SkillIndex == choices[0],
+                "Choosing a listed skill must immediately update the real finished draft.");
+            Click(NamedButton(red, "Starter " + (lane + 1)));
+            Require(red.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Hero Skill ", StringComparison.Ordinal))
+                .All(button => !button.IsInteractable()), "Opponent skills in finished details are read-only.");
+            Click(NamedButton(panel, "Confirm Selection"));
+            Require(!panel.gameObject.activeSelf && draft.IsComplete,
+                "Confirming finished skills must return to the same completed draft.");
+        }
+
+        private static Button NamedButton(Transform panel, string button) =>
+            panel.GetComponentsInChildren<Button>().Single(control => control.name == button);
 
         private static void ValidateDraftHeroSwap(LegacyOpeningMobaDraftBoard board, LegacyOpeningMobaDraft draft)
         {

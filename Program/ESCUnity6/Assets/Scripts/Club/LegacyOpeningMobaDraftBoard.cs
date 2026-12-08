@@ -45,7 +45,7 @@ namespace ESportsClub.Club
 
         [SerializeField] private Side player, opponent;
         [SerializeField] private Text timer, turnTip, passLabel;
-        [SerializeField] private Button manual, fullAuto, customAuto, pass, restraint;
+        [SerializeField] private Button manual, fullAuto, customAuto, pass, restraint, detail;
         [SerializeField] private CanvasGroup boardInput;
         [SerializeField] private LegacyOpeningMobaSkillGuide skillGuidePrefab;
         [SerializeField] private LegacyOpeningMobaDraftAdvice advice;
@@ -65,6 +65,7 @@ namespace ESportsClub.Club
         private Team opposingTeam;
         private System.Random random;
         private LegacyOpeningMobaSkillGuide skillGuide;
+        private LegacyOpeningMobaDraftDetails draftDetails;
         private Button returnToClub;
         private LegacyOpeningMobaDraftSwap.Session heroSwap;
         private int? advicePosition;
@@ -85,6 +86,7 @@ namespace ESportsClub.Club
             customAuto.onClick.AddListener(() => SelectMode(Mode.CustomAuto));
             pass.onClick.AddListener(Pass);
             restraint.onClick.AddListener(OpenSkillGuide);
+            detail.onClick.AddListener(OpenDraftDetails);
             returnToClub = Instantiate(customAuto, customAuto.transform.parent, false);
             returnToClub.name = "Return To Club";
             returnToClub.GetComponentInChildren<Text>(true).text = "返回俱乐部";
@@ -113,6 +115,31 @@ namespace ESportsClub.Club
         {
             skillGuide.gameObject.SetActive(false);
             SetBoardInput(true);
+        }
+
+        private void OpenDraftDetails()
+        {
+            if ((!draft.IsComplete && !draft.RequiresPlayerChoice) || draftDetails?.IsOpen == true ||
+                (skillGuide != null && skillGuide.gameObject.activeSelf))
+                return;
+            draftDetails ??= new LegacyOpeningMobaDraftDetails(transform, turnTip.font, lanes, levelLabels,
+                Localize, CloseDraftDetails, ChooseDetailedHero, ApplyDetailedSkill);
+            SetBoardInput(false);
+            draftDetails.Show(league, draft, opposingTeam);
+        }
+
+        private void CloseDraftDetails()
+        {
+            draftDetails.Close();
+            SetBoardInput(true);
+        }
+
+        private void ChooseDetailedHero(int hero)
+        {
+            if (!draft.RequiresPlayerChoice || !draft.IsAvailable(hero))
+                return;
+            CloseDraftDetails();
+            ChooseHero(hero);
         }
 
         private void SetBoardInput(bool enabled)
@@ -199,11 +226,14 @@ namespace ESportsClub.Club
         private void ChooseSkill(int index)
         {
             if (draft.IsComplete && advicePosition is int position)
-            {
-                draft.SetPlayerSkill(position, index);
-                Refresh();
-                SelectionCompleted?.Invoke();
-            }
+                ApplyDetailedSkill(position, index);
+        }
+
+        private void ApplyDetailedSkill(int position, int index)
+        {
+            draft.SetPlayerSkill(position, index);
+            Refresh();
+            SelectionCompleted?.Invoke();
         }
 
         private void Inspect(int position)
@@ -253,6 +283,7 @@ namespace ESportsClub.Club
             SetModeButton(returnToClub, done, true);
             passLabel.text = Copy(done ? "STARTMATCH" : "PASS");
             pass.interactable = !done; // There is no match simulator handoff yet.
+            detail.interactable = done || draft.RequiresPlayerChoice;
 
             if (advicePosition is not int position)
                 advice.Hide(immediate: done || draft.HasPassed);

@@ -250,7 +250,7 @@ namespace ESportsClub.Club
             return RankedSkillOptions(player, position, playerPicks[position].Value.HeroId).Take(6).ToArray();
         }
 
-        private bool IsAvailable(int heroId) => league.DevelopmentRules.ContainsChampion(heroId) && !used.Contains(heroId);
+        internal bool IsAvailable(int heroId) => league.DevelopmentRules.ContainsChampion(heroId) && !used.Contains(heroId);
 
         private void CommitHero(Turn turn, int heroId)
         {

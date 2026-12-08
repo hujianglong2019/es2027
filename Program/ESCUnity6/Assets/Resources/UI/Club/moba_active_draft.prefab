@@ -7632,6 +7632,7 @@ MonoBehaviour:
   pass: {fileID: 11491434}
   advice: {fileID: 11479290}
   restraint: {fileID: 11461528}
+  detail: {fileID: 11496170}
   boardInput: {fileID: 22500002}
   skillGuidePrefab: {fileID: 11419900, guid: d59096c0193eac64390996089c975f6a, type: 3}
   roundSeconds: 3
