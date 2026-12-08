@@ -111,7 +111,7 @@ namespace ESportsClub.Club
             {
                 var date = new DateTime(fixtureTicks);
                 if (isCup && date.Date <= day)
-                    league.AdvanceOpeningCupThrough(date);
+                    league.PrepareOpeningCupResult(date, seasonId);
                 if (date.Date > day || league.GetScheduledPlayerFixture(date) is not { } fixture ||
                     fixture.Date != date || fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
                     fixture.IsPromotionPlayoff != isPromotionPlayoff || fixture.IsCup != isCup ||
@@ -144,6 +144,7 @@ namespace ESportsClub.Club
             public string clubName, manager, badge, nation, region;
             public int leagueId, gameSeed, unitySeed, days;
             public LegacyOpeningLeague.OpeningCup.Saved openingCup;
+            public LegacyOpeningLeague.OpeningCup.Saved[] openingCups;
             public SetupStep[] setup;
             public Email[] blocked, automatic;
             public bool welcomeRead;
@@ -213,9 +214,7 @@ namespace ESportsClub.Club
                 if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
-                bool hasCupRegistration = openingCup is { registrationTicks: > 0 };
-                if (hasCupRegistration)
-                    league.Cup.Restore(openingCup, day);
+                league.RestoreOpeningCups(openingCup, openingCups, day, spring: true);
                 int firstSeasonId = league.RegularFixtures[0].SeasonId;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
                 var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks).ToArray();
@@ -224,6 +223,7 @@ namespace ESportsClub.Club
                 foreach (var result in playerResults.Where(result => result.fixtureTicks < secondSeasonStart))
                     result.Restore(league, day);
                 league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
+                league.RestoreOpeningCups(openingCup, openingCups, day, spring: false);
 
                 // The first season's settled exchanges define the identities of all summer fixtures.
                 league.RestoreAiResults(league.GetNextSeasonFixtures(day), aiMatchResults?.Where(result => result.seasonId != firstSeasonId), day);
@@ -259,11 +259,7 @@ namespace ESportsClub.Club
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
                 league.Payroll.Restore(payroll, day);
-                if (hasCupRegistration)
-                {
-                    league.Cup.FinishRestore(day);
-                    league.AdvanceOpeningCupThrough(day);
-                }
+                league.FinishRestoringOpeningCups(day);
                 return (league, day);
             }
         }
@@ -279,7 +275,7 @@ namespace ESportsClub.Club
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                 nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
                 gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
-                openingCup = league.CaptureOpeningCup(day),
+                openingCups = league.CaptureOpeningCups(day),
                 setup = setup.ToArray(),
                 blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
                 automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),

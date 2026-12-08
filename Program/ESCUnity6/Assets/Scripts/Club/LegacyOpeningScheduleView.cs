@@ -245,7 +245,7 @@ namespace ESportsClub.Club
                     timing = FormattableString.Invariant($"{blue}-{red}");
                 }
                 cell.Kickoff.text = fixture == null ? string.Empty : timing + " · " +
-                    (fixture.IsCup ? LegacyOpeningLeague.CupRoundNames[fixture.CupRound] :
+                    (fixture.IsCup ? league.GetOpeningCup(fixture.CompetitionId).RoundName(fixture.CupRound) :
                         fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
                         fixture.IsPromotionPlayoff ? "晋级附加赛" : "友谊赛");
             }

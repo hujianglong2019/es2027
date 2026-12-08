@@ -1,0 +1,113 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningCupDefinition
+    {
+        private static readonly int[] SupportedCups = { 501, 14, 22, 29, 32 };
+
+        internal readonly struct Invitation
+        {
+            internal readonly string Division;
+            internal readonly int Count;
+
+            internal Invitation(string rule, string context)
+            {
+                var parts = rule.Split('-');
+                if (parts.Length != 3 || parts[0] != "RAND" || parts[1].Length != 3 ||
+                    !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count <= 0)
+                    throw new InvalidDataException($"{context} has an unsupported invitation '{rule}'.");
+                (Division, Count) = (parts[1], count);
+            }
+        }
+
+        internal readonly int Id, BaseDay, FirstYear, RepeatYears;
+        internal readonly string Name;
+        internal readonly int[] Days, Systems;
+        internal readonly bool ReseedSemifinals;
+        internal readonly Invitation[] Invitations;
+
+        internal LegacyOpeningCupDefinition(int id, LuaTable cups, LuaTable phases)
+        {
+            Id = id;
+            string context = $"CfgCup[{id}]";
+            using var cup = Table(cups, id, "CfgCup");
+            Name = cup.Get<string>("nameCN");
+            BaseDay = Integer(cup, "date", context);
+            var cycle = Integers(cup, "cycle", context);
+            if (string.IsNullOrWhiteSpace(Name) || cycle.Length != 2 || cycle[1] < 1 ||
+                cup.Get<string>("game") != "MOBA" || BaseDay is < 1 or > 360)
+                throw new InvalidDataException($"{context} has invalid cup metadata.");
+            (FirstYear, RepeatYears) = (cycle[0], cycle[1]);
+
+            using var groups = Table(cup, "phase", context);
+            if (groups.Length is < 1 or > 2)
+                throw new InvalidDataException($"{context} is not an eight-team knockout cup.");
+            using var firstGroup = Phase(phases, groups, 1, context);
+            ReseedSemifinals = groups.Length == 2;
+            int[] firstDays = Integers(firstGroup, "roundDay", context);
+            var invitations = Strings(firstGroup, "teams", context).Select(rule => new Invitation(rule, context)).ToList();
+            int invited = invitations.Sum(invitation => invitation.Count);
+            if (Integer(firstGroup, "teamCount", context) != 8 || Integer(firstGroup, "forceEntry", context) != 0 ||
+                firstGroup.Get<string>("type") != "KnockOut" || invited > 7 ||
+                firstDays.Length != (ReseedSemifinals ? 1 : 3))
+                throw new InvalidDataException($"{context} has an unsupported first phase.");
+            if (invited < 7)
+            {
+                var replacements = Strings(firstGroup, "replaceTeams", context);
+                var replacement = new Invitation(replacements.First(), context);
+                invitations.Add(replacement);
+                invited += replacement.Count;
+            }
+            if (invited != 7)
+                throw new InvalidDataException($"{context} must fill seven AI slots and one player slot.");
+            Invitations = invitations.ToArray();
+            var systems = ReadSystems(firstGroup, context);
+            if (ReseedSemifinals)
+            {
+                using var finals = Phase(phases, groups, 2, context);
+                if (Integer(firstGroup, "promotionCount", context) != 4 ||
+                    Integer(finals, "teamCount", context) != 4 || finals.Get<string>("type") != "KnockOut" ||
+                    !Strings(finals, "teams", context).SequenceEqual(new[] { "APT-NO-4" }))
+                    throw new InvalidDataException($"{context} must advance the four qualifying winners.");
+                var finalDays = Integers(finals, "roundDay", context);
+                Days = firstDays.Concat(finalDays.Select(day => firstDays[^1] + 1 + day)).ToArray();
+                Systems = systems.Concat(ReadSystems(finals, context)).ToArray();
+            }
+            else
+            {
+                Days = firstDays;
+                Systems = systems;
+            }
+            if (Days.Length != 3 || Systems.Length != Days.Length || Days[0] < 0 ||
+                !Days.SequenceEqual(Days.Distinct().OrderBy(day => day)) ||
+                Systems.Any(format => !LegacyOpeningLeague.SupportsMobaSeries(format)))
+                throw new InvalidDataException($"{context} has an unsupported round calendar or series format.");
+        }
+
+        internal static IReadOnlyDictionary<int, LegacyOpeningCupDefinition> Load(LuaTable scope)
+        {
+            using var cups = Table(scope, "CfgCup", "CfgCompetition.lua");
+            using var phases = Table(scope, "CfgCupPhase", "CfgCompetition.lua");
+            return SupportedCups.ToDictionary(id => id, id => new LegacyOpeningCupDefinition(id, cups, phases));
+        }
+
+        private static LuaTable Phase(LuaTable phases, LuaTable groups, int index, string context)
+        {
+            using var group = Table(groups, index, context + ".phase");
+            if (group.Length != 1)
+                throw new InvalidDataException($"{context} must have one bracket per phase.");
+            return Table(phases, Integer(group, 1, context + ".phase"), "CfgCupPhase");
+        }
+
+        private static int[] ReadSystems(LuaTable phase, string context) =>
+            Strings(phase, "system", context).Select(value => value.StartsWith("BO", StringComparison.Ordinal) &&
+                int.TryParse(value.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int format) ? format : 0).ToArray();
+    }
+}

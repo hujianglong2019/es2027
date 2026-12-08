@@ -14,8 +14,10 @@ namespace ESportsClub.Club
         private readonly Action onRegistered;
         private readonly Text title, dates, registrationStatus;
         private readonly Text[] rows = new Text[7];
-        private readonly Button register;
+        private readonly Button register, previous, next;
         private LegacyOpeningLeague league;
+        private LegacyOpeningLeague.OpeningCup[] cups;
+        private int selection;
         private DateTime today;
 
         internal LegacyOpeningCupView(Transform parent, Font font, Action onRegistered)
@@ -26,9 +28,11 @@ namespace ESportsClub.Club
             root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.81f);
             var panel = Rect("Cup Panel", overlay, new Vector2(0.15f, 0.11f), new Vector2(0.85f, 0.89f));
             panel.gameObject.AddComponent<Image>().color = Surface;
-            title = AddText("Cup Title", panel, font, "", 29, 0.90f, 0.98f);
+            title = Label("Cup Title", panel, font, "", 29, new Vector2(0.15f, 0.90f), new Vector2(0.85f, 0.98f));
             dates = AddText("Cup Dates", panel, font, "", 18, 0.83f, 0.90f);
             registrationStatus = AddText("Cup Status", panel, font, "", 19, 0.73f, 0.81f);
+            previous = AddButton("Previous Cup", panel, font, "上一项", 0.035f, 0.145f, () => Move(-1), 0.90f, 0.975f);
+            next = AddButton("Next Cup", panel, font, "下一项", 0.855f, 0.965f, () => Move(1), 0.90f, 0.975f);
             for (int index = 0; index < rows.Length; index++)
             {
                 float top = 0.72f - index * 0.078f;
@@ -48,6 +52,10 @@ namespace ESportsClub.Club
         {
             league = state;
             today = day.Date;
+            cups = league.OpeningCups.ToArray();
+            selection = Array.FindIndex(cups, cup => today <= cup.LastDay);
+            if (selection < 0)
+                selection = cups.Length - 1;
             Refresh();
             root.transform.SetAsLastSibling();
             root.SetActive(true);
@@ -55,7 +63,7 @@ namespace ESportsClub.Club
 
         private void Register()
         {
-            if (!league.Cup.Register(today))
+            if (!cups[selection].Register(today))
                 return;
             onRegistered();
             Refresh();
@@ -63,7 +71,9 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
-            var cup = league.Cup;
+            var cup = cups[selection];
+            previous.interactable = selection > 0;
+            next.interactable = selection + 1 < cups.Length;
             title.text = cup.Name;
             dates.text = FormattableString.Invariant($"报名 {cup.RegistrationOpen:MM/dd}–{cup.FirstDay.AddDays(-1):MM/dd}   比赛 {cup.FirstDay:MM/dd}–{cup.LastDay:MM/dd}");
             register.gameObject.SetActive(cup.CanRegister(today));
@@ -91,23 +101,32 @@ namespace ESportsClub.Club
                         score = match.First.Id == player.Team1Id ? $"{blue} - {red}" : $"{red} - {blue}";
                     }
                     row.text = FormattableString.Invariant(
-                        $"{match.Fixture.Date:MM/dd HH:mm}    {LegacyOpeningLeague.CupRoundNames[match.Fixture.RoundIndex]}  BO{match.Fixture.MatchType}    {match.First.Name}   {score}   {match.Second.Name}");
+                        $"{match.Fixture.Date:MM/dd HH:mm}    {cup.RoundName(match.Fixture.RoundIndex)}  BO{match.Fixture.MatchType}    {match.First.Name}   {score}   {match.Second.Name}");
                 }
                 else if (count == 0 && index < 3)
                 {
-                    int system = index == 0 ? 1 : 3;
                     row.text = FormattableString.Invariant(
-                        $"{cup.FirstDay.AddDays(index):MM/dd} 11:00    {LegacyOpeningLeague.CupRoundNames[index]}  BO{system}");
+                        $"{cup.RoundDate(index):MM/dd HH:mm}    {cup.RoundName(index)}  BO{cup.SeriesFormat(index)}");
                 }
             }
+        }
+
+        private void Move(int direction)
+        {
+            int index = selection + direction;
+            if ((uint)index >= cups.Length)
+                return;
+            selection = index;
+            Refresh();
         }
 
         private static Text AddText(string name, Transform parent, Font font, string text, int size, float bottom, float top) =>
             Label(name, parent, font, text, size, new Vector2(0.04f, bottom), new Vector2(0.96f, top), TextAnchor.MiddleLeft);
 
-        private static Button AddButton(string name, Transform parent, Font font, string text, float left, float right, Action click)
+        private static Button AddButton(string name, Transform parent, Font font, string text, float left, float right, Action click,
+            float bottom = 0.045f, float top = 0.14f)
         {
-            var rect = Rect(name, parent, new Vector2(left, 0.045f), new Vector2(right, 0.14f));
+            var rect = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top));
             rect.gameObject.AddComponent<Image>().color = Line;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = rect.GetComponent<Image>();

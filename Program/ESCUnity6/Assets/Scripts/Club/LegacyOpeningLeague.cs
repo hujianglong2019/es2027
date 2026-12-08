@@ -532,7 +532,7 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture))
                 return fixture;
-            if (openingCup?.GetPlayerFixture(day.Date) is { } cupFixture)
+            if (GetOpeningCupFixture(day) is { } cupFixture)
                 return cupFixture;
             if (day.Date >= NextSeasonStartDate)
                 return GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day.Date, out fixture)
