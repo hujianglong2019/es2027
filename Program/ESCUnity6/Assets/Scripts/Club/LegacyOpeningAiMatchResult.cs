@@ -137,6 +137,7 @@ namespace ESportsClub.Club
             AdvanceSummer2022PromotionThrough(day);
             AdvanceSpring2023PromotionThrough(day);
             AdvanceSummer2023PromotionThrough(day);
+            counted += AdvanceCareerAiMatchesThrough(day);
             AdvanceWorldCupCareerThrough(day);
             return counted;
         }
