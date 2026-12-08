@@ -86,12 +86,17 @@ namespace ESportsClub.Club
                     positions[i].text = positionLabel(member.Draft.Positions[i]);
             }
 
-            var contract = member.Contract;
+            var contract = league.ContractAt(member, date);
             salaryAndExpiration.text = string.Format(CultureInfo.InvariantCulture, salaryFormat,
                 Dollars(contract.MonthlySalary), contract.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
             playerValue.text = valueLabel + " " + Dollars(contract.PlayerValue);
             if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
-                salaryAndExpiration.text += FormattableString.Invariant($"\n{contract.RenewalWindowStart:dd/MM/yyyy} 起可协商续约");
+            {
+                if (league.ContractMarket.PendingContract(member, date) is { } pending)
+                    salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {pending.StartDate:dd/MM/yyyy} 生效 · {Dollars(pending.MonthlySalary)}/月");
+                else
+                    salaryAndExpiration.text += FormattableString.Invariant($"\n{contract.RenewalWindowStart:dd/MM/yyyy} 起可协商续约");
+            }
             expiringSoon.SetActive(date.Date >= contract.RenewalWindowStart.Date);
             status.Show(member.Draft);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);

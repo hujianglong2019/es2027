@@ -188,7 +188,6 @@ namespace ESportsClub.Club
             isFixtureFinished = _ => false;
             RefreshBalance();
             credit.text = league.InitialCredit.ToString(CultureInfo.InvariantCulture);
-            cupPoints.text = LegacyOpeningLeague.InitialCupPoints.ToString(CultureInfo.InvariantCulture);
             var club = league.PlayerClub;
             clubBadge.ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
             if (mailbox != null)
@@ -494,7 +493,7 @@ namespace ESportsClub.Club
 
         private Color FundsColor(LegacyOpeningLeague state)
         {
-            long monthlyCost = state.MonthlyPayroll;
+            long monthlyCost = state.MonthlyPayrollOn(currentDate);
             long remainingMonths = monthlyCost == 0 ? long.MaxValue : state.Balance / monthlyCost;
             return remainingMonths >= 12 ? green : remainingMonths >= 6 ? yellow : red;
         }
@@ -502,6 +501,7 @@ namespace ESportsClub.Club
         private void RefreshBalance()
         {
             funds.text = FormattableString.Invariant($"${league.Balance:N0}");
+            cupPoints.text = league.CupPoints.ToString(CultureInfo.InvariantCulture);
             funds.color = FundsColor(league);
         }
 
@@ -586,7 +586,7 @@ namespace ESportsClub.Club
             pregame?.Close();
             email.SetSelected(false);
             finance ??= new LegacyOpeningFinanceView(transform, funds.font);
-            finance.Show(league, FundsColor(league));
+            finance.Show(league, FundsColor(league), currentDate);
         }
 
         private void OpenFacility()

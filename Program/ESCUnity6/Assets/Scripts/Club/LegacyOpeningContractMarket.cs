@@ -1,0 +1,423 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+using static ESportsClub.Club.LegacyOpeningRecruitment;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
+using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
+using Terms = ESportsClub.Club.LegacyOpeningContracts.Terms;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningContractMarket
+    {
+        private const int WindowDays = 30;
+        private const int RenewalImpressionMinimum = -5;
+        private const int MinimumMatchStarters = LegacyOpeningMobaTactics.StarterCount;
+
+        internal enum Operation { Transfer, Renew, Refusal }
+
+        [Serializable]
+        internal struct Record
+        {
+            public Operation operation;
+            public int memberId, wage, length, penalty, signingFee;
+            public bool starter;
+            public long dayTicks;
+        }
+
+        internal sealed class Listing
+        {
+            internal readonly Team Seller;
+            internal readonly Member Player;
+            internal readonly Terms Contract;
+            internal readonly long Cash;
+            internal readonly int CupPoints;
+            private readonly float exactCashCost;
+
+            internal Listing(Team seller, Member member, Terms contract, float cash, int points)
+            {
+                Seller = seller;
+                Player = member;
+                Contract = contract;
+                exactCashCost = cash;
+                Cash = (long)cash;
+                CupPoints = points;
+            }
+
+            internal bool HasCash(long balance) => exactCashCost <= 0 || balance >= exactCashCost;
+        }
+
+        internal sealed class Rules
+        {
+            private readonly (float Minimum, float Maximum) listingPrice, listingAmount;
+            private readonly (float Star, float A, int B)[] points;
+            private readonly Dictionary<int, (string Type, string[] Parameters)> claims = new();
+
+            internal Rules(LuaTable transfer, LuaTable claimRows)
+            {
+                using var settings = Table(transfer, "CfgTransferSetting", "CfgTransferSetting.lua");
+                listingPrice = ReadRange(settings, "aiListingPrice");
+                listingAmount = ReadRange(settings, "ailListingAmount");
+                using var rows = Table(transfer, "CfgTransferCupPoints", "CfgTransferSetting.lua");
+                var brackets = new List<(float Star, float A, int B)>();
+                rows.ForEach<double, LuaTable>((_, row) =>
+                {
+                    using (row)
+                        brackets.Add(((float)Number(row, "star", "CfgTransferCupPoints"),
+                            (float)Number(row, "paramA", "CfgTransferCupPoints"),
+                            Integer(row, "paramB", "CfgTransferCupPoints")));
+                });
+                points = brackets.OrderByDescending(bracket => bracket.Star).ToArray();
+                if (points.Length == 0)
+                    throw new InvalidDataException("Missing CfgTransferCupPoints ratings.");
+
+                claimRows.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                    using (var parameters = Table(row, "param", $"CfgTeamMemberClaim[{id}]"))
+                        claims.Add(id, (row.Get<string>("IDType"), Enumerable.Range(1, parameters.Length)
+                            .Select(index => Convert.ToString(parameters.Get<object>(index), CultureInfo.InvariantCulture)).ToArray()));
+                });
+            }
+
+            internal int ListingCount(Random random, int rosterSize) =>
+                Math.Min(rosterSize - MinimumMatchStarters, (int)(rosterSize * Roll(random, listingAmount)));
+
+            internal Listing Quote(Team seller, Member member, Terms contract, float rating, float clubMultiplier)
+            {
+                float coefficient = Roll(new Random(member.Id), listingPrice);
+                float baseCash = member.Contract.PlayerValue * 0.2f * coefficient;
+                float cash = baseCash + baseCash * (clubMultiplier - 1f);
+                float star = rating / 20f;
+                var bracket = points.FirstOrDefault(row => star >= row.Star);
+                int basePoints = Math.Max(2, (int)((star - bracket.Star) * bracket.A * 10f + bracket.B));
+                return new Listing(seller, member, contract, cash, (int)(basePoints * coefficient));
+            }
+
+            internal (string Type, string[] Parameters) Claim(int id) => claims[id];
+
+            private static float Roll(Random random, (float Minimum, float Maximum) range) =>
+                range.Minimum + (float)random.NextDouble() * (range.Maximum - range.Minimum);
+
+            private static (float, float) ReadRange(LuaTable settings, string key)
+            {
+                using var row = Table(settings, key, "CfgTransferSetting");
+                using var range = Table(row, "value", $"CfgTransferSetting.{key}");
+                float lower = (float)Number(range, 1, key);
+                float upper = (float)Number(range, 2, key);
+                if (range.Length != 2 || lower < 0 || lower > upper)
+                    throw new InvalidDataException($"Invalid transfer range {key}.");
+                return (lower, upper);
+            }
+        }
+
+        private readonly LegacyOpeningLeague league;
+        private readonly LegacyOpeningConfig config;
+        private readonly int gameSeed, unitySeed;
+        private readonly float clubMultiplier;
+        private readonly Dictionary<DateTime, List<Listing>> listings = new();
+        private readonly Dictionary<int, List<Terms>> renewals = new();
+        private readonly List<Record> records = new();
+        private int transferCount;
+
+        internal LegacyOpeningContractMarket(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
+        {
+            this.league = league;
+            this.config = config;
+            this.gameSeed = gameSeed;
+            this.unitySeed = unitySeed;
+            var impression = new Random(gameSeed ^ 0x213997);
+            config.Contracts.FreeAgentOffers.OpeningImpression(impression); // Existing player-impression stream.
+            clubMultiplier = OfferRules.OpeningMultiplier(config.Contracts.FreeAgentOffers.OpeningImpression(impression));
+        }
+
+        internal bool WindowOpen(DateTime day) => WindowStart(day.Date) != null;
+
+        private DateTime? WindowStart(DateTime day)
+        {
+            foreach (int start in config.SeasonStartDays)
+                if (day.DayOfYear >= start && day.DayOfYear - start < WindowDays)
+                    return new DateTime(day.Year, 1, 1).AddDays(start - 1);
+            return null;
+        }
+
+        internal IReadOnlyList<Listing> Listings(DateTime day)
+        {
+            if (WindowStart(day.Date) is not { } window)
+                return Array.Empty<Listing>();
+            if (listings.TryGetValue(window, out var existing))
+                return existing;
+
+            var pool = new List<Listing>();
+            var random = new Random(unchecked(gameSeed ^ (window.Year * 397 + window.DayOfYear)));
+            foreach (var team in league.Teams.Where(team => team.Id != league.PlayerTeam.Id))
+            {
+                int count = config.ContractMarketRules.ListingCount(random, team.Members.Count);
+                var reserves = team.Members.Skip(MinimumMatchStarters).ToList();
+                for (int selected = 0; selected < count; selected++)
+                {
+                    int index = LegacyStarterRoster.Next(random, 0, reserves.Count);
+                    var player = reserves[index];
+                    reserves.RemoveAt(index);
+                    pool.Add(config.ContractMarketRules.Quote(team, player, ResolveAiContract(player, window),
+                        player.Draft.GetOverallRating(config.Contracts.RatingMagnification), clubMultiplier));
+                }
+            }
+            listings.Add(window, pool);
+            return pool;
+        }
+
+        private Terms ResolveAiContract(Member member, DateTime window)
+        {
+            var contract = member.Contract;
+            // AI players sign a new original-duration contract on their old contract's expiry day.
+            while (contract.EndDate < window)
+            {
+                var expires = contract.EndDate;
+                var random = new Random(unchecked(unitySeed ^ member.Id ^ (int)expires.Ticks));
+                int seasons = LegacyStarterRoster.Next(random, 1, 5);
+                contract = config.Contracts.RenewAi(member.Draft, expires, seasons);
+            }
+            return contract;
+        }
+
+        internal string TransferBlock(Listing listing, DateTime date) =>
+            !WindowOpen(date) || !Listings(date).Contains(listing) ? "选手未在当前窗口挂牌。" :
+            league.Recruitment.IsFull ? "队伍已达 10 人。" :
+            league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
+            !ClaimAchieved(listing.Player, Math.Clamp(config.Level + 9999, 10001, 10003)) ? "俱乐部未达到对方联赛要求。" :
+            !listing.HasCash(league.Balance) ? "可用资金不足。" :
+            league.CupPoints < listing.CupPoints ? "杯赛积分不足。" : "";
+
+        internal bool TryBuy(Listing listing, DateTime day)
+        {
+            if (listing == null || TransferBlock(listing, day).Length != 0)
+                return false;
+            var generator = new LegacyStarterRoster(config, gameSeed ^ listing.Player.Id, unitySeed ^ listing.Player.Id);
+            var (player, contract) = generator.CreateTransferReplacement(listing.Player.Draft, listing.Seller.Nation, day.Date);
+            var replacement = new Member(league.TransferReplacementId(transferCount), listing.Seller.Id, player, contract,
+                0, player.Growth.Personality, player.Growth.TeamClaims, new Dictionary<int, float>());
+            if (listing.Cash > 0 && !league.TrySpend(listing.Cash))
+                return false;
+            league.MoveTransfer(listing.Player, listing.Contract, replacement, listing.CupPoints);
+            listings[WindowStart(day.Date).Value].Remove(listing);
+            records.Add(new Record { operation = Operation.Transfer, memberId = listing.Player.Id, dayTicks = day.Date.Ticks });
+            transferCount++;
+            return true;
+        }
+
+        internal Terms ContractAt(Member member, DateTime day)
+        {
+            var current = member.Contract;
+            if (renewals.TryGetValue(member.Id, out var renewalsForMember))
+                foreach (var next in renewalsForMember)
+                {
+                    if (day.Date <= current.EndDate || day.Date < next.StartDate)
+                        break;
+                    current = next;
+                }
+            return current;
+        }
+
+        internal Terms? PendingContract(Member member, DateTime day)
+        {
+            if (renewals.TryGetValue(member.Id, out var list) && list[^1].EndDate > ContractAt(member, day).EndDate)
+                return list[^1];
+            return null;
+        }
+
+        internal int PatienceRemaining(Member member, DateTime day)
+        {
+            var reset = new DateTime(day.Year, 1, 1).AddDays(config.SeasonStartDays.Last(start => start <= day.DayOfYear) - 1);
+            int refused = records.Count(entry => entry.operation == Operation.Refusal && entry.memberId == member.Id &&
+                entry.dayTicks >= reset.Ticks && entry.dayTicks <= day.Date.Ticks);
+            // The original lifts a player-owned member's initial patience of one to two or three.
+            int initial = member.Draft.Growth.Patience;
+            if (initial == 1 && day.Date > league.OpeningDate)
+                initial = LegacyStarterRoster.Next(new Random(unchecked(gameSeed ^ member.Id)), 2, 4);
+            return Math.Max(0, initial - refused);
+        }
+
+        internal string RenewalBlock(Member member, DateTime day) => RenewalBlock(member, day, restoring: false);
+
+        private string RenewalBlock(Member member, DateTime day, bool restoring)
+        {
+            if (!league.AllPlayerMembers.Contains(member) || league.RunningMobaDraft != null)
+                return "当前不能协商该合同。";
+            var current = ContractAt(member, day);
+            if (day.Date > current.EndDate)
+                return "本合同已到期。";
+            if (PendingContract(member, day) != null)
+                return "新合同已签，等待生效。";
+            if (day.Date < current.RenewalWindowStart)
+                return $"距到期 90 天内才可协商。{current.RenewalWindowStart:yyyy-MM-dd} 开始。";
+            if (!restoring && league.Balance < 0)
+                return "财务赤字，选手暂不续约。";
+            if (league.Recruitment.PlayerImpression < RenewalImpressionMinimum)
+                return "选手舆论好感度过低，暂不续约。";
+            if (PatienceRemaining(member, day) <= 0)
+                return "本转会期的协商机会已用完。";
+            if (member.TeamClaims.Any(id => !ClaimAchieved(member, id)))
+                return "俱乐部未满足选手的战队要求。";
+            return "";
+        }
+
+        internal Offer QuoteRenewal(Member member, DateTime day, Choice choice, bool starter)
+        {
+            DateTime start = config.Contracts.RenewalStart(day.Date, ContractAt(member, day));
+            return config.Contracts.FreeAgentOffers.Quote(config.Contracts, member.Draft, start, choice,
+                league.Recruitment.SalaryMultiplier, starter);
+        }
+
+        internal bool TryOfferRenewal(Member member, DateTime day, Choice choice, bool starter)
+        {
+            if (RenewalBlock(member, day).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice))
+                return false;
+            var offer = QuoteRenewal(member, day, choice, starter);
+            if (!league.Recruitment.CanAfford(offer))
+                return false;
+            if (offer.Accepted)
+                return true;
+            RecordOffer(Operation.Refusal, member, day, choice, starter);
+            return false;
+        }
+
+        internal bool TryRenew(Member member, DateTime day, Choice choice, bool starter) =>
+            TryRenew(member, day, choice, starter, restoring: false);
+
+        private bool TryRenew(Member member, DateTime day, Choice choice, bool starter, bool restoring)
+        {
+            if (RenewalBlock(member, day, restoring).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice))
+                return false;
+            var offer = QuoteRenewal(member, day, choice, starter);
+            if (!offer.Accepted || (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee)))
+                return false;
+            if (!renewals.TryGetValue(member.Id, out var list))
+                renewals.Add(member.Id, list = new List<Terms>());
+            list.Add(offer.Terms);
+            RecordOffer(Operation.Renew, member, day, choice, starter);
+            return true;
+        }
+
+        private void RecordOffer(Operation type, Member member, DateTime day, Choice choice, bool starter) =>
+            records.Add(new Record
+            {
+                operation = type, memberId = member.Id, dayTicks = day.Date.Ticks,
+                wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, signingFee = choice.Fee,
+                starter = starter
+            });
+
+        private bool ClaimAchieved(Member member, int id)
+        {
+            var (type, fields) = config.ContractMarketRules.Claim(id);
+            int Count(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);
+            float Stars(int field) => float.Parse(fields[field], CultureInfo.InvariantCulture);
+            string Nation() => fields[0] == "SELF" ? member.Draft.PlayerIdentity.Nation : fields[0];
+            return type switch
+            {
+                "LeagueIn" => config.Level >= Count(0),
+                "TeamNation" => league.PlayerClub.Nation == Nation(),
+                "MemberNation" => league.AllPlayerMembers.Count(other => other.Draft.PlayerIdentity.Nation == Nation()) >= Count(1),
+                "ClubLevel" => league.Construction.GetLevel(fields[0]) >= Count(1),
+                "MemberFans" => member.Draft.Fans >= Count(0),
+                "CoachAbility" => Count(0) <= 1 && league.Coach.Value.Staff.Abilities.Average() >= Stars(1) * 20f,
+                "MemberAbility" => league.AllPlayerMembers.Count(other =>
+                    other.Draft.Positions[0] == ((LegacyOpeningMobaMatchInput.Position)Count(2)).ToString() &&
+                    other.Draft.GetOverallRating(config.Contracts.RatingMagnification) >= Stars(1) * 20f) >= Count(0),
+                "DonotLeave" => member.TeamId == league.PlayerTeam.Id,
+                _ => false
+            };
+        }
+
+        internal Record[] Capture() => records.ToArray();
+
+        internal void Restore(Record[] saved, DateTime day)
+        {
+            var previous = league.OpeningDate;
+            foreach (Record entry in saved ?? Array.Empty<Record>())
+            {
+                DateTime changed = new(entry.dayTicks);
+                if (changed < previous || changed > day.Date || changed != changed.Date)
+                    throw new InvalidDataException("Invalid transfer or renewal date in checkpoint.");
+                previous = changed;
+                bool applied;
+                if (entry.operation == Operation.Transfer)
+                {
+                    var listing = Listings(changed).FirstOrDefault(row => row.Player.Id == entry.memberId);
+                    applied = TryBuy(listing, changed);
+                }
+                else
+                {
+                    var player = league.AllPlayerMembers.FirstOrDefault(member => member.Id == entry.memberId);
+                    var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.signingFee);
+                    applied = player != null && (entry.operation switch
+                    {
+                        Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true),
+                        Operation.Refusal => RestoreRefusal(player, changed, choice, entry.starter),
+                        _ => false
+                    });
+                }
+                if (!applied)
+                    throw new InvalidDataException("A saved transfer or renewal does not match its contract.");
+            }
+        }
+
+        private bool RestoreRefusal(Member member, DateTime day, Choice choice, bool starter)
+        {
+            if (RenewalBlock(member, day, restoring: true).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice) ||
+                QuoteRenewal(member, day, choice, starter).Accepted)
+                return false;
+            RecordOffer(Operation.Refusal, member, day, choice, starter);
+            return true;
+        }
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningContractMarket contractMarket;
+        private int earnedCupPoints;
+        public int CupPoints { get; private set; } = InitialCupPoints;
+
+        internal LegacyOpeningContractMarket ContractMarket =>
+            contractMarket ??= new LegacyOpeningContractMarket(this, config, gameSeed, unitySeed);
+
+        internal int TransferReplacementId(int index) => checked(firstPlayerMemberId + 10000 + index);
+
+        internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points)
+        {
+            int sellerIndex = Array.FindIndex(slots, team => team.Id == outgoing.TeamId);
+            var seller = slots[sellerIndex];
+            slots[sellerIndex] = seller.WithMembers(seller.Members.Where(member => member.Id != outgoing.Id)
+                .Append(replacement).ToArray());
+            Scouting.OnTransferred(outgoing.Id, replacement.Id);
+            Recruitment.AddTransferredReserve(new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,
+                outgoing.Experience, outgoing.Personality, outgoing.TeamClaims, outgoing.Relations));
+            CupPoints -= points;
+        }
+
+        internal void EarnCupPoints(int amount)
+        {
+            if (amount < 0)
+                throw new ArgumentOutOfRangeException(nameof(amount));
+            earnedCupPoints = checked(earnedCupPoints + amount);
+            CupPoints = checked(CupPoints + amount);
+        }
+
+        internal int EarnedCupPoints => earnedCupPoints;
+        internal LegacyOpeningContractMarket.Record[] CaptureContractMarket() => contractMarket?.Capture();
+
+        internal Terms ContractAt(Member member, DateTime day) => contractMarket?.ContractAt(member, day) ?? member.Contract;
+        internal long SalaryOn(Member member, DateTime day)
+        {
+            var contract = ContractAt(member, day);
+            return day.Date <= contract.EndDate ? contract.MonthlySalary : 0;
+        }
+
+        internal long MonthlyPayrollOn(DateTime day) =>
+            AllPlayerMembers.Sum(member => SalaryOn(member, day)) + Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
+    }
+}

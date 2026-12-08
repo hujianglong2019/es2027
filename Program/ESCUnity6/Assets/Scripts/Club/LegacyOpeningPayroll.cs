@@ -69,7 +69,7 @@ namespace ESportsClub.Club
                 return;
 
             var salaries = league.AllPlayerMembers.Select(member =>
-                new Line(member.Draft.PlayerIdentity.Nickname, member.Contract.MonthlySalary)).ToList();
+                new Line(member.Draft.PlayerIdentity.Nickname, league.SalaryOn(member, day))).ToList();
             var coach = league.Coach.Value;
             var observer = league.Observer.Value;
             salaries.Add(new Line(coach.Staff.Name, coach.MonthlySalary));

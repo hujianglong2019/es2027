@@ -93,29 +93,30 @@ namespace ESportsClub.Club
 
             private bool InRange(int index, int clause) => index >= 0 && index < Choices[clause].Length;
 
-            internal float OpeningSalaryMultiplier(Random random)
-            {
-                int impression = LegacyStarterRoster.Next(random, impressionRange[0], impressionRange[1]);
-                // CfgMediaPublicity.CfgImpressionLevel, limited to the three bands reachable at new game.
-                return impression < 0 ? 1.15f : impression < 10 ? 1f : 0.95f;
-            }
+            internal int OpeningImpression(Random random) =>
+                LegacyStarterRoster.Next(random, impressionRange[0], impressionRange[1]);
+
+            // CfgMediaPublicity.CfgImpressionLevel, the three bands possible at opening.
+            internal static float OpeningMultiplier(int impression) => impression < 0 ? 1.15f : impression < 10 ? 1f : 0.95f;
 
             internal Offer Quote(LegacyOpeningContracts contracts, Candidate candidate, DateTime day, Choice choice,
-                float salaryMultiplier)
+                float salaryMultiplier) => Quote(contracts, candidate.Player, day, choice, salaryMultiplier, false);
+
+            internal Offer Quote(LegacyOpeningContracts contracts, LegacyStarterRoster.Starter player, DateTime day,
+                Choice choice, float salaryMultiplier, bool starting)
             {
-                // The opening market offers a bench contract with the original zero-win-bonus clauses.
-                const int bench = 1;
-                int[][] scores = satisfaction[candidate.Player.Growth.ContractAttitudeId];
-                int points = scores[0][bench] + scores[1][choice.Wage] + scores[2][choice.Length] +
+                int[][] scores = satisfaction[player.Growth.ContractAttitudeId];
+                int points = scores[0][starting ? 0 : 1] + scores[1][choice.Wage] + scores[2][choice.Length] +
                     scores[3][choice.Penalty] + scores[4][choice.Fee] + scores[5][0] + scores[6][0];
 
-                var initial = contracts.CreatePlayer(candidate.Player, day);
+                var initial = contracts.CreatePlayer(player, day);
                 long baseSalary = initial.MonthlySalary;
                 int seasons = (int)Choices[1][choice.Length];
                 long quotedSalary = Convert.ToInt64(Choices[0][choice.Wage] * baseSalary);
                 long salary = Convert.ToInt64(quotedSalary * salaryMultiplier);
                 long penalty = Convert.ToInt64(Choices[2][choice.Penalty] * baseSalary);
-                long fee = choice.Fee == 0 ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
+                bool special = player.TemplateId == 2999999;
+                long fee = choice.Fee == 0 && special ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
                 return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty), fee, points > 0);
             }
         }
@@ -124,6 +125,8 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningContracts contracts;
         private readonly LegacyStarterRoster generator;
         private readonly float salaryMultiplier;
+        internal int PlayerImpression { get; }
+        internal float SalaryMultiplier => salaryMultiplier;
         private readonly List<Candidate> available = new();
         private readonly List<LegacyOpeningLeague.LeagueMember> reserves = new();
         private readonly List<Entry> signed = new();
@@ -138,7 +141,8 @@ namespace ESportsClub.Club
         {
             this.league = league;
             contracts = config.Contracts;
-            salaryMultiplier = contracts.FreeAgentOffers.OpeningSalaryMultiplier(new Random(gameSeed ^ 0x213997));
+            PlayerImpression = contracts.FreeAgentOffers.OpeningImpression(new Random(gameSeed ^ 0x213997));
+            salaryMultiplier = OfferRules.OpeningMultiplier(PlayerImpression);
             // Keep market visits and replenishment independent of the persisted opening lineup and match seeds.
             generator = new LegacyStarterRoster(config, gameSeed ^ 0x2999999, unitySeed ^ 0x19999);
             marketDay = league.OpeningDate;
@@ -210,6 +214,7 @@ namespace ESportsClub.Club
         internal void ExchangeReserve(LegacyOpeningLeague.LeagueMember incoming, LegacyOpeningLeague.LeagueMember outgoing) =>
             reserves[reserves.IndexOf(incoming)] = outgoing;
 
+        internal void AddTransferredReserve(LegacyOpeningLeague.LeagueMember member) => reserves.Add(member);
         internal Entry[] Capture() => signed.ToArray();
 
         internal void Restore(Entry[] entries, DateTime day)

@@ -232,6 +232,15 @@ namespace ESportsClub.Club
             return teams;
         });
 
+        internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateTransferReplacement(
+            Starter outgoing, string nation, DateTime day) => WithUnityRandom(() =>
+        {
+            var template = rules.LeagueTeams.SelectMany(team => team).First(row => row.Id == outgoing.TemplateId);
+            var regions = rules.DivisionNations.First(row => row.Nation == nation).Regions;
+            var player = Draw(template, null).AssignClubNation(nation, DrawRegion(regions));
+            return (player, config.Contracts.CreateAi(player, day));
+        });
+
         private static string DrawRegion(string[] regions) => regions[UnityRandom.Range(0, regions.Length)];
 
         internal float DrawTeammatePersonality(float captain)

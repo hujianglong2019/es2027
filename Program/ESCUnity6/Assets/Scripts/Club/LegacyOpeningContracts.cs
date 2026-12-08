@@ -64,6 +64,8 @@ namespace ESportsClub.Club
         internal Terms CreateAi(LegacyStarterRoster.Starter member, DateTime date) =>
             Create(member, date, UnityEngine.Random.Range(1, 5));
 
+        internal Terms RenewAi(LegacyStarterRoster.Starter member, DateTime date, int seasons) => Create(member, date, seasons);
+
         private Terms Create(LegacyStarterRoster.Starter member, DateTime date, int seasons)
         {
             if (member == null)
@@ -90,6 +92,16 @@ namespace ESportsClub.Club
 
         internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty) =>
             new(day, seasons, GetDayCount(day, seasons), baseTerms.PlayerValue, salary, penalty);
+
+        internal DateTime RenewalStart(DateTime signed, Terms current)
+        {
+            if (signed == current.EndDate)
+                return signed;
+            DateTime start = signed;
+            while (!starts.Contains(start.DayOfYear))
+                start = start.AddDays(1);
+            return start;
+        }
 
         public int GetDayCount(DateTime date, int seasons)
         {

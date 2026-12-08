@@ -154,6 +154,8 @@ namespace ESportsClub.Club
             public long readConstructionReportTicks;
             public LegacyOpeningPayroll.Entry[] payroll;
             public LegacyOpeningRecruitment.Entry[] recruitment;
+            public LegacyOpeningContractMarket.Record[] contractMarket;
+            public int earnedCupPoints;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -210,9 +212,14 @@ namespace ESportsClub.Club
                     if (completed != null && completed.CompletionDay.Ticks == readConstructionReportTicks)
                         completed.ReportRead = true;
                 }
-                league.Scouting.Restore(scouting, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
+                if (earnedCupPoints < 0)
+                    throw new InvalidDataException("Invalid earned cup points in checkpoint.");
+                league.EarnCupPoints(earnedCupPoints);
+                if (contractMarket is { Length: > 0 })
+                    league.ContractMarket.Restore(contractMarket, day);
+                league.Scouting.Restore(scouting, day);
                 league.RestoreStartingLineup(lineup);
                 var tactics = league.PlayerTeam.MobaTactics;
                 for (int i = 0; i < instructions.Length; i++)
@@ -244,6 +251,8 @@ namespace ESportsClub.Club
                 construction = league.Construction.Capture(),
                 payroll = league.Payroll.Capture(),
                 recruitment = league.CaptureRecruitment(),
+                contractMarket = league.CaptureContractMarket(),
+                earnedCupPoints = league.EarnedCupPoints,
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

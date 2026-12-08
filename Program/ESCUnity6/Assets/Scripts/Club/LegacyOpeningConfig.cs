@@ -105,6 +105,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningScouting.Rules Scouting { get; private set; }
         internal IReadOnlyDictionary<int, LegacyOpeningMobaTactics.Template> MobaTactics { get; private set; }
         internal IReadOnlyList<int> FriendlyOpponentClubIds { get; private set; }
+        internal LegacyOpeningContractMarket.Rules ContractMarketRules { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
         internal LegacyOpeningMobaMatchInput.Rules MobaMatchRules { get; private set; }
 
@@ -275,6 +276,8 @@ namespace ESportsClub.Club
                     abilityKeys, growth, development, memberScope, names);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);
+                using var transfer = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgTransferSetting.lua"));
+                config.ContractMarketRules = new LegacyOpeningContractMarket.Rules(transfer, claims);
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
                 using var training = LoadTable(lua, "CfgTraining");
                 config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, leagues, training, growth);

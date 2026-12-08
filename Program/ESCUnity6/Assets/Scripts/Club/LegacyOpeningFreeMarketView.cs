@@ -28,7 +28,8 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
-        internal LegacyOpeningFreeMarketView(Transform parent, Font font, Action changed, Action closed)
+        internal LegacyOpeningFreeMarketView(Transform parent, Font font, Action changed, Action closed,
+            Action openTransfers, Action openRenewals)
         {
             this.font = font;
             this.changed = changed;
@@ -36,8 +37,10 @@ namespace ESportsClub.Club
             root.gameObject.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.88f);
             var panel = Rect("Market Panel", root, 0.07f, 0.09f, 0.93f, 0.91f);
             panel.gameObject.AddComponent<Image>().color = Panel;
-            Label("Market Heading", panel, "转会中心 · 自由市场", 27, 0.025f, 0.9f, 0.5f, 0.98f);
-            count = Label("Roster Count", panel, "", 18, 0.64f, 0.9f, 0.87f, 0.98f);
+            Label("Market Heading", panel, "转会中心 · 自由市场", 27, 0.025f, 0.9f, 0.33f, 0.98f);
+            Button("Open Listed Transfers", panel, "挂牌转会", openTransfers, 0.35f, 0.90f, 0.48f, 0.96f);
+            Button("Open Contract Renewals", panel, "合同续约", openRenewals, 0.50f, 0.90f, 0.63f, 0.96f);
+            count = Label("Roster Count", panel, "", 18, 0.65f, 0.9f, 0.86f, 0.98f);
             Button("Close Free Market", panel, "返回考察", closed, 0.87f, 0.9f, 0.975f, 0.96f);
 
             Label("Available Heading", panel, "自由选手", 19, 0.025f, 0.81f, 0.30f, 0.9f).color = Muted;
@@ -102,7 +105,7 @@ namespace ESportsClub.Club
             {
                 var reserve = league.Reserves[i];
                 Row(reserves, "Start Reserve", $"{reserve.Draft.PlayerIdentity.Nickname}  ·  {Role(reserve.Draft)}" +
-                    $"  ·  {Dollars(reserve.Contract.MonthlySalary)}/月", i, () => Promote(reserve), enabled: league.RunningMobaDraft == null);
+                    $"  ·  {Dollars(league.SalaryOn(reserve, date))}/月", i, () => Promote(reserve), enabled: league.RunningMobaDraft == null && league.SalaryOn(reserve, date) > 0);
             }
 
             contract.gameObject.SetActive(selected != null);
@@ -248,6 +251,7 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         private LegacyOpeningFreeMarketView recruitment;
+        private LegacyOpeningContractMarketView contractMarketView;
 
         private void OpenRecruitment()
         {
@@ -257,10 +261,24 @@ namespace ESportsClub.Club
             {
                 RefreshBalance();
                 CheckpointChanged?.Invoke(currentDate);
-            }, CloseRecruitment);
+            }, CloseRecruitment, () => OpenContractMarket(false), () => OpenContractMarket(true));
             recruitment.Show(league, currentDate);
         }
 
-        private void CloseRecruitment() => recruitment?.Close();
+        private void OpenContractMarket(bool renew)
+        {
+            contractMarketView ??= new LegacyOpeningContractMarketView(transform, date.font, () =>
+            {
+                RefreshBalance();
+                CheckpointChanged?.Invoke(currentDate);
+            }, () => recruitment.Show(league, currentDate));
+            contractMarketView.Show(league, currentDate, renew);
+        }
+
+        private void CloseRecruitment()
+        {
+            contractMarketView?.Close();
+            recruitment?.Close();
+        }
     }
 }

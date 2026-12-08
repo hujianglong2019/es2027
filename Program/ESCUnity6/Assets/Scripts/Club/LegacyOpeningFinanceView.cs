@@ -52,11 +52,11 @@ namespace ESportsClub.Club
             total = Row(card, font, "每月合计", -232).value;
         }
 
-        internal void Show(LegacyOpeningLeague league, Color affordability)
+        internal void Show(LegacyOpeningLeague league, Color affordability, DateTime day)
         {
             balance.text = Dollars(league.Balance);
             balance.color = affordability;
-            long monthly = league.MonthlyPayroll;
+            long monthly = league.MonthlyPayrollOn(day);
             months.text = monthly == 0 ? "暂无固定工资支出" :
                 (league.Balance / monthly).ToString(CultureInfo.InvariantCulture) + " 个月";
 
@@ -64,7 +64,7 @@ namespace ESportsClub.Club
             {
                 var member = league.PlayerTeam.Members[i];
                 names[i].text = member.Draft.PlayerIdentity.Nickname;
-                salaries[i].text = Dollars(member.Contract.MonthlySalary);
+                salaries[i].text = Dollars(league.SalaryOn(member, day));
             }
 
             int coachIndex = LegacyOpeningMobaTactics.StarterCount;
@@ -75,7 +75,7 @@ namespace ESportsClub.Club
             bool hasReserves = league.Reserves.Count > 0;
             reserveLabel.gameObject.SetActive(hasReserves);
             reserveSalary.gameObject.SetActive(hasReserves);
-            reserveSalary.text = Dollars(league.Reserves.Sum(member => member.Contract.MonthlySalary));
+            reserveSalary.text = Dollars(league.Reserves.Sum(member => league.SalaryOn(member, day)));
             total.text = Dollars(monthly);
             root.transform.SetAsLastSibling();
             root.SetActive(true);

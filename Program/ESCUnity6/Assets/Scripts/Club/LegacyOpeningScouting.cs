@@ -131,6 +131,13 @@ namespace ESportsClub.Club
             return true;
         }
 
+        internal void OnTransferred(int departure, int arrival)
+        {
+            assignments.RemoveAll(item => item.memberId == departure);
+            targets.Remove(departure);
+            targets.Add(arrival);
+        }
+
         internal Assignment[] Capture() => assignments.ToArray();
 
         internal IEnumerable<(int MemberId, int Remaining)> RecentTasks(DateTime date)

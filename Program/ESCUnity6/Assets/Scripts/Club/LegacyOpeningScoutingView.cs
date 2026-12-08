@@ -57,9 +57,9 @@ namespace ESportsClub.Club
             if (league != state)
             {
                 league = state;
-                opponents = league.Teams.Where(team => team.ClubId != league.PlayerTeam.ClubId).ToArray();
                 teamIndex = memberIndex = 0;
             }
+            opponents = league.Teams.Where(team => team.ClubId != league.PlayerTeam.ClubId).ToArray();
             date = currentDate.Date;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
