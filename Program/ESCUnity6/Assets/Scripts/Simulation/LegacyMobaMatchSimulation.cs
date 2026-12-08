@@ -10,11 +10,13 @@ namespace ESportsClub.Simulation
         void TickTeam(int side, int tick);
         void TickTeamFights(int tick);
         void SetScheduledEvent(LegacyMobaScheduledEvent active);
+        void TickScheduledEvent(LegacyMobaScheduledEvent active);
     }
 
     public sealed class LegacyMobaMatchSimulation
     {
         private readonly ILegacyMobaMatchRuntime runtime;
+        private readonly Action<LegacyMobaScheduledEvent> advanceScheduledEvent;
         private readonly List<LegacyMobaBattlefieldPlayer> turnOrder = new(10);
         private LegacyMobaScheduledEvent lastScheduledEvent;
 
@@ -24,6 +26,7 @@ namespace ESportsClub.Simulation
             Input = input ?? throw new ArgumentNullException(nameof(input));
             Battlefield = battlefield ?? throw new ArgumentNullException(nameof(battlefield));
             this.runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+            advanceScheduledEvent = runtime.TickScheduledEvent;
             if (battlefield.TickCount != LegacyMobaMatchClock.StartingTick)
                 throw new ArgumentException("A new match requires a new battlefield.", nameof(battlefield));
 
@@ -73,7 +76,7 @@ namespace ESportsClub.Simulation
             }
 
             // The original GameSim advances the event scheduler even on the terminal tick.
-            Events.Tick(Clock.TickCount);
+            Events.Tick(Clock.TickCount, simulateActors ? advanceScheduledEvent : null);
             SynchronizeEvents();
             if (!simulateActors)
                 Battlefield.TowerDestroyed -= OnTowerDestroyed;

@@ -86,6 +86,7 @@ namespace ESportsClub.Editor
             public void TickTeam(int side, int tick) => calls.Add($"team {side} at {tick}");
             public void TickTeamFights(int tick) => calls.Add($"fights {tick}");
             public void SetScheduledEvent(LegacyMobaScheduledEvent active) { }
+            public void TickScheduledEvent(LegacyMobaScheduledEvent active) { }
             public LegacyMobaEventSide GetSide(int side) => new(0, 0, 0, 1, 1, 0);
             public LegacyMobaEventWave GetLaneWave(int side, LegacyMobaLane lane) => battlefield.GetLaneWave(side, lane);
             public IReadOnlyList<Role> GetLanePlayers(int side, LegacyMobaLane lane) => Array.Empty<Role>();

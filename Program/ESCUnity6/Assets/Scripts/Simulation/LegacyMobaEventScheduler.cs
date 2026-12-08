@@ -127,7 +127,9 @@ namespace ESportsClub.Simulation
         public LegacyMobaScheduledEvent ActiveEvent { get; private set; }
         public IReadOnlyList<LegacyMobaScheduledEvent> PendingEvents { get; }
 
-        public void Tick(int tickCount)
+        public void Tick(int tickCount) => Tick(tickCount, null);
+
+        public void Tick(int tickCount, Action<LegacyMobaScheduledEvent> advanceActiveEvent)
         {
             tick = tickCount;
             if (InLate && !DeepLate)
@@ -156,7 +158,11 @@ namespace ESportsClub.Simulation
             if (ActiveEvent != null)
             {
                 if (!activeFinished)
+                {
+                    advanceActiveEvent?.Invoke(ActiveEvent);
                     return;
+                }
+
                 EndEvent();
             }
 

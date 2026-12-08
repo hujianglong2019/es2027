@@ -131,8 +131,13 @@ namespace ESportsClub.Editor
                         played.Player.Kills + played.Opponent.Kills > 0 && played.Player.Towers + played.Opponent.Towers > 0,
                         "Both fixed opening fixtures must finish through actual hero and tower combat.");
 
+                    var firstKill = progress.First(sample => sample.Player.Kills + sample.Opponent.Kills > 0);
                     if (!friendly)
                     {
+                        const int originalFirstFightTick = 73;
+                        var firstFightSample = progress.First(sample => sample.Tick >= originalFirstFightTick);
+                        Require(firstKill.Tick == firstFightSample.Tick && firstKill.Player.Kills == 1 && firstKill.Opponent.Kills == 2,
+                            "The first progress batch after the original tick-73 league fight must show blue 1, red 2.");
                         LegacyOpeningMobaMatchRunResult? repeated = null;
                         var repeatedProgress = new List<(int Tick, Totals Player, Totals Opponent)>();
                         var repeat = LegacyMobaNativeRunner.Run(started, result => repeated = result,
@@ -175,7 +180,6 @@ namespace ESportsClub.Editor
                         yield return null;
                     Require(ShowsDueMatch(home, next.Date.Date),
                         "The normal Continue button must advance past the settled match to the next pregame.");
-                    var firstKill = progress.First(sample => sample.Player.Kills + sample.Opponent.Kills > 0);
                     var firstTower = progress.First(sample => sample.Player.Towers + sample.Opponent.Towers > 0);
                     Debug.Log(FormattableString.Invariant(
                         $"Native BO1 club flow passed for {day:yyyy-MM-dd} (seed {seed}, tick {played.FinishedTick}, {score}, {played.Reason}). Kills {played.Player.Kills}-{played.Opponent.Kills}, towers {played.Player.Towers}-{played.Opponent.Towers}, dragons {played.Player.Dragons}-{played.Opponent.Dragons}. First nonzero samples: kills tick {firstKill.Tick}, towers tick {firstTower.Tick}."));

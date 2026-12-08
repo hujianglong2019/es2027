@@ -43,12 +43,6 @@ namespace ESportsClub.Simulation
                 new LegacyMobaHeroActor(side.Index, starter, catalog, random, this)).ToArray()).ToArray();
             battlefield = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), heroes[0], heroes[1]);
             laneActions.BindBattlefield(battlefield);
-
-            foreach (var side in heroes)
-                foreach (var hero in side)
-                    if (hero.Role != Position.Jungle)
-                        laneActions.AssignLane(hero, StandardLanes[(int)hero.Role]);
-
             Match = new LegacyMobaMatchSimulation(input, battlefield, this, random, usesDelaysBetweenTicks: false);
         }
 
@@ -74,10 +68,21 @@ namespace ESportsClub.Simulation
         // Spirit retention gates talent selection in the career auto-battler.
         public void ApplyPhase(LegacyMobaEventPhase phase, int spiritRetention) { }
 
-        // Club fast play uses the captured instructions and applies route changes through the scheduler.
+        // The opening has one live tactic chunk. Its three push tasks start on the first team tick.
+        public void TickTeam(int side, int tick)
+        {
+            if (tick != LegacyMobaMatchClock.StartingTick + 1)
+                return;
+
+            foreach (var hero in heroes[side])
+                if (hero.Role != Position.Jungle)
+                    laneActions.AssignLane(hero, StandardLanes[(int)hero.Role]);
+        }
+
+        // Live club matches use the captured instructions. Recorded tactics apply in replay mode.
         public void LoadTeamTactics(int precedingTick) { }
 
-        public void TickTeam(int side, int tick) { }
+        public void TickTeamFights(int tick) { }
 
         public void ApplyStrategy(int inferiorSide, bool refreshDefence, bool inLate, bool deepLate,
             Lane dominantLane, float advantagePushMultiplier)
@@ -136,9 +141,11 @@ namespace ESportsClub.Simulation
 
         public void TickDecision(LegacyMobaHeroActor hero, int tick)
         {
-            if (hero.ScheduledEvent == null || Match.Events.Phase == LegacyMobaEventPhase.AdvantageDefence)
+            laneActions.AdvanceTemporaryLane(hero);
+            bool suspendEvent = Match.Events.Phase == LegacyMobaEventPhase.AdvantageDefence;
+            if (hero.ScheduledEvent == null || suspendEvent)
             {
-                laneActions.TickDecision(hero, tick);
+                laneActions.TickDecision(hero, tick, suspendEvent);
                 return;
             }
 
@@ -151,9 +158,8 @@ namespace ESportsClub.Simulation
                  encounter.Type == LegacyMobaEventType.Gank && hero.Side == encounter.AttackingSide) &&
                 hero.CurrentHealth < hero.MaximumHealth * hero.MinimumCombatHealthFraction)
             {
-                hero.Travel.SeekSafeRecall();
+                RequestSafeRecall(hero);
                 ready.Remove(hero);
-                laneActions.TickRecall(hero);
                 return;
             }
 
@@ -162,7 +168,8 @@ namespace ESportsClub.Simulation
                 var teammates = participants[hero.Side];
                 bool waiting = waitingAtTower.Contains(hero);
                 int radius = waiting ? 1 : 3;
-                if (teammates.Any(teammate => LegacyMobaBattlefield.GridDistance(hero.Position, teammate.Position) > radius))
+                if (teammates.Any(teammate => teammate.IsDead ||
+                    LegacyMobaBattlefield.GridDistance(hero.Position, teammate.Position) > radius))
                 {
                     var tower = battlefield.OuterLiveTower(hero.Side, encounter.Lane);
                     hero.Travel.Target = new Vector2Int(tower.Position.X, tower.Position.Y);
@@ -186,13 +193,10 @@ namespace ESportsClub.Simulation
         public float LostCreeps(LegacyMobaHeroActor hero, IReadOnlyList<LegacyMobaBattlefieldPlayer> enemies, bool forGold) =>
             laneActions.LostCreeps(hero, enemies, forGold);
 
-        public void TickTeamFights(int tick)
+        public void TickScheduledEvent(LegacyMobaScheduledEvent active)
         {
-            if (encounter == null)
-                return;
-
-            var attackers = participants[encounter.AttackingSide];
-            var defenders = participants[1 - encounter.AttackingSide];
+            var attackers = participants[active.AttackingSide];
+            var defenders = participants[1 - active.AttackingSide];
             if (attackers.Length == 0 || defenders.Length == 0)
             {
                 Match.Events.FinishActiveEvent();
@@ -204,7 +208,7 @@ namespace ESportsClub.Simulation
                     if (hero.IsDead)
                         ready.Remove(hero);
 
-            var state = encounter.GetReadiness(ready.Count == attackers.Length + defenders.Length,
+            var state = active.GetReadiness(ready.Count == attackers.Length + defenders.Length,
                 attackers.Sum(hero => hero.BattlePower), defenders.Sum(hero => hero.BattlePower));
             if (state == LegacyMobaEventReadiness.Gathering)
                 return;
@@ -266,18 +270,18 @@ namespace ESportsClub.Simulation
             for (int i = 0; i <= MaxBattleRounds && !battle.Outcome.HasValue; i++)
                 battle.AdvanceRound();
             var outcome = battle.Outcome ?? throw new InvalidOperationException("The MOBA encounter exceeded the round limit.");
+            if (!outcome.DefenderRetreated || escapeRounds != 0)
+                AssignBattleFollowUpPush();
+
             if (outcome.DefenderRetreated)
             {
                 Retreat(attackers, defenders);
                 return;
             }
 
-            var winners = participants[outcome.WinningSide];
-            if (Match.Events.InLate && winners.Count(hero => !hero.IsDead) >= 3)
-                AssignPush(winners);
             if (encounter.Type == LegacyMobaEventType.Combat)
             {
-                ClearAfterDefence(outcome.WinningSide, winners);
+                ClearAfterDefence(outcome.WinningSide, participants[outcome.WinningSide]);
                 Match.Events.RefreshStrategy();
             }
         }
@@ -286,7 +290,7 @@ namespace ESportsClub.Simulation
         {
             foreach (var hero in defenders)
                 if (!hero.IsDead)
-                    hero.Travel.SeekSafeRecall();
+                    RequestSafeRecall(hero);
             if (GetLanePlayers(defenders[0].Side, encounter.Lane).Count == 0)
                 AssignPush(attackers);
             if (encounter.Type == LegacyMobaEventType.Combat)
@@ -295,6 +299,22 @@ namespace ESportsClub.Simulation
                 ClearAfterDefence(defenders[0].Side, defenders);
                 Match.Events.RefreshStrategy();
             }
+        }
+
+        private static void RequestSafeRecall(LegacyMobaHeroActor hero)
+        {
+            if (hero.Travel.SeekSafeRecall())
+                hero.ReturnToFountain();
+        }
+
+        private void AssignBattleFollowUpPush()
+        {
+            if (Match.Events.Phase != LegacyMobaEventPhase.Middle && (!Match.Events.InLate || Match.Events.DeepLate))
+                return;
+
+            var advantage = participants[1 - Match.Events.InferiorSide];
+            if (advantage.Count(hero => !hero.IsDead) >= 3)
+                AssignPush(advantage);
         }
 
         private void AssignPush(LegacyMobaHeroActor[] group)

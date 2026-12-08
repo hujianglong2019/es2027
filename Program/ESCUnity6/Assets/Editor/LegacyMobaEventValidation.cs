@@ -14,6 +14,7 @@ public static class LegacyMobaEventValidation
     {
         CompareOriginalSchedules();
         VerifyRoaming();
+        VerifyActiveEventTiming();
         VerifyTowerTransitionsAndAdvantage();
         VerifyWaveDefence();
         VerifyDeepLate();
@@ -73,6 +74,29 @@ public static class LegacyMobaEventValidation
         Require(scheduler.ActiveEvent == null && scheduler.PendingEvents.Count == 4, "Disabled roam drops its event");
     }
 
+    private static void VerifyActiveEventTiming()
+    {
+        var world = new TestWorld();
+        var scheduler = NewScheduler(world);
+        int callbacks = 0;
+        void Resolve(LegacyMobaScheduledEvent active)
+        {
+            Require(active == scheduler.ActiveEvent, "Only the published event enters battle");
+            callbacks++;
+            scheduler.FinishActiveEvent();
+        }
+
+        scheduler.Tick(60, Resolve);
+        var first = scheduler.ActiveEvent;
+        Require(first != null && callbacks == 0, "A new event gets an actor tick to gather");
+        scheduler.Tick(200, Resolve);
+        Require(scheduler.ActiveEvent == first && callbacks == 1,
+            "The scheduler leaves a newly completed event in place for the rest of its tick");
+        scheduler.Tick(201, Resolve);
+        Require(scheduler.ActiveEvent != first && callbacks == 1,
+            "A finished event is cleared before a new event may be published on the next tick");
+    }
+
     private static void VerifyTowerTransitionsAndAdvantage()
     {
         var world = new TestWorld();
@@ -124,6 +148,25 @@ public static class LegacyMobaEventValidation
         world.Waves[1, (int)Lane.BotLane] = TestWorld.NeutralWave;
         scheduler.Tick(51);
         Require(scheduler.Phase == Phase.Late, "Advantage resumes when every enemy wave is back across the river");
+
+        world = new TestWorld();
+        world.AssignOriginalLateLanes();
+        scheduler = NewScheduler(world);
+        scheduler.TowerDestroyed(1, Tower.InnerTowerTop);
+        var next = scheduler.PendingEvents[0];
+        int startsAt = (next.ScheduledSeconds + LegacyMobaMatchClock.SecondsPerTick - 1) /
+            LegacyMobaMatchClock.SecondsPerTick;
+        scheduler.Tick(startsAt);
+        Require(scheduler.ActiveEvent == next, "A late event starts with an unthreatened wave");
+        world.Waves[1, (int)Lane.BotLane] = new LegacyMobaEventWave(false, 4, false, false, false, false);
+        int callbacks = 0;
+        scheduler.Tick(startsAt + 1, _ => callbacks++);
+        Require(scheduler.Phase == Phase.AdvantageDefence && scheduler.ActiveEvent == next && callbacks == 0,
+            "An active event cannot resolve while the advantageous side is defending a wave");
+        world.Waves[1, (int)Lane.BotLane] = TestWorld.NeutralWave;
+        scheduler.Tick(startsAt + 2, _ => callbacks++);
+        Require(scheduler.Phase == Phase.Late && scheduler.ActiveEvent == next && callbacks == 1,
+            "The active event can advance as soon as lane defence ends");
     }
 
     private static void VerifyDeepLate()
