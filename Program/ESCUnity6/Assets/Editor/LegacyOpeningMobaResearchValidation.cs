@@ -139,6 +139,94 @@ namespace ESportsClub.Editor
             Debug.Log($"Original MOBA research validation passed. Target {target}, effect {studied.EffectId}, genuine game awarded {settled - beforeMatch} understanding.");
         }
 
+        internal static IEnumerator RunUi()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("Research UI Validation", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, identity, 17729, 1729);
+            league.SelectLeague(config.LeagueId);
+            league.ConfirmTeam();
+            league.WelcomeMail.MarkRead();
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Communication_Trade, false);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Communication_Train, false);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.QuickTrainingEnd, false);
+            int memberId = Roster(league)[0].Id;
+            object communication = Read(league, "Communication");
+            object invitation = null;
+            DateTime day = league.OpeningDate;
+            for (int offset = 0; offset < 10 && invitation == null; offset++)
+            {
+                day = day.AddDays(1);
+                invitation = ((IEnumerable)Invoke(communication, "AdvanceThrough", day)).Cast<object>()
+                    .FirstOrDefault(offer => Read(offer, "Kind").ToString() == "Training");
+            }
+            Require(invitation != null, "A real joint training invitation is required.");
+            var selectionType = communication.GetType().GetNestedType("TrainingSelection", BindingFlags.NonPublic);
+            var selection = Activator.CreateInstance(selectionType, Instance, null,
+                new object[] { memberId, new[] { -1 } }, null);
+            var selections = Array.CreateInstance(selectionType, 1);
+            selections.SetValue(selection, 0);
+            Require((bool)Invoke(communication, "TryAcceptTraining", Read<int>(invitation, "Id"), day, 3, selections, null),
+                "The applicant must be able to join the real training invitation.");
+            day = day.AddDays(3);
+            Invoke(communication, "AdvanceThrough", day);
+            if (league.GetDuePlayerFixture(day.AddDays(2), _ => false) != null)
+                day = day.AddDays(1);
+
+            var host = UnityEngine.Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = UnityEngine.Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                void Click(string objectName)
+                {
+                    var button = home.GetComponentsInChildren<UnityEngine.UI.Button>().SingleOrDefault(item => item.name == objectName);
+                    Require(button != null && button.IsInteractable(), $"The game's UI must provide {objectName}.");
+                    button.onClick.Invoke();
+                }
+
+                Invoke(home, "Show", league, day);
+                var trainingNav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "training");
+                Field<UnityEngine.UI.Button>(trainingNav, "button").onClick.Invoke();
+                Click("Open MOBA Skill Research");
+                Click("Research Target 0");
+                Click("Research Type 0");
+                Click("Start MOBA Research");
+                object model = Read(league, "MobaResearch");
+                var project = Entries(model, "Projects").Single();
+                DateTime due = Read<DateTime>(project, "DueOn");
+                Require(Read(project, "Status").ToString() == "Running", "The research form spends material and starts work.");
+                Click("Close MOBA Research");
+                Click("Close Club Training");
+
+                Invoke(home, "Show", league, due.AddDays(-1));
+                Field<UnityEngine.UI.Button>(home, "continueButton").onClick.Invoke();
+                double timeout = Time.realtimeSinceStartupAsDouble + 15;
+                while (Read<DateTime>(home, "CurrentDate") < due && Time.realtimeSinceStartupAsDouble < timeout)
+                    yield return null;
+                yield return null;
+                Require(Read<DateTime>(home, "CurrentDate") == due && Read<bool>(model, "HasPending"),
+                    "The original calendar must pause on the completed research report.");
+                Click("View MOBA Research From Mail");
+
+                var blocker = (string)Invoke(model, "LearnBlocker", Read<int>(project, "Id"));
+                if (blocker.Length != 0)
+                {
+                    Click("Mastered Skill 0");
+                    Click("Forget MOBA Skill");
+                    Click("Forget MOBA Skill");
+                }
+                Click("Learn MOBA Research");
+                Require(Read(project, "Status").ToString() == "Learned" && !Read<bool>(model, "HasPending"),
+                    "The mail opens its completed project and learning clears the date gate.");
+                Click("Close MOBA Research");
+                Debug.Log("Original MOBA research Home and completion mail UI passed.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
         private static LegacyOpeningLeague Reload(LegacyOpeningLeague league, DateTime day)
         {
             var save = Invoke(league, "CaptureCheckpoint", day);

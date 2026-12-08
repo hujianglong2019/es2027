@@ -198,6 +198,7 @@ namespace ESportsClub.Club
         {
             socialTitle.text = showingSocial.Title;
             socialBody.text = showingSocial.Body;
+            socialViewOffer.name = showingSocial.ResearchId.HasValue ? "View MOBA Research From Mail" : "View Communication Offer From Mail";
             socialViewOffer.gameObject.SetActive(showingSocial.OfferId.HasValue || showingSocial.ResearchId.HasValue);
             socialViewOffer.GetComponentInChildren<Text>(true).text = showingSocial.ResearchId.HasValue ? "查看研发" : "查看外交";
             socialAcknowledgeLabel.text = showingSocial.AcknowledgeLabel;
