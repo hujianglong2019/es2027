@@ -230,32 +230,62 @@ namespace ESportsClub.Club
                 int editionSeed = unchecked((Year - league.OpeningDate.Year) * 397);
                 var random = new LegacyMobaRandom((league.gameSeed ^ Id ^ editionSeed) & int.MaxValue);
                 var invitees = new List<LeagueTeam>();
-                foreach (var invitation in definition.Invitations)
+                int playerSlot = definition.PlayerSlot;
+                if (definition.FixedReplacements != null)
                 {
-                    var pool = league.GetRegisteredCupTeams(invitation.Division, day)
-                        .Where(team => team.Id != league.PlayerTeam.Id && invitees.All(invited => invited.Id != team.Id)).ToList();
-                    if (pool.Count < invitation.Count)
-                        throw new InvalidDataException($"Not enough eligible cup opponents from {invitation.Division}.");
-                    for (int draw = 0; draw < invitation.Count; draw++)
+                    playerSlot = DrawFixedClubs(invitees, aiSlots);
+                    if (entrantIds != null && !invitees.Select(team => team.Id).SequenceEqual(entrantIds))
+                        throw new InvalidDataException("The saved cup entrants do not match its fixed club draw.");
+                }
+                else
+                {
+                    foreach (var invitation in definition.Invitations)
                     {
-                        int picked = entrantIds == null ? random.Next() % pool.Count :
-                            pool.FindIndex(team => team.Id == entrantIds[invitees.Count]);
-                        if (picked < 0)
-                            throw new InvalidDataException("The saved cup entrant is outside its invitation pool.");
-                        invitees.Add(pool[picked]);
-                        pool.RemoveAt(picked);
+                        var pool = league.GetRegisteredCupTeams(invitation.Division, day)
+                            .Where(team => team.Id != league.PlayerTeam.Id && invitees.All(invited => invited.Id != team.Id)).ToList();
+                        if (pool.Count < invitation.Count)
+                            throw new InvalidDataException($"Not enough eligible cup opponents from {invitation.Division}.");
+                        for (int draw = 0; draw < invitation.Count; draw++)
+                        {
+                            int picked = entrantIds == null ? random.Next() % pool.Count :
+                                pool.FindIndex(team => team.Id == entrantIds[invitees.Count]);
+                            if (picked < 0)
+                                throw new InvalidDataException("The saved cup entrant is outside its invitation pool.");
+                            invitees.Add(pool[picked]);
+                            pool.RemoveAt(picked);
+                        }
                     }
                 }
                 originalEntrants = invitees.Select(team => team.Id).ToArray();
                 foreach (var guest in invitees)
                     guests.Add(guest.Id, guest);
-                invitees.Insert(definition.PlayerSlot, league.PlayerTeam);
+                invitees.Insert(playerSlot, league.PlayerTeam);
                 if (HasGroups)
                     groupStage = new GroupStage(this, invitees);
                 else
                     bracket[0] = Pair(0, invitees);
                 registration = day.Date;
                 return true;
+            }
+
+            private int DrawFixedClubs(List<LeagueTeam> invitees, int aiSlots)
+            {
+                // A club that gave up its MOBA team when the player was created has no SPC entry.
+                var clubs = league.GetWorldMobaTeams().ToDictionary(team => team.ClubId);
+                foreach (var invitation in definition.Invitations)
+                    if (clubs.TryGetValue(invitation.ClubId, out var team))
+                        invitees.Add(team);
+                int playerSlot = invitees.Count;
+                foreach (int clubId in definition.FixedReplacements)
+                {
+                    if (invitees.Count == aiSlots)
+                        break;
+                    if (clubs.TryGetValue(clubId, out var team) && !invitees.Contains(team))
+                        invitees.Add(team);
+                }
+                if (invitees.Count != aiSlots)
+                    throw new InvalidDataException("The fixed cup draw has no eligible club for a vacant slot.");
+                return playerSlot;
             }
 
             private Match[] Pair(int round, IReadOnlyList<LeagueTeam> participants)

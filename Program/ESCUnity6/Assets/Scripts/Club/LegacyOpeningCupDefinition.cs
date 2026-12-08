@@ -13,20 +13,26 @@ namespace ESportsClub.Club
         private const int ShanghaiCupId = 18;
         private const int NewYorkCupId = 36;
         private static readonly int[] SupportedCups =
-            { 4, 5, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, ShanghaiCupId, 19, 20, 22, 23, 24, 26, 27, 29, 32, NewYorkCupId, 501 };
+            { 1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, ShanghaiCupId, 19, 20, 22, 23, 24, 26, 27, 29, 32, NewYorkCupId, 501 };
 
         internal readonly struct Invitation
         {
             internal readonly string Division;
-            internal readonly int Count;
+            internal readonly int Count, ClubId;
 
             internal Invitation(string rule, string context)
             {
                 var parts = rule.Split('-');
+                if (parts.Length == 3 && parts[0] == "SPC" && parts[1] == "NO" &&
+                    int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int clubId) && clubId > 0)
+                {
+                    (Division, Count, ClubId) = (null, 1, clubId);
+                    return;
+                }
                 if (parts.Length != 3 || parts[0] != "RAND" || parts[1].Length != 3 ||
                     !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count <= 0)
                     throw new InvalidDataException($"{context} has an unsupported invitation '{rule}'.");
-                (Division, Count) = (parts[1], count);
+                (Division, Count, ClubId) = (parts[1], count, 0);
             }
         }
 
@@ -36,6 +42,7 @@ namespace ESportsClub.Club
         internal readonly int[] Days, Systems;
         internal readonly bool ReseedSemifinals;
         internal readonly Invitation[] Invitations;
+        internal readonly int[] FixedReplacements;
         internal readonly LegacyOpeningCupGroupDefinition GroupStage;
         internal int PlayoffRoundOffset => GroupStage?.GroupDates.Length ?? 0;
         internal int PlayoffRoundCount => Days.Length - PlayoffRoundOffset;
@@ -73,6 +80,7 @@ namespace ESportsClub.Club
                 GroupStage = new LegacyOpeningCupGroupDefinition(firstGroup, context);
                 var group = GroupStage.Groups[0];
                 Invitations = group.Invitations;
+                FixedReplacements = ReadFixedReplacements(firstGroup, Invitations, context);
                 PlayerSlot = group.Count - 1;
                 Days = GroupStage.GroupDates;
                 Systems = Days.Select(_ => group.Format).ToArray();
@@ -101,6 +109,7 @@ namespace ESportsClub.Club
             if (invited != aiSlots)
                 throw new InvalidDataException($"{context} must fill all available AI slots and leave one player slot.");
             Invitations = invitations.ToArray();
+            FixedReplacements = ReadFixedReplacements(firstGroup, Invitations, context);
             var systems = ReadSystems(firstGroup, context);
             if (ReseedSemifinals)
             {
@@ -142,5 +151,16 @@ namespace ESportsClub.Club
         internal static int[] ReadSystems(LuaTable phase, string context) =>
             Strings(phase, "system", context).Select(value => value.StartsWith("BO", StringComparison.Ordinal) &&
                 int.TryParse(value.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out int format) ? format : 0).ToArray();
+
+        private static int[] ReadFixedReplacements(LuaTable phase, Invitation[] invitations, string context)
+        {
+            if (!invitations.Any(invitation => invitation.ClubId != 0))
+                return null;
+            var replacements = Strings(phase, "replaceTeams", context).Select(rule => new Invitation(rule, context).ClubId).ToArray();
+            if (invitations.Any(invitation => invitation.ClubId == 0) || replacements.Length == 0 ||
+                replacements.Any(clubId => clubId == 0))
+                throw new InvalidDataException($"{context} must draw from the original specified club IDs.");
+            return replacements;
+        }
     }
 }
