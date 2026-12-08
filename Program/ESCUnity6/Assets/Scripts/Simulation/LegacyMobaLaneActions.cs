@@ -74,16 +74,29 @@ namespace ESportsClub.Simulation
 
         public bool HasLaneTask(LegacyMobaHeroActor hero, Lane lane) => (uint)lane < 3 && State(hero).Lane == lane;
 
+        // Standalone actors advance their own temporary route. The match runtime also needs to
+        // advance it when a scheduled battle takes the place of the lane action.
         public void TickDecision(LegacyMobaHeroActor hero, int tick)
+        {
+            AdvanceTemporaryLane(hero);
+            TickDecision(hero, tick, suspendEvent: false);
+        }
+
+        internal void AdvanceTemporaryLane(LegacyMobaHeroActor hero)
         {
             var state = State(hero);
             if (state.TemporaryTicks > 0)
-                state.TemporaryTicks--;
+                state.TemporaryTicks = hero.IsDead ? 0 : state.TemporaryTicks - 1;
+        }
+
+        internal void TickDecision(LegacyMobaHeroActor hero, int tick, bool suspendEvent)
+        {
+            var state = State(hero);
 
             if (TickRecall(hero))
                 return;
 
-            if (hero.IsInMobaEvent || hero.IsInTeamFight)
+            if ((!suspendEvent && hero.IsInMobaEvent) || hero.IsInTeamFight)
             {
                 state.JungleTarget = null;
                 return;

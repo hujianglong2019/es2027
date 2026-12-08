@@ -14,6 +14,7 @@ public static class LegacyMobaLaneActionValidation
     public static void Run()
     {
         VerifyOriginalOpening();
+        VerifyLaneDuringSuspendedEvent();
         VerifyLaneCanReachNexus();
         VerifyJungleAndRecall();
         VerifyOriginalSkillTable();
@@ -46,6 +47,30 @@ public static class LegacyMobaLaneActionValidation
         Check(arena.Blue[(int)Role.Mid].Travel.Target == new Vector2Int(7, 7) &&
             arena.Red[(int)Role.Mid].Travel.Target == new Vector2Int(10, 10),
             "Original opening middle-lane targets.");
+    }
+
+    private static void VerifyLaneDuringSuspendedEvent()
+    {
+        var arena = new Arena();
+        var hero = arena.Blue[(int)Role.Top];
+        var encounter = (LegacyMobaScheduledEvent)Activator.CreateInstance(typeof(LegacyMobaScheduledEvent),
+            BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { LegacyMobaEventType.Combat, 0 }, null);
+        hero.SetScheduledEvent(encounter);
+        arena.Actions.AssignTemporaryLane(hero, Lane.MidLane, 2);
+
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        Type actions = typeof(LegacyMobaLaneActions);
+        var advance = actions.GetMethod("AdvanceTemporaryLane", flags);
+        var decide = actions.GetMethod("TickDecision", flags);
+        advance.Invoke(arena.Actions, new object[] { hero });
+        decide.Invoke(arena.Actions, new object[] { hero, 21, true });
+        Check(hero.ScheduledEvent == encounter && hero.Travel.Target == arena.Field.GetLaneFront(0, Lane.MidLane),
+            "Suspended encounters let heroes use a temporary route without clearing their event.");
+
+        advance.Invoke(arena.Actions, new object[] { hero });
+        decide.Invoke(arena.Actions, new object[] { hero, 22, true });
+        Check(hero.ScheduledEvent == encounter && hero.Travel.Target == arena.Field.GetLaneFront(0, Lane.TopLane),
+            "The temporary route expires after its original number of ticks while an event is suspended.");
     }
 
     private static void VerifyLaneCanReachNexus()
