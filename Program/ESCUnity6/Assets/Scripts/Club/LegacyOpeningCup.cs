@@ -11,7 +11,6 @@ namespace ESportsClub.Club
     {
         internal static readonly string[] CupRoundNames = { "资格赛", "半决赛", "决赛" };
         private readonly Dictionary<int, OpeningCup> openingCups = new();
-        private readonly Dictionary<string, LeagueTeam[]> cupDivisions = new();
 
         internal IEnumerable<OpeningCup> OpeningCups => config.OpeningCups.Values
             .Where(cup => (OpeningDate.Year - cup.FirstYear) % cup.RepeatYears == 0)
@@ -79,29 +78,7 @@ namespace ESportsClub.Club
             int level = division[2] - '0';
             if (division.StartsWith("CN", StringComparison.Ordinal))
                 return GetCupDomesticTeams(level, day);
-            if (cupDivisions.TryGetValue(division, out var guests))
-                return guests;
-            string nation = division.Substring(0, 2) switch
-            {
-                "EU" => "GER", "NA" => "USA", "WC" => "AUS",
-                "KR" => "KOR",
-                _ => throw new InvalidDataException($"Unsupported cup division '{division}'.")
-            };
-            var definition = LegacyOpeningConfig.LoadCupOpponentLeague(nation, level);
-            var generator = new LegacyStarterRoster(definition, gameSeed ^ definition.LeagueId, unitySeed ^ definition.LeagueId);
-            var identities = generator.CreateLeagueClubIdentity();
-            var rosters = generator.CreateAiRosters();
-            guests = definition.ClubSlots.Select((slot, index) =>
-            {
-                var members = rosters[index].Select((member, position) => new LeagueMember(
-                    200000 + slot.ClubId * 100 + position, slot.ClubId, member.Member, member.Contract,
-                    0, member.Member.Growth.Personality, member.Member.Growth.TeamClaims, NoRelations)).ToArray();
-                return new LeagueTeam(slot.ClubId, slot.ClubId, slot.ClubId, slot.Name, identities[index].Badge,
-                    slot.Nation, identities[index].Region, members, new LegacyOpeningMobaTactics(
-                        definition.MobaTactics[slot.TeamTemplateId], members.Length, definition.StarterRules.Development));
-            }).ToArray();
-            cupDivisions.Add(division, guests);
-            return guests;
+            return GetWorldAiDivision(division).Teams;
         }
 
         internal sealed partial class OpeningCup
