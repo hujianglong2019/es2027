@@ -185,6 +185,17 @@ namespace ESportsClub.Club
             new(0, LegacyOpeningStaff.Role.Secretary, DefaultSecretaryName, "NONE", "secretary_1.png");
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
+        public long Balance { get; private set; }
+        private LegacyOpeningConstruction construction;
+        internal LegacyOpeningConstruction Construction => construction ??= new LegacyOpeningConstruction(this);
+
+        internal bool TrySpend(long cost)
+        {
+            if (cost < 0 || Balance < cost)
+                return false;
+            Balance -= cost;
+            return true;
+        }
         internal long MonthlyPayroll => PlayerTeam.Members.Sum(member => member.Contract.MonthlySalary) +
             Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
         public int InitialCredit => config.InitialCredit;
@@ -209,6 +220,7 @@ namespace ESportsClub.Club
             this.gameSeed = gameSeed;
             this.unitySeed = unitySeed;
             this.config = config ?? throw new ArgumentNullException(nameof(config));
+            Balance = config.InitialFunds;
             PlayerClub = club ?? throw new ArgumentNullException(nameof(club));
             if (club.Nation != config.Nation)
                 throw new ArgumentException("The selected league configuration does not match the club's nation.", nameof(club));

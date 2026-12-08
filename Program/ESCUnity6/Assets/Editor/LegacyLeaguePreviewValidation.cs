@@ -514,7 +514,7 @@ namespace ESportsClub.Editor
             Click(finance.GetComponentInChildren<Button>());
             Require(!finance.gameObject.activeSelf && continueButton.IsInteractable(),
                 "Closing finance must restore the home controls.");
-            ValidateOpeningFacility(home, nav[1], continueButton, financeButton, Bound<Text>(home, "date"), Bound<Text>(home, "funds"));
+            ValidateOpeningFacility(home, league, nav[1], continueButton, financeButton, Bound<Text>(home, "date"), Bound<Text>(home, "funds"));
             ValidateClubSchedule(home, league);
             ValidateScheduleFromCheckpoint(prefab, canvas, league);
             Click(email);
@@ -583,7 +583,7 @@ namespace ESportsClub.Editor
             Object.Destroy(home.gameObject);
         }
 
-        private static void ValidateOpeningFacility(LegacyOpeningHomeView home, LegacyOpeningHomeNav construction,
+        private static void ValidateOpeningFacility(LegacyOpeningHomeView home, LegacyOpeningLeague league, LegacyOpeningHomeNav construction,
             Button advance, Button finance, Text date, Text funds)
         {
             var button = Bound<Button>(construction, "button");
@@ -614,6 +614,46 @@ namespace ESportsClub.Editor
             Click(button);
             Require(home.transform.Cast<Transform>().Count(child => child.name == "Facility Management") == 1,
                 "Reopening facility management must reuse the same panel.");
+            const BindingFlags internalInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var openingDay = league.OpeningDate;
+            LegacyOpeningLeague Reload(LegacyOpeningLeague state, DateTime day)
+            {
+                var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", internalInstance)
+                    .Invoke(state, new object[] { day });
+                var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+                var result = ((LegacyOpeningLeague League, DateTime Day))saved.GetType()
+                    .GetMethod("Restore", internalInstance).Invoke(saved, null);
+                return result.League;
+            }
+            object Projects(LegacyOpeningLeague state) =>
+                typeof(LegacyOpeningLeague).GetProperty("Construction", internalInstance).GetValue(state);
+            int BedRoomLevel(object projects) => (int)projects.GetType().GetMethod("GetLevel", internalInstance)
+                .Invoke(projects, new object[] { "BedRoom" });
+
+            var orderBed = card.Find("Order BedRoom").GetComponent<Button>();
+            var orderEntertainment = card.Find("Order EntertainmentRoom").GetComponent<Button>();
+            var confirm = card.Find("Confirm Construction").GetComponent<Button>();
+            Require(!card.Find("Order Home").GetComponent<Button>().IsInteractable() &&
+                !card.Find("Order Gym").GetComponent<Button>().IsInteractable(),
+                "Construction must respect the original base prerequisites and room unlocks.");
+            Click(orderBed);
+            Require(confirm.gameObject.activeSelf && funds.text == "$300,000", "Choosing construction must wait for confirmation.");
+            Click(confirm);
+            Require(funds.text == "$297,500" && !orderEntertainment.IsInteractable() && !confirm.gameObject.activeSelf,
+                "Confirming a room must debit the original price once and reserve the only construction slot.");
+            var restored = Reload(league, openingDay.AddDays(2));
+            var restoredProjects = Projects(restored);
+            Require(restored.Balance == 297500 && BedRoomLevel(restoredProjects) == 0,
+                "A checkpoint before the completion day must restore the charged order as unfinished.");
+            var advanceProjects = restoredProjects.GetType().GetMethod("AdvanceThrough", internalInstance);
+            var completionDay = openingDay.AddDays(3);
+            advanceProjects.Invoke(restoredProjects, new object[] { completionDay });
+            advanceProjects.Invoke(restoredProjects, new object[] { completionDay });
+            Require(restored.Balance == 297500 && BedRoomLevel(restoredProjects) == 1,
+                "The three-day room must finish exactly once without another charge.");
+            var completed = Reload(restored, completionDay);
+            Require(completed.Balance == 297500 && BedRoomLevel(Projects(completed)) == 1,
+                "Restoring completed construction must retain the level and avoid duplicate deduction.");
             Click(card.Find("Close Facility").GetComponent<Button>());
         }
 

@@ -123,8 +123,7 @@ namespace ESportsClub.Club
             gameObject.SetActive(true);
             SetDate(day);
             isFixtureFinished = _ => false;
-            funds.text = FormattableString.Invariant($"${league.InitialFunds:N0}");
-            funds.color = FundsColor(league);
+            RefreshBalance();
             credit.text = league.InitialCredit.ToString(CultureInfo.InvariantCulture);
             cupPoints.text = LegacyOpeningLeague.InitialCupPoints.ToString(CultureInfo.InvariantCulture);
             var club = league.PlayerClub;
@@ -176,6 +175,7 @@ namespace ESportsClub.Club
             {
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
+                league.Construction.AdvanceThrough(currentDate);
                 CheckpointChanged?.Invoke(currentDate);
             }
             advancing = null;
@@ -275,8 +275,14 @@ namespace ESportsClub.Club
         private Color FundsColor(LegacyOpeningLeague state)
         {
             long monthlyCost = state.MonthlyPayroll;
-            long remainingMonths = monthlyCost == 0 ? long.MaxValue : state.InitialFunds / monthlyCost;
+            long remainingMonths = monthlyCost == 0 ? long.MaxValue : state.Balance / monthlyCost;
             return remainingMonths >= 12 ? green : remainingMonths >= 6 ? yellow : red;
+        }
+
+        private void RefreshBalance()
+        {
+            funds.text = FormattableString.Invariant($"${league.Balance:N0}");
+            funds.color = FundsColor(league);
         }
 
         private void OpenEmail()
@@ -357,9 +363,17 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             pregame?.Close();
             email.SetSelected(false);
-            facility ??= new LegacyOpeningFacilityView(transform, funds.font, CloseFacility);
+            facility ??= new LegacyOpeningFacilityView(transform, funds.font, CloseFacility, PlaceConstructionOrder);
             constructionNav.SetSelected(true);
-            facility.Show();
+            facility.Show(league, currentDate);
+        }
+
+        private void PlaceConstructionOrder(string roomId)
+        {
+            if (!league.Construction.TryOrder(roomId, currentDate))
+                return;
+            RefreshBalance();
+            CheckpointChanged?.Invoke(currentDate);
         }
 
         private void CloseFacility()

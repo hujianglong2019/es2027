@@ -9,15 +9,25 @@ namespace ESportsClub.Club
     {
         private static readonly Color PanelColor = new(0.10f, 0.15f, 0.23f, 1f);
         private static readonly Color MutedText = new(0.71f, 0.79f, 0.87f, 1f);
-        private static readonly float[] ColumnX = { -410, -260, -105, 55, 312 };
-        private static readonly float[] ColumnWidth = { 160, 130, 150, 165, 310 };
+        private static readonly float[] ColumnX = { -472, -320, -165, 0, 273 };
+        private static readonly float[] ColumnWidth = { 148, 126, 150, 165, 330 };
+
         private readonly GameObject root;
+        private readonly Text title, notice, confirmLabel;
+        private readonly Button confirm;
+        private readonly Text[][] cells;
+        private readonly Button[] actions;
+        private readonly Text[] actionLabels;
+        private readonly Action<string> placeOrder;
+        private LegacyOpeningLeague league;
+        private DateTime day;
+        private string selected;
 
         internal bool IsOpen => root.activeInHierarchy;
 
-        internal LegacyOpeningFacilityView(Transform parent, Font font, Action close)
+        internal LegacyOpeningFacilityView(Transform parent, Font font, Action close, Action<string> placeOrder)
         {
-            var rooms = LegacyOpeningFacilityCatalog.LoadOpeningRooms();
+            this.placeOrder = placeOrder;
             var overlay = Place("Facility Management", parent, Vector2.zero, Vector2.zero);
             root = overlay.gameObject;
             overlay.anchorMin = Vector2.zero;
@@ -25,57 +35,145 @@ namespace ESportsClub.Club
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
             root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
 
-            var card = Place("Facility Details", overlay, new Vector2(1070, 648), Vector2.zero);
+            var card = Place("Facility Details", overlay, new Vector2(1200, 648), Vector2.zero);
             card.gameObject.AddComponent<Image>().color = PanelColor;
-            Label(card, font, "Facility Title", $"俱乐部建设 · 基地 {rooms[0].Level} 级", 28,
-                new Vector2(450, 48), new Vector2(-270, 264));
+            title = Label(card, font, "Facility Title", string.Empty, 28,
+                new Vector2(900, 48), new Vector2(-104, 264));
 
-            var closeRect = Place("Close Facility", card, new Vector2(90, 42), new Vector2(448, 264));
-            var background = closeRect.gameObject.AddComponent<Image>();
-            background.color = new Color(0.19f, 0.28f, 0.40f, 1f);
-            var button = closeRect.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
-            button.onClick.AddListener(() => close());
-            Label(closeRect, font, "Close Label", "关闭", 18, new Vector2(90, 42), Vector2.zero).alignment =
-                TextAnchor.MiddleCenter;
+            CreateButton(card, font, "Close Facility", "关闭", new Vector2(90, 42), new Vector2(513, 264), close);
 
             AddRow(card, font, "Facility Header", 197, true, "设施", "当前等级", "每月维护费", "下级费用 / 工期", "建设条件");
-            for (int i = 0; i < rooms.Count; i++)
+            int count = LegacyOpeningFacilityCatalog.Rooms.Length;
+            cells = new Text[count][];
+            actions = new Button[count];
+            actionLabels = new Text[count];
+            for (int i = 0; i < count; i++)
             {
-                var room = rooms[i];
-                string level = room.Level == 0 ? "未建造" : $"{room.Level} 级";
-                string next = room.NextLevel == 0 ? "—" : $"{Currency(room.NextCost)} / {room.NextDays} 天";
-                AddRow(card, font, "Facility Row " + i, 145 - i * 46, false,
-                    room.Title, level, Currency(room.MonthlyFee), next, room.Requirement);
+                string id = LegacyOpeningFacilityCatalog.Rooms[i].Id;
+                float y = 145 - i * 46;
+                cells[i] = AddRow(card, font, "Facility Row " + i, y, false, new string[ColumnX.Length]);
+                (actions[i], actionLabels[i]) = CreateButton(card, font, "Order " + id, string.Empty,
+                    new Vector2(90, 35), new Vector2(513, y), () => Select(id));
             }
-            Label(card, font, "Facility Mode", "开局设施与建设费用预览", 18, new Vector2(500, 36),
-                new Vector2(-244, -280)).color = MutedText;
+            notice = Label(card, font, "Facility Status", string.Empty, 19, new Vector2(902, 42),
+                new Vector2(-98, -280));
+            notice.color = MutedText;
+            (confirm, confirmLabel) = CreateButton(card, font, "Confirm Construction", string.Empty,
+                new Vector2(155, 42), new Vector2(480, -280), Confirm);
             root.SetActive(false);
         }
 
-        internal void Show()
+        internal void Show(LegacyOpeningLeague state, DateTime date)
         {
+            league = state;
+            day = date;
+            selected = null;
             root.transform.SetAsLastSibling();
             root.SetActive(true);
+            Refresh();
         }
 
         internal void Close() => root.SetActive(false);
 
-        private static void AddRow(Transform parent, Font font, string name, float y, bool header, params string[] columns)
+        internal void Refresh(DateTime date)
         {
-            var row = Place(name, parent, new Vector2(1000, 42), new Vector2(0, y));
-            if (header)
-                row.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.22f, 0.32f, 1f);
-            for (int i = 0; i < columns.Length; i++)
+            day = date;
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            var construction = league.Construction;
+            int baseLevel = construction.GetLevel(LegacyOpeningFacilityCatalog.Home);
+            title.text = $"俱乐部建设 · 基地 {baseLevel} 级 · 资金 {Currency(league.Balance)}";
+            for (int i = 0; i < cells.Length; i++)
             {
-                var label = Label(row, font, "Facility Cell", columns[i], header ? 18 : 20,
-                    new Vector2(ColumnWidth[i], 40), new Vector2(ColumnX[i], 0));
-                if (header)
-                    label.color = MutedText;
+                var (id, name) = LegacyOpeningFacilityCatalog.Rooms[i];
+                int level = construction.GetLevel(id);
+                var quote = construction.GetQuote(id);
+                var project = construction.Active;
+                cells[i][0].text = name;
+                cells[i][1].text = level == 0 ? "未建造" : $"{level} 级";
+                cells[i][2].text = Currency(construction.MonthlyFee(id));
+                cells[i][3].text = quote.Level == 0 ? "—" : $"{Currency(quote.Terms.Price)} / {quote.Terms.Days} 天";
+                cells[i][4].text = project?.Quote.RoomId == id ? $"施工中 · 剩余 {(project.CompletionDay - day.Date).Days} 天" :
+                    !quote.IsAvailable ? quote.Requirement : level > 0 ? $"可升级至 {quote.Level} 级" : "满足建造条件";
+                actionLabels[i].text = level == 0 ? "建造" : "升级";
+                actions[i].gameObject.SetActive(quote.Level > 0);
+                actions[i].interactable = quote.IsAvailable;
             }
+
+            confirm.gameObject.SetActive(false);
+            if (selected != null)
+            {
+                var quote = construction.GetQuote(selected);
+                if (quote.IsAvailable)
+                {
+                    string verb = quote.Level == 1 ? "建造" : "升级";
+                    string name = LegacyOpeningFacilityCatalog.Name(selected);
+                    notice.text = $"{verb}{name}至 {quote.Level} 级 · {Currency(quote.Terms.Price)} · {quote.Terms.Days} 天";
+                    confirmLabel.text = "确认" + verb;
+                    confirm.gameObject.SetActive(true);
+                    return;
+                }
+                selected = null;
+            }
+            if (construction.Active is { } active)
+                notice.text = $"施工中：{LegacyOpeningFacilityCatalog.Name(active.Quote.RoomId)} · 预计 {Date(active.CompletionDay)} 完工";
+            else if (construction.LastCompleted is { } completed)
+                notice.text = $"{Date(completed.CompletionDay)} · {LegacyOpeningFacilityCatalog.Name(completed.Quote.RoomId)} {completed.Quote.Level} 级已完工";
+            else
+                notice.text = "选择设施可查看并确认建设订单。";
+        }
+
+        private void Select(string id)
+        {
+            selected = id;
+            Refresh();
+        }
+
+        private void Confirm()
+        {
+            if (selected == null)
+                return;
+            string id = selected;
+            selected = null;
+            placeOrder(id);
+            Refresh();
         }
 
         private static string Currency(long amount) => "$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+        private static string Date(DateTime date) => date.ToString("M 月 d 日", CultureInfo.InvariantCulture);
+
+        private static Text[] AddRow(Transform parent, Font font, string name, float y, bool header, params string[] columns)
+        {
+            var row = Place(name, parent, new Vector2(1130, 42), new Vector2(0, y));
+            if (header)
+                row.gameObject.AddComponent<Image>().color = new Color(0.16f, 0.22f, 0.32f, 1f);
+            var labels = new Text[columns.Length];
+            for (int i = 0; i < columns.Length; i++)
+            {
+                labels[i] = Label(row, font, "Facility Cell", columns[i], header ? 18 : 20,
+                    new Vector2(ColumnWidth[i], 40), new Vector2(ColumnX[i], 0));
+                if (header)
+                    labels[i].color = MutedText;
+            }
+            return labels;
+        }
+
+        private static (Button Button, Text Label) CreateButton(Transform parent, Font font, string name, string text,
+            Vector2 size, Vector2 position, Action click)
+        {
+            var rect = Place(name, parent, size, position);
+            var background = rect.gameObject.AddComponent<Image>();
+            background.color = new Color(0.19f, 0.28f, 0.40f, 1f);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = background;
+            button.onClick.AddListener(() => click());
+            var label = Label(rect, font, name + " Label", text, 18, size, Vector2.zero);
+            label.alignment = TextAnchor.MiddleCenter;
+            return (button, label);
+        }
 
         private static RectTransform Place(string name, Transform parent, Vector2 size, Vector2 position)
         {
@@ -97,7 +195,7 @@ namespace ESportsClub.Club
             label.supportRichText = false;
             label.verticalOverflow = VerticalWrapMode.Overflow;
             label.raycastTarget = false;
-            label.text = value;
+            label.text = value ?? string.Empty;
             return label;
         }
     }

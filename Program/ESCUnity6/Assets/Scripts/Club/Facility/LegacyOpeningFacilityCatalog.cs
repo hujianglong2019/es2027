@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using ESportsClub.Configuration;
 using UnityEngine;
 using XLua;
@@ -10,46 +9,70 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningFacilityCatalog
     {
-        private static readonly (string Id, string Title)[] Rooms =
+        internal const string Home = "Home";
+        internal static readonly (string Id, string Title)[] Rooms =
         {
-            ("Home", "基地"), ("TrainingRoom", "训练房"), ("BedRoom", "休息室"),
+            (Home, "基地"), ("TrainingRoom", "训练房"), ("BedRoom", "休息室"),
             ("EntertainmentRoom", "娱乐室"), ("Gym", "健身房"), ("DiningRoom", "餐厅"),
             ("HealthCenter", "康复中心"), ("Media", "媒体室"), ("PeripheralProducts", "周边室")
         };
 
-        internal readonly struct Room
+        internal readonly struct Level
         {
-            internal readonly string Title, Requirement;
-            internal readonly int Level, NextLevel, NextDays;
-            internal readonly long MonthlyFee, NextCost;
+            internal readonly int Days;
+            internal readonly long Price, MonthlyFee;
 
-            internal Room(string title, int level, int nextLevel, long monthlyFee, int days, long cost, string requirement)
+            internal Level(int days, long price, long monthlyFee)
             {
-                Title = title;
-                Level = level;
-                NextLevel = nextLevel;
+                Days = days;
+                Price = price;
                 MonthlyFee = monthlyFee;
-                NextDays = days;
-                NextCost = cost;
-                Requirement = requirement;
             }
         }
 
-        internal static IReadOnlyList<Room> LoadOpeningRooms()
+        private readonly Dictionary<string, Level[]> levels = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> starting = new(StringComparer.Ordinal) { [Home] = 1 };
+        private readonly Dictionary<string, int> unlock = new(StringComparer.Ordinal) { [Home] = 1 };
+        private readonly string[][] roomsByBaseLevel;
+
+        internal int InitialLevel(string room) => starting.TryGetValue(room, out int level) ? level : 0;
+        internal int UnlockLevel(string room) => unlock[room];
+        internal int MaxLevel(string room) => levels[room].Length;
+        internal Level GetLevel(string room, int level) => levels[room][level - 1];
+        internal IReadOnlyList<string> AvailableRooms(int baseLevel) => roomsByBaseLevel[baseLevel - 1];
+        internal static string Name(string id) => Array.Find(Rooms, room => room.Id == id).Title;
+
+        internal LegacyOpeningFacilityCatalog()
         {
             const string resource = "Configuration/LegacyOpening/CfgFacility.lua";
-            var source = Resources.Load<TextAsset>(resource)
-                ?? throw new InvalidDataException($"Original facility configuration is missing: {resource}.");
+            var source = Resources.Load<TextAsset>(resource) ??
+                throw new InvalidDataException($"Original facility configuration is missing: {resource}.");
             using var lua = new LuaEnv();
             using var scope = LuaConfigLoader.LoadScope(lua, source);
-            using var bases = scope.Get<LuaTable>("CfgFacility")
-                ?? throw new InvalidDataException("CfgFacility is missing.");
-            using var levels = scope.Get<LuaTable>("CfgFacilityRoom")
-                ?? throw new InvalidDataException("CfgFacilityRoom is missing.");
+            using var bases = scope.Get<LuaTable>("CfgFacility") ?? throw new InvalidDataException("CfgFacility is missing.");
+            using var data = scope.Get<LuaTable>("CfgFacilityRoom") ?? throw new InvalidDataException("CfgFacilityRoom is missing.");
 
-            var roomNames = Rooms.ToDictionary(room => room.Id, room => room.Title, StringComparer.Ordinal);
-            var starting = new Dictionary<string, int>(StringComparer.Ordinal) { ["Home"] = 1 };
-            var unlock = new Dictionary<string, int>(StringComparer.Ordinal) { ["Home"] = 1 };
+            foreach (var (id, _) in Rooms)
+            {
+                using var choices = data.Get<LuaTable>(id) ??
+                    throw new InvalidDataException($"Missing construction data for {id}.");
+                if (choices.Length == 0)
+                    throw new InvalidDataException($"No facility level is defined for {id}.");
+                var terms = new Level[choices.Length];
+                for (int i = 0; i < terms.Length; i++)
+                {
+                    using var row = GetRow(choices, i + 1);
+                    var level = new Level(row.Get<int>("cost1"), row.Get<long>("cost2"), row.Get<long>("cost3"));
+                    if (row.Get<string>("id") != id || row.Get<int>("level") != i + 1 ||
+                        level.Days <= 0 || level.Price < 0 || level.MonthlyFee < 0)
+                        throw new InvalidDataException($"Invalid construction terms for {id} level {i + 1}.");
+                    terms[i] = level;
+                }
+                levels.Add(id, terms);
+            }
+            if (bases.Length != MaxLevel(Home))
+                throw new InvalidDataException("The original building and room tables define different base levels.");
+            roomsByBaseLevel = new string[bases.Length][];
             for (int baseLevel = 1; baseLevel <= bases.Length; baseLevel++)
             {
                 using var row = GetRow(bases, baseLevel);
@@ -58,56 +81,23 @@ namespace ESportsClub.Club
                 if (rooms == null || roomLevels == null || rooms.Length != roomLevels.Length ||
                     row.Get<int>("level") != baseLevel)
                     throw new InvalidDataException($"Invalid room list for base level {baseLevel}.");
+
+                var available = new string[rooms.Length];
                 for (int i = 1; i <= rooms.Length; i++)
                 {
                     string id = rooms.Get<string>(i);
-                    if (!roomNames.ContainsKey(id) || id == "Home")
-                        throw new InvalidDataException($"Unknown facility room: {id}.");
-                    if (!unlock.ContainsKey(id))
-                        unlock.Add(id, baseLevel);
+                    int level = roomLevels.Get<int>(i);
+                    if (id == Home || !levels.TryGetValue(id, out var terms) || level < 0 || level > terms.Length)
+                        throw new InvalidDataException($"Invalid facility room: {id}.");
+                    available[i - 1] = id;
+                    unlock.TryAdd(id, baseLevel);
                     if (baseLevel == 1)
-                        starting.Add(id, roomLevels.Get<int>(i));
+                        starting.Add(id, level);
                 }
+                roomsByBaseLevel[baseLevel - 1] = available;
             }
-
-            string unmet = string.Join("、", starting.Where(room => room.Value == 0).Select(room => roomNames[room.Key]));
-            var entries = new List<Room>(Rooms.Length);
-            foreach (var (id, title) in Rooms)
-            {
-                if (!unlock.TryGetValue(id, out int unlockLevel))
-                    throw new InvalidDataException($"The original facility configuration does not unlock {id}.");
-                starting.TryGetValue(id, out int level);
-                using var choices = levels.Get<LuaTable>(id)
-                    ?? throw new InvalidDataException($"Missing upgrade data for {id}.");
-                if (level < 0 || level > choices.Length)
-                    throw new InvalidDataException($"Invalid starting level for {id}: {level}.");
-
-                long fee = 0;
-                if (level > 0)
-                {
-                    using var current = GetRow(choices, level);
-                    fee = current.Get<long>("cost3");
-                }
-
-                int nextLevel = level < choices.Length ? level + 1 : 0;
-                int days = 0;
-                long cost = 0;
-                if (nextLevel != 0)
-                {
-                    using var next = GetRow(choices, nextLevel);
-                    days = next.Get<int>("cost1");
-                    cost = next.Get<long>("cost2");
-                    if (days <= 0 || cost < 0)
-                        throw new InvalidDataException($"Invalid construction terms for {id} level {nextLevel}.");
-                }
-
-                string requirement = nextLevel == 0 ? "已达最高等级" :
-                    unlockLevel > 1 ? $"基地 {unlockLevel} 级解锁" :
-                    id == "Home" && unmet.Length > 0 ? $"需先建造{unmet}" :
-                    level > 0 ? $"可升级至 {nextLevel} 级" : "满足建造条件";
-                entries.Add(new Room(title, level, nextLevel, fee, days, cost, requirement));
-            }
-            return entries.AsReadOnly();
+            if (unlock.Count != Rooms.Length)
+                throw new InvalidDataException("An original facility room has no unlock level.");
         }
 
         private static LuaTable GetRow(LuaTable table, int index) => table.Get<int, LuaTable>(index)

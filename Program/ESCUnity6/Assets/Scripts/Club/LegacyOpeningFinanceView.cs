@@ -49,11 +49,11 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague league, Color affordability)
         {
-            balance.text = Dollars(league.InitialFunds);
+            balance.text = Dollars(league.Balance);
             balance.color = affordability;
             long monthly = league.MonthlyPayroll;
             months.text = monthly == 0 ? "暂无固定工资支出" :
-                (league.InitialFunds / monthly).ToString(CultureInfo.InvariantCulture) + " 个月";
+                (league.Balance / monthly).ToString(CultureInfo.InvariantCulture) + " 个月";
 
             for (int i = 0; i < LegacyOpeningMobaTactics.StarterCount; i++)
             {
