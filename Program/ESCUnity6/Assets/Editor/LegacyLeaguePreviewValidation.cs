@@ -1037,6 +1037,7 @@ namespace ESportsClub.Editor
 
             var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard)
                 .GetField("draft", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(board);
+            RequireInvalidMatchInput(draft);
             Click(Bound<Button>(board, "manual"));
             var card = board.GetComponentsInChildren<LegacyOpeningMobaDraftHero>()
                 .First(entry => Bound<Button>(entry, "ban").IsInteractable());
@@ -1065,8 +1066,10 @@ namespace ESportsClub.Editor
             Click(ActiveSkillGuide(board).GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Close"));
             Require(draft.IsComplete && !pass.IsInteractable(),
                 "The guide must also open after the draft without re-enabling the simulator handoff.");
+            var initialMatchInput = draft.CreateMatchInput(73);
             ValidateDraftHeroSwap(board, draft);
             ValidateDraftDetailedSkills(board, draft);
+            ValidateMobaMatchInput(board, draft, initialMatchInput);
             var returnToClub = board.GetComponentsInChildren<Button>().Single(button => button.name == "Return To Club");
             var playerHeroes = draft.PlayerPicks.Select(pick => pick.Value.HeroId).ToArray();
             Require(RendersFullLabel(returnToClub.GetComponentInChildren<Text>()),
@@ -1087,6 +1090,104 @@ namespace ESportsClub.Editor
                 Bound<Text>(home, "date").text == fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 "Resuming a draft must retain the exact picks and fixture day.");
         }
+
+        private static void RequireInvalidMatchInput(LegacyOpeningMobaDraft draft)
+        {
+            try
+            {
+                draft.CreateMatchInput(73);
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+            Require(false, "An incomplete BO1 or stale starting lineup must not produce a match input.");
+        }
+
+        private static void ValidateMobaMatchInput(LegacyOpeningMobaDraftBoard board, LegacyOpeningMobaDraft draft,
+            LegacyOpeningMobaMatchInput beforeHeroSwap)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic;
+            var league = (LegacyOpeningLeague)typeof(LegacyOpeningMobaDraftBoard).GetField("league", flags).GetValue(board);
+            var input = draft.CreateMatchInput(73);
+            Require(input.Fixture.IsFriendly && input.Fixture.BestOf == 1 &&
+                input.Fixture.Date.Date == new DateTime(2017, 1, 22) && input.Seed == 73 &&
+                draft.CreateMatchInput(-73).Seed == -73, "The complete draft must snapshot the actual Jan 22 BO1 and preserve the explicit seed.");
+            Require(input.Player.Index == 0 && input.Opponent.Index == 1 &&
+                input.Player.TeamId == draft.Fixture.Team1Id && input.Opponent.TeamId == draft.Fixture.Team2Id,
+                "The original blue and red indexes must refer to the scheduled clubs.");
+            var blueTeam = league.Teams.Single(team => team.Id == input.Player.TeamId);
+            var redTeam = league.Teams.Single(team => team.Id == input.Opponent.TeamId);
+            ValidateMatchInputSide(input.Player, blueTeam, draft.PlayerPicks);
+            ValidateMatchInputSide(input.Opponent, redTeam, draft.OpponentPicks);
+            Require(beforeHeroSwap.Player.Starters[0].HeroId == input.Player.Starters[1].HeroId &&
+                beforeHeroSwap.Player.Starters[1].HeroId == input.Player.Starters[0].HeroId,
+                "An existing input must retain its own assignments while a new input reflects the exchanged champions.");
+
+            var capture = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", flags);
+            var checkpoint = capture.Invoke(league, new object[] { input.Fixture.Date });
+            var checkpointType = checkpoint.GetType();
+            var draftField = checkpointType.GetField("draft");
+            draftField.SetValue(checkpoint, typeof(LegacyOpeningMobaDraft).GetMethod("CaptureCompleted", flags).Invoke(draft, null));
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpointType);
+            var (restoredLeague, restoredDay) = ((LegacyOpeningLeague, DateTime))checkpointType.GetMethod("Restore", flags).Invoke(saved, null);
+            var restoreDraft = typeof(LegacyOpeningMobaDraft).GetMethod("RestoreCompleted", flags);
+            var restoredDraft = (LegacyOpeningMobaDraft)restoreDraft.Invoke(null,
+                new[] { (object)restoredLeague, restoredDay, draftField.GetValue(saved) });
+            var restoredInput = restoredDraft.CreateMatchInput(73);
+            Require(restoredInput.Fixture.Date == input.Fixture.Date && restoredInput.Seed == input.Seed &&
+                SameMatchSide(input.Player, restoredInput.Player) && SameMatchSide(input.Opponent, restoredInput.Opponent),
+                "Checkpoint and completed BP JSON must restore the same starters, hero-skill selections and simulation parameters.");
+
+            restoredLeague.ExchangeMobaStarters(0, 1);
+            RequireInvalidMatchInput(restoredDraft);
+            var lineup = restoredLeague.Teams.Single(team => team.Id == input.Player.TeamId);
+            var attitude = LegacyOpeningMobaTactics.Instruction.TopAttitude;
+            int nextAttitude = (lineup.MobaTactics.GetInstructionOption(attitude) + 1) % 3;
+            lineup.MobaTactics.SetInstructionOption(attitude, nextAttitude);
+            restoredLeague.SetMobaBanPickMode(LegacyOpeningMobaTactics.BanPickMode.FullAuto);
+            var redraft = restoredLeague.CreateDueMobaDraft(restoredDay, _ => false);
+            var random = new System.Random(73);
+            while (!redraft.IsComplete)
+                redraft.AdvanceAutomatic(random);
+            var swappedInput = redraft.CreateMatchInput(73);
+            ValidateMatchInputSide(swappedInput.Player, lineup, redraft.PlayerPicks);
+            Require(swappedInput.Player.Starters[0].MemberId == input.Player.Starters[1].MemberId &&
+                swappedInput.Player.Starters[1].MemberId == input.Player.Starters[0].MemberId &&
+                swappedInput.Player.TeamInstructions[(int)attitude] == nextAttitude &&
+                restoredInput.Player.TeamInstructions[(int)attitude] == input.Player.TeamInstructions[(int)attitude] &&
+                swappedInput.Player.Starters[0].Abilities.Where((value, index) =>
+                    Math.Abs(value - input.Player.Starters[1].Abilities[index] * 0.9f) > 0.0001f).Count() == 0,
+                "A new draft must use the exchanged starters and apply the original 0.9 off-role multiplier and new top attitude.");
+        }
+
+        private static void ValidateMatchInputSide(LegacyOpeningMobaMatchInput.Side side,
+            LegacyOpeningLeague.LeagueTeam team, IReadOnlyList<LegacyOpeningMobaDraft.Pick?> picks)
+        {
+            var recall = new[] { 0.6f, 0.4f, 0.2f };
+            Require(side.Starters.Count == 5 && side.TeamInstructions.SequenceEqual(
+                Enumerable.Range(0, 5).Select(index => team.MobaTactics.GetInstruction((LegacyOpeningMobaTactics.Instruction)index))),
+                "Each side must have five starters and the original per-team instruction order.");
+            for (int lane = 0; lane < 5; lane++)
+            {
+                var starter = side.Starters[lane];
+                var pick = picks[lane].Value;
+                float recallHealth = lane == 1 ? 0.5f : recall[side.TeamInstructions[lane == 0 ? 2 : lane == 2 ? 3 : 4]];
+                Require(starter.MemberId == team.Members[lane].Id && starter.MemberId == pick.MemberId &&
+                    (int)starter.Lane == lane && starter.HeroId == pick.HeroId && starter.SkillIndex == pick.SkillIndex &&
+                    starter.SelectedSkillEffectId == pick.SkillEffectId && starter.ActiveSkillEffectId == pick.SkillEffectId &&
+                    starter.Abilities.Count == team.Members[lane].Draft.Abilities.Count &&
+                    starter.RecallHealthFraction == recallHealth,
+                    "Each runner must come from the exact starter, lane, BP selection and configured recall attitude.");
+            }
+        }
+
+        private static bool SameMatchSide(LegacyOpeningMobaMatchInput.Side left, LegacyOpeningMobaMatchInput.Side right) =>
+            left.TeamId == right.TeamId && left.TeamInstructions.SequenceEqual(right.TeamInstructions) &&
+            left.Starters.Zip(right.Starters, (a, b) => a.MemberId == b.MemberId && a.Lane == b.Lane && a.HeroId == b.HeroId &&
+                a.SkillIndex == b.SkillIndex && a.SelectedSkillEffectId == b.SelectedSkillEffectId &&
+                a.ActiveSkillEffectId == b.ActiveSkillEffectId && a.HeroSkillLevel == b.HeroSkillLevel &&
+                a.RecallHealthFraction == b.RecallHealthFraction && a.Abilities.SequenceEqual(b.Abilities)).All(equal => equal);
 
         private static void ValidateDraftDetailedChoice(LegacyOpeningMobaDraftBoard board,
             LegacyOpeningMobaDraft draft, Button pass)

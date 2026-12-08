@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using XLua;
+using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
+using LeagueTeam = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
+using Pick = ESportsClub.Club.LegacyOpeningMobaDraft.Pick;
+
+namespace ESportsClub.Club
+{
+    public sealed class LegacyOpeningMobaMatchInput
+    {
+        public enum Position { Top, Jungle, Mid, Adc, Support }
+
+        public sealed class Starter
+        {
+            public int MemberId { get; }
+            public Position Lane { get; }
+            public int HeroId { get; }
+            public int SkillIndex { get; }
+            public int SelectedSkillEffectId { get; }
+            public int ActiveSkillEffectId { get; }
+            public int HeroSkillLevel { get; }
+            public IReadOnlyList<float> Abilities { get; }
+            public float RecallHealthFraction { get; }
+
+            internal Starter(LegacyOpeningLeague.LeagueMember member, Position lane, Pick pick, int mastery,
+                float recallHealthFraction, Rules rules)
+            {
+                if (member.Id != pick.MemberId)
+                    throw new InvalidOperationException("The completed draft does not match the current starting lineup.");
+
+                MemberId = member.Id;
+                Lane = lane;
+                HeroId = pick.HeroId;
+                SkillIndex = pick.SkillIndex;
+                SelectedSkillEffectId = pick.SkillEffectId;
+                RecallHealthFraction = recallHealthFraction;
+
+                // The opening uses full endurance, calm emotion and zero base morale.
+                var morale = rules.GetOpeningMorale(member.Draft.Growth.Endurance);
+                ActiveSkillEffectId = morale == Rules.Morale.Bad ? 0 : SelectedSkillEffectId;
+                HeroSkillLevel = Math.Max(0, mastery - (morale == Rules.Morale.Poor ? 1 : 0));
+                float positionMultiplier = string.Equals(member.Draft.Positions[0], lane.ToString(),
+                    StringComparison.OrdinalIgnoreCase) ? 1f : rules.PositionDebuff;
+                Abilities = Array.AsReadOnly(member.Draft.Abilities.Select((ability, index) =>
+                    (ability + Rules.AbilityMoraleModifier(ability, index, morale)) * positionMultiplier).ToArray());
+            }
+        }
+
+        public sealed class Side
+        {
+            public int TeamId { get; }
+            public int Index { get; }
+            public IReadOnlyList<int> TeamInstructions { get; }
+            public IReadOnlyList<Starter> Starters { get; }
+
+            internal Side(LeagueTeam team, int index, IReadOnlyList<Pick?> picks, Func<int, int, int> mastery, Rules rules)
+            {
+                TeamId = team.Id;
+                Index = index;
+                TeamInstructions = Array.AsReadOnly(new[]
+                {
+                    team.MobaTactics.GetInstruction(Instruction.JungleGank),
+                    team.MobaTactics.GetInstruction(Instruction.MidGank),
+                    team.MobaTactics.GetInstruction(Instruction.TopAttitude),
+                    team.MobaTactics.GetInstruction(Instruction.MidAttitude),
+                    team.MobaTactics.GetInstruction(Instruction.BotAttitude)
+                });
+                var starters = new Starter[LegacyOpeningMobaTactics.StarterCount];
+                for (int position = 0; position < starters.Length; position++)
+                {
+                    var lane = (Position)position;
+                    var pick = picks[position].Value;
+                    var recallHealth = lane switch
+                    {
+                        Position.Top => rules.RecallHealthByAttitude[TeamInstructions[(int)Instruction.TopAttitude]],
+                        Position.Mid => rules.RecallHealthByAttitude[TeamInstructions[(int)Instruction.MidAttitude]],
+                        Position.Adc or Position.Support => rules.RecallHealthByAttitude[TeamInstructions[(int)Instruction.BotAttitude]],
+                        _ => 0.5f
+                    };
+                    starters[position] = new Starter(team.Members[position], lane, pick,
+                        mastery(position, pick.HeroId), recallHealth, rules);
+                }
+                Starters = Array.AsReadOnly(starters);
+            }
+        }
+
+        public LegacyOpeningLeague.PlayerFixture Fixture { get; }
+        public int Seed { get; }
+        public Side Player { get; }
+        public Side Opponent { get; }
+
+        internal LegacyOpeningMobaMatchInput(LegacyOpeningLeague.PlayerFixture fixture, int seed, Side player, Side opponent)
+        {
+            Fixture = fixture;
+            Seed = seed;
+            Player = player;
+            Opponent = opponent;
+        }
+
+        internal sealed class Rules
+        {
+            internal enum Morale { High, Good, Normal, Bad, Poor }
+
+            private readonly (int Endurance, int Value)[] enduranceMorale;
+            internal readonly float PositionDebuff;
+            internal readonly float[] RecallHealthByAttitude;
+
+            internal Rules(LuaTable common, LuaTable members)
+            {
+                const string positionKey = "positionDebuffer";
+                using var position = LegacyOpeningConfig.Table(common, positionKey, "CfgCommon");
+                PositionDebuff = (float)LegacyOpeningConfig.Number(position, "value", positionKey);
+
+                const string recallKey = "mobaBackBaseHpPercentByAttitude";
+                using var recall = LegacyOpeningConfig.Table(common, recallKey, "CfgCommon");
+                using var thresholds = LegacyOpeningConfig.Table(recall, "value", recallKey);
+                RecallHealthByAttitude = Enumerable.Range(1, thresholds.Length)
+                    .Select(index => (float)LegacyOpeningConfig.Number(thresholds, index, recallKey)).ToArray();
+
+                const string moraleKey = "CfgTeamMemberEnduranceMorale";
+                using var morale = LegacyOpeningConfig.Table(members, moraleKey, "CfgTeamMember.lua");
+                enduranceMorale = new (int, int)[morale.Length];
+                for (int i = 0; i < enduranceMorale.Length; i++)
+                {
+                    using var band = LegacyOpeningConfig.Table(morale, i + 1, moraleKey);
+                    enduranceMorale[i] = (LegacyOpeningConfig.Integer(band, "endurance", moraleKey),
+                        LegacyOpeningConfig.Integer(band, "morale", moraleKey));
+                }
+
+                if (PositionDebuff is <= 0f or > 1f || RecallHealthByAttitude.Length != 3 ||
+                    RecallHealthByAttitude.Any(health => health is <= 0f or > 1f) || enduranceMorale.Length == 0)
+                    throw new InvalidDataException("Invalid opening MOBA player parameters.");
+            }
+
+            internal Morale GetOpeningMorale(int endurance)
+            {
+                int value = Array.Find(enduranceMorale, band => endurance > band.Endurance).Value;
+                return value switch
+                {
+                    >= 7 => Morale.High,
+                    >= 3 => Morale.Good,
+                    > -3 => Morale.Normal,
+                    > -5 => Morale.Bad,
+                    _ => Morale.Poor
+                };
+            }
+
+            // EMTeamMemberMorale.GetMoraleAblilityBuffer, enabled in the original GameManager prefab.
+            internal static float AbilityMoraleModifier(float ability, int index, Morale morale) => morale switch
+            {
+                Morale.High when index < 5 => ability >= 90f ? 3f : 5f,
+                Morale.Good when index < 5 => ability >= 90f ? 1f : 3f,
+                Morale.Bad when index < 5 && ability > 5f => -5f,
+                Morale.Poor when ability > 5f => -Math.Min(ability - 5f, 10f),
+                _ => 0f
+            };
+        }
+    }
+}

@@ -105,6 +105,7 @@ namespace ESportsClub.Club
         internal IReadOnlyDictionary<int, LegacyOpeningMobaTactics.Template> MobaTactics { get; private set; }
         internal IReadOnlyList<int> FriendlyOpponentClubIds { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
+        internal LegacyOpeningMobaMatchInput.Rules MobaMatchRules { get; private set; }
 
         private LegacyOpeningConfig(LuaTable league, Game game, string nation, string division, int level, int playerSlotIndex,
             (long Funds, int Credit) finance, ClubSlot[] slots, (string[] Nicknames, string[] First, string[] Last) names)
@@ -259,6 +260,7 @@ namespace ESportsClub.Club
                 var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);
                 using var champions = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMOBASimChampions.lua"));
                 var development = new LegacyStarterDevelopmentRules.Catalog(memberScope, champions);
+                config.MobaMatchRules = new LegacyOpeningMobaMatchInput.Rules(common, memberScope);
                 config.MobaTactics = slots.Select(slot => slot.TeamTemplateId).Distinct().ToDictionary(id => id, id =>
                 {
                     using var team = Table(teams, id, "CfgTeamRandom");

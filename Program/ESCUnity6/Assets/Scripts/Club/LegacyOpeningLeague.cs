@@ -210,6 +210,7 @@ namespace ESportsClub.Club
         internal float RatingMagnification => config.Contracts.RatingMagnification;
         internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;
         internal LegacyStarterDevelopmentRules.Catalog DevelopmentRules => config.StarterRules.Development;
+        internal LegacyOpeningMobaMatchInput.Rules MobaMatchRules => config.MobaMatchRules;
         internal LegacyCreateClubConfig IdentityEditConfig => editConfig ??= new LegacyCreateClubConfig();
         internal LeagueTeam PlayerTeam
         {

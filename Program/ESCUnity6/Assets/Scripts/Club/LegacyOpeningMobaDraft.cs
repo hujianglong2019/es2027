@@ -68,6 +68,23 @@ namespace ESportsClub.Club
         public bool RequiresPlayerChoice =>
             CurrentTurn is { IsPlayer: true } && !HasPassed && mode == Mode.Hand;
 
+        public LegacyOpeningMobaMatchInput CreateMatchInput(int seed)
+        {
+            if (!IsComplete || Fixture.BestOf != 1)
+                throw new InvalidOperationException("Match input requires a completed best-of-one draft.");
+
+            var rules = league.MobaMatchRules;
+            var blue = new LegacyOpeningMobaMatchInput.Side(league.PlayerTeam, 0, PlayerPicks,
+                (position, hero) => HeroMastery(league.PlayerTeam, position, hero), rules);
+            var red = new LegacyOpeningMobaMatchInput.Side(opponent, 1, OpponentPicks,
+                (position, hero) => HeroMastery(opponent, position, hero), rules);
+            return new LegacyOpeningMobaMatchInput(Fixture, seed, blue, red);
+        }
+
+        private int HeroMastery(Team team, int position, int heroId) =>
+            league.DevelopmentRules.GetHeroSkills(team.Members[position].Draft.Development,
+                league.DevelopmentRules.GetChampion(heroId)).Select(skill => skill.Stars).DefaultIfEmpty().Max();
+
         internal LegacyOpeningSave.CompletedDraft CaptureCompleted()
         {
             if (!IsComplete)
