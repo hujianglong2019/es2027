@@ -218,7 +218,7 @@ namespace ESportsClub.Editor
                 if (advance.IsInteractable())
                 {
                     var dismiss = CareerButton(home, "Acknowledge Summer Transfer") ?? CareerButton(home, "Acknowledge Winter Transfer") ??
-                        CareerButton(home, "Skip Cup Registration");
+                        CareerButton(home, "Skip Cup Registration") ?? CareerButton(home, "Acknowledge Player Health Mail");
                     if (dismiss != null && dismiss.IsInteractable())
                         dismiss.onClick.Invoke();
                     else

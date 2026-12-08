@@ -8,22 +8,20 @@ using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Notice = ESportsClub.Club.LegacyOpeningInjuries.Notice;
+using NoticeType = ESportsClub.Club.LegacyOpeningInjuries.NoticeType;
 
 namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningMailbox
     {
         private const int PlayerCategory = 3;
-        private readonly Dictionary<(DateTime Day, int Member, string Type), LegacyOpeningMailGroup> injuryGroups = new();
+        private readonly Dictionary<(DateTime Day, int MemberId, NoticeType Type), LegacyOpeningMailGroup> injuryGroups = new();
         private Notice showingInjury;
         private RectTransform injuryPanel;
         private Text injuryTitle, injuryBody;
         private Button acknowledgeInjury;
         internal event Action InjuryNoticeChanged;
         internal event Action InjuryHealthRequested;
-
-        private static (DateTime Day, int Member, string Type) InjuryKey(Notice notice) =>
-            (notice.Day, notice.MemberId, notice.Type.ToString());
 
         private Notice RefreshInjuryGroups()
         {
@@ -35,7 +33,7 @@ namespace ESportsClub.Club
             var visible = league.Injuries.Visible(currentDate).ToArray();
             foreach (var notice in visible)
             {
-                var key = InjuryKey(notice);
+                var key = notice.Id;
                 if (!injuryGroups.TryGetValue(key, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
@@ -44,7 +42,7 @@ namespace ESportsClub.Club
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                     group.Initialize("选手", () =>
                     {
-                        var selected = league.Injuries.Visible(currentDate).FirstOrDefault(item => InjuryKey(item) == key);
+                        var selected = league.Injuries.Visible(currentDate).FirstOrDefault(item => item.Id == key);
                         if (selected != null)
                             OpenInjuryNotice(selected);
                     });
@@ -61,7 +59,7 @@ namespace ESportsClub.Club
 
         private void LayoutInjuryGroups(ref float y, float gap, bool immediate)
         {
-            foreach (var entry in injuryGroups.OrderByDescending(item => item.Key.Day).ThenBy(item => item.Key.Member))
+            foreach (var entry in injuryGroups.OrderByDescending(item => item.Key.Day).ThenBy(item => item.Key.MemberId))
             {
                 var group = entry.Value;
                 if (!group.gameObject.activeSelf)
@@ -75,7 +73,7 @@ namespace ESportsClub.Club
         {
             HideTrainingReport();
             if (showingInjury != null)
-                injuryGroups[InjuryKey(showingInjury)].SetReadState(showingInjury.IsRead, selected: false);
+                injuryGroups[showingInjury.Id].SetReadState(showingInjury.IsRead, selected: false);
             showingInjury = null;
             if (injuryPanel != null)
                 injuryPanel.gameObject.SetActive(false);
@@ -115,7 +113,7 @@ namespace ESportsClub.Club
             injuryTitle.text = showingInjury.Title;
             injuryBody.text = showingInjury.Body;
             acknowledgeInjury.gameObject.SetActive(!showingInjury.IsAcknowledged);
-            injuryGroups[InjuryKey(showingInjury)].SetReadState(showingInjury.IsRead, selected: true);
+            injuryGroups[showingInjury.Id].SetReadState(showingInjury.IsRead, selected: true);
             injuryPanel.gameObject.SetActive(true);
             RefreshUnreadCount();
         }

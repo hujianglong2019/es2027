@@ -115,6 +115,38 @@ namespace ESportsClub.Editor
                     Current(legacy, member.Id).Draft.Abilities.SequenceEqual(member.Draft.Abilities)),
                     "A checkpoint written before training must retain its original players without replaying their old match experience.");
                 Debug.Log("Player training Play Mode passed: original entry, guided plans, actual match experience, continued growth, and mandatory report acknowledgement.");
+
+                var (injuredLeague, injuryDay, _) = LegacyOpeningInjuryValidation.CreateHealthMailFixture();
+                (injuredLeague, _) = Reload(injuredLeague, injuryDay);
+                Show(injuredLeague, injuryDay);
+                mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+                var category = (Dropdown)ReadRegionalCup(mailbox, "category");
+                category.value = 3;
+                Require(CareerButton(home, "Acknowledge Player Health Mail") is { } injuryConfirmation &&
+                    injuryConfirmation.IsInteractable(),
+                    "A player's match injury must open an actionable notice in the Player category after reload.");
+                Click("View Health From Mail");
+                Require(CareerButton(home, "Close Club Health") != null &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "伤病与恢复" && label.text.Contains("个休赛日")) &&
+                    CareerButton(home, "Acknowledge Player Health Mail") == null,
+                    "The injury notice must open the health table and show the player's estimated rest days.");
+                Click("Close Club Health");
+                advance.onClick.Invoke();
+                Require((DateTime)ReadRegionalCup(home, "CurrentDate") == injuryDay &&
+                    CareerButton(home, "Acknowledge Player Health Mail") != null,
+                    "Viewing a diagnosis must leave the health notice pending and the date held.");
+                for (int notice = 0; notice < 3 && (bool)ReadRegionalCup(injuredLeague, "MandatoryClubMailPending"); notice++)
+                {
+                    Click("Acknowledge Player Health Mail");
+                    if ((bool)ReadRegionalCup(injuredLeague, "MandatoryClubMailPending"))
+                        advance.onClick.Invoke();
+                }
+                (injuredLeague, _) = Reload(injuredLeague, injuryDay);
+                Show(injuredLeague, injuryDay);
+                Require(!(bool)ReadRegionalCup(injuredLeague, "MandatoryClubMailPending") &&
+                    CareerButton(home, "Acknowledge Player Health Mail") == null,
+                    "Acknowledged health mail must remain settled after reload.");
+                Debug.Log("Player health Play Mode passed: Player category, injury status and recovery estimate, calendar hold, acknowledgement and reload.");
             }
             finally
             {

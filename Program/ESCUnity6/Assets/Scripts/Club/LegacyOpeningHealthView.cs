@@ -78,7 +78,8 @@ namespace ESportsClub.Club
                 var member = members[index];
                 var identity = member.Draft.PlayerIdentity;
                 var health = league.Injuries.GetHealth(member.Id);
-                cells[0].text = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname;
+                cells[0].text = !string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Nickname :
+                    !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : $"选手 {member.Id}";
                 cells[1].text = FormattableString.Invariant($"{health.Physical:0.0} / 100");
                 cells[2].text = FormattableString.Invariant($"{health.Mental:0.0} / 100");
                 cells[3].text = FormattableString.Invariant($"{health.TrainingFactor:P0}");
