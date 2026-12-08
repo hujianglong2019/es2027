@@ -23,7 +23,14 @@ namespace ESportsClub.Club
             public float[] annualRates, lastReduction;
         }
 
-        private sealed record MemberAging(int Year, IReadOnlyList<float> AnnualRates, IReadOnlyList<float> LastReduction);
+        private sealed class MemberAging
+        {
+            internal readonly int Year;
+            internal readonly IReadOnlyList<float> AnnualRates, LastReduction;
+
+            internal MemberAging(int year, IReadOnlyList<float> annualRates, IReadOnlyList<float> lastReduction) =>
+                (Year, AnnualRates, LastReduction) = (year, annualRates, lastReduction);
+        }
 
         private readonly LegacyOpeningLeague league;
         private readonly LegacyStarterDevelopmentRules.Catalog catalog;
@@ -60,7 +67,7 @@ namespace ESportsClub.Club
                     state = new MemberAging(day.Year, RollAnnualRates(member, day.Year),
                         state?.LastReduction ?? Array.Empty<float>());
                 if (day.Day == 15 && state.AnnualRates.Count != 0)
-                    state = state with { LastReduction = ApplyMonthlyReduction(member, state.AnnualRates) };
+                    state = new MemberAging(state.Year, state.AnnualRates, ApplyMonthlyReduction(member, state.AnnualRates));
                 if (state.AnnualRates.Count != 0 || state.LastReduction.Count != 0)
                     members[member.Id] = state;
             }
