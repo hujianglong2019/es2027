@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ESportsClub.Club;
@@ -8,9 +9,23 @@ namespace ESportsClub.Simulation
 {
     internal sealed class LegacyMobaPlayback
     {
+        private const int TacticsCooldownSeconds = 300;
+        private readonly int[] instructions;
+        private bool tacticsRefreshPending;
+
+        internal LegacyMobaPlayback(IReadOnlyList<int> startingInstructions)
+        {
+            instructions = startingInstructions.ToArray();
+            Instructions = Array.AsReadOnly(instructions);
+        }
+
         internal int Speed { get; private set; } = 1;
         internal bool Paused { get; private set; }
         internal bool FastForward { get; private set; }
+        internal bool TacticsOpen { get; private set; }
+        internal bool InstructionsChanged { get; private set; }
+        internal IReadOnlyList<int> Instructions { get; }
+        private int nextTacticsSeconds;
 
         // MobaGame.TickWaitTime divides the original one-second interval by 2^speed.
         internal float SecondsPerTick => 1f / (1 << Speed);
@@ -20,6 +35,43 @@ namespace ESportsClub.Simulation
         {
             Paused = false;
             FastForward = true;
+        }
+
+        internal int TacticsCooldownAt(int gameSeconds) => Math.Max(0, nextTacticsSeconds - gameSeconds);
+
+        internal bool TryOpenTactics(int gameSeconds)
+        {
+            if (TacticsOpen || FastForward || TacticsCooldownAt(gameSeconds) > 0)
+                return false;
+
+            // The original cooldown is five game minutes, starting at the tick where the dialog opens.
+            nextTacticsSeconds = gameSeconds + TacticsCooldownSeconds;
+            TacticsOpen = true;
+            Paused = true;
+            return true;
+        }
+
+        internal void CloseTactics(int[] selectedInstructions)
+        {
+            if (!TacticsOpen)
+                return;
+            if (selectedInstructions != null && !instructions.SequenceEqual(selectedInstructions))
+            {
+                Array.Copy(selectedInstructions, instructions, instructions.Length);
+                InstructionsChanged = true;
+            }
+
+            // Cancel restores the values and runs the same original ChangeStrategy(false) as confirmation.
+            tacticsRefreshPending = true;
+            TacticsOpen = false;
+            Paused = false;
+        }
+
+        internal bool ConsumeTacticsRefresh()
+        {
+            bool pending = tacticsRefreshPending;
+            tacticsRefreshPending = false;
+            return pending;
         }
     }
 

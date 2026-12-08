@@ -40,6 +40,7 @@ namespace ESportsClub.Club
         private LegacyOpeningScheduleView schedule;
         private LegacyOpeningMobaResultView mobaResult;
         private LegacyOpeningMobaSpectatorView mobaSpectator;
+        private LegacyMobaPlayback mobaPlayback;
         private LegacyOpeningScoutingView scouting;
         private CanvasGroup draftInputLock;
         private Coroutine advancing, matchCoroutine;
@@ -98,12 +99,26 @@ namespace ESportsClub.Club
         private IEnumerator WatchNativeMobaMatch(LegacyOpeningMobaMatchInput input,
             Action<LegacyOpeningMobaMatchRunResult> complete)
         {
-            var playback = new LegacyMobaPlayback();
+            var playback = new LegacyMobaPlayback(input.Player.TeamInstructions);
+            mobaPlayback = playback;
             return LegacyMobaNativeRunner.Watch(input, complete, playback, frame =>
             {
                 mobaSpectator ??= new LegacyOpeningMobaSpectatorView(transform, funds.font, league, input, playback, frame);
                 mobaSpectator.Show(frame);
             });
+        }
+
+        private void CommitLiveMobaTactics()
+        {
+            if (mobaPlayback?.InstructionsChanged != true)
+                return;
+            var tactic = league.PlayerTeam.MobaTactics;
+            for (int i = 0; i < mobaPlayback.Instructions.Count; i++)
+            {
+                var instruction = (LegacyOpeningMobaTactics.Instruction)i;
+                var (min, _) = LegacyOpeningMobaTactics.InstructionRange(instruction);
+                tactic.SetInstructionOption(instruction, mobaPlayback.Instructions[i] - min);
+            }
         }
 
         public void UpdateMobaMatchStatus(LegacyMobaMatchClock clock, LegacyOpeningMobaResult.TeamTotals player,
@@ -363,6 +378,7 @@ namespace ESportsClub.Club
         {
             mobaSpectator?.Close();
             mobaSpectator = null;
+            mobaPlayback = null;
             matchRun = null;
             matchCoroutine = null;
             league.UnlockMobaDraft(run.Draft);
@@ -391,6 +407,7 @@ namespace ESportsClub.Club
             if (!league.TryRecordMobaResult(input, clock, player, opponent, statistics))
                 return false;
 
+            CommitLiveMobaTactics();
             CloseDraft();
             continueButton.gameObject.SetActive(true);
             continueButton.interactable = true;

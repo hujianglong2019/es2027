@@ -64,10 +64,11 @@ namespace ESportsClub.Simulation
             state.TemporaryTicks = ticks;
         }
 
-        public void SetStrategy(LegacyMobaHeroActor hero, bool defending, float pushMultiplier)
+        public void SetStrategy(LegacyMobaHeroActor hero, bool defending, float pushMultiplier, bool refreshDefence = true)
         {
             HeroDecision state = State(hero);
-            state.Defending = defending;
+            if (refreshDefence)
+                state.Defending = defending;
             state.PushMultiplier = pushMultiplier;
             hero.Travel.MovementEnabled = true;
         }

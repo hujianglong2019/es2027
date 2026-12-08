@@ -24,11 +24,14 @@ namespace ESportsClub.Club
         private readonly PlayerRow[] rows;
         private readonly BattlefieldMap map;
         private readonly Queue<string> activity = new();
+        private readonly LegacyMobaPlayback playback;
+        private readonly (Button Button, Text Label) tacticsButton;
         private LegacyMobaLiveFrame previous;
 
         internal LegacyOpeningMobaSpectatorView(Transform parent, Font font, LegacyOpeningLeague league,
             LegacyOpeningMobaMatchInput input, LegacyMobaPlayback playback, LegacyMobaLiveFrame initial)
         {
+            this.playback = playback;
             var overlay = Rect("MOBA Spectator", parent, 0, 1, 0, 1);
             root = overlay.gameObject;
             root.AddComponent<Image>().color = Surface;
@@ -73,11 +76,31 @@ namespace ESportsClub.Club
             var mapArea = Rect("Map Area", overlay, 0.235f, 0.765f, 0.149f, 0.865f);
             map = new BattlefieldMap(mapArea, initial, portraits);
             Label("Activity Title", overlay, font, "赛中战况", 18, 0.025f, 0.14f, 0.097f, 0.144f, TextAnchor.MiddleLeft);
-            feed = Label("Activity Feed", overlay, font, "", 17, 0.025f, 0.60f, 0.020f, 0.100f, TextAnchor.LowerLeft);
+            feed = Label("Activity Feed", overlay, font, "", 17, 0.025f, 0.50f, 0.020f, 0.100f, TextAnchor.LowerLeft);
             feed.color = Muted;
+            tacticsButton = MakeButton("Open Live Tactics", overlay, font, "战术暂停", 0.505f, 0.612f);
             var pause = MakeButton("Pause Playback", overlay, font, "暂停", 0.62f, 0.714f);
             var speed = MakeButton("Playback Speed", overlay, font, "速度 X1", 0.723f, 0.833f);
             var finish = MakeButton("Finish Match", overlay, font, "快速结算", 0.842f, 0.976f);
+            var tactics = new LegacyOpeningMobaLiveTacticsView(overlay, font, selection =>
+            {
+                bool revised = selection != null && !selection.SequenceEqual(playback.Instructions);
+                playback.CloseTactics(selection);
+                pause.Button.interactable = speed.Button.interactable = finish.Button.interactable = true;
+                pause.Label.text = "暂停";
+                RefreshTacticsButton(previous.GameSeconds);
+                if (revised)
+                    Record(previous, "已调整赛中战术");
+            });
+            tacticsButton.Button.onClick.AddListener(() =>
+            {
+                if (!playback.TryOpenTactics(previous.GameSeconds))
+                    return;
+                pause.Button.interactable = speed.Button.interactable = finish.Button.interactable = false;
+                pause.Label.text = "继续";
+                RefreshTacticsButton(previous.GameSeconds);
+                tactics.Open(playback.Instructions);
+            });
             pause.Button.onClick.AddListener(() =>
             {
                 playback.TogglePause();
@@ -92,6 +115,7 @@ namespace ESportsClub.Club
             {
                 playback.Finish();
                 pause.Button.interactable = speed.Button.interactable = finish.Button.interactable = false;
+                tacticsButton.Button.interactable = false;
                 finish.Label.text = "正在结算";
             });
         }
@@ -108,6 +132,7 @@ namespace ESportsClub.Club
             };
             blueScore.text = FormatScore(frame.Blue, frame.BlueGold);
             redScore.text = FormatScore(frame.Red, frame.RedGold);
+            RefreshTacticsButton(frame.GameSeconds);
 
             map.Show(frame);
             for (int i = 0; i < rows.Length; i++)
@@ -130,6 +155,13 @@ namespace ESportsClub.Club
             }
             feed.text = string.Join("\n", activity);
             previous = frame;
+        }
+
+        private void RefreshTacticsButton(int gameSeconds)
+        {
+            int remaining = playback.TacticsCooldownAt(gameSeconds);
+            tacticsButton.Button.interactable = !playback.TacticsOpen && !playback.FastForward && remaining == 0;
+            tacticsButton.Label.text = remaining > 0 ? $"战术 {FormatTime(remaining)}" : "战术暂停";
         }
 
         internal void Close()
@@ -331,10 +363,10 @@ namespace ESportsClub.Club
             }
         }
 
-        private static (Button Button, Text Label) MakeButton(string name, Transform parent, Font font,
-            string caption, float left, float right)
+        internal static (Button Button, Text Label) MakeButton(string name, Transform parent, Font font,
+            string caption, float left, float right, float bottom = 0.033f, float top = 0.118f)
         {
-            var bounds = Rect(name, parent, left, right, 0.033f, 0.118f);
+            var bounds = Rect(name, parent, left, right, bottom, top);
             var background = bounds.gameObject.AddComponent<Image>();
             background.color = new Color(0.19f, 0.33f, 0.49f);
             var button = bounds.gameObject.AddComponent<Button>();
@@ -342,7 +374,7 @@ namespace ESportsClub.Club
             return (button, Label("Label", bounds, font, caption, 18, 0, 1, 0, 1));
         }
 
-        private static RectTransform Rect(string name, Transform parent, float left, float right, float bottom, float top)
+        internal static RectTransform Rect(string name, Transform parent, float left, float right, float bottom, float top)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             rect.SetParent(parent, false);
@@ -352,7 +384,7 @@ namespace ESportsClub.Club
             return rect;
         }
 
-        private static Text Label(string name, Transform parent, Font font, string text, int size, float left, float right,
+        internal static Text Label(string name, Transform parent, Font font, string text, int size, float left, float right,
             float bottom, float top, TextAnchor alignment = TextAnchor.MiddleCenter)
         {
             var label = Rect(name, parent, left, right, bottom, top).gameObject.AddComponent<Text>();

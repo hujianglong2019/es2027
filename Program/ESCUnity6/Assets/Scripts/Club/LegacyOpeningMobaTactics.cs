@@ -14,6 +14,7 @@ namespace ESportsClub.Club
 
         private const int BanSlots = 6, PickSlots = 9;
         internal const int StarterCount = 5;
+        internal const int InstructionCount = 5;
 
         internal sealed class Template
         {
@@ -28,7 +29,7 @@ namespace ESportsClub.Club
                 Picks = new[] { "topPickList", "jugPickList", "midPickList", "adcPickList", "supPickList" }
                     .Select(key => Integers(row, key, context)).ToArray();
 
-                if (Instructions.Length != StarterCount || Mentalities.Length == 0 || Bans.Length != BanSlots ||
+                if (Instructions.Length != InstructionCount || Mentalities.Length == 0 || Bans.Length != BanSlots ||
                     Picks.Any(rowPicks => rowPicks.Length != PickSlots) ||
                     Bans.Concat(Picks.SelectMany(rowPicks => rowPicks)).Any(id => id != 0 && !champions.ContainsChampion(id)))
                     throw new InvalidDataException($"{context} has invalid MOBA tactics or hero preferences.");
@@ -165,7 +166,7 @@ namespace ESportsClub.Club
             _ => throw new ArgumentOutOfRangeException(nameof(position), position, "Unknown opening MOBA position.")
         };
 
-        private static (int Min, int Max) InstructionRange(Instruction instruction) => instruction switch
+        internal static (int Min, int Max) InstructionRange(Instruction instruction) => instruction switch
         {
             Instruction.JungleGank => (0, 4),
             Instruction.MidGank => (1, 4),

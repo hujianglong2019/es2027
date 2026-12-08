@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 
 namespace ESportsClub.Editor
 {
@@ -17,6 +18,23 @@ namespace ESportsClub.Editor
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
 
         internal static IEnumerator Run()
+        {
+            foreach (bool applyTactics in new[] { false, true })
+            {
+                var match = RunMatch(applyTactics);
+                try
+                {
+                    while (match.MoveNext())
+                        yield return match.Current;
+                }
+                finally
+                {
+                    (match as IDisposable)?.Dispose();
+                }
+            }
+        }
+
+        private static IEnumerator RunMatch(bool applyTactics)
         {
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
@@ -27,8 +45,9 @@ namespace ESportsClub.Editor
             league.ConfirmTeam();
             var date = new DateTime(2017, 2, 3);
             var fixture = league.GetDuePlayerFixture(date, _ => false);
-            league.Teams.Single(team => team.Id == fixture.Team1Id)
-                .MobaTactics.SetInstructionOption(LegacyOpeningMobaTactics.Instruction.MidGank, 0);
+            var teamTactics = league.Teams.Single(team => team.Id == fixture.Team1Id).MobaTactics;
+            teamTactics.SetInstructionOption(Instruction.MidGank, 0);
+            int originalRoam = teamTactics.GetInstruction(Instruction.JungleGank);
             var home = Object.Instantiate(Bound<LegacyOpeningHomeView>(host, "homePrefab"), host.transform, false);
             try
             {
@@ -74,6 +93,12 @@ namespace ESportsClub.Editor
                     pause.transform.Find("Label").GetComponent<Text>().text == "继续",
                     "Pausing must stop the real match clock without settling the fixture.");
 
+                var oldTacticsButton = spectator.Find("Open Live Tactics").GetComponent<Button>();
+                SetLiveOrders(spectator, applyTactics);
+                Require(!oldTacticsButton.IsInteractable() &&
+                    oldTacticsButton.transform.Find("Label").GetComponent<Text>().text == "战术 05:00" &&
+                    teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
+                    "Closing the original tactics pause starts the cooldown without changing the saved club during play.");
                 home.gameObject.SetActive(false);
                 home.gameObject.SetActive(true);
                 Require(!home.IsMobaMatchRunning && ActiveSpectator(home) == null && start.IsInteractable() &&
@@ -85,6 +110,11 @@ namespace ESportsClub.Editor
                     yield return null;
                 Require(spectator != null && spectator.Find("Match Clock").GetComponent<Text>().text == "01:00",
                     "Retry must create a new spectator at the original opening clock.");
+                var tacticsButton = spectator.Find("Open Live Tactics").GetComponent<Button>();
+                Require(tacticsButton.IsInteractable() && teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
+                    "A canceled match must reset the live-only tactics and cooldown.");
+                if (applyTactics)
+                    SetLiveOrders(spectator, confirm: true);
                 var speed = spectator.Find("Playback Speed").GetComponent<Button>();
                 for (int step = 0; step < 3; step++)
                     Click(speed);
@@ -104,22 +134,86 @@ namespace ESportsClub.Editor
                     spectator.Find("Map Area/Battlefield/Creep Waves").childCount > 0,
                     "Observed movement, lane waves, economy and combat must report actual live match state.");
 
+                var feed = spectator.Find("Activity Feed").GetComponent<Text>();
+                var liveClock = spectator.Find("Match Clock").GetComponent<Text>();
+                bool blueGank = false;
+                until = Time.realtimeSinceStartupAsDouble + 5;
+                while (string.CompareOrdinal(liveClock.text, "04:00") < 0 && Time.realtimeSinceStartupAsDouble < until)
+                {
+                    blueGank |= feed.text.Contains("Spectator Probe · 中路支援集结");
+                    yield return null;
+                }
+                Require(string.CompareOrdinal(liveClock.text, "04:00") >= 0 && blueGank != applyTactics,
+                    "Both confirmed self-focus orders must cancel the original scheduled blue gank at 03:57.");
+                if (applyTactics)
+                {
+                    Require(!tacticsButton.IsInteractable() && tacticsButton.transform.Find("Label").GetComponent<Text>().text == "战术 02:00" &&
+                        teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
+                        "The tactics cooldown must use the game clock and leave the unfinished match uncommitted.");
+                    until = Time.realtimeSinceStartupAsDouble + 5;
+                    while (!tacticsButton.IsInteractable() && Time.realtimeSinceStartupAsDouble < until)
+                        yield return null;
+                    Require(tacticsButton.IsInteractable() && string.CompareOrdinal(liveClock.text, "06:00") >= 0,
+                        "The original five game-minute tactics cooldown must expire while playing.");
+                    Click(tacticsButton);
+                    var panel = spectator.Find("Live Tactics/Tactics Panel");
+                    Click(panel.Find("JungleGank/Option 0").GetComponent<Button>());
+                    Click(panel.Find("Cancel Tactics").GetComponent<Button>());
+                }
+
                 Click(spectator.Find("Pause Playback").GetComponent<Button>());
                 Click(spectator.Find("Finish Match").GetComponent<Button>());
                 until = Time.realtimeSinceStartupAsDouble + 10;
                 while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < until)
                     yield return null;
                 var result = league.GetMobaResult(fixture);
-                Require(result != null && result.Seed == 1729 && result.FinishedTick == 578 && result.WinnerSide == 0 &&
-                    result.Player.Kills == 14 && result.Opponent.Kills == 8 && result.Player.Towers == 6 &&
+                Require(result != null && result.Seed == 1729 &&
                     ActiveSpectator(home) == null && home.transform.Find("MOBA Result").gameObject.activeInHierarchy,
                     "Finishing a paused match must run the rest of the same match and open its actual scorecard.");
-                Debug.Log("Native spectator passed pacing, cancellation/retry, live-map combat and true quick settlement.");
+                if (!applyTactics)
+                    Require(result.FinishedTick == 578 && result.WinnerSide == 0 && result.Player.Kills == 14 &&
+                        result.Opponent.Kills == 8 && result.Player.Towers == 6 &&
+                        teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
+                        "The match without changed tactics must keep the original BO1 result.");
+                else
+                    ValidateSavedTactics(league, date, fixture.Team1Id);
+                Debug.Log(applyTactics
+                    ? "Live tactics passed confirm/cancel, original game-time cooldown, actual gank suppression and save round trip."
+                    : "Native spectator passed pacing, cancellation/retry, live-map combat and true quick settlement.");
             }
             finally
             {
                 home.gameObject.SetActive(false);
                 Object.Destroy(home.gameObject);
+            }
+        }
+
+        private static void SetLiveOrders(Transform spectator, bool confirm)
+        {
+            Click(spectator.Find("Open Live Tactics").GetComponent<Button>());
+            var panel = spectator.Find("Live Tactics/Tactics Panel");
+            Require(panel.gameObject.activeInHierarchy &&
+                !spectator.Find("Finish Match").GetComponent<Button>().IsInteractable() &&
+                panel.Find("MidGank/Option 0") == null,
+                "The tactics pause locks playback and omits the original invalid self-lane mid option.");
+            Click(panel.Find("JungleGank/Option 4").GetComponent<Button>());
+            Click(panel.Find("MidGank/Option 4").GetComponent<Button>());
+            Click(panel.Find("TopAttitude/Option 0").GetComponent<Button>());
+            Click(panel.Find(confirm ? "Confirm Tactics" : "Cancel Tactics").GetComponent<Button>());
+        }
+
+        private static void ValidateSavedTactics(LegacyOpeningLeague league, DateTime date, int teamId)
+        {
+            var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Fields)
+                .Invoke(league, new object[] { date });
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Fields).Invoke(saved, null);
+            foreach (var state in new[] { league, restored })
+            {
+                var tactics = state.Teams.Single(team => team.Id == teamId).MobaTactics;
+                Require(tactics.GetInstruction(Instruction.JungleGank) == 4 && tactics.GetInstruction(Instruction.MidGank) == 4 &&
+                    tactics.GetInstruction(Instruction.TopAttitude) == 0,
+                    "Match settlement and reload must retain only the confirmed live tactics.");
             }
         }
 

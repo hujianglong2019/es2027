@@ -18,6 +18,7 @@ namespace ESportsClub.Simulation
         private const int FollowUpPushTicks = 20;
         private static readonly Lane[] StandardLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
         private readonly LegacyOpeningMobaMatchInput.Side[] sides;
+        private readonly int[] playerInstructions;
         private readonly LegacyMobaHeroActor[][] heroes;
         private readonly LegacyMobaRandom random;
         private readonly LegacyMobaRandom optionRandom;
@@ -32,6 +33,7 @@ namespace ESportsClub.Simulation
         internal LegacyMobaNativeRuntime(LegacyOpeningMobaMatchInput input)
         {
             sides = new[] { input.Player, input.Opponent };
+            playerInstructions = input.Player.TeamInstructions.ToArray();
             random = input.CreateSimulationRandom();
             // Fast play picks blue's options on a separate stream. Seed both streams for a repeatable run.
             optionRandom = input.CreateSimulationRandom();
@@ -89,6 +91,13 @@ namespace ESportsClub.Simulation
         // Live club matches use the captured instructions. Recorded tactics apply in replay mode.
         public void LoadTeamTactics(int precedingTick) { }
 
+        internal void ApplyLiveTactics(IReadOnlyList<int> instructions)
+        {
+            for (int i = 0; i < playerInstructions.Length; i++)
+                playerInstructions[i] = instructions[i];
+            Match.Events.RefreshStrategy(refreshInferiority: false);
+        }
+
         public void TickTeamFights(int tick) { }
 
         public void ApplyStrategy(int inferiorSide, bool refreshDefence, bool inLate, bool deepLate,
@@ -100,7 +109,8 @@ namespace ESportsClub.Simulation
                 int side = defending ? inferiorSide : 1 - inferiorSide;
                 foreach (var hero in heroes[side])
                 {
-                    laneActions.SetStrategy(hero, defending, defending ? 1 : advantagePushMultiplier);
+                    if (refreshDefence || inLate)
+                        laneActions.SetStrategy(hero, defending, defending ? 1 : advantagePushMultiplier, refreshDefence);
                     if (!inLate)
                         continue;
 
@@ -411,6 +421,7 @@ namespace ESportsClub.Simulation
 
         private int KillCount(int side) => heroes[side].Sum(hero => hero.Kills);
 
-        private int GetInstruction(int side, Instruction instruction) => sides[side].TeamInstructions[(int)instruction];
+        private int GetInstruction(int side, Instruction instruction) => side == 0
+            ? playerInstructions[(int)instruction] : sides[1].TeamInstructions[(int)instruction];
     }
 }
