@@ -1037,6 +1037,7 @@ namespace ESportsClub.Editor
                     .SequenceEqual(leagueDraft.OpponentPicks.Select(pick => pick.Value.MemberId)),
                 "The Feb 3 league BO1 must use its scheduled teams and their actual drafted starters.");
             ValidateOriginalMobaRandom(leagueDraft.CreateMatchInput(40102));
+            LegacyMobaMatchTickValidation.Run(leagueInput);
 
             ValidateActiveMobaDraft(home, start, first);
             ValidateMobaResultSettlement(home, leagueInput);
@@ -1183,9 +1184,13 @@ namespace ESportsClub.Editor
                 "The calendar must retain the played friendly and display the actual BO1 score.");
             Click(schedule.Find("Close Schedule").GetComponent<Button>());
 
-            var regularClock = new LegacyMobaMatchClock(false);
-            Require(!regularClock.BeginTick(true, false, player.Kills, opponent.Kills) &&
-                league.TryRecordMobaResult(regular, regularClock, player, opponent) &&
+            var original = LegacyMobaReferenceSettlement.Read(regular);
+            var regularClock = original?.Clock ?? new LegacyMobaMatchClock(false);
+            if (!original.HasValue)
+                Require(!regularClock.BeginTick(true, false, player.Kills, opponent.Kills), "The test clock must have ended.");
+            var regularBlue = original?.Blue ?? player;
+            var regularRed = original?.Red ?? opponent;
+            Require(league.TryRecordMobaResult(regular, regularClock, regularBlue, regularRed) &&
                 !league.TryRecordMobaResult(regular, clock, player, opponent),
                 "The scheduled league fixture must retain its own terminal result after a conflicting retry.");
             var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", flags)
@@ -1199,13 +1204,19 @@ namespace ESportsClub.Editor
             var settled = results.ToArray();
             Require(day == regular.Fixture.Date.Date && settled.Length == 2 &&
                 settled[0].Fixture.IsFriendly && settled[0].WinnerSide == 0 && settled[0].Seed == 73 &&
-                !settled[1].Fixture.IsFriendly && settled[1].WinnerSide == 1 && settled[1].Seed == 1729 &&
+                !settled[1].Fixture.IsFriendly && settled[1].WinnerSide == regularClock.Result.Value.WinnerSide &&
+                settled[1].Seed == 1729 && settled[1].FinishedTick == regularClock.TickCount &&
+                settled[1].Player.Kills == regularBlue.Kills && settled[1].Opponent.Kills == regularRed.Kills &&
+                settled[1].Player.Towers == regularBlue.Towers && settled[1].Opponent.Towers == regularRed.Towers &&
+                settled[1].Player.Dragons == regularBlue.Dragons && settled[1].Opponent.Dragons == regularRed.Dragons &&
                 settled[1].Fixture.RegularFixture?.MatchId == regular.Fixture.RegularFixture?.MatchId &&
                 settled[1].Fixture.RegularFixture?.SeasonId == regular.Fixture.RegularFixture?.SeasonId &&
                 settled.All(result => result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed) &&
                 restored.GetDuePlayerFixture(regular.Fixture.Date, _ => false) == null &&
                 restored.GetNextPlayerFixture(regular.Fixture.Date, _ => false)?.Date > regular.Fixture.Date,
                 "A save on the later match day must preserve both results, their original fixture identities and the next match.");
+            if (original.HasValue)
+                Debug.Log($"Original league trace settled and restored in Unity 6 at tick {regularClock.TickCount}.");
         }
 
         private static void RequireInvalidMatchInput(LegacyOpeningMobaDraft draft)
