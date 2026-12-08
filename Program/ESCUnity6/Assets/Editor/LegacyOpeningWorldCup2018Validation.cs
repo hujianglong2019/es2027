@@ -271,22 +271,14 @@ namespace ESportsClub.Editor
                         "The June checkpoint must preserve the paid salary, the new title and the previous year's Finals.");
                     league = archived;
                     Debug.Log($"{year} Midseason career passed: actual tables, native BO1 and BO5, partial-series reload, June 17 prize and June 30 payroll.");
-                    if (year == 2023)
+                    if (year >= 2022)
                     {
                         Show(league, juneEnd);
-                        advance.onClick.Invoke();
-                        Require(CurrentDate() == juneEnd &&
-                            home.transform.Find("Club Schedule/Schedule Panel")?.gameObject.activeInHierarchy == true,
-                            "At the end of June the player must be able to review the schedule and completed spring season.");
-                        yield break;
-                    }
-                    if (year == 2022)
-                    {
-                        Show(league, juneEnd);
-                        var signup = ContinueSummer2019Calendar(home, advance, league.Summer2022StartDate);
+                        var july = year == 2022 ? league.Summer2022StartDate : league.Summer2023StartDate;
+                        var signup = ContinueSummer2019Calendar(home, advance, july);
                         while (signup.MoveNext())
                             yield return signup.Current;
-                        Require(CurrentDate() == new DateTime(2022, 7, 1) &&
+                        Require(CurrentDate() == new DateTime(year, 7, 1) &&
                             league.GetEnrolledLeagueId(CurrentDate()) == 211 &&
                             league.GetWorldCupStatus(MidSeason, CurrentDate()).ChampionTeamId == playerId,
                             "Continue after June payroll must enter the actual summer signup with the June title intact.");
@@ -312,6 +304,7 @@ namespace ESportsClub.Editor
                 2020 => league.Summer2020StartDate,
                 2021 => league.Summer2021StartDate,
                 2022 => league.Summer2022StartDate,
+                2023 => league.Summer2023StartDate,
                 _ => new DateTime(year, 7, 1)
             };
             (league, _) = Reload(league, summerStart);
@@ -321,7 +314,8 @@ namespace ESportsClub.Editor
                 2019 => league.GetSummer2019Fixtures,
                 2020 => league.GetSummer2020Fixtures,
                 2021 => league.GetSummer2021Fixtures,
-                _ => league.GetSummer2022Fixtures
+                2022 => league.GetSummer2022Fixtures,
+                _ => league.GetSummer2023Fixtures
             };
             if (year >= 2019)
                 ValidateTransferSellers(league, summerStart, getFixtures);
@@ -381,7 +375,7 @@ namespace ESportsClub.Editor
                 {
                     var opening = RunNativeWorldGame(league, round, year * 10000 + 1218);
                     Require(opening.Statistics != null, "The Global Finals quarterfinal must accept a native BO5 game.");
-                    if (year == 2022)
+                    if (year >= 2022)
                     {
                         (league, _) = Reload(league, round);
                         due = league.GetDuePlayerFixture(round, _ => false);
