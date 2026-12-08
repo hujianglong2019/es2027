@@ -88,15 +88,24 @@ namespace ESportsClub.Club
             internal int ListingCount(Random random, int rosterSize) =>
                 Math.Min(rosterSize - MinimumMatchStarters, (int)(rosterSize * Roll(random, listingAmount)));
 
-            internal Listing Quote(Team seller, int sellerLevel, Member member, Terms contract, float rating, float clubMultiplier)
+            internal Listing Quote(Team seller, int sellerLevel, Member member, Terms contract, long value, float rating, float clubMultiplier)
             {
-                float coefficient = Roll(new Random(member.Id), listingPrice);
-                float baseCash = member.Contract.PlayerValue * 0.2f * coefficient;
+                float coefficient = PriceCoefficient(member.Id);
+                float baseCash = value * 0.2f * coefficient;
                 float cash = baseCash + baseCash * (clubMultiplier - 1f);
+                return new Listing(seller, sellerLevel, member, contract, cash, CupCost(rating, coefficient));
+            }
+
+            internal int CupCost(int memberId, float rating) => CupCost(rating, PriceCoefficient(memberId));
+
+            private float PriceCoefficient(int memberId) => Roll(new Random(memberId), listingPrice);
+
+            private int CupCost(float rating, float coefficient)
+            {
                 float star = rating / 20f;
                 var bracket = points.FirstOrDefault(row => star >= row.Star);
                 int basePoints = Math.Max(2, (int)((star - bracket.Star) * bracket.A * 10f + bracket.B));
-                return new Listing(seller, sellerLevel, member, contract, cash, (int)(basePoints * coefficient));
+                return (int)(basePoints * coefficient);
             }
 
             internal (string Type, string[] Parameters) Claim(int id) => claims[id];
@@ -166,8 +175,10 @@ namespace ESportsClub.Club
                     int index = LegacyStarterRoster.Next(random, 0, reserves.Count);
                     var player = reserves[index];
                     reserves.RemoveAt(index);
+                    var listed = league.GetAiAgedMember(player, window);
+                    long value = listed == player ? player.Contract.PlayerValue : config.Contracts.PlayerValue(listed.Draft);
                     pool.Add(config.ContractMarketRules.Quote(team, level, player, ResolveAiContract(player, window),
-                        player.Draft.GetOverallRating(config.Contracts.RatingMagnification), clubMultiplier));
+                        value, listed.Draft.GetOverallRating(config.Contracts.RatingMagnification), clubMultiplier));
                 }
             }
             listings.Add(window, pool);
@@ -183,7 +194,8 @@ namespace ESportsClub.Club
                 var expires = contract.EndDate;
                 var random = new Random(unchecked(unitySeed ^ member.Id ^ (int)expires.Ticks));
                 int seasons = LegacyStarterRoster.Next(random, 1, 5);
-                contract = config.Contracts.RenewAi(member.Draft, expires, seasons);
+                var renewed = PlayerAfterAgingOn(member, expires);
+                contract = config.Contracts.RenewAi(renewed.Draft, expires, seasons);
             }
             return contract;
         }
@@ -195,7 +207,17 @@ namespace ESportsClub.Club
             !ClaimAchieved(listing.Player, Math.Clamp(listing.SellerLevel + 9999, 10001, 10003), date)
                 ? "俱乐部未达到对方联赛要求。" :
             !listing.HasCash(league.Balance) ? "可用资金不足。" :
-            league.CupPoints < listing.CupPoints ? "杯赛积分不足。" : "";
+            league.CupPoints < CupPointsFor(listing, date) ? "杯赛积分不足。" : "";
+
+        internal int CupPointsFor(Listing listing, DateTime day)
+        {
+            var current = PlayerAfterAgingOn(listing.Player, day);
+            return current == listing.Player ? listing.CupPoints : config.ContractMarketRules.CupCost(current.Id,
+                current.Draft.GetOverallRating(config.Contracts.RatingMagnification));
+        }
+
+        // Transfer and contract processing follow ContinueAbility on the same original day.
+        private Member PlayerAfterAgingOn(Member member, DateTime day) => league.GetAiAgedMember(member, day.Date.AddDays(1));
 
         internal bool TryBuy(Listing listing, DateTime day)
         {
@@ -208,7 +230,8 @@ namespace ESportsClub.Club
                 0, player.Growth.Personality, player.Growth.TeamClaims, new Dictionary<int, float>());
             if (listing.Cash > 0 && !league.TrySpend(listing.Cash))
                 return false;
-            league.MoveTransfer(listing.Player, listing.Contract, replacement, listing.CupPoints);
+            var incoming = PlayerAfterAgingOn(listing.Player, day);
+            league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day));
             listings[WindowStart(day.Date).Value].Remove(listing);
             records.Add(new Record { operation = Operation.Transfer, memberId = listing.Player.Id, dayTicks = day.Date.Ticks });
             transferCount++;
@@ -338,6 +361,9 @@ namespace ESportsClub.Club
             };
         }
 
+        internal bool JoinedAfterAgingOn(int memberId, DateTime day) => records.Any(entry =>
+            entry.operation == Operation.Transfer && entry.memberId == memberId && entry.dayTicks >= day.Date.Ticks);
+
         internal Record[] Capture() => records.ToArray();
 
         internal void Restore(Record[] saved, DateTime day)
@@ -460,6 +486,9 @@ namespace ESportsClub.Club
 
         internal int EarnedCupPoints => earnedCupPoints;
         internal LegacyOpeningContractMarket.Record[] CaptureContractMarket() => contractMarket?.Capture();
+
+        internal bool JoinedThroughTransferAfterAgingOn(int memberId, DateTime day) =>
+            contractMarket?.JoinedAfterAgingOn(memberId, day) == true;
 
         internal Terms ContractAt(Member member, DateTime day) => contractMarket?.ContractAt(member, day) ?? member.Contract;
         internal long SalaryOn(Member member, DateTime day)

@@ -62,6 +62,8 @@ namespace ESportsClub.Club
 
             foreach (var member in owned)
             {
+                if (league.JoinedThroughTransferAfterAgingOn(member.Id, day))
+                    continue;
                 var state = members.GetValueOrDefault(member.Id);
                 if (state?.Year != day.Year)
                     state = new MemberAging(day.Year, RollAnnualRates(member, day.Year),

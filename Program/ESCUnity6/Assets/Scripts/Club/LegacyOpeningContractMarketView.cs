@@ -111,7 +111,7 @@ namespace ESportsClub.Club
                 float top = 1f - i++ / (float)PageSize;
                 string source = renewing
                     ? $" · {league.ContractAt(row.Player, date).EndDate:MM-dd} 到期"
-                    : $" · {row.Listing.Seller.Name} · {row.Listing.CupPoints} 分";
+                    : $" · {row.Listing.Seller.Name} · {market.CupPointsFor(row.Listing, date)} 分";
                 var button = Button("Contract Candidate", entries, row.Player.Draft.PlayerIdentity.Nickname + source,
                     () => Select(row.Player, row.Listing), 0, top - 0.092f, 1, top);
                 if (member == row.Player)
@@ -135,7 +135,7 @@ namespace ESportsClub.Club
                 $"现合同 {current.StartDate:yyyy-MM-dd} 至 {current.EndDate:yyyy-MM-dd}，月薪 {Money(current.MonthlySalary)}";
             if (!renewing)
             {
-                costs.text = $"{listing.Seller.Name} · 保留原合同\n需 {Money(listing.Cash)} 和 {listing.CupPoints} 杯赛积分（现有 {league.CupPoints}）";
+                costs.text = $"{listing.Seller.Name} · 保留原合同\n需 {Money(listing.Cash)} 和 {market.CupPointsFor(listing, date)} 杯赛积分（现有 {league.CupPoints}）";
                 string blocked = market.TransferBlock(listing, date);
                 confirm.interactable = blocked.Length == 0;
                 feedback.text = blocked;

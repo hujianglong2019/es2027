@@ -70,6 +70,13 @@ namespace ESportsClub.Club
         {
             if (member == null)
                 throw new ArgumentNullException(nameof(member));
+            long value = PlayerValue(member);
+            long salary = value / 84 + 400;
+            return new Terms(date, seasons, GetDayCount(date, seasons), value, salary, (long)(salary * penaltyRatio));
+        }
+
+        internal long PlayerValue(LegacyStarterRoster.Starter member)
+        {
             float stars = member.GetOverallRating(RatingMagnification) / 20f;
             float gameWorth = stars switch
             {
@@ -85,9 +92,7 @@ namespace ESportsClub.Club
                 >= 1000000 => (member.Fans - 1000000) * 0.02f / 10000 + 1f,
                 _ => member.Fans * 0.01f / 10000
             };
-            long value = (long)((Math.Min(gameWorth, 100f) + Math.Min(businessWorth, 20f)) * 10000);
-            long salary = value / 84 + 400;
-            return new Terms(date, seasons, GetDayCount(date, seasons), value, salary, (long)(salary * penaltyRatio));
+            return (long)((Math.Min(gameWorth, 100f) + Math.Min(businessWorth, 20f)) * 10000);
         }
 
         internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty) =>
