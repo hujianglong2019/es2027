@@ -111,7 +111,7 @@ namespace ESportsClub.Club
 
             details = new LegacyOpeningMobaSpectatorDetails(overlay, font, league, input);
             SelectPlayer(0, 0);
-            var tactics = new LegacyOpeningMobaLiveTacticsView(overlay, font, (selection, lanes) =>
+            var tactics = new LegacyOpeningMobaLiveTacticsView(overlay, (selection, lanes) =>
             {
                 bool revised = playback.CloseTactics(selection, lanes);
                 pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = true;
@@ -455,18 +455,7 @@ namespace ESportsClub.Club
             }
         }
 
-        internal static (Button Button, Text Label) MakeButton(string name, Transform parent, Font font,
-            string caption, float left, float right, float bottom = 0.033f, float top = 0.118f)
-        {
-            var bounds = Rect(name, parent, left, right, bottom, top);
-            var background = bounds.gameObject.AddComponent<Image>();
-            background.color = new Color(0.19f, 0.33f, 0.49f);
-            var button = bounds.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
-            return (button, Label("Label", bounds, font, caption, 18, 0, 1, 0, 1));
-        }
-
-        internal static RectTransform Rect(string name, Transform parent, float left, float right, float bottom, float top)
+        private static RectTransform Rect(string name, Transform parent, float left, float right, float bottom, float top)
         {
             var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
             rect.SetParent(parent, false);
@@ -474,23 +463,6 @@ namespace ESportsClub.Club
             rect.anchorMax = new Vector2(right, top);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             return rect;
-        }
-
-        internal static Text Label(string name, Transform parent, Font font, string text, int size, float left, float right,
-            float bottom, float top, TextAnchor alignment = TextAnchor.MiddleCenter)
-        {
-            var label = Rect(name, parent, left, right, bottom, top).gameObject.AddComponent<Text>();
-            label.font = font;
-            label.fontSize = size;
-            label.color = TextColor;
-            label.alignment = alignment;
-            label.supportRichText = false;
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 12;
-            label.resizeTextMaxSize = size;
-            label.raycastTarget = false;
-            label.text = text;
-            return label;
         }
     }
 }

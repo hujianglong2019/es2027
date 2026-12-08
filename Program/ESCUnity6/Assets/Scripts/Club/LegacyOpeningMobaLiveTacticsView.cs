@@ -1,78 +1,119 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 using LanePlan = ESportsClub.Club.LegacyOpeningMobaTactics.LanePlan;
-using static ESportsClub.Club.LegacyOpeningMobaSpectatorView;
 
 namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningMobaLiveTacticsView
     {
-        private static readonly string[] Titles = { "打野游走", "中单游走", "上路态度", "中路态度", "下路态度", "防守态度" };
-        private static readonly string[] Roaming = { "游走中路", "游走上路", "游走下路", "全面游走", "关注自身" };
-        private static readonly string[] LaneAttitude = { "保守", "普通", "激进" };
-        private static readonly Color Selected = new(0.18f, 0.48f, 0.67f);
-        private static readonly Color Available = new(0.17f, 0.26f, 0.38f);
-        private readonly GameObject root;
-        private readonly RectTransform common;
-        private readonly RoutingOptions routing;
-        private readonly Button commonTab, routingTab;
-        private readonly int[] selected = new int[LegacyOpeningMobaTactics.InstructionCount];
-        private readonly Image[][] buttons = new Image[LegacyOpeningMobaTactics.InstructionCount][];
+        private static readonly string[] GankOptions = { "游走中路", "游走上路", "游走下路", "全面游走", "关注自身" };
+        private static readonly string[] GankDescriptions = { "将更多尝试游走敌方中路", "将更多尝试游走敌方上路",
+            "将更多尝试游走敌方下路", "根据场上形势游走", "将更多关注自身，不游走" };
+        private static readonly string[] Attitudes = { "保守", "普通", "激进" };
+        private static readonly string[] AttitudeDescriptions = { "将血量维持在一个安全的水平",
+            "平衡自身发育和安全保障", "残血也会待在线上努力发育" };
+        private static readonly string[] DefenceDescriptions = { "收缩防线，不主动参与进攻。",
+            "尽量维持好兵线，并找机会尝试主动团战。", "在守卫兵线的同时，积极主动的寻找攻击机会。" };
+        private static readonly string[] PositionNames = { "上单", "打野", "中单", "ADC", "辅助" };
+        private static readonly string[] LaneNames = { "Top", "Mid", "Bot" };
+        private static readonly string[] InstructionPaths = { "Early/Gank/Jungle", "Early/Gank/Mid", "Early/Lane/Top",
+            "Early/Lane/Mid", "Early/Lane/AdcAndSupport", "Late/Defense" };
 
-        internal LegacyOpeningMobaLiveTacticsView(Transform parent, Font font, Action<int[], LanePlan> close)
+        private readonly GameObject root, cancelDialog, commonPanel, customPanel;
+        private readonly Dropdown[] dropdowns = new Dropdown[InstructionPaths.Length];
+        private readonly Text[] descriptions = new Text[InstructionPaths.Length];
+        private readonly int[] selected = new int[InstructionPaths.Length];
+        private readonly Toggle[,] choices = new Toggle[LaneNames.Length, PositionNames.Length];
+        private readonly Toggle useCommon, useCustom;
+        private readonly Text warning;
+        private LanePlan plan;
+
+        internal LegacyOpeningMobaLiveTacticsView(Transform parent, Action<int[], LanePlan> close)
         {
-            var overlay = Rect("Live Tactics", parent, 0, 1, 0, 1);
-            root = overlay.gameObject;
-            root.AddComponent<Image>().color = new Color(0.015f, 0.025f, 0.055f, 0.82f);
-            var panel = Rect("Tactics Panel", overlay, 0.16f, 0.84f, 0.11f, 0.89f);
-            panel.gameObject.AddComponent<Image>().color = new Color(0.078f, 0.12f, 0.19f);
-            Label("Title", panel, font, "赛中战术", 27, 0.04f, 0.96f, 0.895f, 0.985f);
-            commonTab = MakeButton("Show Common Tactics", panel, font, "常用战术", 0.036f, 0.223f, 0.791f, 0.879f).Button;
-            routingTab = MakeButton("Show Lane Routing", panel, font, "自定义分路", 0.23f, 0.427f, 0.791f, 0.879f).Button;
-            commonTab.onClick.AddListener(() => SelectTab(custom: false));
-            routingTab.onClick.AddListener(() => SelectTab(custom: true));
-            common = Rect("Common Tactics", panel, 0.036f, 0.964f, 0.175f, 0.765f);
-            routing = new RoutingOptions(Rect("Lane Routing", panel, 0.036f, 0.964f, 0.175f, 0.765f), font);
-            for (int row = 0; row < buttons.Length; row++)
+            root = Load("spectator_tactics", parent);
+            root.name = "Live Tactics";
+            var panel = Load("spectator_tactics_body", root.transform).transform;
+            panel.name = "Tactics Panel";
+            var confirm = root.transform.Find("Button_OK").GetComponent<Button>();
+            var cancel = root.transform.Find("Button_Cancel").GetComponent<Button>();
+            confirm.transform.SetAsLastSibling();
+            cancel.transform.SetAsLastSibling();
+
+            cancelDialog = Load("spectator_tactics_cancel", root.transform);
+            cancelDialog.name = "Cancel Confirmation";
+            var dialog = cancelDialog.transform.Find("Animation");
+            dialog.Find("content").GetComponent<Text>().text = "取消将不会保存和应用所做出的改变，确定要返回吗？";
+            dialog.Find("title").gameObject.SetActive(false);
+            dialog.Find("Image (1)").gameObject.SetActive(false);
+            dialog.Find("btn/btnCancel").GetComponent<Button>().onClick.AddListener(() => cancelDialog.SetActive(false));
+            dialog.Find("btn/btnConfirm").GetComponent<Button>().onClick.AddListener(() =>
             {
-                int index = row;
-                var instruction = (Instruction)index;
-                var (min, max) = LegacyOpeningMobaTactics.InstructionRange(instruction);
-                float top = 1f - index / (float)buttons.Length;
-                var item = Rect(instruction.ToString(), common, 0, 1, top - 0.145f, top);
-                Label("Instruction", item, font, Titles[index], 19, 0.015f, 0.20f, 0, 1, TextAnchor.MiddleLeft);
-                buttons[index] = new Image[max - min + 1];
-                float width = 0.79f / buttons[index].Length;
-                var labels = instruction is Instruction.JungleGank or Instruction.MidGank ? Roaming : LaneAttitude;
-                for (int raw = min; raw <= max; raw++)
+                cancelDialog.SetActive(false);
+                root.SetActive(false);
+                close(null, default);
+            });
+            confirm.onClick.AddListener(() =>
+            {
+                root.SetActive(false);
+                close(selected, plan);
+            });
+            cancel.onClick.AddListener(() => cancelDialog.SetActive(true));
+
+            for (int i = 0; i < dropdowns.Length; i++)
+            {
+                int row = i;
+                var instruction = (Instruction)row;
+                var (minimum, _) = LegacyOpeningMobaTactics.InstructionRange(instruction);
+                var block = panel.Find(InstructionPaths[row]);
+                var options = IsGank(instruction) ? GankOptions : Attitudes;
+                var dropdown = block.Find("Dropdown").GetComponent<Dropdown>();
+                dropdown.ClearOptions();
+                dropdown.AddOptions(options.Skip(minimum).ToList());
+                descriptions[row] = block.Find("Desc").GetComponent<Text>();
+                dropdowns[row] = dropdown;
+                dropdown.onValueChanged.AddListener(value =>
                 {
-                    int value = raw;
-                    float left = 0.21f + (raw - min) * width;
-                    var option = MakeButton($"Option {raw}", item, font, labels[raw], left, left + width - 0.009f,
-                        0.11f, 0.89f);
-                    buttons[index][raw - min] = option.Button.image;
-                    option.Button.onClick.AddListener(() =>
-                    {
-                        selected[index] = value;
-                        Highlight(index);
-                    });
+                    selected[row] = value + minimum;
+                    RefreshDescription(row);
+                });
+            }
+
+            var attack = panel.Find("Late/Attack");
+            commonPanel = attack.Find("CommonPanel").gameObject;
+            customPanel = attack.Find("CustomPanel").gameObject;
+            warning = attack.Find("CustomPanel/Warning").GetComponent<Text>();
+            useCommon = attack.Find("Toggles/Common").GetComponent<Toggle>();
+            useCustom = attack.Find("Toggles/Custom").GetComponent<Toggle>();
+            useCommon.onValueChanged.AddListener(value =>
+            {
+                if (value)
+                    RefreshRouting(new LanePlan(false, plan.Mask));
+            });
+            useCustom.onValueChanged.AddListener(value =>
+            {
+                if (value)
+                    RefreshRouting(new LanePlan(true, plan.Mask));
+            });
+            for (int lane = 0; lane < LaneNames.Length; lane++)
+            {
+                var laneOptions = attack.Find($"CustomPanel/{LaneNames[lane]}/Positions");
+                var template = laneOptions.GetChild(0).GetComponent<Toggle>();
+                for (int slot = 0; slot < PositionNames.Length; slot++)
+                {
+                    int position = slot;
+                    int route = lane;
+                    var choice = slot == 0 ? template : UnityEngine.Object.Instantiate(template, laneOptions, false);
+                    choice.name = $"Position {position}";
+                    choice.GetComponentInChildren<Text>(true).text = PositionNames[slot];
+                    choice.onValueChanged.AddListener(value => RefreshRouting(plan.WithAssignment(position, value ? route : -1)));
+                    choices[lane, slot] = choice;
                 }
             }
-            MakeButton("Cancel Tactics", panel, font, "取消", 0.62f, 0.77f, 0.047f, 0.157f)
-                .Button.onClick.AddListener(() =>
-                {
-                    root.SetActive(false);
-                    close(null, default);
-                });
-            MakeButton("Confirm Tactics", panel, font, "确认", 0.79f, 0.94f, 0.047f, 0.157f)
-                .Button.onClick.AddListener(() =>
-                {
-                    root.SetActive(false);
-                    close(selected, routing.Plan);
-                });
+            cancelDialog.SetActive(false);
             root.SetActive(false);
         }
 
@@ -80,82 +121,47 @@ namespace ESportsClub.Club
         {
             for (int i = 0; i < selected.Length; i++)
             {
+                var (minimum, _) = LegacyOpeningMobaTactics.InstructionRange((Instruction)i);
                 selected[i] = instructions[i];
-                Highlight(i);
+                dropdowns[i].SetValueWithoutNotify(selected[i] - minimum);
+                RefreshDescription(i);
             }
-            routing.Load(lanes);
-            SelectTab(lanes.Enabled);
+            RefreshRouting(lanes);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
         }
 
-        private void Highlight(int instruction)
+        private void RefreshDescription(int row)
         {
-            var (min, _) = LegacyOpeningMobaTactics.InstructionRange((Instruction)instruction);
-            for (int i = 0; i < buttons[instruction].Length; i++)
-                buttons[instruction][i].color = min + i == selected[instruction] ? Selected : Available;
+            var instruction = (Instruction)row;
+            var source = instruction == Instruction.DefenceAttitude ? DefenceDescriptions :
+                IsGank(instruction) ? GankDescriptions : AttitudeDescriptions;
+            descriptions[row].text = source[selected[row]];
         }
 
-        private void SelectTab(bool custom)
+        private void RefreshRouting(LanePlan value)
         {
-            common.gameObject.SetActive(!custom);
-            routing.Root.SetActive(custom);
-            commonTab.image.color = custom ? Available : Selected;
-            routingTab.image.color = custom ? Selected : Available;
-        }
-
-        private sealed class RoutingOptions
-        {
-            private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
-            private static readonly string[] Lanes = { "自动", "上路", "中路", "下路" };
-            private readonly Button automatic, custom;
-            private readonly Button[,] choices = new Button[Positions.Length, Lanes.Length];
-            internal GameObject Root { get; }
-            internal LanePlan Plan { get; private set; }
-
-            internal RoutingOptions(RectTransform root, Font font)
+            plan = value;
+            useCommon.SetIsOnWithoutNotify(!plan.Enabled);
+            useCustom.SetIsOnWithoutNotify(plan.Enabled);
+            commonPanel.SetActive(!plan.Enabled);
+            customPanel.SetActive(plan.Enabled);
+            var unassigned = new List<string>();
+            for (int position = 0; position < PositionNames.Length; position++)
             {
-                Root = root.gameObject;
-                automatic = MakeButton("Automatic Routing", root, font, "系统分配", 0f, 0.21f, 0.861f, 1f).Button;
-                custom = MakeButton("Custom Routing", root, font, "自定义分配", 0.225f, 0.45f, 0.861f, 1f).Button;
-                automatic.onClick.AddListener(() => Load(new LanePlan(false, Plan.Mask)));
-                custom.onClick.AddListener(() => Load(new LanePlan(true, Plan.Mask)));
-                Label("Routing Rules", root, font, "中后期按优势方分路，劣势方同位置跟随。深后期按主攻线调度。",
-                    17, 0.015f, 0.985f, 0.727f, 0.85f, TextAnchor.MiddleLeft);
-
-                for (int position = 0; position < Positions.Length; position++)
-                {
-                    int slot = position;
-                    float top = 0.708f - position * 0.141f;
-                    var row = Rect($"Position {slot}", root, 0, 1, top - 0.124f, top);
-                    Label("Position", row, font, Positions[position], 19, 0.015f, 0.20f, 0f, 1f, TextAnchor.MiddleLeft);
-                    for (int option = 0; option < Lanes.Length; option++)
-                    {
-                        int lane = option - 1;
-                        float left = 0.21f + option * 0.1975f;
-                        var choice = MakeButton($"Lane {lane}", row, font, Lanes[option], left, left + 0.187f, 0.03f, 0.97f).Button;
-                        choice.onClick.AddListener(() => Load(Plan.WithAssignment(slot, lane)));
-                        choices[slot, option] = choice;
-                    }
-                }
+                int assignment = plan.GetAssignment(position);
+                for (int lane = 0; lane < LaneNames.Length; lane++)
+                    choices[lane, position].SetIsOnWithoutNotify(assignment == lane);
+                if (assignment < 0)
+                    unassigned.Add(PositionNames[position]);
             }
-
-            internal void Load(LanePlan plan)
-            {
-                Plan = plan;
-                automatic.image.color = plan.Enabled ? Available : Selected;
-                custom.image.color = plan.Enabled ? Selected : Available;
-                for (int position = 0; position < Positions.Length; position++)
-                {
-                    int assignment = plan.GetAssignment(position);
-                    for (int option = 0; option < Lanes.Length; option++)
-                    {
-                        var choice = choices[position, option];
-                        choice.interactable = plan.Enabled;
-                        choice.image.color = option - 1 == assignment ? Selected : Available;
-                    }
-                }
-            }
+            warning.text = unassigned.Count > 0 ?
+                $"<color=red>{string.Join(",", unassigned)}</color>未分路，将由系统自动分配。" : "";
         }
+
+        private static bool IsGank(Instruction instruction) => instruction is Instruction.JungleGank or Instruction.MidGank;
+
+        private static GameObject Load(string name, Transform parent) =>
+            UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Club/" + name), parent, false);
     }
 }

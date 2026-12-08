@@ -196,20 +196,20 @@ namespace ESportsClub.Editor
                         "The original five game-minute tactics cooldown must expire while playing.");
                     Click(tacticsButton);
                     var panel = spectator.Find("Live Tactics/Tactics Panel");
-                    var routing = panel.Find("Lane Routing");
-                    Require(routing.gameObject.activeInHierarchy,
-                        "Reopening confirmed tactics must show the active custom routing tab.");
-                    var bot = routing.Find("Position 0/Lane 2").GetComponent<Button>();
-                    var selectedColor = bot.image.color;
-                    Click(routing.Find("Automatic Routing").GetComponent<Button>());
-                    Require(!bot.IsInteractable(), "Switching back to automatic routing must disable custom choices.");
-                    Click(routing.Find("Custom Routing").GetComponent<Button>());
-                    Require(bot.IsInteractable() && bot.image.color == selectedColor,
+                    var attack = panel.Find("Late/Attack");
+                    var routing = attack.Find("CustomPanel");
+                    var bot = routing.Find("Bot/Positions/Position 0").GetComponent<Toggle>();
+                    Require(routing.gameObject.activeInHierarchy && bot.isOn,
+                        "Reopening confirmed tactics must show the active custom routing and the selected bottom lane.");
+                    attack.Find("Toggles/Common").GetComponent<Toggle>().isOn = true;
+                    Require(!routing.gameObject.activeInHierarchy, "Switching to common orders must hide custom lane choices.");
+                    attack.Find("Toggles/Custom").GetComponent<Toggle>().isOn = true;
+                    Require(routing.gameObject.activeInHierarchy && bot.isOn,
                         "Re-enabling custom routing must retain its last position assignments.");
-                    Click(routing.Find("Position 0/Lane 0").GetComponent<Button>());
-                    Click(panel.Find("Show Common Tactics").GetComponent<Button>());
-                    Click(panel.Find("Common Tactics/JungleGank/Option 0").GetComponent<Button>());
-                    Click(panel.Find("Cancel Tactics").GetComponent<Button>());
+                    routing.Find("Top/Positions/Position 0").GetComponent<Toggle>().isOn = true;
+                    Require(!bot.isOn, "A player can be assigned to only one lane in the original custom panel.");
+                    panel.Find("Early/Gank/Jungle/Dropdown").GetComponent<Dropdown>().value = 0;
+                    CancelLiveOrders(spectator.Find("Live Tactics"));
                 }
 
                 Click(spectator.Find(Controls + "Btn_Play").GetComponent<Button>());
@@ -242,27 +242,40 @@ namespace ESportsClub.Editor
         private static void SetLiveOrders(Transform spectator, bool confirm)
         {
             Click(spectator.Find(Controls + "BTN/Btn_Tactic").GetComponent<Button>());
-            var panel = spectator.Find("Live Tactics/Tactics Panel");
-            var common = panel.Find("Common Tactics");
+            var dialog = spectator.Find("Live Tactics");
+            var panel = dialog.Find("Tactics Panel");
+            var midGank = panel.Find("Early/Gank/Mid/Dropdown").GetComponent<Dropdown>();
             Require(panel.gameObject.activeInHierarchy &&
                 !spectator.Find(Controls + "Btn_Finish").GetComponent<Button>().IsInteractable() &&
-                common.Find("MidGank/Option 0") == null,
-                "The tactics pause locks playback and omits the original invalid self-lane mid option.");
-            Click(common.Find("JungleGank/Option 4").GetComponent<Button>());
-            Click(common.Find("MidGank/Option 4").GetComponent<Button>());
-            Click(common.Find("TopAttitude/Option 0").GetComponent<Button>());
-            Click(common.Find("DefenceAttitude/Option 2").GetComponent<Button>());
-            Click(panel.Find("Show Lane Routing").GetComponent<Button>());
-            var lanes = panel.Find("Lane Routing");
-            Require(!lanes.Find("Position 0/Lane 2").GetComponent<Button>().IsInteractable(),
-                "The original automatic mode must keep per-position controls disabled.");
-            Click(lanes.Find("Custom Routing").GetComponent<Button>());
-            Click(lanes.Find("Position 0/Lane 2").GetComponent<Button>());
-            Click(lanes.Find("Position 1/Lane 2").GetComponent<Button>());
-            Click(lanes.Find("Position 1/Lane -1").GetComponent<Button>());
-            Click(lanes.Find("Position 2/Lane 0").GetComponent<Button>());
-            Click(lanes.Find("Position 3/Lane 1").GetComponent<Button>());
-            Click(panel.Find(confirm ? "Confirm Tactics" : "Cancel Tactics").GetComponent<Button>());
+                midGank.options.Count == 4 && midGank.options[0].text == "游走上路",
+                "The original tactics pause locks playback and omits the self-lane option for mid.");
+            panel.Find("Early/Gank/Jungle/Dropdown").GetComponent<Dropdown>().value = 4;
+            midGank.value = 3;
+            panel.Find("Early/Lane/Top/Dropdown").GetComponent<Dropdown>().value = 0;
+            panel.Find("Late/Defense/Dropdown").GetComponent<Dropdown>().value = 2;
+            var attack = panel.Find("Late/Attack");
+            var routing = attack.Find("CustomPanel");
+            Require(!routing.gameObject.activeInHierarchy, "The original common mode hides per-position controls.");
+            attack.Find("Toggles/Custom").GetComponent<Toggle>().isOn = true;
+            routing.Find("Bot/Positions/Position 0").GetComponent<Toggle>().isOn = true;
+            var jungle = routing.Find("Bot/Positions/Position 1").GetComponent<Toggle>();
+            jungle.isOn = true;
+            jungle.isOn = false;
+            routing.Find("Top/Positions/Position 2").GetComponent<Toggle>().isOn = true;
+            routing.Find("Mid/Positions/Position 3").GetComponent<Toggle>().isOn = true;
+            if (confirm)
+                Click(dialog.Find("Button_OK").GetComponent<Button>());
+            else
+                CancelLiveOrders(dialog);
+        }
+
+        private static void CancelLiveOrders(Transform tactics)
+        {
+            Click(tactics.Find("Button_Cancel").GetComponent<Button>());
+            var confirm = tactics.Find("Cancel Confirmation/Animation/btn/btnConfirm").GetComponent<Button>();
+            Require(confirm.gameObject.activeInHierarchy && tactics.gameObject.activeInHierarchy,
+                "Canceling an edit must ask for confirmation before discarding the draft orders.");
+            Click(confirm);
         }
 
         private static void ValidateSavedTactics(LegacyOpeningLeague league, DateTime date, int teamId)
