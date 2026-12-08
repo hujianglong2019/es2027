@@ -556,7 +556,7 @@ namespace ESportsClub.Editor
         }
 
         private static LegacyOpeningLeague PlaySmallGroupPlayoff(LegacyOpeningLeague league, int id, DateTime day,
-            int groupCount, int opponentGroup, int playoffRounds)
+            int groupCount, int opponentGroup, int playoffRounds, int playoffBestOf = 3, bool nativeFirst = false)
         {
             var cup = InvokeRegionalCup(league, "GetOpeningCupEdition", id, day.Year);
             var matches = RegionalCupItems(ReadRegionalCup(cup, "Matches"));
@@ -571,14 +571,18 @@ namespace ESportsClub.Editor
             var nextDay = day.AddDays(1);
             OpenRegionalCupRound(league, nextDay);
             var playoff = league.GetDuePlayerFixture(nextDay, _ => false);
-            Require(playoff is { BestOf: 3, CupRound: 1 } && playoff.CompetitionId == id && playoff.Team2Id == opponent,
-                "An undefeated group winner must enter the original next-day GPS-seeded BO3.");
-            PlayRegionalGame(league, nextDay, native: id == 7, win: true);
+            Require(playoff is { CupRound: 1 } && playoff.BestOf == playoffBestOf &&
+                playoff.CompetitionId == id && playoff.Team2Id == opponent,
+                "An undefeated group winner must enter the original next-day GPS-seeded playoff.");
+            bool playedNative = id == 7 || nativeFirst;
+            PlayRegionalGame(league, nextDay, native: playedNative, win: true);
             (league, _) = Reload(league, nextDay);
-            var resumed = league.GetDuePlayerFixture(nextDay, _ => false);
-            Require(resumed?.Team2Id == opponent && league.GetMobaGames(resumed).Count == 1 &&
-                (id != 7 || league.GetMobaGames(resumed)[0].Statistics != null),
-                "The first original BO3 must keep its actual opponent and scoreboard after reload.");
+            var resumed = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", nextDay))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().Single(fixture => fixture.CompetitionId == id);
+            Require(resumed.Team2Id == opponent && league.GetMobaGames(resumed).Count == 1 &&
+                (!playedNative || league.GetMobaGames(resumed)[0].Statistics != null) &&
+                (playoffBestOf == 1 ? league.GetMobaResult(resumed) != null : league.GetDuePlayerFixture(nextDay, _ => false) == resumed),
+                "The original first playoff fixture must keep its actual opponent and recorded game after reload.");
             PlayRegionalDays(league, nextDay, day.AddDays(playoffRounds));
             return league;
         }
@@ -679,29 +683,29 @@ namespace ESportsClub.Editor
             return league;
         }
 
-        private static LegacyOpeningLeague PlayCastleRegionalGroup(LegacyOpeningLeague league, DateTime day, bool nativeFirst)
+        private static LegacyOpeningLeague PlayCastleRegionalGroup(LegacyOpeningLeague league, DateTime day, bool nativeFirst, int id = 11)
         {
-            var cup = InvokeRegionalCup(league, "GetOpeningCupEdition", 11, day.Year);
+            var cup = InvokeRegionalCup(league, "GetOpeningCupEdition", id, day.Year);
             var schedule = RegionalCupItems(ReadRegionalCup(cup, "Matches"))
                 .Select(match => (LegacyRegularSchedule.Fixture)ReadRegionalCup(match, "Fixture")).ToArray();
             Require(schedule.Length == 28 && schedule.All(match => match.Date.Hour == 11 && match.MatchType == 1) &&
                 schedule.GroupBy(match => match.Date.Date).Select(group => group.Count()).SequenceEqual(new[] { 12, 8, 8 }),
-                "Castle must use three, two and two rounds of its original eight-team group on the three consecutive match days.");
+                "The original eight-team group must play three, two and two rounds across its three scheduled days.");
             var firstDay = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", day))
                 .Cast<LegacyOpeningLeague.PlayerFixture>().ToArray();
-            Require(firstDay.Length == 3, "The Castle player must have three games on the first date.");
+            Require(firstDay.Length == 3, "The group must have three player games on the first date.");
             OpenRegionalCupRound(league, day);
             PlayRegionalGame(league, day, native: nativeFirst, win: true);
             (league, _) = Reload(league, day);
             var next = league.GetDuePlayerFixture(day, _ => false);
-            Require(next is { CompetitionId: 11 } && next.Team2Id == firstDay[1].Team2Id &&
+            Require(next?.CompetitionId == id && next.Team2Id == firstDay[1].Team2Id &&
                 ReadRegionalCup(next, "MatchId").Equals(ReadRegionalCup(firstDay[1], "MatchId")),
-                "Castle must resume the second of its three first-day group matches.");
+                "The next due game must be the second of the three first-day group matches.");
             PlayRegionalDays(league, day, day.AddDays(2));
-            cup = InvokeRegionalCup(league, "GetOpeningCupEdition", 11, day.Year);
+            cup = InvokeRegionalCup(league, "GetOpeningCupEdition", id, day.Year);
             var rank = RegionalCupItems(InvokeRegionalCup(cup, "GetGroupStandings", 0));
             Require(rank.Length == 8 && rank.All(team => (int)ReadRegionalCup(team, "Played") == 7),
-                "Castle awards must follow the actual standings after all twenty-eight matches.");
+                "Group awards must follow the actual standings after all twenty-eight matches.");
             return league;
         }
 
@@ -928,10 +932,10 @@ namespace ESportsClub.Editor
         private static void VerifyRegionalInvitationPool(LegacyOpeningLeague league, DateTime day, int id, params string[] divisions)
         {
             var entrants = RegionalCupEntrants(league, day.Year, id);
-            Require(entrants.Length == 3 && entrants.Distinct().Count() == 3 &&
+            Require(entrants.Length == divisions.Length && entrants.Distinct().Count() == divisions.Length &&
                 entrants.Zip(divisions, (team, division) => RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", division, day))
                     .Cast<LegacyOpeningLeague.LeagueTeam>().Any(club => club.Id == team)).All(eligible => eligible),
-                $"Cup {id} must draw exactly three distinct original AI clubs from their current invited divisions.");
+                $"Cup {id} must draw distinct original AI clubs from each current invited division.");
         }
 
         private static LegacyOpeningLeague PlayTwoRoundRegionalCup(LegacyOpeningLeague league, int id, DateTime day, bool nativeFinal)
