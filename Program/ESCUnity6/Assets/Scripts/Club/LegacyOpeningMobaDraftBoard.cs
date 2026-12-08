@@ -66,6 +66,7 @@ namespace ESportsClub.Club
         private System.Random random;
         private LegacyOpeningMobaSkillGuide skillGuide;
         private Button returnToClub;
+        private LegacyOpeningMobaDraftSwap.Session heroSwap;
         private int? advicePosition;
         private float timeRemaining;
         private int shownSeconds = -1;
@@ -116,6 +117,8 @@ namespace ESportsClub.Club
 
         private void SetBoardInput(bool enabled)
         {
+            if (!enabled)
+                heroSwap?.Cancel();
             boardInput.interactable = enabled;
             boardInput.blocksRaycasts = enabled;
             if (EventSystem.current != null)
@@ -236,6 +239,12 @@ namespace ESportsClub.Club
             var threat = isBan ? draft.GetBanWarningPositions() : Array.Empty<int>();
             RefreshSide(player, league.PlayerTeam, draft.PlayerBans, draft.PlayerPicks, true, threat);
             RefreshSide(opponent, opposingTeam, draft.OpponentBans, draft.OpponentPicks, false, Array.Empty<int>());
+            if (done)
+            {
+                turnTip.text = "拖动己方英雄头像交换英雄";
+                heroSwap ??= new LegacyOpeningMobaDraftSwap.Session((RectTransform)transform,
+                    player.Rows.Select(row => row.Hero.Portrait).ToArray(), SwapPlayerHeroes);
+            }
 
             var mode = league.MobaBanPickMode;
             SetModeButton(manual, !done, mode != Mode.Hand);
@@ -259,6 +268,13 @@ namespace ESportsClub.Club
                     Copy(isBan ? "BPDIALOG1" : "BPDIALOG2"), expressions[1], isBan,
                     draft.GetHeroSuggestions(position), ShowHero);
             }
+        }
+
+        private void SwapPlayerHeroes(int first, int second)
+        {
+            draft.SwapPlayerHeroes(first, second);
+            Refresh();
+            SelectionCompleted?.Invoke();
         }
 
         private void RefreshSide(Side side, Team team, IReadOnlyList<int> bans, IReadOnlyList<Pick?> picks, bool isPlayer,

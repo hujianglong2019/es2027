@@ -904,6 +904,7 @@ namespace ESportsClub.Editor
             Click(ActiveSkillGuide(board).GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Close"));
             Require(draft.IsComplete && !pass.IsInteractable(),
                 "The guide must also open after the draft without re-enabling the simulator handoff.");
+            ValidateDraftHeroSwap(board, draft);
             var returnToClub = board.GetComponentsInChildren<Button>().Single(button => button.name == "Return To Club");
             var playerHeroes = draft.PlayerPicks.Select(pick => pick.Value.HeroId).ToArray();
             Require(RendersFullLabel(returnToClub.GetComponentInChildren<Text>()),
@@ -923,6 +924,62 @@ namespace ESportsClub.Editor
                 draft.PlayerPicks.Select(pick => pick.Value.HeroId).SequenceEqual(playerHeroes) &&
                 Bound<Text>(home, "date").text == fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 "Resuming a draft must retain the exact picks and fixture day.");
+        }
+
+        private static void ValidateDraftHeroSwap(LegacyOpeningMobaDraftBoard board, LegacyOpeningMobaDraft draft)
+        {
+            var content = Bound<RectTransform>(board, "player.content");
+            var portraits = content.GetComponentsInChildren<LegacyOpeningMobaDraftRow>()
+                .Select(row => Bound<Image>(Bound<LegacyOpeningMobaDraftHero>(row, "hero"), "portrait")).ToArray();
+            Canvas.ForceUpdateCanvases();
+            Require(portraits.Length == 5 && portraits.All(portrait => portrait.raycastTarget) &&
+                RendersFullLabel(Bound<Text>(board, "turnTip")), "All five blue picks must expose a usable swap hint and drag target.");
+            var source = portraits[0];
+            var target = portraits[1];
+            Require(ExecuteEvents.GetEventHandler<IBeginDragHandler>(source.gameObject) == source.gameObject,
+                "The active portrait must own the drag event.");
+
+            var before = draft.PlayerPicks.Select(pick => pick.Value).ToArray();
+            var opponents = draft.OpponentPicks.Select(pick => pick.Value).ToArray();
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(null, source.rectTransform.position)
+            };
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            pointer.position = new Vector2(-1000, -1000);
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Require(draft.PlayerPicks.Select(pick => pick.Value).SequenceEqual(before),
+                "Dropping away from a blue portrait must leave all heroes unchanged.");
+
+            var sourceSprite = source.sprite;
+            var targetSprite = target.sprite;
+            pointer.position = RectTransformUtility.WorldToScreenPoint(null, source.rectTransform.position);
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            pointer.position = RectTransformUtility.WorldToScreenPoint(null, target.rectTransform.position);
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
+            Require(draft.PlayerPicks[0].Value.HeroId == before[1].HeroId &&
+                draft.PlayerPicks[1].Value.HeroId == before[0].HeroId &&
+                draft.PlayerPicks.Select(pick => pick.Value.MemberId).SequenceEqual(before.Select(pick => pick.MemberId)) &&
+                draft.OpponentPicks.Select(pick => pick.Value).SequenceEqual(opponents) &&
+                source.sprite == targetSprite && target.sprite == sourceSprite,
+                "The drag must only exchange the selected blue heroes and redraw their portraits.");
+            foreach (int position in new[] { 0, 1 })
+            {
+                var best = draft.GetPlayerSkillSuggestions(position).FirstOrDefault();
+                Require(draft.PlayerPicks[position].Value.SkillIndex == best.Index &&
+                    draft.PlayerPicks[position].Value.SkillEffectId == best.Skill.EffectId,
+                    "The exchange must auto-select the highest applicable skill for both starters.");
+            }
+
+            var flags = BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic;
+            var snapshot = typeof(LegacyOpeningMobaDraft).GetMethod("CaptureCompleted", flags).Invoke(draft, null);
+            var league = typeof(LegacyOpeningMobaDraftBoard).GetField("league", flags).GetValue(board);
+            var restored = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraft).GetMethod("RestoreCompleted", flags)
+                .Invoke(null, new[] { league, draft.Fixture.Date, snapshot });
+            Require(restored.PlayerPicks.SequenceEqual(draft.PlayerPicks),
+                "A restored completed draft must retain exchanged heroes and their replacement skills.");
         }
 
         private static Transform ActiveSkillGuide(LegacyOpeningMobaDraftBoard board) =>

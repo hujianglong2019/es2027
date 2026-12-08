@@ -173,6 +173,24 @@ namespace ESportsClub.Club
             playerPicks[position] = new Pick(pick.MemberId, pick.HeroId, skillIndex, options[option].Skill.EffectId);
         }
 
+        public void SwapPlayerHeroes(int firstPosition, int secondPosition)
+        {
+            if (!IsComplete)
+                throw new InvalidOperationException("Finish drafting all heroes before exchanging them.");
+            if (firstPosition < 0 || firstPosition >= playerPicks.Length)
+                throw new ArgumentOutOfRangeException(nameof(firstPosition));
+            if (secondPosition < 0 || secondPosition >= playerPicks.Length)
+                throw new ArgumentOutOfRangeException(nameof(secondPosition));
+            if (firstPosition == secondPosition)
+                return;
+
+            int firstHero = playerPicks[firstPosition].Value.HeroId;
+            int secondHero = playerPicks[secondPosition].Value.HeroId;
+            // HeroPositionMove retains the lane's member and runs AutoSelectSkill for both new pairings.
+            playerPicks[firstPosition] = CreatePick(player, firstPosition, secondHero);
+            playerPicks[secondPosition] = CreatePick(player, secondPosition, firstHero);
+        }
+
         public IReadOnlyList<int> GetBanWarningPositions()
         {
             if (CurrentTurn is not { StarterPosition: null })
@@ -239,9 +257,8 @@ namespace ESportsClub.Club
             if (turn.StarterPosition is int position)
             {
                 var team = turn.IsPlayer ? player : opponent;
-                var (skill, index) = RankedSkillOptions(team, position, heroId).FirstOrDefault();
                 var picks = turn.IsPlayer ? playerPicks : opponentPicks;
-                picks[position] = new Pick(team.Members[position].Id, heroId, index, skill.EffectId);
+                picks[position] = CreatePick(team, position, heroId);
             }
             else
             {
@@ -252,6 +269,12 @@ namespace ESportsClub.Club
             turnIndex++;
             if (CurrentTurn is { IsPlayer: true, StarterPosition: null })
                 UpdateBanWarnings();
+        }
+
+        private Pick CreatePick(Team team, int position, int heroId)
+        {
+            var (skill, index) = RankedSkillOptions(team, position, heroId).FirstOrDefault();
+            return new Pick(team.Members[position].Id, heroId, index, skill.EffectId);
         }
 
         private int AutoBan(Team actingTeam, Team otherTeam, Random random)

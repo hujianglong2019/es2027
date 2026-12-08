@@ -10,6 +10,7 @@ namespace ESportsClub.Club
         [SerializeField] private Text heroName, levelLabel;
         [SerializeField] private Button ban, pick;
         private int heroId;
+        internal Image Portrait => portrait;
 
         internal void Show(int id, Sprite image, string displayName, string mastery, Color color)
         {
