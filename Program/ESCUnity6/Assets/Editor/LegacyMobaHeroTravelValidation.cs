@@ -58,6 +58,35 @@ namespace ESportsClub.Editor
             hero.ChangeStress(76);
             Check(Mathf.Abs(hero.GetAbility(LegacyMobaHeroActor.Ability.Judgement) - hero.Starter.Abilities[4] * 0.6f) < 0.00001f,
                 "The original pressure band must reduce the ordered judgement attribute.");
+
+            ValidateMiddleGameRiverAccess(world);
+        }
+
+        private static void ValidateMiddleGameRiverAccess(LegacyMobaBattlefield world)
+        {
+            var eastRiver = new Vector2Int(11, 7);
+            var westRiver = new Vector2Int(5, 11);
+            var blueTopLane = new Vector2Int(1, 11);
+            world.ApplyPeriod(early: false, inLate: false, deepLate: false, inferiorSide: 0);
+            Check(!world.Navigation.IsPassable(1, eastRiver) && !world.Navigation.IsPassable(1, westRiver) &&
+                !world.Navigation.IsPassable(1, blueTopLane),
+                "Entering the middle game must leave the river crossings and enemy tower gate closed.");
+
+            // Original February 3 BO1 (seed 1729): the red support's destination-first route at tick 304.
+            Vector2Int[] originalRoute =
+            {
+                new(8, 8), new(9, 8), new(10, 7), new(11, 8), new(12, 8), new(13, 7), new(13, 6), new(13, 5)
+            };
+            var route = world.Navigation.FindPath(1, new Vector2Int(13, 5), new Vector2Int(8, 8));
+            Check(route != null && route.SequenceEqual(originalRoute),
+                "The red support must take the original middle-game detour, with (13, 6) as its first step.");
+
+            var tower = world.GetTower(0, LegacyMobaTowerType.OuterTowerTop);
+            tower.ReceiveDamage(null, tower.CurrentHealth);
+            Check(tower.IsDead && world.Navigation.IsPassable(1, eastRiver) &&
+                world.Navigation.IsPassable(1, westRiver) && world.Navigation.IsPassable(1, blueTopLane) &&
+                !world.Navigation.IsPassable(0, eastRiver) && !world.Navigation.IsPassable(0, westRiver),
+                "Tower destruction must refresh enemy lane access and open the river for the advantaged side.");
         }
 
         private static void Check(bool condition, string message)
