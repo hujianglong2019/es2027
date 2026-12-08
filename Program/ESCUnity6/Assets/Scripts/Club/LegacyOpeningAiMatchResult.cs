@@ -114,7 +114,7 @@ namespace ESportsClub.Club
             int counted = AdvanceAiMatchesThrough(RegularFixtures, day);
             var active = GetActiveRegularFixtures(day);
             foreach (var schedule in GetSummerWorldSchedules(day).Concat(GetSpring2018WorldSchedules(day))
-                .Concat(GetSummer2018WorldSchedules(day)).Concat(GetSpring2019WorldSchedules(day)))
+                .Concat(GetSummer2018WorldSchedules(day)).Concat(GetSpring2019WorldSchedules(day)).Concat(GetSummer2019WorldSchedules(day)))
             {
                 int advanced = AdvanceAiMatchesThrough(schedule, day);
                 if (ReferenceEquals(schedule, active))
@@ -123,6 +123,7 @@ namespace ESportsClub.Club
             AdvanceSpring2018PromotionThrough(day);
             AdvanceSummer2018PromotionThrough(day);
             AdvanceSpring2019PromotionThrough(day);
+            AdvanceSummer2019PromotionThrough(day);
             AdvanceWorldCupCareerThrough(day);
             return counted;
         }
@@ -178,6 +179,9 @@ namespace ESportsClub.Club
 
         internal void RestoreSpring2019AiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day) =>
             RestoreWorldAiResults(GetSpring2019WorldSchedules(day), saved, day);
+
+        internal void RestoreSummer2019AiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day) =>
+            RestoreWorldAiResults(GetSummer2019WorldSchedules(day), saved, day);
 
         private void RestoreWorldAiResults(IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> schedules,
             IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)

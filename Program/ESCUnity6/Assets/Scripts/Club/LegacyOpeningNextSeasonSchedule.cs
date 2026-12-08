@@ -83,7 +83,8 @@ namespace ESportsClub.Club
                 return (companion?.Teams ?? Teams).Reverse();
 
             int leagueId = companion?.Config.LeagueId ?? config.LeagueId;
-            var fixtures = day.Date >= Spring2019StartDate ? GetSpring2019Fixtures(leagueId, day) :
+            var fixtures = day.Date >= Summer2019StartDate ? GetSummer2019Fixtures(leagueId, day) :
+                day.Date >= Spring2019StartDate ? GetSpring2019Fixtures(leagueId, day) :
                 day.Date >= Summer2018StartDate ? GetSummer2018Fixtures(leagueId, day) :
                 day.Date >= WinterSeasonStartDate ? GetSpring2018Fixtures(leagueId, day) : GetSummerRegularFixtures(leagueId, day);
             return GetSignedClubIds(fixtures).Select(ResolveFixtureClub);
@@ -106,6 +107,9 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
+            var summer2019 = GetSummer2019ActiveFixtures(day);
+            if (summer2019.Count > 0)
+                return summer2019;
             var spring2019 = GetSpring2019ActiveFixtures(day);
             if (spring2019.Count > 0)
                 return spring2019;
@@ -121,6 +125,8 @@ namespace ESportsClub.Club
 
         internal DateTime GetCalendarEndDate(DateTime day)
         {
+            if (GetSummer2019EndDate(day) is { } summer2019End)
+                return GetSummer2019PlayoffDate(day).HasValue ? End2019CalendarDate : summer2019End;
             if (GetSpring2019EndDate(day) is { } spring2019End)
                 return GetSpring2019PlayoffDate(day).HasValue ? Summer2019StartDate : spring2019End;
             if (GetSummer2018EndDate(day) is { } summer2018End)
