@@ -192,27 +192,23 @@ namespace ESportsClub.Editor
         }
 
 
-        internal static void ValidateSummerRegistration(LegacyOpeningLeague completed, LegacyOpeningHomeView home)
+        internal static void ValidateSummerRegistration(LegacyOpeningLeague season, LegacyOpeningHomeView home,
+            DateTime registration, int cupId, int firstDay)
         {
-            var events = new[] { (Id: 22, Month: 7, First: 21), (Id: 29, Month: 9, First: 4), (Id: 32, Month: 10, First: 7) };
-            foreach (var cup in events)
-            {
-                var registration = new DateTime(2017, cup.Month, 1);
-                var firstMatch = new DateTime(2017, cup.Month, cup.First);
-                var league = Restore(completed, registration);
-                Invoke(Read(league, "CupRegistration"), "ProcessDay", registration);
-                Invoke(home, "Show", league, registration);
-                FindButton(home, "Toggle Cup Registration " + cup.Id).onClick.Invoke();
-                FindButton(home, "Confirm Cup Registration").onClick.Invoke();
-                var fixture = league.GetDuePlayerFixture(firstMatch, _ => false);
-                var saved = Restore(league, registration);
-                var restored = saved.GetDuePlayerFixture(firstMatch, _ => false);
-                Require(fixture is { IsCup: true, BestOf: 1 } && restored != null && fixture.CompetitionId == cup.Id &&
-                    restored.CompetitionId == cup.Id && restored.Team2Id == fixture.Team2Id &&
-                    saved.GetEnrolledLeagueId(registration) == 221,
-                    "An accepted summer cup must preserve its actual qualifier and the player's promoted league when restored.");
-            }
-            Debug.Log("Summer cup registration passed for the Rose Challenge, Paladin Challenge and Tokyo Open after a real league change.");
+            var firstMatch = new DateTime(registration.Year, registration.Month, firstDay);
+            var league = Restore(season, registration);
+            Invoke(Read(league, "CupRegistration"), "ProcessDay", registration);
+            Invoke(home, "Show", league, registration);
+            FindButton(home, "Toggle Cup Registration " + cupId).onClick.Invoke();
+            FindButton(home, "Confirm Cup Registration").onClick.Invoke();
+            var fixture = league.GetDuePlayerFixture(firstMatch, _ => false);
+            var saved = Restore(league, registration);
+            var restored = saved.GetDuePlayerFixture(firstMatch, _ => false);
+            Require(fixture is { IsCup: true, BestOf: 1 } && restored != null && fixture.CompetitionId == cupId &&
+                restored.CompetitionId == cupId && restored.Team2Id == fixture.Team2Id &&
+                saved.GetEnrolledLeagueId(registration) == 221,
+                "An accepted summer cup must preserve its actual qualifier and the player's promoted league when restored.");
+            Debug.Log($"Summer cup {cupId} registration and reload passed after promotion to 221.");
         }
 
         private static void Advance(LegacyOpeningLeague league, DateTime day) =>

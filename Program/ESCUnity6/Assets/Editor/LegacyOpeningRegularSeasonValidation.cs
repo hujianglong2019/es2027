@@ -147,6 +147,8 @@ namespace ESportsClub.Editor
                 schedule.Count(fixture => fixture.ScheduledClub1Id == slotId || fixture.ScheduledClub2Id == slotId) == 22 &&
                 schedule.SequenceEqual(league.GetSummerRegularFixtures(leagueId, nextDay)),
                 "The active summer schedule must use all original dates and the player's actual signed league.");
+            if (leagueId == 221)
+                LegacyOpeningCupValidation.ValidateSummerRegistration(league, home, nextDay, 22, 21);
             var augustRound = schedule[0].Date.Date;
             var historical = league.GetStandings(league.RegularSeasonEndDate);
             var summerOpening = league.GetStandings(nextDay);
@@ -238,8 +240,19 @@ namespace ESportsClub.Editor
                     "Matching game IDs in spring and summer must not overwrite each other's AI results.");
             }
 
+            var september = new DateTime(2017, 9, 1);
+            var october = new DateTime(2017, 10, 1);
+            var previous = augustRound;
             foreach (var round in schedule.Select(match => match.Date.Date).Distinct().Skip(1))
             {
+                if (leagueId == 221)
+                {
+                    if (previous < september && round >= september)
+                        LegacyOpeningCupValidation.ValidateSummerRegistration(restored, home, september, 29, 4);
+                    if (previous < october && round >= october)
+                        LegacyOpeningCupValidation.ValidateSummerRegistration(restored, home, october, 32, 7);
+                }
+                previous = round;
                 Require(restored.AdvanceAiMatchesThrough(round) == 5 && restored.AdvanceAiMatchesThrough(round) == 0,
                     "Every summer round must settle its five AI matches once.");
                 var draft = restored.CreateDueMobaDraft(round, _ => false);
@@ -284,8 +297,6 @@ namespace ESportsClub.Editor
                         finalReload.GetAiResult(match) != null),
                     "Each background summer league must persist its 132 results and final standings.");
             }
-            if (leagueId == 221)
-                LegacyOpeningCupValidation.ValidateSummerRegistration(finalReload, home);
             Debug.Log($"Domestic summer world passed with active {leagueId}: 264 other-division AI results and both final tables persisted.");
             Debug.Log($"Summer division {leagueId} passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
         }
