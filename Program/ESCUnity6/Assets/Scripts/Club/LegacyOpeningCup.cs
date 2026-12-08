@@ -17,7 +17,15 @@ namespace ESportsClub.Club
 
         internal OpeningCup Cup => openingCup ??= new OpeningCup(this);
         internal OpeningCup.Saved CaptureOpeningCup(DateTime day) => openingCup?.Capture(day);
-        internal void AdvanceOpeningCupThrough(DateTime day) => openingCup?.AdvanceThrough(day.Date);
+        internal void AdvanceOpeningCupThrough(DateTime day)
+        {
+            if (openingCup == null)
+                return;
+            openingCup.AdvanceThrough(day.Date);
+            var delivery = openingCup.LastDay.AddDays(1);
+            if (day.Date >= delivery && openingCup.FinalRank() is int rank)
+                QueueCupRewards(OpeningCup.Id, rank, delivery);
+        }
 
         internal sealed class OpeningCup
         {
@@ -143,12 +151,15 @@ namespace ESportsClub.Club
                     if (segments.Length != 3 || segments[0] != "RAND" || segments[2] != "1")
                         throw new InvalidDataException("Unsupported opening cup invitation.");
                     var pool = GetDivision(segments[1]).Where(team => !invitees.Any(invited => invited.Id == team.Id)).ToArray();
-                    var opponent = pool[random.Next() % pool.Length];
-                    guests.Add(opponent.Id, opponent);
-                    invitees.Add(opponent);
+                    if (pool.Length == 0)
+                        throw new InvalidDataException($"No eligible opening cup opponents from {segments[1]}.");
+                    invitees.Add(pool[random.Next() % pool.Length]);
                 }
                 invitees.Add(league.PlayerTeam);
-                bracket[0] = Pair(0, invitees);
+                var qualifiers = Pair(0, invitees);
+                foreach (var guest in invitees.Take(invitees.Count - 1))
+                    guests.Add(guest.Id, guest);
+                bracket[0] = qualifiers;
                 registration = day.Date;
                 return true;
             }

@@ -367,8 +367,8 @@ namespace ESportsClub.Club
                 var home = Pick(random, rules.DivisionNations);
                 nation = home.Nation;
                 region = Pick(random, home.Regions);
-                first = Pick(gameRandom, config.FirstNames);
-                last = Pick(gameRandom, config.LastNames);
+                first = Pick(gameRandom, home.FirstNames);
+                last = Pick(gameRandom, home.LastNames);
             }
             else
             {

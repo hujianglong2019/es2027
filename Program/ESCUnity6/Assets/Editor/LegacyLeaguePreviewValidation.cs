@@ -118,8 +118,8 @@ namespace ESportsClub.Editor
 
         private static IEnumerator ValidateMatchesAndSeason()
         {
-            foreach (var validation in new[] { LegacyMobaMatchLaunchValidation.Run(), LegacyOpeningMobaSeriesValidation.Run(),
-                LegacyOpeningRegularSeasonValidation.Run() })
+            foreach (var validation in new[] { LegacyOpeningCupValidation.Run(), LegacyMobaMatchLaunchValidation.Run(),
+                LegacyOpeningMobaSeriesValidation.Run(), LegacyOpeningRegularSeasonValidation.Run() })
             {
                 try
                 {

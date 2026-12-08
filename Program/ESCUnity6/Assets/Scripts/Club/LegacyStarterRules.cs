@@ -44,7 +44,7 @@ namespace ESportsClub.Club
         public readonly Template[] Initial;
         public readonly Template[][] LeagueTeams;
         public readonly Template[][][] Schemes;
-        public readonly (string Nation, string[] Regions)[] DivisionNations;
+        public readonly FreeAgentNation[] DivisionNations;
         public readonly string[][] LeagueClubRegions;
         public readonly string[] PlayerRegions;
         public readonly LegacyStarterGrowthRules.Catalog Growth;
@@ -120,7 +120,8 @@ namespace ESportsClub.Club
 
             var freeDivisions = new[] { "WC", "EU", "NA" };
             var freeNations = freeDivisions.Select(_ => new List<FreeAgentNation>()).ToArray();
-            var divisionNations = new List<(string, string[])>();
+            var divisionNations = new List<FreeAgentNation>();
+            var regionsByNation = new Dictionary<string, string[]>(StringComparer.Ordinal);
             string[] playerRegions = null;
             nations.ForEach<string, LuaTable>((key, row) =>
             {
@@ -129,18 +130,18 @@ namespace ESportsClub.Club
                     string division = row.Get<string>("divisionMoba");
                     string[] entries = row.Get<string>("region")?.Split(',');
                     int free = Array.IndexOf(freeDivisions, division);
-                    if (free >= 0 && entries != null && entries.Length > 0 && !entries.Any(string.IsNullOrWhiteSpace))
-                    {
-                        var (first, last) = ReadNationalNames(names, key);
-                        freeNations[free].Add(new FreeAgentNation(key, entries, first, last));
-                    }
+                    if (entries == null || entries.Length == 0 || entries.Any(string.IsNullOrWhiteSpace))
+                        return;
+                    regionsByNation.Add(key, entries);
+                    if (free < 0 && division != config.Division)
+                        return;
+                    var (first, last) = ReadNationalNames(names, key);
+                    var pool = new FreeAgentNation(key, entries, first, last);
+                    if (free >= 0)
+                        freeNations[free].Add(pool);
                     if (division != config.Division)
                         return;
-                    if (key != "CHN" && key != "HKG" && key != "TPE")
-                        throw new NotSupportedException($"Starter generation has no name pool for '{key}'.");
-                    if (entries == null || entries.Any(string.IsNullOrWhiteSpace))
-                        throw new InvalidDataException($"CfgNation[{key}] has missing regions.");
-                    divisionNations.Add((key, entries));
+                    divisionNations.Add(pool);
                     if (key == config.Nation)
                         playerRegions = entries;
                 }
@@ -150,7 +151,6 @@ namespace ESportsClub.Club
             FreeAgentDivisions = freeNations.Select(div => div.ToArray()).ToArray();
             PlayerRegions = playerRegions ?? throw new InvalidDataException($"No regions for '{config.Nation}'.");
             DivisionNations = divisionNations.ToArray();
-            var regionsByNation = DivisionNations.ToDictionary(row => row.Nation, row => row.Regions, StringComparer.Ordinal);
             LeagueClubRegions = config.ClubSlots.Select(slot => regionsByNation.TryGetValue(slot.Nation, out string[] regions)
                 ? regions : throw new InvalidDataException($"No opening regions for club {slot.ClubId} ({slot.Nation}).")).ToArray();
         }

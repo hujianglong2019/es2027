@@ -213,7 +213,8 @@ namespace ESportsClub.Club
                 if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
-                if (openingCup != null)
+                bool hasCupRegistration = openingCup is { registrationTicks: > 0 };
+                if (hasCupRegistration)
                     league.Cup.Restore(openingCup, day);
                 int firstSeasonId = league.RegularFixtures[0].SeasonId;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
@@ -258,8 +259,11 @@ namespace ESportsClub.Club
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
                 league.Payroll.Restore(payroll, day);
-                if (openingCup != null)
+                if (hasCupRegistration)
+                {
                     league.Cup.FinishRestore(day);
+                    league.AdvanceOpeningCupThrough(day);
+                }
                 return (league, day);
             }
         }

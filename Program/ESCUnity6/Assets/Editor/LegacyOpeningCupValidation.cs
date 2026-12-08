@@ -1,0 +1,169 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using Random = System.Random;
+
+namespace ESportsClub.Editor
+{
+    internal static class LegacyOpeningCupValidation
+    {
+        private const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic;
+        private static readonly DateTime Qualifier = new(2017, 2, 14);
+        private static readonly DateTime Semi = Qualifier.AddDays(1);
+        private static readonly DateTime Final = Semi.AddDays(1);
+        private static readonly DateTime Delivery = Final.AddDays(1);
+
+        internal static IEnumerator Run()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Cup Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd, false);
+            league.ConfirmTeam();
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var prefab = (LegacyOpeningHomeView)typeof(LegacyOpeningPreview).GetField("homePrefab", Internal).GetValue(host);
+            var home = Object.Instantiate(prefab, host.transform, false);
+            try
+            {
+                var showing = typeof(LegacyOpeningHomeView).GetMethod("Show", Internal);
+                showing.Invoke(home, new object[] { league, new DateTime(2017, 2, 1) });
+                var calendar = (Button)typeof(LegacyOpeningHomeView).GetField("dateButton", Internal).GetValue(home);
+                calendar.onClick.Invoke();
+                FindButton(home, "Open Club Cup").onClick.Invoke();
+                FindButton(home, "Register Cup").onClick.Invoke();
+                Require(!FindButton(home, "Register Cup").gameObject.activeSelf &&
+                    home.GetComponentsInChildren<Text>(true).Any(text => text.name == "Cup Status" && text.text == "已报名"),
+                    "The February calendar must let the club register once for the original cup.");
+                FindButton(home, "Close Club Cup").onClick.Invoke();
+                league.AdvanceAiMatchesThrough(Final);
+                var beforeCup = league.GetStandings(Final);
+
+                Advance(league, Qualifier);
+                var qualifier = league.GetDuePlayerFixture(Qualifier, _ => false);
+                Require(qualifier is { CompetitionId: 501, IsCup: true, BestOf: 1, CupRound: 0 } &&
+                    qualifier.Date.Hour == 11 && home.TryShowMatchDay(Qualifier, _ => false),
+                    "The signed club must open the original February 14 BO1 qualifier through the normal pregame.");
+                var qualifierCheckpoint = Restore(league, Qualifier);
+                if (!Play(league, Qualifier))
+                {
+                    league = qualifierCheckpoint;
+                    // A controlled qualifier win exercises the later rounds even if the opening club loses its native game.
+                    var input = Draft(league, Qualifier);
+                    var clock = new LegacyMobaMatchClock(false);
+                    clock.BeginTick(false, true, 0, 0);
+                    Require(league.TryRecordMobaResult(input, clock, default, default),
+                        "The controlled qualifier must open the same production advancement path.");
+                }
+                yield return null;
+
+                Advance(league, Semi);
+                var semifinal = league.GetDuePlayerFixture(Semi, _ => false);
+                Require(semifinal is { IsCup: true, BestOf: 3, CupRound: 1 }, "The qualifier winner must enter the original BO3 semifinal.");
+                Play(league, Semi);
+                int semifinalOpponent = semifinal.Team2Id;
+                Require(league.GetMobaGames(semifinal).Count == 1 && league.GetMobaResult(semifinal) == null,
+                    "A cup BO3 must wait for the second win.");
+                league = Restore(league, Semi);
+                semifinal = league.GetDuePlayerFixture(Semi, _ => false);
+                Require(semifinal?.Team2Id == semifinalOpponent && league.GetMobaGames(semifinal).Count == 1,
+                    "Reloading mid-series must keep the actual semifinal opponent and completed game.");
+                while (league.GetMobaResult(semifinal) == null)
+                    Play(league, Semi);
+                Require(league.GetMobaResult(semifinal).GameNumber is 2 or 3, "The semifinal must finish as soon as a side earns two wins.");
+                yield return null;
+
+                Advance(league, Final);
+                var final = league.GetDuePlayerFixture(Final, _ => false);
+                int expectedPoints = 2;
+                long prize = 6000;
+                if (league.GetMobaResult(semifinal).WinnerSide == 0)
+                {
+                    Require(final is { BestOf: 3, CupRound: 2 }, "The original championship fixture must be BO3.");
+                    while (league.GetMobaResult(final) == null)
+                        Play(league, Final);
+                    bool champion = league.GetMobaResult(final).WinnerSide == 0;
+                    expectedPoints = champion ? 10 : 5;
+                    prize = champion ? 30000 : 18000;
+                }
+                else
+                    Require(final == null, "An eliminated club must leave the final to its actual qualifiers.");
+                Require(league.GetStandings(Final).Rows.Select(row => row.Points)
+                    .SequenceEqual(beforeCup.Rows.Select(row => row.Points)), "Cup games must never award regular league points.");
+                Advance(league, Delivery);
+                long initialCash = league.Balance;
+                Require(league.CupPoints == 0 && league.GetDuePlayerFixture(Qualifier, _ => false) == null,
+                    "Points must wait for confirmation, and a completed fixture cannot replay.");
+
+                league = Restore(league, Delivery);
+                showing.Invoke(home, new object[] { league, Delivery });
+                Require(!home.TryShowMatchDay(Delivery, _ => false), "The real reward mail must gate the same-day league fixture.");
+                var claim = FindButton(home, "Confirm Cup Reward");
+                Require(claim.IsInteractable(), "The completed cup must deliver actual claimable points and cash the next day.");
+                claim.onClick.Invoke();
+                claim.onClick.Invoke();
+                long expectedCash = initialCash + prize;
+                Require(league.CupPoints == expectedPoints && league.Balance == expectedCash &&
+                    home.TryShowMatchDay(Delivery, _ => false), "Confirm must credit the actual original prize once and release the league fixture.");
+                var restored = Restore(league, Delivery);
+                Advance(restored, Delivery);
+                Require(restored.CupPoints == expectedPoints && restored.Balance == expectedCash,
+                    "A claimed cup reward stays claimed after reopening and reprocessing the same day.");
+                Debug.Log($"Original Youth Cup passed: registration, native qualifier and BO3, mid-series reload, next-day mail, {expectedPoints} cup points.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
+        private static void Advance(LegacyOpeningLeague league, DateTime day) =>
+            typeof(LegacyOpeningLeague).GetMethod("AdvanceOpeningCupThrough", Internal).Invoke(league, new object[] { day });
+
+        private static LegacyOpeningLeague Restore(LegacyOpeningLeague league, DateTime day)
+        {
+            var snapshot = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal).Invoke(league, new object[] { day });
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(snapshot), snapshot.GetType());
+            var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Internal).Invoke(saved, null);
+            return restored;
+        }
+
+        private static LegacyOpeningMobaMatchInput Draft(LegacyOpeningLeague league, DateTime date)
+        {
+            var draft = league.CreateDueMobaDraft(date, _ => false);
+            var random = new Random(1729);
+            draft.PassRemainingTurns();
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+
+            return draft.CreateMatchInput(1729 + draft.GameNumber);
+        }
+
+        private static bool Play(LegacyOpeningLeague league, DateTime date)
+        {
+            var input = Draft(league, date);
+            LegacyOpeningMobaMatchRunResult? completed = null;
+            var runner = LegacyMobaNativeRunner.Run(input, result => completed = result);
+            while (runner.MoveNext()) { }
+            Require(completed.HasValue && league.TryRecordMobaResult(input, completed.Value.Clock, completed.Value.Player,
+                completed.Value.Opponent, completed.Value.Statistics), "The native game must settle exactly once.");
+            return completed.Value.Clock.Result.Value.WinnerSide == 0;
+        }
+
+        private static Button FindButton(Component home, string name) =>
+            home.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
+        }
+    }
+}
