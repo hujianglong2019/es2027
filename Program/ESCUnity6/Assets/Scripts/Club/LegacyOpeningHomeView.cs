@@ -236,7 +236,8 @@ namespace ESportsClub.Club
             continueButton.interactable = false;
             var regularEnd = league.GetActiveRegularFixtures(currentDate)[^1].Date.Date.AddDays(1);
             var milestone = currentDate < regularEnd && regularEnd < calendarEnd ? regularEnd : calendarEnd;
-            var finalsEnd = currentDate.Year == league.End2019CalendarDate.Year ? league.End2019CalendarDate : league.End2018CalendarDate;
+            var finalsEnd = currentDate.Year == league.Spring2020StartDate.Year ? new DateTime(currentDate.Year, 12, 21) :
+                currentDate.Year == league.End2019CalendarDate.Year ? league.End2019CalendarDate : league.End2018CalendarDate;
             if (currentDate.Year == finalsEnd.Year && currentDate >= regularEnd && currentDate < finalsEnd && finalsEnd < milestone)
                 milestone = finalsEnd;
             var target = nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
@@ -510,7 +511,7 @@ namespace ESportsClub.Club
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
             string calendarEndCaption = currentDate <= league.NextSeasonStartDate ? "查看下季参赛" :
-                (currentDate.Month == 12 || currentDate >= league.End2020SpringCalendarDate) ? "查看赛程" :
+                currentDate.Month == 12 ? "查看赛程" :
                     "查看联赛积分榜";
             continueLabel.text = currentDate >= league.GetCalendarEndDate(currentDate) ? calendarEndCaption : continueText;
         }

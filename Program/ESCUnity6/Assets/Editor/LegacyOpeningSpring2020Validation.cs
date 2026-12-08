@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -210,7 +209,7 @@ namespace ESportsClub.Editor
         private static IEnumerator ValidateMay2020Playoff(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime close)
         {
             var day = new DateTime(2020, 5, 30);
-            var end = new DateTime(2020, 6, 29);
+            var end = league.Summer2020StartDate;
             int opponent = league.GetSpring2020Standings(231, close).Rows[1].TeamId;
             var fixture = league.GetDuePlayerFixture(day, _ => false);
             Require(fixture is { IsRelegationPlayoff: true, CompetitionId: 221, BestOf: 1 } &&
@@ -237,24 +236,16 @@ namespace ESportsClub.Editor
             advancing = ContinueSummer2019Calendar(home, advance, end);
             while (advancing.MoveNext())
                 yield return advancing.Current;
+            Pay2020ValidationPayroll(home);
             var (restored, restoredDay) = Reload(league, end);
             var replay = restored.GetMobaResult(LookupSpring2020Fixture(restored, day));
             Require(restoredDay == end && replay?.WinnerSide == result.WinnerSide &&
                 replay.Statistics?.Player.SequenceEqual(result.Statistics.Player) == true &&
-                restored.GetEnrolledLeagueId(end) == 221 &&
+                end == new DateTime(2020, 6, 30) && restored.GetEnrolledLeagueId(end.AddDays(-1)) == 221 &&
+                restored.GetEnrolledLeagueId(end) == (result.WinnerSide == 0 ? 221 : 231) &&
                 new[] { 211, 221 }.All(id => Spring2020Exchanges(restored, id, end).SequenceEqual(Spring2020Exchanges(league, id, end))),
-                "The June 29 checkpoint must retain the May scorecard, two actual exchanges and active spring membership.");
-            bool rejected = false;
-            try
-            {
-                Reload(restored, end.AddDays(1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejected = true;
-            }
-            Require(rejected, "The unsupported June 30 summer season must not be loadable.");
-            Debug.Log($"2020 leap-year playoff passed: May 30 native winner {result.WinnerTeamId}, May 31 payroll and June 29 checkpoint restored.");
+                "The June 30 checkpoint must retain the May scorecard and put the actual winner in the summer division.");
+            Debug.Log($"2020 leap-year playoff passed: May 30 native winner {result.WinnerTeamId}, May and June payroll and June 30 signup restored.");
         }
 
         private static void Pay2020ValidationPayroll(LegacyOpeningHomeView home)
