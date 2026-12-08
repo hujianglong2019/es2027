@@ -278,6 +278,7 @@ namespace ESportsClub.Club
                 if (completions.Count != 0 && league.Settings.IsEmailEnabled(Email.PlayerTrainingResult))
                     reports.Add(new Report(through, completions.ToArray()));
                 league.Aging.AdvanceOn(through);
+                league.Injuries.AdvanceTo(through);
             }
         }
 
@@ -329,6 +330,7 @@ namespace ESportsClub.Club
             var plan = course.Definition;
             float ageFactor = age >= plan.MinAge && age <= plan.MaxAge ? plan.AgeEffect :
                 Coefficient(rules.Age, age, true);
+            float injuryFactor = league.Injuries.GetHealth(member.Id).TrainingFactor;
             float traits = 1f;
             foreach (int trait in draft.Growth.Traits)
                 traits += rules.TraitBonus.GetValueOrDefault(trait);
@@ -347,7 +349,7 @@ namespace ESportsClub.Club
                 }
                 float third = abilities.OrderByDescending(value => value).ElementAt(2);
                 float growth = plan.Factors[index] / plan.Days * Coefficient(rules.Third, third, false)
-                    * ageFactor * (1f + traits + coach);
+                    * ageFactor * injuryFactor * (1f + traits + coach);
                 if (draft.Potential > AbilityTotal(abilities))
                     abilities[index] += growth;
             }

@@ -224,10 +224,10 @@ namespace ESportsClub.Club
         private LegacyOpeningPayroll payroll;
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
-            HasPendingWinterTransfer || training?.HasPending == true;
+            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
-            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0);
+            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0);
 
         // Confirmed wage reports are unavoidable expenses in EMFinance.Expense.
         internal void DebitPayroll(long amount) => Balance = checked(Balance - amount);
@@ -529,7 +529,11 @@ namespace ESportsClub.Club
             bool recorded = RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
                 finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
             if (recorded && statistics != null)
+            {
                 Training.RecordGame(input.Fixture, finish.WinnerSide, statistics);
+                if (matchResults.ContainsKey(input.Fixture))
+                    Injuries.RecordSeries(input);
+            }
             if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
                 RecordWorldCupPlayerResult(input.Fixture);
             else if (recorded && input.Fixture.IsCup && !input.Fixture.IsWorldCup)

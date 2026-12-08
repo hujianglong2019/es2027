@@ -40,7 +40,11 @@ namespace ESportsClub.Club
                     if (rows[i] != null)
                         rows[i].gameObject.SetActive(i < count);
                     if (i < count)
-                        rows[i].Show(team.Members[i].Draft, lanes[i], state.RatingMagnification, showEndurance);
+                    {
+                        var member = team.Members[i];
+                        bool injured = showEndurance && state.Injuries.GetHealth(member.Id).InjuryId != 0;
+                        rows[i].Show(member.Draft, lanes[i], state.RatingMagnification, showEndurance, injured);
+                    }
                     mapNames[i].text = i < count ? team.Members[i].Draft.PlayerIdentity.Nickname : string.Empty;
                 }
                 lineup.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,

@@ -25,7 +25,7 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.activeInHierarchy;
 
-        internal LegacyOpeningFacilityView(Transform parent, Font font, Action close, Action<string> placeOrder)
+        internal LegacyOpeningFacilityView(Transform parent, Font font, Action close, Action<string> placeOrder, Action openHealth)
         {
             this.placeOrder = placeOrder;
             var overlay = Place("Facility Management", parent, Vector2.zero, Vector2.zero);
@@ -44,6 +44,7 @@ namespace ESportsClub.Club
             trainingEffect.color = MutedText;
 
             CreateButton(card, font, "Close Facility", "关闭", new Vector2(90, 42), new Vector2(513, 264), close);
+            CreateButton(card, font, "Open Club Health", "选手状态", new Vector2(112, 42), new Vector2(403, 264), openHealth);
 
             AddRow(card, font, "Facility Header", 197, true, "设施", "当前等级", "每月维护费", "下级费用 / 工期", "建设条件");
             int count = LegacyOpeningFacilityCatalog.Rooms.Length;

@@ -144,6 +144,9 @@ namespace ESportsClub.Club
             memberTitle.text = Name(member);
             memberStats.text = FormattableString.Invariant(
                 $"体力  {member.Draft.Endurance}/{member.Draft.Growth.Endurance}\n经验  {member.Experience:0.##}/{member.Draft.Growth.ExperienceMax}");
+            var health = league.Injuries.GetHealth(member.Id);
+            if (health.InjuryId != 0)
+                memberStats.text += FormattableString.Invariant($"\n{health.InjuryName}  ·  训练效率 {health.TrainingFactor:P0}");
             planTitle.text = LegacyOpeningCoachView.TrainingPlanName(displayed);
             string positions = string.Join(" / ", displayed.Positions.Select(LegacyOpeningCoachView.TrainingPositionName));
             planDetails.text = FormattableString.Invariant(

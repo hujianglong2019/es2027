@@ -12,12 +12,12 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyRosterStars stars;
         [SerializeField] private LegacyOpeningPlayerStatus status;
 
-        internal void Show(LegacyStarterRoster.Starter member, string lane, float magnification, bool showEndurance)
+        internal void Show(LegacyStarterRoster.Starter member, string lane, float magnification, bool showEndurance, bool injured)
         {
             var identity = member.PlayerIdentity;
             position.text = lane;
             nickname.richText = false;
-            nickname.text = identity.Nickname;
+            nickname.text = injured ? identity.Nickname + " · 伤病" : identity.Nickname;
             face.Show(identity.Figure, identity.CustomFigure);
             stars.Show(member.GetPotentialRating(magnification), member.GetOverallRating(magnification));
             if (showEndurance)

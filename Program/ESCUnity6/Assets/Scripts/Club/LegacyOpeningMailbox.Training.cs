@@ -79,7 +79,7 @@ namespace ESportsClub.Club
 
         private void OpenTrainingReport(Report report)
         {
-            HideTrainingReport();
+            HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
             HideRegistration();

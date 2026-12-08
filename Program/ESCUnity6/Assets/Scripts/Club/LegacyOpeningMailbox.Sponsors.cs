@@ -86,7 +86,7 @@ namespace ESportsClub.Club
 
         private void OpenSponsorNotice(Notice notice)
         {
-            HideTrainingReport();
+            HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
             HideRegistration();

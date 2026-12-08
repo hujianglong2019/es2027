@@ -184,6 +184,8 @@ namespace ESportsClub.Club
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
             public LegacyOpeningTraining.Saved training;
             public LegacyOpeningAging.Saved aging;
+            public LegacyOpeningInjuries.Saved injuries;
+            public long aiAgingStartsOnTicks;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -230,6 +232,7 @@ namespace ESportsClub.Club
                 if (days > (calendarEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
+                league.RestoreAiAging(aiAgingStartsOnTicks, day);
                 league.LoadWorldCupCareer(worldCupCareer, day);
 
                 // Each edition chooses entrants from the actual roster for its registration date.
@@ -416,6 +419,7 @@ namespace ESportsClub.Club
                 league.RestoreStartingLineup(lineup);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
+                league.Injuries.Restore(injuries, day);
                 var tactics = league.PlayerTeam.MobaTactics;
                 for (int i = 0; i < instructions.Length; i++)
                     tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
@@ -463,6 +467,8 @@ namespace ESportsClub.Club
                 cupRegistrations = league.CaptureCupRegistration(),
                 training = league.Training.Capture(day),
                 aging = league.Aging.Capture(),
+                injuries = league.Injuries.Capture(),
+                aiAgingStartsOnTicks = league.CaptureAiAgingStart(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

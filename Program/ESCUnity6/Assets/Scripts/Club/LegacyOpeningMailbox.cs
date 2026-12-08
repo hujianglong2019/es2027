@@ -89,7 +89,7 @@ namespace ESportsClub.Club
             HideRegistration();
             HideSponsor();
             HideWinterTransfer();
-            HideTrainingReport();
+            HidePlayerReports();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
             welcomeGroup = -1;
@@ -129,8 +129,9 @@ namespace ESportsClub.Club
             var transfer = RefreshWinterTransferGroup();
             var sponsor = RefreshSponsorGroups();
             var training = RefreshTrainingGroups();
+            var injury = RefreshInjuryGroups();
             noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null &&
-                registration == null && transfer == null && sponsor == null && training == null);
+                registration == null && transfer == null && sponsor == null && training == null && injury == null);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
@@ -144,6 +145,8 @@ namespace ESportsClub.Club
                 OpenCupReward(cupAward);
             else if (training != null && (category.value == TeamCategory || !training.IsAcknowledged))
                 OpenTrainingReport(training);
+            else if (injury != null && (category.value == PlayerCategory || !injury.IsAcknowledged))
+                OpenInjuryNotice(injury);
             else if (transfer != null && category.value == TransferCategory)
                 OpenWinterTransfer(transfer);
             else if (registration != null && category.value == CupCompetitionCategory)
@@ -160,7 +163,7 @@ namespace ESportsClub.Club
 
         private void OpenWelcome()
         {
-            HideTrainingReport();
+            HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
             HideRegistration();
@@ -193,7 +196,7 @@ namespace ESportsClub.Club
             var report = league.FacilityMail;
             if (report == null)
                 return;
-            HideTrainingReport();
+            HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
             HideRegistration();
@@ -271,6 +274,7 @@ namespace ESportsClub.Club
             LayoutWinterTransferGroup(ref y, gap, immediate);
             LayoutSponsorGroups(ref y, gap, immediate);
             LayoutTrainingGroups(ref y, gap, immediate);
+            LayoutInjuryGroups(ref y, gap, immediate);
             if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
             {
                 var rect = (RectTransform)facilityGroup.transform;

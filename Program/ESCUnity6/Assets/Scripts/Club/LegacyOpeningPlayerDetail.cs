@@ -77,6 +77,12 @@ namespace ESportsClub.Club
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
             fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
             lineup.text = startingLabel;
+            if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            {
+                var health = league.Injuries.GetHealth(member.Id);
+                if (health.InjuryId != 0)
+                    lineup.text += " · " + health.InjuryName;
+            }
             face.Show(person.Figure, person.CustomFigure);
             for (int i = 0; i < positions.Length; i++)
             {

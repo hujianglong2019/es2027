@@ -4,6 +4,21 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningTrainingView training;
         private LegacyOpeningHomeNav trainingNav;
+        private LegacyOpeningHealthView health;
+
+        private void OpenHealth()
+        {
+            if (advancing != null || DraftOpen || health?.IsOpen == true)
+                return;
+            CloseFacility();
+            CloseRoster();
+            CloseTraining();
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            email.SetSelected(false);
+            health ??= new LegacyOpeningHealthView(transform, funds.font, () => health.Close());
+            health.Show(league);
+        }
 
         private void OpenTraining()
         {

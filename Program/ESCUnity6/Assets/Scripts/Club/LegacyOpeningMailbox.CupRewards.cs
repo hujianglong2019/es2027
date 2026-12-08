@@ -70,7 +70,7 @@ namespace ESportsClub.Club
 
         private void OpenCupReward(Award award)
         {
-            HideTrainingReport();
+            HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
             HideRegistration();
