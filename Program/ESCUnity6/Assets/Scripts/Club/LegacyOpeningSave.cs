@@ -225,7 +225,12 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
                 league.LoadWorldCupCareer(worldCupCareer, day);
-                league.RestoreOpeningCups(openingCup, openingCups, day, spring: true);
+
+                // Each edition chooses entrants from the actual roster for its registration date.
+                void RestoreRegionalCups(DateTime start, DateTime end) =>
+                    league.RestoreOpeningCupRegistrations(openingCup, openingCups, day, start, end);
+
+                RestoreRegionalCups(league.OpeningDate, league.NextSeasonStartDate);
                 int firstSeasonId = league.RegularFixtures[0].SeasonId;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
                 long spring2018Start = league.WinterSeasonStartDate.Ticks;
@@ -244,7 +249,7 @@ namespace ESportsClub.Club
                     result.Restore(league, day);
                 league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
                 league.RestoreTopPromotionAiPlayoff(topPromotionAiPlayoff, day);
-                league.RestoreOpeningCups(openingCup, openingCups, day, spring: false);
+                RestoreRegionalCups(league.NextSeasonStartDate, league.WinterSeasonStartDate);
 
                 // The first season's settled exchanges define the identities of all summer fixtures.
                 league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId != firstSeasonId &&
@@ -253,6 +258,7 @@ namespace ESportsClub.Club
                     result.fixtureTicks < spring2018Start))
                     result.Restore(league, day);
                 league.RestoreWinterPlayoffs(winterPlayoffs, day);
+                RestoreRegionalCups(league.WinterSeasonStartDate, league.Summer2018StartDate);
 
                 // Both winter exchanges must be restored before building the next year's sign-up slots.
                 league.RestoreSpring2018AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2018SeasonId &&
@@ -261,6 +267,7 @@ namespace ESportsClub.Club
                     result.fixtureTicks < summer2018Start))
                     result.Restore(league, day);
                 league.RestoreSpring2018Playoffs(spring2018Playoffs, day);
+                RestoreRegionalCups(league.Summer2018StartDate, league.Spring2019StartDate);
 
                 // Preserve the played spring playoff and both exchanges before resolving July sign-ups.
                 league.RestoreSummer2018AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2018SeasonId &&
@@ -269,6 +276,7 @@ namespace ESportsClub.Club
                     result.fixtureTicks < spring2019Start))
                     result.Restore(league, day);
                 league.RestoreSummer2018Playoffs(summer2018Playoffs, day);
+                RestoreRegionalCups(league.Spring2019StartDate, calendarYearEnd.AddDays(1));
 
                 // The November playoff results determine the canonical January sign-up slots.
                 league.RestoreSpring2019AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2019SeasonId), day);
