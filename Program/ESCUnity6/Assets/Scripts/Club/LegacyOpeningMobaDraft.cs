@@ -85,7 +85,7 @@ namespace ESportsClub.Club
             var rules = league.MobaMatchRules;
             var blue = new LegacyOpeningMobaMatchInput.Side(league.PlayerTeam, 0, PlayerPicks,
                 (position, hero) => HeroMastery(league.PlayerTeam, position, hero), rules,
-                memberId => league.Injuries.GetHealth(memberId).MatchAbilityFactor);
+                memberId => league.Injuries.GetHealth(memberId).MatchAbilityFactor, league.TeamMoraleAdjustment);
             var red = new LegacyOpeningMobaMatchInput.Side(opponent, 1, OpponentPicks,
                 (position, hero) => HeroMastery(opponent, position, hero), rules);
             return new LegacyOpeningMobaMatchInput(Fixture, seed, blue, red, GameNumber);

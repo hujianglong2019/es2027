@@ -65,7 +65,7 @@ namespace ESportsClub.Club
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
-            training?.IsOpen == true || health?.IsOpen == true || DraftOpen || advancing != null;
+            training?.IsOpen == true || health?.IsOpen == true || SocialPanelOpen || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -73,14 +73,15 @@ namespace ESportsClub.Club
             continueText = continueLabel.text;
             continueButton.onClick.AddListener(Continue);
             financeButton.interactable = true;
-            financeButton.onClick.AddListener(OpenFinance);
+            financeButton.onClick.AddListener(() => { CloseSocialPanels(); OpenFinance(); });
             dateButton.interactable = true;
-            dateButton.onClick.AddListener(OpenSchedule);
+            dateButton.onClick.AddListener(() => { CloseSocialPanels(); OpenSchedule(); });
         }
 
         private void OnDisable()
         {
             StopCalendar();
+            CloseSocialPanels();
             CloseTraining();
             CloseMobaResult();
             var run = matchRun;
@@ -171,6 +172,19 @@ namespace ESportsClub.Club
                         trainingNav = button;
                         open = OpenTraining;
                         break;
+                    case "teamrelationmanager":
+                        teamRelationsNav = button;
+                        open = OpenTeamRelations;
+                        break;
+                    case "communication":
+                        communicationNav = button;
+                        open = OpenCommunication;
+                        break;
+                }
+                if (open != null && item.name is not ("teamrelationmanager" or "communication"))
+                {
+                    Action openExisting = open;
+                    open = () => { CloseSocialPanels(); openExisting(); };
                 }
                 button.Bind(item.icon, open);
                 button.gameObject.SetActive(true);
@@ -190,6 +204,7 @@ namespace ESportsClub.Club
             StopCalendar();
             CloseMobaResult();
             CloseBusiness();
+            CloseSocialPanels();
             finance?.Close();
             CloseFacility();
             CloseScouting();
@@ -204,7 +219,6 @@ namespace ESportsClub.Club
             SetDate(day);
             isFixtureFinished = _ => false;
             RefreshBalance();
-            credit.text = league.InitialCredit.ToString(CultureInfo.InvariantCulture);
             var club = league.PlayerClub;
             clubBadge.ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
             if (mailbox != null)
@@ -224,7 +238,7 @@ namespace ESportsClub.Club
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
-                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true)
+                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || SocialPanelOpen)
                 return;
             if (ResumeDraft())
                 return;
@@ -282,6 +296,8 @@ namespace ESportsClub.Club
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessWinterTransferWindow(currentDate);
+                league.TeamRelations.AdvanceThrough(currentDate);
+                league.Communication.AdvanceThrough(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
@@ -312,7 +328,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true ||
+            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || SocialPanelOpen ||
                 league.MandatoryClubMailPending ||
                 !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
@@ -552,6 +568,7 @@ namespace ESportsClub.Club
         private void RefreshBalance()
         {
             funds.text = FormattableString.Invariant($"${league.Balance:N0}");
+            credit.text = league.Communication.AvailableCredit.ToString(CultureInfo.InvariantCulture);
             cupPoints.text = league.CupPoints.ToString(CultureInfo.InvariantCulture);
             funds.color = FundsColor(league);
         }
@@ -567,6 +584,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null)
                 return;
+            CloseSocialPanels();
             CloseScouting();
             finance?.Close();
             CloseFacility();
@@ -582,6 +600,8 @@ namespace ESportsClub.Club
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
+                mailbox.SocialNoticeChanged += OnClubMailSettlement;
+                mailbox.SocialOfferRequested += id => OpenCommunication(id);
                 mailbox.WinterMarketRequested += OpenWinterMarket;
                 mailbox.FacilityReportRead += () =>
                 {

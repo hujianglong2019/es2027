@@ -18,16 +18,19 @@ namespace ESportsClub.Club
         [SerializeField] private Image feedbackFace;
 
         private LegacyStarterRoster.Starter member;
+        private float moraleAdjustment;
 
-        internal void Bind(LegacyStarterRoster.Starter starter, string lane, float magnification, Action showAdvice)
+        internal void Bind(LegacyStarterRoster.Starter starter, string lane, float magnification,
+            Action showAdvice, float adjustment)
         {
             member = starter;
+            moraleAdjustment = adjustment;
             position.text = lane;
             nickname.supportRichText = false;
             nickname.text = starter.PlayerIdentity.Nickname;
             face.Show(starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
             stars.Show(starter.GetPotentialRating(magnification), starter.GetOverallRating(magnification));
-            status.ShowMorale(starter);
+            status.ShowMorale(starter, adjustment);
             if (adviceButton != null)
             {
                 adviceButton.onClick.AddListener(() => showAdvice());
@@ -35,7 +38,7 @@ namespace ESportsClub.Club
             }
         }
 
-        internal int Morale => status.GetOpeningMorale(member);
+        internal float Morale => status.GetMorale(member, moraleAdjustment);
         internal LegacyOpeningMobaDraftHero Hero => hero;
         internal LegacyOpeningMobaPickSkill Skill => skill;
 

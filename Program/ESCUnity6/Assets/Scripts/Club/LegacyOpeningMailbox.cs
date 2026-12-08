@@ -130,8 +130,9 @@ namespace ESportsClub.Club
             var sponsor = RefreshSponsorGroups();
             var training = RefreshTrainingGroups();
             var injury = RefreshInjuryGroups();
+            var social = RefreshSocialGroups();
             noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null &&
-                registration == null && transfer == null && sponsor == null && training == null && injury == null);
+                registration == null && transfer == null && sponsor == null && training == null && injury == null && social == null);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
@@ -147,6 +148,8 @@ namespace ESportsClub.Club
                 OpenTrainingReport(training);
             else if (injury != null && (category.value == PlayerCategory || !injury.IsAcknowledged))
                 OpenInjuryNotice(injury);
+            else if (social != null && (social.Pending() || category.value == TeamCategory))
+                OpenSocialMail(social);
             else if (transfer != null && category.value == TransferCategory)
                 OpenWinterTransfer(transfer);
             else if (registration != null && category.value == CupCompetitionCategory)
@@ -275,6 +278,7 @@ namespace ESportsClub.Club
             LayoutSponsorGroups(ref y, gap, immediate);
             LayoutTrainingGroups(ref y, gap, immediate);
             LayoutInjuryGroups(ref y, gap, immediate);
+            LayoutSocialGroups(ref y, gap, immediate);
             if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
             {
                 var rect = (RectTransform)facilityGroup.transform;

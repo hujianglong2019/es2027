@@ -28,7 +28,7 @@ namespace ESportsClub.Club
             public float RecallHealthFraction { get; }
 
             internal Starter(LegacyOpeningLeague.LeagueMember member, Position lane, Pick pick, int mastery,
-                float recallHealthFraction, Rules rules, float injuryFactor)
+                float recallHealthFraction, Rules rules, float injuryFactor, float moraleAdjustment)
             {
                 if (member.Id != pick.MemberId)
                     throw new InvalidOperationException("The completed draft does not match the current starting lineup.");
@@ -42,8 +42,7 @@ namespace ESportsClub.Club
                 SelectedSkillEffectId = pick.SkillEffectId;
                 RecallHealthFraction = recallHealthFraction;
 
-                // The opening uses full endurance, calm emotion and zero base morale.
-                var morale = rules.GetOpeningMorale(member.Draft.Endurance);
+                var morale = rules.GetMorale(member.Draft.Endurance, moraleAdjustment);
                 ActiveSkillEffectId = morale == Rules.Morale.Bad ? 0 : SelectedSkillEffectId;
                 HeroSkillLevel = Math.Max(0, mastery - (morale == Rules.Morale.Poor ? 1 : 0));
                 float positionMultiplier = string.Equals(member.Draft.Positions[0], lane.ToString(),
@@ -63,7 +62,7 @@ namespace ESportsClub.Club
             internal LegacyOpeningMobaTactics.LanePlan CustomLanes { get; }
 
             internal Side(LeagueTeam team, int index, IReadOnlyList<Pick?> picks, Func<int, int, int> mastery, Rules rules,
-                Func<int, float> injuryFactor = null)
+                Func<int, float> injuryFactor = null, Func<int, float> moraleAdjustment = null)
             {
                 TeamId = team.Id;
                 Index = index;
@@ -91,7 +90,7 @@ namespace ESportsClub.Club
                     };
                     var member = team.Members[position];
                     starters[position] = new Starter(member, lane, pick, mastery(position, pick.HeroId), recallHealth,
-                        rules, injuryFactor?.Invoke(member.Id) ?? 1f);
+                        rules, injuryFactor?.Invoke(member.Id) ?? 1f, moraleAdjustment?.Invoke(member.Id) ?? 0f);
                 }
                 Starters = Array.AsReadOnly(starters);
             }
@@ -159,9 +158,9 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Invalid opening MOBA player parameters.");
             }
 
-            internal Morale GetOpeningMorale(int endurance)
+            internal Morale GetMorale(int endurance, float adjustment)
             {
-                int value = Array.Find(enduranceMorale, band => endurance > band.Endurance).Value;
+                float value = Array.Find(enduranceMorale, band => endurance > band.Endurance).Value + adjustment;
                 return value switch
                 {
                     >= 7 => Morale.High,

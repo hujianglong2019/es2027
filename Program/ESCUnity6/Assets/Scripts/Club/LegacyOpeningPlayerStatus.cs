@@ -27,7 +27,7 @@ namespace ESportsClub.Club
         [SerializeField] private EnduranceMorale[] enduranceMorale;
 
         private readonly List<Image> fills = new();
-        internal void Show(LegacyStarterRoster.Starter member)
+        internal void Show(LegacyStarterRoster.Starter member, float moraleAdjustment = 0f)
         {
             if (fills.Count == 0)
                 fills.Add(segment.GetChild(0).GetComponent<Image>());
@@ -47,24 +47,23 @@ namespace ESportsClub.Club
                 fills[i].color = color;
             }
 
-            ShowMorale(member);
+            ShowMorale(member, moraleAdjustment);
         }
 
-        internal int GetOpeningMorale(LegacyStarterRoster.Starter member)
+        internal float GetMorale(LegacyStarterRoster.Starter member, float adjustment)
         {
             int endurance = member.Endurance;
-            // The new member's base morale and calm emotion contribute zero.
             foreach (var band in enduranceMorale)
             {
                 if (endurance > band.above)
-                    return band.morale;
+                    return band.morale + adjustment;
             }
-            return 0;
+            return adjustment;
         }
 
-        internal void ShowMorale(LegacyStarterRoster.Starter member)
+        internal void ShowMorale(LegacyStarterRoster.Starter member, float adjustment = 0f)
         {
-            (Color tint, float rotation) = GetOpeningMorale(member) switch
+            (Color tint, float rotation) = GetMorale(member, adjustment) switch
             {
                 >= 7 => (Color.green, 0f),
                 >= 3 => (new Color(0.5f, 1, 0), -45f),

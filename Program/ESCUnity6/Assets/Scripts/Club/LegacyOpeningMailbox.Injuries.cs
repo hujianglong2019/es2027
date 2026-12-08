@@ -71,6 +71,7 @@ namespace ESportsClub.Club
 
         private void HidePlayerReports()
         {
+            HideSocialMail();
             HideTrainingReport();
             if (showingInjury != null)
                 injuryGroups[showingInjury.Id].SetReadState(showingInjury.IsRead, selected: false);

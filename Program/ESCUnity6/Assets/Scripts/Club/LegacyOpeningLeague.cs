@@ -224,10 +224,12 @@ namespace ESportsClub.Club
         private LegacyOpeningPayroll payroll;
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
-            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true;
+            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true ||
+            HasPendingTeamRelations || communication?.HasPending == true;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
-            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0);
+            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) +
+            TeamRelationsUnread + (communication?.UnreadCount ?? 0);
 
         // Confirmed wage reports are unavoidable expenses in EMFinance.Expense.
         internal void DebitPayroll(long amount) => Balance = checked(Balance - amount);

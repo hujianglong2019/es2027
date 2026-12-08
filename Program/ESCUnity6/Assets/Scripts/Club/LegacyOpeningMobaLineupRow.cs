@@ -12,7 +12,8 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyRosterStars stars;
         [SerializeField] private LegacyOpeningPlayerStatus status;
 
-        internal void Show(LegacyStarterRoster.Starter member, string lane, float magnification, bool showEndurance, bool injured)
+        internal void Show(LegacyStarterRoster.Starter member, string lane, float magnification, bool showEndurance, bool injured,
+            float moraleAdjustment)
         {
             var identity = member.PlayerIdentity;
             position.text = lane;
@@ -21,9 +22,9 @@ namespace ESportsClub.Club
             face.Show(identity.Figure, identity.CustomFigure);
             stars.Show(member.GetPotentialRating(magnification), member.GetOverallRating(magnification));
             if (showEndurance)
-                status.Show(member);
+                status.Show(member, moraleAdjustment);
             else
-                status.ShowMorale(member);
+                status.ShowMorale(member, moraleAdjustment);
         }
     }
 }

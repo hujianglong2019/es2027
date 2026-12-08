@@ -32,6 +32,7 @@ namespace ESportsClub.Club
             TeamBuildResult_Morale = 1102,
             StaffPositionUnlock = 1200,
             StaffRecruitStyleUnlock = 1201,
+            QuickTrainingEnd = 1301,
             Communication_Trade = 1500,
             Communication_Train = 1501
         }

@@ -102,9 +102,9 @@ namespace ESportsClub.Club
             bool wrongPosition = false;
             for (int i = 0; i < rows.Length; i++)
             {
-                var member = league.PlayerTeam.Members[i].Draft;
-                bool misplaced = LegacyOpeningMobaTactics.PositionIndex(member.Positions[0]) != i;
-                rows[i].Show(member, league, positionLabels[i], PositionLabel, misplaced);
+                var member = league.PlayerTeam.Members[i];
+                bool misplaced = LegacyOpeningMobaTactics.PositionIndex(member.Draft.Positions[0]) != i;
+                rows[i].Show(member.Draft, league, positionLabels[i], PositionLabel, misplaced, league.TeamMoraleAdjustment(member.Id));
                 wrongPosition |= misplaced;
             }
             wrongPositionWarning.SetActive(wrongPosition);

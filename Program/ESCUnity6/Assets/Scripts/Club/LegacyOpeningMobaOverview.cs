@@ -43,7 +43,8 @@ namespace ESportsClub.Club
                     {
                         var member = team.Members[i];
                         bool injured = showEndurance && state.Injuries.GetHealth(member.Id).InjuryId != 0;
-                        rows[i].Show(member.Draft, lanes[i], state.RatingMagnification, showEndurance, injured);
+                        float morale = showEndurance ? state.TeamMoraleAdjustment(member.Id) : 0f;
+                        rows[i].Show(member.Draft, lanes[i], state.RatingMagnification, showEndurance, injured, morale);
                     }
                     mapNames[i].text = i < count ? team.Members[i].Draft.PlayerIdentity.Nickname : string.Empty;
                 }

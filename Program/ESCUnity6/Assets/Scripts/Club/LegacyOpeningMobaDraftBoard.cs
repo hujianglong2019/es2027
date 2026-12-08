@@ -200,7 +200,7 @@ namespace ESportsClub.Club
                 var rect = (RectTransform)row.transform;
                 rect.anchoredPosition = Vector2.down * (i * (rowHeight + rowGap));
                 row.Bind(team.Members[i].Draft, lanes[i], league.RatingMagnification,
-                    isPlayer ? () => Inspect(position) : null);
+                    isPlayer ? () => Inspect(position) : null, isPlayer ? league.TeamMoraleAdjustment(team.Members[i].Id) : 0f);
                 row.name = i.ToString(CultureInfo.InvariantCulture);
                 row.gameObject.SetActive(true);
                 side.Rows[i] = row;
@@ -402,7 +402,7 @@ namespace ESportsClub.Club
             var other = draft.OpponentPicks[position].Value;
             var member = league.PlayerTeam.Members[position].Draft;
             var rival = opposingTeam.Members[position].Draft;
-            int morale = player.Rows[position].Morale;
+            float morale = player.Rows[position].Morale;
             int level = Mathf.Max(0, Mastery(member, current.HeroId) - (morale <= -5 ? 1 : 0));
             int comparison = level.CompareTo(Mastery(rival, other.HeroId));
             string key;
@@ -472,6 +472,6 @@ namespace ESportsClub.Club
 
         private static Sprite FindIcon(SkillIcon[] icons, string key) => icons.Single(entry => entry.key == key).sprite;
         private string Copy(string key) => Localize(CopyRoot + key);
-        private string Localize(string key) => LocalizedCopy.Resolve(labels, key);
+        internal string Localize(string key) => LocalizedCopy.Resolve(labels, key);
     }
 }

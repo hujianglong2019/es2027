@@ -15,10 +15,10 @@ namespace ESportsClub.Club
         internal Button Change => change;
 
         internal void Show(LegacyStarterRoster.Starter member, LegacyOpeningLeague league, string lane,
-            Func<string, string> positionLabel, bool misplaced)
+            Func<string, string> positionLabel, bool misplaced, float moraleAdjustment)
         {
             card.Show(member, league.OpeningDate, league.RatingMagnification, positionLabel);
-            status.Show(member);
+            status.Show(member, moraleAdjustment);
             lineupPosition.text = lane;
             wrongPosition.SetActive(misplaced);
         }

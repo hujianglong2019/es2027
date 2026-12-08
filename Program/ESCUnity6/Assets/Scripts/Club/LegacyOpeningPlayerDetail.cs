@@ -104,7 +104,7 @@ namespace ESportsClub.Club
                     salaryAndExpiration.text += FormattableString.Invariant($"\n{contract.RenewalWindowStart:dd/MM/yyyy} 起可协商续约");
             }
             expiringSoon.SetActive(date.Date >= contract.RenewalWindowStart.Date);
-            status.Show(member.Draft);
+            status.Show(member.Draft, league.TeamMoraleAdjustment(member.Id));
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
             ability.Show(member, league);
             LayoutSections();
