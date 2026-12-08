@@ -1,0 +1,61 @@
+CfgCup={
+	[501]={
+		id=501,
+		nameCN="中国青年电子竞技大赛",
+		name="STRINGS.UI.CUP.CI_MOBACUPNAME101",
+		icon="regional_101_bg_3",
+		abbreviation="word.ci_mobacupshortname4",
+		game="MOBA",
+		type="AREA",
+		cycle={2017,1},
+		phase={{4001},{4101}},
+		phaseName={"STRINGS.UI.CUP.CI_NO1PHASE","STRINGS.UI.CUP.CI_NO2PHASE"},
+		realData=45,
+		date=44,
+		description="sent.ci_mobacupdesc4",
+		qulifier="STRINGS.UI.CUP.CI_MOBACUPQULIFIER1",
+		descriptionRule="STRINGS.UI.CUP.CI_MOBACUPRULE103",
+		bonus=60000,
+		bonusRate={0.5,0.3,0.2},
+		bonusLevel=2.2,
+		challengeLevel=4.1,
+		fansLevel=3.5,
+		sponsor={}
+
+	},
+}
+
+CfgCupPhase={
+	[4001]={
+		id=4001,
+		teams={"RAND-EU2-1","RAND-NA2-1","RAND-WC2-1","RAND-EU3-1","RAND-NA3-1","RAND-WC3-1","RAND-EU4-1"},
+		forceEntry=0,
+		replace="",
+		replaceTeams={"RAND-WC3-1"},
+		type="KnockOut",
+		teamCount=8,
+		promotionCount=4,
+		rounds=1,
+		randomBye=0,
+		roundDay={0},
+		system={"BO1"},
+		groupName=""
+
+	},
+	[4101]={
+		id=4101,
+		teams={"APT-NO-4"},
+		forceEntry=0,
+		replace="",
+		replaceTeams={},
+		type="KnockOut",
+		teamCount=4,
+		promotionCount=0,
+		rounds=0,
+		randomBye=0,
+		roundDay={0,1},
+		system={"BO3","BO3"},
+		groupName=""
+
+	},
+}

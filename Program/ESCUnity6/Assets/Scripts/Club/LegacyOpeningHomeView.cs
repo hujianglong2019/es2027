@@ -38,6 +38,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFinanceView finance;
         private LegacyOpeningFacilityView facility;
         private LegacyOpeningScheduleView schedule;
+        private LegacyOpeningCupView cupView;
         private LegacyOpeningMobaResultView mobaResult;
         private LegacyOpeningMobaSpectatorView mobaSpectator;
         private LegacyMobaPlayback mobaPlayback;
@@ -59,7 +60,7 @@ namespace ESportsClub.Club
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
-            facility?.IsOpen == true || schedule?.IsOpen == true || scouting?.IsOpen == true ||
+            facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
@@ -205,7 +206,8 @@ namespace ESportsClub.Club
         private void Continue()
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
-                schedule?.IsOpen == true || scouting?.IsOpen == true || recruitment?.IsOpen == true || mobaResult?.IsOpen == true)
+                schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
+                recruitment?.IsOpen == true || mobaResult?.IsOpen == true)
                 return;
             if (ResumeDraft())
                 return;
@@ -244,6 +246,7 @@ namespace ESportsClub.Club
                 SetDate(currentDate.AddDays(1));
                 league.AdvanceAiMatchesThrough(currentDate);
                 league.AdvancePromotionThrough(currentDate);
+                league.AdvanceOpeningCupThrough(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();
@@ -647,8 +650,17 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             pregame?.Close();
             email.SetSelected(false);
-            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult);
+            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup);
             schedule.Show(league, currentDate);
+        }
+
+        private void OpenCup()
+        {
+            if (advancing != null || DraftOpen || cupView?.IsOpen == true)
+                return;
+            schedule?.Close();
+            cupView ??= new LegacyOpeningCupView(transform, date.font, () => CheckpointChanged?.Invoke(currentDate));
+            cupView.Show(league, currentDate);
         }
 
         private void OpenScouting()

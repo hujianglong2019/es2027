@@ -150,12 +150,15 @@ namespace ESportsClub.Club
         public ClubSlot PlayerSlot => ClubSlots[PlayerSlotIndex];
 
         public static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance) =>
-            Load(nation, game, level, finance, preparePromotionLeague: false);
+            Load(nation, game, level, finance, prepareAiLeague: false);
 
         internal static LegacyOpeningConfig LoadPromotionLeague(int level) =>
-            Load("CHN", Game.MOBA, level, Finance.Normal, preparePromotionLeague: true);
+            Load("CHN", Game.MOBA, level, Finance.Normal, prepareAiLeague: true);
 
-        private static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance, bool preparePromotionLeague)
+        internal static LegacyOpeningConfig LoadCupOpponentLeague(string nation, int level) =>
+            Load(nation, Game.MOBA, level, Finance.Normal, prepareAiLeague: true);
+
+        private static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance, bool prepareAiLeague)
         {
             if (string.IsNullOrWhiteSpace(nation))
                 throw new ArgumentException("A nation code is required.", nameof(nation));
@@ -271,7 +274,7 @@ namespace ESportsClub.Club
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
             var config = new LegacyOpeningConfig(league, game, nation, division, level, playerSlot, openingFinance, slots,
                 ReadNames(names, nation));
-            if (supportedOpening || (preparePromotionLeague && config.LeagueId == 221))
+            if (supportedOpening || prepareAiLeague)
             {
                 if (supportedOpening && !options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))
                     throw new InvalidDataException("Expected one league selection entry for each opening level 2 through 4.");
@@ -292,6 +295,8 @@ namespace ESportsClub.Club
                     abilityKeys, growth, development, memberScope, names);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);
+                if (!supportedOpening)
+                    return config;
                 using var transfer = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgTransferSetting.lua"));
                 config.ContractMarketRules = new LegacyOpeningContractMarket.Rules(transfer, claims);
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));

@@ -217,7 +217,13 @@ namespace ESportsClub.Club
             var first = state.GetMatchTeam(fixture.Team1Id);
             var second = state.GetMatchTeam(fixture.Team2Id);
             int playerRank = -1, opponentRank = -1;
-            if (fixture.RegularFixture is { } regular)
+            if (fixture.IsCup)
+            {
+                competition.text = state.Cup.Name;
+                phase.text = LegacyOpeningLeague.CupRoundNames[fixture.CupRound];
+                round.text = string.Empty;
+            }
+            else if (fixture.RegularFixture is { } regular)
             {
                 var ranks = state.GetStandings(fixture.Date).Rows;
                 playerRank = ranks.Single(row => row.TeamId == first.Id).Rank - 1;

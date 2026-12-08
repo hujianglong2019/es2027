@@ -123,7 +123,9 @@ namespace ESportsClub.Club
             internal int SeasonId { get; }
             internal int MatchId { get; }
             public bool IsPromotionPlayoff { get; }
-            public bool IsFriendly => !RegularFixture.HasValue && !IsPromotionPlayoff;
+            public int CupRound { get; } = -1;
+            public bool IsCup => CupRound >= 0;
+            public bool IsFriendly => !RegularFixture.HasValue && !IsPromotionPlayoff && !IsCup;
 
             internal PlayerFixture(FriendlyFixture fixture)
             {
@@ -145,11 +147,13 @@ namespace ESportsClub.Club
                 CompetitionId = fixture.SeasonId % 1000;
             }
 
-            internal PlayerFixture(DateTime date, int team1Id, int team2Id, int bestOf, int competitionId, int seasonId, int matchId)
+            internal PlayerFixture(DateTime date, int team1Id, int team2Id, int bestOf, int competitionId, int seasonId, int matchId,
+                int cupRound = -1)
             {
                 (Date, Team1Id, Team2Id, BestOf) = (date, team1Id, team2Id, bestOf);
                 (CompetitionId, SeasonId, MatchId) = (competitionId, seasonId, matchId);
-                IsPromotionPlayoff = true;
+                CupRound = cupRound;
+                IsPromotionPlayoff = !IsCup;
             }
         }
 
@@ -507,8 +511,11 @@ namespace ESportsClub.Club
                 return false;
             if (clock.Result is not { } finish)
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
-            return RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
+            bool recorded = RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
                 finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
+            if (recorded && input.Fixture.IsCup)
+                AdvanceOpeningCupThrough(input.Fixture.Date);
+            return recorded;
         }
 
         public LegacyOpeningMobaResult GetMobaResult(PlayerFixture fixture)
@@ -524,6 +531,8 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture))
                 return fixture;
+            if (openingCup?.GetPlayerFixture(day.Date) is { } cupFixture)
+                return cupFixture;
             return day.Date >= RegularSeasonEndDate && GetPromotionPlayoff() is { } playoff && playoff.Date.Date == day.Date
                 ? playoff : null;
         }

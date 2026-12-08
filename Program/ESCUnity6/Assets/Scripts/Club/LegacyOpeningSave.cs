@@ -79,7 +79,7 @@ namespace ESportsClub.Club
         internal struct MatchResult
         {
             public long fixtureTicks;
-            public bool isFriendly, isPromotionPlayoff;
+            public bool isFriendly, isPromotionPlayoff, isCup;
             public int team1, team2, seasonId, matchId, seed, winnerSide, finishedTick, gameNumber;
             public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
             public LegacyMobaMatchClock.EndReason reason;
@@ -91,6 +91,7 @@ namespace ESportsClub.Club
                 fixtureTicks = fixture.Date.Ticks;
                 isFriendly = fixture.IsFriendly;
                 isPromotionPlayoff = fixture.IsPromotionPlayoff;
+                isCup = fixture.IsCup;
                 team1 = fixture.Team1Id;
                 team2 = fixture.Team2Id;
                 seasonId = fixture.SeasonId;
@@ -109,9 +110,12 @@ namespace ESportsClub.Club
             internal void Restore(LegacyOpeningLeague league, DateTime day)
             {
                 var date = new DateTime(fixtureTicks);
+                if (isCup && date.Date <= day)
+                    league.AdvanceOpeningCupThrough(date);
                 if (date.Date > day || league.GetScheduledPlayerFixture(date) is not { } fixture ||
                     fixture.Date != date || fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
-                    fixture.IsPromotionPlayoff != isPromotionPlayoff || fixture.SeasonId != seasonId || fixture.MatchId != matchId)
+                    fixture.IsPromotionPlayoff != isPromotionPlayoff || fixture.IsCup != isCup ||
+                    fixture.SeasonId != seasonId || fixture.MatchId != matchId)
                     throw new InvalidDataException("The saved result does not match its opening fixture.");
 
                 LegacyOpeningMobaResult.Scorecard statistics = null;
@@ -139,6 +143,7 @@ namespace ESportsClub.Club
             public int version = 1;
             public string clubName, manager, badge, nation, region;
             public int leagueId, gameSeed, unitySeed, days;
+            public LegacyOpeningLeague.OpeningCup.Saved openingCup;
             public SetupStep[] setup;
             public Email[] blocked, automatic;
             public bool welcomeRead;
@@ -205,6 +210,8 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
                 league.RestoreAiResults(aiMatchResults, day);
+                if (openingCup != null)
+                    league.Cup.Restore(openingCup, day);
                 league.RestorePromotionLeague(promotionLeagueResults, day);
                 if (matchResults != null)
                     foreach (var result in matchResults.OrderBy(result => result.fixtureTicks))
@@ -237,6 +244,8 @@ namespace ESportsClub.Club
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
                 league.Payroll.Restore(payroll, day);
+                if (openingCup != null)
+                    league.Cup.FinishRestore(day);
                 return (league, day);
             }
         }
@@ -252,6 +261,7 @@ namespace ESportsClub.Club
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                 nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
                 gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
+                openingCup = league.CaptureOpeningCup(day),
                 setup = setup.ToArray(),
                 blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
                 automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),

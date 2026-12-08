@@ -46,7 +46,8 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.activeInHierarchy;
 
-        internal LegacyOpeningScheduleView(Transform parent, Font font, Func<LegacyOpeningMobaResult, bool> showResult = null)
+        internal LegacyOpeningScheduleView(Transform parent, Font font, Func<LegacyOpeningMobaResult, bool> showResult = null,
+            Action showCup = null)
         {
             this.font = font;
             this.showResult = showResult;
@@ -57,11 +58,13 @@ namespace ESportsClub.Club
             panel = Rect("Schedule Panel", overlay, new Vector2(0.075f, 0.105f), new Vector2(0.925f, 0.895f));
             panel.gameObject.AddComponent<Image>().color = Surface;
             title = Label("Schedule Title", panel, font, "俱乐部赛程", 25, new Vector2(0.025f, 0.88f),
-                new Vector2(0.28f, 0.985f), TextAnchor.MiddleLeft);
+                new Vector2(0.215f, 0.985f), TextAnchor.MiddleLeft);
             monthTitle = Label("Month", panel, font, string.Empty, 24, new Vector2(0.40f, 0.88f), new Vector2(0.60f, 0.985f));
             previous = MakeButton("Previous Month", panel, font, "‹", 0.35f, 0.39f, () => MoveMonth(-1));
             next = MakeButton("Next Month", panel, font, "›", 0.61f, 0.65f, () => MoveMonth(1));
             var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", 0.70f, 0.86f, ToggleStandings);
+            if (showCup != null)
+                MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
             MakeButton("Close Schedule", panel, font, "关闭", 0.885f, 0.975f, Close);
 
@@ -245,7 +248,8 @@ namespace ESportsClub.Club
                     timing = FormattableString.Invariant($"{blue}-{red}");
                 }
                 cell.Kickoff.text = fixture == null ? string.Empty : timing + " · " +
-                    (fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
+                    (fixture.IsCup ? LegacyOpeningLeague.CupRoundNames[fixture.CupRound] :
+                        fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
                         fixture.IsPromotionPlayoff ? "晋级附加赛" : "友谊赛");
                 if (inMonth && nextSeasonMatches.TryGetValue(day, out var preview))
                 {
