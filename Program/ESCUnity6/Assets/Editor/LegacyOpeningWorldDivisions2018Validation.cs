@@ -181,7 +181,94 @@ namespace ESportsClub.Editor
 
         public static void RunDomestic2021() => PlayThroughSpring2021();
 
-        public static void RunDomestic2021Summer()
+        public static void RunDomestic2021Summer() => PlayThroughSummer2021();
+
+        public static void RunDomestic2022()
+        {
+            var league = PlayThroughSummer2021();
+            var start = league.Spring2022StartDate;
+            var spring = league.GetSpring2022Fixtures(league.GetEnrolledLeagueId(start), start);
+            Require(start == new DateTime(2022, 1, 1) && spring.Count == 132 &&
+                spring[0].Date == new DateTime(2022, 2, 3, 11, 0, 0) && spring[^1].Date == new DateTime(2022, 5, 28, 11, 0, 0),
+                "Actual 2021 exchanges must open the original 2022 spring schedule.");
+            Career.PlaySeason(league, spring);
+            league.AdvanceAiMatchesThrough(spring[^1].Date.Date.AddDays(1));
+            if (Career.PlayerPlayoff(league, "GetSpring2022Playoff") is { } playoff)
+                Career.Play(league, playoff.Date, 20220531);
+
+            var may31 = new DateTime(2022, 5, 31);
+            league.AdvanceAiMatchesThrough(may31);
+            var schedule211 = league.GetSpring2022Fixtures(211, may31);
+            var expected211 = league.GetSpring2022Standings(211, may31);
+            var actual211 = league.GetWorldTopDivisionStandings(211, may31);
+            Require(league.GetWorldTopDivisionFixtures(211, may31).SequenceEqual(schedule211) &&
+                actual211?.SeasonId == 2022000211 && actual211.Rows.SequenceEqual(expected211.Rows) &&
+                league.GetWorldTopDivisionFixtures(211, new DateTime(2022, 6, 30)).SequenceEqual(schedule211) &&
+                league.GetWorldTopDivisionFixtures(211, new DateTime(2022, 7, 1)).Count == 0,
+                "World qualification must use the actual Chinese spring schedule and settle on the original calendar.");
+            var expected = VerifyQualificationSnapshot(league, may31, 2022000000, Cup.MidSeason);
+            var status = league.GetWorldCupStatus(Cup.MidSeason, may31.AddDays(1));
+            var entrants = status.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
+            bool playerQualified = status.QualificationStandings.Values.SelectMany(table => table.Rows.Take(2)).Any(row => row.IsPlayer);
+            var groupDates = new[] { 9, 11, 13 }.Select(day => new DateTime(2022, 6, day, 11, 0, 0)).ToArray();
+            var knockoutDates = new[] { 14, 16 }.Select(day => new DateTime(2022, 6, day, 11, 0, 0)).ToArray();
+            Require(status.Entry == (playerQualified ? LegacyOpeningLeague.WorldCupEntry.PlayerQualified :
+                    LegacyOpeningLeague.WorldCupEntry.AiOnly) &&
+                status.QualificationStandings.Count == 5 && status.QualificationStandings.Values.All(table => table.ThroughDate == may31) &&
+                entrants.SequenceEqual(expected) && status.SettledAiMatches.Count == 0 &&
+                status.Definition.FirstMatch == groupDates[0] && status.Definition.KnockoutDates.SequenceEqual(knockoutDates) &&
+                status.GroupMatches.GroupBy(match => match.Date).Select(round => (round.Key, round.Count()))
+                    .SequenceEqual(groupDates.Select(date => (date, 15))) && status.GroupMatches.All(match => match.BestOf == 1) &&
+                league.GetWorldCupStatus(Cup.MidSeason, may31).Entry == LegacyOpeningLeague.WorldCupEntry.BeforeQualification &&
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2022, 12, 1)).Entry == LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
+                "The June draw must resolve the 10 actual entrants and 45 original BO1s without opening the summer qualifier.");
+
+            int seed = 20220609;
+            foreach (var kickoff in groupDates.Concat(knockoutDates))
+            {
+                league.AdvanceAiMatchesThrough(kickoff.Date);
+                while (league.GetDuePlayerFixture(kickoff.Date, _ => false)?.IsWorldCup == true)
+                    Career.Play(league, kickoff.Date, seed++);
+            }
+            var finalDay = knockoutDates[^1].Date;
+            var completed = league.GetWorldCupStatus(Cup.MidSeason, finalDay);
+            Require(completed.ChampionTeamId.HasValue &&
+                completed.SettledAiMatches.Count + completed.SettledPlayerMatches.Count == 48 &&
+                completed.KnockoutMatches.Count == 3 && completed.KnockoutMatches.All(match => match.BestOf == 5) &&
+                completed.KnockoutMatches.GroupBy(match => match.Date).Select(round => (round.Key, round.Count()))
+                    .SequenceEqual(new[] { (knockoutDates[0], 2), (knockoutDates[1], 1) }),
+                "The actual group results must produce two BO5 semifinals and the original June 16 final.");
+            VerifyMidseasonRewardRules(league, finalDay, playerQualified);
+            Debug.Log($"2022 mid-season qualification passed: five May 31 tables, 10 entrants, 45 BO1 and 3 BO5. " +
+                $"June group order {string.Join(",", entrants)}. Champion {completed.ChampionTeamId}.");
+        }
+
+        private static void VerifyMidseasonRewardRules(LegacyOpeningLeague league, DateTime finalDay, bool playerEntered)
+        {
+            var config = typeof(LegacyOpeningLeague).GetField("config", Hidden).GetValue(league);
+            var catalog = config.GetType().GetProperty("CupRewards", Hidden).GetValue(config);
+            var find = catalog.GetType().GetMethod("TryFind", Hidden);
+            long[] cash = { 400000, 240000, 40000, 40000, 0, 0, 0, 0, 0, 0 };
+            int[] points = { 200, 60, 50, 50, 40, 40, 40, 40, 20, 20 };
+            for (int i = 0; i < cash.Length; i++)
+            {
+                object[] args = { Cup.MidSeason, i + 1, null };
+                Require((bool)find.Invoke(catalog, args), "Every original Mid-Season placement has configured cup rewards.");
+                object cup = args[2];
+                Require((long)cup.GetType().GetMethod("Prize", Hidden).Invoke(cup, new object[] { i + 1 }) == cash[i] &&
+                    (int)cup.GetType().GetMethod("Points", Hidden).Invoke(cup, new object[] { i + 1 }) == points[i],
+                    $"Mid-Season rank {i + 1} must retain its original prize money and points.");
+            }
+            var due = typeof(LegacyOpeningLeague).GetMethod("GetWorldCupAwardsDue", Hidden);
+            var delivery = finalDay.AddDays(1);
+            IEnumerable<(int CupId, int Rank, DateTime Delivery)> CurrentAwards(DateTime day) =>
+                ((IEnumerable<(int CupId, int Rank, DateTime Delivery)>)due.Invoke(league, new object[] { day }))
+                .Where(award => award.CupId == Cup.MidSeason && award.Delivery.Year == finalDay.Year);
+            Require(!CurrentAwards(finalDay).Any() && CurrentAwards(delivery).Count() == (playerEntered ? 1 : 0),
+                "Only a qualifying player receives a Mid-Season award on the original June 17 delivery day.");
+        }
+
+        private static LegacyOpeningLeague PlayThroughSummer2021()
         {
             var league = PlayThroughSpring2021();
             var december1 = new DateTime(2021, 12, 1);
@@ -216,6 +303,7 @@ namespace ESportsClub.Editor
                 "The World Finals must keep the original December dates and June archive without qualifying the 2022 World Finals.");
             Debug.Log($"2021 World Finals qualification passed: five settled November 30 tables, 16 entrants and December 11 kickoff. " +
                 $"Group order {string.Join(",", finalists)}.");
+            return league;
         }
 
         private static LegacyOpeningLeague PlayThroughSpring2021()
