@@ -1050,6 +1050,7 @@ namespace ESportsClub.Editor
                     .SequenceEqual(leagueDraft.OpponentPicks.Select(pick => pick.Value.MemberId)),
                 "The Feb 3 league BO1 must use its scheduled teams and their actual drafted starters.");
             ValidateOriginalMobaRandom(leagueDraft.CreateMatchInput(40102));
+            LegacyMobaTraceComparison.Run(leagueInput);
             LegacyMobaMatchTickValidation.Run(leagueInput);
             LegacyMobaHeroTravelValidation.Run(leagueInput);
 

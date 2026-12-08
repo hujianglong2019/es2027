@@ -13,6 +13,7 @@ public static class OriginalBo1Probe
     private const int QuickMatchLimitSeconds = 3600;
     private const int FirstTeamTemplate = 21300;
     private const int RosterSize = 5;
+    private const int OpeningHeroLastTick = 40;
     private static bool started;
 
     public static void Run()
@@ -122,6 +123,17 @@ public static class OriginalBo1Probe
         typeof(MobaGame).GetProperty("EventController", InstanceMembers).GetSetMethod(true).Invoke(moba, new object[] { events });
 
         var trace = new StringBuilder("tick,side,kills,towers,dragons,score,nexusHp\n");
+        var activeEvents = new StringBuilder("tick,type,side,lane,scheduledSeconds,attackers,defenders\n");
+        var openingHeroes = new StringBuilder("tick,side,position,x,y,targetX,targetY\n");
+        if (league != null)
+        {
+            var pending = (IList)typeof(MobaEventController).GetField("_allEvents", InstanceMembers).GetValue(events);
+            var openingPlan = new StringBuilder("index,type,side,lane,scheduledSeconds,attackers,defenders\n");
+            for (int index = 0; index < pending.Count; index++)
+                AppendEvent(openingPlan, index, (MobaEvent)pending[index]);
+            File.WriteAllText(Path.Combine(output, "opening-plan.csv"), openingPlan.ToString());
+            AppendOpeningHeroes(openingHeroes, core);
+        }
         while (core.RealTime < QuickMatchLimitSeconds)
         {
             bool ended = core.Tick();
@@ -142,16 +154,60 @@ public static class OriginalBo1Probe
                     core._tickCount, side, stats._kills, stats._towers, stats._dragons, stats._score, NexusHp(core, side));
             }
 
+            if (league != null)
+            {
+                AppendEvent(activeEvents, core._tickCount, events._currentEvent);
+                if (core._tickCount <= OpeningHeroLastTick)
+                    AppendOpeningHeroes(openingHeroes, core);
+            }
             if (!ended)
                 continue;
 
             File.WriteAllText(Path.Combine(output, "trace.csv"), trace.ToString());
+            if (league != null)
+            {
+                File.WriteAllText(Path.Combine(output, "active-events.csv"), activeEvents.ToString());
+                File.WriteAllText(Path.Combine(output, "opening-heroes.csv"), openingHeroes.ToString());
+            }
             WriteResult(core, rosters, output, seed);
             Debug.Log("BO1_PROBE_COMPLETE seed=" + seed + " tick=" + core._tickCount);
             yield break;
         }
 
         throw new InvalidOperationException("The original match loop exceeded its quick-match limit.");
+    }
+
+    private static void AppendEvent(StringBuilder rows, int index, MobaEvent action)
+    {
+        if (action == null)
+        {
+            rows.AppendFormat(CultureInfo.InvariantCulture, "{0},,,,,,\n", index);
+            return;
+        }
+
+        rows.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6}\n", index, action._type,
+            action._team, action._lane, action._time, EncodePositions(action._membersAttack),
+            EncodePositions(action._membersDefence));
+    }
+
+    private static string EncodePositions(System.Collections.Generic.IList<MobaPlayerPosition> positions)
+    {
+        var order = new string[positions.Count];
+        for (int i = 0; i < positions.Count; i++)
+            order[i] = ((int)positions[i]).ToString(CultureInfo.InvariantCulture);
+        return string.Join("|", order);
+    }
+
+    private static void AppendOpeningHeroes(StringBuilder heroes, MobaCoreGame core)
+    {
+        for (int side = 0; side < core._teams.Length; side++)
+            for (int position = 0; position < RosterSize; position++)
+            {
+                var player = core._teams[side]._players[position];
+                heroes.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R},{6:R}\n",
+                    core._tickCount, side, position, player.Position.x, player.Position.y,
+                    player._move.TargetPosition.x, player._move.TargetPosition.y);
+            }
     }
 
     private static float NexusHp(MobaCoreGame core, int side)

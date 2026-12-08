@@ -30,3 +30,32 @@ For each starter, the probe imports the original player template, ability values
 Both isolated copies produced the same output with seed 1729. The red Nexus fell at tick 577. The original core returned a blue win at tick 578 (28:54), with 14–8 kills, 6–0 towers, and 0–0 dragons. The original blue and red Nexus health values were 5500 and 0. The expected output and trace digest for this fixture are under Baseline/League-2017-02-03. The fixed-template run still reproduces its original trace digest.
 
 Set the PowerShell environment variable `ES2027_ORIGINAL_LEAGUE_TRACE` to the generated `trace.csv` before running Unity's `ESportsClub.Editor.LegacyLeaguePreviewValidation.Run` in batch mode. The test checks the trace digest and compares the actual in-editor draft with the exported fixture. It then advances the terminal clock from the trace states, records the result against the league fixture, and checks the scoreboard totals after a save round trip.
+
+## Native Unity 6 comparison
+
+The original league probe also writes three diagnostic files alongside the existing score trace:
+
+- `opening-plan.csv` captures the pending events before the first tick, including scheduled time, side, lane, and participants.
+- `opening-heroes.csv` captures the tile and movement target of each starter from ticks 20 through 40. Position indexes follow the draft order, starting at 0 for top.
+- `active-events.csv` samples the active event after the engine and its scheduler advance, including the completion of any original quick-battle coroutine for that tick.
+
+Set both environment variables before running `ESportsClub.Editor.LegacyLeaguePreviewValidation.Run`:
+
+```powershell
+$env:ES2027_ORIGINAL_LEAGUE_TRACE = 'C:\path\to\original-output\trace.csv'
+$env:ES2027_NATIVE_LEAGUE_DIAGNOSTICS = 'C:\path\to\separate-native-output'
+```
+
+Validation checks the original score trace digest and the actual in-editor starting input before tracing the native match tick by tick. The native output uses the same four CSV schemas and writes the first differences to `original-native-diff.txt`. Both sides have a provisional score of 1 in the CSV before a winner is decided, matching the original scoreboard's storage convention. The diagnostic run never submits the original trace as a native result.
+
+### Measured on Unity 6 commit 698a956
+
+| Observation | Original Unity 5 | Native Unity 6 |
+| --- | --- | --- |
+| First pending event, before tick 21 | Red bot-lane Kill scheduled at 159 seconds. ADC and support on both sides. | Red Gank scheduled at 137 seconds with the mid player. The preassigned lane field is top. |
+| Starting tiles and movement targets | All 210 observations from tick 20 through 40 match. | All 210 observations from tick 20 through 40 match. |
+| First observed active event | Tick 53. Red bot-lane Kill. | Tick 77. Red mid-lane Gank scheduled at 230 seconds. Jungle and mid attack the blue mid player. |
+| First combat totals | Tick 73. Kills 1–2. | Tick 84. Kills 0–1. |
+| Terminal state | Tick 578. Kills 14–8, towers 6–0, dragons 0–0. Blue wins. | Tick 717. Kills 15–12, towers 4–4, dragons 0–0. Blue wins. |
+
+The first recorded difference is already in the pending events, before either engine moves a hero. This bounds where to compare the random draws consumed before the scheduler creates its opening plan. At tick 53, the original activates its first event while the native scheduler has no active event.
