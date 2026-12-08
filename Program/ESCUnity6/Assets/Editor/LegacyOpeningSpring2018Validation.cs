@@ -8,6 +8,7 @@ using ESportsClub.Club;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
+using Object = UnityEngine.Object;
 using Random = System.Random;
 
 namespace ESportsClub.Editor
@@ -15,12 +16,12 @@ namespace ESportsClub.Editor
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
         private static IEnumerator ValidateSpring2018(LegacyOpeningHomeView home, Button advance,
-            LegacyOpeningLeague league, DateTime newYear)
+            LegacyOpeningLeague league, DateTime newYear, bool superLeagueOpeningOnly = false)
         {
             var firstDay = new DateTime(2018, 2, 3);
             var lastDay = new DateTime(2018, 5, 28);
             var close = lastDay.AddDays(1);
-            const int activeLeague = 221;
+            int activeLeague = superLeagueOpeningOnly ? 211 : 221;
             Require(newYear == league.WinterSeasonStartDate && league.GetEnrolledLeagueId(newYear) == activeLeague &&
                 league.GetSpring2018Fixtures(activeLeague, newYear.AddDays(-1)).Count == 0,
                 "The new season must open January 1 in the actual winter-assigned division.");
@@ -63,13 +64,20 @@ namespace ESportsClub.Editor
                 yield return null;
 
             var fixture = league.GetDuePlayerFixture(firstDay, _ => false);
-            Require(CurrentDate() == firstDay && fixture is { CompetitionId: activeLeague, BestOf: 1 } &&
+            Require(CurrentDate() == firstDay && fixture is { BestOf: 1 } && fixture.CompetitionId == activeLeague &&
                 fixture.Date == firstDay.AddHours(11) && league.GetStandings(firstDay).SettledAiMatches == 5 &&
                 league.AdvanceAiMatchesThrough(firstDay) == 0,
                 "Home must open the official February 3 BO1 and settle only the five due active-division AI fixtures.");
-            foreach (int other in new[] { 211, 231 })
+            foreach (int other in new[] { 211, 221, 231 }.Where(id => id != activeLeague))
                 Require(league.GetSpring2018Standings(other, firstDay) is { SettledMatches: 6, SettledAiMatches: 6 },
                     "Both companion spring divisions must settle their first six games.");
+            if (activeLeague == 211)
+            {
+                var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                var competition = (Text)typeof(LegacyOpeningMobaOverview).GetField("competition", Internal).GetValue(pregame);
+                Require(competition.text == "中国区超级联赛MOBA",
+                    "The pregame must show the original 211 Super League title.");
+            }
 
             StartNativeMatch(home, 281729);
             deadline = Time.realtimeSinceStartupAsDouble + 30;
@@ -94,6 +102,13 @@ namespace ESportsClub.Editor
                 first2017.Rows.SequenceEqual(restored.GetStandings(first2017.ThroughDate).Rows) &&
                 summer2017.Rows.SequenceEqual(restored.GetStandings(summer2017.ThroughDate).Rows),
                 "Reload must preserve the 2018 native result, both 2017 tables and the next unplayed fixture.");
+
+            if (superLeagueOpeningOnly)
+            {
+                ValidateArchivedTopStandings(home, restored, resumedDay, dateButton, panel);
+                Debug.Log("2018 Super League opening passed: 231 to 221 to 211, official February 3 native BO1, scorecard and both 66-point 2017 tables restored.");
+                yield break;
+            }
 
             foreach (var round in schedule.Select(game => game.Date.Date).Distinct().Skip(1))
             {
@@ -152,6 +167,68 @@ namespace ESportsClub.Editor
             panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             Debug.Log("2018 spring passed: actual winter signups, January payroll, 22 native player BO1s, 374 AI fixtures, May 29 close and three-season reload.");
         }
+
+        internal static IEnumerator ValidatePromotedTopSpring2018()
+        {
+            var state = CreateLeague();
+            SettleControlledSeason(state, state.RegularFixtures, 1);
+            var (promoted, july) = Reload(state, state.NextSeasonStartDate);
+            Require(promoted.GetEnrolledLeagueId(july) == 221,
+                "The 2017 spring champion must enter 221 from the actual summer exchanges.");
+            SettleControlledSeason(promoted, promoted.GetNextSeasonFixtures(july), 1);
+            var summerClose = new DateTime(2017, 11, 26);
+            var newYear = promoted.WinterSeasonStartDate;
+            ValidateWinterDirectEntry(promoted, summerClose, newYear, from: 221, to: 211, placement: 1, points: 66);
+            var (top, day) = Reload(promoted, newYear);
+            var first = top.GetStandings(top.RegularSeasonEndDate);
+            var second = top.GetStandings(summerClose);
+            Require(first.SeasonId == 2017000231 && second.SeasonId == 2017001221 &&
+                first.Rows.Single(row => row.IsPlayer) is { Rank: 1, Points: 66 } &&
+                second.Rows.Single(row => row.IsPlayer) is { Rank: 1, Points: 66 },
+                "Promotion must preserve the original two completed 2017 tables before the club plays in 211.");
+
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
+                var opening = ValidateSpring2018(home, advance, top, day, superLeagueOpeningOnly: true);
+                while (opening.MoveNext())
+                    yield return opening.Current;
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
+        private static void ValidateArchivedTopStandings(LegacyOpeningHomeView home, LegacyOpeningLeague restored,
+            DateTime day, Button dateButton, Transform panel)
+        {
+            Require(restored.GetEnrolledLeagueId(day) == 211, "The saved Super League fixture must restore the 211 entry.");
+            typeof(LegacyOpeningHomeView).GetMethod("Show", Internal).Invoke(home, new object[] { restored, day });
+            dateButton.onClick.Invoke();
+            var previous = panel.Find("Previous Month").GetComponent<Button>();
+            var toggle = panel.Find("Toggle Standings").GetComponent<Button>();
+            previous.onClick.Invoke();
+            previous.onClick.Invoke();
+            toggle.onClick.Invoke();
+
+            var title = panel.Find("Schedule Title").GetComponent<Text>();
+            Require(title.text == "次季联赛积分榜" && ShowsChampion(panel.Find("League Standings"), restored),
+                "The reloaded December calendar must show the 2017 summer champion's 66 points.");
+            toggle.onClick.Invoke();
+            for (int i = 0; i < 7; i++)
+                previous.onClick.Invoke();
+            toggle.onClick.Invoke();
+            Require(title.text == "联赛积分榜" && ShowsChampion(panel.Find("League Standings"), restored),
+                "The reloaded May calendar must show the 2017 spring champion's 66 points.");
+            panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
+        }
+
+        private static bool ShowsChampion(Transform standings, LegacyOpeningLeague league) =>
+            standings.Find("Standing 1/Team").GetComponent<Text>().text == league.PlayerClub.Name &&
+            standings.Find("Standing 1/Points").GetComponent<Text>().text == "66";
 
         private static void ValidateSpring2018Rosters(LegacyOpeningLeague league, DateTime newYear, DateTime first, DateTime last)
         {
