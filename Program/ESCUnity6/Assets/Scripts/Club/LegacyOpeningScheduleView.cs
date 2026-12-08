@@ -45,7 +45,7 @@ namespace ESportsClub.Club
         private DateTime calendarEnd;
         private bool summerScheduleActive, spring2018ScheduleActive, summer2018ScheduleActive;
         private bool spring2019ScheduleActive, summer2019ScheduleActive, spring2020ScheduleActive, summer2020ScheduleActive, spring2021ScheduleActive, summer2021ScheduleActive;
-        private bool spring2022ScheduleActive, summer2022ScheduleActive;
+        private bool spring2022ScheduleActive, summer2022ScheduleActive, spring2023ScheduleActive;
 
         internal bool IsOpen => root.activeInHierarchy;
 
@@ -138,6 +138,8 @@ namespace ESportsClub.Club
             DateTime? summer2021End = league.GetSummer2021EndDate(today);
             DateTime? spring2022End = league.GetSpring2022EndDate(today);
             DateTime? summer2022End = league.GetSummer2022EndDate(today);
+            DateTime? spring2023End = league.GetSpring2023EndDate(today);
+            spring2023ScheduleActive = spring2023End.HasValue;
             summer2022ScheduleActive = summer2022End.HasValue;
             spring2022ScheduleActive = spring2022End.HasValue;
             summer2021ScheduleActive = summer2021End.HasValue;
@@ -151,7 +153,7 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            SetStandingsOpen((summer2022End ?? spring2022End ?? summer2021End ?? spring2021End ?? summer2020End ?? spring2020End ?? summer2019End ?? spring2019End ?? summer2018End ?? spring2018End) is { } end ? today == end :
+            SetStandingsOpen((spring2023End ?? summer2022End ?? spring2022End ?? summer2021End ?? spring2021End ?? summer2020End ?? spring2020End ?? summer2019End ?? spring2019End ?? summer2018End ?? spring2018End) is { } end ? today == end :
                 today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }
 
@@ -222,7 +224,8 @@ namespace ESportsClub.Club
                 var monthEnd = month.AddMonths(1).AddDays(-1);
                 var tableDay = monthEnd < today ? monthEnd : today;
                 var table = league.GetStandings(tableDay);
-                bool summer2022 = summer2022ScheduleActive && tableDay >= league.Summer2022StartDate;
+                bool spring2023 = spring2023ScheduleActive && tableDay >= league.Spring2023StartDate;
+                bool summer2022 = summer2022ScheduleActive && tableDay >= league.Summer2022StartDate && tableDay < league.Spring2023StartDate;
                 bool spring2022 = spring2022ScheduleActive && tableDay >= league.Spring2022StartDate && tableDay < league.Summer2022StartDate;
                 bool summer2021 = summer2021ScheduleActive && tableDay >= league.Summer2021StartDate && tableDay < league.Spring2022StartDate;
                 bool spring2021 = spring2021ScheduleActive && tableDay >= league.Spring2021StartDate && tableDay < league.Summer2021StartDate;
@@ -233,7 +236,9 @@ namespace ESportsClub.Club
                 bool summer2018 = summer2018ScheduleActive && tableDay >= league.Summer2018StartDate && tableDay < league.Spring2019StartDate;
                 bool spring2018 = spring2018ScheduleActive && tableDay >= league.WinterSeasonStartDate && tableDay < league.Summer2018StartDate;
                 bool summer = tableDay < league.WinterSeasonStartDate && table.SeasonId != league.RegularFixtures[0].SeasonId;
-                if (summer2022)
+                if (spring2023)
+                    title.text = "2023 春季积分榜";
+                else if (summer2022)
                     title.text = "2022 夏季积分榜";
                 else if (spring2022)
                     title.text = "2022 春季积分榜";
@@ -379,11 +384,22 @@ namespace ESportsClub.Club
 
                 bool summer2022Complete = summer2022 && tableDay >= league.GetSummer2022EndDate(tableDay) &&
                     table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
-                if (summer2022Complete && league.GetSummer2022Playoff() is { } summer2022Playoff)
-                    nextSeason = PlayoffCaption(summer2022Playoff);
+                if (summer2022Complete)
+                {
+                    if (league.GetSpring2023Membership(today) is { } springEntry)
+                        nextSeason = FormattableString.Invariant(
+                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                    else if (league.GetSummer2022Playoff() is { } summer2022Playoff)
+                        nextSeason = PlayoffCaption(summer2022Playoff);
+                }
+
+                bool spring2023Complete = spring2023 && tableDay >= league.GetSpring2023EndDate(tableDay) &&
+                    table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
+                if (spring2023Complete && league.GetSpring2023Playoff() is { } spring2023Playoff)
+                    nextSeason = PlayoffCaption(spring2023Playoff);
                 standings.Show(table, closing, nextSeason, summerComplete || spring2018Complete || summer2018Complete ||
                     spring2019Complete || summer2019Complete || spring2020Complete || summer2020Complete ||
-                    spring2021Complete || summer2021Complete || spring2022Complete || summer2022Complete);
+                    spring2021Complete || summer2021Complete || spring2022Complete || summer2022Complete || spring2023Complete);
             }
             else
             {
@@ -419,7 +435,8 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
-            title.text = summer2022ScheduleActive && month >= MonthOf(league.Summer2022StartDate) ? "2022 夏季赛程" :
+            title.text = spring2023ScheduleActive && month >= MonthOf(league.Spring2023StartDate) ? "2023 春季赛程" :
+                summer2022ScheduleActive && month >= MonthOf(league.Summer2022StartDate) ? "2022 夏季赛程" :
                 spring2022ScheduleActive && month >= MonthOf(league.Spring2022StartDate) ? "2022 春季赛程" :
                 summer2021ScheduleActive && month >= MonthOf(league.Summer2021StartDate) ? "2021 夏季赛程" :
                 spring2021ScheduleActive && month >= MonthOf(league.Spring2021StartDate) ? "2021 春季赛程" :
