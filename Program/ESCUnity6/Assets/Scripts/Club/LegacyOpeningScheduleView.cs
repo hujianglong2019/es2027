@@ -44,7 +44,7 @@ namespace ESportsClub.Club
         private DateTime today, month, firstMonth, lastMonth;
         private DateTime calendarEnd;
         private bool summerScheduleActive, spring2018ScheduleActive, summer2018ScheduleActive;
-        private bool spring2019ScheduleActive, summer2019ScheduleActive, spring2020ScheduleActive, summer2020ScheduleActive;
+        private bool spring2019ScheduleActive, summer2019ScheduleActive, spring2020ScheduleActive, summer2020ScheduleActive, spring2021ScheduleActive;
 
         internal bool IsOpen => root.activeInHierarchy;
 
@@ -133,6 +133,8 @@ namespace ESportsClub.Club
             DateTime? summer2019End = league.GetSummer2019EndDate(today);
             DateTime? spring2020End = league.GetSpring2020EndDate(today);
             DateTime? summer2020End = league.GetSummer2020EndDate(today);
+            DateTime? spring2021End = league.GetSpring2021EndDate(today);
+            spring2021ScheduleActive = spring2021End.HasValue;
             summer2020ScheduleActive = summer2020End.HasValue;
             spring2020ScheduleActive = spring2020End.HasValue;
             summer2019ScheduleActive = summer2019End.HasValue;
@@ -142,7 +144,7 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            SetStandingsOpen((summer2020End ?? spring2020End ?? summer2019End ?? spring2019End ?? summer2018End ?? spring2018End) is { } end ? today == end :
+            SetStandingsOpen((spring2021End ?? summer2020End ?? spring2020End ?? summer2019End ?? spring2019End ?? summer2018End ?? spring2018End) is { } end ? today == end :
                 today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }
 
@@ -213,14 +215,17 @@ namespace ESportsClub.Club
                 var monthEnd = month.AddMonths(1).AddDays(-1);
                 var tableDay = monthEnd < today ? monthEnd : today;
                 var table = league.GetStandings(tableDay);
-                bool summer2020 = summer2020ScheduleActive && tableDay >= league.Summer2020StartDate;
+                bool spring2021 = spring2021ScheduleActive && tableDay >= league.Spring2021StartDate;
+                bool summer2020 = summer2020ScheduleActive && tableDay >= league.Summer2020StartDate && tableDay < league.Spring2021StartDate;
                 bool spring2020 = spring2020ScheduleActive && tableDay >= league.Spring2020StartDate && tableDay < league.Summer2020StartDate;
                 bool summer2019 = summer2019ScheduleActive && tableDay >= league.Summer2019StartDate && tableDay < league.Spring2020StartDate;
                 bool spring2019 = spring2019ScheduleActive && tableDay >= league.Spring2019StartDate && tableDay < league.Summer2019StartDate;
                 bool summer2018 = summer2018ScheduleActive && tableDay >= league.Summer2018StartDate && tableDay < league.Spring2019StartDate;
                 bool spring2018 = spring2018ScheduleActive && tableDay >= league.WinterSeasonStartDate && tableDay < league.Summer2018StartDate;
                 bool summer = tableDay < league.WinterSeasonStartDate && table.SeasonId != league.RegularFixtures[0].SeasonId;
-                if (summer2020)
+                if (spring2021)
+                    title.text = "2021 春季积分榜";
+                else if (summer2020)
                     title.text = "2020 夏季积分榜";
                 else if (spring2020)
                     title.text = "2020 春季积分榜";
@@ -315,10 +320,20 @@ namespace ESportsClub.Club
 
                 bool summer2020Complete = summer2020 && tableDay >= league.GetSummer2020EndDate(tableDay) &&
                     table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
-                if (summer2020Complete && league.GetSummer2020Playoff() is { } summer2020Playoff)
-                    nextSeason = PlayoffCaption(summer2020Playoff);
+                if (summer2020Complete)
+                {
+                    if (league.GetSpring2021Membership(today) is { } springEntry)
+                        nextSeason = FormattableString.Invariant(
+                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                    else if (league.GetSummer2020Playoff() is { } summer2020Playoff)
+                        nextSeason = PlayoffCaption(summer2020Playoff);
+                }
+                bool spring2021Complete = spring2021 && tableDay >= league.GetSpring2021EndDate(tableDay) &&
+                    table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
+                if (spring2021Complete && league.GetSpring2021Playoff() is { } spring2021Playoff)
+                    nextSeason = PlayoffCaption(spring2021Playoff);
                 standings.Show(table, closing, nextSeason, summerComplete || spring2018Complete || summer2018Complete ||
-                    spring2019Complete || summer2019Complete || spring2020Complete || summer2020Complete);
+                    spring2019Complete || summer2019Complete || spring2020Complete || summer2020Complete || spring2021Complete);
             }
             else
             {
@@ -354,7 +369,8 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
-            title.text = summer2020ScheduleActive && month >= MonthOf(league.Summer2020StartDate) ? "2020 夏季赛程" :
+            title.text = spring2021ScheduleActive && month >= MonthOf(league.Spring2021StartDate) ? "2021 春季赛程" :
+                summer2020ScheduleActive && month >= MonthOf(league.Summer2020StartDate) ? "2020 夏季赛程" :
                 spring2020ScheduleActive && month >= MonthOf(league.Spring2020StartDate) ? "2020 春季赛程" :
                 summer2019ScheduleActive && month >= MonthOf(league.Summer2019StartDate) ? "2019 夏季赛程" :
                 spring2019ScheduleActive && month >= MonthOf(league.Spring2019StartDate) ? "2019 春季赛程" :
