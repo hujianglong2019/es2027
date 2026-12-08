@@ -24,6 +24,8 @@ namespace ESportsClub.Editor
 
         internal static IEnumerator ValidateWorldCup2021Career() => ValidateWorldCupCareer(2021);
 
+        internal static IEnumerator ValidateWorldCup2022Career() => ValidateWorldCupCareer(2022);
+
         private static IEnumerator ValidateWorldCupCareer(int year)
         {
             var league = CreateLeague();
@@ -60,7 +62,7 @@ namespace ESportsClub.Editor
                 ValidateTransferSellers(league, january, league.GetSpring2020Fixtures);
             }
 
-            if (year == 2021)
+            if (year >= 2021)
             {
                 SettleControlledSeason(league, league.GetSpring2020Fixtures(211, january), 1);
                 SettlePriorWorldCup(league, MidSeason, january);
@@ -75,12 +77,28 @@ namespace ESportsClub.Editor
                 ValidateTransferSellers(league, january, league.GetSpring2021Fixtures);
             }
 
+            if (year >= 2022)
+            {
+                SettleControlledSeason(league, league.GetSpring2021Fixtures(211, january), 1);
+                SettlePriorWorldCup(league, MidSeason, january);
+                var july2021 = league.Summer2021StartDate;
+                (league, _) = Reload(league, july2021);
+                SettleControlledSeason(league, league.GetSummer2021Fixtures(211, july2021), 1);
+                SettlePriorWorldCup(league, GlobalFinals, july2021);
+                (league, january) = Reload(league, league.Spring2022StartDate);
+                Require(league.GetEnrolledLeagueId(january) == 211 &&
+                    league.GetWorldCupStatus(GlobalFinals, january.AddDays(-1)).ChampionTeamId.HasValue,
+                    "The 2022 signup must retain the actual Super League seat and the 2021 World Finals.");
+                ValidateTransferSellers(league, january, league.GetSpring2022Fixtures);
+            }
+
             var spring = year switch
             {
                 2018 => league.GetSpring2018Fixtures(211, january),
                 2019 => league.GetSpring2019Fixtures(211, january),
                 2020 => league.GetSpring2020Fixtures(211, january),
-                _ => league.GetSpring2021Fixtures(211, january)
+                2021 => league.GetSpring2021Fixtures(211, january),
+                _ => league.GetSpring2022Fixtures(211, january)
             };
             SettleControlledSeason(league, spring, 1);
             var springEnd = spring[^1].Date.Date.AddDays(1);
@@ -96,10 +114,11 @@ namespace ESportsClub.Editor
                 Require(springEnd == new DateTime(2020, 5, 28) && groupStart == new DateTime(2020, 6, 8) &&
                     semifinalDate == new DateTime(2020, 6, 13) && prizeDay == new DateTime(2020, 6, 16),
                     "The original leap-year competition offsets must advance one calendar day after February.");
-            if (year == 2021)
-                Require(springEnd == new DateTime(2021, 5, 29) && groupStart == new DateTime(2021, 6, 9) &&
-                    semifinalDate == new DateTime(2021, 6, 14) && prizeDay == new DateTime(2021, 6, 17),
-                    "The 2021 spring and Midseason offsets must follow the original non-leap year.");
+            if (year >= 2021)
+                Require(springEnd == new DateTime(year, 5, 29) && groupStart == new DateTime(year, 6, 9) &&
+                    juneQualification == new DateTime(year, 6, 1) && semifinalDate == new DateTime(year, 6, 14) &&
+                    finalDate == new DateTime(year, 6, 16) && prizeDay == new DateTime(year, 6, 17),
+                    "The spring and Midseason offsets must follow the original non-leap year.");
             league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
             Require(league.GetWorldCupStatus(MidSeason, payrollDay).Entry == LegacyOpeningLeague.WorldCupEntry.BeforeQualification &&
                 league.GetNextPlayerFixture(springEnd, _ => false) == null,
@@ -210,24 +229,31 @@ namespace ESportsClub.Editor
                 Require(league.Balance == cash + 400000 && league.CupPoints == points + 200 &&
                     league.GetWorldCupStatus(MidSeason, prizeDay).ChampionTeamId == playerId,
                     "The claimed reward and June title must survive reload.");
-                if (year == 2021)
+                if (year >= 2021)
                 {
                     Show(league, prizeDay);
-                    var juneEnd = new DateTime(2021, 6, 30);
+                    var juneEnd = new DateTime(year, 6, 30);
                     var closing = ContinueSummer2019Calendar(home, advance, juneEnd);
                     while (closing.MoveNext())
                         yield return closing.Current;
                     var junePayroll = ButtonByName("Confirm Payroll");
                     Require(junePayroll != null && junePayroll.IsInteractable(),
                         "June payroll must still be available at the spring career boundary.");
+                    long beforePayroll = league.Balance;
+                    long payroll = (long)typeof(LegacyOpeningLeague).GetMethod("MonthlyPayrollOn", Internal)
+                        .Invoke(league, new object[] { juneEnd });
+                    junePayroll.onClick.Invoke();
                     junePayroll.onClick.Invoke();
 
                     var (archived, archivedDay) = Reload(league, juneEnd);
-                    Require(archivedDay == juneEnd && archived.GetWorldCupStatus(MidSeason, archivedDay).ChampionTeamId == playerId &&
-                        archived.GetWorldCupStatus(GlobalFinals, new DateTime(2020, 12, 31)).ChampionTeamId.HasValue,
-                        "The June checkpoint must preserve both the new title and the archived 2020 finals.");
+                    Require(archivedDay == juneEnd && archived.Balance == beforePayroll - payroll &&
+                        archived.GetWorldCupStatus(MidSeason, archivedDay).ChampionTeamId == playerId &&
+                        archived.GetWorldCupStatus(GlobalFinals, new DateTime(year - 1, 12, 31)).ChampionTeamId.HasValue,
+                        "The June checkpoint must preserve the paid salary, the new title and the previous year's Finals.");
                     league = archived;
-                    Debug.Log("2021 Midseason career passed: actual tables, native BO1 and BO5, partial-series reload, June 17 prize and June 30 payroll.");
+                    Debug.Log($"{year} Midseason career passed: actual tables, native BO1 and BO5, partial-series reload, June 17 prize and June 30 payroll.");
+                    if (year == 2022)
+                        yield break;
                 }
 
                 var december = ValidateDecemberWorldCup(league, home, year);
