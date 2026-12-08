@@ -37,7 +37,9 @@ namespace ESportsClub.Editor
 
             var checkpoint = InvokeRegionalCup(summer2023, "CaptureCheckpoint", december);
             checkpoint.GetType().GetField("careerPlayoffs").SetValue(checkpoint, null);
-            var legacyCheckpoint = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            var legacyJson = JsonUtility.ToJson(checkpoint).Replace("\"careerPlayoffs\":[],", "");
+            Require(!legacyJson.Contains("\"careerPlayoffs\""), "The older JSON fixture must omit the new postseason field.");
+            var legacyCheckpoint = JsonUtility.FromJson(legacyJson, checkpoint.GetType());
             var (oldSave, oldDay) = ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(legacyCheckpoint, "Restore");
             Require(oldDay == december && oldSave.GetEnrolledLeagueId(oldDay) == 231 &&
                 oldSave.GetCareerSeasonMembership(spring)?.LeagueId == springDivision,
@@ -130,12 +132,16 @@ namespace ESportsClub.Editor
                     CareerDivisions.All(id => originalHistory[id].SequenceEqual(yearArchive.GetSummer2023Standings(id, december).Rows)),
                     "The December qualifier and historical domestic tables must keep their own complete standings.");
 
-                InvokeRegionalCup(home, "Show", yearArchive, end2024);
+                var (decemberArchive, decemberDay) = Reload(yearArchive, end2024.AddDays(-1));
+                InvokeRegionalCup(home, "Show", decemberArchive, decemberDay);
+                step = ContinueSummer2019Calendar(home, advance, end2024);
+                while (step.MoveNext())
+                    yield return step.Current;
                 Pay2020ValidationPayroll(home);
                 step = ContinueSummer2019Calendar(home, advance, january2025);
                 while (step.MoveNext())
                     yield return step.Current;
-                var (continued, continuedDay) = Reload(yearArchive, january2025);
+                var (continued, continuedDay) = Reload(decemberArchive, january2025);
                 Require(continuedDay == january2025 && continued.GetCareerSeasonMembership(january2025).HasValue &&
                     CareerDivisions.All(id => continued.GetCareerSeasonFixtures(id, january2025).Count == 132 &&
                         continued.GetCareerSeasonFixtures(id, new DateTime(2025, 7, 1)).Count == 0) &&
