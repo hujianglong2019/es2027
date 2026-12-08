@@ -103,12 +103,14 @@ namespace ESportsClub.Club
 
         private IEnumerable<LeagueTeam> GetRegisteredCupTeams(string division, DateTime day)
         {
-            if (division == "KR")
-                return new[] { "KR4", "KR3", "KR2", "KR1" }.SelectMany(tier => GetRegisteredCupTeams(tier, day));
+            if (division is "CN" or "KR")
+                return new[] { 4, 3, 2, 1 }.SelectMany(tier => GetRegisteredCupTeams(division + tier, day));
             int level = division[2] - '0';
+            if (level == 1)
+                return GetWorldAiDivision(division).Teams;
             if (division.StartsWith("CN", StringComparison.Ordinal))
                 return GetCupDomesticTeams(level, day);
-            if (day.Year == OpeningDate.Year || level == 1)
+            if (day.Year == OpeningDate.Year)
                 return GetWorldAiDivision(division).Teams;
             var schedule = GetWorldForeignSchedule(division, day);
             var region = GetWorldAiRegion(division.Substring(0, 2));

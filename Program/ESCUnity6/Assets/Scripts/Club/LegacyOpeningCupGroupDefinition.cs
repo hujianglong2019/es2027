@@ -82,7 +82,7 @@ namespace ESportsClub.Club
                 PlayoffSeeds.Length != playoffTeams || PlayoffSeeds.Distinct().Count() != playoffTeams ||
                 PlayoffDays.Length != playoffRounds ||
                 !PlayoffDays.SequenceEqual(PlayoffDays.Distinct().OrderBy(day => day)) || PlayoffDays[0] < groupDuration ||
-                PlayoffFormats.Length != PlayoffDays.Length || PlayoffFormats.Any(format => format != 3))
+                PlayoffFormats.Length != PlayoffDays.Length || PlayoffFormats.Any(format => format is not (1 or 3)))
                 throw new InvalidDataException($"{context} has an invalid playoff bracket.");
         }
 
