@@ -71,10 +71,12 @@ namespace ESportsClub.Club
             var rosters = generator.CreateAiRosters();
             var teams = definition.ClubSlots.Select((slot, index) =>
             {
+                // Level-one club IDs start at 1, which also starts the migrated opening's local team IDs.
+                int teamId = level == 1 ? 100000 + slot.ClubId : slot.ClubId;
                 var members = rosters[index].Select((member, position) => new LeagueMember(
-                    200000 + slot.ClubId * 100 + position, slot.ClubId, member.Member, member.Contract,
+                    200000 + slot.ClubId * 100 + position, teamId, member.Member, member.Contract,
                     0, member.Member.Growth.Personality, member.Member.Growth.TeamClaims, NoRelations)).ToArray();
-                return new LeagueTeam(slot.ClubId, slot.ClubId, slot.ClubId, slot.Name, identities[index].Badge,
+                return new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, identities[index].Badge,
                     slot.Nation, identities[index].Region, members, new LegacyOpeningMobaTactics(
                         definition.MobaTactics[slot.TeamTemplateId], members.Length, definition.StarterRules.Development));
             }).ToArray();

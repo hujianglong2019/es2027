@@ -53,7 +53,8 @@ namespace ESportsClub.Club
 
         public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable badge, LuaTable rerolls, LuaTable members,
             LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys,
-            LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development, LuaTable memberScope, LuaTable names)
+            LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development, LuaTable memberScope,
+            LuaTable names, bool requirePlayerRerollSchemes)
         {
             Growth = growth;
             Development = development;
@@ -102,7 +103,8 @@ namespace ESportsClub.Club
                     schemes.Add(pools);
                 }
             });
-            if (schemes.Count == 0)
+            // The original creates AI rosters from CfgTeamRandom even where no player reroll is configured.
+            if (requirePlayerRerollSchemes && schemes.Count == 0)
                 throw new InvalidDataException($"No CfgPlayerMemberRandom schemes for league {config.LeagueId}.");
             Schemes = schemes.ToArray();
 

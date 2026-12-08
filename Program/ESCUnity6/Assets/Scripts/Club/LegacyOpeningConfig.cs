@@ -295,7 +295,7 @@ namespace ESportsClub.Club
                 });
                 using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
                 config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
-                    abilityKeys, growth, development, memberScope, names);
+                    abilityKeys, growth, development, memberScope, names, requirePlayerRerollSchemes: supportedOpening);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);
                 if (!supportedOpening)
