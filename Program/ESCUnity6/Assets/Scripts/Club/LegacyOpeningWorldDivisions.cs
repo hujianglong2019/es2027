@@ -130,10 +130,7 @@ namespace ESportsClub.Club
             if (leagueId == top.Config.LeagueId)
             {
                 if (day.Year == WinterSeasonStartDate.Year)
-                {
-                    var summer = WinterSeasonStartDate.AddDays(top.Config.SeasonStartDays[1] - 1);
-                    return day.Date < summer ? GetSpring2018Fixtures(leagueId, day) : Array.Empty<Fixture>();
-                }
+                    return day.Date < Summer2018StartDate ? GetSpring2018Fixtures(leagueId, day) : GetSummer2018Fixtures(leagueId, day);
                 return day.Date < NextSeasonStartDate ? top.Fixtures : GetSummerRegularFixtures(leagueId, day);
             }
             return GetWorldForeignSchedule(tag, day);
@@ -147,7 +144,7 @@ namespace ESportsClub.Club
             if (leagueId == GetTopRoster().Config.LeagueId)
             {
                 if (day.Year == WinterSeasonStartDate.Year)
-                    return GetSpring2018Standings(leagueId, day);
+                    return day.Date < Summer2018StartDate ? GetSpring2018Standings(leagueId, day) : GetSummer2018Standings(leagueId, day);
                 if (day.Date >= NextSeasonStartDate)
                     return GetSummerStandings(leagueId, day);
                 var top = GetTopLeague();
