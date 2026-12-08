@@ -37,13 +37,14 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             pregameNav.SetSelected(false);
             training ??= new LegacyOpeningTrainingView(transform, funds.font,
-                () => CheckpointChanged?.Invoke(currentDate), CloseTraining);
+                () => CheckpointChanged?.Invoke(currentDate), CloseTraining, OpenMobaResearch);
             trainingNav.SetSelected(true);
             training.Show(league, currentDate);
         }
 
         private void CloseTraining()
         {
+            research?.Close();
             training?.Close();
             trainingNav?.SetSelected(false);
         }

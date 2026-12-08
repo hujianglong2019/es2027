@@ -27,7 +27,7 @@ namespace ESportsClub.Club
         private bool withCoach;
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
-        internal LegacyOpeningTrainingView(Transform parent, Font font, Action changed, Action close)
+        internal LegacyOpeningTrainingView(Transform parent, Font font, Action changed, Action close, Action openResearch = null)
         {
             this.changed = changed;
             root = Rect("Club Training", parent, Vector2.zero, Vector2.one);
@@ -36,6 +36,9 @@ namespace ESportsClub.Club
             Text Heading(string name, RectTransform container, string caption, float left, float right) =>
                 Label(name, container, font, caption, 24, new Vector2(left, 0.9f), new Vector2(right, 0.98f), TextAnchor.MiddleLeft);
             Heading("Training Heading", panel, "专项训练", 0.03f, 0.67f);
+            if (openResearch != null)
+                AddButton("Open MOBA Skill Research", panel, font, "技巧研发", new Vector2(0.69f, 0.915f),
+                    new Vector2(0.85f, 0.97f), () => openResearch());
             AddButton("Close Club Training", panel, font, "返回", new Vector2(0.87f, 0.915f), new Vector2(0.97f, 0.97f), () => close());
 
             var roster = ColorPanel("Training Member List", panel, ListColor, 0.03f, 0.06f, 0.27f, 0.88f);

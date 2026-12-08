@@ -24,13 +24,13 @@ namespace ESportsClub.Club
             internal readonly Func<bool> IsRead, Pending;
             internal readonly Action MarkRead;
             internal readonly Func<bool> Acknowledge;
-            internal readonly int? OfferId;
+            internal readonly int? OfferId, ResearchId;
 
             internal SocialMail(Email type, int id, DateTime day, string title, string sender, string body,
                 Func<bool> isRead, Func<bool> pending, Action markRead, Func<bool> acknowledge, int? offerId = null,
-                string acknowledgeLabel = "确认") =>
-                (Key, Day, Title, Sender, Body, IsRead, Pending, MarkRead, Acknowledge, OfferId, AcknowledgeLabel) =
-                ((type, id), day, title, sender, body, isRead, pending, markRead, acknowledge, offerId, acknowledgeLabel);
+                string acknowledgeLabel = "确认", int? researchId = null) =>
+                (Key, Day, Title, Sender, Body, IsRead, Pending, MarkRead, Acknowledge, OfferId, AcknowledgeLabel, ResearchId) =
+                ((type, id), day, title, sender, body, isRead, pending, markRead, acknowledge, offerId, acknowledgeLabel, researchId);
         }
 
         private readonly Dictionary<(Email, int), LegacyOpeningMailGroup> socialGroups = new();
@@ -40,10 +40,25 @@ namespace ESportsClub.Club
         private Text socialTitle, socialBody, socialAcknowledgeLabel;
         private Button socialViewOffer, socialAcknowledge;
         internal event Action SocialNoticeChanged;
-        internal event Action<int> SocialOfferRequested;
+        internal event Action<int> SocialOfferRequested, SocialResearchRequested;
 
         private IEnumerable<SocialMail> SocialMailOnDate()
         {
+            foreach (var project in league.MobaResearch.Visible(currentDate))
+            {
+                string status = project.Status switch
+                {
+                    LegacyOpeningMobaResearch.State.Ready => "待学习",
+                    LegacyOpeningMobaResearch.State.Learned => "已学习",
+                    _ => "已放弃"
+                };
+                yield return new SocialMail(Email.PlayerResearch, project.Id, project.DueOn, "选手技巧研发完成",
+                    project.CoachName, $"{project.MemberName}完成了 {project.Skill.Stars} 星技巧研发。\n{status}",
+                    () => project.IsRead, () => project.Status == LegacyOpeningMobaResearch.State.Ready &&
+                        league.MobaResearch.HasPending, () => league.MobaResearch.MarkRead(project.Id),
+                    acknowledge: null, researchId: project.Id);
+            }
+
             foreach (var result in league.TeamRelations.Visible(currentDate))
             {
                 string activity = LegacyOpeningCoachView.TeamActivityLabel(result.Activity.NameKey);
@@ -103,7 +118,9 @@ namespace ESportsClub.Club
         {
             foreach (var group in socialGroups.Values)
                 group.gameObject.SetActive(false);
-            visibleSocial = category.value is 0 or TeamCategory ? SocialMailOnDate()
+            visibleSocial = category.value is 0 or TeamCategory or PlayerCategory ? SocialMailOnDate()
+                .Where(item => category.value == 0 || (item.Key.Type == Email.PlayerResearch
+                    ? category.value == PlayerCategory : category.value == TeamCategory))
                 .OrderByDescending(item => item.Day).ThenBy(item => item.Key.Type).ThenByDescending(item => item.Key.Id)
                 .ToArray() : Array.Empty<SocialMail>();
             foreach (var item in visibleSocial)
@@ -115,7 +132,7 @@ namespace ESportsClub.Club
                     group.name = "Club Social Mail";
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                    group.Initialize("队伍", () =>
+                    group.Initialize(item.Key.Type == Email.PlayerResearch ? "选手" : "队伍", () =>
                     {
                         var selected = visibleSocial.FirstOrDefault(mail => mail.Key == key);
                         if (selected != null)
@@ -181,7 +198,8 @@ namespace ESportsClub.Club
         {
             socialTitle.text = showingSocial.Title;
             socialBody.text = showingSocial.Body;
-            socialViewOffer.gameObject.SetActive(showingSocial.OfferId.HasValue);
+            socialViewOffer.gameObject.SetActive(showingSocial.OfferId.HasValue || showingSocial.ResearchId.HasValue);
+            socialViewOffer.GetComponentInChildren<Text>(true).text = showingSocial.ResearchId.HasValue ? "查看研发" : "查看外交";
             socialAcknowledgeLabel.text = showingSocial.AcknowledgeLabel;
             socialAcknowledge.gameObject.SetActive(showingSocial.Acknowledge != null && showingSocial.Pending());
             socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: true);
@@ -207,7 +225,9 @@ namespace ESportsClub.Club
             socialViewOffer = AddButton("View Communication Offer From Mail", socialPanel, sender.font, "查看外交",
                 new Vector2(0.40f, 0.055f), new Vector2(0.67f, 0.17f), () =>
                 {
-                    if (showingSocial?.OfferId is int id)
+                    if (showingSocial?.ResearchId is int researchId)
+                        SocialResearchRequested?.Invoke(researchId);
+                    else if (showingSocial?.OfferId is int id)
                         SocialOfferRequested?.Invoke(id);
                 });
             socialAcknowledge = AddButton("Acknowledge Social Mail", socialPanel, sender.font, "确认",

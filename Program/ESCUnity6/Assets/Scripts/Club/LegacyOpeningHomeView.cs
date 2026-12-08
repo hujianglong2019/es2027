@@ -65,7 +65,7 @@ namespace ESportsClub.Club
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
-            training?.IsOpen == true || health?.IsOpen == true || SocialPanelOpen || DraftOpen || advancing != null;
+            training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -238,7 +238,7 @@ namespace ESportsClub.Club
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
-                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || SocialPanelOpen)
+                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
                 return;
             if (ResumeDraft())
                 return;
@@ -298,6 +298,7 @@ namespace ESportsClub.Club
                 league.ProcessWinterTransferWindow(currentDate);
                 league.TeamRelations.AdvanceThrough(currentDate);
                 league.Communication.AdvanceThrough(currentDate);
+                league.MobaResearch.AdvanceThrough(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
@@ -328,7 +329,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || SocialPanelOpen ||
+            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen ||
                 league.MandatoryClubMailPending ||
                 !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
@@ -584,6 +585,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null)
                 return;
+            CloseTraining();
             CloseSocialPanels();
             CloseScouting();
             finance?.Close();
@@ -602,6 +604,7 @@ namespace ESportsClub.Club
                 mailbox.InjuryHealthRequested += OpenHealth;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;
                 mailbox.SocialOfferRequested += id => OpenCommunication(id);
+                mailbox.SocialResearchRequested += id => OpenMobaResearch(id);
                 mailbox.WinterMarketRequested += OpenWinterMarket;
                 mailbox.FacilityReportRead += () =>
                 {
