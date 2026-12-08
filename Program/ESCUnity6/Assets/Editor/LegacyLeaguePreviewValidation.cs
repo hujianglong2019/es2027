@@ -943,8 +943,8 @@ namespace ESportsClub.Editor
                     "The original welcome letter must still be selectable from the same mailbox.");
                 var readState = Reload(completed, completionDay);
                 reports.Show(readState, completionDay);
-                Require(!receipt.gameObject.activeInHierarchy && Bound<Text>(reports, "unreadCount").text == "0",
-                    "Reopening a saved club must not mark a read completion as new mail.");
+                Require(receipt.gameObject.activeInHierarchy && Bound<Text>(reports, "unreadCount").text == "0",
+                    "Reopening the original inbox must select the latest read mail without marking it unread.");
             }
             finally
             {
