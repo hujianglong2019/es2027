@@ -87,11 +87,12 @@ namespace ESportsClub.Editor
                 var sellers = ((IEnumerable<(LegacyOpeningLeague.LeagueTeam Team, int Level)>)typeof(LegacyOpeningLeague)
                     .GetMethod("GetTransferSellers", Internal).Invoke(league, new object[] { newYear })).ToArray();
                 Require(sellers.Length == 35, "All other clubs in the three domestic divisions must be available as sellers.");
+                int playerSlot = league.Teams.Single(team => team.ClubId == int.MaxValue).OriginalSlotClubId;
                 foreach (int id in new[] { 211, 221, 231 })
                 {
                     int level = league.LeagueOptions.Single(option => option.Id == id).Level;
                     var slots = OpeningRoundSlots(league.GetSpring2022Fixtures(id, newYear))
-                        .Where(slot => slot != league.PlayerTeam.OriginalSlotClubId);
+                        .Where(slot => slot != playerSlot);
                     Require(sellers.Where(seller => seller.Level == level).Select(seller => seller.Team.OriginalSlotClubId).SequenceEqual(slots),
                         "Each seller must use its actual division and slot following the November movements.");
                 }
