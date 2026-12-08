@@ -31,11 +31,10 @@ namespace ESportsClub.Club
         {
             if (fills.Count == 0)
                 fills.Add(segment.GetChild(0).GetComponent<Image>());
-            // Opening generation and rerolls both call ResetEndurance, so all segments are full.
-            int endurance = member.Growth.Endurance;
-            int colorIndex = Array.FindIndex(enduranceColors, entry => endurance <= entry.max);
+            int capacity = member.Growth.Endurance;
+            int colorIndex = Array.FindIndex(enduranceColors, entry => member.Endurance <= entry.max);
             Color color = enduranceColors[colorIndex < 0 ? enduranceColors.Length - 1 : colorIndex].color;
-            while (fills.Count < endurance)
+            while (fills.Count < capacity)
             {
                 var cell = Instantiate(segment, segment.parent, false);
                 cell.anchoredPosition = segment.anchoredPosition + new Vector2(segmentStep * fills.Count, 0);
@@ -43,7 +42,8 @@ namespace ESportsClub.Club
             }
             for (int i = 0; i < fills.Count; i++)
             {
-                fills[i].transform.parent.gameObject.SetActive(i < endurance);
+                fills[i].transform.parent.gameObject.SetActive(i < capacity);
+                fills[i].enabled = i < member.Endurance;
                 fills[i].color = color;
             }
 
@@ -52,7 +52,7 @@ namespace ESportsClub.Club
 
         internal int GetOpeningMorale(LegacyStarterRoster.Starter member)
         {
-            int endurance = member.Growth.Endurance;
+            int endurance = member.Endurance;
             // The new member's base morale and calm emotion contribute zero.
             foreach (var band in enduranceMorale)
             {

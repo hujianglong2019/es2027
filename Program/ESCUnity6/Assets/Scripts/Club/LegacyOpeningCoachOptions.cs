@@ -15,7 +15,8 @@ namespace ESportsClub.Club
             public readonly string NamePosition, NameType, NameBuffer, Icon;
             public readonly IReadOnlyList<string> Positions;
             public readonly IReadOnlyList<int> MainFocus;
-            public readonly IReadOnlyList<float> Effects;
+            public readonly IReadOnlyList<float> Effects, Factors;
+            public readonly float AgeEffect;
 
             internal TrainingPlan(int id, LuaTable row)
             {
@@ -32,6 +33,9 @@ namespace ESportsClub.Club
                 Days = Integer(row, "days", context);
                 EnduranceCost = Integer(row, "enduranceCost", context);
                 ExperienceCost = Integer(row, "expCost", context);
+                AgeEffect = (float)Number(row, "ageEffect", context);
+                Factors = Array.AsReadOnly(Enumerable.Range(1, 5)
+                    .Select(index => (float)Number(row, $"a{index}", context)).ToArray());
                 Positions = Array.AsReadOnly(Strings(row, "position", context));
                 MainFocus = Array.AsReadOnly(Integers(row, "mainFocus", context));
                 using var effects = Table(row, "effects", context);

@@ -48,7 +48,7 @@ namespace ESportsClub.Club
         public sealed class Starter
         {
             public readonly Identity PlayerIdentity;
-            public readonly int TemplateId, Potential, Fans;
+            public readonly int TemplateId, Potential, Fans, Endurance;
             public readonly float BodyEndurance, MentalEndurance;
             public readonly IReadOnlyList<string> Positions;
             public readonly IReadOnlyList<float> Abilities;
@@ -58,12 +58,13 @@ namespace ESportsClub.Club
             internal Starter(Identity identity, int templateId, string[] positions, float[] abilities,
                 int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth, Specialization development)
                 : this(identity, templateId, Array.AsReadOnly(positions), Array.AsReadOnly(abilities),
-                    potential, fans, bodyEndurance, mentalEndurance, growth, development)
+                    potential, fans, bodyEndurance, mentalEndurance, growth, development, growth.Endurance)
             {
             }
 
             private Starter(Identity identity, int templateId, IReadOnlyList<string> positions, IReadOnlyList<float> abilities,
-                int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth, Specialization development)
+                int potential, int fans, float bodyEndurance, float mentalEndurance, Growth growth, Specialization development,
+                int endurance)
             {
                 PlayerIdentity = identity;
                 TemplateId = templateId;
@@ -71,6 +72,7 @@ namespace ESportsClub.Club
                 Abilities = abilities;
                 Potential = potential;
                 Fans = fans;
+                Endurance = endurance;
                 BodyEndurance = bodyEndurance;
                 MentalEndurance = mentalEndurance;
                 Growth = growth;
@@ -82,7 +84,11 @@ namespace ESportsClub.Club
 
             internal Starter WithIdentity(Identity identity) =>
                 new(identity, TemplateId, Positions, Abilities,
-                    Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development);
+                    Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development, Endurance);
+
+            internal Starter WithTraining(IReadOnlyList<float> abilities, int endurance) =>
+                new(PlayerIdentity, TemplateId, Positions, abilities,
+                    Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development, endurance);
 
             internal float GetOverallRating(float magnification) => GetOverallAbility() / Abilities.Count * magnification;
 

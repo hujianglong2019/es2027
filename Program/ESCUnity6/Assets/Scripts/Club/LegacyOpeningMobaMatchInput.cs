@@ -43,7 +43,7 @@ namespace ESportsClub.Club
                 RecallHealthFraction = recallHealthFraction;
 
                 // The opening uses full endurance, calm emotion and zero base morale.
-                var morale = rules.GetOpeningMorale(member.Draft.Growth.Endurance);
+                var morale = rules.GetOpeningMorale(member.Draft.Endurance);
                 ActiveSkillEffectId = morale == Rules.Morale.Bad ? 0 : SelectedSkillEffectId;
                 HeroSkillLevel = Math.Max(0, mastery - (morale == Rules.Morale.Poor ? 1 : 0));
                 float positionMultiplier = string.Equals(member.Draft.Positions[0], lane.ToString(),

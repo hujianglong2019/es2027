@@ -52,7 +52,8 @@ namespace ESportsClub.Club
 
         public sealed class LeagueMember
         {
-            public readonly int Id, TeamId, Experience;
+            public readonly int Id, TeamId;
+            public readonly float Experience;
             public readonly LegacyStarterRoster.Starter Draft;
             public readonly LegacyOpeningContracts.Terms Contract;
             public readonly float Personality;
@@ -60,7 +61,7 @@ namespace ESportsClub.Club
             public readonly IReadOnlyDictionary<int, float> Relations;
 
             internal LeagueMember(int id, int teamId, LegacyStarterRoster.Starter draft, LegacyOpeningContracts.Terms contract,
-                int experience, float personality, IReadOnlyList<int> claims, IReadOnlyDictionary<int, float> relations)
+                float experience, float personality, IReadOnlyList<int> claims, IReadOnlyDictionary<int, float> relations)
             {
                 Id = id;
                 TeamId = teamId;
@@ -74,6 +75,9 @@ namespace ESportsClub.Club
 
             internal LeagueMember WithDraft(LegacyStarterRoster.Starter draft) =>
                 new(Id, TeamId, draft, Contract, Experience, Personality, TeamClaims, Relations);
+
+            internal LeagueMember WithDevelopment(float experience, LegacyStarterRoster.Starter draft) =>
+                new(Id, TeamId, draft, Contract, experience, Personality, TeamClaims, Relations);
         }
 
         public sealed class LeagueTeam
@@ -220,10 +224,10 @@ namespace ESportsClub.Club
         private LegacyOpeningPayroll payroll;
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
-            HasPendingWinterTransfer;
+            HasPendingWinterTransfer || training?.HasPending == true;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
-            WinterTransferUnread + LeagueSponsorUnread;
+            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0);
 
         // Confirmed wage reports are unavoidable expenses in EMFinance.Expense.
         internal void DebitPayroll(long amount) => Balance = checked(Balance - amount);
@@ -524,6 +528,8 @@ namespace ESportsClub.Club
                 CupSponsors.Lock(input.Fixture);
             bool recorded = RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
                 finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
+            if (recorded && statistics != null)
+                Training.RecordGame(input.Fixture, finish.WinnerSide, statistics);
             if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
                 RecordWorldCupPlayerResult(input.Fixture);
             else if (recorded && input.Fixture.IsCup && !input.Fixture.IsWorldCup)

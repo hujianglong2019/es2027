@@ -1,0 +1,478 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ESportsClub.Configuration;
+using UnityEngine;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+using Plan = ESportsClub.Club.LegacyOpeningCoachOptions.TrainingPlan;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningTraining
+    {
+        private static readonly string[] Positions = { "Top", "Jungle", "Mid", "Adc", "Support" };
+        private static readonly Lazy<Rules> TrainingRules = new(() => new Rules());
+
+        private sealed class Rules
+        {
+            internal readonly Plan[] Initial;
+            internal readonly (int Threshold, float Factor)[] Age, Third;
+            internal readonly Dictionary<int, float> TraitBonus = new();
+            internal readonly int RecoveryDays;
+
+            internal Rules()
+            {
+                using var lua = new LuaEnv();
+                using var common = LuaConfigLoader.LoadTable(lua, Asset("Configuration/Lua/global_params.lua"), "CfgCommon");
+                using var initial = Table(common, "initialTrainingPlanMOBA", "CfgCommon");
+                using var recovery = Table(common, "baseEnduranceRecover", "CfgCommon");
+                RecoveryDays = Integer(recovery, "value", "baseEnduranceRecover");
+                using var scope = LuaConfigLoader.LoadScope(lua, Asset("Configuration/LegacyOpening/CfgTraining.lua"));
+                using var plans = Table(scope, "CfgTraining", "CfgTraining.lua");
+                Initial = Integers(initial, "value", "initialTrainingPlanMOBA").Select(id =>
+                {
+                    using var row = Table(plans, id, "CfgTraining");
+                    return new Plan(id, row);
+                }).ToArray();
+                Age = Coefficients(scope, "CfgTrainingAgeEffect", "trainingEffect");
+                Third = Coefficients(scope, "CfgTopHighAbility", "num");
+
+                using var members = LuaConfigLoader.LoadScope(lua, Asset("Configuration/LegacyOpening/CfgTeamMember.lua"));
+                using var effects = Table(members, "CfgTeamMemberEffect", "CfgTeamMember.lua");
+                using var traits = Table(members, "CfgTeamMemberCharacteristic", "CfgTeamMember.lua");
+                traits.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                    {
+                        float bonus = 0f;
+                        foreach (int effect in Integers(row, "effect", $"CfgTeamMemberCharacteristic[{id}]"))
+                        {
+                            using var entry = Table(effects, effect, "CfgTeamMemberEffect");
+                            if (entry.Get<string>("type") != "trainingAdd")
+                                continue;
+                            using var values = Table(entry, "param", $"CfgTeamMemberEffect[{effect}]");
+                            bonus += (float)Number(values, 1, "trainingAdd");
+                        }
+                        if (bonus != 0f)
+                            TraitBonus.Add(id, bonus);
+                    }
+                });
+            }
+
+            private static TextAsset Asset(string path) => Resources.Load<TextAsset>(path) ??
+                throw new InvalidDataException($"Training configuration {path} is missing.");
+
+            private static (int, float)[] Coefficients(LuaTable scope, string name, string factor)
+            {
+                using var rows = Table(scope, name, "CfgTraining.lua");
+                var values = new SortedDictionary<int, float>();
+                rows.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                        values.Add(id, (float)Number(row, factor, $"{name}[{id}]"));
+                });
+                return values.Select(pair => (pair.Key, pair.Value)).ToArray();
+            }
+        }
+
+        internal sealed class ActivePlan
+        {
+            internal int MemberId { get; }
+            internal int PlanId => Definition.Id;
+            internal Plan Definition { get; }
+            internal DateTime Started { get; }
+            internal DateTime EndsOn => Started.AddDays(Definition.Days);
+            internal bool WithCoach { get; }
+            internal IReadOnlyList<float> Before { get; }
+
+            internal ActivePlan(int memberId, Plan plan, DateTime started, bool withCoach, IReadOnlyList<float> before) =>
+                (MemberId, Definition, Started, WithCoach, Before) = (memberId, plan, started, withCoach, before);
+        }
+
+        internal sealed class Completion
+        {
+            internal int MemberId { get; }
+            internal string MemberName { get; }
+            internal int PlanId { get; }
+            internal DateTime Started { get; }
+            internal IReadOnlyList<float> Before { get; }
+            internal IReadOnlyList<float> After { get; }
+
+            internal Completion(int id, string name, int planId, DateTime started,
+                IReadOnlyList<float> before, IReadOnlyList<float> after) =>
+                (MemberId, MemberName, PlanId, Started, Before, After) = (id, name, planId, started, before, after);
+        }
+
+        internal sealed class Report
+        {
+            internal DateTime Day { get; }
+            internal IReadOnlyList<Completion> Completions { get; }
+            internal bool IsRead { get; set; }
+            internal bool IsAcknowledged { get; set; }
+
+            internal Report(DateTime day, Completion[] completions, bool read = false, bool acknowledged = false) =>
+                (Day, Completions, IsRead, IsAcknowledged) = (day, Array.AsReadOnly(completions), read, acknowledged);
+        }
+
+        [Serializable]
+        internal sealed class Saved
+        {
+            public long throughTicks;
+            public int recovery;
+            public PlayerEntry[] players;
+            public CourseEntry[] courses;
+            public ReportEntry[] reports;
+        }
+
+        [Serializable]
+        internal struct PlayerEntry
+        {
+            public int id, endurance;
+            public float experience;
+            public float[] abilities;
+        }
+
+        [Serializable]
+        internal struct CourseEntry
+        {
+            public int id, planId;
+            public long startedTicks;
+            public bool withCoach;
+            public float[] before;
+        }
+
+        [Serializable]
+        internal struct ReportEntry
+        {
+            public long dayTicks;
+            public bool read, acknowledged;
+            public CompletionEntry[] completions;
+        }
+
+        [Serializable]
+        internal struct CompletionEntry
+        {
+            public int id, planId;
+            public long startedTicks;
+            public string name;
+            public float[] before, after;
+        }
+
+        private readonly LegacyOpeningLeague league;
+        private readonly Dictionary<int, ActivePlan> active = new();
+        private readonly List<Report> reports = new();
+        private IReadOnlyList<Plan> plans;
+        private DateTime through;
+        private int recovery;
+
+        internal LegacyOpeningTraining(LegacyOpeningLeague league) => (this.league, through) = (league, league.OpeningDate);
+
+        internal IReadOnlyList<Plan> Plans => plans ??= Array.AsReadOnly(TrainingRules.Value.Initial
+            .Concat(league.Coach?.Staff.TrainingPlans ?? Array.Empty<Plan>()).GroupBy(plan => plan.Id)
+            .Select(group => group.First()).ToArray());
+        internal int GuidedCount => active.Values.Count(plan => plan.WithCoach);
+        internal int UnreadCount => reports.Count(report => !report.IsRead);
+        internal bool HasPending => reports.Any(report => !report.IsAcknowledged);
+        internal ActivePlan GetActive(int memberId) => active.GetValueOrDefault(memberId);
+        internal Plan FindPlan(int planId) => Plans.FirstOrDefault(plan => plan.Id == planId);
+
+        internal string StartBlock(int memberId, int planId, bool withCoach, DateTime day)
+        {
+            if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through)
+                return "当前无法安排特训";
+            var member = league.AllPlayerMembers.FirstOrDefault(player => player.Id == memberId);
+            if (member == null)
+                return "选手已离开俱乐部";
+            if (active.ContainsKey(memberId))
+                return "选手已有特训计划";
+            if (league.RunningMobaDraft != null)
+                return "比赛进行中";
+            if (member.Draft.GetOverallAbility() >= member.Draft.Potential)
+                return "选手能力已达到当前潜力";
+            var plan = FindPlan(planId);
+            if (plan == null)
+                return "此特训方案尚未解锁";
+            if (withCoach && league.Coach == null)
+                return "俱乐部当前没有教练";
+            if (member.Draft.Endurance < plan.EnduranceCost)
+                return "选手体力不足";
+            if (member.Experience < plan.ExperienceCost)
+                return "选手经验不足";
+            return string.Empty;
+        }
+
+        internal bool TryStart(int memberId, int planId, bool withCoach, DateTime day)
+        {
+            if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through)
+                return false;
+            AdvanceThrough(day);
+            if (StartBlock(memberId, planId, withCoach, day).Length != 0)
+                return false;
+            var member = league.AllPlayerMembers.First(player => player.Id == memberId);
+            var plan = FindPlan(planId);
+            league.ReplaceTrainingMember(member, member.Experience - plan.ExperienceCost, member.Draft.Abilities,
+                member.Draft.Endurance - plan.EnduranceCost);
+            active.Add(memberId, new ActivePlan(memberId, plan, day.Date, withCoach, member.Draft.Abilities));
+            return true;
+        }
+
+        internal bool TryStop(int memberId, DateTime day)
+        {
+            if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through ||
+                league.RunningMobaDraft != null)
+                return false;
+            AdvanceThrough(day);
+            return active.Remove(memberId);
+        }
+
+        internal void AdvanceThrough(DateTime day)
+        {
+            if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date <= through)
+                return;
+            var rules = TrainingRules.Value;
+            while (through < day.Date)
+            {
+                through = through.AddDays(1);
+                var members = league.AllPlayerMembers.OrderBy(member => member.Id).ToArray();
+                foreach (int id in active.Keys.Except(members.Select(member => member.Id)).ToArray())
+                    active.Remove(id);
+
+                bool recover = --recovery <= 0;
+                if (recover)
+                    recovery = rules.RecoveryDays;
+                var completions = new List<Completion>();
+                foreach (var member in members)
+                {
+                    var draft = member.Draft;
+                    int endurance = recover ? Math.Min(draft.Endurance + 1, draft.Growth.Endurance) : draft.Endurance;
+                    var abilities = draft.Abilities;
+                    if (active.TryGetValue(member.Id, out var course))
+                    {
+                        if (through >= course.EndsOn)
+                        {
+                            active.Remove(member.Id);
+                            completions.Add(new Completion(member.Id, draft.PlayerIdentity.Nickname,
+                                course.PlanId, course.Started, course.Before, abilities));
+                        }
+                        else
+                            abilities = Train(member, course, through, rules);
+                    }
+                    if (endurance != draft.Endurance || abilities != draft.Abilities)
+                        league.ReplaceTrainingMember(member, member.Experience, abilities, endurance);
+                }
+                if (completions.Count != 0 && league.Settings.IsEmailEnabled(Email.PlayerTrainingResult))
+                    reports.Add(new Report(through, completions.ToArray()));
+            }
+        }
+
+        private IReadOnlyList<float> Train(Member member, ActivePlan course, DateTime day, Rules rules)
+        {
+            var draft = member.Draft;
+            int age = day.Year - draft.PlayerIdentity.BirthDate.Year;
+            var plan = course.Definition;
+            float ageFactor = age >= plan.MinAge && age <= plan.MaxAge ? plan.AgeEffect :
+                Coefficient(rules.Age, age, true);
+            float traits = 1f;
+            foreach (int trait in draft.Growth.Traits)
+                traits += rules.TraitBonus.GetValueOrDefault(trait);
+            float coach = 0f;
+            int position = Array.IndexOf(Positions, draft.Positions[0]);
+            if (course.WithCoach && position >= 0 && league.Coach is { } appointment)
+                coach = Math.Clamp(appointment.Staff.Abilities[position] * 0.003f
+                    - 0.06f * Math.Max(0, GuidedCount - 1), 0f, 0.3f);
+            float[] abilities = draft.Abilities.ToArray();
+            for (int index = 0; index < abilities.Length; index++)
+            {
+                if (abilities[index] >= 100f)
+                {
+                    abilities[index] = 100f;
+                    continue;
+                }
+                float third = abilities.OrderByDescending(value => value).ElementAt(2);
+                float growth = plan.Factors[index] / plan.Days * Coefficient(rules.Third, third, false)
+                    * ageFactor * (1f + traits + coach);
+                if (draft.Potential > abilities.Sum())
+                    abilities[index] += growth;
+            }
+            return Array.AsReadOnly(abilities);
+        }
+
+        private static float Coefficient((int Threshold, float Factor)[] rows, float value, bool inclusive)
+        {
+            foreach (var row in rows)
+            {
+                if (value < row.Threshold || (inclusive && value == row.Threshold))
+                    return row.Factor;
+            }
+            return 1f;
+        }
+
+        internal void RecordGame(LegacyOpeningLeague.PlayerFixture fixture, int winner, LegacyOpeningMobaResult.Scorecard card)
+        {
+            AdvanceThrough(fixture.Date);
+            bool won = winner == 0;
+            var opponent = league.GetMatchTeam(fixture.Team2Id);
+            float enemyAbility = opponent.Members.Max(member => member.Draft.GetOverallAbility());
+            var members = league.PlayerTeam.Members.ToDictionary(member => member.Id);
+            foreach (var result in card.Player)
+            {
+                if (!members.TryGetValue(result.MemberId, out var member))
+                    continue;
+                float rating = Rating(result);
+                int rank = 1 + card.Player.Count(other => Rating(other) > rating);
+                float experience = member.Draft.GetOverallAbility() > enemyAbility + 240f ? 0f : 0.34f;
+                experience *= 1f + (rank <= 2 ? 0.5f : 0f) + (won && rank == 1 ? 0.5f : 0f) + (won ? 0.5f : 0f);
+                league.ReplaceTrainingMember(member, Math.Min(member.Draft.Growth.ExperienceMax, member.Experience + experience),
+                    member.Draft.Abilities, Math.Max(0, member.Draft.Endurance - 1));
+            }
+        }
+
+        private static float Rating(LegacyOpeningMobaResult.PlayerStatistics result) =>
+            (result.Kills + result.Assists) / (float)(result.Deaths + 1);
+
+        internal IEnumerable<Report> Visible(DateTime day) => reports
+            .Where(report => report.Day <= day.Date && (!report.IsAcknowledged || report.Day >= day.Date.AddDays(-30)))
+            .OrderByDescending(report => report.Day);
+
+        internal void MarkRead(Report report)
+        {
+            if (reports.Contains(report))
+                report.IsRead = true;
+        }
+
+        internal bool TryAcknowledge(Report report)
+        {
+            if (!reports.Contains(report) || report.IsAcknowledged)
+                return false;
+            report.IsRead = report.IsAcknowledged = true;
+            return true;
+        }
+
+        internal Saved Capture(DateTime day)
+        {
+            var owned = league.AllPlayerMembers.OrderBy(member => member.Id).ToArray();
+            return new Saved
+            {
+                throughTicks = through.Ticks,
+                recovery = recovery,
+                players = owned.Select(member => new PlayerEntry
+                {
+                    id = member.Id, endurance = member.Draft.Endurance, experience = member.Experience,
+                    abilities = member.Draft.Abilities.ToArray()
+                }).ToArray(),
+                courses = owned.Select(member => GetActive(member.Id)).Where(course => course != null)
+                    .Select(course => new CourseEntry
+                    {
+                        id = course.MemberId, planId = course.PlanId, startedTicks = course.Started.Ticks,
+                        withCoach = course.WithCoach, before = course.Before.ToArray()
+                    }).ToArray(),
+                reports = reports.Select(report => new ReportEntry
+                {
+                    dayTicks = report.Day.Ticks, read = report.IsRead, acknowledged = report.IsAcknowledged,
+                    completions = report.Completions.Select(result => new CompletionEntry
+                    {
+                        id = result.MemberId, planId = result.PlanId, name = result.MemberName,
+                        startedTicks = result.Started.Ticks, before = result.Before.ToArray(), after = result.After.ToArray()
+                    }).ToArray()
+                }).ToArray()
+            };
+        }
+
+        internal void Restore(Saved saved, DateTime day)
+        {
+            // Unity's JsonUtility may deserialize a missing object as an empty instance.
+            if (saved == null || (saved.throughTicks == 0 && (saved.players?.Length ?? 0) == 0))
+            {
+                through = day.Date;
+                return;
+            }
+            DateTime restoredThrough = SavedDay(saved.throughTicks, day);
+            if (active.Count != 0 || reports.Count != 0)
+                throw new InvalidOperationException("Restore training only into a fresh opening club.");
+            var owned = league.AllPlayerMembers.ToDictionary(member => member.Id);
+            if (saved.players == null || saved.players.Length != owned.Count ||
+                saved.players.Select(entry => entry.id).Distinct().Count() != owned.Count ||
+                saved.recovery < 0 || saved.recovery > TrainingRules.Value.RecoveryDays)
+                throw new InvalidDataException("Invalid opening training roster.");
+
+            foreach (var entry in saved.players)
+            {
+                if (!owned.TryGetValue(entry.id, out var member) || !float.IsFinite(entry.experience) ||
+                    entry.experience < 0f || entry.experience > member.Draft.Growth.ExperienceMax ||
+                    entry.endurance < 0 || entry.endurance > member.Draft.Growth.Endurance)
+                    throw new InvalidDataException("Invalid opening player development.");
+                league.ReplaceTrainingMember(member, entry.experience, SavedAbilities(entry.abilities), entry.endurance);
+            }
+            foreach (var entry in saved.courses ?? Array.Empty<CourseEntry>())
+            {
+                var plan = FindPlan(entry.planId);
+                DateTime started = SavedDay(entry.startedTicks, restoredThrough);
+                if (!owned.ContainsKey(entry.id) || plan == null || started.AddDays(plan.Days) <= restoredThrough ||
+                    (entry.withCoach && league.Coach == null) ||
+                    !active.TryAdd(entry.id, new ActivePlan(entry.id, plan, started, entry.withCoach, SavedAbilities(entry.before))))
+                    throw new InvalidDataException("Invalid opening training course.");
+            }
+            var dates = new HashSet<DateTime>();
+            foreach (var entry in saved.reports ?? Array.Empty<ReportEntry>())
+            {
+                DateTime delivered = SavedDay(entry.dayTicks, restoredThrough);
+                if (!dates.Add(delivered) || (entry.acknowledged && !entry.read) ||
+                    entry.completions == null || entry.completions.Length == 0 ||
+                    entry.completions.Select(result => result.id).Distinct().Count() != entry.completions.Length)
+                    throw new InvalidDataException("Invalid opening training report.");
+                var completions = entry.completions.Select(result =>
+                {
+                    var plan = FindPlan(result.planId);
+                    DateTime started = SavedDay(result.startedTicks, delivered);
+                    if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrEmpty(result.name))
+                        throw new InvalidDataException("Invalid opening training completion.");
+                    return new Completion(result.id, result.name, plan.Id, started,
+                        SavedAbilities(result.before), SavedAbilities(result.after));
+                }).ToArray();
+                reports.Add(new Report(delivered, completions, entry.read, entry.acknowledged));
+            }
+            through = restoredThrough;
+            recovery = saved.recovery;
+        }
+
+        private DateTime SavedDay(long ticks, DateTime latest)
+        {
+            if (ticks < league.OpeningDate.Ticks || ticks > latest.Date.Ticks || ticks % TimeSpan.TicksPerDay != 0)
+                throw new InvalidDataException("Invalid opening training date.");
+            return new DateTime(ticks);
+        }
+
+        private static IReadOnlyList<float> SavedAbilities(float[] abilities)
+        {
+            if (abilities == null || abilities.Length != Positions.Length ||
+                abilities.Any(ability => !float.IsFinite(ability) || ability < 0f))
+                throw new InvalidDataException("Invalid opening training abilities.");
+            return Array.AsReadOnly((float[])abilities.Clone());
+        }
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningTraining training;
+        internal LegacyOpeningTraining Training => training ??= new LegacyOpeningTraining(this);
+
+        internal void ReplaceTrainingMember(LeagueMember member, float experience, IReadOnlyList<float> abilities, int endurance)
+        {
+            var updated = member.WithDevelopment(experience, member.Draft.WithTraining(abilities, endurance));
+            var team = PlayerTeam;
+            var lineup = team.Members.ToArray();
+            int index = Array.IndexOf(lineup, member);
+            if (index >= 0)
+            {
+                lineup[index] = updated;
+                slots[config.PlayerSlotIndex] = team.WithMembers(lineup);
+            }
+            else if (Reserves.Contains(member))
+                Recruitment.ExchangeReserve(member, updated);
+        }
+    }
+}
