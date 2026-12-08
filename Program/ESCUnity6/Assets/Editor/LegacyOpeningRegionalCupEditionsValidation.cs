@@ -43,6 +43,12 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate Summer 2021 Regional Cups")]
         public static void RunSummer2021() => LegacyOpeningRegularSeasonValidation.ValidateSummerRoundRobinCups2021();
+
+        [MenuItem("Tools/ESports Club/Validate Expanded Spring Cups")]
+        public static void RunExpandedSpringCups() => LegacyOpeningRegularSeasonValidation.ValidateExpandedSpringCups();
+
+        [MenuItem("Tools/ESports Club/Validate Spring 2022 Regional Cups")]
+        public static void RunSpring2022() => LegacyOpeningRegularSeasonValidation.ValidateSpring2022RegionalCups();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
@@ -390,7 +396,7 @@ namespace ESportsClub.Editor
             ValidateSummerRoundRobinCupCircuit(league, 2019);
         }
 
-        internal static void ValidateSummerRoundRobinCups2021()
+        internal static LegacyOpeningLeague ValidateSummerRoundRobinCups2021()
         {
             var league = ValidateSpring2021RegionalCups();
             var spring = new DateTime(2021, 1, 1);
@@ -404,6 +410,139 @@ namespace ESportsClub.Editor
                 (int?)InvokeRegionalCup(InvokeRegionalCup(league, "GetOpeningCupEdition", 36, 2019), "FinalRank") == 1,
                 "The 2021 summer save must retain its spring native group report and the 2019 New York title.");
             Debug.Log("Summer 2021 round robin cups passed after actual exchanges and a full 2017–2021 checkpoint replay.");
+            return league;
+        }
+
+        internal static void ValidateExpandedSpringCups()
+        {
+            var league = CreateLeague();
+            league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+            var openingCruise = InvokeRegionalCup(league, "GetOpeningCupEdition", 4, 2017);
+            Require(!(bool)InvokeRegionalCup(openingCruise, "CanRegister", league.OpeningDate),
+                "The first Cruise signup must already be closed by the original opening date.");
+            ValidateExpandedSpringCupCircuit(league, 2017);
+        }
+
+        internal static void ValidateSpring2022RegionalCups()
+        {
+            var league = ValidateSummerRoundRobinCups2021();
+            PlayRegionalDays(league, new DateTime(2021, 10, 1), new DateTime(2021, 12, 22));
+            var january = new DateTime(2022, 1, 1);
+            var previous = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", january.AddDays(-1)))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            (league, _) = Reload(league, january);
+            var current = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", january))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            Require(current.Length == 12 && previous.Length == 12 && current.Except(previous).Any(),
+                "2022 regional draws must see the actual new Chinese slots after the November exchanges.");
+
+            RegisterRegionalCups(league, january, 4);
+            var cruise = RegionalCupFirstMatch(league, 2022, 4);
+            Require(cruise.Date == new DateTime(2022, 1, 21, 11, 0, 0) && cruise.BestOf == 1,
+                "The January letter must create the original Cruise qualifier.");
+            PlayRegionalDays(league, january, cruise.Date);
+            var semiDay = cruise.Date.Date.AddDays(1);
+            OpenRegionalCupRound(league, semiDay);
+            var semi = league.GetDuePlayerFixture(semiDay, _ => false);
+            Require(semi is { CompetitionId: 4, BestOf: 3, CupRound: 1 }, "Cruise qualifying winners must enter the next-day BO3.");
+            PlayRegionalGame(league, semiDay, native: false, win: true);
+            (league, _) = Reload(league, semiDay);
+            var resumed = league.GetDuePlayerFixture(semiDay, _ => false);
+            Require(resumed is { CompetitionId: 4, BestOf: 3 } && resumed.Team2Id == semi.Team2Id &&
+                league.GetMobaGames(resumed).Count == 1,
+                "The first January cup's partial series must survive the new year checkpoint.");
+            PlayRegionalDays(league, semiDay, semiDay.AddDays(1));
+            ClaimRegionalAward(league, 4, semiDay.AddDays(2), 30000, 10);
+            PlayRegionalDays(league, semiDay.AddDays(2), new DateTime(2022, 1, 31));
+
+            RegisterRegionalCups(league, new DateTime(2022, 2, 1), 501);
+            var youth = RegionalCupFirstMatch(league, 2022, 501);
+            Require(youth.Date == new DateTime(2022, 2, 14, 11, 0, 0) &&
+                !ReadRegionalCup(youth, "SeasonId").Equals(ReadRegionalCup(cruise, "SeasonId")),
+                "The original two shared Lua phases must keep Cruise and Youth as independent competitions.");
+            PlayRegionalDays(league, new DateTime(2022, 2, 1), new DateTime(2022, 2, 16));
+            ClaimYouthCup(league, 2022);
+            PlayRegionalDays(league, new DateTime(2022, 2, 17), new DateTime(2022, 2, 28));
+
+            league = ValidateExpandedSpringCupCircuit(league, 2022);
+            var metro = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", new DateTime(2021, 9, 18)))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().First(match => match.CompetitionId == 26);
+            Require(league.GetMobaResult(metro)?.Statistics != null &&
+                new[] { 2017, 2018, 2020, 2022 }.All(year =>
+                    league.GetMobaResult(RegionalCupFirstMatch(league, year, 501))?.WinnerSide == 0),
+                "A May 2022 checkpoint must retain earlier Youth editions and the 2021 Metro native report.");
+            Debug.Log("Spring 2022 regional cups passed: actual winter exchanges, independent January/February editions, March and May multiple choices and preserved archives.");
+        }
+
+        private static LegacyOpeningLeague ValidateExpandedSpringCupCircuit(LegacyOpeningLeague league, int year)
+        {
+            var march = new DateTime(year, 3, 1);
+            RegisterRegionalCups(league, march, 11, 8);
+            var castle = new DateTime(year, 3, 7);
+            PlayRegionalDays(league, march, castle.AddDays(-1));
+            league = PlayCastleRegionalGroup(league, castle, nativeFirst: year == 2022);
+            int castleRank = (int)InvokeRegionalCup(InvokeRegionalCup(league, "GetOpeningCupEdition", 11, year), "FinalRank");
+            ClaimRegionalAward(league, 11, castle.AddDays(3), castleRank == 1 ? 30000 : castleRank == 2 ? 18000 :
+                castleRank == 3 ? 12000 : 0, castleRank == 1 ? 10 : castleRank == 2 ? 5 : castleRank <= 4 ? 2 : 0);
+            var wheel = new DateTime(year, 3, 21);
+            PlayRegionalDays(league, castle.AddDays(3), wheel.AddDays(-1));
+            VerifyRegionalInvitationPool(league, march, 8, "NA2", "NA2", "WC2");
+            league = PlayThreeRoundRegionalGroup(league, 8, wheel, nativeFirst: false);
+            ClaimRegionalAward(league, 8, wheel.AddDays(1), 8400, 5);
+            PlayRegionalDays(league, wheel.AddDays(1), new DateTime(year, 4, 30));
+
+            var may = new DateTime(year, 5, 1);
+            RegisterRegionalCups(league, may, 16, 17);
+            VerifyRegionalInvitationPool(league, may, 16, "KR2", "KR2", "NA2");
+            VerifyRegionalInvitationPool(league, may, 17, "KR2", "EU2", "EU2");
+            var shark = new DateTime(year, 5, 23);
+            PlayRegionalDays(league, may, shark.AddDays(-1));
+            league = PlayThreeRoundRegionalGroup(league, 16, shark, nativeFirst: false);
+            ClaimRegionalAward(league, 16, shark.AddDays(1), 8400, 5);
+            var knight = new DateTime(year, 5, 25);
+            PlayRegionalDays(league, shark.AddDays(1), knight.AddDays(-1));
+            league = PlayTwoRoundRegionalCup(league, 17, knight, nativeFinal: false);
+            var delivery = knight.AddDays(1);
+            ClaimRegionalAward(league, 17, delivery, 14000, 5);
+            long cash = league.Balance;
+            int points = league.CupPoints;
+            (league, _) = Reload(league, delivery);
+            InvokeRegionalCup(league, "AdvanceOpeningCupThrough", delivery);
+            var archived = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", castle))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().First(match => match.CompetitionId == 11);
+            Require(new[] { 8, 16, 17 }.All(id => (int?)InvokeRegionalCup(
+                    InvokeRegionalCup(league, "GetOpeningCupEdition", id, year), "FinalRank") == 1) &&
+                (year != 2022 || league.GetMobaResult(archived)?.Statistics != null) &&
+                league.Balance == cash && league.CupPoints == points,
+                "The spring cups must keep the exact standings and claimed awards after reload.");
+            Debug.Log($"{year} expanded spring cups passed: original Castle league, Wheel and Shark groups, Knight finals and exact awards.");
+            return league;
+        }
+
+        private static LegacyOpeningLeague PlayCastleRegionalGroup(LegacyOpeningLeague league, DateTime day, bool nativeFirst)
+        {
+            var cup = InvokeRegionalCup(league, "GetOpeningCupEdition", 11, day.Year);
+            var schedule = RegionalCupItems(ReadRegionalCup(cup, "Matches"))
+                .Select(match => (LegacyRegularSchedule.Fixture)ReadRegionalCup(match, "Fixture")).ToArray();
+            Require(schedule.Length == 28 && schedule.All(match => match.Date.Hour == 11 && match.MatchType == 1) &&
+                schedule.GroupBy(match => match.Date.Date).Select(group => group.Count()).SequenceEqual(new[] { 12, 8, 8 }),
+                "Castle must use three, two and two rounds of its original eight-team group on the three consecutive match days.");
+            var firstDay = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", day))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().ToArray();
+            Require(firstDay.Length == 3, "The Castle player must have three games on the first date.");
+            OpenRegionalCupRound(league, day);
+            PlayRegionalGame(league, day, native: nativeFirst, win: true);
+            (league, _) = Reload(league, day);
+            var next = league.GetDuePlayerFixture(day, _ => false);
+            Require(next is { CompetitionId: 11 } && next.Team2Id == firstDay[1].Team2Id &&
+                ReadRegionalCup(next, "MatchId").Equals(ReadRegionalCup(firstDay[1], "MatchId")),
+                "Castle must resume the second of its three first-day group matches.");
+            PlayRegionalDays(league, day, day.AddDays(2));
+            cup = InvokeRegionalCup(league, "GetOpeningCupEdition", 11, day.Year);
+            var rank = RegionalCupItems(InvokeRegionalCup(cup, "GetGroupStandings", 0));
+            Require(rank.Length == 8 && rank.All(team => (int)ReadRegionalCup(team, "Played") == 7),
+                "Castle awards must follow the actual standings after all twenty-eight matches.");
+            return league;
         }
 
         private static LegacyOpeningLeague ValidateSummerRoundRobinCupCircuit(LegacyOpeningLeague league, int year)
