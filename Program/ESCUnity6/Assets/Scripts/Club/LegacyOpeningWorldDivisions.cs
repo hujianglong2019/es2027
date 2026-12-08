@@ -125,15 +125,13 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             var top = GetTopRoster();
             string tag = WorldTopDivisionTag(leagueId);
-            int lastSpringYear = Spring2020StartDate.Year;
-            // The original uses day 182 for the summer split, which falls on June 30 in 2020.
-            if (day.Year < OpeningDate.Year || day.Year > lastSpringYear ||
-                (day.Year == lastSpringYear && day.DayOfYear >= top.Config.SeasonStartDays[1]))
+            int lastLeagueYear = Spring2020StartDate.Year;
+            if (day.Year < OpeningDate.Year || day.Year > lastLeagueYear)
                 return Array.Empty<Fixture>();
             if (leagueId == top.Config.LeagueId)
             {
-                if (day.Year == lastSpringYear)
-                    return GetSpring2020Fixtures(leagueId, day);
+                if (day.Year == lastLeagueYear)
+                    return day.DayOfYear < top.Config.SeasonStartDays[1] ? GetSpring2020Fixtures(leagueId, day) : Array.Empty<Fixture>();
                 if (day.Year > WinterSeasonStartDate.Year)
                     return day.Date < Summer2019StartDate ? GetSpring2019Fixtures(leagueId, day) : GetSummer2019Fixtures(leagueId, day);
                 if (day.Year == WinterSeasonStartDate.Year)
