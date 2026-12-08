@@ -1,0 +1,167 @@
+﻿CfgCommunicationValue={
+	[1]={
+		id=1,
+		desc="鱼塘",
+		money=5000,
+		exp=0.5,
+		hero=1,
+		cupScore=1,
+		credit=10,
+		level5hero=40,
+		level4hero=20,
+		level3hero=6,
+		level2hero=2,
+		level1hero=1,
+		otherSkill=1
+
+	},
+	[2]={
+		id=2,
+		desc="乙级",
+		money=5000,
+		exp=0.5,
+		hero=20,
+		cupScore=10,
+		credit=10,
+		level5hero=40,
+		level4hero=20,
+		level3hero=6,
+		level2hero=2,
+		level1hero=1,
+		otherSkill=1
+
+	},
+	[3]={
+		id=3,
+		desc="甲级",
+		money=5000,
+		exp=0.75,
+		hero=15,
+		cupScore=20,
+		credit=10,
+		level5hero=40,
+		level4hero=20,
+		level3hero=4,
+		level2hero=2,
+		level1hero=1,
+		otherSkill=1
+
+	},
+	[4]={
+		id=4,
+		desc="超级",
+		money=5000,
+		exp=1,
+		hero=10,
+		cupScore=30,
+		credit=10,
+		level5hero=40,
+		level4hero=10,
+		level3hero=4,
+		level2hero=2,
+		level1hero=1,
+		otherSkill=1
+
+	}
+}
+
+CfgCommunicationTrain={
+	[1]={
+		id=1,
+		trainDay=3,
+		enduranceCost=7
+
+	},
+	[2]={
+		id=2,
+		trainDay=5,
+		enduranceCost=11
+
+	},
+	[3]={
+		id=3,
+		trainDay=7,
+		enduranceCost=15
+
+	}
+}
+
+CfgCommunicationTrainHeroOutput={
+	[1]={
+		id=1,
+		desc="鱼塘",
+		noFocusMin=30,
+		noFocusMax=50,
+		focusMin=50,
+		focusMax=80
+
+	},
+	[2]={
+		id=2,
+		desc="乙级",
+		noFocusMin=30,
+		noFocusMax=50,
+		focusMin=80,
+		focusMax=100
+
+	},
+	[3]={
+		id=3,
+		desc="甲级",
+		noFocusMin=30,
+		noFocusMax=50,
+		focusMin=150,
+		focusMax=175
+
+	},
+	[4]={
+		id=4,
+		desc="超级",
+		noFocusMin=30,
+		noFocusMax=50,
+		focusMin=220,
+		focusMax=250
+
+	}
+}
+
+CfgCommunicationTrainExpOutput={
+	[1]={
+		id=1,
+		desc="鱼塘",
+		noFocusMin=0,
+		noFocusMax=1,
+		focusMin=4,
+		focusMax=5
+
+	},
+	[2]={
+		id=2,
+		desc="乙级",
+		noFocusMin=0,
+		noFocusMax=1,
+		focusMin=4,
+		focusMax=5
+
+	},
+	[3]={
+		id=3,
+		desc="甲级",
+		noFocusMin=0,
+		noFocusMax=1,
+		focusMin=4,
+		focusMax=5
+
+	},
+	[4]={
+		id=4,
+		desc="超级",
+		noFocusMin=0,
+		noFocusMax=1,
+		focusMin=4,
+		focusMax=5
+
+	}
+}
+
+
