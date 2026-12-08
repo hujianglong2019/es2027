@@ -250,8 +250,8 @@ namespace ESportsClub.Club
             try
             {
                 UnityRandom.InitState(FixtureSeed(unitySeed));
-                float firstStrength = AiStrength(first);
-                float secondStrength = AiStrength(second);
+                float firstStrength = AiStrength(first, fixture.Date);
+                float secondStrength = AiStrength(second, fixture.Date);
                 int winnerSide = UnityRandom.Range(0f, firstStrength + secondStrength) < firstStrength ? 0 : 1;
 
                 // EMMatch.EndAIMatch consumes one Utility.Random(0, WinCount), even for BO1's only losing score of zero.
@@ -278,12 +278,12 @@ namespace ESportsClub.Club
             }
         }
 
-        private static float AiStrength(LeagueTeam team)
+        private float AiStrength(LeagueTeam team, DateTime kickoff)
         {
             // EMTeam.GetTeamOverall sums the first five raw ability aggregates in starter order.
             float ability = 0;
             foreach (var member in team.Members.Take(LegacyOpeningMobaTactics.StarterCount))
-                ability += member.Draft.GetOverallAbility();
+                ability += GetAiAgedMember(member, kickoff).Draft.GetOverallAbility();
             float squared = ability * ability;
             return squared * squared;
         }

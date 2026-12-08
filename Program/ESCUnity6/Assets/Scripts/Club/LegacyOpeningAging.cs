@@ -80,7 +80,7 @@ namespace ESportsClub.Club
             return showReduction && members.TryGetValue(memberId, out var state) ? state.LastReduction : Array.Empty<float>();
         }
 
-        private IReadOnlyList<float> RollAnnualRates(Member member, int year)
+        internal IReadOnlyList<float> RollAnnualRates(Member member, int year)
         {
             var draft = member.Draft;
             if (year == league.OpeningDate.Year)
@@ -108,14 +108,13 @@ namespace ESportsClub.Club
             var draft = member.Draft;
             var abilities = draft.Abilities.ToArray();
             var reductions = new float[abilities.Length];
-            // The original divides the integer potential before applying the 60 percent threshold.
-            float threshold = (draft.Potential / abilities.Length) * 0.6f;
+            float threshold = AbilityThreshold(draft);
             bool changed = false;
             for (int index = 0; index < abilities.Length; index++)
             {
-                if (annualRates[index] <= 0f || abilities[index] <= threshold)
+                float reduction = MonthlyReduction(abilities[index], annualRates[index], threshold);
+                if (reduction == 0f)
                     continue;
-                float reduction = annualRates[index] / 12f;
                 abilities[index] -= reduction;
                 reductions[index] = reduction;
                 changed = true;
@@ -124,6 +123,13 @@ namespace ESportsClub.Club
                 league.ReplaceTrainingMember(member, member.Experience, Array.AsReadOnly(abilities), draft.Endurance);
             return Array.AsReadOnly(reductions);
         }
+
+        // The original divides the integer potential before applying the 60 percent threshold.
+        internal static float AbilityThreshold(LegacyStarterRoster.Starter draft) =>
+            (draft.Potential / draft.Abilities.Count) * 0.6f;
+
+        internal static float MonthlyReduction(float ability, float annualRate, float threshold) =>
+            annualRate > 0f && ability > threshold ? annualRate / 12f : 0f;
 
         internal Saved Capture()
         {
