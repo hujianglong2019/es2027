@@ -134,11 +134,13 @@ namespace ESportsClub.Club
             list.verticalNormalizedPosition = 1;
             if (payrollReport != null && (category.value == FinanceCategory || league.Payroll.HasPending))
                 OpenPayroll(payrollReport);
+            else if (transfer != null && league.HasPendingWinterTransfer)
+                OpenWinterTransfer(transfer);
             else if (registration != null && league.HasPendingCupRegistration)
                 OpenRegistration(registration);
             else if (cupAward != null && (category.value == CupCompetitionCategory || league.HasPendingCupRewards))
                 OpenCupReward(cupAward);
-            else if (transfer != null && (category.value == TransferCategory || league.HasPendingWinterTransfer))
+            else if (transfer != null && category.value == TransferCategory)
                 OpenWinterTransfer(transfer);
             else if (registration != null && category.value == CupCompetitionCategory)
                 OpenRegistration(registration);
