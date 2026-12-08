@@ -208,6 +208,9 @@ namespace ESportsClub.Editor
             Invoke(Read(league, "CupRegistration"), "ProcessDay", registration);
             Invoke(home, "Show", league, registration);
             FindButton(home, "Toggle Cup Registration " + cupId).onClick.Invoke();
+            int additionalCup = cupId == 22 ? 20 : cupId == 29 ? 27 : 0;
+            if (additionalCup != 0)
+                FindButton(home, "Toggle Cup Registration " + additionalCup).onClick.Invoke();
             FindButton(home, "Confirm Cup Registration").onClick.Invoke();
             var fixture = league.GetDuePlayerFixture(firstMatch, _ => false);
             var saved = Restore(league, registration);
@@ -216,6 +219,15 @@ namespace ESportsClub.Editor
                 restored.CompetitionId == cupId && restored.Team2Id == fixture.Team2Id &&
                 saved.GetEnrolledLeagueId(registration) == 221,
                 "An accepted summer cup must preserve its actual qualifier and the player's promoted league when restored.");
+            if (additionalCup != 0)
+            {
+                var cup = Invoke(saved, "GetOpeningCupEdition", additionalCup, registration.Year);
+                var day = (DateTime)Read(cup, "FirstDay");
+                var additional = ((IEnumerable)Invoke(saved, "GetOpeningCupFixtures", day)).Cast<LegacyOpeningLeague.PlayerFixture>()
+                    .Single(match => match.CompetitionId == additionalCup);
+                Require((bool)Read(cup, "Entered") && additional is { BestOf: 1, CupRound: 0 },
+                    "The original monthly letter must accept both selections and restore both brackets.");
+            }
             Debug.Log($"Summer cup {cupId} registration and reload passed after promotion to 221.");
         }
 

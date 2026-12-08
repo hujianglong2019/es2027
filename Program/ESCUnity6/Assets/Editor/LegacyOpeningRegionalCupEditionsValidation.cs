@@ -25,6 +25,12 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate Spring 2020 Regional Cups")]
         public static void RunSpring2020() => LegacyOpeningRegularSeasonValidation.ValidateSpring2020RegionalCups();
+
+        [MenuItem("Tools/ESports Club/Validate Summer Mini Cups in 2019")]
+        public static void RunSummerMiniCups2019() => LegacyOpeningRegularSeasonValidation.ValidateSummerMiniCups2019();
+
+        [MenuItem("Tools/ESports Club/Validate Summer Mini Cups in 2020")]
+        public static void RunSummerMiniCups2020() => LegacyOpeningRegularSeasonValidation.ValidateSummerMiniCups2020();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
@@ -265,7 +271,7 @@ namespace ESportsClub.Editor
             Debug.Log("Four-team cups passed: two distinct Crescent BO1s on one date, midpoint reload, Youth compatibility and Blade elimination.");
         }
 
-        internal static void ValidateSpring2020RegionalCups()
+        internal static LegacyOpeningLeague ValidateSpring2020RegionalCups()
         {
             var league = ValidateSummer2019RegionalCups();
             PlayRegionalDays(league, new DateTime(2019, 11, 14), new DateTime(2019, 12, 22));
@@ -307,6 +313,104 @@ namespace ESportsClub.Editor
                 league.CupPoints == 165 + points && league.Balance == balance,
                 "The April checkpoint must keep both Blade rounds and the native scorecard, three Youth archives and distinct awards.");
             Debug.Log("Spring 2020 regional cups passed: actual CN2 exchange, recurring Youth Cup, Crescent and leap-year Blade brackets, native final and cross-year replay.");
+            return league;
+        }
+
+        internal static void ValidateSummerMiniCups2019()
+        {
+            var league = ValidateRegionalCupEditions();
+            PlayRegionalDays(league, new DateTime(2019, 5, 11), new DateTime(2019, 5, 15));
+            ClaimRegionalAward(league, 18, new DateTime(2019, 5, 16), 60000, 40);
+            var spring = league.Spring2019StartDate;
+            SettleRemainingRegionalValidationLeague(league,
+                league.GetSpring2019Fixtures(league.GetEnrolledLeagueId(spring), spring));
+            ValidateSummerMiniCupCircuit(league, 2019);
+        }
+
+        internal static void ValidateSummerMiniCups2020()
+        {
+            var league = ValidateSpring2020RegionalCups();
+            var spring = league.Spring2020StartDate;
+            SettleRemainingRegionalValidationLeague(league,
+                league.GetSpring2020Fixtures(league.GetEnrolledLeagueId(spring), spring));
+            league = ValidateSummerMiniCupCircuit(league, 2020);
+            Require((int?)InvokeRegionalCup(InvokeRegionalCup(league, "GetOpeningCupEdition", 36, 2019), "FinalRank") == 1 &&
+                league.GetMobaResult(RegionalCupFirstMatch(league, 2020, 501))?.WinnerSide == 0,
+                "The 2020 summer checkpoint must still contain the 2019 New York title and the 2020 Youth Cup.");
+        }
+
+        private static LegacyOpeningLeague ValidateSummerMiniCupCircuit(LegacyOpeningLeague league, int year)
+        {
+            var july = new DateTime(year, 7, 1);
+            (league, _) = Reload(league, july);
+            long startBalance = league.Balance;
+            int startPoints = league.CupPoints;
+            int leapOffset = DateTime.IsLeapYear(year) ? -1 : 0;
+
+            RegisterRegionalCups(league, july, 20, 22);
+            VerifyRegionalInvitationPool(league, july, 20, "NA2", "WC2", "WC2");
+            var wine = new DateTime(year, 7, 16).AddDays(leapOffset);
+            PlayRegionalDays(league, july, wine.AddDays(-1));
+            league = PlayTwoRoundRegionalCup(league, 20, wine, nativeFinal: false);
+            ClaimRegionalAward(league, 20, wine.AddDays(1), 14000, 5);
+            var rose = RegionalCupFirstMatch(league, year, 22);
+            Require(rose.Date == new DateTime(year, 7, 21, 11, 0, 0).AddDays(leapOffset),
+                "July's second selection must also create the original Rose bracket.");
+            PlayRegionalDays(league, wine.AddDays(1), rose.Date.AddDays(2));
+            ClaimRegionalAward(league, 22, rose.Date.AddDays(3), 30000, 10);
+            PlayRegionalDays(league, rose.Date.AddDays(3), new DateTime(year, 7, 31));
+
+            var august = new DateTime(year, 8, 1);
+            RegisterRegionalCups(league, august, 24);
+            VerifyRegionalInvitationPool(league, august, 24, "CN2", "EU2", "EU2");
+            var circus = new DateTime(year, 8, 13).AddDays(leapOffset);
+            PlayRegionalDays(league, august, circus.AddDays(-1));
+            league = PlayTwoRoundRegionalCup(league, 24, circus, nativeFinal: false);
+            ClaimRegionalAward(league, 24, circus.AddDays(1), 14000, 5);
+            PlayRegionalDays(league, circus.AddDays(1), new DateTime(year, 8, 31));
+
+            var september = new DateTime(year, 9, 1);
+            RegisterRegionalCups(league, september, 29, 27);
+            VerifyRegionalInvitationPool(league, september, 27, "KR2", "NA2", "NA2");
+            var paladin = RegionalCupFirstMatch(league, year, 29);
+            Require(paladin.Date == new DateTime(year, 9, 4, 11, 0, 0).AddDays(leapOffset),
+                "September's earlier selection must keep the Paladin qualifier and finals.");
+            PlayRegionalDays(league, september, paladin.Date.AddDays(2));
+            ClaimRegionalAward(league, 29, paladin.Date.AddDays(3), 30000, 10);
+            var internetCafe = new DateTime(year, 9, 25).AddDays(leapOffset);
+            PlayRegionalDays(league, paladin.Date.AddDays(3), internetCafe.AddDays(-1));
+            league = PlayTwoRoundRegionalCup(league, 27, internetCafe, nativeFinal: true);
+            var cafeFinal = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", internetCafe))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().Last();
+            var finalScore = league.GetMobaResult(cafeFinal);
+            Require(finalScore?.Statistics != null, "The real Internet Cafe final must store its native report.");
+            bool champion = finalScore.WinnerSide == 0;
+            var delivery = internetCafe.AddDays(1);
+            ClaimRegionalAward(league, 27, delivery, champion ? 14000 : 6000, champion ? 5 : 2);
+            long cash = startBalance + 88000 + (champion ? 14000 : 6000);
+            int points = startPoints + 30 + (champion ? 5 : 2);
+
+            (league, _) = Reload(league, delivery);
+            InvokeRegionalCup(league, "AdvanceOpeningCupThrough", delivery);
+            var cafeArchive = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", internetCafe))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().ToArray();
+            Require(cafeArchive.Length == 2 && league.GetMobaResult(cafeArchive[0])?.WinnerSide == 0 &&
+                league.GetMobaResult(cafeArchive[1])?.Statistics?.Player.SequenceEqual(finalScore.Statistics.Player) == true &&
+                new[] { 20, 22, 24, 29 }.All(id => (int?)InvokeRegionalCup(
+                    InvokeRegionalCup(league, "GetOpeningCupEdition", id, year), "FinalRank") == 1) &&
+                league.Balance == cash && league.CupPoints == points,
+                "Reload must preserve all five tournament outcomes, the same-day native report and the prizes exactly once.");
+            Debug.Log($"{year} summer mini cups passed: original invitation divisions, July and September multiple choices, August letter, three same-day brackets and a native Internet Cafe final.");
+            return league;
+        }
+
+        private static void VerifyRegionalInvitationPool(LegacyOpeningLeague league, DateTime day, int id, params string[] divisions)
+        {
+            var entrants = RegionalCupEntrants(league, day.Year, id);
+            Require(entrants.Length == 3 && entrants.Distinct().Count() == 3 &&
+                entrants.Zip(divisions, (team, division) => RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", division, day))
+                    .Cast<LegacyOpeningLeague.LeagueTeam>().Any(club => club.Id == team)).All(eligible => eligible),
+                $"Cup {id} must draw exactly three distinct original AI clubs from their current invited divisions.");
         }
 
         private static LegacyOpeningLeague PlayTwoRoundRegionalCup(LegacyOpeningLeague league, int id, DateTime day, bool nativeFinal)
