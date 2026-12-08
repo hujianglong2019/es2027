@@ -559,6 +559,9 @@ namespace ESportsClub.Club
         {
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
+            if (day >= Spring2021StartDate)
+                return GetSpring2021PlayerFixture(day) ??
+                    (GetSpring2021PlayoffDate(day)?.Date == day ? GetSpring2021Playoff() : null);
             if (day >= Summer2020StartDate)
                 return GetSummer2020PlayerFixture(day) ??
                     (GetSummer2020PlayoffDate(day)?.Date == day ? GetSummer2020Playoff() : null);
