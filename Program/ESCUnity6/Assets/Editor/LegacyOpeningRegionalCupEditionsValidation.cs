@@ -16,6 +16,9 @@ namespace ESportsClub.Editor
     {
         [MenuItem("Tools/ESports Club/Validate Annual Regional Cups")]
         public static void Run() => LegacyOpeningRegularSeasonValidation.ValidateRegionalCupEditions();
+
+        [MenuItem("Tools/ESports Club/Validate Summer 2019 Regional Cups")]
+        public static void RunSummer2019() => LegacyOpeningRegularSeasonValidation.ValidateSummer2019RegionalCups();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
@@ -133,6 +136,102 @@ namespace ESportsClub.Editor
                 "A native 2019 Shanghai BO1 must restore its exact edition, group draw, scorecard and next same-day fixture.");
             Debug.Log("Annual regional cups passed: eight original cycles, consecutive Youth Cup prizes and v1 restore, two April cups in one letter, and a native 2019 Shanghai checkpoint.");
             return league;
+        }
+
+        internal static void ValidateSummer2019RegionalCups()
+        {
+            var league = ValidateRegionalCupEditions();
+            PlayRegionalDays(league, new DateTime(2019, 5, 11), new DateTime(2019, 5, 15));
+            ClaimRegionalAward(league, 18, new DateTime(2019, 5, 16), 60000, 40);
+            var spring = league.Spring2019StartDate;
+            SettleRemainingRegionalValidationLeague(league, league.GetSpring2019Fixtures(league.GetEnrolledLeagueId(spring), spring));
+
+            var july = new DateTime(2019, 7, 1);
+            (league, _) = Reload(league, july);
+            var previousPool = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", july.AddDays(-1)))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            var summerPool = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "CN2", july))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            Require(previousPool.Length == 12 && summerPool.Length == 12 && previousPool.Except(summerPool).Any(),
+                "The July invitation pool must use the actual 2019 exchange rather than the previous split's roster.");
+
+            RegisterRegionalCup(league, july, 22);
+            var rose = RegionalCupFirstMatch(league, 2019, 22);
+            Require(rose.Date == new DateTime(2019, 7, 21, 11, 0, 0) && rose.BestOf == 1 &&
+                summerPool.Contains(RegionalCupEntrants(league, 2019, 22)[0]),
+                "The Rose opener must use the July 21 BO1 and start its draw from the newly enrolled CN2 pool.");
+            PlayRegionalDays(league, july, new DateTime(2019, 7, 23));
+            ClaimRegionalAward(league, 22, new DateTime(2019, 7, 24), 30000, 10);
+            PlayRegionalDays(league, new DateTime(2019, 7, 24), new DateTime(2019, 8, 31));
+
+            var september = new DateTime(2019, 9, 1);
+            RegisterRegionalCup(league, september, 29);
+            var paladin = RegionalCupFirstMatch(league, 2019, 29);
+            Require(paladin.Date == new DateTime(2019, 9, 4, 11, 0, 0) && paladin.BestOf == 1,
+                "The Paladin qualifier must remain the original September 4 BO1.");
+            PlayRegionalDays(league, september, paladin.Date);
+            var semifinalDay = paladin.Date.Date.AddDays(1);
+            league.AdvanceAiMatchesThrough(semifinalDay);
+            InvokeRegionalCup(league, "AdvanceOpeningCupThrough", semifinalDay);
+            while (league.GetDuePlayerFixture(semifinalDay, _ => false) is { IsCup: false })
+                PlayRegionalGame(league, semifinalDay, native: false, win: false);
+            var semifinal = league.GetDuePlayerFixture(semifinalDay, _ => false);
+            Require(semifinal is { CompetitionId: 29, BestOf: 3 }, "Paladin's qualifying winners must reach the BO3.");
+            PlayRegionalGame(league, semifinalDay, native: false, win: true);
+            (league, _) = Reload(league, semifinalDay);
+            var resumed = league.GetDuePlayerFixture(semifinalDay, _ => false);
+            Require(resumed is { CompetitionId: 29, BestOf: 3 } && resumed.Team2Id == semifinal.Team2Id &&
+                league.GetMobaGames(resumed).Count == 1 && league.CreateDueMobaDraft(semifinalDay, _ => false).GameNumber == 2,
+                "A September checkpoint must keep the exact partial Paladin semifinal.");
+            PlayRegionalDays(league, semifinalDay, semifinalDay.AddDays(1));
+            ClaimRegionalAward(league, 29, semifinalDay.AddDays(2), 30000, 10);
+            PlayRegionalDays(league, semifinalDay.AddDays(2), new DateTime(2019, 9, 30));
+
+            var october = new DateTime(2019, 10, 1);
+            RegisterRegionalCup(league, october, 32);
+            var tokyo = RegionalCupFirstMatch(league, 2019, 32);
+            Require(tokyo.Date == new DateTime(2019, 10, 7, 11, 0, 0) && tokyo.BestOf == 1,
+                "The Tokyo opener must remain the original October 7 BO1.");
+            PlayRegionalDays(league, october, tokyo.Date.AddDays(2));
+            ClaimRegionalAward(league, 32, tokyo.Date.AddDays(3), 28000, 10);
+            PlayRegionalDays(league, tokyo.Date.AddDays(3), new DateTime(2019, 10, 31));
+
+            var november = new DateTime(2019, 11, 1);
+            RegisterRegionalCup(league, november, 36);
+            var newYork = InvokeRegionalCup(league, "GetOpeningCupEdition", 36, 2019);
+            var firstDay = new DateTime(2019, 11, 8);
+            var groups = RegionalCupItems(ReadRegionalCup(newYork, "Matches"));
+            Require(groups.Length == 56 &&
+                groups.Count(match => ((LegacyRegularSchedule.Fixture)ReadRegionalCup(match, "Fixture")).Date == firstDay.AddHours(11)) == 32 &&
+                groups.Count(match => ((LegacyRegularSchedule.Fixture)ReadRegionalCup(match, "Fixture")).Date == firstDay.AddDays(1).AddHours(11)) == 24 &&
+                (DateTime)ReadRegionalCup(newYork, "LastDay") == new DateTime(2019, 11, 12),
+                "New York's exact two-day BO1 group stage must feed its November 10–12 playoffs.");
+            PlayRegionalDays(league, november, firstDay.AddDays(-1));
+            league.AdvanceAiMatchesThrough(firstDay);
+            InvokeRegionalCup(league, "AdvanceOpeningCupThrough", firstDay);
+            while (league.GetDuePlayerFixture(firstDay, _ => false) is { IsCup: false })
+                PlayRegionalGame(league, firstDay, native: false, win: false);
+            var opener = league.GetDuePlayerFixture(firstDay, _ => false);
+            Require(opener is { CompetitionId: 36, BestOf: 1 } && opener.Date == firstDay.AddHours(11),
+                "The normal due queue must open a New York group match at its original time.");
+            PlayRegionalGame(league, firstDay, native: true, win: false);
+            PlayRegionalDays(league, firstDay, firstDay.AddDays(4));
+            var delivery = firstDay.AddDays(5);
+            ClaimRegionalAward(league, 36, delivery, 60000, 40);
+
+            long totalCash = league.Balance;
+            Require(league.CupPoints == 150, "The archived and new regional awards must sum to the original totals.");
+            (league, _) = Reload(league, delivery);
+            InvokeRegionalCup(league, "AdvanceOpeningCupThrough", delivery);
+            var archivedGames = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", firstDay))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().ToArray();
+            Require(archivedGames.Length == 4 && archivedGames[0].Team2Id == opener.Team2Id &&
+                league.GetMobaResult(archivedGames[0])?.Statistics != null &&
+                new[] { 18, 22, 29, 32, 36 }.All(id => (int?)InvokeRegionalCup(
+                    InvokeRegionalCup(league, "GetOpeningCupEdition", id, 2019), "FinalRank") == 1) &&
+                league.CupPoints == 150 && league.Balance == totalCash,
+                "Loading November must retain every 2019 title, the native New York report and the exact claimed balance.");
+            Debug.Log("Summer 2019 regional cups passed: actual July signed clubs, Rose and Tokyo BO1, Paladin BO3 checkpoint, New York native group report and distinct payouts.");
         }
 
         private static void SettleRemainingRegionalValidationLeague(LegacyOpeningLeague league,
