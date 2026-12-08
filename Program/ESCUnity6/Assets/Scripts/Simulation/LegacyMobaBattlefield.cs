@@ -63,7 +63,7 @@ namespace ESportsClub.Simulation
                 for (int index = 0; index < TowerCount; index++)
                 {
                     var tower = new LegacyMobaTowerCombat((LegacyMobaTowerType)index, side,
-                        target => DefendersInTeamFight(target.Side),
+                        target => DefendersInScheduledCombat(target.Side),
                         target => HasPlayerAt(target.Side, new Vector2Int(target.Position.X, target.Position.Y)));
                     towers[side, index] = tower;
                     var (x, y) = tower.Position;
@@ -103,13 +103,10 @@ namespace ESportsClub.Simulation
         {
             if ((uint)inferiorSide >= 2)
                 throw new ArgumentOutOfRangeException(nameof(inferiorSide));
-            bool riverControlChanged = Early != early || InferiorSide != inferiorSide;
             Early = early;
             InLate = inLate;
             DeepLate = deepLate;
             InferiorSide = inferiorSide;
-            if (riverControlChanged)
-                UpdateNavigation();
         }
 
         // Tick the environment before the team and player decisions, as in MobaCoreGame.Tick.
@@ -226,10 +223,10 @@ namespace ESportsClub.Simulation
             return nearby;
         }
 
-        private bool DefendersInTeamFight(int side)
+        private bool DefendersInScheduledCombat(int side)
         {
             foreach (var player in players[side])
-                if (player.IsInTeamFight)
+                if (player is LegacyMobaFighter fighter && fighter.ScheduledEvent?.Type == LegacyMobaEventType.Combat)
                     return true;
             return false;
         }
@@ -247,7 +244,7 @@ namespace ESportsClub.Simulation
 
         private void RecordTowerKill(LegacyMobaTowerCombat tower, LegacyMobaCombatActor attacker)
         {
-            UpdateNavigation();
+            RefreshNavigation(Early, InferiorSide);
             TowerDestroyed?.Invoke(tower);
             if (attacker is LegacyMobaLaneCreeps.Wave wave)
                 towerKills[wave.Side]++;
@@ -293,8 +290,9 @@ namespace ESportsClub.Simulation
                 dragonKills[player.Side]++;
         }
 
-        private void UpdateNavigation() => Navigation.UpdateAccess(Early ? null : 1 - InferiorSide,
-            (side, tower) => GetTower(side, tower).IsDead);
+        // The map rebuilds on tower destruction and ChangeStrategy. A phase change alone does not open the river.
+        internal void RefreshNavigation(bool early, int inferiorSide) => Navigation.UpdateAccess(
+            early ? null : 1 - inferiorSide, (side, tower) => GetTower(side, tower).IsDead);
 
         private static IReadOnlyList<LegacyMobaBattlefieldPlayer> CopySide(
             IReadOnlyList<LegacyMobaBattlefieldPlayer> roster, int side)

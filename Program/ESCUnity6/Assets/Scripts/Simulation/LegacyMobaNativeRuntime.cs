@@ -114,6 +114,8 @@ namespace ESportsClub.Simulation
                     laneActions.AssignLane(hero, lane);
                 }
             }
+
+            battlefield.RefreshNavigation(Match.Events.Phase == LegacyMobaEventPhase.Early, inferiorSide);
         }
 
         public void SetScheduledEvent(LegacyMobaScheduledEvent active)

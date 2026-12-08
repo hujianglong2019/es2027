@@ -15,6 +15,7 @@ public static class LegacyMobaBattleValidation
     {
         VerifyOriginalDamage();
         VerifyAmbientFight();
+        VerifyScheduledCombatTowerProtection();
         VerifyGankRewards();
         VerifyOrdinaryRewards();
         VerifyAttractionAndRetreat();
@@ -65,6 +66,31 @@ public static class LegacyMobaBattleValidation
         red.MoveTo(Vector2Int.one);
         Check(fight.Tick() && fight.HasEnded && !blue.IsInTeamFight && !redJoin.IsInTeamFight && !fight.Tick(),
             "Leaving the tile ends the map fight exactly once");
+    }
+
+    private static void VerifyScheduledCombatTowerProtection()
+    {
+        var blue = Enum.GetValues(typeof(Role)).Cast<Role>().Select(role => new Fighter(0, role)).ToArray();
+        var red = Enum.GetValues(typeof(Role)).Cast<Role>().Select(role => new Fighter(1, role)).ToArray();
+        var battlefield = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), blue, red);
+        var tower = battlefield.GetTower(1, LegacyMobaTowerType.OuterTowerMid);
+        var scheduler = new LegacyMobaEventScheduler(new LegacyMobaRandom(40102), new TestWorld());
+        scheduler.Tick(300);
+        var encounter = scheduler.ActiveEvent;
+        Check(encounter?.Type == LegacyMobaEventType.Combat, "The scheduled middle encounter is a team fight");
+
+        var redRoles = encounter.AttackingSide == 1 ? encounter.Attackers : encounter.Defenders;
+        var redParticipant = red[(int)redRoles[0]];
+        redParticipant.SetScheduledEvent(encounter);
+        tower.ReceiveDamage(blue[0], tower.MaximumHealth);
+        Check(tower.CurrentHealth == 1 && battlefield.TowerKills(0) == 0,
+            "A defender gathering for scheduled combat protects the tower from lethal damage");
+
+        redParticipant.SetScheduledEvent(null);
+        _ = new LegacyMobaTeamFight(new[] { blue[0] }, new[] { redParticipant }, Vector2Int.zero, 900);
+        tower.ReceiveDamage(blue[0], 1);
+        Check(tower.IsDead && battlefield.TowerKills(0) == 1,
+            "The tower can fall after the scheduled event clears, even during an ambient skirmish");
     }
 
     private static void VerifyGankRewards()
