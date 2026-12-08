@@ -10,7 +10,9 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningCupDefinition
     {
-        private static readonly int[] SupportedCups = { 501, 14, LegacyOpeningCupGroupDefinition.ShanghaiCupId, 22, 29, 32 };
+        private const int ShanghaiCupId = 18;
+        private const int NewYorkCupId = 36;
+        private static readonly int[] SupportedCups = { 501, 14, 15, ShanghaiCupId, 22, 29, 32, NewYorkCupId };
 
         internal readonly struct Invitation
         {
@@ -28,6 +30,7 @@ namespace ESportsClub.Club
         }
 
         internal readonly int Id, BaseDay, FirstYear, RepeatYears;
+        internal readonly int PlayerSlot;
         internal readonly string Name;
         internal readonly int[] Days, Systems;
         internal readonly bool ReseedSemifinals;
@@ -50,10 +53,11 @@ namespace ESportsClub.Club
             (FirstYear, RepeatYears) = (cycle[0], cycle[1]);
 
             using var groups = Table(cup, "phase", context);
-            if (id == LegacyOpeningCupGroupDefinition.ShanghaiCupId)
+            if (id is ShanghaiCupId or NewYorkCupId)
             {
                 GroupStage = new LegacyOpeningCupGroupDefinition(phases, groups, context);
                 Invitations = GroupStage.Groups.SelectMany(group => group.Invitations).ToArray();
+                PlayerSlot = Invitations.Sum(invitation => invitation.Count);
                 Days = GroupStage.GroupDates.Concat(GroupStage.PlayoffDays).ToArray();
                 Systems = GroupStage.GroupDates.Select(_ => GroupStage.Groups[0].Format)
                     .Concat(GroupStage.PlayoffFormats).ToArray();
@@ -70,6 +74,8 @@ namespace ESportsClub.Club
                 firstGroup.Get<string>("type") != "KnockOut" || invited > 7 ||
                 firstDays.Length != (ReseedSemifinals ? 1 : 3))
                 throw new InvalidDataException($"{context} has an unsupported first phase.");
+            // BuildMatches adds the registered player before filling an unoccupied slot from replaceTeams.
+            PlayerSlot = invited;
             if (invited < 7)
             {
                 var replacements = Strings(firstGroup, "replaceTeams", context);

@@ -139,18 +139,21 @@ namespace ESportsClub.Editor
             var cups = ((IEnumerable)Read(league, "OpeningCups")).Cast<object>().ToArray();
             var expected = new (int Id, DateTime First, int Semi)[]
             {
-                (501, Qualifier, 3), (14, new DateTime(2017, 4, 9), 3), (18, new DateTime(2017, 5, 11), 1), (22, new DateTime(2017, 7, 21), 1),
-                (29, new DateTime(2017, 9, 4), 3), (32, new DateTime(2017, 10, 7), 1)
+                (501, Qualifier, 3), (15, new DateTime(2017, 4, 4), 1), (14, new DateTime(2017, 4, 9), 3),
+                (18, new DateTime(2017, 5, 11), 1), (22, new DateTime(2017, 7, 21), 1),
+                (29, new DateTime(2017, 9, 4), 3), (32, new DateTime(2017, 10, 7), 1), (36, new DateTime(2017, 11, 8), 1)
             };
             Require(cups.Select(cup => ((int)Read(cup, "Id"), (DateTime)Read(cup, "FirstDay"), (int)Invoke(cup, "SeriesFormat", 1)))
-                .SequenceEqual(expected), "The original six cups must use their original calendars and game systems.");
+                .SequenceEqual(expected), "The eight migrated cups must use their original calendars and game systems.");
 
-            foreach (var (id, first, semi) in expected.Take(2))
+            foreach (var (id, first, semi) in expected.Where(cup => cup.Id is 501 or 14))
             {
                 var registration = new DateTime(first.Year, first.Month, 1);
                 Invoke(home, "Show", league, registration);
                 ((Button)Read(home, "dateButton")).onClick.Invoke();
                 FindButton(home, "Open Club Cup").onClick.Invoke();
+                if (id == 14)
+                    FindButton(home, "Next Cup").onClick.Invoke();
                 var title = home.GetComponentsInChildren<Text>().Single(label => label.name == "Cup Title").text;
                 string eventName = (string)Read(cups.Single(cup => (int)Read(cup, "Id") == id), "Name");
                 Require(title == eventName, "The cup browser must select the relevant registerable tournament.");
@@ -191,7 +194,7 @@ namespace ESportsClub.Editor
             Require((bool)Invoke(market, "TryBuy", listing, summer) && league.CupPoints == 20 - cost &&
                 league.Balance == funds - (long)Read(listing, "Cash"),
                 "The July market must accept the points genuinely earned from the two registered cups after reload.");
-            Debug.Log("Cup circuit passed: six original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
+            Debug.Log("Cup circuit passed: eight original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
         }
 
 

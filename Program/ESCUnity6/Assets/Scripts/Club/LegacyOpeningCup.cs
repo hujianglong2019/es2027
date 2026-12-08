@@ -244,7 +244,7 @@ namespace ESportsClub.Club
                 originalEntrants = invitees.Select(team => team.Id).ToArray();
                 foreach (var guest in invitees)
                     guests.Add(guest.Id, guest);
-                invitees.Add(league.PlayerTeam);
+                invitees.Insert(definition.PlayerSlot, league.PlayerTeam);
                 if (HasGroups)
                     groupStage = new GroupStage(this, invitees);
                 else

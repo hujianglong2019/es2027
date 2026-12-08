@@ -11,7 +11,6 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningCupGroupDefinition
     {
-        internal const int ShanghaiCupId = 18;
         internal readonly Group[] Groups;
         internal readonly (int Group, int Place)[] PlayoffSeeds;
         internal readonly int[] PlayoffDays, PlayoffFormats, GroupDates;
@@ -33,7 +32,7 @@ namespace ESportsClub.Club
                     row.Get<string>("type") != "RoundRobin" || Integer(row, "rounds", context) is < 0 or > 1 ||
                     Days.Length != Count - 1 || Days[0] != 0 || !Days.SequenceEqual(Days.OrderBy(day => day)) ||
                     systems.Length != Days.Length || systems.Any(format => format != 1))
-                    throw new InvalidDataException($"{context} does not define the original Shanghai single round robin.");
+                    throw new InvalidDataException($"{context} does not define an eight-team single round robin.");
                 Format = systems[0];
             }
         }
@@ -65,7 +64,7 @@ namespace ESportsClub.Club
                 PlayoffSeeds.Length != 8 || PlayoffSeeds.Distinct().Count() != 8 || PlayoffDays.Length != 3 ||
                 !PlayoffDays.SequenceEqual(PlayoffDays.Distinct().OrderBy(day => day)) || PlayoffDays[0] < groupDuration ||
                 PlayoffFormats.Length != PlayoffDays.Length || PlayoffFormats.Any(format => format != 3))
-                throw new InvalidDataException($"{context} has an invalid eight-team Shanghai bracket.");
+                throw new InvalidDataException($"{context} has an invalid eight-team playoff bracket.");
         }
 
         private (int, int) ReadSeed(string rule, string context)
