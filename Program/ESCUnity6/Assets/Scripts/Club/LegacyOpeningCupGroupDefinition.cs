@@ -39,11 +39,14 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningCupGroupDefinition(LuaTable row, string context)
         {
-            var group = new Group(row, context, expectedCount: 4, expectedPromotion: 0);
-            if (group.Invitations.Sum(invite => invite.Count) != group.Count - 1 || group.Days.Any(day => day != 0))
-                throw new InvalidDataException($"{context} must play a complete single-day group and leave one player slot.");
+            int count = Integer(row, "teamCount", context);
+            if (count is not (4 or 8))
+                throw new InvalidDataException($"{context} must contain four or eight teams.");
+            var group = new Group(row, context, count, expectedPromotion: 0);
+            if (group.Invitations.Sum(invite => invite.Count) != group.Count - 1)
+                throw new InvalidDataException($"{context} must leave one player slot in its single round robin.");
             Groups = new[] { group };
-            GroupDates = new[] { 0 };
+            GroupDates = group.Days.Distinct().ToArray();
             PlayoffSeeds = Array.Empty<(int Group, int Place)>();
             PlayoffDays = PlayoffFormats = Array.Empty<int>();
         }

@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         private const int ShanghaiCupId = 18;
         private const int NewYorkCupId = 36;
         private static readonly int[] SupportedCups =
-            { 5, 6, 9, 12, 13, 14, 15, ShanghaiCupId, 19, 20, 22, 23, 24, 26, 27, 29, 32, NewYorkCupId, 501 };
+            { 4, 5, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, ShanghaiCupId, 19, 20, 22, 23, 24, 26, 27, 29, 32, NewYorkCupId, 501 };
 
         internal readonly struct Invitation
         {
@@ -75,7 +75,7 @@ namespace ESportsClub.Club
                 Invitations = group.Invitations;
                 PlayerSlot = group.Count - 1;
                 Days = GroupStage.GroupDates;
-                Systems = new[] { group.Format };
+                Systems = Days.Select(_ => group.Format).ToArray();
                 return;
             }
             ReseedSemifinals = groups.Length == 2;
