@@ -62,6 +62,10 @@ namespace ESportsClub.Editor
             Check(!Entered(league) && HasPending(league), "A pending choice cannot create fixtures before confirmation.");
             var pending = Restore(league, FebruaryMail);
             Invoke(home, "Show", pending, FebruaryMail);
+            var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            var registrationRow = mailbox.GetComponentsInChildren<Button>().Single(button =>
+                button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text == "本月杯赛报名");
+            registrationRow.onClick.Invoke();
             Check(ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text.Contains("已选择"),
                 "An unconfirmed selection and its pending message survive reload.");
             Click(home, "Clear Cup Registration");
