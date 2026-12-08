@@ -51,6 +51,7 @@ namespace ESportsClub.Club
         {
             close.onClick.AddListener(() => gameObject.SetActive(false));
             category.onValueChanged.AddListener(_ => Refresh());
+            InitializeMailShell();
             groups = new LegacyOpeningMailGroup[groupLabels.Length];
             for (int i = 0; i < groups.Length; i++)
             {
@@ -58,6 +59,7 @@ namespace ESportsClub.Club
                 var rect = (RectTransform)group.transform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                 group.Initialize(groupLabels[i], OpenWelcome);
+                group.UseAsDateHeader();
                 group.gameObject.SetActive(true);
                 groups[i] = group;
             }
@@ -72,6 +74,7 @@ namespace ESportsClub.Club
             league = state;
             currentDate = date;
             gameObject.SetActive(true);
+            ResetMailShell();
             category.SetValueWithoutNotify(0);
             message.SetActive(false);
             if (facilityReceipt != null)
@@ -96,16 +99,14 @@ namespace ESportsClub.Club
             string dateLabel = string.Empty;
             if (visible)
             {
-                var weekStart = currentDate.AddDays(-(int)currentDate.DayOfWeek);
-                welcomeGroup = letter.Date > weekStart ? 0 : letter.Date > weekStart.AddDays(-7) ? 1 : 2;
+                welcomeGroup = GroupFor(letter.Date, currentDate);
                 dateLabel = letter.Date.Date == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - letter.Date).Days);
             }
             for (int i = 0; i < groups.Length; i++)
                 groups[i].Show(i == welcomeGroup, dateLabel);
             var report = league.FacilityMail;
-            const int constructionCategory = 9;
-            bool facilityVisible = report != null && (category.value == 0 || category.value == constructionCategory);
+            bool facilityVisible = report != null && (category.value == 0 || category.value == FacilityCategory);
             if (facilityVisible)
             {
                 if (facilityGroup == null)
@@ -131,37 +132,33 @@ namespace ESportsClub.Club
             var training = RefreshTrainingGroups();
             var injury = RefreshInjuryGroups();
             var social = RefreshSocialGroups();
-            noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null &&
-                registration == null && transfer == null && sponsor == null && training == null && injury == null && social == null);
+            CollectMailRows(facilityVisible ? report : null, transfer);
+            noMessage.gameObject.SetActive(mailRows.Count == 0);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
-            if (payrollReport != null && (category.value == FinanceCategory || league.Payroll.HasPending))
+            if (payrollReport != null && league.Payroll.HasPending)
                 OpenPayroll(payrollReport);
             else if (transfer != null && league.HasPendingWinterTransfer)
                 OpenWinterTransfer(transfer);
             else if (registration != null && league.HasPendingCupRegistration)
                 OpenRegistration(registration);
-            else if (cupAward != null && (category.value == CupCompetitionCategory || league.HasPendingCupRewards))
+            else if (cupAward != null && league.HasPendingCupRewards)
                 OpenCupReward(cupAward);
-            else if (training != null && (category.value == TeamCategory || !training.IsAcknowledged))
+            else if (training != null && !training.IsAcknowledged)
                 OpenTrainingReport(training);
-            else if (injury != null && (category.value == PlayerCategory || !injury.IsAcknowledged))
+            else if (injury != null && !injury.IsAcknowledged)
                 OpenInjuryNotice(injury);
-            else if (social != null && (social.Pending() || category.value == TeamCategory))
+            else if (social != null && social.Pending())
                 OpenSocialMail(social);
-            else if (transfer != null && category.value == TransferCategory)
-                OpenWinterTransfer(transfer);
-            else if (registration != null && category.value == CupCompetitionCategory)
-                OpenRegistration(registration);
-            else if (facilityVisible && (!visible || !report.ReportRead || showingFacility))
-                OpenFacilityReport();
-            else if (visible)
-                OpenWelcome();
-            else if (sponsor is { } sponsorship)
-                OpenSponsorNotice(sponsorship);
+            else if (mailRows.Count != 0)
+                (mailRows.FirstOrDefault(entry => !entry.Group.Read) ?? mailRows[0]).Group.Open();
             else
+            {
+                if (!message.activeSelf)
+                    HideMailShell();
                 RefreshUnreadCount();
+            }
         }
 
         private void OpenWelcome()
@@ -177,7 +174,6 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Welcome mail requires both scheduled friendlies.");
             for (int i = 0; i < friendlies.Length; i++)
                 friendlies[i].Show(league.FriendlyFixtures[i], league, league.IdentityEditConfig.Colors);
-            sender.text = addressLabel + ":" + LegacyOpeningLeague.WelcomeLetter.Sender;
             showingFacility = false;
             if (facilityReceipt != null)
                 facilityReceipt.transform.parent.gameObject.SetActive(false);
@@ -207,16 +203,7 @@ namespace ESportsClub.Club
             HidePayroll();
             if (facilityReceipt == null)
             {
-                var original = (RectTransform)message.transform;
-                var panel = new GameObject("Facility Completion Report", typeof(RectTransform), typeof(Image));
-                var rect = (RectTransform)panel.transform;
-                rect.SetParent(original.parent, false);
-                rect.anchorMin = original.anchorMin;
-                rect.anchorMax = original.anchorMax;
-                rect.pivot = original.pivot;
-                rect.sizeDelta = original.sizeDelta;
-                rect.anchoredPosition = original.anchoredPosition;
-                panel.GetComponent<Image>().color = new Color(0.12f, 0.17f, 0.24f, 0.98f);
+                var rect = CreateMailPaper("Facility Completion Report");
                 var content = new GameObject("Facility Completion Details", typeof(RectTransform), typeof(Text));
                 var body = (RectTransform)content.transform;
                 body.SetParent(rect, false);
@@ -250,8 +237,12 @@ namespace ESportsClub.Club
                 FacilityReportRead?.Invoke();
         }
 
-        private void RefreshUnreadCount() =>
+        private void RefreshUnreadCount()
+        {
             unreadCount.text = league.UnreadMailCount.ToString(CultureInfo.InvariantCulture);
+            foreach (var entry in mailRows)
+                entry.Group.SetPending(entry.NeedsReply());
+        }
 
         private void LateUpdate()
         {
@@ -270,20 +261,6 @@ namespace ESportsClub.Club
                 if (rect.anchoredPosition != position)
                     rect.anchoredPosition = position;
                 y += group.StepLayout(immediate) + gap;
-            }
-            LayoutRegistrationGroups(ref y, gap, immediate);
-            LayoutCupRewardGroups(ref y, gap, immediate);
-            LayoutPayrollGroups(ref y, gap, immediate);
-            LayoutWinterTransferGroup(ref y, gap, immediate);
-            LayoutSponsorGroups(ref y, gap, immediate);
-            LayoutTrainingGroups(ref y, gap, immediate);
-            LayoutInjuryGroups(ref y, gap, immediate);
-            LayoutSocialGroups(ref y, gap, immediate);
-            if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
-            {
-                var rect = (RectTransform)facilityGroup.transform;
-                rect.anchoredPosition = new Vector2(0, -y);
-                y += facilityGroup.StepLayout(immediate) + gap;
             }
             if (list.content.sizeDelta.y != y - gap)
                 list.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, y - gap);
