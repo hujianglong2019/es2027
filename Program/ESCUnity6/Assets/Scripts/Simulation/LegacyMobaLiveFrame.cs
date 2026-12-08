@@ -13,9 +13,9 @@ namespace ESportsClub.Simulation
         private readonly int[] instructions;
         private bool tacticsRefreshPending;
 
-        internal LegacyMobaPlayback(IReadOnlyList<int> startingInstructions)
+        internal LegacyMobaPlayback(LegacyOpeningMobaMatchInput.Side player)
         {
-            instructions = startingInstructions.ToArray();
+            instructions = player.CopyLiveInstructions();
             Instructions = Array.AsReadOnly(instructions);
         }
 

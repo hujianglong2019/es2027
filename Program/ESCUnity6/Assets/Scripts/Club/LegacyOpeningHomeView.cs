@@ -99,7 +99,7 @@ namespace ESportsClub.Club
         private IEnumerator WatchNativeMobaMatch(LegacyOpeningMobaMatchInput input,
             Action<LegacyOpeningMobaMatchRunResult> complete)
         {
-            var playback = new LegacyMobaPlayback(input.Player.TeamInstructions);
+            var playback = new LegacyMobaPlayback(input.Player);
             mobaPlayback = playback;
             return LegacyMobaNativeRunner.Watch(input, complete, playback, frame =>
             {

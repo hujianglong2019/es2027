@@ -63,6 +63,11 @@ namespace ESportsClub.Editor
                 typeof(LegacyOpeningHomeView).GetField("matchSeed", Fields).SetValue(home, 1729);
                 var start = Bound<Button>(board, "pass");
                 Click(start);
+                if (applyTactics)
+                {
+                    var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", Fields).GetValue(board);
+                    ValidateDefenceScheduling(draft.CreateMatchInput(1729));
+                }
                 Click(start);
 
                 Transform spectator = null;
@@ -178,7 +183,7 @@ namespace ESportsClub.Editor
                 else
                     ValidateSavedTactics(league, date, fixture.Team1Id);
                 Debug.Log(applyTactics
-                    ? "Live tactics passed confirm/cancel, original game-time cooldown, actual gank suppression and save round trip."
+                    ? "Live tactics passed confirm/cancel, original game-time cooldown, actual gank suppression, defence scheduling and save round trip."
                     : "Native spectator passed pacing, cancellation/retry, live-map combat and true quick settlement.");
             }
             finally
@@ -199,6 +204,7 @@ namespace ESportsClub.Editor
             Click(panel.Find("JungleGank/Option 4").GetComponent<Button>());
             Click(panel.Find("MidGank/Option 4").GetComponent<Button>());
             Click(panel.Find("TopAttitude/Option 0").GetComponent<Button>());
+            Click(panel.Find("DefenceAttitude/Option 2").GetComponent<Button>());
             Click(panel.Find(confirm ? "Confirm Tactics" : "Cancel Tactics").GetComponent<Button>());
         }
 
@@ -206,15 +212,40 @@ namespace ESportsClub.Editor
         {
             var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Fields)
                 .Invoke(league, new object[] { date });
-            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            string json = JsonUtility.ToJson(checkpoint);
+            var saved = JsonUtility.FromJson(json, checkpoint.GetType());
             var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Fields).Invoke(saved, null);
             foreach (var state in new[] { league, restored })
             {
                 var tactics = state.Teams.Single(team => team.Id == teamId).MobaTactics;
                 Require(tactics.GetInstruction(Instruction.JungleGank) == 4 && tactics.GetInstruction(Instruction.MidGank) == 4 &&
-                    tactics.GetInstruction(Instruction.TopAttitude) == 0,
+                    tactics.GetInstruction(Instruction.TopAttitude) == 0 && tactics.GetInstruction(Instruction.DefenceAttitude) == 2,
                     "Match settlement and reload must retain only the confirmed live tactics.");
             }
+            string oldJson = json.Replace(",\"mobaDefenceAttitude\":2", string.Empty);
+            Require(oldJson.Length < json.Length, "The defence compatibility probe must omit the newly saved field.");
+            var old = JsonUtility.FromJson(oldJson, checkpoint.GetType());
+            var (oldLeague, _) = ((LegacyOpeningLeague, DateTime))old.GetType().GetMethod("Restore", Fields).Invoke(old, null);
+            Require(oldLeague.Teams.Single(team => team.Id == teamId).MobaTactics.GetInstruction(Instruction.DefenceAttitude) == 0,
+                "Old checkpoints without the new field must keep the original conservative defence.");
+        }
+
+        private static void ValidateDefenceScheduling(LegacyOpeningMobaMatchInput input)
+        {
+            var runtimeType = typeof(LegacyMobaNativeRunner).Assembly.GetType("ESportsClub.Simulation.LegacyMobaNativeRuntime", true);
+            var runtime = (ILegacyMobaMatchRuntime)Activator.CreateInstance(runtimeType, Fields, null, new object[] { input }, null);
+            var match = (LegacyMobaMatchSimulation)runtimeType.GetProperty("Match", Fields).GetValue(runtime);
+            Require(runtime.GetSide(0).DefenseAttitude == 0, "An unchanged club must keep the original conservative defence.");
+            var orders = input.Player.TeamInstructions.Concat(new[] { 2 }).ToArray();
+            runtimeType.GetMethod("ApplyLiveTactics", Fields).Invoke(runtime, new object[] { orders });
+            Require(runtime.GetSide(0).DefenseAttitude == 2, "The live instruction must reach the native scheduler's team state.");
+
+            match.Events.RecordEscape(2);
+            match.Events.TowerDestroyed(0, LegacyMobaTowerType.InnerTowerTop);
+            var combat = match.Events.PendingEvents.Single(action => action.Type == LegacyMobaEventType.Combat);
+            Require(match.Events.Phase == LegacyMobaEventPhase.Late && match.Events.InferiorSide == 0 &&
+                combat.AttackingSide == 1 && combat.Defenders.Count == 5,
+                "The original aggressive late defence requires all five players in the scheduled fight.");
         }
 
         private static Transform ActiveSpectator(LegacyOpeningHomeView home)

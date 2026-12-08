@@ -59,11 +59,13 @@ namespace ESportsClub.Club
             public int Index { get; }
             public IReadOnlyList<int> TeamInstructions { get; }
             public IReadOnlyList<Starter> Starters { get; }
+            internal int DefenceAttitude { get; }
 
             internal Side(LeagueTeam team, int index, IReadOnlyList<Pick?> picks, Func<int, int, int> mastery, Rules rules)
             {
                 TeamId = team.Id;
                 Index = index;
+                DefenceAttitude = team.MobaTactics.GetInstruction(Instruction.DefenceAttitude);
                 TeamInstructions = Array.AsReadOnly(new[]
                 {
                     team.MobaTactics.GetInstruction(Instruction.JungleGank),
@@ -88,6 +90,15 @@ namespace ESportsClub.Club
                         mastery(position, pick.HeroId), recallHealth, rules);
                 }
                 Starters = Array.AsReadOnly(starters);
+            }
+
+            internal int[] CopyLiveInstructions()
+            {
+                var instructions = new int[LegacyOpeningMobaTactics.InstructionCount];
+                for (int i = 0; i < TeamInstructions.Count; i++)
+                    instructions[i] = TeamInstructions[i];
+                instructions[(int)Instruction.DefenceAttitude] = DefenceAttitude;
+                return instructions;
             }
         }
 

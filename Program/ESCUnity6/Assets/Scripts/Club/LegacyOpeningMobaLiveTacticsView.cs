@@ -9,7 +9,7 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningMobaLiveTacticsView
     {
-        private static readonly string[] Titles = { "打野游走", "中单游走", "上路态度", "中路态度", "下路态度" };
+        private static readonly string[] Titles = { "打野游走", "中单游走", "上路态度", "中路态度", "下路态度", "防守态度" };
         private static readonly string[] Roaming = { "游走中路", "游走上路", "游走下路", "全面游走", "关注自身" };
         private static readonly string[] LaneAttitude = { "保守", "普通", "激进" };
         private static readonly Color Selected = new(0.18f, 0.48f, 0.67f);
@@ -31,8 +31,8 @@ namespace ESportsClub.Club
                 int index = row;
                 var instruction = (Instruction)index;
                 var (min, max) = LegacyOpeningMobaTactics.InstructionRange(instruction);
-                float top = 0.83f - index * 0.132f;
-                var item = Rect(instruction.ToString(), panel, 0.036f, 0.964f, top - 0.115f, top);
+                float top = 0.83f - index * 0.107f;
+                var item = Rect(instruction.ToString(), panel, 0.036f, 0.964f, top - 0.097f, top);
                 Label("Instruction", item, font, Titles[index], 19, 0.015f, 0.20f, 0, 1, TextAnchor.MiddleLeft);
                 buttons[index] = new Image[max - min + 1];
                 float width = 0.79f / buttons[index].Length;

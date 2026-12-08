@@ -141,6 +141,7 @@ namespace ESportsClub.Club
             public bool welcomeRead;
             public LegacyOpeningMobaTactics.BanPickMode draftMode;
             public int[] lineup, instructions, bans;
+            public int mobaDefenceAttitude;
             public PickOrder[] picks;
             public CompletedDraft draft;
             public bool draftAtHome;
@@ -158,7 +159,8 @@ namespace ESportsClub.Club
                     setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
                     lineup?.Length != LegacyOpeningMobaTactics.StarterCount ||
-                    instructions?.Length != 5 || bans?.Length != 6 || picks?.Length != lineup.Length)
+                    instructions?.Length != LegacyOpeningMobaTactics.OpeningInstructionCount ||
+                    mobaDefenceAttitude is < 0 or > 2 || bans?.Length != 6 || picks?.Length != lineup.Length)
                     throw new InvalidDataException("Unsupported or incomplete opening checkpoint.");
 
                 var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, Finance.Normal);
@@ -213,6 +215,7 @@ namespace ESportsClub.Club
                 var tactics = league.PlayerTeam.MobaTactics;
                 for (int i = 0; i < instructions.Length; i++)
                     tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
+                tactics.SetInstructionOption(LegacyOpeningMobaTactics.Instruction.DefenceAttitude, mobaDefenceAttitude);
                 tactics.ApplyBanDraft(bans);
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
@@ -245,8 +248,9 @@ namespace ESportsClub.Club
                 matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
                 aiMatchResults = league.CaptureAiResults(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
-                instructions = Enum.GetValues(typeof(LegacyOpeningMobaTactics.Instruction))
-                    .Cast<LegacyOpeningMobaTactics.Instruction>().Select(team.MobaTactics.GetInstructionOption).ToArray(),
+                instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
+                    .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),
+                mobaDefenceAttitude = team.MobaTactics.GetInstructionOption(LegacyOpeningMobaTactics.Instruction.DefenceAttitude),
                 bans = team.MobaTactics.BanPreferences.ToArray(),
                 scouting = league.Scouting.Capture(),
                 picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)

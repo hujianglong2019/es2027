@@ -9,12 +9,13 @@ namespace ESportsClub.Club
 {
     public sealed class LegacyOpeningMobaTactics
     {
-        public enum Instruction { JungleGank, MidGank, TopAttitude, MidAttitude, BotAttitude }
+        public enum Instruction { JungleGank, MidGank, TopAttitude, MidAttitude, BotAttitude, DefenceAttitude }
         public enum BanPickMode { Hand, FullAuto, CustomAuto }
 
         private const int BanSlots = 6, PickSlots = 9;
         internal const int StarterCount = 5;
-        internal const int InstructionCount = 5;
+        internal const int OpeningInstructionCount = 5;
+        internal const int InstructionCount = OpeningInstructionCount + 1;
 
         internal sealed class Template
         {
@@ -29,7 +30,7 @@ namespace ESportsClub.Club
                 Picks = new[] { "topPickList", "jugPickList", "midPickList", "adcPickList", "supPickList" }
                     .Select(key => Integers(row, key, context)).ToArray();
 
-                if (Instructions.Length != InstructionCount || Mentalities.Length == 0 || Bans.Length != BanSlots ||
+                if (Instructions.Length != OpeningInstructionCount || Mentalities.Length == 0 || Bans.Length != BanSlots ||
                     Picks.Any(rowPicks => rowPicks.Length != PickSlots) ||
                     Bans.Concat(Picks.SelectMany(rowPicks => rowPicks)).Any(id => id != 0 && !champions.ContainsChampion(id)))
                     throw new InvalidDataException($"{context} has invalid MOBA tactics or hero preferences.");
@@ -53,7 +54,8 @@ namespace ESportsClub.Club
         internal LegacyOpeningMobaTactics(Template template, int rosterSize, LegacyStarterDevelopmentRules.Catalog champions)
         {
             this.champions = champions;
-            instructions = (int[])template.Instructions.Clone();
+            instructions = new int[InstructionCount];
+            Array.Copy(template.Instructions, instructions, OpeningInstructionCount);
             mentalities = Enumerable.Range(0, rosterSize)
                 .Select(index => template.Mentalities[Math.Min(index, template.Mentalities.Length - 1)]).ToArray();
             bans = (int[])template.Bans.Clone();
@@ -170,7 +172,7 @@ namespace ESportsClub.Club
         {
             Instruction.JungleGank => (0, 4),
             Instruction.MidGank => (1, 4),
-            Instruction.TopAttitude or Instruction.MidAttitude or Instruction.BotAttitude => (0, 2),
+            Instruction.TopAttitude or Instruction.MidAttitude or Instruction.BotAttitude or Instruction.DefenceAttitude => (0, 2),
             _ => throw new ArgumentOutOfRangeException(nameof(instruction))
         };
     }

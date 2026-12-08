@@ -17,8 +17,7 @@ namespace ESportsClub.Simulation
         private const int MaxBattleRounds = 512;
         private const int FollowUpPushTicks = 20;
         private static readonly Lane[] StandardLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
-        private readonly LegacyOpeningMobaMatchInput.Side[] sides;
-        private readonly int[] playerInstructions;
+        private readonly int[][] teamInstructions;
         private readonly LegacyMobaHeroActor[][] heroes;
         private readonly LegacyMobaRandom random;
         private readonly LegacyMobaRandom optionRandom;
@@ -32,8 +31,8 @@ namespace ESportsClub.Simulation
 
         internal LegacyMobaNativeRuntime(LegacyOpeningMobaMatchInput input)
         {
-            sides = new[] { input.Player, input.Opponent };
-            playerInstructions = input.Player.TeamInstructions.ToArray();
+            var sides = new[] { input.Player, input.Opponent };
+            teamInstructions = sides.Select(side => side.CopyLiveInstructions()).ToArray();
             random = input.CreateSimulationRandom();
             // Fast play picks blue's options on a separate stream. Seed both streams for a repeatable run.
             optionRandom = input.CreateSimulationRandom();
@@ -61,7 +60,7 @@ namespace ESportsClub.Simulation
 
         public LegacyMobaEventSide GetSide(int side) => new(KillCount(side), heroes[side].Sum(hero => hero.Gold),
             heroes[side].Count(hero => hero.IsDead), GetInstruction(side, Instruction.JungleGank),
-            GetInstruction(side, Instruction.MidGank), 0);
+            GetInstruction(side, Instruction.MidGank), GetInstruction(side, Instruction.DefenceAttitude));
 
         public LegacyMobaEventWave GetLaneWave(int side, Lane lane) => battlefield.GetLaneWave(side, lane);
 
@@ -93,8 +92,8 @@ namespace ESportsClub.Simulation
 
         internal void ApplyLiveTactics(IReadOnlyList<int> instructions)
         {
-            for (int i = 0; i < playerInstructions.Length; i++)
-                playerInstructions[i] = instructions[i];
+            for (int i = 0; i < teamInstructions[0].Length; i++)
+                teamInstructions[0][i] = instructions[i];
             Match.Events.RefreshStrategy(refreshInferiority: false);
         }
 
@@ -421,7 +420,6 @@ namespace ESportsClub.Simulation
 
         private int KillCount(int side) => heroes[side].Sum(hero => hero.Kills);
 
-        private int GetInstruction(int side, Instruction instruction) => side == 0
-            ? playerInstructions[(int)instruction] : sides[1].TeamInstructions[(int)instruction];
+        private int GetInstruction(int side, Instruction instruction) => teamInstructions[side][(int)instruction];
     }
 }
