@@ -7,7 +7,7 @@ using Save = ESportsClub.Club.LegacyOpeningSave;
 
 namespace ESportsClub.Club
 {
-    public sealed class LegacyOpeningLeague
+    public sealed partial class LegacyOpeningLeague
     {
         public enum OpeningStage { LeagueSelection, TeamSetup, Confirmed }
 

@@ -161,6 +161,8 @@ namespace ESportsClub.Editor
                     string score = played.WinnerSide == 0 ? "1-0" : "0-1";
                     Require(scoreCell.text.StartsWith(score, StringComparison.Ordinal) && RendersFullLabel(scoreCell),
                         "The visible club calendar must show the actual BO1 score on the played date.");
+                    var standings = LegacyOpeningStandingsValidation.Check(league, day, played);
+                    LegacyOpeningStandingsValidation.CheckView(schedule, standings);
                     Click(schedule.Find("Close Schedule").GetComponent<Button>());
 
                     var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Fields)
@@ -176,6 +178,10 @@ namespace ESportsClub.Editor
                         restoredResult.Opponent.Equals(played.Opponent) && restored.GetDuePlayerFixture(day, _ => false) == null &&
                         !home.TryShowMatchDay(day, _ => false),
                         "The saved settled fixture must never reappear as the next available match.");
+                    var restoredStandings = restored.GetStandings(day);
+                    Require(restoredStandings.SettledMatches == standings.SettledMatches &&
+                        restoredStandings.Rows.SequenceEqual(standings.Rows),
+                        "The actual result must reconstruct identical season standings after a save round trip.");
                     var next = league.GetNextPlayerFixture(day, _ => false);
                     Require(next != null && next.Date.Date > day, "The calendar must provide the next scheduled fixture.");
                     Click(Bound<Button>(home, "continueButton"));

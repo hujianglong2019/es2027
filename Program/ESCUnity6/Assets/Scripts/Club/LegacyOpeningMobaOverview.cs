@@ -215,14 +215,12 @@ namespace ESportsClub.Club
             var prediction = state.GetMobaMediaPrediction(fixture);
             var first = state.Teams.Single(team => team.Id == fixture.Team1Id);
             var second = state.Teams.Single(team => team.Id == fixture.Team2Id);
-            int opponentRank = -1;
+            int playerRank = -1, opponentRank = -1;
             if (fixture.RegularFixture is { } regular)
             {
-                var ranks = state.Teams.OrderByDescending(team => team.Id).ToArray();
-                int index = Array.IndexOf(ranks, first);
-                // At the start every club is tied; SortRankData swaps the player with the first team.
-                (ranks[0], ranks[index]) = (ranks[index], ranks[0]);
-                opponentRank = Array.IndexOf(ranks, second);
+                var ranks = state.GetStandings(fixture.Date).Rows;
+                playerRank = ranks.Single(row => row.TeamId == first.Id).Rank - 1;
+                opponentRank = ranks.Single(row => row.TeamId == second.Id).Rank - 1;
                 competition.text = Localize(state.LeagueOptions.Single(option => option.Id == state.SupportedLeagueId).NameKey);
                 phase.text = regularPhase;
                 round.text = ApplyFormat(gameCountFormat, (regular.RoundIndex + 1).ToString(CultureInfo.InvariantCulture));
@@ -239,7 +237,6 @@ namespace ESportsClub.Club
             };
             Color RankColor(int rank) => rank >= 0 && rank < topRankColors.Length ? topRankColors[rank] : Color.white;
 
-            int playerRank = fixture.IsFriendly ? -1 : 0;
             player.Show(first, state, lanes, RankLabel(playerRank), RankColor(playerRank), showEndurance: true);
             opponent.Show(second, state, lanes, RankLabel(opponentRank), RankColor(opponentRank), showEndurance: false);
             format.text = FormattableString.Invariant($"BO{fixture.BestOf}");
