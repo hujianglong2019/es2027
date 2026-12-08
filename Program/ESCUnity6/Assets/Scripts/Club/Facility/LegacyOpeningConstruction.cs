@@ -47,6 +47,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningFacilityCatalog catalog = new();
         private readonly Dictionary<string, int> levels = new(StringComparer.Ordinal);
         private readonly List<Order> orders = new();
+        private readonly List<DateTime> trainingRoomUpgrades = new();
         private readonly LegacyOpeningLeague league;
 
         internal event Action LevelsChanged;
@@ -61,6 +62,15 @@ namespace ESportsClub.Club
         }
 
         internal int GetLevel(string roomId) => levels.TryGetValue(roomId, out int level) ? level : 0;
+        internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffect(int level) => catalog.GetTrainingEffect(level);
+
+        internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffectOn(DateTime date)
+        {
+            int installed = catalog.InitialLevel(LegacyOpeningFacilityCatalog.TrainingRoom)
+                + trainingRoomUpgrades.Count(completed => completed <= date.Date);
+            return catalog.GetTrainingEffect(installed);
+        }
+
         internal long MonthlyFee(string roomId)
         {
             int level = GetLevel(roomId);
@@ -115,6 +125,8 @@ namespace ESportsClub.Club
                 return;
             LastCompleted = Active;
             levels[Active.Quote.RoomId] = Active.Quote.Level;
+            if (Active.Quote.RoomId == LegacyOpeningFacilityCatalog.TrainingRoom)
+                trainingRoomUpgrades.Add(Active.CompletionDay);
             Active = null;
             LevelsChanged?.Invoke();
         }

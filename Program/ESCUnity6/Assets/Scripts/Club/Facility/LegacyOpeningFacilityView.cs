@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         private static readonly float[] ColumnWidth = { 148, 126, 150, 165, 330 };
 
         private readonly GameObject root;
-        private readonly Text title, notice, confirmLabel;
+        private readonly Text title, trainingEffect, notice, confirmLabel;
         private readonly Button confirm;
         private readonly Text[][] cells;
         private readonly Button[] actions;
@@ -38,7 +38,10 @@ namespace ESportsClub.Club
             var card = Place("Facility Details", overlay, new Vector2(1200, 648), Vector2.zero);
             card.gameObject.AddComponent<Image>().color = PanelColor;
             title = Label(card, font, "Facility Title", string.Empty, 28,
-                new Vector2(900, 48), new Vector2(-104, 264));
+                new Vector2(900, 42), new Vector2(-104, 274));
+            trainingEffect = Label(card, font, "Training Room Effect", string.Empty, 17,
+                new Vector2(900, 25), new Vector2(-104, 234));
+            trainingEffect.color = MutedText;
 
             CreateButton(card, font, "Close Facility", "关闭", new Vector2(90, 42), new Vector2(513, 264), close);
 
@@ -86,6 +89,12 @@ namespace ESportsClub.Club
             var construction = league.Construction;
             int baseLevel = construction.GetLevel(LegacyOpeningFacilityCatalog.Home);
             title.text = $"俱乐部建设 · 基地 {baseLevel} 级 · 资金 {Currency(league.Balance)}";
+            int trainingLevel = construction.GetLevel(LegacyOpeningFacilityCatalog.TrainingRoom);
+            var currentEffect = construction.GetTrainingEffect(trainingLevel);
+            var nextEffect = construction.GetTrainingEffect(trainingLevel + 1);
+            trainingEffect.text = $"训练房结业加成 · 当前 {FormatEffect(currentEffect)}";
+            if (nextEffect.Chance > 0f)
+                trainingEffect.text += $" · 下一级 {FormatEffect(nextEffect)}";
             for (int i = 0; i < cells.Length; i++)
             {
                 var (id, name) = LegacyOpeningFacilityCatalog.Rooms[i];
@@ -144,6 +153,8 @@ namespace ESportsClub.Club
 
         private static string Currency(long amount) => "$" + amount.ToString("N0", CultureInfo.InvariantCulture);
         private static string Date(DateTime date) => date.ToString("M 月 d 日", CultureInfo.InvariantCulture);
+        private static string FormatEffect(LegacyOpeningFacilityCatalog.TrainingEffect effect) =>
+            $"{effect.Chance:0%} 概率追加 {effect.Growth:0%} 的训练增长";
 
         private static Text[] AddRow(Transform parent, Font font, string name, float y, bool header, params string[] columns)
         {

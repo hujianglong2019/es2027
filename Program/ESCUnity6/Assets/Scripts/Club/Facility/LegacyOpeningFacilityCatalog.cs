@@ -10,9 +10,10 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningFacilityCatalog
     {
         internal const string Home = "Home";
+        internal const string TrainingRoom = "TrainingRoom";
         internal static readonly (string Id, string Title)[] Rooms =
         {
-            (Home, "基地"), ("TrainingRoom", "训练房"), ("BedRoom", "休息室"),
+            (Home, "基地"), (TrainingRoom, "训练房"), ("BedRoom", "休息室"),
             ("EntertainmentRoom", "娱乐室"), ("Gym", "健身房"), ("DiningRoom", "餐厅"),
             ("HealthCenter", "康复中心"), ("Media", "媒体室"), ("PeripheralProducts", "周边室")
         };
@@ -30,16 +31,26 @@ namespace ESportsClub.Club
             }
         }
 
+        internal readonly struct TrainingEffect
+        {
+            internal readonly float Chance, Growth;
+
+            internal TrainingEffect(float chance, float growth) => (Chance, Growth) = (chance, growth);
+        }
+
         private readonly Dictionary<string, Level[]> levels = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> starting = new(StringComparer.Ordinal) { [Home] = 1 };
         private readonly Dictionary<string, int> unlock = new(StringComparer.Ordinal) { [Home] = 1 };
         private readonly string[][] roomsByBaseLevel;
+        private readonly TrainingEffect[] trainingEffects;
 
         internal int InitialLevel(string room) => starting.TryGetValue(room, out int level) ? level : 0;
         internal int UnlockLevel(string room) => unlock[room];
         internal int MaxLevel(string room) => levels[room].Length;
         internal Level GetLevel(string room, int level) => levels[room][level - 1];
         internal IReadOnlyList<string> AvailableRooms(int baseLevel) => roomsByBaseLevel[baseLevel - 1];
+        internal TrainingEffect GetTrainingEffect(int level) =>
+            level > 0 && level <= trainingEffects.Length ? trainingEffects[level - 1] : default;
         internal static string Name(string id) => Array.Find(Rooms, room => room.Id == id).Title;
 
         internal LegacyOpeningFacilityCatalog()
@@ -98,6 +109,22 @@ namespace ESportsClub.Club
             }
             if (unlock.Count != Rooms.Length)
                 throw new InvalidDataException("An original facility room has no unlock level.");
+
+            using var training = scope.Get<string, LuaTable>("CfgTrainingRoom") ??
+                throw new InvalidDataException("CfgTrainingRoom is missing.");
+            if (training.Length != MaxLevel(TrainingRoom))
+                throw new InvalidDataException("Training room construction and function levels differ.");
+            trainingEffects = new TrainingEffect[training.Length];
+            for (int level = 1; level <= trainingEffects.Length; level++)
+            {
+                using var row = GetRow(training, level);
+                double chance = LegacyOpeningConfig.Number(row, "chance", $"CfgTrainingRoom[{level}]");
+                double growth = LegacyOpeningConfig.Number(row, "value", $"CfgTrainingRoom[{level}]");
+                if (row.Get<string, int>("level") != level || row.Get<string, string>("func") != "TraningEffectChanceAdd" ||
+                    !(chance is > 0 and <= 1) || !(growth is > 0 and <= 1))
+                    throw new InvalidDataException($"Invalid training room effect at level {level}.");
+                trainingEffects[level - 1] = new TrainingEffect((float)chance, (float)growth);
+            }
         }
 
         private static LuaTable GetRow(LuaTable table, int index) => table.Get<int, LuaTable>(index)

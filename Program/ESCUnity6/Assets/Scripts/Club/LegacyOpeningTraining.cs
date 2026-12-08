@@ -15,6 +15,7 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningTraining
     {
         private static readonly string[] Positions = { "Top", "Jungle", "Mid", "Adc", "Support" };
+        private static readonly IReadOnlyList<float> NoFacilityBonus = Array.AsReadOnly(new float[Positions.Length]);
         private static readonly Lazy<Rules> TrainingRules = new(() => new Rules());
 
         private sealed class Rules
@@ -101,10 +102,12 @@ namespace ESportsClub.Club
             internal DateTime Started { get; }
             internal IReadOnlyList<float> Before { get; }
             internal IReadOnlyList<float> After { get; }
+            internal IReadOnlyList<float> FacilityBonus { get; }
 
             internal Completion(int id, string name, int planId, DateTime started,
-                IReadOnlyList<float> before, IReadOnlyList<float> after) =>
-                (MemberId, MemberName, PlanId, Started, Before, After) = (id, name, planId, started, before, after);
+                IReadOnlyList<float> before, IReadOnlyList<float> after, IReadOnlyList<float> facilityBonus) =>
+                (MemberId, MemberName, PlanId, Started, Before, After, FacilityBonus) =
+                (id, name, planId, started, before, after, facilityBonus);
         }
 
         internal sealed class Report
@@ -159,17 +162,19 @@ namespace ESportsClub.Club
             public int id, planId;
             public long startedTicks;
             public string name;
-            public float[] before, after;
+            public float[] before, after, facilityBonus;
         }
 
         private readonly LegacyOpeningLeague league;
+        private readonly int gameSeed;
         private readonly Dictionary<int, ActivePlan> active = new();
         private readonly List<Report> reports = new();
         private IReadOnlyList<Plan> plans;
         private DateTime through;
         private int recovery;
 
-        internal LegacyOpeningTraining(LegacyOpeningLeague league) => (this.league, through) = (league, league.OpeningDate);
+        internal LegacyOpeningTraining(LegacyOpeningLeague league, int gameSeed) =>
+            (this.league, this.gameSeed, through) = (league, gameSeed, league.OpeningDate);
 
         internal IReadOnlyList<Plan> Plans => plans ??= Array.AsReadOnly(TrainingRules.Value.Initial
             .Concat(league.Coach?.Staff.TrainingPlans ?? Array.Empty<Plan>()).GroupBy(plan => plan.Id)
@@ -255,9 +260,11 @@ namespace ESportsClub.Club
                         if (through >= course.EndsOn)
                         {
                             active.Remove(member.Id);
+                            var bonus = CompleteFacilityTraining(course, draft, through);
+                            abilities = bonus.Abilities;
                             string name = PlayerName(member);
                             completions.Add(new Completion(member.Id, name,
-                                course.PlanId, course.Started, course.Before, abilities));
+                                course.PlanId, course.Started, course.Before, abilities, bonus.Added));
                         }
                         else
                             abilities = Train(member, course, through, rules);
@@ -268,6 +275,47 @@ namespace ESportsClub.Club
                 if (completions.Count != 0 && league.Settings.IsEmailEnabled(Email.PlayerTrainingResult))
                     reports.Add(new Report(through, completions.ToArray()));
             }
+        }
+
+        private (IReadOnlyList<float> Abilities, IReadOnlyList<float> Added) CompleteFacilityTraining(
+            ActivePlan course, LegacyStarterRoster.Starter player, DateTime day)
+        {
+            var effect = league.Construction.GetTrainingEffectOn(day);
+            if (effect.Chance == 0f || FacilityRoll(gameSeed, course.MemberId, course.PlanId, course.Started, day) > effect.Chance)
+                return (player.Abilities, NoFacilityBonus);
+
+            float[] abilities = player.Abilities.ToArray();
+            float[] added = new float[abilities.Length];
+            // EMTrainingManager checks potential before each attribute, in order, and can cross it on the final add.
+            for (int index = 0; index < abilities.Length; index++)
+            {
+                if (player.Potential <= AbilityTotal(abilities))
+                    continue;
+                abilities[index] += (player.Abilities[index] - course.Before[index]) * effect.Growth;
+                added[index] = abilities[index] - player.Abilities[index];
+            }
+            return (Array.AsReadOnly(abilities), Array.AsReadOnly(added));
+        }
+
+        internal static float FacilityRoll(int seed, int memberId, int planId, DateTime start, DateTime end)
+        {
+            unchecked
+            {
+                int courseSeed = seed ^ 0x17E4B0F5;
+                courseSeed = courseSeed * 397 ^ memberId;
+                courseSeed = courseSeed * 397 ^ planId;
+                courseSeed = courseSeed * 397 ^ (int)(start.Ticks / TimeSpan.TicksPerDay);
+                courseSeed = courseSeed * 397 ^ (int)(end.Ticks / TimeSpan.TicksPerDay);
+                return (float)new System.Random(courseSeed).NextDouble();
+            }
+        }
+
+        private static float AbilityTotal(float[] abilities)
+        {
+            float total = 0f;
+            foreach (float ability in abilities)
+                total += ability;
+            return total;
         }
 
         private IReadOnlyList<float> Train(Member member, ActivePlan course, DateTime day, Rules rules)
@@ -296,10 +344,7 @@ namespace ESportsClub.Club
                 float third = abilities.OrderByDescending(value => value).ElementAt(2);
                 float growth = plan.Factors[index] / plan.Days * Coefficient(rules.Third, third, false)
                     * ageFactor * (1f + traits + coach);
-                float total = 0f;
-                foreach (float ability in abilities)
-                    total += ability;
-                if (draft.Potential > total)
+                if (draft.Potential > AbilityTotal(abilities))
                     abilities[index] += growth;
             }
             return Array.AsReadOnly(abilities);
@@ -388,7 +433,8 @@ namespace ESportsClub.Club
                     completions = report.Completions.Select(result => new CompletionEntry
                     {
                         id = result.MemberId, planId = result.PlanId, name = result.MemberName,
-                        startedTicks = result.Started.Ticks, before = result.Before.ToArray(), after = result.After.ToArray()
+                        startedTicks = result.Started.Ticks, before = result.Before.ToArray(), after = result.After.ToArray(),
+                        facilityBonus = result.FacilityBonus.ToArray()
                     }).ToArray()
                 }).ToArray()
             };
@@ -443,7 +489,7 @@ namespace ESportsClub.Club
                     if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrWhiteSpace(result.name))
                         throw new InvalidDataException("Invalid opening training completion.");
                     return new Completion(result.id, result.name, plan.Id, started,
-                        SavedAbilities(result.before), SavedAbilities(result.after));
+                        SavedAbilities(result.before), SavedAbilities(result.after), SavedFacilityBonus(result.facilityBonus));
                 }).ToArray();
                 reports.Add(new Report(delivered, completions, entry.read, entry.acknowledged));
             }
@@ -465,12 +511,21 @@ namespace ESportsClub.Club
                 throw new InvalidDataException("Invalid opening training abilities.");
             return Array.AsReadOnly((float[])abilities.Clone());
         }
+
+        private static IReadOnlyList<float> SavedFacilityBonus(float[] bonus)
+        {
+            if (bonus == null || bonus.Length == 0)
+                return NoFacilityBonus;
+            if (bonus.Length != Positions.Length || bonus.Any(value => !float.IsFinite(value)))
+                throw new InvalidDataException("Invalid opening training room bonus.");
+            return Array.AsReadOnly((float[])bonus.Clone());
+        }
     }
 
     public sealed partial class LegacyOpeningLeague
     {
         private LegacyOpeningTraining training;
-        internal LegacyOpeningTraining Training => training ??= new LegacyOpeningTraining(this);
+        internal LegacyOpeningTraining Training => training ??= new LegacyOpeningTraining(this, gameSeed);
 
         internal void ReplaceTrainingMember(LeagueMember member, float experience, IReadOnlyList<float> abilities, int endurance)
         {
