@@ -55,6 +55,7 @@ namespace ESportsClub.Simulation
         public float Gold => stats.Gold;
         internal LegacyMobaHeroStats SpectatorStats => stats;
         public int LastHits { get; private set; }
+        internal int RespawnSeconds => (respawnTicks ?? 0) * LegacyMobaMatchClock.SecondsPerTick;
         public float Stress => stress;
         public float SpiritLimit { get; set; }
         public float StressLimit { get; set; } = 100;

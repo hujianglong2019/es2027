@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using TMPro;
 using Object = UnityEngine.Object;
 using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 using Position = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
@@ -17,6 +18,9 @@ namespace ESportsClub.Editor
 {
     internal static class LegacyMobaSpectatorValidation
     {
+        private const string Controls = "UIMobaGameController/bg/";
+        private const string Clock = "GameScoreBoard/stat/Time";
+        private const string Feed = "GameLogger/Scroll View/Viewport/Content/TextMeshPro Text";
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
         private const int CustomMask = (1 << 10) | (1 << 2) | (1 << 8);
         private static readonly Lane[] DefaultLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
@@ -86,28 +90,48 @@ namespace ESportsClub.Editor
                 var heroMarkers = map.Find("Heroes");
                 Canvas.ForceUpdateCanvases();
                 var mapRect = ((RectTransform)map).rect;
-                Require(map.Find("Terrain").childCount == LegacyMobaMap.LoadOriginal().WalkableTiles.Count &&
+                Require(map.Find("Terrain").GetComponent<Image>().sprite == Resources.Load<Sprite>("UI/moba_spectator_map") &&
                     map.Find("Towers").childCount == 20 && heroMarkers.childCount == 10 &&
                     Mathf.Abs(mapRect.width - mapRect.height) < 1f &&
-                    spectator.Find("Blue Lineup/Player 1/Portrait").GetComponent<Image>().sprite != null &&
-                    spectator.Find("Red Lineup/Player 5/Portrait").GetComponent<Image>().sprite != null,
-                    "The spectator must show the actual square map with original tiles, towers and both drafted lineups.");
+                    spectator.Find("PlayerInfo/champion").GetComponent<Image>().sprite != null &&
+                    spectator.Find("PlayerInfoRed (4)/champion").GetComponent<Image>().sprite != null,
+                    "The spectator must show the actual square map with the original map artwork, towers and both drafted lineups.");
 
-                var pause = spectator.Find("Pause Playback").GetComponent<Button>();
+                var pause = spectator.Find(Controls + "Btn_Play").GetComponent<Button>();
                 Click(pause);
-                var timer = spectator.Find("Match Clock").GetComponent<Text>();
+                var timer = spectator.Find(Clock).GetComponent<Text>();
                 string pausedAt = timer.text;
                 double remainPausedUntil = Time.realtimeSinceStartupAsDouble + 0.65;
                 while (Time.realtimeSinceStartupAsDouble < remainPausedUntil)
                     yield return null;
                 Require(timer.text == pausedAt && league.GetMobaResult(fixture) == null &&
-                    pause.transform.Find("Label").GetComponent<Text>().text == "继续",
+                    pause.image.sprite.name == "btn_play",
                     "Pausing must stop the real match clock without settling the fixture.");
 
-                var oldTacticsButton = spectator.Find("Open Live Tactics").GetComponent<Button>();
+                var selected = spectator.Find("PlayerInfoRed (4)");
+                Click(selected.GetComponent<Button>());
+                var heroToggle = spectator.Find("Spectator Ability/ToggleGroup/hero").GetComponent<Toggle>();
+                heroToggle.isOn = true;
+                Require(selected.Find("selected").gameObject.activeInHierarchy &&
+                    spectator.Find("Spectator Ability/HeroAbility/Image").gameObject.activeInHierarchy,
+                    "Selecting the red support must update the original row selection and hero attributes.");
+                Click(spectator.Find(Controls + "BTN/Btn_Economic").GetComponent<Button>());
+                var economy = spectator.Find("Spectator Economy");
+                Require(economy != null && economy.gameObject.activeInHierarchy,
+                    "Economy must open the original popup over the paused match.");
+                Click(economy.Find("CloseBtn").GetComponent<Button>());
+                Click(spectator.Find(Controls + "BTN/Btn_Statistic").GetComponent<Button>());
+                var statistics = spectator.Find("Spectator Statistics");
+                Require(statistics != null && statistics.gameObject.activeInHierarchy,
+                    "Statistics must open the original damage popup.");
+                Click(statistics.Find("CloseBtn").GetComponent<Button>());
+                Require(timer.text == pausedAt && pause.image.sprite.name == "btn_play",
+                    "Closing a details popup must leave the match paused.");
+
+                var oldTacticsButton = spectator.Find(Controls + "BTN/Btn_Tactic").GetComponent<Button>();
                 SetLiveOrders(spectator, applyTactics);
                 Require(!oldTacticsButton.IsInteractable() &&
-                    oldTacticsButton.transform.Find("Label").GetComponent<Text>().text == "战术 05:00" &&
+                    spectator.Find(Controls + "PauseText").GetComponent<Text>().text == "05:00后可以再次调整" &&
                     teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
                     "Closing the original tactics pause starts the cooldown without changing the saved club during play.");
                 home.gameObject.SetActive(false);
@@ -119,34 +143,34 @@ namespace ESportsClub.Editor
                 until = Time.realtimeSinceStartupAsDouble + 5;
                 while ((spectator = ActiveSpectator(home)) == null && Time.realtimeSinceStartupAsDouble < until)
                     yield return null;
-                Require(spectator != null && spectator.Find("Match Clock").GetComponent<Text>().text == "01:00",
+                Require(spectator != null && spectator.Find(Clock).GetComponent<Text>().text == "01:00",
                     "Retry must create a new spectator at the original opening clock.");
-                var tacticsButton = spectator.Find("Open Live Tactics").GetComponent<Button>();
+                var tacticsButton = spectator.Find(Controls + "BTN/Btn_Tactic").GetComponent<Button>();
                 Require(tacticsButton.IsInteractable() && teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
                     "A canceled match must reset the live-only tactics and cooldown.");
                 if (applyTactics)
                     SetLiveOrders(spectator, confirm: true);
-                var speed = spectator.Find("Playback Speed").GetComponent<Button>();
+                var speed = spectator.Find(Controls + "Btn_PlaySpeed").GetComponent<Button>();
                 for (int step = 0; step < 3; step++)
                     Click(speed);
-                Require(speed.transform.Find("Label").GetComponent<Text>().text == "速度 X4",
+                Require(speed.transform.Find("Text").GetComponent<Text>().text == "X4",
                     "The playback rate must cycle through the original speed levels.");
 
                 var marker = (RectTransform)spectator.Find("Map Area/Battlefield/Heroes/Hero 1");
                 Vector2 initialPosition = marker.anchorMin;
-                var blueScore = spectator.Find("Blue Score").GetComponent<Text>();
-                var redScore = spectator.Find("Red Score").GetComponent<Text>();
+                var blueScore = spectator.Find("GameScoreBoard/stat/kill/kill1").GetComponent<Text>();
+                var redScore = spectator.Find("GameScoreBoard/stat/kill/kill2").GetComponent<Text>();
                 until = Time.realtimeSinceStartupAsDouble + 10;
-                while (!redScore.text.StartsWith("击杀 2 ", StringComparison.Ordinal) && Time.realtimeSinceStartupAsDouble < until)
+                while (redScore.text != "2" && Time.realtimeSinceStartupAsDouble < until)
                     yield return null;
-                Require(marker.anchorMin != initialPosition && blueScore.text.StartsWith("击杀 1 ", StringComparison.Ordinal) &&
-                    redScore.text.StartsWith("击杀 2 ", StringComparison.Ordinal) && redScore.text.Contains("金币 ") &&
-                    spectator.Find("Activity Feed").GetComponent<Text>().text.Contains("次击杀") &&
+                Require(marker.anchorMin != initialPosition && blueScore.text == "1" &&
+                    redScore.text == "2" && int.Parse(spectator.Find("PlayerInfo/eco/txt_tip").GetComponent<Text>().text) > 0 &&
+                    spectator.Find(Feed).GetComponent<TextMeshProUGUI>().text.Contains("次击杀") &&
                     spectator.Find("Map Area/Battlefield/Creep Waves").childCount > 0,
                     "Observed movement, lane waves, economy and combat must report actual live match state.");
 
-                var feed = spectator.Find("Activity Feed").GetComponent<Text>();
-                var liveClock = spectator.Find("Match Clock").GetComponent<Text>();
+                var feed = spectator.Find(Feed).GetComponent<TextMeshProUGUI>();
+                var liveClock = spectator.Find(Clock).GetComponent<Text>();
                 bool blueGank = false;
                 until = Time.realtimeSinceStartupAsDouble + 5;
                 while (string.CompareOrdinal(liveClock.text, "04:00") < 0 && Time.realtimeSinceStartupAsDouble < until)
@@ -158,7 +182,7 @@ namespace ESportsClub.Editor
                     "Both confirmed self-focus orders must cancel the original scheduled blue gank at 03:57.");
                 if (applyTactics)
                 {
-                    Require(!tacticsButton.IsInteractable() && tacticsButton.transform.Find("Label").GetComponent<Text>().text == "战术 02:00" &&
+                    Require(!tacticsButton.IsInteractable() && spectator.Find(Controls + "PauseText").GetComponent<Text>().text == "02:00后可以再次调整" &&
                         teamTactics.GetInstruction(Instruction.JungleGank) == originalRoam,
                         "The tactics cooldown must use the game clock and leave the unfinished match uncommitted.");
                     until = Time.realtimeSinceStartupAsDouble + 5;
@@ -184,8 +208,8 @@ namespace ESportsClub.Editor
                     Click(panel.Find("Cancel Tactics").GetComponent<Button>());
                 }
 
-                Click(spectator.Find("Pause Playback").GetComponent<Button>());
-                Click(spectator.Find("Finish Match").GetComponent<Button>());
+                Click(spectator.Find(Controls + "Btn_Play").GetComponent<Button>());
+                Click(spectator.Find(Controls + "Btn_Finish").GetComponent<Button>());
                 until = Time.realtimeSinceStartupAsDouble + 10;
                 while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < until)
                     yield return null;
@@ -213,11 +237,11 @@ namespace ESportsClub.Editor
 
         private static void SetLiveOrders(Transform spectator, bool confirm)
         {
-            Click(spectator.Find("Open Live Tactics").GetComponent<Button>());
+            Click(spectator.Find(Controls + "BTN/Btn_Tactic").GetComponent<Button>());
             var panel = spectator.Find("Live Tactics/Tactics Panel");
             var common = panel.Find("Common Tactics");
             Require(panel.gameObject.activeInHierarchy &&
-                !spectator.Find("Finish Match").GetComponent<Button>().IsInteractable() &&
+                !spectator.Find(Controls + "Btn_Finish").GetComponent<Button>().IsInteractable() &&
                 common.Find("MidGank/Option 0") == null,
                 "The tactics pause locks playback and omits the original invalid self-lane mid option.");
             Click(common.Find("JungleGank/Option 4").GetComponent<Button>());

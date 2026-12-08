@@ -88,7 +88,7 @@ namespace ESportsClub.Simulation
         {
             internal readonly Vector2Int Position;
             internal readonly float Health;
-            internal readonly int Kills, Deaths, Assists, LastHits, Level;
+            internal readonly int Kills, Deaths, Assists, LastHits, Level, RespawnSeconds;
             internal readonly float Gold, DamageDealt, DamageTaken;
             internal readonly HeroValue HitPoints, Attack;
 
@@ -96,6 +96,7 @@ namespace ESportsClub.Simulation
             {
                 Position = hero.Position;
                 Health = hero.CurrentHealth / hero.MaximumHealth;
+                RespawnSeconds = hero.RespawnSeconds;
                 (Kills, Deaths, Assists, LastHits) = (hero.Kills, hero.Deaths, hero.Assists, hero.LastHits);
                 (Gold, DamageDealt, DamageTaken, Level) = (hero.Gold, hero.DamageDealt, hero.DamageTaken, hero.ChampionLevel);
                 var stats = hero.SpectatorStats;

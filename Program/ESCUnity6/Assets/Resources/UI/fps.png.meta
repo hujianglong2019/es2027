@@ -1,0 +1,2016 @@
+fileFormatVersion: 2
+guid: ebbf420576c6e73499a4dd480fbda5fd
+timeCreated: 1499668591
+licenseType: Pro
+TextureImporter:
+  fileIDToRecycleName:
+    21300000: AK47
+    21300002: AWP
+    21300004: btn_match
+    21300006: btn_pause
+    21300008: btn_play
+    21300010: btn_round
+    21300012: btn_speed
+    21300014: c4
+    21300016: ct_title_bg
+    21300018: DefuseKit
+    21300020: DesertEagle
+    21300022: famas
+    21300024: Flashbang
+    21300026: fps_name_frame
+    21300028: fps_player_ct
+    21300030: fps_player_ct_effect
+    21300032: fps_player_dead
+    21300034: fps_player_shadow
+    21300036: fps_player_t
+    21300038: fps_player_view
+    21300040: GALILAR
+    21300042: GLOCK18
+    21300044: HighExplosiveGrenade
+    21300046: history_bg
+    21300048: KevlarVest
+    21300050: KevlarVestHelmet
+    21300052: M4A4
+    21300054: Mac10
+    21300056: map2
+    21300058: MP9
+    21300060: P250
+    21300062: SmokeGrenade
+    21300064: t_title_bg
+    21300066: usp
+    21300068: win_ct_defuse
+    21300070: win_ct_kill
+    21300072: win_ct_time
+    21300074: win_t_bomb
+    21300076: win_t_kill
+    21300078: AUG
+    21300080: CZ75Auto
+    21300082: DualBeretta
+    21300084: FAMAS
+    21300086: FN57
+    21300088: G3SG1
+    21300090: Glock18
+    21300092: M4A1
+    21300094: M249
+    21300096: MAG7
+    21300098: MP7
+    21300100: negev
+    21300102: Nova
+    21300104: P90
+    21300106: p250
+    21300108: P2000
+    21300110: PPBIZON
+    21300112: R8
+    21300114: Sawnoff
+    21300116: SCAR20
+    21300118: SG553
+    21300120: SSG
+    21300122: TEC9
+    21300124: UMP
+    21300126: XM1014
+    21300128: DualBerettas
+    21300130: Mag7
+    21300132: Negev
+    21300134: PPBizon
+    21300136: SawedOff
+    21300138: Tec9
+    21300140: USP
+    21300142: CT-2
+    21300144: CT
+    21300146: dagger-CT
+    21300148: dagger-T
+    21300150: HeadBoom
+    21300152: T-2
+    21300154: T
+    21300156: head boom
+    21300158: icom_awp
+    21300160: icon_ak
+    21300162: icon_camp
+    21300164: icon_crossfire
+    21300166: icon_desert
+    21300168: icon_m4
+    21300170: icon_peek
+    21300172: icon_push
+    21300174: icon_utility
+    21300176: icom_awp-king
+    21300178: icon_ak-king
+    21300180: icon_crossfire-king
+    21300182: icon_deadly-shooting
+    21300184: icon_desert-king
+    21300186: icon_Hemorrhagic-steel
+    21300188: icon_Invincible-frame-grab
+    21300190: icon_m4-king
+    21300192: icon_money-king
+    21300194: icon_nerve
+    21300196: icon_resistance
+  serializedVersion: 2
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    linearTexture: 0
+    correctGamma: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+  isReadable: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 0
+  cubemapConvolution: 0
+  cubemapConvolutionSteps: 7
+  cubemapConvolutionExponent: 1.5
+  seamlessCubemap: 0
+  textureFormat: -1
+  maxTextureSize: 2048
+  textureSettings:
+    filterMode: -1
+    aniso: 16
+    mipBias: -1
+    wrapMode: 1
+  nPOTScale: 0
+  lightmap: 0
+  rGBM: 0
+  compressionQuality: 50
+  allowsAlphaSplitting: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spritePixelsToUnits: 100
+  alphaIsTransparency: 1
+  textureType: 5
+  buildTargetSettings: []
+  spriteSheet:
+    sprites:
+    - name: AK47
+      rect:
+        serializedVersion: 2
+        x: 802
+        y: 777
+        width: 216
+        height: 62
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -108, y: 31}
+        - {x: -108, y: -8}
+        - {x: -104, y: -12}
+        - {x: -51, y: -31}
+        - {x: 66, y: -31}
+        - {x: 108, y: 10}
+        - {x: 108, y: 23}
+        - {x: 103, y: 31}
+    - name: AUG
+      rect:
+        serializedVersion: 2
+        x: 610
+        y: 939
+        width: 202
+        height: 84
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -27, y: -22}
+        - {x: 9, y: -36}
+        - {x: 101, y: -5}
+        - {x: 101, y: 22}
+        - {x: 54, y: 42}
+        - {x: -70, y: 42}
+        - {x: -99, y: 38}
+        - {x: -101, y: 31}
+        - {x: -101, y: -22}
+        - {x: -53, y: -42}
+        - {x: -29, y: -42}
+        - {x: -24, y: -38}
+        - {x: -25, y: -35}
+        - {x: -31, y: -19}
+    - name: AWP
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 966
+        width: 285
+        height: 57
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 34.5, y: -0.5}
+        - {x: 129.5, y: -3.5}
+        - {x: 142.5, y: -1.5}
+        - {x: 142.5, y: 9.5}
+        - {x: 134.5, y: 11.5}
+        - {x: 8.5, y: 28.5}
+        - {x: -69.5, y: 28.5}
+        - {x: -142.5, y: 9.5}
+        - {x: -142.5, y: -28.5}
+        - {x: -15.5, y: -28.5}
+        - {x: 74.5, y: -13.5}
+        - {x: 77.5, y: -11.5}
+        - {x: 74.5, y: -1.5}
+        - {x: 66.5, y: -3.5}
+    - name: btn_match
+      rect:
+        serializedVersion: 2
+        x: 919
+        y: 740
+        width: 60
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -26, y: 15.5}
+        - {x: -26, y: -15.5}
+        - {x: 12, y: -15.5}
+        - {x: 26, y: -2.5}
+        - {x: 26, y: 8.5}
+        - {x: 13, y: 15.5}
+    - name: btn_pause
+      rect:
+        serializedVersion: 2
+        x: 457
+        y: 5
+        width: 36
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -2, y: -17.5}
+        - {x: -2, y: 17.5}
+        - {x: -18, y: 17.5}
+        - {x: -18, y: -17.5}
+      - - {x: 1, y: 17.5}
+        - {x: 1, y: -17.5}
+        - {x: 18, y: -17.5}
+        - {x: 18, y: 17.5}
+    - name: btn_play
+      rect:
+        serializedVersion: 2
+        x: 457
+        y: 47
+        width: 30
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: btn_round
+      rect:
+        serializedVersion: 2
+        x: 699
+        y: 38
+        width: 38
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -15, y: 15.5}
+        - {x: -16, y: 12.5}
+        - {x: -16, y: -15.5}
+        - {x: 6, y: -15.5}
+        - {x: 15, y: -1.5}
+        - {x: 15, y: 5.5}
+        - {x: 1, y: 15.5}
+    - name: btn_speed
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 27
+        width: 60
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -30, y: 17.5}
+        - {x: -30, y: -17.5}
+        - {x: 6, y: -17.5}
+        - {x: 30, y: -3.5}
+        - {x: 30, y: 4.5}
+        - {x: 24, y: 17.5}
+    - name: c4
+      rect:
+        serializedVersion: 2
+        x: 288
+        y: 485
+        width: 222
+        height: 216
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 92, y: 87}
+        - {x: 84, y: 100}
+        - {x: 65, y: 108}
+        - {x: -52, y: 108}
+        - {x: -62, y: 107}
+        - {x: -95, y: 77}
+        - {x: -101, y: 60}
+        - {x: -102, y: 38}
+        - {x: -102, y: -58}
+        - {x: -97, y: -80}
+        - {x: -87, y: -93}
+        - {x: -68, y: -103}
+        - {x: 64, y: -103}
+        - {x: 90, y: -91}
+        - {x: 98, y: -68}
+        - {x: 98, y: 66}
+    - name: CT-2
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 7, y: -24}
+        - {x: -6, y: -24}
+        - {x: -14, y: -28}
+        - {x: -14, y: -42}
+        - {x: -10, y: -50}
+        - {x: 8, y: -50}
+        - {x: 12, y: -49}
+        - {x: 14, y: -39}
+        - {x: 14, y: -31}
+      - - {x: -28, y: -16}
+        - {x: -30, y: -18}
+        - {x: -37, y: -23}
+        - {x: -39, y: -25}
+        - {x: -39, y: -40}
+        - {x: -17, y: -40}
+        - {x: -15, y: -32}
+        - {x: -15, y: -23}
+        - {x: -25, y: -16}
+      - - {x: 23, y: -16}
+        - {x: 16, y: -22}
+        - {x: 15, y: -24}
+        - {x: 15, y: -32}
+        - {x: 19, y: -40}
+        - {x: 37, y: -40}
+        - {x: 39, y: -36}
+        - {x: 39, y: -21}
+        - {x: 29, y: -16}
+      - - {x: 15, y: 9}
+        - {x: 11, y: 7}
+        - {x: 5, y: 6}
+        - {x: 3, y: 4}
+        - {x: 1, y: 0}
+        - {x: 5, y: -28}
+        - {x: 22, y: -28}
+        - {x: 56, y: -12}
+        - {x: 56, y: -7}
+        - {x: 55, y: -6}
+        - {x: 39, y: -6}
+        - {x: 56, y: 1}
+        - {x: 56, y: 14}
+        - {x: 29, y: 49}
+        - {x: -23, y: 49}
+        - {x: -56, y: 20}
+        - {x: -56, y: -12}
+        - {x: -19, y: -26}
+        - {x: -12, y: -28}
+        - {x: -5, y: -28}
+        - {x: -4, y: -27}
+        - {x: -1, y: 5}
+        - {x: 1, y: 5}
+    - name: CT
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 382
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 7, y: -24}
+        - {x: -6, y: -24}
+        - {x: -14, y: -28}
+        - {x: -14, y: -42}
+        - {x: -10, y: -50}
+        - {x: 8, y: -50}
+        - {x: 12, y: -49}
+        - {x: 14, y: -39}
+        - {x: 14, y: -31}
+      - - {x: -28, y: -16}
+        - {x: -30, y: -18}
+        - {x: -37, y: -23}
+        - {x: -39, y: -25}
+        - {x: -39, y: -40}
+        - {x: -17, y: -40}
+        - {x: -15, y: -32}
+        - {x: -15, y: -23}
+        - {x: -25, y: -16}
+      - - {x: 23, y: -16}
+        - {x: 16, y: -22}
+        - {x: 15, y: -24}
+        - {x: 15, y: -32}
+        - {x: 19, y: -40}
+        - {x: 37, y: -40}
+        - {x: 39, y: -36}
+        - {x: 39, y: -21}
+        - {x: 29, y: -16}
+      - - {x: 15, y: 9}
+        - {x: 11, y: 7}
+        - {x: 5, y: 6}
+        - {x: 3, y: 4}
+        - {x: 1, y: 0}
+        - {x: 5, y: -28}
+        - {x: 22, y: -28}
+        - {x: 56, y: -12}
+        - {x: 56, y: -7}
+        - {x: 55, y: -6}
+        - {x: 39, y: -6}
+        - {x: 56, y: 1}
+        - {x: 56, y: 14}
+        - {x: 29, y: 49}
+        - {x: -23, y: 49}
+        - {x: -56, y: 20}
+        - {x: -56, y: -12}
+        - {x: -19, y: -26}
+        - {x: -12, y: -28}
+        - {x: -5, y: -28}
+        - {x: -4, y: -27}
+        - {x: -1, y: 5}
+        - {x: 1, y: 5}
+    - name: ct_title_bg
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 18
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -32, y: 32}
+        - {x: -32, y: -32}
+        - {x: 32, y: -32}
+        - {x: 32, y: 32}
+    - name: CZ75Auto
+      rect:
+        serializedVersion: 2
+        x: 637
+        y: 64
+        width: 59
+        height: 45
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -29.5, y: 22.5}
+        - {x: -29.5, y: -22.5}
+        - {x: 0.5, y: -22.5}
+        - {x: 26.5, y: -16.5}
+        - {x: 29.5, y: 9.5}
+        - {x: 29.5, y: 22.5}
+    - name: dagger-CT
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 708
+        width: 67
+        height: 14
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: dagger-T
+      rect:
+        serializedVersion: 2
+        x: 392
+        y: 708
+        width: 67
+        height: 14
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: DefuseKit
+      rect:
+        serializedVersion: 2
+        x: 981
+        y: 731
+        width: 36
+        height: 44
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -5, y: 22}
+        - {x: -16, y: 22}
+        - {x: -16, y: 7}
+        - {x: -15, y: 2}
+        - {x: -7, y: -15}
+        - {x: -2, y: -22}
+        - {x: 8, y: -22}
+        - {x: 13, y: -21}
+        - {x: 18, y: -18}
+        - {x: 18, y: -8}
+        - {x: 5, y: 17}
+    - name: DesertEagle
+      rect:
+        serializedVersion: 2
+        x: 888
+        y: 915
+        width: 66
+        height: 38
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -33, y: 19}
+        - {x: -33, y: -19}
+        - {x: -4, y: -19}
+        - {x: 33, y: 3}
+        - {x: 33, y: 19}
+    - name: DualBerettas
+      rect:
+        serializedVersion: 2
+        x: 155
+        y: 3
+        width: 49
+        height: 32
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 24.5, y: 4}
+        - {x: 24.5, y: 16}
+        - {x: -23.5, y: 16}
+        - {x: -24.5, y: 14}
+        - {x: -24.5, y: -16}
+        - {x: -8.5, y: -16}
+        - {x: 4.5, y: -5}
+        - {x: 6.5, y: -1}
+        - {x: 20.5, y: 2}
+    - name: FAMAS
+      rect:
+        serializedVersion: 2
+        x: 814
+        y: 955
+        width: 191
+        height: 68
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -85.5, y: 34}
+        - {x: -95.5, y: 28}
+        - {x: -95.5, y: -15}
+        - {x: -82.5, y: -34}
+        - {x: 50.5, y: -34}
+        - {x: 95.5, y: -6}
+        - {x: 95.5, y: 30}
+        - {x: 78.5, y: 34}
+    - name: Flashbang
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 602
+        width: 19
+        height: 38
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: FN57
+      rect:
+        serializedVersion: 2
+        x: 698
+        y: 75
+        width: 48
+        height: 34
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -24, y: 17}
+        - {x: -24, y: -17}
+        - {x: 8, y: -17}
+        - {x: 24, y: 5}
+        - {x: 24, y: 17}
+    - name: fps_player_ct
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 290
+        width: 101
+        height: 101
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -18.5, y: 43.5}
+        - {x: -35.5, y: 14.5}
+        - {x: -35.5, y: -42.5}
+        - {x: -34.5, y: -43.5}
+        - {x: 36.5, y: -43.5}
+        - {x: 36.5, y: 15.5}
+        - {x: 6.5, y: 43.5}
+    - name: fps_player_ct_effect
+      rect:
+        serializedVersion: 2
+        x: 897
+        y: 624
+        width: 101
+        height: 101
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -4.5, y: 47.5}
+        - {x: -38.5, y: 20.5}
+        - {x: -41.5, y: 9.5}
+        - {x: -41.5, y: -26.5}
+        - {x: -29.5, y: -48.5}
+        - {x: 33.5, y: -48.5}
+        - {x: 41.5, y: -29.5}
+        - {x: 41.5, y: 29.5}
+        - {x: 10.5, y: 47.5}
+    - name: fps_player_dead
+      rect:
+        serializedVersion: 2
+        x: 681
+        y: 557
+        width: 80
+        height: 90
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 38, y: -21}
+        - {x: 34, y: -8}
+        - {x: 29, y: -10}
+        - {x: 24, y: -10}
+        - {x: 26, y: -10}
+        - {x: 35, y: -2}
+        - {x: 38, y: 11}
+        - {x: 38, y: 38}
+        - {x: 34, y: 45}
+        - {x: -7, y: 45}
+        - {x: -33, y: 1}
+        - {x: -32, y: -2}
+        - {x: -37, y: -5}
+        - {x: -40, y: -13}
+        - {x: -40, y: -27}
+        - {x: -28, y: -40}
+        - {x: 1, y: -45}
+        - {x: 37, y: -45}
+        - {x: 29, y: -34}
+        - {x: 25, y: -29}
+        - {x: 38, y: -25}
+    - name: fps_player_shadow
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 187
+        width: 101
+        height: 101
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -48.5, y: 48.5}
+        - {x: -48.5, y: -42.5}
+        - {x: -30.5, y: -48.5}
+        - {x: 37.5, y: -48.5}
+        - {x: 49.5, y: -27.5}
+        - {x: 49.5, y: 16.5}
+        - {x: 41.5, y: 48.5}
+    - name: fps_player_t
+      rect:
+        serializedVersion: 2
+        x: 391
+        y: 84
+        width: 101
+        height: 101
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -18.5, y: 43.5}
+        - {x: -35.5, y: 14.5}
+        - {x: -35.5, y: -42.5}
+        - {x: -34.5, y: -43.5}
+        - {x: 36.5, y: -43.5}
+        - {x: 36.5, y: 15.5}
+        - {x: 6.5, y: 43.5}
+    - name: fps_player_view
+      rect:
+        serializedVersion: 2
+        x: 129
+        y: 37
+        width: 83
+        height: 83
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -41.5, y: -15.5}
+        - {x: -41.5, y: -41.5}
+        - {x: 41.5, y: -41.5}
+        - {x: 41.5, y: 14.5}
+        - {x: 39.5, y: 41.5}
+        - {x: 11.5, y: 41.5}
+        - {x: -36.5, y: 9.5}
+    - name: G3SG1
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 843
+        width: 258
+        height: 67
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -23, y: 16.5}
+        - {x: 19, y: 16.5}
+        - {x: 23, y: 17.5}
+        - {x: 21, y: 33.5}
+        - {x: -99, y: 33.5}
+        - {x: -129, y: 19.5}
+        - {x: -129, y: -27.5}
+        - {x: -128, y: -31.5}
+        - {x: -59, y: -33.5}
+        - {x: 109, y: -33.5}
+        - {x: 129, y: -10.5}
+        - {x: 129, y: 33.5}
+        - {x: 105, y: 33.5}
+        - {x: 56, y: 16.5}
+    - name: GALILAR
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 841
+        width: 218
+        height: 70
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -57, y: 35}
+        - {x: -109, y: 27}
+        - {x: -109, y: -8}
+        - {x: -106, y: -12}
+        - {x: -52, y: -35}
+        - {x: 46, y: -35}
+        - {x: 109, y: 4}
+        - {x: 109, y: 26}
+        - {x: 80, y: 35}
+    - name: Glock18
+      rect:
+        serializedVersion: 2
+        x: 571
+        y: 14
+        width: 45
+        height: 29
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: head boom
+      rect:
+        serializedVersion: 2
+        x: 101
+        y: 7
+        width: 52
+        height: 28
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: HeadBoom
+      rect:
+        serializedVersion: 2
+        x: 101
+        y: 7
+        width: 52
+        height: 28
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: HighExplosiveGrenade
+      rect:
+        serializedVersion: 2
+        x: 733
+        y: 517
+        width: 28
+        height: 38
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: history_bg
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 913
+        width: 221
+        height: 24
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: icom_awp-king
+      rect:
+        serializedVersion: 2
+        x: 519
+        y: 371
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icom_awp
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 263
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+    - name: icon_ak-king
+      rect:
+        serializedVersion: 2
+        x: 649
+        y: 371
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -14, y: 64}
+        - {x: -57, y: 48}
+        - {x: -58, y: 40}
+        - {x: -58, y: -48}
+        - {x: -18, y: -64}
+        - {x: 23, y: -64}
+        - {x: 59, y: -37}
+        - {x: 59, y: 36}
+      - - {x: 9, y: 52}
+        - {x: -5, y: 52}
+        - {x: -7, y: 49}
+        - {x: -27, y: 40}
+        - {x: -27, y: 30}
+        - {x: -23, y: 14}
+        - {x: 20, y: 14}
+        - {x: 27, y: 28}
+        - {x: 27, y: 39}
+        - {x: 26, y: 43}
+    - name: icon_ak
+      rect:
+        serializedVersion: 2
+        x: 767
+        y: 597
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -12, y: 64}
+        - {x: -59, y: 43}
+        - {x: -59, y: -43}
+        - {x: -17, y: -64}
+        - {x: 23, y: -64}
+        - {x: 58, y: -36}
+        - {x: 58, y: 36}
+        - {x: 19, y: 64}
+    - name: icon_camp
+      rect:
+        serializedVersion: 2
+        x: 779
+        y: 395
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+      - - {x: -1, y: -12}
+        - {x: 24, y: 1}
+        - {x: 41, y: 27}
+        - {x: 42, y: 32}
+        - {x: 45, y: 30}
+        - {x: 48, y: 25}
+        - {x: 13, y: -21}
+      - - {x: -24, y: 24}
+        - {x: -24, y: -24}
+        - {x: 20, y: -24}
+        - {x: 25, y: -21}
+        - {x: 25, y: 24}
+    - name: icon_crossfire-king
+      rect:
+        serializedVersion: 2
+        x: 779
+        y: 265
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icon_crossfire
+      rect:
+        serializedVersion: 2
+        x: 494
+        y: 241
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+    - name: icon_deadly-shooting
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 133
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icon_desert-king
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 122
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+      - - {x: -10, y: -49}
+        - {x: -18, y: -46}
+        - {x: -17, y: -47}
+        - {x: -12, y: -43}
+        - {x: 48, y: -9}
+        - {x: 49, y: -3}
+        - {x: 49, y: 7}
+        - {x: 48, y: 21}
+        - {x: -47, y: 12}
+        - {x: -49, y: -8}
+        - {x: -49, y: -10}
+        - {x: -45, y: -14}
+        - {x: -49, y: -24}
+        - {x: -49, y: 24}
+        - {x: 49, y: 24}
+        - {x: 49, y: -24}
+      - - {x: 19, y: 48}
+        - {x: -28, y: 48}
+        - {x: -28, y: 22}
+        - {x: -19, y: 10}
+        - {x: 16, y: 10}
+        - {x: 28, y: 26}
+        - {x: 28, y: 34}
+        - {x: 26, y: 39}
+    - name: icon_desert
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 122
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -12, y: 64}
+        - {x: -59, y: 43}
+        - {x: -59, y: -43}
+        - {x: -17, y: -64}
+        - {x: 23, y: -64}
+        - {x: 58, y: -36}
+        - {x: 58, y: 36}
+        - {x: 19, y: 64}
+      - - {x: -49, y: -24}
+        - {x: -7, y: 51}
+        - {x: 48, y: 24}
+        - {x: 44, y: -30}
+      - - {x: 13, y: 34}
+        - {x: -31, y: 10}
+        - {x: -31, y: -18}
+        - {x: -23, y: -30}
+        - {x: 9, y: -30}
+        - {x: 28, y: 21}
+        - {x: 28, y: 31}
+        - {x: 23, y: 34}
+    - name: icon_Hemorrhagic-steel
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 252
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+    - name: icon_Invincible-frame-grab
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 252
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -12, y: 64}
+        - {x: -59, y: 43}
+        - {x: -59, y: -43}
+        - {x: -17, y: -64}
+        - {x: 23, y: -64}
+        - {x: 58, y: -36}
+        - {x: 58, y: 36}
+        - {x: 19, y: 64}
+      - - {x: -4, y: -33}
+        - {x: -18, y: -25}
+        - {x: -28, y: -4}
+        - {x: -28, y: 4}
+        - {x: -31, y: 7}
+        - {x: -28, y: 39}
+        - {x: 8, y: 50}
+        - {x: -26, y: 16}
+        - {x: -27, y: 6}
+        - {x: -30, y: 3}
+        - {x: -30, y: -2}
+        - {x: -27, y: -5}
+        - {x: -23, y: -13}
+        - {x: -4, y: -31}
+        - {x: 7, y: -28}
+        - {x: 24, y: -14}
+        - {x: 27, y: -5}
+        - {x: 28, y: -4}
+        - {x: 27, y: -4}
+        - {x: 30, y: -7}
+        - {x: 32, y: -6}
+        - {x: 31, y: -7}
+        - {x: 30, y: -12}
+        - {x: 2, y: -33}
+        - {x: 5, y: -47}
+        - {x: 22, y: -41}
+        - {x: 38, y: -25}
+        - {x: 34, y: -35}
+        - {x: 3, y: -53}
+      - - {x: -6, y: -53}
+        - {x: 5, y: -53}
+        - {x: 5, y: -31}
+        - {x: 4, y: -29}
+        - {x: -6, y: -29}
+      - - {x: -5, y: 14}
+        - {x: -12, y: 8}
+        - {x: -13, y: 7}
+        - {x: -13, y: -10}
+        - {x: -7, y: -12}
+        - {x: 10, y: -12}
+        - {x: 13, y: -7}
+        - {x: 13, y: 8}
+        - {x: 6, y: 14}
+      - - {x: -21, y: 43}
+        - {x: -32, y: 40}
+        - {x: -43, y: 17}
+        - {x: -43, y: 6}
+        - {x: -33, y: 6}
+        - {x: -30, y: 7}
+        - {x: -6, y: 33}
+        - {x: -6, y: 43}
+      - - {x: 25, y: 37}
+        - {x: 14, y: 43}
+        - {x: 5, y: 43}
+        - {x: 5, y: 25}
+        - {x: 34, y: 6}
+        - {x: 43, y: 6}
+        - {x: 43, y: 11}
+        - {x: 40, y: 22}
+      - - {x: -6, y: 53}
+        - {x: -6, y: 29}
+        - {x: 3, y: 29}
+        - {x: 5, y: 31}
+        - {x: 5, y: 51}
+        - {x: 3, y: 53}
+    - name: icon_m4-king
+      rect:
+        serializedVersion: 2
+        x: 624
+        y: 241
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+    - name: icon_m4
+      rect:
+        serializedVersion: 2
+        x: 754
+        y: 135
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -12, y: 64}
+        - {x: -59, y: 43}
+        - {x: -59, y: -43}
+        - {x: -17, y: -64}
+        - {x: 23, y: -64}
+        - {x: 58, y: -36}
+        - {x: 58, y: 36}
+        - {x: 19, y: 64}
+    - name: icon_money-king
+      rect:
+        serializedVersion: 2
+        x: 494
+        y: 111
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+      - - {x: -48, y: -24}
+        - {x: -6, y: 51}
+        - {x: 49, y: 24}
+        - {x: 45, y: -30}
+      - - {x: 38, y: -27}
+        - {x: 39, y: -21}
+        - {x: 39, y: 24}
+        - {x: 25, y: 36}
+        - {x: -23, y: 36}
+        - {x: -38, y: 20}
+        - {x: -38, y: -20}
+        - {x: -32, y: -27}
+        - {x: -20, y: -27}
+        - {x: -19, y: -25}
+        - {x: -18, y: -27}
+    - name: icon_nerve
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 3
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icon_peek
+      rect:
+        serializedVersion: 2
+        x: 624
+        y: 111
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icon_push
+      rect:
+        serializedVersion: 2
+        x: 884
+        y: 135
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icon_resistance
+      rect:
+        serializedVersion: 2
+        x: 754
+        y: 5
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 19, y: 64}
+        - {x: -16, y: 64}
+        - {x: -58, y: 49}
+        - {x: -58, y: -43}
+        - {x: -16, y: -64}
+        - {x: 24, y: -64}
+        - {x: 53, y: -39}
+        - {x: 59, y: -34}
+        - {x: 59, y: 35}
+    - name: icon_utility
+      rect:
+        serializedVersion: 2
+        x: 884
+        y: 5
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 13, y: 64}
+        - {x: -22, y: 64}
+        - {x: -59, y: 39}
+        - {x: -59, y: -35}
+        - {x: -19, y: -64}
+        - {x: 13, y: -64}
+        - {x: 24, y: -59}
+        - {x: 59, y: -35}
+        - {x: 59, y: 41}
+      - - {x: -49, y: -24}
+        - {x: -3, y: 54}
+        - {x: 48, y: 25}
+        - {x: 3, y: -54}
+      - - {x: -18, y: 38}
+        - {x: -41, y: 18}
+        - {x: -41, y: -21}
+        - {x: -31, y: -39}
+        - {x: 18, y: -39}
+        - {x: 43, y: -25}
+        - {x: 43, y: 6}
+        - {x: 31, y: 38}
+    - name: KevlarVest
+      rect:
+        serializedVersion: 2
+        x: 214
+        y: 82
+        width: 28
+        height: 38
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: KevlarVestHelmet
+      rect:
+        serializedVersion: 2
+        x: 214
+        y: 42
+        width: 28
+        height: 38
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: M4A1
+      rect:
+        serializedVersion: 2
+        x: 583
+        y: 775
+        width: 217
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -58.5, y: 32}
+        - {x: -108.5, y: 27}
+        - {x: -108.5, y: -24}
+        - {x: -94.5, y: -32}
+        - {x: 49.5, y: -32}
+        - {x: 108.5, y: -14}
+        - {x: 108.5, y: 19}
+        - {x: 87.5, y: 32}
+    - name: M249
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 393
+        width: 256
+        height: 90
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 77, y: -16}
+        - {x: 128, y: 11}
+        - {x: 128, y: 32}
+        - {x: 79, y: 45}
+        - {x: 8, y: 45}
+        - {x: 7, y: 38}
+        - {x: 16, y: 33}
+        - {x: -49, y: 33}
+        - {x: -128, y: 27}
+        - {x: -128, y: -25}
+        - {x: -30, y: -45}
+        - {x: 4, y: -45}
+        - {x: 4, y: -2}
+        - {x: 5, y: -9}
+    - name: Mac10
+      rect:
+        serializedVersion: 2
+        x: 494
+        y: 42
+        width: 75
+        height: 67
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -31.5, y: -33.5}
+        - {x: 3.5, y: -33.5}
+        - {x: 37.5, y: -5.5}
+        - {x: 37.5, y: 33.5}
+        - {x: -37.5, y: 33.5}
+        - {x: -37.5, y: -17.5}
+    - name: Mag7
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 501
+        width: 153
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 76.5, y: 22}
+        - {x: 43.5, y: 32}
+        - {x: -76.5, y: 32}
+        - {x: -76.5, y: -29}
+        - {x: -75.5, y: -32}
+        - {x: -34.5, y: -32}
+        - {x: -27.5, y: -21}
+        - {x: 8.5, y: -11}
+        - {x: 76.5, y: 9}
+    - name: map2
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 703
+        width: 320
+        height: 320
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 8, y: -155}
+        - {x: 15, y: -149}
+        - {x: 28, y: -147}
+        - {x: 31, y: -151}
+        - {x: 36, y: -153}
+        - {x: 46, y: -154}
+        - {x: 140, y: -154}
+        - {x: 150, y: -153}
+        - {x: 156, y: -151}
+        - {x: 160, y: -147}
+        - {x: 160, y: 148}
+        - {x: 152, y: 153}
+        - {x: 116, y: 153}
+        - {x: 109, y: 151}
+        - {x: 104, y: 147}
+        - {x: 98, y: 153}
+        - {x: 94, y: 154}
+        - {x: -115, y: 154}
+        - {x: -115, y: 155}
+        - {x: -142, y: 155}
+        - {x: -146, y: 153}
+        - {x: -160, y: 139}
+        - {x: -160, y: 65}
+        - {x: -154, y: 58}
+        - {x: -160, y: 53}
+        - {x: -160, y: -139}
+        - {x: -150, y: -149}
+        - {x: -144, y: -153}
+        - {x: -139, y: -155}
+        - {x: -117, y: -155}
+        - {x: -109, y: -154}
+        - {x: -90, y: -155}
+    - name: MP7
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 8
+        width: 98
+        height: 65
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -47, y: 32.5}
+        - {x: -49, y: 28.5}
+        - {x: -49, y: -7.5}
+        - {x: -36, y: -32.5}
+        - {x: 49, y: -32.5}
+        - {x: 49, y: 32.5}
+    - name: MP9
+      rect:
+        serializedVersion: 2
+        x: 763
+        y: 525
+        width: 145
+        height: 70
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -72.5, y: 35}
+        - {x: -72.5, y: -35}
+        - {x: 72.5, y: -35}
+        - {x: 72.5, y: 29}
+        - {x: 69.5, y: 35}
+    - name: Negev
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 649
+        width: 253
+        height: 73
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 126.5, y: 12.5}
+        - {x: 126.5, y: 27.5}
+        - {x: 102.5, y: 36.5}
+        - {x: -126.5, y: 36.5}
+        - {x: -126.5, y: -23.5}
+        - {x: -102.5, y: -36.5}
+        - {x: 9.5, y: -36.5}
+        - {x: 13.5, y: -21.5}
+        - {x: 10.5, y: -0.5}
+        - {x: 62.5, y: -5.5}
+    - name: Nova
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 912
+        width: 260
+        height: 52
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -64, y: 26}
+        - {x: -129, y: 21}
+        - {x: -130, y: 15}
+        - {x: -130, y: -26}
+        - {x: -59, y: -26}
+        - {x: 102, y: -15}
+        - {x: 130, y: 9}
+        - {x: 130, y: 26}
+    - name: P90
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 75
+        width: 126
+        height: 45
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -60, y: -22.5}
+        - {x: 58, y: -22.5}
+        - {x: 63, y: -20.5}
+        - {x: 63, y: 20.5}
+        - {x: 61, y: 22.5}
+        - {x: -44, y: 22.5}
+        - {x: -63, y: 20.5}
+        - {x: -63, y: -20.5}
+    - name: P250
+      rect:
+        serializedVersion: 2
+        x: 214
+        y: 8
+        width: 45
+        height: 32
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -19.5, y: 16}
+        - {x: -22.5, y: 11}
+        - {x: -22.5, y: -16}
+        - {x: -4.5, y: -16}
+        - {x: 22.5, y: 2}
+        - {x: 22.5, y: 16}
+    - name: P2000
+      rect:
+        serializedVersion: 2
+        x: 699
+        y: 4
+        width: 41
+        height: 32
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -18.5, y: 16}
+        - {x: -20.5, y: 14}
+        - {x: -20.5, y: -16}
+        - {x: 2.5, y: -16}
+        - {x: 20.5, y: -7}
+        - {x: 20.5, y: 16}
+    - name: PPBizon
+      rect:
+        serializedVersion: 2
+        x: 751
+        y: 727
+        width: 166
+        height: 46
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -83, y: 14}
+        - {x: -83, y: -16}
+        - {x: -76, y: -16}
+        - {x: -62, y: -12}
+        - {x: -43, y: -23}
+        - {x: 68, y: -23}
+        - {x: 83, y: -10}
+        - {x: 83, y: 23}
+        - {x: -9, y: 23}
+        - {x: -41, y: 20}
+    - name: R8
+      rect:
+        serializedVersion: 2
+        x: 956
+        y: 918
+        width: 60
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -22, y: 17.5}
+        - {x: -30, y: 7.5}
+        - {x: -30, y: -17.5}
+        - {x: -12, y: -17.5}
+        - {x: 30, y: 5.5}
+        - {x: 30, y: 17.5}
+    - name: SawedOff
+      rect:
+        serializedVersion: 2
+        x: 581
+        y: 740
+        width: 168
+        height: 33
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -62, y: 16.5}
+        - {x: -83, y: 10.5}
+        - {x: -84, y: 9.5}
+        - {x: -84, y: -11.5}
+        - {x: -79, y: -16.5}
+        - {x: -6, y: -16.5}
+        - {x: 78, y: -9.5}
+        - {x: 84, y: -2.5}
+        - {x: 84, y: 16.5}
+    - name: SCAR20
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 724
+        width: 256
+        height: 65
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 56, y: 32.5}
+        - {x: -98, y: 32.5}
+        - {x: -128, y: 18.5}
+        - {x: -128, y: -24.5}
+        - {x: -117, y: -32.5}
+        - {x: 114, y: -32.5}
+        - {x: 128, y: -29.5}
+        - {x: 128, y: 7.5}
+        - {x: 78, y: 29.5}
+    - name: SG553
+      rect:
+        serializedVersion: 2
+        x: 805
+        y: 847
+        width: 196
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 80, y: 32}
+        - {x: -44, y: 32}
+        - {x: -98, y: 20}
+        - {x: -98, y: -17}
+        - {x: -87, y: -29}
+        - {x: -42, y: -32}
+        - {x: -4, y: -32}
+        - {x: 3, y: -29}
+        - {x: 98, y: -3}
+        - {x: 98, y: 16}
+    - name: SmokeGrenade
+      rect:
+        serializedVersion: 2
+        x: 261
+        y: 562
+        width: 19
+        height: 38
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+    - name: SSG
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 642
+        width: 285
+        height: 59
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -110.5, y: 29.5}
+        - {x: -142.5, y: 10.5}
+        - {x: -142.5, y: -29.5}
+        - {x: -15.5, y: -29.5}
+        - {x: 142.5, y: -4.5}
+        - {x: 142.5, y: 26.5}
+        - {x: 97.5, y: 29.5}
+    - name: T-2
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 16, y: 49}
+        - {x: -2, y: 49}
+        - {x: -5, y: 45}
+        - {x: -9, y: 29}
+        - {x: -42, y: 22}
+        - {x: -44, y: 16}
+        - {x: -37, y: 11}
+        - {x: -60, y: 7}
+        - {x: -63, y: 6}
+        - {x: -64, y: 5}
+        - {x: -64, y: -5}
+        - {x: -34, y: -49}
+        - {x: -32, y: -50}
+        - {x: 53, y: -50}
+        - {x: 64, y: -29}
+        - {x: 64, y: 18}
+    - name: T
+      rect:
+        serializedVersion: 2
+        x: 131
+        y: 382
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 16, y: 49}
+        - {x: -2, y: 49}
+        - {x: -5, y: 45}
+        - {x: -9, y: 29}
+        - {x: -42, y: 22}
+        - {x: -44, y: 16}
+        - {x: -37, y: 11}
+        - {x: -60, y: 7}
+        - {x: -63, y: 6}
+        - {x: -64, y: 5}
+        - {x: -64, y: -5}
+        - {x: -34, y: -49}
+        - {x: -32, y: -50}
+        - {x: 53, y: -50}
+        - {x: 64, y: -29}
+        - {x: 64, y: 18}
+    - name: t_title_bg
+      rect:
+        serializedVersion: 2
+        x: 571
+        y: 45
+        width: 64
+        height: 64
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -32, y: 32}
+        - {x: -32, y: -32}
+        - {x: 32, y: -32}
+        - {x: 32, y: 32}
+    - name: Tec9
+      rect:
+        serializedVersion: 2
+        x: 667
+        y: 502
+        width: 64
+        height: 53
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -32, y: 26.5}
+        - {x: -32, y: -25.5}
+        - {x: -30, y: -26.5}
+        - {x: 16, y: -26.5}
+        - {x: 32, y: 11.5}
+        - {x: 32, y: 26.5}
+    - name: UMP
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 567
+        width: 167
+        height: 80
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -55.5, y: 40}
+        - {x: -83.5, y: 37}
+        - {x: -83.5, y: -16}
+        - {x: 26.5, y: -40}
+        - {x: 53.5, y: -40}
+        - {x: 83.5, y: 10}
+        - {x: 83.5, y: 40}
+    - name: USP
+      rect:
+        serializedVersion: 2
+        x: 814
+        y: 921
+        width: 72
+        height: 32
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -35, y: 16}
+        - {x: -36, y: 15}
+        - {x: -36, y: -16}
+        - {x: -18, y: -16}
+        - {x: 36, y: 4}
+        - {x: 36, y: 16}
+    - name: win_ct_defuse
+      rect:
+        serializedVersion: 2
+        x: 495
+        y: 5
+        width: 36
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 18, y: 9.5}
+        - {x: 17, y: 11.5}
+        - {x: -3, y: 17.5}
+        - {x: -18, y: 17.5}
+        - {x: -18, y: -1.5}
+        - {x: -7, y: -17.5}
+        - {x: 5, y: -17.5}
+        - {x: 5, y: -13.5}
+        - {x: 16, y: -7.5}
+        - {x: 18, y: -6.5}
+    - name: win_ct_kill
+      rect:
+        serializedVersion: 2
+        x: 533
+        y: 5
+        width: 36
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 12, y: 16.5}
+        - {x: 9, y: 17.5}
+        - {x: -12, y: 17.5}
+        - {x: -18, y: 3.5}
+        - {x: -18, y: -17.5}
+        - {x: 15, y: -17.5}
+        - {x: 15, y: 1.5}
+    - name: win_ct_time
+      rect:
+        serializedVersion: 2
+        x: 909
+        y: 488
+        width: 36
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -14, y: 17.5}
+        - {x: -18, y: 12.5}
+        - {x: -18, y: -13.5}
+        - {x: -15, y: -17.5}
+        - {x: 15, y: -17.5}
+        - {x: 18, y: -16.5}
+        - {x: 18, y: 11.5}
+        - {x: 12, y: 17.5}
+    - name: win_t_bomb
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 587
+        width: 36
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -16, y: 17.5}
+        - {x: -18, y: 13.5}
+        - {x: -18, y: -17.5}
+        - {x: 18, y: -17.5}
+        - {x: 18, y: 15.5}
+        - {x: 14, y: 17.5}
+    - name: win_t_kill
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 550
+        width: 36
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 8, y: 17.5}
+        - {x: -13, y: 17.5}
+        - {x: -17, y: -0.5}
+        - {x: -17, y: -17.5}
+        - {x: 16, y: -17.5}
+        - {x: 16, y: -0.5}
+        - {x: 12, y: 10.5}
+    - name: XM1014
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 791
+        width: 258
+        height: 50
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 125, y: 25}
+        - {x: -52, y: 25}
+        - {x: -129, y: 10}
+        - {x: -129, y: -25}
+        - {x: 20, y: -25}
+        - {x: 129, y: 1}
+        - {x: 129, y: 24}
+    outline: []
+  spritePackingTag:
+  userData:
+  assetBundleName:
+  assetBundleVariant:
