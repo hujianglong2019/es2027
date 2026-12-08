@@ -353,7 +353,7 @@ namespace ESportsClub.Club
                     saved.entrants is { Length: > 0 } ? saved.entrants : null))
                     throw new InvalidDataException("Invalid opening cup registration.");
                 foreach (var record in saved.opponents ?? Array.Empty<LegacyOpeningAiMatchResult.Saved>())
-                    if (record == null || record.seasonId != SeasonId || record.fixtureTicks < entered.Ticks ||
+                    if (record.seasonId != SeasonId || record.fixtureTicks < entered.Ticks ||
                         record.fixtureTicks >= day.Date.AddDays(1).Ticks || !savedAi.TryAdd(record.matchId, record))
                         throw new InvalidDataException("Invalid or duplicated AI cup result.");
             }
