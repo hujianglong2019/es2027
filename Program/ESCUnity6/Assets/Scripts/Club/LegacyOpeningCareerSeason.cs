@@ -68,6 +68,13 @@ namespace ESportsClub.Club
 
         internal NextSeasonMembership? GetFollowingCareerMembership(DateTime day)
         {
+            if (day.Date < FirstCareerSeasonStartDate)
+            {
+                var lastArchived = GetSummer2023Exchanges(day);
+                return lastArchived == null ? null : GetPostseasonMembership(lastArchived,
+                    GetSummer2023ActiveFixtures(day)[0].SeasonId % 1000, FirstCareerSeasonStartDate, day);
+            }
+
             var current = ResolveCareerSeason(day);
             var exchanges = CareerSeasonExchanges(current, day);
             return exchanges == null || current.NextStart > LastCareerCalendarDate ? null :
