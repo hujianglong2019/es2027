@@ -166,7 +166,8 @@ namespace ESportsClub.Club
             {
                 if (sponsorGroups.TryGetValue(notice.Key, out var group))
                     Add(group, notice.Day, SponsorCategory,
-                        () => FindSponsorNotice(notice.Key)?.Payment is { paid: false });
+                        () => FindSponsorNotice(notice.Key) is { } current &&
+                            (current.Pending || current.Payment is { paid: false }));
             }
             foreach (var report in league.Training.Visible(currentDate))
             {

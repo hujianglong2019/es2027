@@ -225,7 +225,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
             HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true || mobaResearch?.HasPending == true ||
-            HasPendingTeamRelations || communication?.HasPending == true;
+            HasPendingTeamRelations || communication?.HasPending == true || HasPendingSponsorMail;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
             WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) + (mobaResearch?.UnreadCount ?? 0) +

@@ -290,8 +290,8 @@ namespace ESportsClub.Club
                 league.AdvanceWorldCupRewardsThrough(currentDate);
                 league.AdvanceLeagueSponsors(currentDate);
                 league.IssueLeagueSponsorOffer(currentDate);
-                if (currentDate.Day == 1)
-                    league.CupSponsors.ProcessDay(currentDate);
+                if (currentDate.Day == 1 || currentDate.Month == 1)
+                    league.CupSponsors.ProcessCalendarDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
@@ -599,6 +599,7 @@ namespace ESportsClub.Club
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;
                 mailbox.WinterTransferChanged += OnClubMailSettlement;
                 mailbox.SponsorMailChanged += OnClubMailSettlement;
+                mailbox.CupSponsorBusinessRequested += () => OpenBusiness(null);
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;

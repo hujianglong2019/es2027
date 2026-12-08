@@ -151,6 +151,8 @@ namespace ESportsClub.Club
                 OpenInjuryNotice(injury);
             else if (social != null && social.Pending())
                 OpenSocialMail(social);
+            else if (sponsor is { Pending: true } pendingSponsor)
+                OpenSponsorNotice(pendingSponsor);
             else if (mailRows.Count != 0)
                 (mailRows.FirstOrDefault(entry => !entry.Group.Read) ?? mailRows[0]).Group.Open();
             else

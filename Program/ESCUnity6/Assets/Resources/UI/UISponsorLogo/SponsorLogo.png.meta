@@ -1,0 +1,841 @@
+fileFormatVersion: 2
+guid: 7879e268df7f6b54294b868570929ab3
+timeCreated: 1489496014
+licenseType: Pro
+TextureImporter:
+  fileIDToRecycleName:
+    21300000: sponsorname1
+    21300002: sponsorname2
+    21300004: sponsorname3
+    21300006: sponsorname4
+    21300008: sponsorname5
+    21300010: sponsorname6
+    21300012: sponsorname7
+    21300014: sponsorname8
+    21300016: sponsorname9
+    21300018: sponsorname10
+    21300020: sponsorname11
+    21300022: sponsorname12
+    21300024: sponsorname13
+    21300026: sponsorname14
+    21300028: sponsorname15
+    21300030: sponsorname16
+    21300032: sponsorname17
+    21300034: sponsorname18
+    21300036: sponsorname19
+    21300038: sponsorname20
+    21300040: sponsorname21
+    21300042: sponsorname22
+    21300044: sponsorname23
+    21300046: sponsorname24
+    21300048: sponsorname25
+    21300050: sponsorname26
+    21300052: sponsorname27
+    21300054: sponsorname101
+  serializedVersion: 2
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    linearTexture: 0
+    correctGamma: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+  isReadable: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 0
+  cubemapConvolution: 0
+  cubemapConvolutionSteps: 7
+  cubemapConvolutionExponent: 1.5
+  seamlessCubemap: 0
+  textureFormat: -1
+  maxTextureSize: 2048
+  textureSettings:
+    filterMode: -1
+    aniso: 16
+    mipBias: -1
+    wrapMode: 1
+  nPOTScale: 0
+  lightmap: 0
+  rGBM: 0
+  compressionQuality: 50
+  allowsAlphaSplitting: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spritePixelsToUnits: 100
+  alphaIsTransparency: 1
+  textureType: 8
+  buildTargetSettings: []
+  spriteSheet:
+    sprites:
+    - name: sponsorname1
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 896
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 46, y: -16}
+        - {x: -51, y: -16}
+        - {x: -54, y: -22}
+        - {x: -54, y: -27}
+        - {x: -53, y: -29}
+        - {x: 52, y: -29}
+        - {x: 54, y: -26}
+        - {x: 54, y: -17}
+      - - {x: -52, y: -14}
+        - {x: -50, y: -16}
+        - {x: 38, y: -16}
+        - {x: 38, y: 30}
+        - {x: 35, y: 36}
+        - {x: -21, y: 36}
+        - {x: -52, y: 13}
+    - name: sponsorname2
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -11, y: 39}
+        - {x: -27, y: 24}
+        - {x: -27, y: -32}
+        - {x: 27, y: -32}
+        - {x: 27, y: 19}
+        - {x: 13, y: 39}
+    - name: sponsorname3
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 28, y: 21}
+        - {x: 12, y: 34}
+        - {x: -45, y: 34}
+        - {x: -45, y: -28}
+        - {x: 44, y: -28}
+        - {x: 45, y: -26}
+        - {x: 45, y: -19}
+        - {x: 42, y: -16}
+    - name: sponsorname4
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -16, y: 26}
+        - {x: -25, y: 21}
+        - {x: -34, y: 11}
+        - {x: -23, y: 2}
+        - {x: -19, y: 4}
+        - {x: -14, y: 7}
+        - {x: -22, y: 1}
+        - {x: -29, y: 5}
+        - {x: -59, y: 21}
+        - {x: -64, y: 22}
+        - {x: -64, y: -23}
+        - {x: -55, y: -32}
+        - {x: 44, y: -32}
+        - {x: 64, y: -25}
+        - {x: 64, y: 26}
+    - name: sponsorname5
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -45, y: 13}
+        - {x: -49, y: 12}
+        - {x: -49, y: -16}
+        - {x: 48, y: -16}
+        - {x: 48, y: 13}
+    - name: sponsorname6
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 20, y: -13}
+        - {x: 32, y: -4}
+        - {x: 41, y: 3}
+        - {x: 41, y: 5}
+        - {x: 29, y: 37}
+        - {x: 26, y: 38}
+        - {x: -19, y: 38}
+        - {x: -37, y: 24}
+        - {x: -37, y: 2}
+        - {x: -25, y: -12}
+        - {x: -20, y: -13}
+        - {x: -36, y: -15}
+        - {x: -37, y: -18}
+        - {x: -37, y: -31}
+        - {x: 41, y: -31}
+        - {x: 41, y: -13}
+        - {x: 9, y: -13}
+      - - {x: -8, y: 20}
+        - {x: -10, y: 14}
+        - {x: -10, y: 3}
+        - {x: -5, y: -1}
+        - {x: 4, y: -1}
+        - {x: 10, y: 2}
+        - {x: 10, y: 20}
+    - name: sponsorname7
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -21, y: 43}
+        - {x: -37, y: 9}
+        - {x: -37, y: -34}
+        - {x: -35, y: -44}
+        - {x: 30, y: -44}
+        - {x: 37, y: -38}
+        - {x: 37, y: 26}
+        - {x: 26, y: 43}
+    - name: sponsorname8
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 27, y: -13}
+        - {x: 27, y: -11}
+        - {x: 35, y: -13}
+        - {x: 38, y: -13}
+        - {x: 40, y: -11}
+        - {x: 39, y: -9}
+        - {x: 39, y: -6}
+        - {x: 39, y: -8}
+        - {x: 43, y: -12}
+        - {x: 46, y: -13}
+        - {x: 59, y: -13}
+        - {x: 62, y: -12}
+        - {x: 62, y: 9}
+        - {x: 61, y: 12}
+        - {x: -15, y: 12}
+        - {x: -22, y: 10}
+        - {x: -20, y: 4}
+        - {x: -18, y: 2}
+        - {x: -15, y: -7}
+        - {x: -23, y: 10}
+        - {x: -25, y: 12}
+        - {x: -48, y: 12}
+        - {x: -56, y: 11}
+        - {x: -62, y: 6}
+        - {x: -62, y: -13}
+        - {x: -7, y: -13}
+        - {x: -6, y: -11}
+        - {x: 1, y: -13}
+    - name: sponsorname9
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -57, y: 17}
+        - {x: -57, y: -14}
+        - {x: -49, y: -17}
+        - {x: 14, y: -17}
+        - {x: 57, y: -12}
+        - {x: 57, y: 17}
+    - name: sponsorname10
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 896
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -43, y: 22}
+        - {x: -55, y: 11}
+        - {x: -58, y: 7}
+        - {x: -58, y: -14}
+        - {x: -46, y: -18}
+        - {x: -24, y: -18}
+        - {x: -21, y: -11}
+        - {x: -21, y: 13}
+        - {x: -28, y: 22}
+      - - {x: -19, y: 8}
+        - {x: -19, y: -10}
+        - {x: 56, y: -10}
+        - {x: 57, y: -7}
+        - {x: 57, y: 8}
+    - name: sponsorname11
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 896
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -50, y: -15}
+        - {x: -50, y: -32}
+        - {x: -46, y: -35}
+        - {x: 33, y: -35}
+        - {x: 33, y: -15}
+      - - {x: 41, y: -15}
+        - {x: 36, y: -18}
+        - {x: 36, y: -33}
+        - {x: 37, y: -35}
+        - {x: 49, y: -35}
+        - {x: 52, y: -34}
+        - {x: 52, y: -18}
+        - {x: 46, y: -15}
+      - - {x: 36, y: 26}
+        - {x: 34, y: 33}
+        - {x: 30, y: 35}
+        - {x: -26, y: 35}
+        - {x: -31, y: 24}
+        - {x: -31, y: 8}
+        - {x: 7, y: -9}
+        - {x: 27, y: -9}
+        - {x: 34, y: -7}
+        - {x: 39, y: 1}
+        - {x: 39, y: 6}
+        - {x: 34, y: 7}
+    - name: sponsorname12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -36, y: 46}
+        - {x: -36, y: -33}
+        - {x: -31, y: -36}
+        - {x: 29, y: -36}
+        - {x: 36, y: -19}
+        - {x: 36, y: 46}
+    - name: sponsorname13
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -19, y: 23}
+        - {x: -49, y: 23}
+        - {x: -53, y: 21}
+        - {x: -59, y: -12}
+        - {x: -59, y: -15}
+        - {x: -43, y: -23}
+        - {x: 52, y: -23}
+        - {x: 59, y: -17}
+        - {x: 59, y: 8}
+        - {x: 56, y: 13}
+    - name: sponsorname14
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -32, y: -33}
+        - {x: -32, y: -38}
+        - {x: -28, y: -43}
+        - {x: 31, y: -43}
+        - {x: 31, y: -33}
+      - - {x: -52, y: 45}
+        - {x: -52, y: 32}
+        - {x: 1, y: -33}
+        - {x: 11, y: -33}
+        - {x: 44, y: 23}
+        - {x: 44, y: 42}
+        - {x: 35, y: 45}
+    - name: sponsorname15
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 768
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 26, y: -20}
+        - {x: 23, y: -18}
+        - {x: 3, y: -19}
+        - {x: 0, y: -24}
+        - {x: 0, y: -35}
+        - {x: 0, y: -18}
+        - {x: -60, y: -18}
+        - {x: -60, y: -39}
+        - {x: -58, y: -40}
+        - {x: 25, y: -40}
+        - {x: 28, y: -37}
+        - {x: 28, y: -22}
+      - - {x: 54, y: -18}
+        - {x: 35, y: -18}
+        - {x: 28, y: -21}
+        - {x: 28, y: -35}
+        - {x: 30, y: -40}
+        - {x: 55, y: -40}
+        - {x: 60, y: -34}
+        - {x: 60, y: -25}
+        - {x: 59, y: -20}
+      - - {x: -12, y: 42}
+        - {x: -18, y: 38}
+        - {x: -31, y: 23}
+        - {x: -31, y: -4}
+        - {x: -21, y: -18}
+        - {x: 26, y: -18}
+        - {x: 31, y: -11}
+        - {x: 31, y: 33}
+        - {x: 20, y: 42}
+    - name: sponsorname16
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -60, y: 28}
+        - {x: -60, y: -3}
+        - {x: -44, y: -28}
+        - {x: -37, y: -28}
+        - {x: -35, y: -27}
+        - {x: -11, y: 4}
+        - {x: -11, y: 21}
+        - {x: -26, y: 28}
+      - - {x: -22, y: 7}
+        - {x: -31, y: -9}
+        - {x: -31, y: -19}
+        - {x: 58, y: -19}
+        - {x: 58, y: 1}
+        - {x: 57, y: 7}
+    - name: sponsorname17
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 6, y: 22}
+        - {x: -54, y: 20}
+        - {x: -54, y: 9}
+        - {x: -47, y: -11}
+        - {x: -39, y: -21}
+        - {x: 9, y: -21}
+        - {x: 53, y: -17}
+        - {x: 53, y: 22}
+    - name: sponsorname18
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -45, y: 0}
+        - {x: -36, y: 11}
+        - {x: -30, y: 15}
+        - {x: 2, y: 16}
+        - {x: 9, y: 12}
+        - {x: 8, y: 10}
+        - {x: 7, y: 12}
+        - {x: 5, y: 14}
+        - {x: -17, y: 14}
+        - {x: -21, y: 10}
+        - {x: -21, y: 5}
+        - {x: -21, y: 7}
+        - {x: -24, y: 11}
+        - {x: -27, y: 13}
+        - {x: -32, y: 13}
+        - {x: -38, y: 8}
+        - {x: -42, y: -2}
+        - {x: -20, y: -10}
+        - {x: -1, y: -27}
+        - {x: 10, y: -30}
+        - {x: 28, y: -30}
+        - {x: 42, y: -26}
+        - {x: 47, y: -8}
+        - {x: 47, y: 19}
+        - {x: 2, y: 31}
+        - {x: -34, y: 31}
+        - {x: -61, y: 6}
+        - {x: -61, y: -7}
+        - {x: -48, y: -30}
+        - {x: -10, y: -30}
+        - {x: -10, y: -26}
+        - {x: -28, y: -9}
+        - {x: -37, y: -12}
+      - - {x: 39, y: -2}
+        - {x: 39, y: -28}
+        - {x: 58, y: -28}
+        - {x: 58, y: -2}
+    - name: sponsorname19
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 640
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 21, y: 63}
+        - {x: -31, y: 63}
+        - {x: -52, y: -15}
+        - {x: -52, y: -21}
+        - {x: -48, y: -29}
+        - {x: -46, y: -32}
+        - {x: -41, y: -36}
+        - {x: -34, y: -36}
+        - {x: -29, y: -31}
+        - {x: -29, y: -24}
+        - {x: -33, y: -19}
+        - {x: -31, y: -20}
+        - {x: -17, y: -35}
+        - {x: -32, y: -36}
+        - {x: -52, y: -36}
+        - {x: -52, y: -54}
+        - {x: 36, y: -54}
+        - {x: 54, y: -44}
+        - {x: 54, y: 4}
+        - {x: 39, y: 44}
+    - name: sponsorname20
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 54, y: -13}
+        - {x: 54, y: 16}
+        - {x: 46, y: 17}
+        - {x: 37, y: 16}
+        - {x: 31, y: 30}
+        - {x: 26, y: 35}
+        - {x: 5, y: 50}
+        - {x: -4, y: 50}
+        - {x: -9, y: 49}
+        - {x: -37, y: 32}
+        - {x: -54, y: 1}
+        - {x: -54, y: -42}
+        - {x: 52, y: -42}
+        - {x: 53, y: -41}
+        - {x: 52, y: -22}
+    - name: sponsorname21
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 9, y: 2}
+        - {x: 10, y: 4}
+        - {x: 19, y: 4}
+        - {x: 25, y: 5}
+        - {x: 32, y: 7}
+        - {x: 45, y: 11}
+        - {x: 45, y: 18}
+        - {x: -51, y: 18}
+        - {x: -57, y: 1}
+        - {x: -57, y: -13}
+        - {x: -43, y: -17}
+        - {x: 45, y: -17}
+        - {x: 45, y: -3}
+        - {x: 43, y: 7}
+        - {x: 20, y: 4}
+        - {x: 11, y: 4}
+      - - {x: 54, y: 4}
+        - {x: 42, y: 4}
+        - {x: 40, y: 3}
+        - {x: 40, y: -2}
+        - {x: 43, y: -15}
+        - {x: 45, y: -16}
+        - {x: 52, y: -16}
+        - {x: 56, y: -1}
+        - {x: 56, y: 3}
+    - name: sponsorname22
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 512
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 31, y: 0}
+        - {x: 28, y: -2}
+        - {x: 26, y: -8}
+        - {x: 26, y: -12}
+        - {x: 26, y: 0}
+        - {x: -49, y: 0}
+        - {x: -53, y: -4}
+        - {x: -53, y: -39}
+        - {x: 54, y: -39}
+        - {x: 54, y: -2}
+        - {x: 53, y: 0}
+      - - {x: -20, y: 39}
+        - {x: -20, y: 1}
+        - {x: 20, y: 1}
+        - {x: 20, y: 39}
+    - name: sponsorname23
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -38, y: -19}
+        - {x: -61, y: -19}
+        - {x: -61, y: -31}
+        - {x: -59, y: -38}
+        - {x: -58, y: -39}
+        - {x: -38, y: -39}
+        - {x: -33, y: -37}
+        - {x: -33, y: -25}
+      - - {x: -31, y: -19}
+        - {x: -31, y: -39}
+        - {x: 62, y: -39}
+        - {x: 62, y: -19}
+      - - {x: -23, y: 39}
+        - {x: -31, y: 26}
+        - {x: -31, y: -8}
+        - {x: -20, y: -16}
+        - {x: 20, y: -16}
+        - {x: 25, y: -7}
+        - {x: 25, y: 39}
+    - name: sponsorname24
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 256
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 53, y: -21}
+        - {x: -54, y: -21}
+        - {x: -59, y: -35}
+        - {x: -59, y: -43}
+        - {x: 52, y: -43}
+        - {x: 54, y: -28}
+        - {x: 54, y: -23}
+      - - {x: 14, y: 34}
+        - {x: 14, y: 31}
+        - {x: 8, y: 50}
+        - {x: -6, y: 50}
+        - {x: -28, y: 35}
+        - {x: -28, y: -8}
+        - {x: -17, y: -17}
+        - {x: 12, y: -17}
+        - {x: 30, y: -13}
+        - {x: 30, y: 25}
+        - {x: 17, y: 36}
+    - name: sponsorname25
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 128
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: 44, y: -18}
+        - {x: 32, y: -18}
+        - {x: 32, y: -31}
+        - {x: 32, y: -22}
+        - {x: 31, y: -19}
+        - {x: 25, y: -18}
+        - {x: -25, y: -18}
+        - {x: -30, y: -19}
+        - {x: -32, y: -21}
+        - {x: -32, y: -34}
+        - {x: -32, y: -25}
+        - {x: -33, y: -21}
+        - {x: -38, y: -18}
+        - {x: -50, y: -18}
+        - {x: -54, y: -24}
+        - {x: -54, y: -41}
+        - {x: 51, y: -41}
+        - {x: 53, y: -39}
+        - {x: 53, y: -19}
+      - - {x: -30, y: 40}
+        - {x: -30, y: -17}
+        - {x: 25, y: -17}
+        - {x: 29, y: -12}
+        - {x: 29, y: 39}
+        - {x: 22, y: 40}
+    - name: sponsorname26
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -42, y: -17}
+        - {x: -44, y: -19}
+        - {x: -44, y: -39}
+        - {x: -40, y: -46}
+        - {x: 45, y: -46}
+        - {x: 48, y: -45}
+        - {x: 49, y: -40}
+        - {x: 49, y: -17}
+      - - {x: -29, y: -11}
+        - {x: -28, y: -13}
+        - {x: 23, y: -13}
+        - {x: 33, y: -9}
+        - {x: 33, y: 38}
+        - {x: 31, y: 46}
+        - {x: -22, y: 46}
+        - {x: -29, y: 32}
+    - name: sponsorname27
+      rect:
+        serializedVersion: 2
+        x: 128
+        y: 384
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -25, y: 45}
+        - {x: -40, y: 39}
+        - {x: -40, y: -45}
+        - {x: 39, y: -45}
+        - {x: 41, y: -35}
+        - {x: 41, y: 39}
+        - {x: 39, y: 45}
+    - name: sponsorname101
+      rect:
+        serializedVersion: 2
+        x: 256
+        y: 896
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline:
+      - - {x: -18, y: -15}
+        - {x: -51, y: -16}
+        - {x: -56, y: -18}
+        - {x: -57, y: -26}
+        - {x: -57, y: -31}
+        - {x: -55, y: -32}
+        - {x: 57, y: -32}
+        - {x: 59, y: -28}
+        - {x: 59, y: -15}
+      - - {x: -60, y: 32}
+        - {x: -61, y: 31}
+        - {x: -61, y: 23}
+        - {x: -38, y: 2}
+        - {x: -12, y: -6}
+        - {x: 21, y: -6}
+        - {x: 63, y: 21}
+        - {x: 63, y: 32}
+    outline: []
+  spritePackingTag:
+  userData:
+  assetBundleName:
+  assetBundleVariant:

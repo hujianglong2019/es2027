@@ -16,13 +16,16 @@ namespace ESportsClub.Club
 
         internal sealed class Offer
         {
-            internal readonly int Key, Months, Money, PromotionBonus;
-            internal readonly string Name;
+            internal readonly int Key, SponsorId, Months, Money, PromotionBonus;
+            internal readonly string Name, Icon;
 
-            internal Offer(int key, LuaTable row)
+            internal Offer(int key, LuaTable row, LuaTable sponsors)
             {
                 Key = key;
-                Name = row.Get<string>("nameCN");
+                SponsorId = Integer(row, "sponsorId", "league sponsor");
+                using var sponsor = Table(sponsors, SponsorId, "CfgSponsor");
+                Name = sponsor.Get<string>("nameCN");
+                Icon = sponsor.Get<string>("icon");
                 Months = checked(Integer(row, "seasonCount", "league sponsor") * 6);
                 Money = Integer(row, "money", "league sponsor");
                 PromotionBonus = Integer(row, "promotionBonus", "league sponsor");
@@ -44,6 +47,7 @@ namespace ESportsClub.Club
                 var sponsor = Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgSponsor.lua");
                 var publicity = Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgMediaPublicity.lua");
                 using var scope = LuaConfigLoader.LoadScope(lua, sponsor);
+                using var identities = Table(scope, "CfgSponsor", sponsor.name);
                 using var contracts = Table(scope, "CfgSponsorContract", sponsor.name);
                 foreach (int level in contracts.GetKeys<int>())
                 {
@@ -52,7 +56,7 @@ namespace ESportsClub.Club
                     {
                         using var row = Table(group, id, "CfgSponsorContract");
                         int key = checked(level * 1000 + id);
-                        Contracts.Add(key, new Offer(key, row));
+                        Contracts.Add(key, new Offer(key, row, identities));
                     }
                 }
 
@@ -101,12 +105,21 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal sealed class SignedOfferMail
+        {
+            public long issuedTicks, signedTicks;
+            public int selected;
+            public int[] options;
+        }
+
+        [Serializable]
         internal sealed class Saved
         {
             public long issuedTicks;
             public bool offerMailRead;
             public int[] offers;
             public Entry[] entries;
+            public SignedOfferMail[] signedOfferMails;
         }
 
         private static readonly Lazy<Rules> Original = new(() => new Rules());
@@ -114,6 +127,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningConfig config;
         private readonly int seed, impression;
         private readonly List<Entry> entries = new();
+        private readonly List<SignedOfferMail> signedMail = new();
         private DateTime issued;
         private bool offerMailRead;
         private int[] offers = Array.Empty<int>();
@@ -185,12 +199,21 @@ namespace ESportsClub.Club
 
         internal long SigningAmount(Offer offer) => Convert.ToInt64((FinanceWeight + Impression.BonusAdd) * offer.Money);
 
+        internal (long Base, int Impression) OfferSigningAmounts(Offer offer) =>
+            (Convert.ToInt64(FinanceWeight * offer.Money), (int)(Impression.BonusAdd * offer.Money));
+
+        internal long OfferPromotionAmount(Offer offer) => Convert.ToInt64(FinanceWeight * offer.PromotionBonus);
+
         internal bool TrySign(int key, DateTime day)
         {
             if (!OffersOn(day).Any(offer => offer.Key == key))
                 return false;
             var entry = new Entry { kind = Funding.Signing, dayTicks = day.Date.Ticks, contract = key, paid = true };
             Add(entry);
+            signedMail.Add(new SignedOfferMail
+            {
+                issuedTicks = issued.Ticks, signedTicks = day.Date.Ticks, selected = key, options = offers
+            });
             offers = Array.Empty<int>();
             issued = default;
             offerMailRead = false;
@@ -270,20 +293,33 @@ namespace ESportsClub.Club
         {
             internal readonly DateTime Day;
             internal readonly Entry? Payment;
+            internal readonly SignedOfferMail Signed;
+            internal readonly LegacyOpeningCupSponsors.Reminder Cup;
             internal readonly bool IsRead;
+
+            internal bool Pending => Cup != null ? !Cup.acknowledged : Payment == null && Signed == null;
             internal (long Day, Funding Kind, int Season) Key =>
-                (Day.Ticks, Payment?.kind ?? Funding.Signing, Payment?.seasonId ?? 0);
+                (Day.Ticks, Payment?.kind ?? Funding.Signing, Cup != null ? -1 : Payment?.seasonId ?? 0);
 
-            internal Notice(DateTime day, Entry? payment, bool read) => (Day, Payment, IsRead) = (day, payment, read);
+            internal Notice(DateTime day, Entry? payment, bool read, SignedOfferMail signed = null) =>
+                (Day, Payment, IsRead, Signed, Cup) = (day, payment, read, signed, null);
 
-            internal string Subject => Payment?.kind switch
+            internal Notice(LegacyOpeningCupSponsors.Reminder cup) =>
+                (Day, Payment, IsRead, Signed, Cup) = (new DateTime(cup.dayTicks), null, cup.read, null, cup);
+
+            internal string Subject => Cup != null ? "获得了新的杯赛赞助" : Payment?.kind switch
             {
                 Funding.Signing => "联赛赞助签约回执",
                 Funding.Promotion => "联赛赞助成绩奖金",
                 Funding.NextSeason => "联赛续季赞助款",
-                _ => "联赛赞助合同"
+                _ => "收到了新的联赛赞助"
             };
         }
+
+        internal bool HasPendingMail => offers.Length != 0 && MailEnabled(Funding.Signing);
+
+        internal IReadOnlyList<Offer> MailOffers(Notice notice) =>
+            (notice.Signed?.options ?? offers).Select(key => Original.Value.Contracts[key]).ToArray();
 
         internal void IssueOffer(DateTime day)
         {
@@ -305,8 +341,14 @@ namespace ESportsClub.Club
         {
             if (offers.Length > 0 && issued <= day.Date && MailEnabled(Funding.Signing))
                 yield return new Notice(issued, null, offerMailRead);
+            if (MailEnabled(Funding.Signing))
+                foreach (var mail in signedMail)
+                    if (mail.issuedTicks <= day.Date.Ticks)
+                        yield return new Notice(new DateTime(mail.issuedTicks), null, true, mail);
             foreach (var payment in entries)
             {
+                if (payment.kind == Funding.Signing && signedMail.Any(mail => mail.signedTicks == payment.dayTicks))
+                    continue;
                 var date = new DateTime(payment.dayTicks);
                 if (date <= day.Date && (!payment.paid || date >= day.Date.AddDays(-30)) && MailEnabled(payment.kind))
                     yield return new Notice(date, payment, payment.paid || payment.mailRead);
@@ -317,7 +359,7 @@ namespace ESportsClub.Club
         {
             if (notice.Payment == null)
             {
-                if (notice.Day != issued || offerMailRead || offers.Length == 0)
+                if (notice.Signed != null || notice.Day != issued || offerMailRead || offers.Length == 0)
                     return false;
                 offerMailRead = true;
                 return true;
@@ -337,7 +379,10 @@ namespace ESportsClub.Club
         internal Offer PaymentContract(Entry payment) => Original.Value.Contracts[payment.contract];
 
         internal Saved Capture() => new()
-            { issuedTicks = issued.Ticks, offerMailRead = offerMailRead, offers = offers, entries = entries.ToArray() };
+            {
+                issuedTicks = issued.Ticks, offerMailRead = offerMailRead, offers = offers,
+                entries = entries.ToArray(), signedOfferMails = signedMail.ToArray()
+            };
 
         internal void Restore(Saved saved, DateTime day)
         {
@@ -362,6 +407,18 @@ namespace ESportsClub.Club
                 Add(entry);
                 lastDate = entry.dayTicks;
             }
+            foreach (var mail in saved.signedOfferMails ?? Array.Empty<SignedOfferMail>())
+            {
+                var date = new DateTime(mail.issuedTicks);
+                if (date != date.Date || date < league.OpeningDate || mail.signedTicks < mail.issuedTicks ||
+                    mail.options is not { Length: > 0 } || !mail.options.Contains(mail.selected) ||
+                    mail.options.Distinct().Count() != mail.options.Length ||
+                    mail.options.Any(key => !Original.Value.Contracts.ContainsKey(key)) ||
+                    !entries.Any(entry => entry.kind == Funding.Signing && entry.dayTicks == mail.signedTicks && entry.contract == mail.selected) ||
+                    signedMail.Any(previous => previous.issuedTicks == mail.issuedTicks || previous.signedTicks == mail.signedTicks))
+                    throw new InvalidDataException("Invalid saved sponsorship contract letter.");
+                signedMail.Add(mail);
+            }
         }
     }
 
@@ -376,13 +433,17 @@ namespace ESportsClub.Club
             if (Settings.IsEmailEnabled(Email.LeagueSponsorGet))
                 LeagueSponsors.IssueOffer(day);
         }
-        internal int LeagueSponsorUnread => leagueSponsors?.UnreadMailCount ?? 0;
+        internal bool HasPendingSponsorMail => leagueSponsors?.HasPendingMail == true || cupSponsors?.HasPendingMail == true;
+        internal int LeagueSponsorUnread => (leagueSponsors?.UnreadMailCount ?? 0) + (cupSponsors?.UnreadMailCount ?? 0);
         internal IEnumerable<LegacyOpeningLeagueSponsors.Notice> LeagueSponsorNotices(DateTime day) =>
-            leagueSponsors?.Notices(day) ?? Enumerable.Empty<LegacyOpeningLeagueSponsors.Notice>();
+            (leagueSponsors?.Notices(day) ?? Enumerable.Empty<LegacyOpeningLeagueSponsors.Notice>())
+            .Concat(cupSponsors?.Reminders(day).Select(reminder => new LegacyOpeningLeagueSponsors.Notice(reminder)) ??
+                Enumerable.Empty<LegacyOpeningLeagueSponsors.Notice>());
 
         internal void RestoreLeagueSponsors(LegacyOpeningLeagueSponsors.Saved saved, DateTime day)
         {
-            if (saved != null && (saved.issuedTicks != 0 || saved.offers is { Length: > 0 } || saved.entries is { Length: > 0 }))
+            if (saved != null && (saved.issuedTicks != 0 || saved.offers is { Length: > 0 } || saved.entries is { Length: > 0 } ||
+                saved.signedOfferMails is { Length: > 0 }))
                 LeagueSponsors.Restore(saved, day);
         }
 

@@ -6,6 +6,7 @@ using ESportsClub.Configuration;
 using UnityEngine;
 using XLua;
 using static ESportsClub.Club.LegacyOpeningConfig;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Fixture = ESportsClub.Club.LegacyOpeningLeague.PlayerFixture;
 
 namespace ESportsClub.Club
@@ -18,16 +19,18 @@ namespace ESportsClub.Club
 
         internal sealed class Offer
         {
-            internal readonly int Id, Level, Uses;
-            internal readonly string Name;
+            internal readonly int Id, SponsorId, Level, Uses;
+            internal readonly string Name, Icon;
             internal readonly int[] Ranks, Prizes;
 
-            internal Offer(LuaTable row, string name)
+            internal Offer(LuaTable row, LuaTable sponsor)
             {
                 Id = Integer(row, "id", "CfgCupSponser");
                 Level = Integer(row, "level", "CfgCupSponser");
                 Uses = Integer(row, "time", "CfgCupSponser");
-                Name = name;
+                SponsorId = Integer(row, "sponsorId", "CfgCupSponser");
+                Name = sponsor.Get<string>("nameCN");
+                Icon = row.Get<string>("icon");
                 Ranks = Values(row, "requirment");
                 Prizes = Values(row, "prize");
                 if (Uses < 1 || Ranks.Length != Tiers.Length || Prizes.Length != Tiers.Length ||
@@ -55,7 +58,7 @@ namespace ESportsClub.Club
                 {
                     using var row = Table(offers, id, "CfgCupSponser");
                     using var name = Table(names, Integer(row, "sponsorId", "CfgCupSponser"), "CfgSponsor");
-                    Offers.Add(id, new Offer(row, name.Get<string>("nameCN")));
+                    Offers.Add(id, new Offer(row, name));
                 }
                 using var bands = LuaConfigLoader.LoadTable(lua, file, "CfgCupIntergral");
                 foreach (int id in bands.GetKeys<int>().OrderBy(id => id))
@@ -96,6 +99,14 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal sealed class Reminder
+        {
+            public long dayTicks;
+            public int[] sponsorIds;
+            public bool read, acknowledged;
+        }
+
+        [Serializable]
         internal sealed class Saved
         {
             public long monthTicks;
@@ -103,6 +114,7 @@ namespace ESportsClub.Club
             public Contract[] contracts;
             public Assignment[] assignments;
             public Outcome[] outcomes;
+            public Reminder[] reminderMails;
         }
 
         private readonly LegacyOpeningLeague league;
@@ -112,7 +124,49 @@ namespace ESportsClub.Club
         private readonly Dictionary<int, Outcome> outcomes = new();
         private readonly Contract[] contracts = new Contract[SlotCount];
         private readonly int[][] offers = { Array.Empty<int>(), Array.Empty<int>() };
+        private readonly List<Reminder> reminders = new();
         private DateTime offerMonth;
+
+        private bool MailEnabled => league.Settings.IsEmailEnabled(Email.CupSponsorRemind);
+        internal bool HasPendingMail => MailEnabled && reminders.Any(letter => !letter.acknowledged);
+        internal int UnreadMailCount => MailEnabled ? reminders.Count(letter => !letter.read) : 0;
+        internal IEnumerable<Reminder> Reminders(DateTime day) =>
+            MailEnabled ? reminders.Where(letter => letter.dayTicks <= day.Date.Ticks) : Enumerable.Empty<Reminder>();
+
+        internal IReadOnlyList<Offer> MailOffers(Reminder reminder) =>
+            reminder.sponsorIds.Select(id => Rules.Value.Offers[id]).ToArray();
+
+        internal bool MarkMailRead(Reminder reminder)
+        {
+            if (reminder.read || !reminders.Contains(reminder))
+                return false;
+            reminder.read = true;
+            return true;
+        }
+
+        internal bool TryAcknowledge(Reminder reminder)
+        {
+            if (reminder.acknowledged || !reminders.Contains(reminder))
+                return false;
+            reminder.read = reminder.acknowledged = true;
+            return true;
+        }
+
+        internal void ProcessCalendarDay(DateTime date)
+        {
+            var day = date.Date;
+            if (day.Day != 1 && (day.Month != 1 || offerMonth.Year == day.Year &&
+                (reminders.Any(letter => new DateTime(letter.dayTicks).Year == day.Year) || contracts.All(contract => contract.id != 0))))
+                return;
+
+            ProcessDay(day);
+            if (!MailEnabled || reminders.Any(letter => new DateTime(letter.dayTicks).Year == day.Year &&
+                new DateTime(letter.dayTicks).Month == day.Month))
+                return;
+            var sponsorIds = offers.SelectMany(slot => slot).ToArray();
+            if (sponsorIds.Length != 0)
+                reminders.Add(new Reminder { dayTicks = day.Ticks, sponsorIds = sponsorIds });
+        }
 
         internal LegacyOpeningCupSponsors(LegacyOpeningLeague league, LegacyOpeningCupRewards.Catalog cups, int seed) =>
             (this.league, this.cups, this.seed) = (league, cups, seed);
@@ -254,7 +308,8 @@ namespace ESportsClub.Club
         internal Saved Capture() => new()
         {
             monthTicks = offerMonth.Ticks, firstOffers = offers[0], secondOffers = offers[1],
-            contracts = contracts.ToArray(), assignments = assignments.Values.ToArray(), outcomes = outcomes.Values.ToArray()
+            contracts = contracts.ToArray(), assignments = assignments.Values.ToArray(), outcomes = outcomes.Values.ToArray(),
+            reminderMails = reminders.ToArray()
         };
 
         internal void Restore(Saved saved, DateTime day)
@@ -299,6 +354,19 @@ namespace ESportsClub.Club
                     outcomes.ContainsKey(assignment.edition) || !assignments.TryAdd(assignment.edition, assignment))
                     throw new InvalidDataException("Invalid saved cup sponsor assignment.");
             }
+            var months = new HashSet<(int Year, int Month)>();
+            foreach (var reminder in saved.reminderMails ?? Array.Empty<Reminder>())
+            {
+                var delivery = new DateTime(reminder.dayTicks);
+                if (delivery != delivery.Date || delivery < league.OpeningDate || delivery > day.Date ||
+                    (delivery.Month != 1 && delivery.Day != 1) || delivery > offerMonth.AddMonths(1).AddDays(-1) ||
+                    reminder.sponsorIds is not { Length: > 0 } ||
+                    reminder.sponsorIds.Distinct().Count() != reminder.sponsorIds.Length ||
+                    reminder.sponsorIds.Any(id => !definitions.ContainsKey(id)) ||
+                    (reminder.acknowledged && !reminder.read) || !months.Add((delivery.Year, delivery.Month)))
+                    throw new InvalidDataException("Invalid saved cup sponsor letter.");
+                reminders.Add(reminder);
+            }
         }
     }
 
@@ -314,7 +382,7 @@ namespace ESportsClub.Club
         {
             if (saved == null || (saved.monthTicks == 0 && !(saved.contracts?.Length > 0) &&
                 !(saved.firstOffers?.Length > 0) && !(saved.secondOffers?.Length > 0) &&
-                !(saved.assignments?.Length > 0) && !(saved.outcomes?.Length > 0)))
+                !(saved.assignments?.Length > 0) && !(saved.outcomes?.Length > 0) && !(saved.reminderMails?.Length > 0)))
                 return;
             CupSponsors.Restore(saved, day);
         }
