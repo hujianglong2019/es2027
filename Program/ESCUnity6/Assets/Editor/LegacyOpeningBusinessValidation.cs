@@ -102,7 +102,11 @@ namespace ESportsClub.Editor
                 {
                     Canvas.ForceUpdateCanvases();
                     var card = selected.transform;
-                    Require(league.Balance == cash && card.Find("select").gameObject.activeInHierarchy &&
+                    var visibleCards = home.GetComponentsInChildren<Button>().Where(button =>
+                        button.name.StartsWith(signButton, StringComparison.Ordinal)).ToArray();
+                    Require(visibleCards.Length == 3 && visibleCards.All(button =>
+                            button.transform.Find("product/icon").GetComponent<Image>().sprite) &&
+                        league.Balance == cash && card.Find("select").gameObject.activeInHierarchy &&
                         !card.Find("select").GetChild(0).gameObject.activeSelf &&
                         card.Find("product/icon").GetComponent<Image>().sprite?.name.StartsWith("sponsorname", StringComparison.Ordinal) == true &&
                         card.Find("Image1/money").GetComponent<Text>().text == "每赛季赞助金额" &&
@@ -203,6 +207,7 @@ namespace ESportsClub.Editor
                     Action("Confirm Cup Sponsor Mail").IsInteractable() && Action("Choose Cup Sponsor").IsInteractable(),
                     "The original two rows must display six distinct actual brand logos and both footer actions.");
                 long balance = league.Balance;
+                var (pending, _) = Reload(league, day);
                 Action("Confirm Cup Sponsor Mail").onClick.Invoke();
                 Require(!Action("Confirm Cup Sponsor Mail").IsInteractable() && league.Balance == balance &&
                     !(bool)ReadRegionalCup(source, "HasPendingMail"),
@@ -212,10 +217,23 @@ namespace ESportsClub.Editor
                 var email = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
                 ((Button)typeof(LegacyOpeningHomeNav).GetField("button", Internal).GetValue(email)).onClick.Invoke();
                 Require(!Action("Confirm Cup Sponsor Mail").IsInteractable(), "Reload must preserve the cup notice response.");
+                (league, _) = Reload(pending, day);
+                Show();
                 Action("Choose Cup Sponsor").onClick.Invoke();
                 Require(home.GetComponentsInChildren<Button>().Any(button => button.name == "Open League Sponsors") &&
-                    league.Balance == balance, "Choose sponsor must navigate to Business after acknowledging the notice without signing.");
-                Debug.Log("Original sponsor mail validated: January calendar, six logos, both cup actions and checkpoint recovery.");
+                    !(bool)ReadRegionalCup(ReadRegionalCup(league, "CupSponsors"), "HasPendingMail") && league.Balance == balance,
+                    "Choose sponsor must acknowledge the pending notice and open Business without signing.");
+
+                (league, _) = Reload(pending, day);
+                league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSponsorRemind, true);
+                (league, _) = Reload(league, day);
+                Show();
+                double deadline = Time.realtimeSinceStartupAsDouble + 3;
+                while (Action("Confirm Cup Sponsor Mail").IsInteractable() && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require(!Action("Confirm Cup Sponsor Mail").IsInteractable() && Action("Choose Cup Sponsor").IsInteractable() &&
+                    league.Balance == balance, "A saved automatic reply must acknowledge the original notice without opening Business or signing.");
+                Debug.Log("Original sponsor mail validated: January calendar, six logos, both cup actions, automatic response and checkpoint recovery.");
             }
             finally
             {
