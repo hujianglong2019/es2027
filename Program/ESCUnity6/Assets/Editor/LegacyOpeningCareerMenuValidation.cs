@@ -72,6 +72,8 @@ namespace ESportsClub.Editor
                     button.name.StartsWith("Career Save Slot ", StringComparison.Ordinal) &&
                     button.GetComponentInChildren<Text>().text.StartsWith(original.PlayerClub.Name, StringComparison.Ordinal));
                 old.onClick.Invoke();
+                Require(CurrentLeague() == null, "Selecting a save must let the player confirm before loading.");
+                Click("Confirm Career Load");
                 Require(CurrentLeague().PlayerClub.Name == original.PlayerClub.Name &&
                     File.ReadAllText(damaged) == "invalid" && File.ReadAllText(thirdPartyFile) == originalFile,
                     "Loading the legacy slot must restore its own club without modifying neighboring files.");

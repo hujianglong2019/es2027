@@ -13,12 +13,13 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningCareerMenu
     {
         private readonly RectTransform root, slotPanel;
-        private readonly Button resume, load, previous, next;
+        private readonly Button resume, load, previous, next, confirmLoad;
         private readonly Button[] rows = new Button[6];
         private readonly Text[] details = new Text[6];
         private readonly Text notice;
         private readonly UnityAction<string> open;
         private IReadOnlyList<Entry> entries = Array.Empty<Entry>();
+        private Entry selected;
         private int page;
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
@@ -55,6 +56,12 @@ namespace ESportsClub.Club
                 new Vector2(0.27f, 0.12f), () => { page--; RefreshSlots(); });
             next = AddButton("Next Career Slots", slotPanel, font, "下一页", new Vector2(0.30f, 0.035f),
                 new Vector2(0.51f, 0.12f), () => { page++; RefreshSlots(); });
+            confirmLoad = AddButton("Confirm Career Load", slotPanel, font, "载入所选存档", new Vector2(0.55f, 0.035f),
+                new Vector2(0.94f, 0.12f), () =>
+                {
+                    if (selected?.Available == true)
+                        open(selected.FileName);
+                });
             notice = Label("Career Menu Notice", root, font, "", 20, new Vector2(0.08f, 0.045f),
                 new Vector2(0.92f, 0.12f), TextAnchor.MiddleLeft);
             Hide();
@@ -63,6 +70,7 @@ namespace ESportsClub.Club
         internal void Show(IReadOnlyList<Entry> slots, string message = "")
         {
             entries = slots;
+            selected = null;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             slotPanel.gameObject.SetActive(false);
@@ -83,6 +91,7 @@ namespace ESportsClub.Club
         private void ShowSlots()
         {
             page = 0;
+            selected = null;
             slotPanel.gameObject.SetActive(true);
             RefreshSlots();
         }
@@ -91,7 +100,10 @@ namespace ESportsClub.Club
         {
             var item = entries.ElementAtOrDefault(page * rows.Length + index);
             if (item?.Available == true)
-                open(item.FileName);
+            {
+                selected = item;
+                RefreshSlots();
+            }
         }
 
         private void RefreshSlots()
@@ -103,10 +115,12 @@ namespace ESportsClub.Club
                 if (item == null)
                     continue;
                 rows[i].interactable = item.Available;
-                details[i].text = item.Day is DateTime date ? $"{item.Club}   {date:yyyy-MM-dd}" : $"{item.Club}   无法读取";
+                string prefix = item == selected ? "✓ " : "";
+                details[i].text = item.Day is DateTime date ? $"{prefix}{item.Club}   {date:yyyy-MM-dd}" : $"{item.Club}   无法读取";
             }
             previous.interactable = page > 0;
             next.interactable = (page + 1) * rows.Length < entries.Count;
+            confirmLoad.interactable = selected?.Available == true;
         }
     }
 }

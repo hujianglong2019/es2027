@@ -189,6 +189,7 @@ namespace ESportsClub.Club
             public LegacyOpeningTeamRelations.Saved teamRelations;
             public LegacyOpeningCommunication.Saved communication;
             public LegacyOpeningFinanceLedger.Saved financeLedger;
+            public LegacyOpeningMobaResearch.Saved mobaResearch;
             public long aiAgingStartsOnTicks;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
@@ -454,6 +455,7 @@ namespace ESportsClub.Club
                 league.Injuries.Restore(injuries, day);
                 league.TeamRelations.Restore(teamRelations, day);
                 league.Communication.Restore(communication, day);
+                league.MobaResearch.Restore(mobaResearch, day);
                 var tactics = league.PlayerTeam.MobaTactics;
                 for (int i = 0; i < instructions.Length; i++)
                     tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
@@ -506,6 +508,7 @@ namespace ESportsClub.Club
                 teamRelations = league.TeamRelations.Capture(),
                 communication = league.Communication.Capture(),
                 financeLedger = league.FinanceLedger.Capture(),
+                mobaResearch = league.MobaResearch.Capture(),
                 aiAgingStartsOnTicks = league.CaptureAiAgingStart(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
