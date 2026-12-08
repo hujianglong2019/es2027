@@ -195,9 +195,9 @@ namespace ESportsClub.Club
             var option = TrainingOptions.FirstOrDefault(row => row.Days == durationDays);
             if (option.Days == 0)
                 return "请选择集训时长。";
-            var member = league.PlayerTeam.Members.FirstOrDefault(player => player.Id == memberId);
+            var member = FindMember(memberId);
             if (member == null)
-                return "仅当前首发名单可报名集训。";
+                return "仅本俱乐部选手可报名集训。";
             if (IsTraining(memberId))
                 return "该选手已有进行中的联合训练。";
             return member.Draft.Endurance < option.EnduranceCost ? "该选手耐力不足。" : string.Empty;
@@ -351,12 +351,16 @@ namespace ESportsClub.Club
         internal void Restore(Saved saved, DateTime day)
         {
             day = day.Date;
+            int previousCupCost = AcceptedTradeCupCost();
             offers.Clear();
             understanding.Clear();
             latestDay = day;
             week = tradeWeekday = trainingWeekday = spentCredit = 0;
             if (saved == null)
+            {
+                league.SpendCommunicationCupPoints(-previousCupCost);
                 return;
+            }
 
             latestDay = ReadDay(saved.latestDay);
             if (latestDay < league.OpeningDate.Date || day < latestDay || saved.spentCredit < 0 ||
@@ -406,7 +410,9 @@ namespace ESportsClub.Club
                         (row.status == OfferStatus.Active && selections.Any(selection => !trainingMembers.Add(selection.MemberId))))
                         throw new InvalidDataException("Invalid joint training state.");
                 }
-                else if (requested.Count == 0 || offered.Count == 0 || running || row.position != -1 || row.role != 0 ||
+                else if (requested.Count == 0 || offered.Count == 0 ||
+                    offered.Any(entry => entry.Kind is ResourceKind.Credit or ResourceKind.CupPoints) ||
+                    running || row.position != -1 || row.role != 0 ||
                     row.duration != 0 || completes != default || selections.Count != 0 || rewards.Count != 0 ||
                     row.completionRead || row.completionAcknowledged)
                     throw new InvalidDataException("Invalid club trade state.");
@@ -418,7 +424,15 @@ namespace ESportsClub.Club
                     Rewards = rewards, Selections = selections, MemberIds = Array.AsReadOnly(selections.Select(selection => selection.MemberId).ToArray())
                 });
             }
+
+            int cupCost = AcceptedTradeCupCost() - previousCupCost;
+            if (cupCost > league.CupPoints)
+                throw new InvalidDataException("Club communication history spent unavailable cup points.");
+            league.SpendCommunicationCupPoints(cupCost);
         }
+
+        private int AcceptedTradeCupCost() => offers.Where(offer => offer.Status == OfferStatus.Accepted)
+            .SelectMany(offer => offer.Requested).Where(entry => entry.Kind == ResourceKind.CupPoints).Sum(entry => (int)entry.Amount);
 
         private static DateTime ReadDay(long ticks) => ticks >= 0 && ticks <= DateTime.MaxValue.Ticks &&
             ticks % TimeSpan.TicksPerDay == 0 ? new DateTime(ticks) :
@@ -529,8 +543,8 @@ namespace ESportsClub.Club
         private void Generate(OfferKind kind, List<Offer> generated)
         {
             int level = league.CommunicationDivisionLevel(latestDay);
-            int previous = offers.LastOrDefault(offer => offer.Kind == kind && offer.OfferedOn.AddDays(
-                offer.TrainingDays > 0 ? (offer.CompletesOn - offer.OfferedOn).Days : RequestDays) > latestDay)?.ClubId ?? 0;
+            int previous = offers.LastOrDefault(offer => offer.Kind == kind &&
+                (offer.TrainingDays > 0 ? offer.CompletesOn : offer.ExpiresOn) > latestDay)?.ClubId ?? 0;
             var clubs = league.GetCupDomesticTeams(level, latestDay).Where(team => team.Id != league.PlayerTeam.Id &&
                 team.ClubId != previous).GroupBy(team => team.ClubId).Select(group => group.First()).ToArray();
             if (clubs.Length == 0)
