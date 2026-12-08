@@ -94,6 +94,7 @@ namespace ESportsClub.Club
         public readonly string Nation, Division, LeagueNameKey;
         public readonly long InitialFunds;
         public readonly int InitialCredit;
+        internal Finance FinanceLevel { get; private set; }
         public readonly IReadOnlyList<ClubSlot> ClubSlots;
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
@@ -276,7 +277,7 @@ namespace ESportsClub.Club
 
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
             var config = new LegacyOpeningConfig(league, game, nation, division, level, playerSlot, openingFinance, slots,
-                ReadNames(names, nation));
+                ReadNames(names, nation)) { FinanceLevel = finance };
             if (supportedOpening || prepareAiLeague)
             {
                 if (supportedOpening && !options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))

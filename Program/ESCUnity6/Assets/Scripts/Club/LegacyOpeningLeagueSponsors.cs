@@ -1,0 +1,324 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ESportsClub.Configuration;
+using UnityEngine;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningLeagueSponsors
+    {
+        internal enum Funding { Signing, NextSeason, Promotion }
+
+        internal sealed class Offer
+        {
+            internal readonly int Key, Months, Money, PromotionBonus;
+            internal readonly string Name;
+
+            internal Offer(int key, LuaTable row)
+            {
+                Key = key;
+                Name = row.Get<string>("nameCN");
+                Months = checked(Integer(row, "seasonCount", "league sponsor") * 6);
+                Money = Integer(row, "money", "league sponsor");
+                PromotionBonus = Integer(row, "promotionBonus", "league sponsor");
+                if (string.IsNullOrWhiteSpace(Name) || Months <= 0 || Money < 0 || PromotionBonus < 0)
+                    throw new InvalidDataException($"Invalid league sponsor contract {key}.");
+            }
+        }
+
+        private sealed class Rules
+        {
+            internal readonly Dictionary<int, Offer> Contracts = new();
+            internal readonly Dictionary<(int Division, int RankBand), (int Level, float Weight)[]> Weights = new();
+            internal readonly List<(int Low, int High, int Offers, float WeightAdd, float BonusAdd)> Impressions = new();
+            internal readonly float[] Difficulty;
+
+            internal Rules()
+            {
+                using var lua = new LuaEnv();
+                var sponsor = Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgSponsor.lua");
+                var publicity = Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgMediaPublicity.lua");
+                using var scope = LuaConfigLoader.LoadScope(lua, sponsor);
+                using var contracts = Table(scope, "CfgSponsorContract", sponsor.name);
+                foreach (int level in contracts.GetKeys<int>())
+                {
+                    using var group = Table(contracts, level, "CfgSponsorContract");
+                    foreach (int id in group.GetKeys<int>())
+                    {
+                        using var row = Table(group, id, "CfgSponsorContract");
+                        int key = checked(level * 1000 + id);
+                        Contracts.Add(key, new Offer(key, row));
+                    }
+                }
+
+                using var weights = Table(scope, "CfgSponsorContractWeight", sponsor.name);
+                foreach (int division in weights.GetKeys<int>())
+                {
+                    using var group = Table(weights, division, "CfgSponsorContractWeight");
+                    foreach (int rank in group.GetKeys<int>())
+                    {
+                        using var row = Table(group, rank, "CfgSponsorContractWeight");
+                        using var levels = Table(row, "contractLevel", "CfgSponsorContractWeight");
+                        using var values = Table(row, "contractWeight", "CfgSponsorContractWeight");
+                        Weights.Add((division, rank), Enumerable.Range(1, levels.Length)
+                            .Select(i => (Integer(levels, i, "contractLevel"), (float)Number(values, i, "contractWeight")))
+                            .ToArray());
+                    }
+                }
+
+                using var difficulty = Table(scope, "CfgSponsorWeight", sponsor.name);
+                Difficulty = difficulty.GetKeys<int>().OrderBy(id => id).Select(id =>
+                {
+                    using var row = Table(difficulty, id, "CfgSponsorWeight");
+                    return (float)Number(row, "weight", "CfgSponsorWeight");
+                }).ToArray();
+
+                using var impressions = LuaConfigLoader.LoadTable(lua, publicity, "CfgImpressionLevel");
+                foreach (int id in impressions.GetKeys<int>())
+                {
+                    using var row = Table(impressions, id, "CfgImpressionLevel");
+                    using var range = Table(row, "value", "CfgImpressionLevel");
+                    Impressions.Add((Integer(range, 1, "value"), Integer(range, 2, "value"),
+                        Integer(row, "sponsorConut", "CfgImpressionLevel"),
+                        (float)Number(row, "lowContractWeight", "CfgImpressionLevel"),
+                        (float)Number(row, "bonusAdd", "CfgImpressionLevel")));
+                }
+            }
+        }
+
+        [Serializable]
+        internal struct Entry
+        {
+            public Funding kind;
+            public long dayTicks;
+            public int contract, seasonId;
+            public bool paid;
+        }
+
+        [Serializable]
+        internal sealed class Saved
+        {
+            public long issuedTicks;
+            public int[] offers;
+            public Entry[] entries;
+        }
+
+        private static readonly Lazy<Rules> Original = new(() => new Rules());
+        private readonly LegacyOpeningLeague league;
+        private readonly LegacyOpeningConfig config;
+        private readonly int seed, impression;
+        private readonly List<Entry> entries = new();
+        private DateTime issued;
+        private int[] offers = Array.Empty<int>();
+
+        internal LegacyOpeningLeagueSponsors(LegacyOpeningLeague league, LegacyOpeningConfig config, int seed)
+        {
+            (this.league, this.config, this.seed) = (league, config, seed);
+            impression = config.Contracts.FreeAgentOffers.OpeningImpression(new System.Random(seed ^ 0x19b553));
+        }
+
+        private (int Low, int High, int Offers, float WeightAdd, float BonusAdd) Impression =>
+            Original.Value.Impressions.Single(row => row.Low <= impression && impression <= row.High);
+        private float FinanceWeight => Original.Value.Difficulty[(int)config.FinanceLevel];
+
+        private Entry? SigningOn(DateTime day) => entries.LastOrDefault(entry =>
+            entry.kind == Funding.Signing && entry.dayTicks <= day.Date.Ticks) is { contract: > 0 } entry ? entry : null;
+
+        private static DateTime Expires(Entry entry) =>
+            new DateTime(entry.dayTicks).AddMonths(Original.Value.Contracts[entry.contract].Months);
+
+        internal (Offer Offer, DateTime Starts, DateTime Ends) ContractOn(DateTime day)
+        {
+            if (SigningOn(day) is not { } active)
+                return (null, default, default);
+            return (Original.Value.Contracts[active.contract], new DateTime(active.dayTicks), Expires(active));
+        }
+
+        internal IReadOnlyList<Offer> OffersOn(DateTime day)
+        {
+            if (SigningOn(day) is { } current && Expires(current) >= day.Date)
+                return Array.Empty<Offer>();
+
+            if (offers.Length == 0)
+            {
+                var (division, rank) = league.LeagueSponsorRank(day);
+                var rules = Original.Value;
+                var rows = rules.Weights[(division, rank)];
+                var impressionRow = Impression;
+                var random = new System.Random(unchecked(seed ^ day.Date.DayOfYear ^ (day.Year * 397) ^ 0x75312));
+                var options = new List<int>();
+                for (int i = 0; i < impressionRow.Offers; i++)
+                {
+                    var available = rows.Where(row => rules.Contracts.Values.Any(contract =>
+                        contract.Key / 1000 == row.Level && !options.Contains(contract.Key))).ToArray();
+                    if (available.Length == 0)
+                        break;
+                    double roll = random.NextDouble() * available.Sum(row => row.Weight + impressionRow.WeightAdd);
+                    int level = available[^1].Level;
+                    foreach (var row in available)
+                    {
+                        roll -= row.Weight + impressionRow.WeightAdd;
+                        if (roll < 0)
+                        {
+                            level = row.Level;
+                            break;
+                        }
+                    }
+
+                    var sameTier = rules.Contracts.Keys.Where(key => key / 1000 == level && !options.Contains(key))
+                        .OrderBy(key => key).ToArray();
+                    options.Add(sameTier[random.Next(sameTier.Length)]);
+                }
+                issued = day.Date;
+                offers = options.ToArray();
+            }
+            return offers.Select(key => Original.Value.Contracts[key]).ToArray();
+        }
+
+        internal long SigningAmount(Offer offer) => Convert.ToInt64((FinanceWeight + Impression.BonusAdd) * offer.Money);
+
+        internal bool TrySign(int key, DateTime day)
+        {
+            if (!OffersOn(day).Any(offer => offer.Key == key))
+                return false;
+            var entry = new Entry { kind = Funding.Signing, dayTicks = day.Date.Ticks, contract = key, paid = true };
+            Add(entry);
+            offers = Array.Empty<int>();
+            issued = default;
+            return true;
+        }
+
+        internal void Advance(DateTime day)
+        {
+            if (SigningOn(day) is not { } active || active.dayTicks >= day.Date.Ticks || day.Date > Expires(active))
+                return;
+
+            if (day.Date >= league.NextSeasonStartDate && Expires(active).Subtract(day.Date).Days > 30 &&
+                league.ContractMarket.WindowStart(day.Date) == day.Date)
+                Queue(Funding.NextSeason, active.contract, league.GetActiveRegularFixtures(day)[0].SeasonId, day);
+
+            if (Original.Value.Contracts[active.contract].PromotionBonus > 0 &&
+                league.LeagueSponsorPromotion(day) is int seasonId)
+                Queue(Funding.Promotion, active.contract, seasonId, day);
+        }
+
+        private void Queue(Funding kind, int key, int season, DateTime day)
+        {
+            if (!entries.Any(entry => entry.kind == kind && entry.seasonId == season))
+                Add(new Entry { kind = kind, contract = key, seasonId = season, dayTicks = day.Date.Ticks });
+        }
+
+        private void Add(Entry entry)
+        {
+            if (entry.paid)
+                league.CreditLeagueSponsor(Amount(entry));
+            entries.Add(entry);
+        }
+
+        internal long Amount(Entry entry)
+        {
+            var offer = Original.Value.Contracts[entry.contract];
+            return entry.kind switch
+            {
+                Funding.Signing => SigningAmount(offer),
+                Funding.NextSeason => Convert.ToInt64(FinanceWeight * offer.Money),
+                _ => offer.PromotionBonus
+            };
+        }
+
+        internal IEnumerable<Entry> Pending(DateTime day) =>
+            entries.Where(entry => !entry.paid && entry.dayTicks <= day.Date.Ticks);
+
+        internal Entry LastPayment(DateTime day) =>
+            entries.LastOrDefault(entry => entry.paid && entry.dayTicks <= day.Date.Ticks);
+
+        internal bool TryClaim(Entry payment, DateTime day)
+        {
+            int index = entries.FindIndex(entry => !entry.paid && entry.kind == payment.kind &&
+                entry.seasonId == payment.seasonId && entry.contract == payment.contract &&
+                entry.dayTicks == payment.dayTicks && entry.dayTicks <= day.Date.Ticks);
+            if (index < 0)
+                return false;
+            var entry = entries[index];
+            league.CreditLeagueSponsor(Amount(entry));
+            entry.paid = true;
+            entries[index] = entry;
+            return true;
+        }
+
+        internal Saved Capture() => new() { issuedTicks = issued.Ticks, offers = offers, entries = entries.ToArray() };
+
+        internal void Restore(Saved saved, DateTime day)
+        {
+            issued = new DateTime(saved.issuedTicks);
+            offers = saved.offers ?? Array.Empty<int>();
+            if (issued > day.Date || (offers.Length != 0 && (issued < league.OpeningDate || issued != issued.Date)) ||
+                offers.Distinct().Count() != offers.Length || offers.Any(key => !Original.Value.Contracts.ContainsKey(key)))
+                throw new InvalidDataException("Invalid saved league sponsor offers.");
+
+            long lastDate = 0;
+            foreach (var entry in saved.entries ?? Array.Empty<Entry>())
+            {
+                var date = new DateTime(entry.dayTicks);
+                if (date < league.OpeningDate || date > day.Date || date != date.Date || entry.dayTicks < lastDate ||
+                    !Original.Value.Contracts.ContainsKey(entry.contract) || !Enum.IsDefined(typeof(Funding), entry.kind) ||
+                    (entry.kind == Funding.Signing ? !entry.paid || entry.seasonId != 0 ||
+                        (SigningOn(date) is { } previous && Expires(previous) >= date) :
+                        entry.seasonId <= 0 || SigningOn(date)?.contract != entry.contract ||
+                        entries.Any(item => item.kind == entry.kind && item.seasonId == entry.seasonId)))
+                    throw new InvalidDataException("Invalid saved league sponsor transaction.");
+                Add(entry);
+                lastDate = entry.dayTicks;
+            }
+        }
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningLeagueSponsors leagueSponsors;
+        internal LegacyOpeningLeagueSponsors LeagueSponsors => leagueSponsors ??= new LegacyOpeningLeagueSponsors(this, config, gameSeed);
+        internal LegacyOpeningLeagueSponsors.Saved CaptureLeagueSponsors() => leagueSponsors?.Capture();
+        internal void AdvanceLeagueSponsors(DateTime day) => leagueSponsors?.Advance(day);
+        internal void CreditLeagueSponsor(long amount) => Balance = checked(Balance + amount);
+
+        internal void RestoreLeagueSponsors(LegacyOpeningLeagueSponsors.Saved saved, DateTime day)
+        {
+            if (saved != null && (saved.issuedTicks != 0 || saved.offers is { Length: > 0 } || saved.entries is { Length: > 0 }))
+                LeagueSponsors.Restore(saved, day);
+        }
+
+        internal (int Division, int RankBand) LeagueSponsorRank(DateTime day)
+        {
+            int leagueId = GetEnrolledLeagueId(day);
+            if (day.Date < WinterSeasonStartDate)
+                return (LeagueOptions.Single(option => option.Id == leagueId).Level, 3);
+
+            var start = config.SeasonStartDays.Last(number => number <= day.DayOfYear);
+            var previous = new DateTime(day.Year, 1, 1).AddDays(start - 2);
+            var standings = GetStandings(previous);
+            int rank = standings.Rows.Single(row => row.IsPlayer).Rank - 1;
+            int band = rank < standings.Rows.Count / 3 ? 1 : rank < standings.Rows.Count * 2 / 3 ? 2 : 3;
+            return (LeagueOptions.Single(option => option.Id == standings.SeasonId % 1000).Level, band);
+        }
+
+        internal int? LeagueSponsorPromotion(DateTime day)
+        {
+            var schedule = GetActiveRegularFixtures(day);
+            var close = schedule[^1].Date.Date.AddDays(1);
+            bool wonPlayoff = matchResults.Values.Any(result => result.Fixture.Date.Date == day.Date &&
+                result.Fixture.IsPromotionPlayoff && !result.Fixture.IsRelegationPlayoff &&
+                result.WinnerTeamId == PlayerTeam.Id);
+            if (day.Date < close || (day.Date != close && !wonPlayoff))
+                return null;
+            var table = GetStandings(close);
+            int rank = table.Rows.Single(row => row.IsPlayer).Rank;
+            if (table.SettledMatches != schedule.Count || (rank != 1 && (rank != 2 || !wonPlayoff)))
+                return null;
+            return table.SeasonId;
+        }
+    }
+}

@@ -179,6 +179,7 @@ namespace ESportsClub.Club
             public int earnedCupPoints;
             public LegacyOpeningCupRewards.Saved[] cupRewards;
             public LegacyOpeningCupSponsors.Saved cupSponsors;
+            public LegacyOpeningLeagueSponsors.Saved leagueSponsors;
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
@@ -336,6 +337,7 @@ namespace ESportsClub.Club
                     (day >= league.Spring2021StartDate && !league.GetSpring2021EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 league.RestoreCupSponsors(cupSponsors, day);
+                league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);
                 if (construction != null && construction.Length > 0)
@@ -397,6 +399,7 @@ namespace ESportsClub.Club
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),
                 cupSponsors = league.CaptureCupSponsors(),
+                leagueSponsors = league.CaptureLeagueSponsors(),
                 cupRegistrations = league.CaptureCupRegistration(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,

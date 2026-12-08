@@ -528,6 +528,8 @@ namespace ESportsClub.Club
                 RecordWorldCupPlayerResult(input.Fixture);
             else if (recorded && input.Fixture.IsCup && !input.Fixture.IsWorldCup)
                 AdvanceOpeningCupThrough(input.Fixture.Date);
+            if (recorded && input.Fixture.IsPromotionPlayoff)
+                AdvanceLeagueSponsors(input.Fixture.Date.Date);
             return recorded;
         }
 

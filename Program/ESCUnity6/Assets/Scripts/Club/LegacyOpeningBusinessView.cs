@@ -11,6 +11,7 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform root;
         private readonly Text heading, score;
+        private readonly Button leagueSponsorTab;
         private readonly Text[] status = new Text[LegacyOpeningCupSponsors.SlotCount];
         private readonly Button[] select = new Button[LegacyOpeningCupSponsors.SlotCount];
         private readonly Button[,] offerButtons = new Button[LegacyOpeningCupSponsors.SlotCount, 3];
@@ -22,7 +23,7 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
-        internal LegacyOpeningBusinessView(Transform parent, Font font, Action changed, Action close)
+        internal LegacyOpeningBusinessView(Transform parent, Font font, Action changed, Action close, Action openLeague)
         {
             this.changed = changed;
             root = Rect("Business Sponsors", parent, Vector2.zero, Vector2.one);
@@ -30,11 +31,13 @@ namespace ESportsClub.Club
             var panel = Rect("Business Sponsor Panel", root, new Vector2(0.15f, 0.15f), new Vector2(0.85f, 0.85f));
             panel.gameObject.AddComponent<Image>().color = new Color(0.10f, 0.15f, 0.23f);
             heading = Label("Business Sponsor Heading", panel, font, "", 28,
-                new Vector2(0.06f, 0.85f), new Vector2(0.78f, 0.97f), TextAnchor.MiddleLeft);
+                new Vector2(0.06f, 0.85f), new Vector2(0.61f, 0.97f), TextAnchor.MiddleLeft);
             score = Label("Business Sponsor Score", panel, font, "", 18,
                 new Vector2(0.06f, 0.75f), new Vector2(0.94f, 0.86f), TextAnchor.MiddleLeft);
             AddButton("Close Business", panel, font, "关闭", new Vector2(0.83f, 0.86f), new Vector2(0.94f, 0.95f),
                 () => close());
+            leagueSponsorTab = AddButton("Open League Sponsors", panel, font, "联赛赞助", new Vector2(0.64f, 0.86f),
+                new Vector2(0.80f, 0.95f), () => openLeague());
 
             for (int i = 0; i < LegacyOpeningCupSponsors.SlotCount; i++)
             {
@@ -62,6 +65,7 @@ namespace ESportsClub.Club
             league = state;
             day = date.Date;
             fixture = cup;
+            leagueSponsorTab.gameObject.SetActive(cup == null);
             league.CupSponsors.ProcessDay(day);
             Refresh();
             root.SetAsLastSibling();
