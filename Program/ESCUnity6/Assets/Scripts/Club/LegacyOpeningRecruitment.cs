@@ -68,6 +68,8 @@ namespace ESportsClub.Club
 
             internal OfferRules(LuaTable parameters, LuaTable attitudes, int[] impressionRange)
             {
+                if (impressionRange.Length != 2 || impressionRange[0] > impressionRange[1])
+                    throw new InvalidDataException("CfgCommon.initImpression has an invalid opening range.");
                 this.impressionRange = impressionRange;
                 Choices = Enumerable.Range(1, 6).Select(i =>
                 {

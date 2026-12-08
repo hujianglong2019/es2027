@@ -53,7 +53,7 @@ namespace ESportsClub.Club
             using var attitudes = Table(memberScope, "CfgTeamMemberContractAttitude", "CfgTeamMember.lua");
             using var impression = Table(common, "initImpression", "CfgCommon");
             FreeAgentOffers = new LegacyOpeningRecruitment.OfferRules(parameters, attitudes,
-                Range(impression, "value", "CfgCommon.initImpression"));
+                Integers(impression, "value", "CfgCommon.initImpression"));
             if (RatingMagnification <= 0 || float.IsInfinity(RatingMagnification) ||
                 penaltyRatio <= 0 || float.IsInfinity(penaltyRatio))
                 throw new InvalidDataException("Invalid legacy contract rating or penalty multiplier.");
