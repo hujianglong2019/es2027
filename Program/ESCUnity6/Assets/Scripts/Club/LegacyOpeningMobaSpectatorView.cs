@@ -84,7 +84,7 @@ namespace ESportsClub.Club
 
             var mapArea = Rect("Map Area", overlay, 0.344f, 0.656f, 0.137f, 0.685f);
             mapArea.SetSiblingIndex(1);
-            map = new BattlefieldMap(mapArea, initial, portraits);
+            map = new BattlefieldMap(mapArea, initial, portraits, overlay.Find("Map Selection Art").GetComponent<Image>());
             feedScroll = overlay.Find("GameLogger/Scroll View").GetComponent<ScrollRect>();
             feed = feedScroll.content.Find("TextMeshPro Text").GetComponent<TextMeshProUGUI>();
             feed.richText = false;
@@ -320,14 +320,14 @@ namespace ESportsClub.Club
             private static readonly string[] CampNames = { "baron", "Canyon", "dragon" };
             private readonly RectTransform chart, waveLayer;
             private readonly int columns, rows;
-            private readonly Image[] players, towers, monsters;
+            private readonly Image[] players, towers, inhibitors, monsters;
             private readonly RectTransform selected;
             private readonly List<Image> waves = new();
             private readonly Dictionary<Vector2Int, int> occupants = new();
             private readonly Dictionary<Vector2Int, int> placed = new();
             private int selectedPlayer;
 
-            internal BattlefieldMap(Transform parent, LegacyMobaLiveFrame initial, Sprite[] portraits)
+            internal BattlefieldMap(Transform parent, LegacyMobaLiveFrame initial, Sprite[] portraits, Image selectionArt)
             {
                 columns = initial.Map.Columns;
                 rows = initial.Map.Rows;
@@ -337,18 +337,34 @@ namespace ESportsClub.Club
 
                 waveLayer = Rect("Creep Waves", chart, 0, 1, 0, 1);
                 towers = CreateMarkers("Towers", "Tower", initial.Towers.Count);
+                inhibitors = new Image[towers.Length];
+                for (int i = 0; i < towers.Length; i++)
+                {
+                    int type = i % LegacyMobaBalance.Towers.Count;
+                    if (type is < (int)LegacyMobaTowerType.InhibTowerTop or > (int)LegacyMobaTowerType.InhibTowerBot)
+                        continue;
+                    int side = initial.Towers[i].Side;
+                    var crystal = MakeMarker("Inhibitor", towers[i].transform);
+                    crystal.rectTransform.anchorMin = new Vector2(0.11f, 0);
+                    crystal.rectTransform.anchorMax = new Vector2(0.89f, 0.42f);
+                    crystal.sprite = MobaSprite($"inhib{side + 1}");
+                    crystal.transform.SetAsFirstSibling();
+                    inhibitors[i] = crystal;
+                }
                 monsters = CreateMarkers("Camps", "Camp", initial.Monsters.Count);
                 for (int i = 0; i < monsters.Length; i++)
                 {
                     var type = LegacyMobaBalance.Monsters[i % LegacyMobaBalance.Monsters.Count].Type;
                     int index = (int)type;
-                    monsters[i].sprite = MobaSprite(index < CampNames.Length ? CampNames[index] : "creeps1");
+                    string icon = index < CampNames.Length ? CampNames[index] :
+                        type is LegacyMobaMonsterType.BlueSentinel or LegacyMobaMonsterType.RedBrambleback ? "creeps1" : "creeps2";
+                    monsters[i].sprite = MobaSprite(icon);
                 }
 
                 selected = MakeMarker("Selected Hero", chart).rectTransform;
                 var selectedImage = selected.GetComponent<Image>();
-                selectedImage.sprite = MobaSprite("limit");
-                selectedImage.color = new Color32(108, 220, 119, 255);
+                selectedImage.sprite = selectionArt.sprite;
+                selectedImage.color = selectionArt.color;
                 players = CreateMarkers("Heroes", "Hero", portraits.Length);
                 for (int i = 0; i < players.Length; i++)
                 {
@@ -361,7 +377,11 @@ namespace ESportsClub.Club
                 }
             }
 
-            internal void Select(int player) => selectedPlayer = player;
+            internal void Select(int player)
+            {
+                selectedPlayer = player;
+                UpdateSelection();
+            }
 
             internal void Show(LegacyMobaLiveFrame frame)
             {
@@ -373,6 +393,8 @@ namespace ESportsClub.Club
                     int side = tower.Side + 1;
                     towers[i].sprite = MobaSprite(nexus ? $"base{side}" : $"tower{side}{(tower.Health <= 0 ? "dead" : "")}");
                     Place(towers[i].rectTransform, tower.Position, nexus ? 1.10f : 0.83f);
+                    if (inhibitors[i] != null)
+                        inhibitors[i].gameObject.SetActive(tower.Health > 0);
                 }
                 for (int i = 0; i < monsters.Length; i++)
                     UpdateMarker(monsters[i], frame.Monsters[i], i % LegacyMobaBalance.Monsters.Count < CampNames.Length ? 0.78f : 0.46f);
@@ -415,6 +437,11 @@ namespace ESportsClub.Club
                     Place(players[i].rectTransform, hero.Position, 0.70f, spread);
                 }
 
+                UpdateSelection();
+            }
+
+            private void UpdateSelection()
+            {
                 var active = players[selectedPlayer];
                 selected.gameObject.SetActive(active.gameObject.activeSelf);
                 selected.anchorMin = active.rectTransform.anchorMin;
