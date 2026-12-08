@@ -131,7 +131,7 @@ namespace ESportsClub.Club
             if (leagueId == top.Config.LeagueId)
             {
                 if (day.Year == lastLeagueYear)
-                    return day.DayOfYear < top.Config.SeasonStartDays[1] ? GetSpring2023Fixtures(leagueId, day) : Array.Empty<Fixture>();
+                    return day.Date < Summer2023StartDate ? GetSpring2023Fixtures(leagueId, day) : GetSummer2023Fixtures(leagueId, day);
                 if (day.Year == Spring2022StartDate.Year)
                     return day.Date < Summer2022StartDate ? GetSpring2022Fixtures(leagueId, day) : GetSummer2022Fixtures(leagueId, day);
                 if (day.Year == Spring2021StartDate.Year)
@@ -155,7 +155,7 @@ namespace ESportsClub.Club
             if (leagueId == GetTopRoster().Config.LeagueId)
             {
                 if (day.Year == Spring2023StartDate.Year)
-                    return GetSpring2023Standings(leagueId, day);
+                    return day.Date < Summer2023StartDate ? GetSpring2023Standings(leagueId, day) : GetSummer2023Standings(leagueId, day);
                 if (day.Year == Spring2022StartDate.Year)
                     return day.Date < Summer2022StartDate ? GetSpring2022Standings(leagueId, day) : GetSummer2022Standings(leagueId, day);
                 if (day.Year == Spring2021StartDate.Year)
