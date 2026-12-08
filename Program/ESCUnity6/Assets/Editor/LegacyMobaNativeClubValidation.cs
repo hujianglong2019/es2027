@@ -37,9 +37,9 @@ namespace ESportsClub.Editor
                 if (friendly)
                 {
                     var edits = league.CapturePlayerEdits();
-                    edits[0] = new LegacyOpeningLeague.PlayerEdit("", "", "", edits[0].Nation, edits[0].CustomFigure);
+                    edits[0] = new LegacyOpeningLeague.PlayerEdit("  ", "  ", "  ", edits[0].Nation, edits[0].CustomFigure);
                     Require(league.ApplyPlayerEdits(edits) == LegacyOpeningLeague.PlayerEditRejection.None,
-                        "The opening permits an edited player without a nickname or personal name.");
+                        "The opening permits whitespace-only edited names.");
                 }
                 league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
                 league.ConfirmTeam();
