@@ -60,6 +60,9 @@ namespace ESportsClub.Editor
                 var pending = Restore(league, firstDue);
                 Check(Pending(pending) && pending.Balance == expectedBalance, "restart restores a pending unpaid bill");
                 Invoke(home, "Show", pending, firstDue);
+                var payrollRow = mailbox.GetComponentsInChildren<Button>().Single(button =>
+                    button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text == "月度工资账单");
+                payrollRow.onClick.Invoke();
                 var pay = mailbox.GetComponentsInChildren<Button>(true).Single(button => button.name == "Confirm Payroll");
                 Check(pay.isActiveAndEnabled && pay.IsInteractable(), "restored bill can be paid in the mailbox");
                 pay.onClick.Invoke();

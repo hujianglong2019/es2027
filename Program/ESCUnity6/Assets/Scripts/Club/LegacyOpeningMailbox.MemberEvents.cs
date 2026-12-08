@@ -42,7 +42,7 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = notice.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
-                group.Show(true, date, league.MemberEvents.Title(notice), LegacyOpeningLeague.WelcomeLetter.Sender);
+                group.Show(true, date, league.MemberEvents.Title(notice), SecretaryName, SecretaryPortrait);
                 group.SetReadState(notice.IsRead, selected: false);
             }
             return notices.FirstOrDefault(notice => notice.Pending);

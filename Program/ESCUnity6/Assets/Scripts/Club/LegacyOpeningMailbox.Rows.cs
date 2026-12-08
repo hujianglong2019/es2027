@@ -35,6 +35,12 @@ namespace ESportsClub.Club
         private readonly List<MailRow> mailRows = new();
         private RectTransform mailRecords, sharedMailFrame, sharedMailBody, nativeMailFrame, senderFrame;
         [SerializeField] private Text sharedSubject;
+        private Image senderPortrait;
+        private Sprite welcomeSenderPortrait;
+
+        private string SecretaryName => league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName ?
+            "俱乐部秘书-幻月" : league.Secretary.Name;
+        private Sprite SecretaryPortrait => LegacyRosterPortraits.ResolveStaff(league.Secretary.Portrait);
 
         private void InitializeMailShell()
         {
@@ -43,6 +49,8 @@ namespace ESportsClub.Club
             mailRecords.gameObject.SetActive(false);
 
             senderFrame = (RectTransform)sender.transform.parent;
+            senderPortrait = senderFrame.Find("iconOther").GetComponent<Image>();
+            welcomeSenderPortrait = senderPortrait.sprite;
             nativeMailFrame = (RectTransform)senderFrame.parent;
             var original = (RectTransform)message.transform;
             sharedMailFrame = CopyFrame(original, original.parent, "Shared Email Content");
@@ -112,6 +120,7 @@ namespace ESportsClub.Club
             senderFrame.SetParent(welcome ? nativeMailFrame : sharedMailBody.parent, false);
             sharedSubject.text = source.Subject;
             sender.text = addressLabel + ":" + source.From;
+            senderPortrait.sprite = source.SenderPortrait ?? welcomeSenderPortrait;
             sharedMailFrame.gameObject.SetActive(!welcome);
             if (shownMemberEvent == null || memberEventGroups[shownMemberEvent.Id] != source)
                 HideMemberEvent();

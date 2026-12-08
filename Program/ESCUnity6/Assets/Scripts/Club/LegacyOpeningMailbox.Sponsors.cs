@@ -59,7 +59,7 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = notice.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
-                group.Show(true, date, notice.Subject, "俱乐部秘书");
+                group.Show(true, date, notice.Subject, SecretaryName, SecretaryPortrait);
                 group.SetReadState(notice.IsRead, displayedSponsor?.Key == key);
             }
             return visible.Length > 0 ? visible[0] : null;

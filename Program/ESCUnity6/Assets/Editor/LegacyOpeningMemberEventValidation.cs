@@ -44,6 +44,8 @@ namespace ESportsClub.Editor
                     choice.transform.Find("Content").GetComponent<Text>().text.Contains("训练效果变为1.5倍") &&
                     content.Find("Content").GetComponent<Text>().text.Contains((string)ReadRegionalCup(waiting, "MemberName")) &&
                     ((Text)ReadRegionalCup(mailbox, "sharedSubject")).text == "队员提出要加强特训强度" &&
+                    ((Text)ReadRegionalCup(mailbox, "sender")).text.EndsWith(":俱乐部秘书-幻月", StringComparison.Ordinal) &&
+                    ((Image)ReadRegionalCup(mailbox, "senderPortrait")).sprite.name == "secretary_1" &&
                     !content.Find("Choices/2").gameObject.activeSelf && !cover.activeSelf && !selected.activeSelf,
                     "The original Content_Event artwork, options, readable text and shared header must show the real player letter.");
                 int endurance = EventMember(restored, memberId).Draft.Endurance;

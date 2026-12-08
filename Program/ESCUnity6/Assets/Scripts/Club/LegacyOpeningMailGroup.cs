@@ -27,6 +27,7 @@ namespace ESportsClub.Club
 
         internal string Subject => title.text;
         internal string From => sender.text;
+        internal Sprite SenderPortrait { get; private set; }
         internal bool Read => read;
         internal bool HasMail => hasMail && gameObject.activeSelf;
         internal RectTransform Row => (RectTransform)row.transform;
@@ -40,13 +41,14 @@ namespace ESportsClub.Club
 
         internal void Open() => open?.Invoke();
 
-        internal void Show(bool visible, string dateLabel, string subject = null, string from = null)
+        internal void Show(bool visible, string dateLabel, string subject = null, string from = null, Sprite portrait = null)
         {
             hasMail = visible;
             if (!visible)
                 row.gameObject.SetActive(false);
             date.text = dateLabel;
             sender.text = from ?? LegacyOpeningLeague.WelcomeLetter.Sender;
+            SenderPortrait = portrait;
             if (subject != null)
                 title.text = subject;
         }

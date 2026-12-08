@@ -139,7 +139,7 @@ namespace ESportsClub.Editor
 
                 Require(groups.Length == 3 &&
                     Rows(0).Select(Subject).SequenceEqual(new[] { "本月杯赛报名", "月度工资账单" }) &&
-                    Rows(1).Select(Subject).SequenceEqual(new[] { "选手训练报告", "联赛赞助合同", "设施建造完成" }) &&
+                    Rows(1).Select(Subject).SequenceEqual(new[] { "选手训练报告", "收到了新的联赛赞助", "设施建造完成" }) &&
                     Rows(2).Select(Subject).SequenceEqual(new[] { "属于您的电竞时代开始了" }),
                     "Original weeks must mix all mail categories by actual date, newest first.");
                 var categoryBar = Rows(0)[1].transform.Find("imgType").GetComponent<Image>();
