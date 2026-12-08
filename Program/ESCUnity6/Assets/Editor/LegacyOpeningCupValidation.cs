@@ -152,6 +152,7 @@ namespace ESportsClub.Editor
                     (int)Invoke(cup, "SeriesFormat", Math.Min(1, (int)Read(cup, "RoundCount") - 1))))
                 .SequenceEqual(expected), "The sixteen migrated cups must use their original calendars and game systems.");
 
+            ValidateSingleGroupCupUi(league, home);
             foreach (var (id, first, semi) in expected.Where(cup => cup.Id is 501 or 14))
             {
                 var registration = new DateTime(first.Year, first.Month, 1);
@@ -204,6 +205,27 @@ namespace ESportsClub.Editor
             Debug.Log("Cup circuit passed: sixteen original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
         }
 
+        private static void ValidateSingleGroupCupUi(LegacyOpeningLeague club, LegacyOpeningHomeView home)
+        {
+            var day = new DateTime(2017, 2, 1);
+            var league = Restore(club, day);
+            Invoke(Read(league, "CupRegistration"), "ProcessDay", day);
+            Invoke(home, "Show", league, day);
+            FindVisibleRegistrationOption(home, 5).onClick.Invoke();
+            FindVisibleRegistrationOption(home, 6).onClick.Invoke();
+            FindButton(home, "Confirm Cup Registration").onClick.Invoke();
+            Invoke(home, "OpenSchedule");
+            FindButton(home, "Open Club Cup").onClick.Invoke();
+            var group = FindButton(home, "Cup Group A");
+            Require(group.GetComponentInChildren<Text>().text == "积分榜" &&
+                !FindButton(home, "Cup Group B").gameObject.activeSelf,
+                "An entered one-group cup must show an actionable standings button for only that group.");
+            group.onClick.Invoke();
+            Require(home.GetComponentsInChildren<Text>().Count(label => label.name == "Match Details") == 4,
+                "The cup browser must show standings for all four original teams.");
+            FindButton(home, "Close Club Cup").onClick.Invoke();
+        }
+
 
         internal static void ValidateSummerRegistration(LegacyOpeningLeague season, LegacyOpeningHomeView home,
             DateTime registration, int cupId, int firstDay)
@@ -212,10 +234,10 @@ namespace ESportsClub.Editor
             var league = Restore(season, registration);
             Invoke(Read(league, "CupRegistration"), "ProcessDay", registration);
             Invoke(home, "Show", league, registration);
-            FindButton(home, "Toggle Cup Registration " + cupId).onClick.Invoke();
+            FindVisibleRegistrationOption(home, cupId).onClick.Invoke();
             int additionalCup = cupId == 22 ? 20 : cupId == 29 ? 27 : 0;
             if (additionalCup != 0)
-                FindButton(home, "Toggle Cup Registration " + additionalCup).onClick.Invoke();
+                FindVisibleRegistrationOption(home, additionalCup).onClick.Invoke();
             FindButton(home, "Confirm Cup Registration").onClick.Invoke();
             var fixture = league.GetDuePlayerFixture(firstMatch, _ => false);
             var saved = Restore(league, registration);
@@ -287,6 +309,9 @@ namespace ESportsClub.Editor
 
         private static Button FindButton(Component home, string name) =>
             home.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+
+        private static Button FindVisibleRegistrationOption(Component home, int id) =>
+            home.GetComponentsInChildren<Button>().Single(button => button.name == "Toggle Cup Registration " + id);
 
         private static void Require(bool condition, string message)
         {
