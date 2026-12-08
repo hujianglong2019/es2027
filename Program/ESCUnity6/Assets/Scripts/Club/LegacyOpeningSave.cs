@@ -184,6 +184,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeagueSponsors.Saved leagueSponsors;
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
             public LegacyOpeningTraining.Saved training;
+            public LegacyOpeningMemberEvents.Saved memberEvents;
             public LegacyOpeningAging.Saved aging;
             public LegacyOpeningInjuries.Saved injuries;
             public LegacyOpeningTeamRelations.Saved teamRelations;
@@ -454,6 +455,7 @@ namespace ESportsClub.Club
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
                 league.TeamRelations.Restore(teamRelations, day);
+                league.MemberEvents.Restore(memberEvents, day);
                 league.Communication.Restore(communication, day);
                 league.MobaResearch.Restore(mobaResearch, day);
                 var tactics = league.PlayerTeam.MobaTactics;
@@ -503,6 +505,7 @@ namespace ESportsClub.Club
                 leagueSponsors = league.CaptureLeagueSponsors(),
                 cupRegistrations = league.CaptureCupRegistration(),
                 training = league.Training.Capture(day),
+                memberEvents = league.MemberEvents.Capture(),
                 aging = league.Aging.Capture(),
                 injuries = league.Injuries.Capture(),
                 teamRelations = league.TeamRelations.Capture(),

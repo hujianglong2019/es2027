@@ -1,0 +1,41 @@
+CfgEvent={
+    ["MemberDiligentEvent"]={
+        id="MemberDiligentEvent",
+        name="STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_DILIGENTEVENT.TITLE",
+        content="STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_DILIGENTEVENT.MAILCONTENT",
+        type="Member",
+        condition={"MemberIsTraining","MemberHaveCharacteristic_3"},
+        probability=0.1,
+        cooldown=60,
+        immediateEffect={},
+        option={"STRINGS.WORD.REFUSE","STRINGS.WORD.AGREE"},
+        effect={{},{"AddMemberEndurance_-2_-2","PlusTraining_1.5"}},
+        shareCD=0
+    },
+    ["MemberTrainingMasterEvent"]={
+        id="MemberTrainingMasterEvent",
+        name="STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_TRAININGMASTEREVENT.TITLE",
+        content="STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_TRAININGMASTEREVENT.MAILCONTENT",
+        type="Member",
+        condition={"MemberIsTraining","MemberHaveCharacteristic_4"},
+        probability=0.1,
+        cooldown=60,
+        immediateEffect={},
+        option={"STRINGS.WORD.REFUSE","STRINGS.WORD.AGREE"},
+        effect={{"AddMemberMorale_-2_-2"},{"AddMemberEndurance_-4_-4","PlusTraining_2"}},
+        shareCD=0
+    }
+}
+
+EventStrings={
+    ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_DILIGENTEVENT.TITLE"]="队员提出要加强特训强度",
+    ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_DILIGENTEVENT.MAILCONTENT"]="{0}选手表示他自己可以在这次特训中进一步投入，预计能产生超预期的特训效果！",
+    ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_TRAININGMASTEREVENT.TITLE"]="队员想要更疯狂的特训",
+    ["STRINGS.GAME_EVENT.CHARACTER_EVENT.MEMBER_TRAININGMASTEREVENT.MAILCONTENT"]="对于当前的特训，{0}选手认为他完全可以做到更好，希望能够让他更疯狂的投入特训！",
+    ["STRINGS.WORD.REFUSE"]="拒绝",
+    ["STRINGS.WORD.AGREE"]="同意",
+    ["STRINGS.GAME_EVENT.EFFECT.ENDURANCE_0S"]="{0} 耐力",
+    ["STRINGS.GAME_EVENT.EFFECT.MORALE_0S"]="{0} 士气",
+    ["STRINGS.GAME_EVENT.EFFECT.TRAINEFFECT_0S"]="训练效果变为{0}倍",
+    ["STRINGS.UI.LEAGUE.NONE"]="无"
+}

@@ -89,6 +89,7 @@ namespace ESportsClub.Club
             internal DateTime EndsOn => Started.AddDays(Definition.Days);
             internal bool WithCoach { get; }
             internal IReadOnlyList<float> Before { get; }
+            internal float EventMultiplier { get; set; } = 1f;
 
             internal ActivePlan(int memberId, Plan plan, DateTime started, bool withCoach, IReadOnlyList<float> before) =>
                 (MemberId, Definition, Started, WithCoach, Before) = (memberId, plan, started, withCoach, before);
@@ -148,6 +149,7 @@ namespace ESportsClub.Club
             public long startedTicks;
             public bool withCoach;
             public float[] before;
+            public float eventMultiplier;
         }
 
         [Serializable]
@@ -185,6 +187,12 @@ namespace ESportsClub.Club
         internal int UnreadCount => reports.Count(report => !report.IsRead);
         internal bool HasPending => reports.Any(report => !report.IsAcknowledged);
         internal ActivePlan GetActive(int memberId) => active.GetValueOrDefault(memberId);
+
+        internal void ApplyMemberEventMultiplier(int memberId, float multiplier)
+        {
+            if (active.TryGetValue(memberId, out var course))
+                course.EventMultiplier = multiplier;
+        }
         internal Plan FindPlan(int planId) => Plans.FirstOrDefault(plan => plan.Id == planId);
 
         internal string StartBlock(int memberId, int planId, bool withCoach, DateTime day)
@@ -349,7 +357,7 @@ namespace ESportsClub.Club
                 }
                 float third = abilities.OrderByDescending(value => value).ElementAt(2);
                 float growth = plan.Factors[index] / plan.Days * Coefficient(rules.Third, third, false)
-                    * ageFactor * injuryFactor * (1f + traits + coach);
+                    * ageFactor * injuryFactor * (1f + traits + coach) * course.EventMultiplier;
                 if (draft.Potential > AbilityTotal(abilities))
                     abilities[index] += growth;
             }
@@ -431,7 +439,7 @@ namespace ESportsClub.Club
                     .Select(course => new CourseEntry
                     {
                         id = course.MemberId, planId = course.PlanId, startedTicks = course.Started.Ticks,
-                        withCoach = course.WithCoach, before = course.Before.ToArray()
+                        withCoach = course.WithCoach, before = course.Before.ToArray(), eventMultiplier = course.EventMultiplier
                     }).ToArray(),
                 reports = reports.Select(report => new ReportEntry
                 {
@@ -477,7 +485,9 @@ namespace ESportsClub.Club
                 DateTime started = SavedDay(entry.startedTicks, restoredThrough);
                 if (!owned.ContainsKey(entry.id) || plan == null || started.AddDays(plan.Days) <= restoredThrough ||
                     (entry.withCoach && league.Coach == null) ||
-                    !active.TryAdd(entry.id, new ActivePlan(entry.id, plan, started, entry.withCoach, SavedAbilities(entry.before))))
+                    !float.IsFinite(entry.eventMultiplier) || entry.eventMultiplier < 0f ||
+                    !active.TryAdd(entry.id, new ActivePlan(entry.id, plan, started, entry.withCoach, SavedAbilities(entry.before))
+                    { EventMultiplier = entry.eventMultiplier == 0f ? 1f : entry.eventMultiplier }))
                     throw new InvalidDataException("Invalid opening training course.");
             }
             var dates = new HashSet<DateTime>();

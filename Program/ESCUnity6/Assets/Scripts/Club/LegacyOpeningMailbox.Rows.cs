@@ -113,6 +113,8 @@ namespace ESportsClub.Club
             sharedSubject.text = source.Subject;
             sender.text = addressLabel + ":" + source.From;
             sharedMailFrame.gameObject.SetActive(!welcome);
+            if (shownMemberEvent == null || memberEventGroups[shownMemberEvent.Id] != source)
+                HideMemberEvent();
             UseCommonBody(payrollLetter);
             UseCommonBody(registrationPanel);
             UseCommonBody(cupRewardPanel);
@@ -181,6 +183,11 @@ namespace ESportsClub.Club
             }
             foreach (var item in visibleSocial)
                 Add(socialGroups[item.Key], item.Day, item.Key.Type == Email.PlayerResearch ? PlayerCategory : TeamCategory, item.Pending);
+            foreach (var notice in league.MemberEvents.Visible(currentDate))
+            {
+                if (memberEventGroups.TryGetValue(notice.Id, out var group))
+                    Add(group, notice.Day, TeamCategory, () => notice.Pending);
+            }
 
             // The source mailbox inserts new mail at the front; category-specific journals retain their actual dates.
             var sorted = mailRows.OrderByDescending(entry => entry.Day).ToArray();

@@ -297,6 +297,7 @@ namespace ESportsClub.Club
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessWinterTransferWindow(currentDate);
                 league.TeamRelations.AdvanceThrough(currentDate);
+                league.MemberEvents.AdvanceThrough(currentDate);
                 league.Communication.AdvanceThrough(currentDate);
                 league.MobaResearch.AdvanceThrough(currentDate);
                 UpdateUnread();
@@ -601,6 +602,7 @@ namespace ESportsClub.Club
                 mailbox.SponsorMailChanged += OnClubMailSettlement;
                 mailbox.CupSponsorBusinessRequested += () => OpenBusiness(null);
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
+                mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;

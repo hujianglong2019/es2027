@@ -7,6 +7,7 @@ namespace ESportsClub.Club
         public enum EmailType
         {
             Welcome = 1,
+            Event = 2,
             FinanceMonthReport = 100,
             FinanceMaintenanceFee = 101,
             ClubFacilityRomeLevelUp = 201,

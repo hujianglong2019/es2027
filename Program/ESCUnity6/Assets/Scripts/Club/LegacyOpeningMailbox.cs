@@ -93,6 +93,7 @@ namespace ESportsClub.Club
             HideSponsor();
             HideWinterTransfer();
             HidePlayerReports();
+            HideMemberEvent();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
             welcomeGroup = -1;
@@ -134,6 +135,7 @@ namespace ESportsClub.Club
             var training = RefreshTrainingGroups();
             var injury = RefreshInjuryGroups();
             var social = RefreshSocialGroups();
+            var memberEvent = RefreshMemberEventGroups();
             CollectMailRows(facilityVisible ? report : null, transfer);
             noMessage.gameObject.SetActive(mailRows.Count == 0);
             LayoutGroups(true);
@@ -151,6 +153,8 @@ namespace ESportsClub.Club
                 OpenTrainingReport(training);
             else if (injury != null && !injury.IsAcknowledged)
                 OpenInjuryNotice(injury);
+            else if (memberEvent is { Pending: true })
+                OpenMemberEvent(memberEvent);
             else if (social != null && social.Pending())
                 OpenSocialMail(social);
             else if (sponsor is { Pending: true } pendingSponsor)
