@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
-    public sealed class LegacyOpeningHomeView : MonoBehaviour
+    public sealed partial class LegacyOpeningHomeView : MonoBehaviour
     {
         [Serializable]
         private sealed class Navigation
@@ -60,7 +60,7 @@ namespace ESportsClub.Club
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || scouting?.IsOpen == true ||
-            mobaResult?.IsOpen == true || DraftOpen || advancing != null;
+            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -192,7 +192,7 @@ namespace ESportsClub.Club
         private void Continue()
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
-                schedule?.IsOpen == true || scouting?.IsOpen == true || mobaResult?.IsOpen == true)
+                schedule?.IsOpen == true || scouting?.IsOpen == true || recruitment?.IsOpen == true || mobaResult?.IsOpen == true)
                 return;
             if (ResumeDraft())
                 return;
@@ -638,14 +638,16 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             pregame?.Close();
             email.SetSelected(false);
+            CloseRecruitment();
             scouting ??= new LegacyOpeningScoutingView(transform, date.font,
-                () => CheckpointChanged?.Invoke(currentDate), CloseScouting);
+                () => CheckpointChanged?.Invoke(currentDate), CloseScouting, OpenRecruitment);
             scoutingNav.SetSelected(true);
             scouting.Show(league, currentDate);
         }
 
         private void CloseScouting()
         {
+            CloseRecruitment();
             if (scouting == null)
                 return;
             scouting.Close();

@@ -109,6 +109,7 @@ namespace ESportsClub.Club
             payrollHeading.text = FormattableString.Invariant($"{statement.Day:yyyy年M月}工资账单");
             payrollNames.text = string.Join("\n", statement.Salaries.Select(line => line.name));
             payrollAmounts.text = string.Join("\n", statement.Salaries.Select(line => Money(line.salary)));
+            payrollNames.fontSize = payrollAmounts.fontSize = statement.Salaries.Count <= 7 ? 21 : 15;
             payrollTotal.text = Money(statement.Amount);
             payrollStatus.text = statement.IsPaid ? "已支付" : "待确认";
             confirmPayroll.gameObject.SetActive(!statement.IsPaid);

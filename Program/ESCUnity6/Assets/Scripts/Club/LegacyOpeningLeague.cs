@@ -209,7 +209,7 @@ namespace ESportsClub.Club
             Balance -= cost;
             return true;
         }
-        internal long MonthlyPayroll => PlayerTeam.Members.Sum(member => member.Contract.MonthlySalary) +
+        internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
             Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;

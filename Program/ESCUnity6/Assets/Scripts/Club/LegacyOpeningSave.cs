@@ -148,6 +148,7 @@ namespace ESportsClub.Club
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
             public LegacyOpeningPayroll.Entry[] payroll;
+            public LegacyOpeningRecruitment.Entry[] recruitment;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -189,19 +190,6 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                if (!lineup.OrderBy(id => id).SequenceEqual(league.PlayerTeam.Members.Select(member => member.Id).OrderBy(id => id)))
-                    throw new InvalidDataException("The saved starters do not match the opening lineup.");
-                for (int slot = 0; slot < lineup.Length; slot++)
-                {
-                    int previous = Array.FindIndex(league.PlayerTeam.Members.ToArray(), member => member.Id == lineup[slot]);
-                    league.ExchangeMobaStarters(slot, previous);
-                }
-                var tactics = league.PlayerTeam.MobaTactics;
-                for (int i = 0; i < instructions.Length; i++)
-                    tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
-                tactics.ApplyBanDraft(bans);
-                for (int i = 0; i < picks.Length; i++)
-                    tactics.RestorePickPreferences(i, picks[i].heroes);
                 if (days > league.LastScheduledDay)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
@@ -217,6 +205,15 @@ namespace ESportsClub.Club
                         completed.ReportRead = true;
                 }
                 league.Scouting.Restore(scouting, day);
+                if (recruitment is { Length: > 0 })
+                    league.Recruitment.Restore(recruitment, day);
+                league.RestoreStartingLineup(lineup);
+                var tactics = league.PlayerTeam.MobaTactics;
+                for (int i = 0; i < instructions.Length; i++)
+                    tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
+                tactics.ApplyBanDraft(bans);
+                for (int i = 0; i < picks.Length; i++)
+                    tactics.RestorePickPreferences(i, picks[i].heroes);
                 league.Payroll.Restore(payroll, day);
                 return (league, day);
             }
@@ -239,6 +236,7 @@ namespace ESportsClub.Club
                 welcomeRead = league.WelcomeMail?.IsRead == true,
                 construction = league.Construction.Capture(),
                 payroll = league.Payroll.Capture(),
+                recruitment = league.CaptureRecruitment(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

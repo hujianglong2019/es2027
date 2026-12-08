@@ -272,7 +272,7 @@ namespace ESportsClub.Club
                 });
                 using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
                 config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
-                    abilityKeys, growth, development);
+                    abilityKeys, growth, development, memberScope, names);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope);
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
@@ -318,8 +318,16 @@ namespace ESportsClub.Club
                     nicknames.Add(row.Get<string>("name")
                         ?? throw new InvalidDataException($"CfgTeamMemberNickname[{id}] is missing its name."));
             });
+            var (first, last) = ReadNationalNames(scope, nation);
+            if (nicknames.Count == 0)
+                throw new InvalidDataException("CfgName.lua has an empty nickname pool.");
+            return (nicknames.ToArray(), first, last);
+        }
+
+        internal static (string[] First, string[] Last) ReadNationalNames(LuaTable scope, string nation)
+        {
             string nameNation = nation == "HKG" || nation == "TPE" ? "CHN" : nation;
-            using var nationalRows = Table(scope, "Cfg" + nameNation, "CfgName.lua");
+            using var nationalRows = scope.Get<LuaTable>("Cfg" + nameNation) ?? Table(scope, "CfgNONE", "CfgName.lua");
             string suffix = nameNation == "CHN" ? "cn" : "";
             var first = new List<string>();
             var last = new List<string>();
@@ -335,9 +343,9 @@ namespace ESportsClub.Club
                         last.Add(lastName);
                 }
             });
-            if (nicknames.Count == 0 || first.Count == 0 || last.Count == 0)
+            if (first.Count == 0 || last.Count == 0)
                 throw new InvalidDataException($"CfgName.lua has an empty member name pool for '{nation}'.");
-            return (nicknames.ToArray(), first.ToArray(), last.ToArray());
+            return (first.ToArray(), last.ToArray());
         }
 
         internal static int[] Range(LuaTable row, string key, string context)

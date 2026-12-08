@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningRecruitment
+    {
+        internal const int RosterLimit = 10;
+        private const int SpecialMarketTarget = 5;
+
+        [Serializable]
+        internal struct Entry
+        {
+            public int candidate, wage, length, penalty, fee;
+            public long signedTicks;
+        }
+
+        internal sealed class Candidate
+        {
+            internal readonly int Sequence;
+            internal readonly LegacyStarterRoster.Starter Player;
+            internal readonly DateTime Expires;
+
+            internal Candidate(int sequence, LegacyStarterRoster.Starter player, DateTime expires)
+            {
+                Sequence = sequence;
+                Player = player;
+                Expires = expires;
+            }
+        }
+
+        internal readonly struct Choice
+        {
+            internal readonly int Wage, Length, Penalty, Fee;
+
+            internal Choice(int wage, int length, int penalty, int fee)
+            {
+                Wage = wage;
+                Length = length;
+                Penalty = penalty;
+                Fee = fee;
+            }
+        }
+
+        internal readonly struct Offer
+        {
+            internal readonly LegacyOpeningContracts.Terms Terms;
+            internal readonly long SigningFee;
+            internal readonly bool Accepted;
+
+            internal Offer(LegacyOpeningContracts.Terms terms, long signingFee, bool accepted)
+            {
+                Terms = terms;
+                SigningFee = signingFee;
+                Accepted = accepted;
+            }
+        }
+
+        internal sealed class OfferRules
+        {
+            internal readonly float[][] Choices;
+            private readonly Dictionary<int, int[][]> satisfaction = new();
+            private readonly int[] impressionRange;
+
+            internal OfferRules(LuaTable parameters, LuaTable attitudes, int[] impressionRange)
+            {
+                this.impressionRange = impressionRange;
+                Choices = Enumerable.Range(1, 6).Select(i =>
+                {
+                    using var row = Table(parameters, i, "CfgContractParam");
+                    using var selection = Table(row, "selection", "CfgContractParam");
+                    return Enumerable.Range(1, selection.Length)
+                        .Select(index => (float)Number(selection, index, "CfgContractParam.selection")).ToArray();
+                }).ToArray();
+
+                attitudes.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                        satisfaction[id] = Enumerable.Range(1, 7)
+                            .Select(clause => Integers(row, $"clause{clause}Satisfaction",
+                                $"CfgTeamMemberContractAttitude[{id}]")).ToArray();
+                });
+            }
+
+            internal bool Contains(Choice choice) =>
+                InRange(choice.Wage, 0) && InRange(choice.Length, 1) && InRange(choice.Penalty, 2) && InRange(choice.Fee, 3);
+
+            private bool InRange(int index, int clause) => index >= 0 && index < Choices[clause].Length;
+
+            internal float OpeningSalaryMultiplier(Random random)
+            {
+                int impression = LegacyStarterRoster.Next(random, impressionRange[0], impressionRange[1]);
+                // CfgMediaPublicity.CfgImpressionLevel, limited to the three bands reachable at new game.
+                return impression < 0 ? 1.15f : impression < 10 ? 1f : 0.95f;
+            }
+
+            internal Offer Quote(LegacyOpeningContracts contracts, Candidate candidate, DateTime day, Choice choice,
+                float salaryMultiplier)
+            {
+                // The opening market offers a bench contract with the original zero-win-bonus clauses.
+                const int bench = 1;
+                int[][] scores = satisfaction[candidate.Player.Growth.ContractAttitudeId];
+                int points = scores[0][bench] + scores[1][choice.Wage] + scores[2][choice.Length] +
+                    scores[3][choice.Penalty] + scores[4][choice.Fee] + scores[5][0] + scores[6][0];
+
+                var initial = contracts.CreatePlayer(candidate.Player, day);
+                long baseSalary = initial.MonthlySalary;
+                int seasons = (int)Choices[1][choice.Length];
+                long quotedSalary = Convert.ToInt64(Choices[0][choice.Wage] * baseSalary);
+                long salary = Convert.ToInt64(quotedSalary * salaryMultiplier);
+                long penalty = Convert.ToInt64(Choices[2][choice.Penalty] * baseSalary);
+                long fee = choice.Fee == 0 ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
+                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty), fee, points > 0);
+            }
+        }
+
+        private readonly LegacyOpeningLeague league;
+        private readonly LegacyOpeningContracts contracts;
+        private readonly LegacyStarterRoster generator;
+        private readonly float salaryMultiplier;
+        private readonly List<Candidate> available = new();
+        private readonly List<LegacyOpeningLeague.LeagueMember> reserves = new();
+        private readonly List<Entry> signed = new();
+        private DateTime marketDay;
+        private int nextCandidate;
+
+        internal IReadOnlyList<LegacyOpeningLeague.LeagueMember> Reserves => reserves;
+        internal OfferRules Rules => contracts.FreeAgentOffers;
+        internal bool IsFull => LegacyOpeningMobaTactics.StarterCount + reserves.Count >= RosterLimit;
+
+        internal LegacyOpeningRecruitment(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
+        {
+            this.league = league;
+            contracts = config.Contracts;
+            salaryMultiplier = contracts.FreeAgentOffers.OpeningSalaryMultiplier(new Random(gameSeed ^ 0x213997));
+            // Keep market visits and replenishment independent of the persisted opening lineup and match seeds.
+            generator = new LegacyStarterRoster(config, gameSeed ^ 0x2999999, unitySeed ^ 0x19999);
+            marketDay = league.OpeningDate;
+            Refill();
+        }
+
+        internal IReadOnlyList<Candidate> Market(DateTime day)
+        {
+            AdvanceThrough(day.Date);
+            return available;
+        }
+
+        private void AdvanceThrough(DateTime day)
+        {
+            if (day < marketDay)
+                throw new InvalidOperationException("The free market date cannot move backwards.");
+            while (marketDay < day)
+            {
+                marketDay = marketDay.AddDays(1);
+                // EMTransferManager replenishes before removing candidates whose recycle timer is up.
+                Refill();
+                available.RemoveAll(candidate => candidate.Expires <= marketDay);
+            }
+        }
+
+        private void Refill()
+        {
+            while (available.Count < SpecialMarketTarget)
+            {
+                var (player, lifetime) = generator.CreateFreeAgent();
+                available.Add(new Candidate(nextCandidate++, player, marketDay.AddDays(lifetime)));
+            }
+        }
+
+        internal Offer Quote(Candidate candidate, DateTime day, Choice choice) =>
+            Rules.Quote(contracts, candidate, day.Date, choice, salaryMultiplier);
+
+        internal bool CanAfford(Offer offer) => offer.SigningFee == 0 || league.Balance >= offer.SigningFee;
+
+        internal bool TrySign(Candidate candidate, DateTime day, Choice choice)
+        {
+            if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || league.RunningMobaDraft != null ||
+                IsFull || candidate == null || !Rules.Contains(choice) || day.Date < marketDay ||
+                !Market(day).Contains(candidate))
+                return false;
+            var offer = Quote(candidate, day, choice);
+            if (!offer.Accepted || !CanAfford(offer) ||
+                (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee)))
+                return false;
+
+            AddSigned(candidate, day.Date, choice, offer.Terms);
+            return true;
+        }
+
+        private void AddSigned(Candidate candidate, DateTime day, Choice choice, LegacyOpeningContracts.Terms terms)
+        {
+            var player = candidate.Player;
+            reserves.Add(new LegacyOpeningLeague.LeagueMember(league.RecruitedMemberId(candidate.Sequence),
+                league.PlayerTeam.Id, player, terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
+                new Dictionary<int, float>()));
+            available.Remove(candidate);
+            signed.Add(new Entry
+            {
+                candidate = candidate.Sequence, signedTicks = day.Ticks,
+                wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, fee = choice.Fee
+            });
+        }
+
+        internal void ExchangeReserve(LegacyOpeningLeague.LeagueMember incoming, LegacyOpeningLeague.LeagueMember outgoing) =>
+            reserves[reserves.IndexOf(incoming)] = outgoing;
+
+        internal Entry[] Capture() => signed.ToArray();
+
+        internal void Restore(Entry[] entries, DateTime day)
+        {
+            if (entries == null || entries.Length == 0)
+                return;
+            if (entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount)
+                throw new InvalidDataException("The saved opening roster exceeds the original team limit.");
+            foreach (Entry entry in entries)
+            {
+                var signedDay = new DateTime(entry.signedTicks);
+                var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.fee);
+                if (signedDay < marketDay || signedDay > day || signedDay != signedDay.Date || !Rules.Contains(choice))
+                    throw new InvalidDataException("The free-agent signing journal has an invalid date or contract.");
+                var candidate = Market(signedDay).FirstOrDefault(player => player.Sequence == entry.candidate);
+                if (!TrySign(candidate, signedDay, choice))
+                    throw new InvalidDataException("The saved free-agent signing could not be restored.");
+            }
+        }
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningRecruitment recruitment;
+
+        internal LegacyOpeningRecruitment Recruitment =>
+            recruitment ??= new LegacyOpeningRecruitment(this, config, gameSeed, unitySeed);
+        internal IReadOnlyList<LeagueMember> Reserves => recruitment?.Reserves ?? Array.Empty<LeagueMember>();
+        internal IEnumerable<LeagueMember> AllPlayerMembers => PlayerTeam.Members.Concat(Reserves);
+
+        internal int RecruitedMemberId(int sequence) => checked(firstPlayerMemberId + LegacyOpeningMobaTactics.StarterCount + sequence);
+        internal LegacyOpeningRecruitment.Entry[] CaptureRecruitment() => recruitment?.Capture();
+
+        internal bool TryStartReserve(LeagueMember incoming, int slot)
+        {
+            if (Stage != OpeningStage.Confirmed || RunningMobaDraft != null || !Reserves.Contains(incoming) ||
+                slot < 0 || slot >= LegacyOpeningMobaTactics.StarterCount)
+                return false;
+
+            var team = PlayerTeam;
+            var lineup = team.Members.ToArray();
+            Recruitment.ExchangeReserve(incoming, lineup[slot]);
+            lineup[slot] = incoming;
+            slots[config.PlayerSlotIndex] = team.WithMembers(lineup);
+            return true;
+        }
+
+        internal void RestoreStartingLineup(int[] lineup)
+        {
+            if (lineup.Distinct().Count() != lineup.Length)
+                throw new InvalidDataException("The saved starting lineup repeats a player.");
+            for (int slot = 0; slot < lineup.Length; slot++)
+            {
+                int previous = Array.FindIndex(PlayerTeam.Members.ToArray(), member => member.Id == lineup[slot]);
+                if (previous >= 0)
+                    ExchangeMobaStarters(slot, previous);
+                else if (!TryStartReserve(Reserves.FirstOrDefault(member => member.Id == lineup[slot]), slot))
+                    throw new InvalidDataException("The saved starters do not match the signed roster.");
+            }
+        }
+    }
+}

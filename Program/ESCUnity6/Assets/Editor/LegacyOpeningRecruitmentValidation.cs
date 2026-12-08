@@ -1,0 +1,173 @@
+using System;
+using System.Collections;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using UnityEngine;
+using UnityEngine.UI;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Editor
+{
+    internal static class LegacyOpeningRecruitmentValidation
+    {
+        private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        internal static void Run(Canvas canvas)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Market Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(Email.Welcome, false);
+            league.ConfirmTeam();
+            var date = league.OpeningDate;
+            long salaryBefore = (long)Read(league, "MonthlyPayroll");
+            var starterIds = Starters(league);
+            var old = Restore(league, date, oldFormat: true);
+            Check(Starters(old).SequenceEqual(starterIds) && Reserves(old).Length == 0, "v1 without a signing journal preserves the original team.");
+
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
+            try
+            {
+                home.Show(league);
+                ButtonByName(home, "scouting").onClick.Invoke();
+                ButtonByName(home, "Open Free Market").onClick.Invoke();
+                Check(home.GetComponentsInChildren<Button>().Count(button => button.name == "Free Agent") == 5, "home navigation opens the five scouted special players.");
+                var model = Read(league, "Recruitment");
+                var firstFive = ((IEnumerable)Invoke(model, "Market", date)).Cast<object>().ToArray();
+                Check(firstFive.All(candidate => Player(candidate).TemplateId == 2999999 &&
+                    Player(candidate).PlayerIdentity.Nation is not ("CHN" or "TPE" or "HKG")), "original special template uses the overseas free-agent divisions.");
+                int[] oldCandidates = ((IEnumerable)Invoke(Read(old, "Recruitment"), "Market", date)).Cast<object>()
+                    .Select(item => (int)Read(item, "Sequence")).ToArray();
+                Check(oldCandidates.SequenceEqual(Enumerable.Range(0, 5)), "old saves deterministically open the same market.");
+
+                Click(home, "Next Clause 3");
+                var feeText = home.GetComponentsInChildren<Text>().Single(label => label.name == "Contract Value 3").text;
+                long fee = long.Parse(feeText.TrimStart('$'), NumberStyles.Number, CultureInfo.InvariantCulture);
+                var signButton = ButtonByName(home, "Confirm Free Agent Signing");
+                Check(fee > 0 && !signButton.IsInteractable(), "original paid signing fee requires an accepted offer.");
+                Click(home, "Submit Free Agent Offer");
+                Check(signButton.IsInteractable(), "special free player accepts the original offer.");
+                signButton.onClick.Invoke();
+                signButton.onClick.Invoke();
+                var recruit = Reserves(league).Single();
+                Check(league.Balance == league.InitialFunds - fee && Starters(league).SequenceEqual(starterIds), "confirmation debits once and leaves the five starting slots unchanged.");
+                Check(recruit.Contract.StartDate == date && recruit.Contract.Seasons == 1 &&
+                    recruit.Contract.MonthlySalary > 0 && (long)Read(league, "MonthlyPayroll") == salaryBefore + recruit.Contract.MonthlySalary,
+                    "new contract starts now and contributes to the monthly wage bill.");
+                var choice = Choice(model, 0, 0, 0, 1);
+                Check(!(bool)Invoke(model, "TrySign", firstFive[0], date, choice), "a stale confirmation cannot sign or debit the same candidate again.");
+
+                Click(home, "Start Reserve");
+                Check(Starters(league).Contains(recruit.Id) && !Reserves(league).Any(member => member.Id == recruit.Id),
+                    "a signed player enters the actual starting lineup.");
+                var restored = Restore(league, date);
+                Check(restored.Balance == league.Balance && Starters(restored).SequenceEqual(Starters(league)) &&
+                    Reserves(restored).Single().Id == Reserves(league).Single().Id, "save/load preserves promoted lineup, reserve and exact balance.");
+                Check(((IEnumerable)Invoke(Read(restored, "Recruitment"), "Market", date)).Cast<object>().Count() == 4,
+                    "save/load excludes the signed candidate.");
+                var fixture = restored.GetNextPlayerFixture(date, _ => false);
+                var draft = restored.CreateDueMobaDraft(fixture.Date, _ => false);
+                draft.PassRemainingTurns();
+                var draftRandom = new System.Random(1729);
+                while (!draft.IsComplete)
+                    draft.AdvanceAutomatic(draftRandom);
+                Check(draft.CreateMatchInput(1729).Player.Starters.Any(player => player.MemberId == recruit.Id),
+                    "the production BO1 input contains the promoted recruit after restart.");
+
+                while (Reserves(league).Length < 5)
+                {
+                    var candidate = ((IEnumerable)Invoke(model, "Market", date)).Cast<object>().First();
+                    Check((bool)Invoke(model, "TrySign", candidate, date, Choice(model, 0, 0, 0, 0)), "free signing option adds a roster member without a transfer fee.");
+                }
+                Check(league.Balance == league.InitialFunds - fee && Reserves(league).Length == 5, "free signings fill the original maximum ten-player roster without extra charges.");
+                DateTime next = date.AddDays(1);
+                var replacement = ((IEnumerable)Invoke(model, "Market", next)).Cast<object>().ToArray();
+                Check(replacement.Length == 5 && !(bool)Invoke(model, "TrySign", replacement[0], next, choice),
+                    "the next day replenishes special players but blocks signings into a full roster.");
+                var end = new DateTime(2017, 1, 31);
+                var payroll = Read(league, "Payroll");
+                Invoke(payroll, "ProcessDay", end);
+                Invoke(home, "Show", league, end);
+                Invoke(home, "OpenEmail");
+                var payrollLines = home.GetComponentsInChildren<Text>().Single(label => label.name == "Payroll Salaries");
+                Canvas.ForceUpdateCanvases();
+                Check(payrollLines.text.Split('\n').Length == 12 && payrollLines.preferredHeight <= payrollLines.rectTransform.rect.height,
+                    "month-end presents wages for all ten players and two staff.");
+                Click(home, "Confirm Payroll");
+                var paid = Restore(league, end);
+                Check(paid.Balance == league.InitialFunds - fee - (long)Read(league, "MonthlyPayroll") &&
+                    Reserves(paid).Length == 5 && Starters(paid).SequenceEqual(Starters(league)),
+                    "restart preserves the full lineup and charges each actual expense once.");
+                var poor = old;
+                Invoke(poor, "DebitPayroll", poor.InitialFunds + 1);
+                var poorMarket = Read(poor, "Recruitment");
+                var free = ((IEnumerable)Invoke(poorMarket, "Market", date)).Cast<object>().First();
+                Check(!(bool)Invoke(poorMarket, "TrySign", free, date, Choice(poorMarket, 0, 0, 0, 2)) &&
+                    (bool)Invoke(poorMarket, "TrySign", free, date, Choice(poorMarket, 0, 0, 0, 0)) &&
+                    poor.Balance == -1, "unaffordable signing fee is blocked, but a zero-cost agreement works in deficit.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+            Debug.Log("Original MOBA special free-agent recruitment, reserve promotion, checkpoints and payroll validated.");
+        }
+
+        private static object Choice(object market, params object[] values) =>
+            Activator.CreateInstance(market.GetType().GetNestedType("Choice", BindingFlags.NonPublic),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, values, CultureInfo.InvariantCulture);
+
+        private static LegacyStarterRoster.Starter Player(object candidate) => (LegacyStarterRoster.Starter)Read(candidate, "Player");
+
+        private static int[] Starters(LegacyOpeningLeague league) =>
+            ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Members.Select(member => member.Id).ToArray();
+
+        private static LegacyOpeningLeague.LeagueMember[] Reserves(LegacyOpeningLeague league) =>
+            ((IEnumerable)Read(league, "Reserves")).Cast<LegacyOpeningLeague.LeagueMember>().ToArray();
+
+        private static LegacyOpeningLeague Restore(LegacyOpeningLeague league, DateTime day, bool oldFormat = false)
+        {
+            object checkpoint = Invoke(league, "CaptureCheckpoint", day);
+            string json = JsonUtility.ToJson(checkpoint);
+            if (oldFormat)
+            {
+                json = json.Replace(",\"recruitment\":[]", "").Replace(",\"recruitment\":null", "");
+                Check(!json.Contains("\"recruitment\""), "old fixture omits the new optional field.");
+            }
+            var decoded = JsonUtility.FromJson(json, checkpoint.GetType());
+            var restored = ((LegacyOpeningLeague League, DateTime Day))Invoke(decoded, "Restore");
+            return restored.League;
+        }
+
+        private static Button ButtonByName(LegacyOpeningHomeView home, string name) =>
+            home.GetComponentsInChildren<Button>().First(button => button.name == name);
+
+        private static void Click(LegacyOpeningHomeView home, string name)
+        {
+            var button = ButtonByName(home, name);
+            Check(button.IsInteractable(), name + " is interactive.");
+            button.onClick.Invoke();
+        }
+
+        private static object Read(object target, string name)
+        {
+            var type = target.GetType();
+            return type.GetProperty(name, Members) is { } property ? property.GetValue(target) : type.GetField(name, Members).GetValue(target);
+        }
+
+        private static object Invoke(object target, string name, params object[] values) => target.GetType().GetMethods(Members)
+            .Single(method => method.Name == name && method.GetParameters().Length == values.Length &&
+                method.GetParameters().Select(parameter => parameter.ParameterType).Zip(values,
+                    (type, argument) => type.IsInstanceOfType(argument)).All(matches => matches)).Invoke(target, values);
+
+        private static void Check(bool condition, string label)
+        {
+            if (!condition)
+                throw new InvalidOperationException("Free-agent validation failed. " + label);
+        }
+    }
+}

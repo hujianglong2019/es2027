@@ -31,6 +31,7 @@ namespace ESportsClub.Club
 
         private readonly IReadOnlyList<int> starts, ends;
         private readonly float penaltyRatio;
+        internal LegacyOpeningRecruitment.OfferRules FreeAgentOffers { get; }
         internal float RatingMagnification { get; }
 
         internal LegacyOpeningContracts(IReadOnlyList<int> starts, int[] ends, LuaTable common, LuaTable memberScope)
@@ -49,6 +50,10 @@ namespace ESportsClub.Club
             using var penalty = Table(parameters, 3, "CfgContractParam");
             using var selection = Table(penalty, "selection", "CfgContractParam[3]");
             penaltyRatio = (float)Number(selection, 1, "CfgContractParam[3].selection");
+            using var attitudes = Table(memberScope, "CfgTeamMemberContractAttitude", "CfgTeamMember.lua");
+            using var impression = Table(common, "initImpression", "CfgCommon");
+            FreeAgentOffers = new LegacyOpeningRecruitment.OfferRules(parameters, attitudes,
+                Range(impression, "value", "CfgCommon.initImpression"));
             if (RatingMagnification <= 0 || float.IsInfinity(RatingMagnification) ||
                 penaltyRatio <= 0 || float.IsInfinity(penaltyRatio))
                 throw new InvalidDataException("Invalid legacy contract rating or penalty multiplier.");
@@ -82,6 +87,9 @@ namespace ESportsClub.Club
             long salary = value / 84 + 400;
             return new Terms(date, seasons, GetDayCount(date, seasons), value, salary, (long)(salary * penaltyRatio));
         }
+
+        internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty) =>
+            new(day, seasons, GetDayCount(day, seasons), baseTerms.PlayerValue, salary, penalty);
 
         public int GetDayCount(DateTime date, int seasons)
         {

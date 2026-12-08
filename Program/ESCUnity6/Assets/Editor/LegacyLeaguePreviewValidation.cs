@@ -424,6 +424,7 @@ namespace ESportsClub.Editor
             Click(back);
             ValidateHomeAndMailbox(picker.GetComponentInParent<Canvas>());
             LegacyOpeningPayrollValidation.Run(picker.GetComponentInParent<Canvas>());
+            LegacyOpeningRecruitmentValidation.Run(picker.GetComponentInParent<Canvas>());
         }
 
         private static void ValidateLiveFacilityEntry(LegacyOpeningPreview host)

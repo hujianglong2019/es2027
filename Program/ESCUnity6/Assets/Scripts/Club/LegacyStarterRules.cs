@@ -25,6 +25,22 @@ namespace ESportsClub.Club
             public LegacyStarterDevelopmentRules Development;
         }
 
+        internal readonly struct FreeAgentNation
+        {
+            internal readonly string Nation;
+            internal readonly string[] Regions, FirstNames, LastNames;
+
+            internal FreeAgentNation(string nation, string[] regions, string[] firstNames, string[] lastNames)
+            {
+                Nation = nation;
+                Regions = regions;
+                FirstNames = firstNames;
+                LastNames = lastNames;
+            }
+        }
+
+        internal readonly Template FreeAgent;
+        internal readonly FreeAgentNation[][] FreeAgentDivisions;
         public readonly Template[] Initial;
         public readonly Template[][] LeagueTeams;
         public readonly Template[][][] Schemes;
@@ -37,7 +53,7 @@ namespace ESportsClub.Club
 
         public LegacyStarterRules(LegacyOpeningConfig config, LuaTable nations, LuaTable badge, LuaTable rerolls, LuaTable members,
             LuaTable positions, LuaTable abilities, Dictionary<int, string> abilityKeys,
-            LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development)
+            LegacyStarterGrowthRules.Catalog growth, LegacyStarterDevelopmentRules.Catalog development, LuaTable memberScope, LuaTable names)
         {
             Growth = growth;
             Development = development;
@@ -90,17 +106,38 @@ namespace ESportsClub.Club
                 throw new InvalidDataException($"No CfgPlayerMemberRandom schemes for league {config.LeagueId}.");
             Schemes = schemes.ToArray();
 
+            using var freeRows = Table(memberScope, "CfgFreeMemberRandom", "CfgTeamMember.lua");
+            var specialTemplates = new List<int>();
+            freeRows.ForEach<int, LuaTable>((_, row) =>
+            {
+                using (row)
+                    if (row.Get<string>("game") == "MOBA" && row.Get<int>("leagueLevel") == 0 && row.Get<float>("weight") > 0f)
+                        specialTemplates.Add(row.Get<int>("dataRandomId"));
+            });
+            if (specialTemplates.Count != 1)
+                throw new InvalidDataException("Expected one original MOBA special free-agent template.");
+            FreeAgent = LoadTemplate(specialTemplates[0]);
+
+            var freeDivisions = new[] { "WC", "EU", "NA" };
+            var freeNations = freeDivisions.Select(_ => new List<FreeAgentNation>()).ToArray();
             var divisionNations = new List<(string, string[])>();
             string[] playerRegions = null;
             nations.ForEach<string, LuaTable>((key, row) =>
             {
                 using (row)
                 {
-                    if (row.Get<string>("divisionMoba") != config.Division)
+                    string division = row.Get<string>("divisionMoba");
+                    string[] entries = row.Get<string>("region")?.Split(',');
+                    int free = Array.IndexOf(freeDivisions, division);
+                    if (free >= 0 && entries != null && entries.Length > 0 && !entries.Any(string.IsNullOrWhiteSpace))
+                    {
+                        var (first, last) = ReadNationalNames(names, key);
+                        freeNations[free].Add(new FreeAgentNation(key, entries, first, last));
+                    }
+                    if (division != config.Division)
                         return;
                     if (key != "CHN" && key != "HKG" && key != "TPE")
                         throw new NotSupportedException($"Starter generation has no name pool for '{key}'.");
-                    string[] entries = row.Get<string>("region")?.Split(',');
                     if (entries == null || entries.Any(string.IsNullOrWhiteSpace))
                         throw new InvalidDataException($"CfgNation[{key}] has missing regions.");
                     divisionNations.Add((key, entries));
@@ -108,6 +145,9 @@ namespace ESportsClub.Club
                         playerRegions = entries;
                 }
             });
+            if (freeNations.Any(div => div.Count == 0))
+                throw new InvalidDataException("An original MOBA free-agent division has no countries.");
+            FreeAgentDivisions = freeNations.Select(div => div.ToArray()).ToArray();
             PlayerRegions = playerRegions ?? throw new InvalidDataException($"No regions for '{config.Nation}'.");
             DivisionNations = divisionNations.ToArray();
             var regionsByNation = DivisionNations.ToDictionary(row => row.Nation, row => row.Regions, StringComparer.Ordinal);

@@ -303,11 +303,23 @@ namespace ESportsClub.Club
             return FormattableString.Invariant($"{shape}_{pattern}_{primary}_{secondary}_{logo}_{mark}");
         }
 
-        private Starter Draw(LegacyStarterRules.Template template, Identity? existing)
+        internal (Starter Player, int Lifetime) CreateFreeAgent() => WithUnityRandom(() =>
+        {
+            var nations = Pick(gameRandom, rules.FreeAgentDivisions);
+            _ = gameRandom.NextDouble(); // Original template-weight roll, even with the one special template.
+            var member = Draw(rules.FreeAgent, null, nations, out int lifetime);
+            return (member, lifetime);
+        });
+
+        private Starter Draw(LegacyStarterRules.Template template, Identity? existing) =>
+            Draw(template, existing, null, out _);
+
+        private Starter Draw(LegacyStarterRules.Template template, Identity? existing,
+            LegacyStarterRules.FreeAgentNation[] freeNations, out int lifetime)
         {
             // The original uses Unity for ability rolls, a per-member System.Random for age and fans,
             // and the game System.Random for names and portraits.
-            UnityRandom.Range(30, 90); // The old method draws the free-agent timer before rolling abilities.
+            lifetime = UnityRandom.Range(30, 90);
             var memberRandom = new Random(gameRandom.Next());
             int positionIndex = UnityRandom.Range(0, template.Positions.Length);
             LegacyStarterRules.Position position = template.Positions[positionIndex];
@@ -324,7 +336,7 @@ namespace ESportsClub.Club
             float body = UnityRandom.Range(template.BodyEndurance.Min, template.BodyEndurance.Max);
             float mental = UnityRandom.Range(template.MentalEndurance.Min, template.MentalEndurance.Max);
 
-            Identity identity = existing ?? DrawIdentity(memberRandom, template.Age);
+            Identity identity = existing ?? DrawIdentity(memberRandom, template.Age, freeNations);
             int fans = Next(memberRandom, template.Fans[0], template.Fans[1]);
             Growth growth = template.Growth.Roll(memberRandom, position.Roles, potential, abilities.Length);
             Specialization development = template.Development.Roll(memberRandom, positionIndex,
@@ -332,15 +344,31 @@ namespace ESportsClub.Club
             return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental, growth, development);
         }
 
-        private Identity DrawIdentity(Random random, int[] age)
+        private Identity DrawIdentity(Random random, int[] age, LegacyStarterRules.FreeAgentNation[] freeNations)
         {
             int year = LegacyOpeningConfig.StartDate.Year - Next(random, age[0], age[1] + 1);
             int month = Next(random, 1, 13);
             int day = Next(random, 1, DateTime.DaysInMonth(year, month) + 1);
-            var (nation, regions) = Pick(random, rules.DivisionNations);
-            string region = Pick(random, regions);
-            string first = Pick(gameRandom, config.FirstNames);
-            string last = Pick(gameRandom, config.LastNames);
+            string nation;
+            string region;
+            string first;
+            string last;
+            if (freeNations == null)
+            {
+                var home = Pick(random, rules.DivisionNations);
+                nation = home.Nation;
+                region = Pick(random, home.Regions);
+                first = Pick(gameRandom, config.FirstNames);
+                last = Pick(gameRandom, config.LastNames);
+            }
+            else
+            {
+                var free = Pick(random, freeNations);
+                nation = free.Nation;
+                region = Pick(random, free.Regions);
+                first = Pick(gameRandom, free.FirstNames);
+                last = Pick(gameRandom, free.LastNames);
+            }
             string name = Pick(gameRandom, config.Nicknames);
             int head = Next(gameRandom, 1, 7);
             int hair = Next(gameRandom, 1, 7);

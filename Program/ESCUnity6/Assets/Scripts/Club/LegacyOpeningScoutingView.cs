@@ -25,7 +25,7 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
-        internal LegacyOpeningScoutingView(Transform parent, Font font, Action onChanged, Action onClose)
+        internal LegacyOpeningScoutingView(Transform parent, Font font, Action onChanged, Action onClose, Action onMarket)
         {
             this.font = font;
             this.onChanged = onChanged;
@@ -34,6 +34,7 @@ namespace ESportsClub.Club
             var panel = Rect("Scouting Panel", root, new Vector2(0.075f, 0.115f), new Vector2(0.925f, 0.885f));
             panel.gameObject.AddComponent<Image>().color = Surface;
             Label("Header", panel, "球探考察", 28, TextAnchor.MiddleLeft, 0.025f, 0.88f, 0.36f, 0.98f);
+            MakeButton("Open Free Market", panel, "自由市场", onMarket, 0.705f, 0.9f, 0.855f, 0.96f);
             MakeButton("Close Scouting", panel, "关闭", onClose, 0.875f, 0.9f, 0.975f, 0.96f);
 
             Label("Club List Header", panel, "联赛俱乐部", 18, TextAnchor.MiddleLeft, 0.025f, 0.79f, 0.25f, 0.88f).color = Muted;

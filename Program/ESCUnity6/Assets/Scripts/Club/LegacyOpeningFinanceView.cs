@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,6 +13,7 @@ namespace ESportsClub.Club
 
         private readonly GameObject root;
         private readonly Text balance, months, total;
+        private readonly Text reserveLabel, reserveSalary;
         private readonly Text[] names = new Text[LegacyOpeningMobaTactics.StarterCount + 2];
         private readonly Text[] salaries = new Text[LegacyOpeningMobaTactics.StarterCount + 2];
 
@@ -27,7 +29,7 @@ namespace ESportsClub.Club
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
             root.GetComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
 
-            var card = Place("Finance Details", overlay, new Vector2(700, 500), Vector2.zero);
+            var card = Place("Finance Details", overlay, new Vector2(700, 545), Vector2.zero);
             card.gameObject.AddComponent<Image>().color = PanelColor;
             Label(card, font, "Title", "当前财务", 28, new Vector2(270, 48), new Vector2(-178, 210), TextAnchor.MiddleLeft);
             var close = Place("Close Finance", card, new Vector2(84, 40), new Vector2(270, 210));
@@ -44,7 +46,10 @@ namespace ESportsClub.Club
                 new Vector2(-178, 58), TextAnchor.MiddleLeft).color = MutedText;
             for (int i = 0; i < names.Length; i++)
                 (names[i], salaries[i]) = Row(card, font, string.Empty, 24 - i * 31);
-            total = Row(card, font, "每月合计", -213).value;
+            (reserveLabel, reserveSalary) = Row(card, font, "替补工资小计", -193);
+            reserveLabel.name = "Reserve wages";
+            reserveSalary.name = "Reserve wages amount";
+            total = Row(card, font, "每月合计", -232).value;
         }
 
         internal void Show(LegacyOpeningLeague league, Color affordability)
@@ -67,6 +72,10 @@ namespace ESportsClub.Club
             salaries[coachIndex].text = Dollars(league.Coach.Value.MonthlySalary);
             names[coachIndex + 1].text = "分析师 · " + league.Observer.Value.Staff.Name;
             salaries[coachIndex + 1].text = Dollars(league.Observer.Value.MonthlySalary);
+            bool hasReserves = league.Reserves.Count > 0;
+            reserveLabel.gameObject.SetActive(hasReserves);
+            reserveSalary.gameObject.SetActive(hasReserves);
+            reserveSalary.text = Dollars(league.Reserves.Sum(member => member.Contract.MonthlySalary));
             total.text = Dollars(monthly);
             root.transform.SetAsLastSibling();
             root.SetActive(true);

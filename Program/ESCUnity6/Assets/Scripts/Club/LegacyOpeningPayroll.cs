@@ -68,7 +68,7 @@ namespace ESportsClub.Club
                 statements.Any(statement => statement.Day == day))
                 return;
 
-            var salaries = league.PlayerTeam.Members.Select(member =>
+            var salaries = league.AllPlayerMembers.Select(member =>
                 new Line(member.Draft.PlayerIdentity.Nickname, member.Contract.MonthlySalary)).ToList();
             var coach = league.Coach.Value;
             var observer = league.Observer.Value;
@@ -106,7 +106,8 @@ namespace ESportsClub.Club
                 var day = new DateTime(entry.dueTicks);
                 if (day != day.Date || day < league.OpeningDate || day > checkpointDay.Date ||
                     day.Day != DateTime.DaysInMonth(day.Year, day.Month) || !days.Add(day) ||
-                    entry.salaries?.Length != league.PlayerTeam.Members.Count + 2 ||
+                    entry.salaries == null || entry.salaries.Length < LegacyOpeningMobaTactics.StarterCount + 2 ||
+                    entry.salaries.Length > league.AllPlayerMembers.Count() + 2 ||
                     entry.salaries.Any(line => string.IsNullOrWhiteSpace(line.name) || line.salary < 0) ||
                     (entry.paid && !entry.read))
                     throw new InvalidDataException("Invalid opening payroll journal.");
