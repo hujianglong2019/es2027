@@ -130,7 +130,48 @@ namespace ESportsClub.Editor
             Debug.Log("2019 mid-season qualification passed: five May 31 standings and the 10 confirmed June 1 entrants.");
         }
 
-        public static void RunDomestic2019Summer()
+        public static void RunDomestic2019Summer() => PlayThroughSummer2019();
+
+        public static void RunDomestic2020()
+        {
+            var league = PlayThroughSummer2019();
+            var yearStart = league.Spring2020StartDate;
+            var spring = league.GetSpring2020Fixtures(league.GetEnrolledLeagueId(yearStart), yearStart);
+            Require(spring.Count == 132 && spring[^1].Date == new DateTime(2020, 5, 27, 11, 0, 0),
+                "Settled 2019 exchanges must open the original 2020 leap-year schedule.");
+            Career.PlaySeason(league, spring);
+            var close = spring[^1].Date.Date.AddDays(1);
+            league.AdvanceAiMatchesThrough(close);
+            if (Career.PlayerPlayoff(league, "GetSpring2020Playoff") is { } playoff)
+                Career.Play(league, playoff.Date, 20200530);
+
+            var may31 = new DateTime(2020, 5, 31);
+            league.AdvanceAiMatchesThrough(may31);
+            var actual = league.GetSpring2020Standings(211, may31);
+            var qualified = league.GetWorldTopDivisionStandings(211, may31);
+            Require(league.GetWorldTopDivisionFixtures(211, may31).SequenceEqual(league.GetSpring2020Fixtures(211, may31)) &&
+                qualified?.SeasonId == 2020000211 && qualified.Rows.SequenceEqual(actual.Rows) &&
+                league.GetWorldTopDivisionFixtures(211, new DateTime(2020, 6, 29)).Count == 132 &&
+                league.GetWorldTopDivisionFixtures(211, new DateTime(2020, 6, 30)).Count == 0,
+                "June must read China's actual 2020 spring standings and stop at the original second split.");
+            var expected = VerifyQualificationSnapshot(league, may31, 2020000000, Cup.MidSeason);
+
+            var june1 = may31.AddDays(1);
+            var status = league.GetWorldCupStatus(Cup.MidSeason, june1);
+            var actualEntrants = status.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
+            var playerIsSeeded = status.QualificationStandings.Values.SelectMany(table => table.Rows.Take(2)).Any(row => row.IsPlayer);
+            Require(status.Entry == (playerIsSeeded ? LegacyOpeningLeague.WorldCupEntry.PlayerQualified :
+                    LegacyOpeningLeague.WorldCupEntry.AiOnly) && status.QualificationStandings.Count == 5 &&
+                status.QualificationStandings.Values.All(table => table.ThroughDate == may31) &&
+                actualEntrants.SequenceEqual(expected) && status.SettledAiMatches.Count == 0 &&
+                status.Definition.FirstMatch == new DateTime(2020, 6, 8, 11, 0, 0) &&
+                status.Definition.KnockoutDates.SequenceEqual(new[] { new DateTime(2020, 6, 13, 11, 0, 0), new DateTime(2020, 6, 15, 11, 0, 0) }),
+                "The June 1 career draw must resolve the 10 league qualifiers and retain the original leap-year match dates.");
+            Debug.Log($"2020 mid-season qualification passed: five May 31 standings, 10 entrants, first match June 8. " +
+                $"June group order {string.Join(",", actualEntrants)}.");
+        }
+
+        private static LegacyOpeningLeague PlayThroughSummer2019()
         {
             var league = PlayThroughSpring2019();
             var june1 = new DateTime(2019, 6, 1);
@@ -178,6 +219,7 @@ namespace ESportsClub.Editor
                 "The December draw must preserve the archived June field and leave the 2020 summer qualifier unavailable.");
             Debug.Log($"2019 world qualification passed: five actual May 31 and November 30 tables, 10 June entrants and 16 December entrants. " +
                 $"December group order {string.Join(",", actualEntrants)}.");
+            return league;
         }
 
         private static LegacyOpeningLeague PlayThroughSpring2019()
