@@ -6,6 +6,7 @@ using UnityEngine;
 using Ability = ESportsClub.Simulation.LegacyMobaHeroActor.Ability;
 using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 using Lane = ESportsClub.Simulation.LegacyMobaLane;
+using LanePlan = ESportsClub.Club.LegacyOpeningMobaTactics.LanePlan;
 using Option = ESportsClub.Simulation.LegacyMobaBattleOptionKind;
 using Position = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
 using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
@@ -18,6 +19,7 @@ namespace ESportsClub.Simulation
         private const int FollowUpPushTicks = 20;
         private static readonly Lane[] StandardLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
         private readonly int[][] teamInstructions;
+        private readonly LanePlan[] customLanes;
         private readonly LegacyMobaHeroActor[][] heroes;
         private readonly LegacyMobaRandom random;
         private readonly LegacyMobaRandom optionRandom;
@@ -33,6 +35,7 @@ namespace ESportsClub.Simulation
         {
             var sides = new[] { input.Player, input.Opponent };
             teamInstructions = sides.Select(side => side.CopyLiveInstructions()).ToArray();
+            customLanes = sides.Select(side => side.CustomLanes).ToArray();
             random = input.CreateSimulationRandom();
             // Fast play picks blue's options on a separate stream. Seed both streams for a repeatable run.
             optionRandom = input.CreateSimulationRandom();
@@ -90,10 +93,11 @@ namespace ESportsClub.Simulation
         // Live club matches use the captured instructions. Recorded tactics apply in replay mode.
         public void LoadTeamTactics(int precedingTick) { }
 
-        internal void ApplyLiveTactics(IReadOnlyList<int> instructions)
+        internal void ApplyLiveTactics(IReadOnlyList<int> instructions, LanePlan lanes)
         {
             for (int i = 0; i < teamInstructions[0].Length; i++)
                 teamInstructions[0][i] = instructions[i];
+            customLanes[0] = lanes;
             Match.Events.RefreshStrategy(refreshInferiority: false);
         }
 
@@ -125,6 +129,12 @@ namespace ESportsClub.Simulation
                         lane = laneActions.GetAssignedLane(heroes[1 - side][(int)hero.Role]);
                         if (lane == Lane.None)
                             lane = StandardLanes[(int)hero.Role];
+                    }
+                    else if (customLanes[side].Enabled)
+                    {
+                        int assignment = customLanes[side].GetAssignment((int)hero.Role);
+                        if (assignment >= 0)
+                            lane = (Lane)assignment;
                     }
 
                     laneActions.AssignLane(hero, lane);

@@ -46,7 +46,7 @@ namespace ESportsClub.Simulation
                 }
 
                 if (playback?.ConsumeTacticsRefresh() == true)
-                    runtime.ApplyLiveTactics(playback.Instructions);
+                    runtime.ApplyLiveTactics(playback.Instructions, playback.CustomLanes);
                 int ticksToAdvance = playback is { FastForward: false } ? 1 : TicksPerFrame;
                 for (int tick = 0; tick < ticksToAdvance; tick++)
                     if (!match.AdvanceTick())

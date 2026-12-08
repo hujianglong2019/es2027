@@ -10,12 +10,17 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
+using Position = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
+using Lane = ESportsClub.Simulation.LegacyMobaLane;
 
 namespace ESportsClub.Editor
 {
     internal static class LegacyMobaSpectatorValidation
     {
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        private const int CustomMask = (1 << 10) | (1 << 2) | (1 << 8);
+        private static readonly Lane[] DefaultLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
+        private static readonly Lane[] SelectedLanes = { Lane.BotLane, Lane.MidLane, Lane.TopLane, Lane.MidLane, Lane.BotLane };
 
         internal static IEnumerator Run()
         {
@@ -65,7 +70,10 @@ namespace ESportsClub.Editor
                 var start = Bound<Button>(board, "pass");
                 Click(start);
                 if (applyTactics)
+                {
                     ValidateDefenceScheduling(draft.CreateMatchInput(1729));
+                    ValidateCustomRouting(draft.CreateMatchInput(1729));
+                }
                 Click(start);
 
                 Transform spectator = null;
@@ -160,7 +168,19 @@ namespace ESportsClub.Editor
                         "The original five game-minute tactics cooldown must expire while playing.");
                     Click(tacticsButton);
                     var panel = spectator.Find("Live Tactics/Tactics Panel");
-                    Click(panel.Find("JungleGank/Option 0").GetComponent<Button>());
+                    var routing = panel.Find("Lane Routing");
+                    Require(routing.gameObject.activeInHierarchy,
+                        "Reopening confirmed tactics must show the active custom routing tab.");
+                    var bot = routing.Find("Position 0/Lane 2").GetComponent<Button>();
+                    var selectedColor = bot.image.color;
+                    Click(routing.Find("Automatic Routing").GetComponent<Button>());
+                    Require(!bot.IsInteractable(), "Switching back to automatic routing must disable custom choices.");
+                    Click(routing.Find("Custom Routing").GetComponent<Button>());
+                    Require(bot.IsInteractable() && bot.image.color == selectedColor,
+                        "Re-enabling custom routing must retain its last position assignments.");
+                    Click(routing.Find("Position 0/Lane 0").GetComponent<Button>());
+                    Click(panel.Find("Show Common Tactics").GetComponent<Button>());
+                    Click(panel.Find("Common Tactics/JungleGank/Option 0").GetComponent<Button>());
                     Click(panel.Find("Cancel Tactics").GetComponent<Button>());
                 }
 
@@ -181,7 +201,7 @@ namespace ESportsClub.Editor
                 else
                     ValidateSavedTactics(league, date, fixture.Team1Id);
                 Debug.Log(applyTactics
-                    ? "Live tactics passed confirm/cancel, original game-time cooldown, actual gank suppression, defence scheduling and save round trip."
+                    ? "Live tactics passed confirm/cancel, original game-time cooldown, gank suppression, defence scheduling, custom routing and save round trip."
                     : "Native spectator passed pacing, cancellation/retry, live-map combat and true quick settlement.");
             }
             finally
@@ -195,14 +215,25 @@ namespace ESportsClub.Editor
         {
             Click(spectator.Find("Open Live Tactics").GetComponent<Button>());
             var panel = spectator.Find("Live Tactics/Tactics Panel");
+            var common = panel.Find("Common Tactics");
             Require(panel.gameObject.activeInHierarchy &&
                 !spectator.Find("Finish Match").GetComponent<Button>().IsInteractable() &&
-                panel.Find("MidGank/Option 0") == null,
+                common.Find("MidGank/Option 0") == null,
                 "The tactics pause locks playback and omits the original invalid self-lane mid option.");
-            Click(panel.Find("JungleGank/Option 4").GetComponent<Button>());
-            Click(panel.Find("MidGank/Option 4").GetComponent<Button>());
-            Click(panel.Find("TopAttitude/Option 0").GetComponent<Button>());
-            Click(panel.Find("DefenceAttitude/Option 2").GetComponent<Button>());
+            Click(common.Find("JungleGank/Option 4").GetComponent<Button>());
+            Click(common.Find("MidGank/Option 4").GetComponent<Button>());
+            Click(common.Find("TopAttitude/Option 0").GetComponent<Button>());
+            Click(common.Find("DefenceAttitude/Option 2").GetComponent<Button>());
+            Click(panel.Find("Show Lane Routing").GetComponent<Button>());
+            var lanes = panel.Find("Lane Routing");
+            Require(!lanes.Find("Position 0/Lane 2").GetComponent<Button>().IsInteractable(),
+                "The original automatic mode must keep per-position controls disabled.");
+            Click(lanes.Find("Custom Routing").GetComponent<Button>());
+            Click(lanes.Find("Position 0/Lane 2").GetComponent<Button>());
+            Click(lanes.Find("Position 1/Lane 2").GetComponent<Button>());
+            Click(lanes.Find("Position 1/Lane -1").GetComponent<Button>());
+            Click(lanes.Find("Position 2/Lane 0").GetComponent<Button>());
+            Click(lanes.Find("Position 3/Lane 1").GetComponent<Button>());
             Click(panel.Find(confirm ? "Confirm Tactics" : "Cancel Tactics").GetComponent<Button>());
         }
 
@@ -220,22 +251,28 @@ namespace ESportsClub.Editor
                     tactics.GetInstruction(Instruction.TopAttitude) == 0 && tactics.GetInstruction(Instruction.DefenceAttitude) == 2,
                     "Match settlement and reload must retain only the confirmed live tactics.");
             }
-            string oldJson = json.Replace(",\"mobaDefenceAttitude\":2", string.Empty);
-            Require(oldJson.Length < json.Length, "The defence compatibility probe must omit the newly saved field.");
+            Require(json.Contains(",\"mobaCustomLanes\":true") && json.Contains($",\"mobaCustomLaneMask\":{CustomMask}") &&
+                ReadLanePlan(restored.Teams.Single(team => team.Id == teamId).MobaTactics).Equals(
+                    ReadLanePlan(league.Teams.Single(team => team.Id == teamId).MobaTactics)),
+                "Settlement and reload must retain the exact confirmed routing mode and original bit mask.");
+            string oldJson = json.Replace(",\"mobaDefenceAttitude\":2", string.Empty)
+                .Replace(",\"mobaCustomLanes\":true", string.Empty)
+                .Replace($",\"mobaCustomLaneMask\":{CustomMask}", string.Empty);
+            Require(oldJson.Length < json.Length, "The tactics compatibility probe must omit the newly saved fields.");
             var old = JsonUtility.FromJson(oldJson, checkpoint.GetType());
             var (oldLeague, _) = ((LegacyOpeningLeague, DateTime))old.GetType().GetMethod("Restore", Fields).Invoke(old, null);
-            Require(oldLeague.Teams.Single(team => team.Id == teamId).MobaTactics.GetInstruction(Instruction.DefenceAttitude) == 0,
-                "Old checkpoints without the new field must keep the original conservative defence.");
+            var oldTactics = oldLeague.Teams.Single(team => team.Id == teamId).MobaTactics;
+            Require(oldTactics.GetInstruction(Instruction.DefenceAttitude) == 0 &&
+                ReadLanePlan(oldTactics).Equals(CreateLanePlan(enabled: false, mask: 0)),
+                "Old checkpoints must use conservative defence and default automated routing.");
         }
 
         private static void ValidateDefenceScheduling(LegacyOpeningMobaMatchInput input)
         {
-            var runtimeType = typeof(LegacyMobaNativeRunner).Assembly.GetType("ESportsClub.Simulation.LegacyMobaNativeRuntime", true);
-            var runtime = (ILegacyMobaMatchRuntime)Activator.CreateInstance(runtimeType, Fields, null, new object[] { input }, null);
-            var match = (LegacyMobaMatchSimulation)runtimeType.GetProperty("Match", Fields).GetValue(runtime);
+            var (runtime, match) = CreateRuntime(input);
             Require(runtime.GetSide(0).DefenseAttitude == 0, "An unchanged club must keep the original conservative defence.");
             var orders = input.Player.TeamInstructions.Concat(new[] { 2 }).ToArray();
-            runtimeType.GetMethod("ApplyLiveTactics", Fields).Invoke(runtime, new object[] { orders });
+            ApplyLiveOrders(runtime, orders, enabled: true);
             Require(runtime.GetSide(0).DefenseAttitude == 2, "The live instruction must reach the native scheduler's team state.");
 
             match.Events.RecordEscape(2);
@@ -244,6 +281,70 @@ namespace ESportsClub.Editor
             Require(match.Events.Phase == LegacyMobaEventPhase.Late && match.Events.InferiorSide == 0 &&
                 combat.AttackingSide == 1 && combat.Defenders.Count == 5,
                 "The original aggressive late defence requires all five players in the scheduled fight.");
+            Require(HasLanes(runtime, 0, DefaultLanes) && HasLanes(runtime, 1, DefaultLanes),
+                "The player's custom routes must not override the stronger opponent's lanes.");
+        }
+
+        private static void ValidateCustomRouting(LegacyOpeningMobaMatchInput input)
+        {
+            var (runtime, match) = CreateRuntime(input);
+            var orders = input.Player.TeamInstructions.Concat(new[] { 0 }).ToArray();
+            ApplyLiveOrders(runtime, orders, enabled: true);
+            var earlyLanes = new[] { Lane.TopLane, Lane.None, Lane.MidLane, Lane.BotLane, Lane.BotLane };
+            match.AdvanceTick();
+            Require(match.Events.Phase == LegacyMobaEventPhase.Early && HasLanes(runtime, 0, earlyLanes),
+                "An early custom plan must preserve the original opening lane assignments and jungling.");
+            while (match.Events.Phase == LegacyMobaEventPhase.Early && match.AdvanceTick()) { }
+            Require(match.Events.Phase == LegacyMobaEventPhase.Middle && HasLanes(runtime, 0, earlyLanes),
+                "Custom lane assignments must stay inactive during the middle phase.");
+            while (!match.Events.InLate && match.AdvanceTick()) { }
+            Require(match.Events.Phase == LegacyMobaEventPhase.Late && match.Events.InferiorSide == 1 &&
+                HasLanes(runtime, 0, SelectedLanes) && HasLanes(runtime, 1, SelectedLanes),
+                "During ordinary late play, both teams must follow the advantageous blue plan by position.");
+            ApplyLiveOrders(runtime, orders, enabled: false);
+            Require(HasLanes(runtime, 0, DefaultLanes) && HasLanes(runtime, 1, DefaultLanes),
+                "Switching back to the original automatic mode must refresh both teams immediately.");
+            ApplyLiveOrders(runtime, orders, enabled: true);
+            Require(HasLanes(runtime, 0, SelectedLanes) && HasLanes(runtime, 1, SelectedLanes),
+                "Re-enabling the same plan mid-match must restore the selected routes without changing inferiority.");
+
+            match.Events.TowerDestroyed(1, LegacyMobaTowerType.InhibTowerBot);
+            Require(match.Events.DeepLate &&
+                HasLanes(runtime, 0, Lane.BotLane, Lane.BotLane, Lane.BotLane, Lane.BotLane, Lane.BotLane) &&
+                HasLanes(runtime, 1, Lane.TopLane, Lane.BotLane, Lane.MidLane, Lane.BotLane, Lane.BotLane),
+                "The original deep-late attack and defence routes must override the stored custom plan.");
+        }
+
+        private static object ReadLanePlan(LegacyOpeningMobaTactics tactics) =>
+            typeof(LegacyOpeningMobaTactics).GetProperty("CustomLanes", Fields).GetValue(tactics);
+
+        private static object CreateLanePlan(bool enabled, int mask)
+        {
+            var type = typeof(LegacyOpeningMobaTactics).GetProperty("CustomLanes", Fields).PropertyType;
+            return Activator.CreateInstance(type, Fields, null, new object[] { enabled, mask }, null);
+        }
+
+        private static (ILegacyMobaMatchRuntime Runtime, LegacyMobaMatchSimulation Match) CreateRuntime(LegacyOpeningMobaMatchInput input)
+        {
+            var type = typeof(LegacyMobaNativeRunner).Assembly.GetType("ESportsClub.Simulation.LegacyMobaNativeRuntime", true);
+            var runtime = (ILegacyMobaMatchRuntime)Activator.CreateInstance(type, Fields, null, new object[] { input }, null);
+            return (runtime, (LegacyMobaMatchSimulation)type.GetProperty("Match", Fields).GetValue(runtime));
+        }
+
+        private static void ApplyLiveOrders(ILegacyMobaMatchRuntime runtime, int[] orders, bool enabled) =>
+            runtime.GetType().GetMethod("ApplyLiveTactics", Fields)
+                .Invoke(runtime, new object[] { orders, CreateLanePlan(enabled, CustomMask) });
+
+        private static bool HasLanes(ILegacyMobaMatchRuntime runtime, int side, params Lane[] expected)
+        {
+            for (int i = 0; i < expected.Length; i++)
+            {
+                var position = (Position)i;
+                var lane = expected[i];
+                if (lane == Lane.None ? runtime.HasTask(side, position) : !runtime.GetLanePlayers(side, lane).Contains(position))
+                    return false;
+            }
+            return true;
         }
 
         private static Transform ActiveSpectator(LegacyOpeningHomeView home)

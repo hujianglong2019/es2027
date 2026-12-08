@@ -17,6 +17,42 @@ namespace ESportsClub.Club
         internal const int OpeningInstructionCount = 5;
         internal const int InstructionCount = OpeningInstructionCount + 1;
 
+        internal readonly struct LanePlan
+        {
+            private const int LaneCount = 3;
+            private const int MaskLimit = 1 << (LaneCount * StarterCount);
+            internal bool Enabled { get; }
+            internal int Mask { get; }
+
+            internal LanePlan(bool enabled, int mask)
+            {
+                if ((uint)mask >= MaskLimit)
+                    throw new ArgumentOutOfRangeException(nameof(mask));
+                (Enabled, Mask) = (enabled, mask);
+            }
+
+            internal int GetAssignment(int position)
+            {
+                for (int lane = 0; lane < LaneCount; lane++)
+                    if ((Mask & LaneBit(lane, position)) != 0)
+                        return lane;
+                return -1;
+            }
+
+            internal LanePlan WithAssignment(int position, int lane)
+            {
+                int mask = Mask;
+                for (int candidate = 0; candidate < LaneCount; candidate++)
+                    mask &= ~LaneBit(candidate, position);
+                if (lane >= 0)
+                    mask |= LaneBit(lane, position);
+                return new LanePlan(Enabled, mask);
+            }
+
+            // EMTeamData.CustomLane stores three lane rows of five positions in one integer.
+            private static int LaneBit(int lane, int position) => 1 << (lane * StarterCount + position);
+        }
+
         internal sealed class Template
         {
             public readonly int[] Instructions, Mentalities, Bans;
@@ -50,6 +86,7 @@ namespace ESportsClub.Club
         private readonly LegacyStarterDevelopmentRules.Catalog champions;
         private readonly int[] instructions, mentalities, bans;
         private readonly int[][] picks;
+        internal LanePlan CustomLanes { get; set; }
 
         internal LegacyOpeningMobaTactics(Template template, int rosterSize, LegacyStarterDevelopmentRules.Catalog champions)
         {

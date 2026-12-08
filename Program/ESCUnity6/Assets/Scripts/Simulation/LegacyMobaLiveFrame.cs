@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ESportsClub.Club;
 using UnityEngine;
+using LanePlan = ESportsClub.Club.LegacyOpeningMobaTactics.LanePlan;
 using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
 
 namespace ESportsClub.Simulation
@@ -17,14 +18,16 @@ namespace ESportsClub.Simulation
         {
             instructions = player.CopyLiveInstructions();
             Instructions = Array.AsReadOnly(instructions);
+            CustomLanes = player.CustomLanes;
         }
 
         internal int Speed { get; private set; } = 1;
         internal bool Paused { get; private set; }
         internal bool FastForward { get; private set; }
         internal bool TacticsOpen { get; private set; }
-        internal bool InstructionsChanged { get; private set; }
+        internal bool TacticsChanged { get; private set; }
         internal IReadOnlyList<int> Instructions { get; }
+        internal LanePlan CustomLanes { get; private set; }
         private int nextTacticsSeconds;
 
         // MobaGame.TickWaitTime divides the original one-second interval by 2^speed.
@@ -51,20 +54,24 @@ namespace ESportsClub.Simulation
             return true;
         }
 
-        internal void CloseTactics(int[] selectedInstructions)
+        internal bool CloseTactics(int[] selectedInstructions, LanePlan customLanes)
         {
             if (!TacticsOpen)
-                return;
-            if (selectedInstructions != null && !instructions.SequenceEqual(selectedInstructions))
+                return false;
+            bool changed = selectedInstructions != null &&
+                (!instructions.SequenceEqual(selectedInstructions) || !CustomLanes.Equals(customLanes));
+            if (changed)
             {
                 Array.Copy(selectedInstructions, instructions, instructions.Length);
-                InstructionsChanged = true;
+                CustomLanes = customLanes;
+                TacticsChanged = true;
             }
 
             // Cancel restores the values and runs the same original ChangeStrategy(false) as confirmation.
             tacticsRefreshPending = true;
             TacticsOpen = false;
             Paused = false;
+            return changed;
         }
 
         internal bool ConsumeTacticsRefresh()

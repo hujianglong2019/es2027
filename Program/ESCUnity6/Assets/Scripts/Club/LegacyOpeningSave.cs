@@ -150,6 +150,8 @@ namespace ESportsClub.Club
             public LegacyOpeningMobaTactics.BanPickMode draftMode;
             public int[] lineup, instructions, bans;
             public int mobaDefenceAttitude;
+            public bool mobaCustomLanes;
+            public int mobaCustomLaneMask;
             public PickOrder[] picks;
             public CompletedDraft draft;
             public bool draftAtHome;
@@ -240,6 +242,7 @@ namespace ESportsClub.Club
                 for (int i = 0; i < instructions.Length; i++)
                     tactics.SetInstructionOption((LegacyOpeningMobaTactics.Instruction)i, instructions[i]);
                 tactics.SetInstructionOption(LegacyOpeningMobaTactics.Instruction.DefenceAttitude, mobaDefenceAttitude);
+                tactics.CustomLanes = new LegacyOpeningMobaTactics.LanePlan(mobaCustomLanes, mobaCustomLaneMask);
                 tactics.ApplyBanDraft(bans);
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
@@ -283,6 +286,8 @@ namespace ESportsClub.Club
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
                     .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),
                 mobaDefenceAttitude = team.MobaTactics.GetInstructionOption(LegacyOpeningMobaTactics.Instruction.DefenceAttitude),
+                mobaCustomLanes = team.MobaTactics.CustomLanes.Enabled,
+                mobaCustomLaneMask = team.MobaTactics.CustomLanes.Mask,
                 bans = team.MobaTactics.BanPreferences.ToArray(),
                 scouting = league.Scouting.Capture(),
                 picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)

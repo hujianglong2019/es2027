@@ -82,10 +82,9 @@ namespace ESportsClub.Club
             var pause = MakeButton("Pause Playback", overlay, font, "暂停", 0.62f, 0.714f);
             var speed = MakeButton("Playback Speed", overlay, font, "速度 X1", 0.723f, 0.833f);
             var finish = MakeButton("Finish Match", overlay, font, "快速结算", 0.842f, 0.976f);
-            var tactics = new LegacyOpeningMobaLiveTacticsView(overlay, font, selection =>
+            var tactics = new LegacyOpeningMobaLiveTacticsView(overlay, font, (selection, lanes) =>
             {
-                bool revised = selection != null && !selection.SequenceEqual(playback.Instructions);
-                playback.CloseTactics(selection);
+                bool revised = playback.CloseTactics(selection, lanes);
                 pause.Button.interactable = speed.Button.interactable = finish.Button.interactable = true;
                 pause.Label.text = "暂停";
                 RefreshTacticsButton(previous.GameSeconds);
@@ -99,7 +98,7 @@ namespace ESportsClub.Club
                 pause.Button.interactable = speed.Button.interactable = finish.Button.interactable = false;
                 pause.Label.text = "继续";
                 RefreshTacticsButton(previous.GameSeconds);
-                tactics.Open(playback.Instructions);
+                tactics.Open(playback.Instructions, playback.CustomLanes);
             });
             pause.Button.onClick.AddListener(() =>
             {

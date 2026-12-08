@@ -110,7 +110,7 @@ namespace ESportsClub.Club
 
         private void CommitLiveMobaTactics()
         {
-            if (mobaPlayback?.InstructionsChanged != true)
+            if (mobaPlayback?.TacticsChanged != true)
                 return;
             var tactic = league.PlayerTeam.MobaTactics;
             for (int i = 0; i < mobaPlayback.Instructions.Count; i++)
@@ -119,6 +119,7 @@ namespace ESportsClub.Club
                 var (min, _) = LegacyOpeningMobaTactics.InstructionRange(instruction);
                 tactic.SetInstructionOption(instruction, mobaPlayback.Instructions[i] - min);
             }
+            tactic.CustomLanes = mobaPlayback.CustomLanes;
         }
 
         public void UpdateMobaMatchStatus(LegacyMobaMatchClock clock, LegacyOpeningMobaResult.TeamTotals player,
