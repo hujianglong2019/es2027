@@ -166,7 +166,7 @@ namespace ESportsClub.Club
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
             public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs, spring2018Playoffs, summer2018Playoffs;
-            public LegacyOpeningAiMatchResult.Saved[] spring2019Playoffs, summer2019Playoffs;
+            public LegacyOpeningAiMatchResult.Saved[] spring2019Playoffs, summer2019Playoffs, spring2020Playoffs;
             public LegacyOpeningLeague.WorldCupCareer.Saved[] worldCupCareer;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
@@ -221,8 +221,8 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                var calendarYearEnd = league.Spring2019StartDate.AddYears(1).AddDays(-1);
-                if (days > (calendarYearEnd - league.OpeningDate).Days)
+                var calendarEnd = league.End2020SpringCalendarDate;
+                if (days > (calendarEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
                 league.LoadWorldCupCareer(worldCupCareer, day);
@@ -238,6 +238,8 @@ namespace ESportsClub.Club
                 long summer2018Start = league.Summer2018StartDate.Ticks;
                 long spring2019Start = league.Spring2019StartDate.Ticks;
                 long summer2019Start = league.Summer2019StartDate.Ticks;
+                long spring2020Start = league.Spring2020StartDate.Ticks;
+                int spring2020SeasonId = league.Spring2020StartDate.Year * 1000000;
                 int spring2019SeasonId = league.Spring2019StartDate.Year * 1000000;
                 int summer2019SeasonId = spring2019SeasonId + 1000;
                 int spring2018SeasonId = league.WinterSeasonStartDate.Year * 1000000;
@@ -272,7 +274,7 @@ namespace ESportsClub.Club
                 league.RestoreSpring2018Playoffs(spring2018Playoffs, day);
                 RestoreRegionalCups(league.Summer2018StartDate, league.Spring2019StartDate);
 
-                // Preserve the played spring playoff and both exchanges before resolving July sign-ups.
+                // The November playoff results determine the canonical January sign-up slots.
                 league.RestoreSummer2018AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2018SeasonId &&
                     result.seasonId < spring2019SeasonId), day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2018Start &&
@@ -281,26 +283,34 @@ namespace ESportsClub.Club
                 league.RestoreSummer2018Playoffs(summer2018Playoffs, day);
                 RestoreRegionalCups(league.Spring2019StartDate, league.Summer2019StartDate);
 
-                // The November playoff results determine the canonical January sign-up slots.
+                // Preserve the May playoff and both exchanges before resolving July sign-ups.
                 league.RestoreSpring2019AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2019SeasonId &&
                     result.seasonId < summer2019SeasonId), day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks >= spring2019Start &&
                     result.fixtureTicks < summer2019Start))
                     result.Restore(league, day);
                 league.RestoreSpring2019Playoffs(spring2019Playoffs, day);
-                RestoreRegionalCups(league.Summer2019StartDate, calendarYearEnd.AddDays(1));
+                RestoreRegionalCups(league.Summer2019StartDate, league.Spring2020StartDate);
 
-                // May playoff results determine both the summer league slots and the regional cup draws.
-                league.RestoreSummer2019AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2019SeasonId), day);
-                foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2019Start))
+                league.RestoreSummer2019AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2019SeasonId &&
+                    result.seasonId < spring2020SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2019Start &&
+                    result.fixtureTicks < spring2020Start))
                     result.Restore(league, day);
                 league.RestoreSummer2019Playoffs(summer2019Playoffs, day);
+                RestoreRegionalCups(league.Spring2020StartDate, calendarEnd.AddDays(1));
+
+                league.RestoreSpring2020AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2020SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= spring2020Start))
+                    result.Restore(league, day);
+                league.RestoreSpring2020Playoffs(spring2020Playoffs, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetNextSeasonMembership(day)?.LeagueId != nextCompetitionId)) ||
                     (day >= league.WinterSeasonStartDate && !league.GetSpring2018EndDate(day).HasValue) ||
                     (day >= league.Summer2018StartDate && !league.GetSummer2018EndDate(day).HasValue) ||
                     (day >= league.Spring2019StartDate && !league.GetSpring2019EndDate(day).HasValue) ||
-                    (day >= league.Summer2019StartDate && !league.GetSummer2019EndDate(day).HasValue))
+                    (day >= league.Summer2019StartDate && !league.GetSummer2019EndDate(day).HasValue) ||
+                    (day >= league.Spring2020StartDate && !league.GetSpring2020EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);
@@ -378,6 +388,7 @@ namespace ESportsClub.Club
                 summer2018Playoffs = league.CaptureSummer2018Playoffs(day),
                 spring2019Playoffs = league.CaptureSpring2019Playoffs(day),
                 summer2019Playoffs = league.CaptureSummer2019Playoffs(day),
+                spring2020Playoffs = league.CaptureSpring2020Playoffs(day),
                 worldCupCareer = league.CaptureWorldCupCareer(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)

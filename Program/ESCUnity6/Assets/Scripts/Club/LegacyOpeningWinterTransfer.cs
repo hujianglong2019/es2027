@@ -41,9 +41,9 @@ namespace ESportsClub.Club
 
         internal void ProcessWinterTransferWindow(DateTime day)
         {
-            // Reach the original January window by advancing the newly supported career across New Year.
-            if (day.Date == Spring2019StartDate && ContractMarket.WindowStart(day.Date) == day.Date)
-                winterTransfer ??= new LegacyOpeningWinterTransfer(day.Date);
+            var opened = day.Date;
+            if (IsWinterTransferOpening(opened) && winterTransfer?.OpensOn != opened)
+                winterTransfer = new LegacyOpeningWinterTransfer(opened);
         }
 
         internal LegacyOpeningWinterTransfer.Saved CaptureWinterTransfer() => winterTransfer?.Capture();
@@ -53,9 +53,12 @@ namespace ESportsClub.Club
             if (saved == null || (saved.openedTicks == 0 && !saved.acknowledged))
                 return;
             var opened = new DateTime(saved.openedTicks);
-            if (opened > checkpointDay.Date || opened != Spring2019StartDate || ContractMarket.WindowStart(opened) != opened)
+            if (opened > checkpointDay.Date || !IsWinterTransferOpening(opened))
                 throw new InvalidDataException("Invalid winter transfer window notice in checkpoint.");
             winterTransfer = new LegacyOpeningWinterTransfer(opened, saved.acknowledged);
         }
+
+        private bool IsWinterTransferOpening(DateTime day) =>
+            (day == Spring2019StartDate || day == Spring2020StartDate) && ContractMarket.WindowStart(day) == day;
     }
 }

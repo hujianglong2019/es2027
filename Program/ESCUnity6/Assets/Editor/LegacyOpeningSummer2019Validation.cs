@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -200,16 +199,12 @@ namespace ESportsClub.Editor
                 archive.Statistics?.Player.SequenceEqual(played.Statistics.Player) == true &&
                 new[] { 211, 221 }.All(id => Summer2019Exchanges(league, id, end).SequenceEqual(Summer2019Exchanges(archived, id, end))),
                 "The November scorecard, both exchanges and the still-effective 2019 registration must survive the December checkpoint.");
-            bool rejected = false;
-            try
-            {
-                Reload(archived, new DateTime(2020, 1, 1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejected = true;
-            }
-            Require(rejected, "The migrated checkpoint must reject a date in the unsupported 2020 calendar.");
+            int expectedLeague = played.WinnerTeamId == fixture.Team1Id ? upper : active;
+            var (newYear, january) = Reload(archived, archived.Spring2020StartDate);
+            Require(january == new DateTime(2020, 1, 1) && newYear.GetEnrolledLeagueId(january) == expectedLeague &&
+                newYear.GetMobaResult((LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
+                    .GetMethod("GetSummer2019Playoff", Internal).Invoke(newYear, null))?.WinnerTeamId == played.WinnerTeamId,
+                "The archived November playoff must carry its true winner to the January sign-ups.");
             Debug.Log($"2019 November playoff passed: opponent {opponent}, native winner {played.WinnerTeamId}, both exchanges and December 22 reported and restored.");
         }
 

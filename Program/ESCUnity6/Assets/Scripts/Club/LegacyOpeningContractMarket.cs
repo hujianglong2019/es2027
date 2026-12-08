@@ -399,9 +399,9 @@ namespace ESportsClub.Club
                 yield break;
             }
 
-            var schedules = window.Date >= Summer2019StartDate
-                ? GetDomesticRegularSchedules(GetSummer2019Fixtures, window)
-                : GetDomesticRegularSchedules(GetSpring2019Fixtures, window);
+            Func<int, DateTime, IReadOnlyList<LegacyRegularSchedule.Fixture>> getFixtures = window.Date >= Spring2020StartDate
+                ? GetSpring2020Fixtures : window.Date >= Summer2019StartDate ? GetSummer2019Fixtures : GetSpring2019Fixtures;
+            var schedules = GetDomesticRegularSchedules(getFixtures, window);
             foreach (var schedule in schedules)
             {
                 int leagueId = schedule[0].SeasonId % 1000;
