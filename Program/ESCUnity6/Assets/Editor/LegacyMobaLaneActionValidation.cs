@@ -17,6 +17,7 @@ public static class LegacyMobaLaneActionValidation
         VerifyLaneDuringSuspendedEvent();
         VerifyLaneCanReachNexus();
         VerifyJungleAndRecall();
+        VerifyContestedRecall();
         VerifyOriginalSkillTable();
         Debug.Log("Legacy MOBA lane action validation passed.");
     }
@@ -129,6 +130,33 @@ public static class LegacyMobaLaneActionValidation
         jungle.Tick(lastTick + 3);
         Check(jungle.Position == fountain && jungle.CurrentHealth == jungle.MaximumHealth,
             "The third recall update returns the hero to its own fountain and restores health.");
+    }
+
+    private static void VerifyContestedRecall()
+    {
+        var arena = new Arena();
+        var blue = arena.Blue[(int)Role.Mid];
+        var red = arena.Red[(int)Role.Mid];
+        for (int tick = 21; tick <= 80; tick++)
+        {
+            arena.Field.Tick(tick);
+            blue.Tick(tick);
+            red.Tick(tick);
+            if (LegacyMobaBattlefield.GridDistance(blue.Position, red.Position) > 2)
+                continue;
+
+            red.CurrentHealth = 1;
+            Check(arena.Actions.TickRecall(red) && red.Travel.MovementEnabled &&
+                red.Travel.Target == new Vector2Int(17, 17),
+                "A threatened hero heads toward its fountain instead of channeling in enemy range.");
+            red.Travel.AdvanceMovement(false, () => { }, _ => true);
+            red.Travel.AdvanceMovement(false, () => { }, _ => true);
+            Check(red.Travel.Position != new Vector2Int(17, 17),
+                "Choosing a safe recall does not teleport the hero.");
+            return;
+        }
+
+        throw new InvalidOperationException("The two middle-lane heroes must meet to exercise threatened recall.");
     }
 
     private static void VerifyOriginalSkillTable()

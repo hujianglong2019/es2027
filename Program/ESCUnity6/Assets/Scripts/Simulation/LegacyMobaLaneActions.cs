@@ -127,6 +127,7 @@ namespace ESportsClub.Simulation
                     state.TemporaryTicks = 0;
                 state.JungleTarget = null;
                 state.Recalling = false;
+                state.ChannelingRecall = false;
             }
             skills.Tick(hero);
         }
@@ -146,11 +147,32 @@ namespace ESportsClub.Simulation
 
                 state.JungleTarget = null;
                 state.Recalling = true;
+            }
+
+            if (!state.ChannelingRecall)
+            {
+                // MPlayerMoveToSavePosition precedes MPlayerBackBase in the original tree.
+                var tile = hero.Position;
+                bool atBaseGate = tile == new Vector2Int(1, 1) || tile == new Vector2Int(16, 16);
+                if (!atBaseGate)
+                {
+                    if (world.PlayersWithin(1 - hero.Side, tile, 2).Count > 0)
+                    {
+                        MoveTo(hero, world.Fountain(hero.Side));
+                        return true;
+                    }
+                    hero.LeaveAmbientFight();
+                }
+
                 hero.Travel.BeginRecall();
+                state.ChannelingRecall = true;
             }
 
             if (hero.Travel.AdvanceRecall(hero.ReturnToFountain))
+            {
                 state.Recalling = false;
+                state.ChannelingRecall = false;
+            }
             return true;
         }
 
@@ -426,7 +448,7 @@ namespace ESportsClub.Simulation
         {
             public Lane Lane, TemporaryLane;
             public int TemporaryTicks;
-            public bool WaitingForGroup, Defending, Recalling;
+            public bool WaitingForGroup, Defending, Recalling, ChannelingRecall;
             public LegacyMobaMonsterCombat JungleTarget;
             public float PushMultiplier = 1;
         }
