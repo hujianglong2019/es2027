@@ -191,6 +191,30 @@ namespace ESportsClub.Editor
             Debug.Log("Cup circuit passed: five original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
         }
 
+
+        internal static void ValidateSummerRegistration(LegacyOpeningLeague completed, LegacyOpeningHomeView home)
+        {
+            var events = new[] { (Id: 22, Month: 7, First: 21), (Id: 29, Month: 9, First: 4), (Id: 32, Month: 10, First: 7) };
+            foreach (var cup in events)
+            {
+                var registration = new DateTime(2017, cup.Month, 1);
+                var firstMatch = new DateTime(2017, cup.Month, cup.First);
+                var league = Restore(completed, registration);
+                Invoke(Read(league, "CupRegistration"), "ProcessDay", registration);
+                Invoke(home, "Show", league, registration);
+                FindButton(home, "Toggle Cup Registration " + cup.Id).onClick.Invoke();
+                FindButton(home, "Confirm Cup Registration").onClick.Invoke();
+                var fixture = league.GetDuePlayerFixture(firstMatch, _ => false);
+                var saved = Restore(league, registration);
+                var restored = saved.GetDuePlayerFixture(firstMatch, _ => false);
+                Require(fixture is { IsCup: true, BestOf: 1 } && restored != null && fixture.CompetitionId == cup.Id &&
+                    restored.CompetitionId == cup.Id && restored.Team2Id == fixture.Team2Id &&
+                    saved.GetEnrolledLeagueId(registration) == 221,
+                    "An accepted summer cup must preserve its actual qualifier and the player's promoted league when restored.");
+            }
+            Debug.Log("Summer cup registration passed for the Rose Challenge, Paladin Challenge and Tokyo Open after a real league change.");
+        }
+
         private static void Advance(LegacyOpeningLeague league, DateTime day) =>
             typeof(LegacyOpeningLeague).GetMethod("AdvanceOpeningCupThrough", Internal).Invoke(league, new object[] { day });
 

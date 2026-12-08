@@ -284,6 +284,8 @@ namespace ESportsClub.Editor
                         finalReload.GetAiResult(match) != null),
                     "Each background summer league must persist its 132 results and final standings.");
             }
+            if (leagueId == 221)
+                LegacyOpeningCupValidation.ValidateSummerRegistration(finalReload, home);
             Debug.Log($"Domestic summer world passed with active {leagueId}: 264 other-division AI results and both final tables persisted.");
             Debug.Log($"Summer division {leagueId} passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
         }
