@@ -58,6 +58,16 @@ namespace ESportsClub.Editor
             Require(played?.Statistics != null && card?.gameObject.activeInHierarchy == true &&
                 league.GetStandings(first).SettledMatches == 6, "The native August opener must update the active table and open its scorecard.");
             card.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+            var dateButton = (Button)typeof(LegacyOpeningHomeView).GetField("dateButton", Internal).GetValue(home);
+            dateButton.onClick.Invoke();
+            var calendar = home.transform.Find("Club Schedule/Schedule Panel");
+            var title = calendar.Find("Schedule Title").GetComponent<Text>();
+            Require(title.text == "2019 夏季赛程", "The August calendar must identify the current summer season.");
+            calendar.Find("Toggle Standings").GetComponent<Button>().onClick.Invoke();
+            Require(title.text == "2019 夏季积分榜" &&
+                calendar.Find("League Standings/Standings Coverage").GetComponent<Text>().text.Contains("6/6"),
+                "The summer standings panel must show all six completed fixtures after the native opener.");
+            calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             var (restored, resumedDay) = Reload(league, first);
             var canonical = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
                 .GetMethod("GetSummer2019PlayerFixture", Internal).Invoke(restored, new object[] { resumedDay });
@@ -92,6 +102,11 @@ namespace ESportsClub.Editor
             advancing = ContinueSummer2019Calendar(home, advance, close);
             while (advancing.MoveNext())
                 yield return advancing.Current;
+            dateButton.onClick.Invoke();
+            Require(title.text == "2019 夏季积分榜" &&
+                calendar.Find("League Standings/Standings Coverage").GetComponent<Text>().text.Contains("132/132"),
+                "The regular-season close must show the final summer standings automatically.");
+            calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             var (final, day) = Reload(restored, close);
             Require(day == close && historical.All(table => table.Rows.SequenceEqual(final.GetStandings(table.ThroughDate).Rows)),
                 "The calendar must settle on November 26 while retaining five historical tables.");
