@@ -17,6 +17,7 @@ public static class LegacyMobaLaneActionValidation
         VerifyLaneDuringSuspendedEvent();
         VerifyLaneCanReachNexus();
         VerifyJungleAndRecall();
+        VerifyJungleCampReselection();
         VerifyContestedRecall();
         VerifyOriginalSkillTable();
         Debug.Log("Legacy MOBA lane action validation passed.");
@@ -130,6 +131,25 @@ public static class LegacyMobaLaneActionValidation
         jungle.Tick(lastTick + 3);
         Check(jungle.Position == fountain && jungle.CurrentHealth == jungle.MaximumHealth,
             "The third recall update returns the hero to its own fountain and restores health.");
+    }
+
+    private static void VerifyJungleCampReselection()
+    {
+        var arena = new Arena();
+        var jungle = arena.Blue[(int)Role.Jungle];
+        for (int tick = 21; tick <= 40; tick++)
+            arena.Field.Tick(tick);
+
+        arena.Actions.TickDecision(jungle, 40);
+        Check(jungle.Travel.Target == new Vector2Int(4, 7), "The first jungle decision targets the nearest camp.");
+        typeof(LegacyMobaBattlefieldPlayer).GetProperty(nameof(jungle.Position)).SetValue(jungle, new Vector2Int(10, 3));
+
+        arena.Actions.TickDecision(jungle, 41);
+        Check(jungle.Travel.Target == new Vector2Int(4, 7), "An uninterrupted jungler keeps its current live camp.");
+
+        arena.Actions.TickDecision(jungle, 43);
+        Check(jungle.Travel.Target == new Vector2Int(10, 3),
+            "Returning from an event reselects the closest live camp from the new position.");
     }
 
     private static void VerifyContestedRecall()

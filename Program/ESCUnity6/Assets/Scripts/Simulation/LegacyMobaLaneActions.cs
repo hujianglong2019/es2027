@@ -92,6 +92,10 @@ namespace ESportsClub.Simulation
         internal void TickDecision(LegacyMobaHeroActor hero, int tick, bool suspendEvent)
         {
             var state = State(hero);
+            // MPlayerJungle.OnStart selects a camp again after an event interrupts the jungle branch.
+            if (state.LastLaneDecisionTick != tick - 1)
+                state.JungleTarget = null;
+            state.LastLaneDecisionTick = tick;
 
             if (TickRecall(hero))
                 return;
@@ -447,7 +451,7 @@ namespace ESportsClub.Simulation
         private sealed class HeroDecision
         {
             public Lane Lane, TemporaryLane;
-            public int TemporaryTicks;
+            public int TemporaryTicks, LastLaneDecisionTick = -1;
             public bool WaitingForGroup, Defending, Recalling, ChannelingRecall;
             public LegacyMobaMonsterCombat JungleTarget;
             public float PushMultiplier = 1;
