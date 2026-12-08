@@ -7,7 +7,6 @@ namespace ESportsClub.Simulation
 {
     public sealed class LegacyMobaMap
     {
-        public enum Lane { TopLane, MidLane, BotLane, Base, None }
         public enum Region { Lane, Jungle }
 
         public readonly struct Tile
@@ -78,25 +77,25 @@ namespace ESportsClub.Simulation
         public Tile? GetTile(Vector2Int position) =>
             IsOnBoard(position) ? tiles[position.x, position.y] : null;
 
-        public IReadOnlyList<Vector2Int> GetLanePath(Lane lane)
+        public IReadOnlyList<Vector2Int> GetLanePath(LegacyMobaLane lane)
         {
             if ((uint)lane >= routes.Length)
                 throw new ArgumentOutOfRangeException(nameof(lane));
             return routes[(int)lane];
         }
 
-        public Lane GetLane(Vector2Int position)
+        public LegacyMobaLane GetLane(Vector2Int position)
         {
             if (position == new Vector2Int(1, 1) || position == new Vector2Int(16, 16))
-                return Lane.Base;
+                return LegacyMobaLane.Base;
             for (int lane = 0; lane < routes.Length; lane++)
             {
                 foreach (Vector2Int step in routes[lane])
                     if (step == position)
-                        return (Lane)lane;
+                        return (LegacyMobaLane)lane;
             }
 
-            return Lane.None;
+            return LegacyMobaLane.None;
         }
 
         private static bool IsOnBoard(Vector2Int position) =>
