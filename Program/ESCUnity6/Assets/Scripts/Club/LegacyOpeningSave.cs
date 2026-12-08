@@ -53,7 +53,7 @@ namespace ESportsClub.Club
         internal sealed class CompletedDraft
         {
             public long fixtureTicks;
-            public int opponent, gameNumber;
+            public int opponent, gameNumber, seasonId, matchId;
             public bool hasSimulationSeed;
             public int simulationSeed;
             public int[] playerBans, opponentBans, playerHeroes, opponentHeroes, playerSkills;
@@ -112,10 +112,10 @@ namespace ESportsClub.Club
                 var date = new DateTime(fixtureTicks);
                 if (isCup && date.Date <= day)
                     league.PrepareOpeningCupResult(date, seasonId);
-                if (date.Date > day || league.GetScheduledPlayerFixture(date) is not { } fixture ||
-                    fixture.Date != date || fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
+                if (date.Date > day || league.FindScheduledPlayerFixture(date, seasonId, matchId) is not { } fixture ||
+                    fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
                     fixture.IsPromotionPlayoff != isPromotionPlayoff || fixture.IsCup != isCup ||
-                    fixture.SeasonId != seasonId || fixture.MatchId != matchId)
+                    league.GetDuePlayerFixture(date, _ => false) != fixture)
                     throw new InvalidDataException("The saved result does not match its opening fixture.");
 
                 LegacyOpeningMobaResult.Scorecard statistics = null;
@@ -219,7 +219,9 @@ namespace ESportsClub.Club
                 league.RestoreOpeningCups(openingCup, openingCups, day, spring: true);
                 int firstSeasonId = league.RegularFixtures[0].SeasonId;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
-                var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks).ToArray();
+                var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks)
+                    .ThenBy(result => result.isCup).ThenBy(result => result.seasonId).ThenBy(result => result.matchId)
+                    .ThenBy(result => result.gameNumber).ToArray();
                 league.RestoreAiResults(league.RegularFixtures, aiMatchResults?.Where(result => result.seasonId == firstSeasonId), day);
                 league.RestorePromotionLeague(promotionLeagueResults, day);
                 league.RestoreTopLeague(topLeagueResults, day);

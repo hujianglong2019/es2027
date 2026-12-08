@@ -57,6 +57,9 @@ namespace ESportsClub.Club
             matchResults.Values.Where(result => result.Fixture.BestOf == 1)
                 .Concat(seriesGames.Values.SelectMany(games => games))
                 .OrderBy(result => result.Fixture.Date)
+                .ThenBy(result => result.Fixture.IsCup)
+                .ThenBy(result => result.Fixture.SeasonId)
+                .ThenBy(result => result.Fixture.MatchId)
                 .ThenBy(result => result.GameNumber);
     }
 }

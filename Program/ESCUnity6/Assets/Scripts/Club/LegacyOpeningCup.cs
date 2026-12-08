@@ -57,8 +57,8 @@ namespace ESportsClub.Club
         internal void PrepareOpeningCupResult(DateTime day, int seasonId) =>
             GetOpeningCup(seasonId % 1000000).AdvanceThrough(day.Date);
 
-        internal PlayerFixture GetOpeningCupFixture(DateTime day) => openingCups.Values
-            .Select(cup => cup.GetPlayerFixture(day.Date)).FirstOrDefault(fixture => fixture != null);
+        internal IEnumerable<PlayerFixture> GetOpeningCupFixtures(DateTime day) => openingCups.Values
+            .Select(cup => cup.GetPlayerFixture(day.Date)).Where(fixture => fixture != null).OrderBy(fixture => fixture.MatchId);
 
         private LeagueTeam GetOpeningCupOpponent(int teamId) => openingCups.Values
             .Select(cup => cup.GetOpponent(teamId)).FirstOrDefault(team => team != null);

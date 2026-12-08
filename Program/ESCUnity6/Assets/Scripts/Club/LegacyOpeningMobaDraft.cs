@@ -109,6 +109,7 @@ namespace ESportsClub.Club
             return new LegacyOpeningSave.CompletedDraft
             {
                 fixtureTicks = Fixture.Date.Ticks, opponent = Fixture.Team2Id, gameNumber = GameNumber,
+                seasonId = Fixture.SeasonId, matchId = Fixture.MatchId,
                 hasSimulationSeed = simulationSeed.HasValue, simulationSeed = simulationSeed.GetValueOrDefault(),
                 playerBans = playerBans.ToArray(), opponentBans = opponentBans.ToArray(),
                 playerHeroes = playerPicks.Select(pick => pick.Value.HeroId).ToArray(),
@@ -124,7 +125,9 @@ namespace ESportsClub.Club
                 return null;
             var draft = league.CreateDueMobaDraft(day, _ => false);
             int savedGame = saved.gameNumber == 0 ? 1 : saved.gameNumber;
+            bool hasFixtureId = saved.seasonId != 0 || saved.matchId != 0;
             if (draft.Fixture.Date.Ticks != saved.fixtureTicks || draft.Fixture.Team2Id != saved.opponent ||
+                (hasFixtureId && (draft.Fixture.SeasonId != saved.seasonId || draft.Fixture.MatchId != saved.matchId)) ||
                 draft.GameNumber != savedGame ||
                 saved.playerBans?.Length != 3 || saved.opponentBans?.Length != 3 ||
                 saved.playerHeroes?.Length != 5 || saved.opponentHeroes?.Length != 5 || saved.playerSkills?.Length != 5)

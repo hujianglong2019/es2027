@@ -509,9 +509,10 @@ namespace ESportsClub.Club
                 throw new ArgumentNullException(nameof(input));
             if (clock == null)
                 throw new ArgumentNullException(nameof(clock));
-            if (GetScheduledPlayerFixture(input.Fixture.Date) != input.Fixture)
+            if (!GetScheduledPlayerFixtures(input.Fixture.Date).Contains(input.Fixture))
                 throw new ArgumentException("The simulated fixture does not belong to this opening league.", nameof(input));
-            if (matchResults.ContainsKey(input.Fixture) || input.GameNumber != GetNextMobaGameNumber(input.Fixture))
+            if (FindUnfinishedPlayerFixture(input.Fixture.Date, _ => false) != input.Fixture ||
+                input.GameNumber != GetNextMobaGameNumber(input.Fixture))
                 return false;
             if (clock.Result is not { } finish)
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
@@ -530,20 +531,32 @@ namespace ESportsClub.Club
             return matchResults.TryGetValue(fixture, out var result) ? result : null;
         }
 
-        internal PlayerFixture GetScheduledPlayerFixture(DateTime day)
+        internal PlayerFixture GetScheduledPlayerFixture(DateTime day) => GetScheduledPlayerFixtures(day).FirstOrDefault();
+
+        internal IEnumerable<PlayerFixture> GetScheduledPlayerFixtures(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
-            if (firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture))
+            if (GetLeagueOrFriendlyFixture(day.Date) is { } leagueFixture)
+                yield return leagueFixture;
+            foreach (var fixture in GetOpeningCupFixtures(day.Date))
+                yield return fixture;
+        }
+
+        internal PlayerFixture FindScheduledPlayerFixture(DateTime date, int seasonId, int matchId) =>
+            GetScheduledPlayerFixtures(date).SingleOrDefault(fixture =>
+                fixture.Date == date && fixture.SeasonId == seasonId && fixture.MatchId == matchId);
+
+        private PlayerFixture GetLeagueOrFriendlyFixture(DateTime day)
+        {
+            if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
-            if (GetOpeningCupFixture(day) is { } cupFixture)
-                return cupFixture;
-            if (day.Date >= NextSeasonStartDate)
+            if (day >= NextSeasonStartDate)
             {
-                if (GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day.Date, out fixture))
+                if (GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day, out fixture))
                     return fixture;
-                return GetWinterPlayoffDate(day)?.Date == day.Date ? GetWinterPlayoff() : null;
+                return GetWinterPlayoffDate(day)?.Date == day ? GetWinterPlayoff() : null;
             }
-            return day.Date >= RegularSeasonEndDate && GetPromotionPlayoff() is { } playoff && playoff.Date.Date == day.Date
+            return day >= RegularSeasonEndDate && GetPromotionPlayoff() is { } playoff && playoff.Date.Date == day
                 ? playoff : null;
         }
 
@@ -616,14 +629,14 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (fixture == null)
                 throw new ArgumentNullException(nameof(fixture));
-            if (GetScheduledPlayerFixture(fixture.Date) != fixture)
+            if (!GetScheduledPlayerFixtures(fixture.Date).Contains(fixture))
                 throw new ArgumentException("The selected fixture does not belong to this opening league.", nameof(fixture));
             var opponent = GetMatchTeam(fixture.Team2Id);
             return config.MatchMedia.Predict(fixture.Date, PlayerTeam, opponent);
         }
 
         private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
-            GetScheduledPlayerFixture(day) is { } match && !matchResults.ContainsKey(match) && !isFinished(match) ? match : null;
+            GetScheduledPlayerFixtures(day).FirstOrDefault(match => !matchResults.ContainsKey(match) && !isFinished(match));
 
         private IReadOnlyDictionary<DateTime, PlayerFixture> IndexPlayerFixtures(
             IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, int playerSlotClubId, IReadOnlyList<FriendlyFixture> friendlies)

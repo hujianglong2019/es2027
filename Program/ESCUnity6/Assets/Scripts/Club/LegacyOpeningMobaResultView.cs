@@ -80,12 +80,13 @@ namespace ESportsClub.Club
             continueSeries = null;
         }
 
-        internal void Show(LegacyOpeningLeague league, LegacyOpeningMobaResult result, Action continueSeries = null)
+        internal void Show(LegacyOpeningLeague league, LegacyOpeningMobaResult result,
+            Action continueMatchDay = null, bool nextFixture = false)
         {
             this.league = league;
-            this.continueSeries = continueSeries;
+            continueSeries = continueMatchDay;
             games = league.GetMobaGames(result.Fixture);
-            closeLabel.text = continueSeries == null ? "返回" : "下一局";
+            closeLabel.text = continueMatchDay == null ? "返回" : nextFixture ? "下一场" : "下一局";
             var player = league.GetMatchTeam(result.Fixture.Team1Id);
             var opponent = league.GetMatchTeam(result.Fixture.Team2Id);
             var (blue, red) = league.GetMobaSeriesScore(result.Fixture);
