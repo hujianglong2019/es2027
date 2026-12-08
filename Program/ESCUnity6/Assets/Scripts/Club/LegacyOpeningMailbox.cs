@@ -130,7 +130,7 @@ namespace ESportsClub.Club
             var cupAward = RefreshCupRewardGroups();
             var registration = RefreshRegistrationGroups();
             var transfer = RefreshWinterTransferGroup();
-            RefreshSponsorGroups();
+            var sponsor = RefreshSponsorGroups();
             var training = RefreshTrainingGroups();
             var injury = RefreshInjuryGroups();
             var social = RefreshSocialGroups();
