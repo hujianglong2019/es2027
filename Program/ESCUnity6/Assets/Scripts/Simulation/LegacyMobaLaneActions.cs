@@ -53,13 +53,6 @@ namespace ESportsClub.Simulation
             state.JungleTarget = null;
         }
 
-        public void ClearLane(LegacyMobaHeroActor hero)
-        {
-            HeroDecision state = State(hero);
-            state.Lane = Lane.None;
-            state.JungleTarget = null;
-        }
-
         public void AssignTemporaryLane(LegacyMobaHeroActor hero, Lane lane, int ticks)
         {
             if ((uint)lane >= 3)

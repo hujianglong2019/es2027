@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using ESportsClub.Configuration;
 using UnityEngine;
+using Random = System.Random;
 using XLua;
 using static ESportsClub.Club.LegacyOpeningConfig;
 

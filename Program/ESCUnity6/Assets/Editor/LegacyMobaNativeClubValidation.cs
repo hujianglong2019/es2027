@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -10,6 +11,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
 
 namespace ESportsClub.Editor
 {
@@ -59,7 +61,7 @@ namespace ESportsClub.Editor
 
                     LegacyOpeningMobaMatchInput started = null;
                     LegacyOpeningMobaMatchRunResult? reported = null;
-                    int progressUpdates = 0;
+                    var progress = new List<(int Tick, Totals Player, Totals Opponent)>();
                     home.SetMobaMatchRunner((input, done) =>
                     {
                         started = input;
@@ -69,7 +71,7 @@ namespace ESportsClub.Editor
                             done(result);
                         }, (clock, player, opponent) =>
                         {
-                            progressUpdates++;
+                            progress.Add((clock.TickCount, player, opponent));
                             home.UpdateMobaMatchStatus(clock, player, opponent);
                         });
                     });
@@ -96,14 +98,14 @@ namespace ESportsClub.Editor
                     double runUntil = Time.realtimeSinceStartupAsDouble + TimeoutSeconds;
                     while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < runUntil)
                     {
-                        if (progressUpdates > 0 && board != null && board.gameObject.activeInHierarchy)
+                        if (progress.Count > 0 && board != null && board.gameObject.activeInHierarchy)
                         {
                             var status = Bound<Text>(board, "turnTip");
                             scoreWasVisible |= status != null && status.text.Contains("击杀") && RendersFullLabel(status);
                         }
                         yield return null;
                     }
-                    Require(!home.IsMobaMatchRunning && progressUpdates > 1 && scoreWasVisible &&
+                    Require(!home.IsMobaMatchRunning && progress.Count > 1 && scoreWasVisible &&
                         started?.Fixture == fixture && started.Seed == seed,
                         "The production match must advance real ticks and show the live score before settlement.");
                     Require(started.Player.Starters.Select(starter => starter.HeroId).SequenceEqual(
@@ -124,6 +126,25 @@ namespace ESportsClub.Editor
                         played.Reason == finish.Clock.Result.Value.Reason && played.FinishedTick > LegacyMobaMatchClock.StartingTick &&
                         played.Player.Equals(finish.Player) && played.Opponent.Equals(finish.Opponent) && played.Seed == seed,
                         "The saved BO1 result must equal the native engine's final clock and team totals.");
+
+                    Require(played.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed &&
+                        played.Player.Kills + played.Opponent.Kills > 0 && played.Player.Towers + played.Opponent.Towers > 0,
+                        "Both fixed opening fixtures must finish through actual hero and tower combat.");
+
+                    if (!friendly)
+                    {
+                        LegacyOpeningMobaMatchRunResult? repeated = null;
+                        var repeatedProgress = new List<(int Tick, Totals Player, Totals Opponent)>();
+                        var repeat = LegacyMobaNativeRunner.Run(started, result => repeated = result,
+                            (clock, player, opponent) => repeatedProgress.Add((clock.TickCount, player, opponent)));
+                        while (repeat.MoveNext())
+                            yield return repeat.Current;
+                        Require(repeated is { } second && second.Clock.Result.HasValue &&
+                            second.Clock.Result.Value.WinnerSide == played.WinnerSide &&
+                            second.Clock.Result.Value.Reason == played.Reason && second.Clock.TickCount == played.FinishedTick &&
+                            progress.SequenceEqual(repeatedProgress),
+                            "The same BP and seed must reproduce the match's progress and result.");
+                    }
 
                     Click(Bound<Button>(home, "dateButton"));
                     var schedule = home.transform.Find("Club Schedule/Schedule Panel");
@@ -154,8 +175,10 @@ namespace ESportsClub.Editor
                         yield return null;
                     Require(ShowsDueMatch(home, next.Date.Date),
                         "The normal Continue button must advance past the settled match to the next pregame.");
+                    var firstKill = progress.First(sample => sample.Player.Kills + sample.Opponent.Kills > 0);
+                    var firstTower = progress.First(sample => sample.Player.Towers + sample.Opponent.Towers > 0);
                     Debug.Log(FormattableString.Invariant(
-                        $"Native BO1 club flow passed for {day:yyyy-MM-dd} (seed {seed}, tick {played.FinishedTick}, {score})."));
+                        $"Native BO1 club flow passed for {day:yyyy-MM-dd} (seed {seed}, tick {played.FinishedTick}, {score}, {played.Reason}). Kills {played.Player.Kills}-{played.Opponent.Kills}, towers {played.Player.Towers}-{played.Opponent.Towers}, dragons {played.Player.Dragons}-{played.Opponent.Dragons}. First nonzero samples: kills tick {firstKill.Tick}, towers tick {firstTower.Tick}."));
                 }
                 finally
                 {

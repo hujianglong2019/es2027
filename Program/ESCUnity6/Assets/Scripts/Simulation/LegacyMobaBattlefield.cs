@@ -153,6 +153,9 @@ namespace ESportsClub.Simulation
 
         public void ClearCreeps(int side, Vector2Int position, int range) => creeps.Clear(side, position, range);
 
+        internal LegacyMobaCombatActor FindLaneCreep(int side, LegacyMobaLane lane, Vector2Int position, int range) =>
+            creeps.FindTarget(side, lane, position, range);
+
         public static int GridDistance(Vector2Int a, Vector2Int b) =>
             Mathf.Max(Mathf.Abs(a.x - b.x), Mathf.Abs(a.y - b.y));
 

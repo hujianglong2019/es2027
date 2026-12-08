@@ -1,0 +1,383 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Club;
+using UnityEngine;
+using Ability = ESportsClub.Simulation.LegacyMobaHeroActor.Ability;
+using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
+using Lane = ESportsClub.Simulation.LegacyMobaLane;
+using Option = ESportsClub.Simulation.LegacyMobaBattleOptionKind;
+using Position = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
+using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
+
+namespace ESportsClub.Simulation
+{
+    internal sealed class LegacyMobaNativeRuntime : ILegacyMobaMatchRuntime, ILegacyMobaHeroActions
+    {
+        private const int MaxBattleRounds = 512;
+        private const int FollowUpPushTicks = 20;
+        private static readonly Lane[] StandardLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
+        private readonly LegacyOpeningMobaMatchInput.Side[] sides;
+        private readonly LegacyMobaHeroActor[][] heroes;
+        private readonly LegacyMobaRandom random;
+        private readonly LegacyMobaRandom optionRandom;
+        private readonly LegacyMobaLaneActions laneActions;
+        private readonly LegacyMobaOriginalBattleRules battleRules;
+        private readonly LegacyMobaBattlefield battlefield;
+        private readonly HashSet<LegacyMobaHeroActor> ready = new();
+        private readonly HashSet<LegacyMobaHeroActor> waitingAtTower = new();
+        private LegacyMobaScheduledEvent encounter;
+        private LegacyMobaHeroActor[][] participants;
+
+        internal LegacyMobaNativeRuntime(LegacyOpeningMobaMatchInput input)
+        {
+            sides = new[] { input.Player, input.Opponent };
+            random = input.CreateSimulationRandom();
+            // Fast play picks blue's options on a separate stream. Seed both streams for a repeatable run.
+            optionRandom = input.CreateSimulationRandom();
+            battleRules = LegacyMobaOriginalBattleRules.LoadOriginal(() => (battlefield?.TickCount ??
+                LegacyMobaMatchClock.StartingTick) * LegacyMobaMatchClock.SecondsPerTick / 60);
+            laneActions = new LegacyMobaLaneActions(random, battleRules);
+            var catalog = LegacyMobaHeroCatalog.LoadOriginal();
+            heroes = sides.Select(side => side.Starters.Select(starter =>
+                new LegacyMobaHeroActor(side.Index, starter, catalog, random, this)).ToArray()).ToArray();
+            battlefield = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), heroes[0], heroes[1]);
+            laneActions.BindBattlefield(battlefield);
+
+            foreach (var side in heroes)
+                foreach (var hero in side)
+                    if (hero.Role != Position.Jungle)
+                        laneActions.AssignLane(hero, StandardLanes[(int)hero.Role]);
+
+            Match = new LegacyMobaMatchSimulation(input, battlefield, this, random, usesDelaysBetweenTicks: false);
+        }
+
+        internal LegacyMobaMatchSimulation Match { get; }
+
+        internal Totals GetTotals(int side) => new(KillCount(side), battlefield.TowerKills(side), battlefield.DragonKills(side));
+
+        public LegacyMobaEventSide GetSide(int side) => new(KillCount(side), heroes[side].Sum(hero => hero.Gold),
+            heroes[side].Count(hero => hero.IsDead), GetInstruction(side, Instruction.JungleGank),
+            GetInstruction(side, Instruction.MidGank), 0);
+
+        public LegacyMobaEventWave GetLaneWave(int side, Lane lane) => battlefield.GetLaneWave(side, lane);
+
+        public IReadOnlyList<Position> GetLanePlayers(int side, Lane lane) =>
+            heroes[side].Where(hero => hero.HasLaneTask(lane)).Select(hero => hero.Role).ToArray();
+
+        public bool IsDead(int side, Position position) => heroes[side][(int)position].IsDead;
+
+        public bool HasTask(int side, Position position) => laneActions.GetAssignedLane(heroes[side][(int)position]) != Lane.None;
+
+        public void AssignLane(int side, Position position, Lane lane) => laneActions.AssignLane(heroes[side][(int)position], lane);
+
+        // Spirit retention gates talent selection in the career auto-battler.
+        public void ApplyPhase(LegacyMobaEventPhase phase, int spiritRetention) { }
+
+        // Club fast play uses the captured instructions and applies route changes through the scheduler.
+        public void LoadTeamTactics(int precedingTick) { }
+
+        public void TickTeam(int side, int tick) { }
+
+        public void ApplyStrategy(int inferiorSide, bool refreshDefence, bool inLate, bool deepLate,
+            Lane dominantLane, float advantagePushMultiplier)
+        {
+            for (int pass = 0; pass < heroes.Length; pass++)
+            {
+                bool defending = pass == 1;
+                int side = defending ? inferiorSide : 1 - inferiorSide;
+                foreach (var hero in heroes[side])
+                {
+                    laneActions.SetStrategy(hero, defending, defending ? 1 : advantagePushMultiplier);
+                    if (!inLate)
+                        continue;
+
+                    var lane = StandardLanes[(int)hero.Role];
+                    if (deepLate)
+                    {
+                        lane = defending && hero.Role is (Position.Top or Position.Mid)
+                            ? lane == dominantLane ? Lane.BotLane : lane
+                            : dominantLane;
+                    }
+                    else if (defending)
+                    {
+                        lane = laneActions.GetAssignedLane(heroes[1 - side][(int)hero.Role]);
+                        if (lane == Lane.None)
+                            lane = StandardLanes[(int)hero.Role];
+                    }
+
+                    laneActions.AssignLane(hero, lane);
+                }
+            }
+        }
+
+        public void SetScheduledEvent(LegacyMobaScheduledEvent active)
+        {
+            encounter = active;
+            ready.Clear();
+            waitingAtTower.Clear();
+            foreach (var side in heroes)
+                foreach (var hero in side)
+                    hero.SetScheduledEvent(null);
+
+            if (active == null)
+            {
+                participants = null;
+                return;
+            }
+
+            var attackers = SelectParticipants(active.AttackingSide, active.Attackers);
+            var defenders = SelectParticipants(1 - active.AttackingSide, active.Defenders);
+            participants = active.AttackingSide == 0 ? new[] { attackers, defenders } : new[] { defenders, attackers };
+            foreach (var side in participants)
+                foreach (var hero in side)
+                    hero.SetScheduledEvent(active);
+        }
+
+        public void TickDecision(LegacyMobaHeroActor hero, int tick)
+        {
+            if (hero.ScheduledEvent == null || Match.Events.Phase == LegacyMobaEventPhase.AdvantageDefence)
+            {
+                laneActions.TickDecision(hero, tick);
+                return;
+            }
+
+            if (laneActions.TickRecall(hero))
+                return;
+
+            hero.Travel.MovementEnabled = true;
+            if (!Match.Events.InLate &&
+                (encounter.Type == LegacyMobaEventType.Combat ||
+                 encounter.Type == LegacyMobaEventType.Gank && hero.Side == encounter.AttackingSide) &&
+                hero.CurrentHealth < hero.MaximumHealth * hero.MinimumCombatHealthFraction)
+            {
+                hero.Travel.SeekSafeRecall();
+                ready.Remove(hero);
+                laneActions.TickRecall(hero);
+                return;
+            }
+
+            if (Match.Events.InLate)
+            {
+                var teammates = participants[hero.Side];
+                bool waiting = waitingAtTower.Contains(hero);
+                int radius = waiting ? 1 : 3;
+                if (teammates.Any(teammate => LegacyMobaBattlefield.GridDistance(hero.Position, teammate.Position) > radius))
+                {
+                    var tower = battlefield.OuterLiveTower(hero.Side, encounter.Lane);
+                    hero.Travel.Target = new Vector2Int(tower.Position.X, tower.Position.Y);
+                    waitingAtTower.Add(hero);
+                    return;
+                }
+
+                foreach (var teammate in teammates)
+                    waitingAtTower.Remove(teammate);
+            }
+
+            hero.Travel.Target = GetEventTarget(hero);
+            if (hero.Travel.AtTarget)
+                ready.Add(hero);
+        }
+
+        public void TickSkills(LegacyMobaHeroActor hero) => laneActions.TickSkills(hero);
+
+        public bool HasLaneTask(LegacyMobaHeroActor hero, Lane lane) => laneActions.HasLaneTask(hero, lane);
+
+        public float LostCreeps(LegacyMobaHeroActor hero, IReadOnlyList<LegacyMobaBattlefieldPlayer> enemies, bool forGold) =>
+            laneActions.LostCreeps(hero, enemies, forGold);
+
+        public void TickTeamFights(int tick)
+        {
+            if (encounter == null)
+                return;
+
+            var attackers = participants[encounter.AttackingSide];
+            var defenders = participants[1 - encounter.AttackingSide];
+            if (attackers.Length == 0 || defenders.Length == 0)
+            {
+                Match.Events.FinishActiveEvent();
+                return;
+            }
+
+            foreach (var side in participants)
+                foreach (var hero in side)
+                    if (hero.IsDead)
+                        ready.Remove(hero);
+
+            var state = encounter.GetReadiness(ready.Count == attackers.Length + defenders.Length,
+                attackers.Sum(hero => hero.BattlePower), defenders.Sum(hero => hero.BattlePower));
+            if (state == LegacyMobaEventReadiness.Gathering)
+                return;
+
+            if (state == LegacyMobaEventReadiness.Ready)
+                ResolveEncounter(attackers, defenders);
+            Match.Events.FinishActiveEvent();
+        }
+
+        private void ResolveEncounter(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        {
+            battleRules.ResetOptions();
+            bool blueAttacks = encounter.AttackingSide == 0;
+            var blue = participants[0];
+            var red = participants[1];
+            int period = Match.Events.PeriodIndex;
+            int escapeRounds = encounter.Type == LegacyMobaEventType.Combat ? -1 : GetRetreatRounds(attackers, defenders);
+            var options = battleRules.GetOptions(period, encounter.Type, blueAttacks);
+            if (options.Count == 0)
+                throw new InvalidOperationException($"Missing battle options for period {period} and event {encounter.Type}.");
+            var choice = options[optionRandom.Next() % options.Count];
+            bool directAttack = choice.Kind != Option.Escape;
+
+            switch (choice.Kind)
+            {
+                case Option.GiveUp:
+                    return;
+                case Option.Escape:
+                    if ((float)random.NextDouble() <= GetEscapeChance(attackers, defenders))
+                    {
+                        Retreat(attackers, defenders);
+                        return;
+                    }
+                    break;
+                case Option.FullOutput:
+                case Option.CounterAttack:
+                case Option.FightAndEscape:
+                    battleRules.ApplyOption(choice, blue);
+                    break;
+            }
+
+            bool retreats = choice.Kind == Option.FightAndEscape;
+            bool checkRedResponse = directAttack && (!retreats || escapeRounds != 0);
+            if (checkRedResponse && encounter.Type == LegacyMobaEventType.Combat)
+            {
+                int redChoice = random.Next() % 3;
+                if (redChoice != 1)
+                    ApplyRedOption(period, !blueAttacks, redChoice == 0 ? Option.FullOutput : Option.CounterAttack, red);
+            }
+            else if (checkRedResponse && blueAttacks &&
+                red.Sum(hero => hero.BattlePower) < blue.Sum(hero => hero.BattlePower) *
+                (encounter.Type == LegacyMobaEventType.Gank ? 1.5f : 0.7f))
+            {
+                retreats = true;
+                ApplyRedOption(period, false, Option.FightAndEscape, red);
+            }
+
+            var battle = new LegacyMobaQuickBattle(encounter, blue, red, random, battleRules, retreats ? escapeRounds : -1);
+            for (int i = 0; i <= MaxBattleRounds && !battle.Outcome.HasValue; i++)
+                battle.AdvanceRound();
+            var outcome = battle.Outcome ?? throw new InvalidOperationException("The MOBA encounter exceeded the round limit.");
+            if (outcome.DefenderRetreated)
+            {
+                Retreat(attackers, defenders);
+                return;
+            }
+
+            var winners = participants[outcome.WinningSide];
+            if (Match.Events.InLate && winners.Count(hero => !hero.IsDead) >= 3)
+                AssignPush(winners);
+            if (encounter.Type == LegacyMobaEventType.Combat)
+            {
+                ClearAfterDefence(outcome.WinningSide, winners);
+                Match.Events.RefreshStrategy();
+            }
+        }
+
+        private void Retreat(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        {
+            foreach (var hero in defenders)
+                if (!hero.IsDead)
+                    hero.Travel.SeekSafeRecall();
+            if (GetLanePlayers(defenders[0].Side, encounter.Lane).Count == 0)
+                AssignPush(attackers);
+            if (encounter.Type == LegacyMobaEventType.Combat)
+            {
+                Match.Events.RecordEscape(participants[0].Length);
+                ClearAfterDefence(defenders[0].Side, defenders);
+                Match.Events.RefreshStrategy();
+            }
+        }
+
+        private void AssignPush(LegacyMobaHeroActor[] group)
+        {
+            foreach (var hero in group)
+                if (!hero.IsDead)
+                    laneActions.AssignTemporaryLane(hero, encounter.Lane, FollowUpPushTicks);
+        }
+
+        private void ClearAfterDefence(int side, LegacyMobaHeroActor[] winners)
+        {
+            if (Match.Events.InLate && side != encounter.AttackingSide)
+            {
+                var survivor = winners.FirstOrDefault(hero => !hero.IsDead);
+                if (survivor != null)
+                    battlefield.ClearCreeps(1 - side, survivor.Position, 2);
+            }
+        }
+
+        private Vector2Int GetEventTarget(LegacyMobaHeroActor hero)
+        {
+            if (encounter.Type == LegacyMobaEventType.Gank &&
+                (hero.Role == Position.Jungle || hero.Role == Position.Mid && encounter.Lane != Lane.MidLane))
+            {
+                return encounter.Lane switch
+                {
+                    Lane.TopLane => new Vector2Int(4, 13),
+                    Lane.BotLane => new Vector2Int(13, 4),
+                    _ => hero.Position.x <= hero.Position.y ? new Vector2Int(8, 9) : new Vector2Int(9, 8)
+                };
+            }
+
+            return battlefield.GetLaneFront(hero.Side, encounter.Lane);
+        }
+
+        private int GetRetreatRounds(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        {
+            float awareness = attackers.Average(hero => hero.GetAbility(Ability.Consciousness)) -
+                defenders.Average(hero => hero.GetAbility(Ability.Consciousness));
+            int rounds = (int)(awareness / 4) + (encounter.Type == LegacyMobaEventType.Gank ? 2 : 3);
+            if ((float)random.NextDouble() <= 0.1f)
+                rounds++;
+            return Mathf.Clamp(rounds, 0, 7);
+        }
+
+        private float GetEscapeChance(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        {
+            if (encounter.AttackingSide == 0 && encounter.Type != LegacyMobaEventType.Combat)
+                return 1f;
+            float baseChance = Match.Events.Phase switch
+            {
+                LegacyMobaEventPhase.Early when encounter.Type == LegacyMobaEventType.Kill => 0.6f,
+                LegacyMobaEventPhase.Early when encounter.Type == LegacyMobaEventType.Gank => 0.4f,
+                LegacyMobaEventPhase.Early or LegacyMobaEventPhase.Middle => 0.8f,
+                _ => 0.2f
+            };
+            float awareness = attackers.Max(hero => hero.GetAbility(Ability.Consciousness)) -
+                defenders.Min(hero => hero.GetAbility(Ability.Consciousness));
+            float attitude = 0;
+            if (encounter.Type != LegacyMobaEventType.Combat)
+            {
+                var instruction = (Instruction)((int)Instruction.TopAttitude + (int)encounter.Lane);
+                if (GetInstruction(defenders[0].Side, instruction) == 0)
+                    attitude = 0.3f;
+                else if (GetInstruction(attackers[0].Side, instruction) == 2)
+                    attitude = -0.3f;
+            }
+
+            return baseChance - Mathf.Clamp(awareness / 100f, -0.25f, 0.25f) + attitude;
+        }
+
+        private void ApplyRedOption(int period, bool attacking, Option kind, LegacyMobaHeroActor[] red)
+        {
+            var option = battleRules.GetOptions(period, encounter.Type, attacking).FirstOrDefault(item => item.Kind == kind);
+            if (option != null)
+                battleRules.ApplyOption(option, red);
+        }
+
+        private LegacyMobaHeroActor[] SelectParticipants(int side, IReadOnlyList<Position> roles) =>
+            roles.Select(role => heroes[side][(int)role]).ToArray();
+
+        private int KillCount(int side) => heroes[side].Sum(hero => hero.Kills);
+
+        private int GetInstruction(int side, Instruction instruction) => sides[side].TeamInstructions[(int)instruction];
+    }
+}
