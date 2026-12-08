@@ -37,14 +37,16 @@ namespace ESportsClub.Editor
                 state.ConfirmTeam();
                 return state;
             }
-            for (int seed = 17729; seed < 17749 && chosen == null; seed++)
+            for (int seed = 17729; seed < 17829 && chosen == null; seed++)
             {
                 chosenSeed = seed;
                 league = OpenClub(seed);
                 var offers = InvokeRegionalCup(ReadRegionalCup(league, "LeagueSponsors"), "OffersOn",
                     league.OpeningDate.AddDays(fromMail ? 1 : 0));
-                chosen = RegionalCupItems(offers).FirstOrDefault(offer =>
-                    (int)ReadRegionalCup(offer, "Months") == 12 && (int)ReadRegionalCup(offer, "PromotionBonus") > 0);
+                var candidates = RegionalCupItems(offers).ToArray();
+                if (!fromMail || candidates.Length == 3)
+                    chosen = candidates.FirstOrDefault(offer => (int)ReadRegionalCup(offer, "Months") == 12 &&
+                        (int)ReadRegionalCup(offer, "PromotionBonus") > 0);
             }
             Require(chosen != null, "The original sponsor pool must offer a two-season contract with a promotion bonus.");
             var signedDay = league.OpeningDate.AddDays(fromMail ? 1 : 0);
