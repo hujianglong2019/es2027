@@ -147,9 +147,18 @@ namespace ESportsClub.Editor
                     Rows(0)[1].transform.Find("type").GetComponent<Text>().text.Length > 0 &&
                     !Rows(2)[0].transform.Find("type").gameObject.activeSelf,
                     "Mail row color stripes, type field and original untyped welcome handling must be intact.");
-                Require(((Text)ReadRegionalCup(mailbox, "sharedSubject")).text == "月度工资账单" &&
+                string OpenedSubject() => ((Text)ReadRegionalCup(mailbox, "sharedSubject")).text;
+                Require(OpenedSubject() == "本月杯赛报名" &&
                     ((RectTransform)ReadRegionalCup(mailbox, "sharedMailFrame")).gameObject.activeSelf,
-                    "The pending payroll action must open in the original shared right-hand frame.");
+                    "The original inbox opens the latest unread reply before an older payroll request.");
+                for (int index = 0; index < groups.Length; index++)
+                    foreach (var row in Rows(index))
+                        Click(row);
+                mailbox.Show(league, opened);
+                Require(OpenedSubject() == "本月杯赛报名",
+                    "With all mail read, the original inbox reopens the most recent required reply.");
+                Click(Rows(0)[1]);
+                Require(OpenedSubject() == "月度工资账单", "A payroll reply remains available after reading other mail.");
                 long balance = league.Balance;
                 Click(Find("Confirm Payroll"));
                 Require(league.Balance == balance - pay, "Payroll still posts the confirmed cash expense exactly once.");

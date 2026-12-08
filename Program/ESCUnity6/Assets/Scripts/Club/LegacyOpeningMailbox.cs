@@ -127,40 +127,26 @@ namespace ESportsClub.Club
             }
             else if (facilityGroup != null)
                 facilityGroup.gameObject.SetActive(false);
-            var payrollReport = RefreshPayrollGroups();
-            var cupAward = RefreshCupRewardGroups();
-            var registration = RefreshRegistrationGroups();
+            RefreshPayrollGroups();
+            RefreshCupRewardGroups();
+            RefreshRegistrationGroups();
             var transfer = RefreshWinterTransferGroup();
-            var sponsor = RefreshSponsorGroups();
-            var training = RefreshTrainingGroups();
-            var injury = RefreshInjuryGroups();
-            var social = RefreshSocialGroups();
-            var memberEvent = RefreshMemberEventGroups();
+            RefreshSponsorGroups();
+            RefreshTrainingGroups();
+            RefreshInjuryGroups();
+            RefreshSocialGroups();
+            RefreshMemberEventGroups();
             CollectMailRows(facilityVisible ? report : null, transfer);
             noMessage.gameObject.SetActive(mailRows.Count == 0);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
-            if (payrollReport != null && league.Payroll.HasPending)
-                OpenPayroll(payrollReport);
-            else if (transfer != null && league.HasPendingWinterTransfer)
-                OpenWinterTransfer(transfer);
-            else if (registration != null && league.HasPendingCupRegistration)
-                OpenRegistration(registration);
-            else if (cupAward != null && league.HasPendingCupRewards)
-                OpenCupReward(cupAward);
-            else if (training != null && !training.IsAcknowledged)
-                OpenTrainingReport(training);
-            else if (injury != null && !injury.IsAcknowledged)
-                OpenInjuryNotice(injury);
-            else if (memberEvent is { Pending: true })
-                OpenMemberEvent(memberEvent);
-            else if (social != null && social.Pending())
-                OpenSocialMail(social);
-            else if (sponsor is { Pending: true } pendingSponsor)
-                OpenSponsorNotice(pendingSponsor);
-            else if (mailRows.Count != 0)
-                (mailRows.FirstOrDefault(entry => !entry.Group.Read) ?? mailRows[0]).Group.Open();
+            if (mailRows.Count != 0)
+            {
+                var selected = mailRows.FirstOrDefault(entry => !entry.Group.Read) ??
+                    mailRows.FirstOrDefault(entry => entry.NeedsReply()) ?? mailRows[0];
+                selected.Group.Open();
+            }
             else
             {
                 if (!message.activeSelf)
