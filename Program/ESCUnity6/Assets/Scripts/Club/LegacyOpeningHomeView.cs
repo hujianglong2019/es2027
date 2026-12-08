@@ -38,16 +38,22 @@ namespace ESportsClub.Club
         private Coroutine advancing;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
+        private Text continueLabel;
+        private string continueText;
         internal event Action<DateTime> CheckpointChanged;
         internal DateTime CurrentDate => currentDate;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
+        internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
+        private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
-            draftBoard != null || advancing != null;
+            DraftOpen || advancing != null;
 
         private void Awake()
         {
+            continueLabel = continueButton.GetComponentInChildren<Text>(true);
+            continueText = continueLabel.text;
             continueButton.onClick.AddListener(Continue);
             financeButton.interactable = true;
             financeButton.onClick.AddListener(OpenFinance);
@@ -118,6 +124,7 @@ namespace ESportsClub.Club
                 pregame.Close();
             continueButton.gameObject.SetActive(true);
             continueButton.interactable = true;
+            continueLabel.text = continueText;
             email.SetSelected(false);
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false })
@@ -126,7 +133,9 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (advancing != null || draftBoard != null || finance?.IsOpen == true)
+            if (advancing != null || DraftOpen || finance?.IsOpen == true)
+                return;
+            if (ResumeDraft())
                 return;
             CloseRoster();
             if (league.WelcomeMail is { IsRead: false })
@@ -206,8 +215,37 @@ namespace ESportsClub.Club
             draftInputLock.interactable = false;
             draftBoard = Instantiate(draftBoardPrefab, transform, false);
             draftBoard.SelectionCompleted += () => CheckpointChanged?.Invoke(currentDate);
+            draftBoard.ReturnToClub += ParkDraft;
             draftBoard.Show(league, draft);
             CheckpointChanged?.Invoke(currentDate);
+        }
+
+        internal void ParkDraft()
+        {
+            if (!DraftOpen || !draftBoard.IsComplete)
+                return;
+            draftBoard.gameObject.SetActive(false);
+            draftInputLock.interactable = true;
+            continueButton.gameObject.SetActive(true);
+            continueLabel.text = "返回选禁";
+            CheckpointChanged?.Invoke(currentDate);
+        }
+
+        private bool ResumeDraft()
+        {
+            if (!DraftAtHome)
+                return false;
+            finance?.Close();
+            CloseRoster();
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            email.SetSelected(false);
+            continueButton.gameObject.SetActive(false);
+            draftInputLock.interactable = false;
+            draftBoard.transform.SetAsLastSibling();
+            draftBoard.gameObject.SetActive(true);
+            CheckpointChanged?.Invoke(currentDate);
+            return true;
         }
 
         private void SetDate(DateTime day)
@@ -242,7 +280,7 @@ namespace ESportsClub.Club
 
         private void OpenPregame()
         {
-            if (advancing != null || TryShowMatchDay(currentDate, isFixtureFinished))
+            if (advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
             finance?.Close();
             CloseRoster();
@@ -256,7 +294,7 @@ namespace ESportsClub.Club
 
         private void OpenRoster()
         {
-            if (advancing != null || draftBoard != null)
+            if (advancing != null || DraftOpen)
                 return;
             finance?.Close();
             if (mailbox != null)
@@ -275,7 +313,7 @@ namespace ESportsClub.Club
 
         private void OpenFinance()
         {
-            if (advancing != null || draftBoard != null || finance?.IsOpen == true)
+            if (advancing != null || DraftOpen || finance?.IsOpen == true)
                 return;
             CloseRoster();
             if (mailbox != null)

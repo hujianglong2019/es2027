@@ -59,10 +59,13 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyOpeningMobaDraft draft;
         internal event System.Action SelectionCompleted;
+        internal event System.Action ReturnToClub;
+        internal bool IsComplete => draft?.IsComplete == true;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draft.CaptureCompleted();
         private Team opposingTeam;
         private System.Random random;
         private LegacyOpeningMobaSkillGuide skillGuide;
+        private Button returnToClub;
         private int? advicePosition;
         private float timeRemaining;
         private int shownSeconds = -1;
@@ -81,6 +84,10 @@ namespace ESportsClub.Club
             customAuto.onClick.AddListener(() => SelectMode(Mode.CustomAuto));
             pass.onClick.AddListener(Pass);
             restraint.onClick.AddListener(OpenSkillGuide);
+            returnToClub = Instantiate(customAuto, customAuto.transform.parent, false);
+            returnToClub.name = "Return To Club";
+            returnToClub.GetComponentInChildren<Text>(true).text = "返回俱乐部";
+            returnToClub.onClick.AddListener(() => ReturnToClub?.Invoke());
             gameObject.SetActive(true);
             BeginTurn();
             if (EventSystem.current != null)
@@ -234,6 +241,7 @@ namespace ESportsClub.Club
             SetModeButton(manual, !done, mode != Mode.Hand);
             SetModeButton(fullAuto, !done, mode != Mode.FullAuto);
             SetModeButton(customAuto, !done, mode != Mode.CustomAuto);
+            SetModeButton(returnToClub, done, true);
             passLabel.text = Copy(done ? "STARTMATCH" : "PASS");
             pass.interactable = !done; // There is no match simulator handoff yet.
 

@@ -69,6 +69,7 @@ namespace ESportsClub.Club
             public int[] lineup, instructions, bans;
             public PickOrder[] picks;
             public CompletedDraft draft;
+            public bool draftAtHome;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {

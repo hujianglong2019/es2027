@@ -758,6 +758,25 @@ namespace ESportsClub.Editor
             Click(ActiveSkillGuide(board).GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Close"));
             Require(draft.IsComplete && !pass.IsInteractable(),
                 "The guide must also open after the draft without re-enabling the simulator handoff.");
+            var returnToClub = board.GetComponentsInChildren<Button>().Single(button => button.name == "Return To Club");
+            var playerHeroes = draft.PlayerPicks.Select(pick => pick.Value.HeroId).ToArray();
+            Require(RendersFullLabel(returnToClub.GetComponentInChildren<Text>()),
+                "Return To Club must visibly label its completed-draft action.");
+            Click(returnToClub);
+            var continueButton = Bound<Button>(home, "continueButton");
+            Require(!board.gameObject.activeSelf && continueButton.IsInteractable() &&
+                continueButton.GetComponentInChildren<Text>().text == "返回选禁",
+                "Leaving a completed draft must unlock the club and label its pending fixture.");
+            var financeButton = Bound<Button>(home, "financeButton");
+            Click(financeButton);
+            var finance = home.transform.Find("Current Finance");
+            Require(finance.gameObject.activeInHierarchy, "The parked draft must allow club finance.");
+            Click(finance.GetComponentInChildren<Button>());
+            Click(continueButton);
+            Require(board.gameObject.activeInHierarchy && draft.IsComplete &&
+                draft.PlayerPicks.Select(pick => pick.Value.HeroId).SequenceEqual(playerHeroes) &&
+                Bound<Text>(home, "date").text == fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                "Resuming a draft must retain the exact picks and fixture day.");
         }
 
         private static Transform ActiveSkillGuide(LegacyOpeningMobaDraftBoard board) =>

@@ -103,7 +103,11 @@ namespace ESportsClub.Club
                     form.gameObject.SetActive(false);
                     OpenHome(resumed.Day);
                     if (draft != null)
+                    {
                         home.OpenDraft(draft);
+                        if (checkpoint.draftAtHome)
+                            home.ParkDraft();
+                    }
                 }
                 save = store;
             }
@@ -129,6 +133,7 @@ namespace ESportsClub.Club
             {
                 var checkpoint = league.CaptureCheckpoint(day);
                 checkpoint.draft = home.CaptureCompletedDraft();
+                checkpoint.draftAtHome = home.DraftAtHome;
                 save.Write(checkpoint);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
