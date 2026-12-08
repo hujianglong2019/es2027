@@ -125,12 +125,13 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             var top = GetTopRoster();
             string tag = WorldTopDivisionTag(leagueId);
-            int lastLeagueYear = Spring2023StartDate.Year;
-            if (day.Year < OpeningDate.Year || day.Year > lastLeagueYear)
+            if (day.Year < OpeningDate.Year || day.Date > LastCareerCalendarDate)
                 return Array.Empty<Fixture>();
             if (leagueId == top.Config.LeagueId)
             {
-                if (day.Year == lastLeagueYear)
+                if (day.Date >= FirstCareerSeasonStartDate)
+                    return GetCareerSeasonFixtures(leagueId, day);
+                if (day.Year == Spring2023StartDate.Year)
                     return day.Date < Summer2023StartDate ? GetSpring2023Fixtures(leagueId, day) : GetSummer2023Fixtures(leagueId, day);
                 if (day.Year == Spring2022StartDate.Year)
                     return day.Date < Summer2022StartDate ? GetSpring2022Fixtures(leagueId, day) : GetSummer2022Fixtures(leagueId, day);
@@ -154,6 +155,8 @@ namespace ESportsClub.Club
                 return null;
             if (leagueId == GetTopRoster().Config.LeagueId)
             {
+                if (day.Date >= FirstCareerSeasonStartDate)
+                    return GetCareerSeasonStandings(leagueId, day);
                 if (day.Year == Spring2023StartDate.Year)
                     return day.Date < Summer2023StartDate ? GetSpring2023Standings(leagueId, day) : GetSummer2023Standings(leagueId, day);
                 if (day.Year == Spring2022StartDate.Year)
