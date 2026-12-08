@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -249,20 +248,19 @@ namespace ESportsClub.Editor
             Require(archivedDay == end && archived.Balance == before - amount && archived.GetEnrolledLeagueId(end) == active &&
                 report?.WinnerSide == result.WinnerSide && report.Statistics?.Player.SequenceEqual(result.Statistics.Player) == true &&
                 new[] { 211, 221 }.All(id => Summer2021Exchanges(league, id, end).SequenceEqual(Summer2021Exchanges(archived, id, end))) &&
-                archived.GetNextPlayerFixture(end.AddDays(1), _ => false) == null,
+                archived.GetNextPlayerFixture(end.AddDays(1), _ => false)?.Date == new DateTime(2022, 2, 3, 11, 0, 0),
                 "The year-end checkpoint must keep the exact paid salary, the actual postseason and the 2021 league registration.");
 
-            bool rejectsUnmigratedDate = false;
-            try
-            {
-                Reload(archived, end.AddDays(1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejectsUnmigratedDate = true;
-            }
-            Require(rejectsUnmigratedDate, "The following unsupported year must not open from a checkpoint.");
-            Debug.Log($"2021 November and year-end passed: native winner {result.WinnerTeamId}, both exchanges and year-end salary restored.");
+            int expectedLeague = result.WinnerSide == 0 ? upper : active;
+            var january = end.AddDays(1);
+            advancing = ContinueSummer2019Calendar(home, advance, january);
+            while (advancing.MoveNext())
+                yield return advancing.Current;
+            var (entered, savedDay) = Reload(pending, january);
+            Require(savedDay == january && entered.GetEnrolledLeagueId(january) == expectedLeague &&
+                entered.GetMobaResult(LookupSpring2020Fixture(entered, date))?.WinnerSide == result.WinnerSide,
+                "After year-end payroll the normal Home calendar must activate the division earned in the real November BO1.");
+            Debug.Log($"2021 November and year-end passed: native winner {result.WinnerTeamId}, both exchanges, salary and 2022 signup restored.");
         }
 
         private static IReadOnlyList<LegacyOpeningLeague.PromotionExchange> Summer2021Exchanges(
