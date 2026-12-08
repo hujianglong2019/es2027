@@ -26,6 +26,10 @@ namespace ESportsClub.Editor
             var (summer2018, july2018) = Reload(spring2018, spring2018.Summer2018StartDate);
             SettleControlledSeason(summer2018, summer2018.GetSummer2018Fixtures(231, july2018), 12);
             var (spring2019, january2019) = Reload(summer2018, summer2018.Spring2019StartDate);
+            InvokeRegionalCup(spring2019, "ProcessWinterTransferWindow", january2019);
+            var previousNotice = InvokeRegionalCup(spring2019, "GetWinterTransferNotice", january2019);
+            Require((bool)InvokeRegionalCup(previousNotice, "TryAcknowledge"),
+                "The previous winter transfer notice must be acknowledged in the restored career.");
             SettleControlledSeason(spring2019, spring2019.GetSpring2019Fixtures(231, january2019), 12);
             var (summer2019, july2019) = Reload(spring2019, spring2019.Summer2019StartDate);
             ValidateNovember2019Promotion(summer2019, july2019);
@@ -70,9 +74,14 @@ namespace ESportsClub.Editor
                 (league, savedDay) = Reload(league, newYear);
                 homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, newYear });
                 Require(savedDay == newYear && league.GetEnrolledLeagueId(newYear) == 221 &&
-                    CareerButton(home, "Acknowledge Winter Transfer") is { } notice && notice.IsInteractable(),
+                    CareerButton(home, "Acknowledge Winter Transfer") is { } notice && notice.IsInteractable() &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Winter Window Dates" &&
+                        label.text.Contains("2020/01/01") && label.text.Contains("2020/01/30")),
                     "January 1 must enter the true league and restore the original winter-window mail.");
                 CareerButton(home, "Acknowledge Winter Transfer").onClick.Invoke();
+                InvokeRegionalCup(league, "ProcessWinterTransferWindow", newYear);
+                Require(!(bool)ReadRegionalCup(league, "HasPendingWinterTransfer"),
+                    "Reprocessing the new window after acknowledgement must keep the same notice read.");
 
                 var dateButton = (Button)homeType.GetField("dateButton", Internal).GetValue(home);
                 dateButton.onClick.Invoke();
