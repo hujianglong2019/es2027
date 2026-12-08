@@ -17,6 +17,7 @@ namespace ESportsClub.Club
         public sealed class Starter
         {
             public int MemberId { get; }
+            public string Nickname { get; }
             public Position Lane { get; }
             public int HeroId { get; }
             public int SkillIndex { get; }
@@ -33,6 +34,8 @@ namespace ESportsClub.Club
                     throw new InvalidOperationException("The completed draft does not match the current starting lineup.");
 
                 MemberId = member.Id;
+                var identity = member.Draft.PlayerIdentity;
+                Nickname = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname;
                 Lane = lane;
                 HeroId = pick.HeroId;
                 SkillIndex = pick.SkillIndex;

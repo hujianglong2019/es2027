@@ -50,6 +50,13 @@ namespace ESportsClub.Simulation
 
         internal Totals GetTotals(int side) => new(KillCount(side), battlefield.TowerKills(side), battlefield.DragonKills(side));
 
+        internal LegacyOpeningMobaResult.Scorecard CaptureScorecard() =>
+            new(heroes[0].Select(FinalStatistics), heroes[1].Select(FinalStatistics));
+
+        private static LegacyOpeningMobaResult.PlayerStatistics FinalStatistics(LegacyMobaHeroActor hero) =>
+            new(hero.MemberId, hero.Starter.Nickname, hero.Starter.HeroId, hero.Kills, hero.Deaths, hero.Assists,
+                hero.LastHits, hero.Gold);
+
         public LegacyMobaEventSide GetSide(int side) => new(KillCount(side), heroes[side].Sum(hero => hero.Gold),
             heroes[side].Count(hero => hero.IsDead), GetInstruction(side, Instruction.JungleGank),
             GetInstruction(side, Instruction.MidGank), 0);

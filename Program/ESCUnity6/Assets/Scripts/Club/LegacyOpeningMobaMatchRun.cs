@@ -13,9 +13,11 @@ namespace ESportsClub.Club
     {
         public readonly LegacyMobaMatchClock Clock;
         public readonly LegacyOpeningMobaResult.TeamTotals Player, Opponent;
+        public readonly LegacyOpeningMobaResult.Scorecard Statistics;
 
         public LegacyOpeningMobaMatchRunResult(LegacyMobaMatchClock clock, LegacyOpeningMobaResult.TeamTotals player,
-            LegacyOpeningMobaResult.TeamTotals opponent) => (Clock, Player, Opponent) = (clock, player, opponent);
+            LegacyOpeningMobaResult.TeamTotals opponent, LegacyOpeningMobaResult.Scorecard statistics = null) =>
+            (Clock, Player, Opponent, Statistics) = (clock, player, opponent, statistics);
     }
 
     internal sealed class LegacyOpeningMobaMatchRun : IDisposable

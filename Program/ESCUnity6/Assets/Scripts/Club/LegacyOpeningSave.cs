@@ -58,6 +58,22 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal struct MatchPlayer
+        {
+            public int memberId, heroId, kills, deaths, assists, lastHits;
+            public float gold;
+            public string nickname;
+
+            internal MatchPlayer(LegacyOpeningMobaResult.PlayerStatistics player) =>
+                (memberId, nickname, heroId, kills, deaths, assists, lastHits, gold) =
+                (player.MemberId, player.Nickname, player.HeroId, player.Kills, player.Deaths, player.Assists,
+                    player.LastHits, player.Gold);
+
+            internal LegacyOpeningMobaResult.PlayerStatistics Restore() =>
+                new(memberId, nickname, heroId, kills, deaths, assists, lastHits, gold);
+        }
+
+        [Serializable]
         internal struct MatchResult
         {
             public long fixtureTicks;
@@ -65,6 +81,7 @@ namespace ESportsClub.Club
             public int team1, team2, seasonId, matchId, seed, winnerSide, finishedTick;
             public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
             public LegacyMobaMatchClock.EndReason reason;
+            public MatchPlayer[] playerStats, opponentStats;
 
             internal MatchResult(LegacyOpeningMobaResult result)
             {
@@ -81,6 +98,8 @@ namespace ESportsClub.Club
                 reason = result.Reason;
                 (playerKills, playerTowers, playerDragons) = (result.Player.Kills, result.Player.Towers, result.Player.Dragons);
                 (opponentKills, opponentTowers, opponentDragons) = (result.Opponent.Kills, result.Opponent.Towers, result.Opponent.Dragons);
+                playerStats = result.Statistics?.Player.Select(player => new MatchPlayer(player)).ToArray();
+                opponentStats = result.Statistics?.Opponent.Select(player => new MatchPlayer(player)).ToArray();
             }
 
             internal void Restore(LegacyOpeningLeague league, DateTime day)
@@ -91,9 +110,19 @@ namespace ESportsClub.Club
                     (fixture.RegularFixture?.SeasonId ?? 0) != seasonId || (fixture.RegularFixture?.MatchId ?? 0) != matchId)
                     throw new InvalidDataException("The saved result does not match its opening fixture.");
 
+                LegacyOpeningMobaResult.Scorecard statistics = null;
+                if (playerStats is { Length: > 0 } || opponentStats is { Length: > 0 })
+                {
+                    if (playerStats?.Length != LegacyOpeningMobaTactics.StarterCount ||
+                        opponentStats?.Length != LegacyOpeningMobaTactics.StarterCount)
+                        throw new InvalidDataException("Saved post-match statistics do not contain both starting lineups.");
+
+                    statistics = new LegacyOpeningMobaResult.Scorecard(
+                        playerStats.Select(player => player.Restore()), opponentStats.Select(player => player.Restore()));
+                }
                 var result = new LegacyOpeningMobaResult(fixture, seed, winnerSide, finishedTick, reason,
                     new LegacyOpeningMobaResult.TeamTotals(playerKills, playerTowers, playerDragons),
-                    new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons));
+                    new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons), statistics);
                 if (!league.RestoreMobaResult(result))
                     throw new InvalidDataException("An opening fixture has more than one saved result.");
             }

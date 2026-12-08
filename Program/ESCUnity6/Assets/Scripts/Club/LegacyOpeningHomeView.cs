@@ -38,6 +38,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFinanceView finance;
         private LegacyOpeningFacilityView facility;
         private LegacyOpeningScheduleView schedule;
+        private LegacyOpeningMobaResultView mobaResult;
         private LegacyOpeningScoutingView scouting;
         private CanvasGroup draftInputLock;
         private Coroutine advancing, matchCoroutine;
@@ -57,7 +58,8 @@ namespace ESportsClub.Club
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
-            facility?.IsOpen == true || schedule?.IsOpen == true || scouting?.IsOpen == true || DraftOpen || advancing != null;
+            facility?.IsOpen == true || schedule?.IsOpen == true || scouting?.IsOpen == true ||
+            mobaResult?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -73,6 +75,7 @@ namespace ESportsClub.Club
         private void OnDisable()
         {
             StopCalendar();
+            CloseMobaResult();
             var run = matchRun;
             if (run == null)
                 return;
@@ -142,6 +145,7 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             StopCalendar();
+            CloseMobaResult();
             finance?.Close();
             CloseFacility();
             CloseScouting();
@@ -175,7 +179,7 @@ namespace ESportsClub.Club
         private void Continue()
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
-                schedule?.IsOpen == true || scouting?.IsOpen == true)
+                schedule?.IsOpen == true || scouting?.IsOpen == true || mobaResult?.IsOpen == true)
                 return;
             if (ResumeDraft())
                 return;
@@ -233,7 +237,8 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
+            if (draftBoard != null || mobaResult?.IsOpen == true ||
+                !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
 
             SetDate(day);
@@ -314,7 +319,7 @@ namespace ESportsClub.Club
             try
             {
                 if (failure == null && run.Result is { } result)
-                    settled = CompleteMobaMatch(input, result.Clock, result.Player, result.Opponent);
+                    settled = CompleteMobaMatch(input, result.Clock, result.Player, result.Opponent, result.Statistics);
             }
             catch (Exception error)
             {
@@ -324,7 +329,9 @@ namespace ESportsClub.Club
             {
                 ReleaseMatchRun(run);
             }
-            if (!settled)
+            if (settled)
+                ShowMobaResult(league.GetMobaResult(input.Fixture));
+            else
                 ReportMatchFailure(failure ?? "The match runner did not return a settled result.");
         }
 
@@ -347,14 +354,15 @@ namespace ESportsClub.Club
             !IsMobaMatchRunning && CompleteMobaMatch(input, clock, player, opponent);
 
         private bool CompleteMobaMatch(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
-            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent)
+            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent,
+            LegacyOpeningMobaResult.Scorecard statistics = null)
         {
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
             if (draftBoard == null || !draftBoard.IsComplete ||
                 draftBoard.Fixture != input.Fixture || input.Fixture.Date.Date != currentDate)
                 return false;
-            if (!league.TryRecordMobaResult(input, clock, player, opponent))
+            if (!league.TryRecordMobaResult(input, clock, player, opponent, statistics))
                 return false;
 
             CloseDraft();
@@ -363,6 +371,27 @@ namespace ESportsClub.Club
             continueLabel.text = continueText;
             CheckpointChanged?.Invoke(currentDate);
             return true;
+        }
+
+        public bool ShowMobaResult(LegacyOpeningMobaResult result)
+        {
+            if (league == null || result == null || DraftOpen || IsMobaMatchRunning || advancing != null ||
+                league.GetMobaResult(result.Fixture) != result)
+                return false;
+
+            mobaResult ??= new LegacyOpeningMobaResultView(transform, funds.font, CloseMobaResult);
+            mobaResult.Show(league, result);
+            draftInputLock ??= gameObject.AddComponent<CanvasGroup>();
+            draftInputLock.interactable = false;
+            return true;
+        }
+
+        private void CloseMobaResult()
+        {
+            if (mobaResult?.IsOpen != true)
+                return;
+            mobaResult.Close();
+            draftInputLock.interactable = !DraftOpen;
         }
 
         private void CloseDraft()
@@ -560,7 +589,7 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             pregame?.Close();
             email.SetSelected(false);
-            schedule ??= new LegacyOpeningScheduleView(transform, date.font);
+            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult);
             schedule.Show(league, currentDate);
         }
 

@@ -475,7 +475,8 @@ namespace ESportsClub.Club
         }
 
         public bool TryRecordMobaResult(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
-            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent)
+            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent,
+            LegacyOpeningMobaResult.Scorecard statistics = null)
         {
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
@@ -488,7 +489,7 @@ namespace ESportsClub.Club
             if (clock.Result is not { } finish)
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
             return matchResults.TryAdd(input.Fixture, new LegacyOpeningMobaResult(input.Fixture, input.Seed,
-                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent));
+                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics));
         }
 
         public LegacyOpeningMobaResult GetMobaResult(PlayerFixture fixture)

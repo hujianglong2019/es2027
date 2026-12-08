@@ -130,6 +130,18 @@ namespace ESportsClub.Editor
                     Require(played.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed &&
                         played.Player.Kills + played.Opponent.Kills > 0 && played.Player.Towers + played.Opponent.Towers > 0,
                         "Both fixed opening fixtures must finish through actual hero and tower combat.");
+                    Require(played.Statistics != null && played.Statistics == reported.Value.Statistics &&
+                        played.Statistics.Player.Select(player => (player.MemberId, player.HeroId, player.Nickname))
+                            .SequenceEqual(started.Player.Starters.Select(starter => (starter.MemberId, starter.HeroId, starter.Nickname))) &&
+                        played.Statistics.Opponent.Select(player => (player.MemberId, player.HeroId, player.Nickname))
+                            .SequenceEqual(started.Opponent.Starters.Select(starter => (starter.MemberId, starter.HeroId, starter.Nickname))),
+                        "The settled statistics must come from the runner's ten actual starters.");
+                    var scorecard = home.transform.Find("MOBA Result/Result Panel");
+                    Require(scorecard != null && scorecard.gameObject.activeInHierarchy &&
+                        !Bound<Button>(home, "continueButton").IsInteractable(),
+                        "Finishing the game must open the result before the calendar can advance.");
+                    ValidateScorecard(scorecard, played);
+                    Click(scorecard.Find("Close MOBA Result").GetComponent<Button>());
 
                     var firstKill = progress.First(sample => sample.Player.Kills + sample.Opponent.Kills > 0);
                     if (!friendly)
@@ -141,6 +153,10 @@ namespace ESportsClub.Editor
                         Require(played.FinishedTick == 578 && played.WinnerSide == 0 &&
                             played.Player.Equals(new Totals(14, 6, 0)) && played.Opponent.Equals(new Totals(8, 0, 0)),
                             "The original seed-1729 league fixture must end with the same winner, clock and totals.");
+                        var blueTop = played.Statistics.Player[0];
+                        Require(blueTop.Kills == 0 && blueTop.Deaths == 2 && blueTop.Assists == 5 &&
+                            blueTop.LastHits == 255 && (int)blueTop.Gold == 5894,
+                            "The seed-1729 blue top scorecard must show the original KDA, last hits and displayed gold.");
 
                         LegacyOpeningMobaMatchRunResult? repeated = null;
                         var repeatedProgress = new List<(int Tick, Totals Player, Totals Opponent)>();
@@ -157,13 +173,18 @@ namespace ESportsClub.Editor
 
                     Click(Bound<Button>(home, "dateButton"));
                     var schedule = home.transform.Find("Club Schedule/Schedule Panel");
-                    var scoreCell = schedule.Find("Days").GetChild(GridIndex(day)).Find("Kickoff").GetComponent<Text>();
+                    var scheduleDay = schedule.Find("Days").GetChild(GridIndex(day));
+                    var scoreCell = scheduleDay.Find("Kickoff").GetComponent<Text>();
                     string score = played.WinnerSide == 0 ? "1-0" : "0-1";
                     Require(scoreCell.text.StartsWith(score, StringComparison.Ordinal) && RendersFullLabel(scoreCell),
                         "The visible club calendar must show the actual BO1 score on the played date.");
                     var standings = LegacyOpeningStandingsValidation.Check(league, day, played);
                     LegacyOpeningStandingsValidation.CheckView(schedule, standings);
-                    Click(schedule.Find("Close Schedule").GetComponent<Button>());
+                    Click(scheduleDay.GetComponent<Button>());
+                    Require(!schedule.gameObject.activeInHierarchy && scorecard.gameObject.activeInHierarchy,
+                        "Choosing a played fixture on the calendar must reopen the scorecard.");
+                    ValidateScorecard(scorecard, played);
+                    Click(scorecard.Find("Close MOBA Result").GetComponent<Button>());
 
                     var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Fields)
                         .Invoke(league, new object[] { day });
@@ -175,7 +196,10 @@ namespace ESportsClub.Editor
                     var restoredResult = restored.GetMobaResult(restoredFixture);
                     Require(restoredDay == day && restoredResult?.WinnerSide == played.WinnerSide &&
                         restoredResult.FinishedTick == played.FinishedTick && restoredResult.Player.Equals(played.Player) &&
-                        restoredResult.Opponent.Equals(played.Opponent) && restored.GetDuePlayerFixture(day, _ => false) == null &&
+                        restoredResult.Opponent.Equals(played.Opponent) && restoredResult.Statistics != null &&
+                        restoredResult.Statistics.Player.SequenceEqual(played.Statistics.Player) &&
+                        restoredResult.Statistics.Opponent.SequenceEqual(played.Statistics.Opponent) &&
+                        restored.GetDuePlayerFixture(day, _ => false) == null &&
                         !home.TryShowMatchDay(day, _ => false),
                         "The saved settled fixture must never reappear as the next available match.");
                     var restoredStandings = restored.GetStandings(day);
@@ -199,6 +223,39 @@ namespace ESportsClub.Editor
                     home.gameObject.SetActive(false);
                     Object.Destroy(home.gameObject);
                 }
+            }
+        }
+
+        private static void ValidateScorecard(Transform panel, LegacyOpeningMobaResult result)
+        {
+            Canvas.ForceUpdateCanvases();
+            var outcome = panel.Find("Outcome").GetComponent<Text>();
+            var duration = panel.Find("Match Details").GetComponent<Text>();
+            int seconds = result.FinishedTick * LegacyMobaMatchClock.SecondsPerTick;
+            string expectedTime = FormattableString.Invariant($"{seconds / 60:00}:{seconds % 60:00}");
+            Require(outcome.text == (result.WinnerSide == 0 ? "胜利" : "失败") && RendersFullLabel(outcome) &&
+                duration.text.Contains(expectedTime) && RendersFullLabel(duration),
+                "The scorecard must visibly show the terminal outcome and actual match clock.");
+            ValidateScorecardSide(panel.Find("Player Statistics/Blue Players"), result.Statistics.Player);
+            ValidateScorecardSide(panel.Find("Player Statistics/Red Players"), result.Statistics.Opponent);
+        }
+
+        private static void ValidateScorecardSide(Transform table, IReadOnlyList<LegacyOpeningMobaResult.PlayerStatistics> players)
+        {
+            for (int i = 0; i < players.Count; i++)
+            {
+                var row = table.Find($"Player {i + 1}");
+                var player = players[i];
+                var name = row.Find("Name").GetComponent<Text>();
+                var kda = row.Find("KDA").GetComponent<Text>();
+                var lastHits = row.Find("Last Hits").GetComponent<Text>();
+                var gold = row.Find("Gold").GetComponent<Text>();
+                Require(row.Find("Hero Portrait").GetComponent<Image>().sprite != null &&
+                    name.text == player.Nickname && kda.text == FormattableString.Invariant($"{player.Kills}/{player.Deaths}/{player.Assists}") &&
+                    lastHits.text == player.LastHits.ToString(CultureInfo.InvariantCulture) &&
+                    gold.text == ((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture) &&
+                    RendersFullLabel(name) && RendersFullLabel(lastHits) && RendersFullLabel(gold),
+                    "Each drafted starter must have a visible portrait and their own final statistics.");
             }
         }
 

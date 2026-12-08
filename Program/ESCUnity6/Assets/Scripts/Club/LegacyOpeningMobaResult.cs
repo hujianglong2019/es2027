@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using ESportsClub.Simulation;
 
 namespace ESportsClub.Club
@@ -21,6 +23,39 @@ namespace ESportsClub.Club
             }
         }
 
+        public readonly struct PlayerStatistics
+        {
+            public readonly int MemberId, HeroId, Kills, Deaths, Assists, LastHits;
+            public readonly float Gold;
+            public readonly string Nickname;
+
+            internal PlayerStatistics(int memberId, string nickname, int heroId, int kills, int deaths, int assists,
+                int lastHits, float gold)
+            {
+                if (string.IsNullOrWhiteSpace(nickname) || heroId <= 0 || kills < 0 || deaths < 0 ||
+                    assists < 0 || lastHits < 0 || !float.IsFinite(gold) || gold < 0f)
+                    throw new ArgumentException("Invalid post-match player statistics.");
+
+                (MemberId, Nickname, HeroId, Kills, Deaths, Assists, LastHits, Gold) =
+                    (memberId, nickname, heroId, kills, deaths, assists, lastHits, gold);
+            }
+        }
+
+        public sealed class Scorecard
+        {
+            public IReadOnlyList<PlayerStatistics> Player { get; }
+            public IReadOnlyList<PlayerStatistics> Opponent { get; }
+
+            internal Scorecard(IEnumerable<PlayerStatistics> player, IEnumerable<PlayerStatistics> opponent)
+            {
+                Player = Array.AsReadOnly(player.ToArray());
+                Opponent = Array.AsReadOnly(opponent.ToArray());
+                if (Player.Count != LegacyOpeningMobaTactics.StarterCount ||
+                    Opponent.Count != LegacyOpeningMobaTactics.StarterCount)
+                    throw new ArgumentException("Post-match statistics require both complete starting lineups.");
+            }
+        }
+
         public LegacyOpeningLeague.PlayerFixture Fixture { get; }
         public int Seed { get; }
         public int WinnerSide { get; }
@@ -29,9 +64,11 @@ namespace ESportsClub.Club
         public LegacyMobaMatchClock.EndReason Reason { get; }
         public TeamTotals Player { get; }
         public TeamTotals Opponent { get; }
+        public Scorecard Statistics { get; }
 
         internal LegacyOpeningMobaResult(LegacyOpeningLeague.PlayerFixture fixture, int seed, int winnerSide,
-            int finishedTick, LegacyMobaMatchClock.EndReason reason, TeamTotals player, TeamTotals opponent)
+            int finishedTick, LegacyMobaMatchClock.EndReason reason, TeamTotals player, TeamTotals opponent,
+            Scorecard statistics = null)
         {
             if (fixture.BestOf != 1 || winnerSide is < 0 or > 1 ||
                 finishedTick <= LegacyMobaMatchClock.StartingTick ||
@@ -42,6 +79,7 @@ namespace ESportsClub.Club
 
             (Fixture, Seed, WinnerSide, FinishedTick, Reason, Player, Opponent) =
                 (fixture, seed, winnerSide, finishedTick, reason, player, opponent);
+            Statistics = statistics;
         }
     }
 }

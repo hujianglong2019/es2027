@@ -36,7 +36,7 @@ namespace ESportsClub.Simulation
                 progress?.Invoke(match.Clock, player, opponent);
                 if (match.Clock.Result.HasValue)
                 {
-                    complete(new LegacyOpeningMobaMatchRunResult(match.Clock, player, opponent));
+                    complete(new LegacyOpeningMobaMatchRunResult(match.Clock, player, opponent, runtime.CaptureScorecard()));
                     yield break;
                 }
 

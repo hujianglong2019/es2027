@@ -109,10 +109,36 @@ namespace ESportsClub.Editor
                 for (int frame = 0; home.IsMobaMatchRunning && frame < 400; frame++)
                     yield return null;
                 var result = league.GetMobaResult(fixture);
+                var summary = home.transform.Find("MOBA Result/Result Panel");
                 Require(result != null && result.Seed == initial.Seed && result.WinnerSide == 0 &&
                     !home.IsMobaMatchRunning && home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>() == null &&
-                    Bound<Button>(home, "continueButton").IsInteractable() && !home.TryShowMatchDay(date, _ => false),
-                    "A completed runner must settle once, dispose the draft and restore Continue.");
+                    summary != null && summary.gameObject.activeInHierarchy && result.Statistics == null &&
+                    summary.Find("Team Totals Only").gameObject.activeInHierarchy &&
+                    !summary.Find("Player Statistics").gameObject.activeInHierarchy,
+                    "A totals-only match must settle once and show its summary without any player rows.");
+                summary.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+                Require(!summary.gameObject.activeInHierarchy && Bound<Button>(home, "continueButton").IsInteractable() &&
+                    !home.TryShowMatchDay(date, _ => false), "Closing the result must restore Continue and keep the fixture settled.");
+
+                var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", flags)
+                    .Invoke(league, new object[] { date });
+                string oldJson = JsonUtility.ToJson(checkpoint)
+                    .Replace(",\"playerStats\":[]", string.Empty)
+                    .Replace(",\"opponentStats\":[]", string.Empty);
+                Require(!oldJson.Contains("\"playerStats\"") && !oldJson.Contains("\"opponentStats\""),
+                    "The compatibility probe must restore a checkpoint from before player statistics were saved.");
+                var oldCheckpoint = JsonUtility.FromJson(oldJson, checkpoint.GetType());
+                var (oldLeague, _) = ((LegacyOpeningLeague, DateTime))checkpoint.GetType().GetMethod("Restore", flags)
+                    .Invoke(oldCheckpoint, null);
+                var oldFixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
+                    .GetMethod("GetScheduledPlayerFixture", flags).Invoke(oldLeague, new object[] { date });
+                var savedResult = oldLeague.GetMobaResult(oldFixture);
+                home.Show(oldLeague);
+                Require(savedResult != null && savedResult.Statistics == null && home.ShowMobaResult(savedResult) &&
+                    summary.Find("Team Totals Only").gameObject.activeInHierarchy &&
+                    !summary.Find("Player Statistics").gameObject.activeInHierarchy &&
+                    summary.Find("Match Score").GetComponent<Text>().text == "1 : 0",
+                    "A restored old-format match must still show its saved final score and team totals.");
             }
             finally
             {
