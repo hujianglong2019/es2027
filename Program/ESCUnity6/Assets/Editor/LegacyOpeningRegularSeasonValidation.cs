@@ -586,6 +586,7 @@ namespace ESportsClub.Editor
                     WinterExchanges(reloaded, 211, newYear).SequenceEqual(WinterExchanges(state, 211, newYear)),
                     "The actual playoff score, both league exchanges, the summer table and January membership must survive reload.");
                 Debug.Log($"Winter season passed: 231 rank 1 promoted, 221 rank 12 relegated, November 28 native BO1 winner {played.WinnerTeamId}, January league {winterLeague}.");
+                ValidateWorldCupCalendar(home, reloaded, winterDay);
                 var (promotedSpring, springDay) = Reload(lowerChampion, newYear);
                 var spring = ValidateSpring2018(home, advance, promotedSpring, springDay);
                 while (spring.MoveNext())
@@ -595,6 +596,36 @@ namespace ESportsClub.Editor
             {
                 Object.DestroyImmediate(home.gameObject);
             }
+        }
+
+        private static void ValidateWorldCupCalendar(LegacyOpeningHomeView home, LegacyOpeningLeague league, DateTime day)
+        {
+            var homeType = typeof(LegacyOpeningHomeView);
+            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, day });
+            ((Button)homeType.GetField("dateButton", Internal).GetValue(home)).onClick.Invoke();
+            var calendar = home.transform.Find("Club Schedule/Schedule Panel");
+            calendar.Find("Open World Cups").GetComponent<Button>().onClick.Invoke();
+            var view = calendar.Find("World Cup Calendar");
+            var global = league.GetWorldCupStatus(LegacyOpeningWorldCup.GlobalFinals, day.AddDays(-1));
+            Require(view.gameObject.activeInHierarchy && global.Groups.Count == 4 && global.ChampionTeamId.HasValue &&
+                view.GetComponentsInChildren<Text>().Any(label => label.name == "World Cup Qualification" &&
+                    label.text.Contains("本队未入围")) &&
+                view.GetComponentsInChildren<Text>().Count(label => label.transform.parent.name.StartsWith("World Cup Match") &&
+                    !label.text.Contains("待赛")) == 7,
+                "The historical career calendar must show all seven official Global Finals BO5 scores after reload.");
+            view.Find("Next World Cup Group").GetComponent<Button>().onClick.Invoke();
+            Require(view.Find("World Cup Group").GetComponent<Text>().text == "小组 B",
+                "The world cup view must allow switching between actual groups.");
+            view.Find("World Cup Midseason").GetComponent<Button>().onClick.Invoke();
+            Require(view.GetComponentsInChildren<Text>().Count(label => label.transform.parent.name.StartsWith("World Cup Standing")) == 10 &&
+                view.GetComponentsInChildren<Text>().Count(label => label.transform.parent.name.StartsWith("World Cup Match") &&
+                    !label.text.Contains("待赛")) == 3,
+                "The same career calendar must display all ten Midseason entrants and three actual BO5 scores.");
+            calendar.Find("Toggle Standings").GetComponent<Button>().onClick.Invoke();
+            Require(!view.gameObject.activeSelf && calendar.Find("Days").gameObject.activeInHierarchy,
+                "The world cup viewer must return to the club calendar.");
+            calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
+            Debug.Log("World cup career calendar passed: five-region entrants, group navigation and all completed BO5 scores after reload.");
         }
 
         private static void ValidateWinterDirectEntry(LegacyOpeningLeague league, DateTime close, DateTime newYear,
