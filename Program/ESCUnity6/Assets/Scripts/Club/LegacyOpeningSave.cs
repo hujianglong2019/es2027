@@ -159,6 +159,7 @@ namespace ESportsClub.Club
             public MatchResult[] matchResults;
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
+            public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
@@ -220,9 +221,11 @@ namespace ESportsClub.Club
                 var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks).ToArray();
                 league.RestoreAiResults(league.RegularFixtures, aiMatchResults?.Where(result => result.seasonId == firstSeasonId), day);
                 league.RestorePromotionLeague(promotionLeagueResults, day);
+                league.RestoreTopLeague(topLeagueResults, day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks < secondSeasonStart))
                     result.Restore(league, day);
                 league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
+                league.RestoreTopPromotionAiPlayoff(topPromotionAiPlayoff, day);
                 league.RestoreOpeningCups(openingCup, openingCups, day, spring: false);
 
                 // The first season's settled exchanges define the identities of all summer fixtures.
@@ -294,6 +297,8 @@ namespace ESportsClub.Club
                 nextCompetitionId = day.Date >= league.NextSeasonStartDate ? league.GetEnrolledLeagueId(day) : 0,
                 promotionLeagueResults = league.CapturePromotionLeague(day),
                 promotionAiPlayoff = league.CapturePromotionAiPlayoff(day),
+                topLeagueResults = league.CaptureTopLeague(day),
+                topPromotionAiPlayoff = league.CaptureTopPromotionAiPlayoff(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
                     .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),

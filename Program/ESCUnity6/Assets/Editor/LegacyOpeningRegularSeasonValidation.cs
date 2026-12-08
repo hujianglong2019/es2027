@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -133,17 +134,16 @@ namespace ESportsClub.Editor
 
         private static IEnumerator ValidateSummerSeason(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
         {
-            var exchanges = league.GetPromotionExchanges(nextDay);
+            int leagueId = league.GetEnrolledLeagueId(nextDay);
             var schedule = league.GetNextSeasonFixtures(nextDay);
-            var roster = schedule.SelectMany(fixture => new[] { fixture.ScheduledClub1Id, fixture.ScheduledClub2Id }).ToHashSet();
-            var expected = league.Teams.Select(team => team.OriginalSlotClubId).Except(exchanges.Select(pair => pair.LowerClubId))
-                .Concat(exchanges.Select(pair => pair.UpperClubId));
             int playerId = league.GetStandings(league.RegularSeasonEndDate).Rows.Single(row => row.IsPlayer).TeamId;
             int slotId = league.Teams.Single(team => team.Id == playerId).OriginalSlotClubId;
             Require(schedule.Count == 132 && schedule[0].Date == new DateTime(2017, 8, 3, 11, 0, 0) &&
                 schedule[^1].Date == new DateTime(2017, 11, 25, 11, 0, 0) &&
+                schedule[0].SeasonId % 1000 == leagueId &&
                 schedule.Count(fixture => fixture.ScheduledClub1Id == slotId || fixture.ScheduledClub2Id == slotId) == 22 &&
-                roster.SetEquals(expected), "The summer schedule must use the original dates and exchanged clubs.");
+                schedule.SequenceEqual(league.GetSummerRegularFixtures(leagueId, nextDay)),
+                "The active summer schedule must use all original dates and the player's actual signed league.");
             var augustRound = schedule[0].Date.Date;
             var historical = league.GetStandings(league.RegularSeasonEndDate);
             var summerOpening = league.GetStandings(nextDay);
@@ -155,11 +155,10 @@ namespace ESportsClub.Editor
             var homeType = typeof(LegacyOpeningHomeView);
             var date = homeType.GetProperty("CurrentDate", Internal);
             var dateButton = (Button)homeType.GetField("dateButton", Internal).GetValue(home);
-            var panel = home.transform.Find("Club Schedule/Schedule Panel");
-            panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, nextDay });
             home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
             dateButton.onClick.Invoke();
+            var panel = home.transform.Find("Club Schedule/Schedule Panel");
             panel.Find("Next Month").GetComponent<Button>().onClick.Invoke();
             Require(panel.Find("Schedule Title").GetComponent<Text>().text == "次季赛程" &&
                 panel.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 联赛第 1 轮"),
@@ -186,6 +185,13 @@ namespace ESportsClub.Editor
                 league.GetStandings(augustRound).SettledMatches == 5 && roundAi.Length == 5 &&
                 roundAi.All(match => league.GetAiResult(match) != null) && league.AdvanceAiMatchesThrough(augustRound) == 0,
                 "August 3 must open the player's fixture and settle the five distinct AI fixtures exactly once.");
+            if (leagueId == 221)
+            {
+                var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                var competition = (Text)typeof(LegacyOpeningMobaOverview).GetField("competition", Internal).GetValue(pregame);
+                Require(competition.text == "中国区甲级联赛MOBA" && fixture.CompetitionId == 221,
+                    "The first promoted fixture must show and use the original 221 competition.");
+            }
             StartNativeMatch(home, 81729);
             deadline = Time.realtimeSinceStartupAsDouble + 30;
             while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
@@ -250,7 +256,7 @@ namespace ESportsClub.Editor
                 finalTable.Rows.SequenceEqual(restored.GetStandings(close).Rows) &&
                 finalReload.GetNextPlayerFixture(finalDate, _ => false) == null,
                 "The summer calendar must close with all 132 fixtures persisted and keep the actual final standings.");
-            Debug.Log("Summer division 231 passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
+            Debug.Log($"Summer division {leagueId} passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
         }
 
         private static void StartNativeMatch(LegacyOpeningHomeView home, int seed)
@@ -274,6 +280,49 @@ namespace ESportsClub.Editor
             start.onClick.Invoke();
         }
 
+        private static void ValidateSummerWorldRosters(LegacyOpeningLeague league, DateTime july)
+        {
+            var lower = league.GetPromotionExchanges(july);
+            var upper = league.GetUpperPromotionExchanges(july);
+            var allClubs = new HashSet<int>();
+            var playoff = (LegacyOpeningAiMatchResult)typeof(LegacyOpeningLeague).GetMethod("GetUpperPromotionPlayoffResult", Internal)
+                .Invoke(league, new object[] { july });
+            Require(upper.Count == (playoff.WinnerSide == 1 ? 2 : 1) &&
+                upper[0] is { IsPlayoff: false, LowerClubId: >= 1020 and <= 1031, UpperClubId: >= 1000 and <= 1011 } &&
+                playoff.Fixture.Date == new DateTime(2017, 5, 31, 11, 0, 0) &&
+                playoff.Fixture.MatchType == 1 && playoff.Fixture.SeasonId % 1000 == 211 &&
+                (upper.Count == 1 || upper[1] is { IsPlayoff: true } &&
+                upper[1].LowerClubId == playoff.Fixture.ScheduledClub2Id &&
+                upper[1].UpperClubId == playoff.Fixture.ScheduledClub1Id),
+                "Only the actual 221 versus 211 playoff winner may add a second exchange.");
+
+            for (int level = 2; level <= 4; level++)
+            {
+                var division = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, level, LegacyOpeningConfig.Finance.Normal);
+                var swaps = level switch
+                {
+                    2 => lower.Select(pair => (pair.LowerClubId, pair.UpperClubId)),
+                    3 => lower.Select(pair => (pair.UpperClubId, pair.LowerClubId))
+                        .Concat(upper.Select(pair => (pair.LowerClubId, pair.UpperClubId))),
+                    _ => upper.Select(pair => (pair.UpperClubId, pair.LowerClubId))
+                };
+                var bySlot = swaps.ToDictionary(pair => pair.Item1, pair => pair.Item2);
+                int[] expected = division.ClubSlots.Reverse().Select(club =>
+                    bySlot.TryGetValue(club.ClubId, out int incoming) ? incoming : club.ClubId).ToArray();
+                var fixtures = league.GetSummerRegularFixtures(division.LeagueId, july);
+                var roster = fixtures.Take(6).SelectMany(fixture => new[]
+                    { (fixture.Team1Index, fixture.ScheduledClub1Id), (fixture.Team2Index, fixture.ScheduledClub2Id) })
+                    .OrderBy(slot => slot.Item1).Select(slot => slot.Item2).ToArray();
+                var cupTeams = (IEnumerable<LegacyOpeningLeague.LeagueTeam>)typeof(LegacyOpeningLeague)
+                    .GetMethod("GetCupDomesticTeams", Internal).Invoke(league, new object[] { level, july });
+                Require(fixtures.Count == 132 && fixtures.All(fixture => fixture.SeasonId % 1000 == division.LeagueId) &&
+                    roster.SequenceEqual(expected) && roster.All(allClubs.Add) &&
+                    cupTeams.Select(team => team.OriginalSlotClubId).SequenceEqual(expected),
+                    "Summer league and cup signups must use the exchanged original slots with no repeated clubs.");
+            }
+            Require(allClubs.Count == 36, "The same 36 real domestic clubs must fill all three summer divisions.");
+        }
+
         private static IEnumerator ValidatePromotionRoutes()
         {
             var direct = CreateLeague();
@@ -291,6 +340,20 @@ namespace ESportsClub.Editor
                 typeof(LegacyOpeningLeague).GetMethod("CapturePromotionAiPlayoff", Internal)
                     .Invoke(directReload, new object[] { july }) is Array { Length: 1 },
                 "The real relegated slot and the AI playoff must determine the exchange and survive reload.");
+
+            var upper = direct.GetUpperPromotionExchanges(july);
+            var (oldDirectReload, oldDirectDay) = Reload(direct, july, withoutTopLeague: true);
+            var (worldReload, worldDay) = Reload(direct, july);
+            Require(oldDirectDay == july && worldDay == july &&
+                oldDirectReload.GetEnrolledLeagueId(july) == 221 &&
+                upper.SequenceEqual(oldDirectReload.GetUpperPromotionExchanges(july)) &&
+                upper.SequenceEqual(worldReload.GetUpperPromotionExchanges(july)) &&
+                typeof(LegacyOpeningLeague).GetMethod("CaptureTopPromotionAiPlayoff", Internal)
+                    .Invoke(worldReload, new object[] { july }) is Array { Length: 1 } &&
+                typeof(LegacyOpeningLeague).GetMethod("CaptureTopLeague", Internal)
+                    .Invoke(worldReload, new object[] { july }) is Array { Length: 132 },
+                "New and legacy July saves must rebuild the same top-tier exchanges and fixture identities.");
+            ValidateSummerWorldRosters(worldReload, july);
 
             var runnerUp = CreateLeague();
             SettleControlledRegularSeason(runnerUp, true);
@@ -347,6 +410,9 @@ namespace ESportsClub.Editor
                     restored.GetPromotionExchanges(july).Count == (expected == 221 ? 2 : 1),
                     "The actual playoff winner, scorecard and July registration must survive reload.");
                 Debug.Log($"Promotion routes passed: direct to 221, settled AI playoff, paid May 31 payroll, native BO1 versus {fixture.Team2Id}, winner {played.WinnerTeamId}, July league {expected}.");
+                var summer = ValidateSummerSeason(home, advance, oldDirectReload, july);
+                while (summer.MoveNext())
+                    yield return summer.Current;
             }
             finally
             {
@@ -405,10 +471,16 @@ namespace ESportsClub.Editor
                 "The controlled fixtures must reach the intended promotion branch.");
         }
 
-        private static (LegacyOpeningLeague League, DateTime Day) Reload(LegacyOpeningLeague league, DateTime day)
+        private static (LegacyOpeningLeague League, DateTime Day) Reload(LegacyOpeningLeague league, DateTime day,
+            bool withoutTopLeague = false)
         {
             var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal)
                 .Invoke(league, new object[] { day });
+            if (withoutTopLeague)
+            {
+                checkpoint.GetType().GetField("topLeagueResults").SetValue(checkpoint, null);
+                checkpoint.GetType().GetField("topPromotionAiPlayoff").SetValue(checkpoint, null);
+            }
             var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
             return ((LegacyOpeningLeague, DateTime))checkpoint.GetType().GetMethod("Restore", Internal).Invoke(saved, null);
         }

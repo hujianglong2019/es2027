@@ -7,6 +7,7 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
+        private readonly Dictionary<int, IReadOnlyList<LegacyRegularSchedule.Fixture>> summerRegularFixtures = new();
         private IReadOnlyList<LegacyRegularSchedule.Fixture> secondSeasonFixtures;
         private IReadOnlyDictionary<DateTime, PlayerFixture> secondSeasonPlayerFixtures;
 
@@ -17,23 +18,72 @@ namespace ESportsClub.Club
                 return Array.Empty<LegacyRegularSchedule.Fixture>();
             if (secondSeasonFixtures != null)
                 return secondSeasonFixtures;
-            if (GetNextSeasonMembership(day) is not { } membership || membership.LeagueId != config.LeagueId)
+            if (GetNextSeasonMembership(day) is not { } membership)
                 return Array.Empty<LegacyRegularSchedule.Fixture>();
 
-            var exchanges = GetPromotionExchanges(day);
-            if (exchanges.Count == 0)
-                return Array.Empty<LegacyRegularSchedule.Fixture>();
-
-            // EMCompetition.NewSeason replaces the outgoing clubs in their existing sign-up slots.
-            var relegatedBySlot = exchanges.ToDictionary(exchange => exchange.LowerClubId, exchange => exchange.UpperClubId);
-            var signedClubs = config.ClubSlots.Reverse().Select(slot =>
-                relegatedBySlot.TryGetValue(slot.ClubId, out int incomingClub) ? incomingClub : slot.ClubId).ToArray();
-            int seasonIndex = config.SeasonStartDays.ToList().IndexOf(membership.StartsOn.DayOfYear);
-            if (seasonIndex < 1)
-                throw new InvalidDataException("The next league season does not match the configured start days.");
-            var fixtures = LegacyRegularSchedule.BuildSeason(config, membership.StartsOn.Year, seasonIndex, signedClubs);
+            var fixtures = GetSummerRegularFixtures(membership.LeagueId, day);
+            if (fixtures.Count == 0)
+                return fixtures;
             secondSeasonPlayerFixtures = IndexPlayerFixtures(fixtures, PlayerTeam.OriginalSlotClubId, Array.Empty<FriendlyFixture>());
             return secondSeasonFixtures = fixtures;
+        }
+
+        public IReadOnlyList<LegacyRegularSchedule.Fixture> GetSummerRegularFixtures(int leagueId, DateTime day)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (day.Date < NextSeasonStartDate)
+                return Array.Empty<LegacyRegularSchedule.Fixture>();
+            if (summerRegularFixtures.TryGetValue(leagueId, out var schedule))
+                return schedule;
+
+            var lower = GetPromotionExchanges(day);
+            if (lower.Count == 0)
+                return Array.Empty<LegacyRegularSchedule.Fixture>();
+            var division = config;
+            IEnumerable<(int Outgoing, int Incoming)> replacements = lower.Select(pair => (pair.LowerClubId, pair.UpperClubId));
+            if (leagueId != config.LeagueId)
+            {
+                var middle = GetMiddleRoster().Config;
+                var upper = GetUpperPromotionExchanges(day);
+                if (leagueId == middle.LeagueId)
+                {
+                    division = middle;
+                    replacements = lower.Select(pair => (pair.UpperClubId, pair.LowerClubId))
+                        .Concat(upper.Select(pair => (pair.LowerClubId, pair.UpperClubId)));
+                }
+                else if (leagueId == middle.HigherLeagueId)
+                {
+                    division = GetTopRoster().Config;
+                    replacements = upper.Select(pair => (pair.UpperClubId, pair.LowerClubId));
+                }
+                else
+                    throw new ArgumentOutOfRangeException(nameof(leagueId), leagueId, "Unknown domestic league.");
+            }
+
+            // EMCompetition.NewSeason replaces every outgoing club in its existing sign-up slot.
+            var incomingBySlot = replacements.ToDictionary(pair => pair.Outgoing, pair => pair.Incoming);
+            var signedClubs = division.ClubSlots.Reverse().Select(slot =>
+                incomingBySlot.TryGetValue(slot.ClubId, out int incomingClub) ? incomingClub : slot.ClubId).ToArray();
+            int seasonIndex = division.SeasonStartDays.ToList().IndexOf(NextSeasonStartDate.DayOfYear);
+            if (seasonIndex < 1)
+                throw new InvalidDataException("The next league season does not match the configured start days.");
+            var fixtures = LegacyRegularSchedule.BuildSeason(division, NextSeasonStartDate.Year, seasonIndex, signedClubs);
+            summerRegularFixtures.Add(leagueId, fixtures);
+            return fixtures;
+        }
+
+        internal IEnumerable<LeagueTeam> GetCupDomesticTeams(int level, DateTime day)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            var companion = level == config.Level ? null : level == config.Level + 1 ? GetMiddleRoster() :
+                level == config.Level + 2 ? GetTopRoster() : throw new ArgumentOutOfRangeException(nameof(level));
+            if (day.Date < NextSeasonStartDate)
+                return (companion?.Teams ?? Teams).Reverse();
+
+            var fixtures = GetSummerRegularFixtures(companion?.Config.LeagueId ?? config.LeagueId, day);
+            return fixtures.TakeWhile(fixture => fixture.RoundIndex == 0).SelectMany(fixture => new[]
+                { (fixture.Team1Index, fixture.ScheduledClub1Id), (fixture.Team2Index, fixture.ScheduledClub2Id) })
+                .OrderBy(club => club.Item1).Select(club => ResolveFixtureClub(club.Item2));
         }
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)

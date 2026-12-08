@@ -37,9 +37,9 @@ namespace ESportsClub.Club
                 IReadOnlyList<LegacyRegularSchedule.Fixture> fixtures) => (Config, Teams, Fixtures) = (config, teams, fixtures);
         }
 
-        private PromotionLeague promotionLeague;
+        private PromotionLeague promotionLeague, topLeague;
         private PlayerFixture promotionPlayoffFixture;
-        private LegacyOpeningAiMatchResult promotionAiPlayoffResult;
+        private LegacyOpeningAiMatchResult promotionAiPlayoffResult, topPromotionAiPlayoffResult;
 
         // The opening is S1; this is the first original configured season start after the opening day.
         public DateTime NextSeasonStartDate => new DateTime(OpeningDate.Year, 1, 1)
@@ -110,7 +110,7 @@ namespace ESportsClub.Club
             }
             else
             {
-                AdvancePromotionThrough(day);
+                AdvanceLowerPromotionThrough(day);
                 wonPlayoff = promotionAiPlayoffResult.WinnerSide == 1;
             }
 
@@ -119,7 +119,46 @@ namespace ESportsClub.Club
                 : Array.AsReadOnly(new[] { new PromotionExchange(first, direct, false) });
         }
 
+        public IReadOnlyList<PromotionExchange> GetUpperPromotionExchanges(DateTime day)
+        {
+            var result = GetUpperPromotionPlayoffResult(day);
+            if (result == null)
+                return Array.Empty<PromotionExchange>();
+
+            var middle = GetPromotionLeague();
+            var top = GetTopLeague();
+            var topLast = top.Ranking[top.Config.DirectRelegationRanks.Single() - 1];
+            var middleFirst = middle.Ranking[middle.Config.DirectPromotionRanks.Single() - 1];
+            var direct = new PromotionExchange(middleFirst, topLast, false);
+            if (result.WinnerSide != 1)
+                return Array.AsReadOnly(new[] { direct });
+
+            var middleSecond = ResolveFixtureClub(result.Fixture.ScheduledClub2Id);
+            var topPlayoff = ResolveFixtureClub(result.Fixture.ScheduledClub1Id);
+            return Array.AsReadOnly(new[] { direct, new PromotionExchange(middleSecond, topPlayoff, true) });
+        }
+
         internal void AdvancePromotionThrough(DateTime day)
+        {
+            AdvanceLowerPromotionThrough(day);
+            GetUpperPromotionPlayoffResult(day);
+        }
+
+        internal LegacyOpeningAiMatchResult GetUpperPromotionPlayoffResult(DateTime day)
+        {
+            if (day.Date < RegularSeasonEndDate)
+                return null;
+            var top = GetTopLeague();
+            if (day.Date < PromotionPlayoffDate(top))
+                return null;
+            if (topPromotionAiPlayoffResult != null)
+                return topPromotionAiPlayoffResult;
+
+            var fixture = GetUpperPromotionFixture(out var topClub, out var middleClub);
+            return topPromotionAiPlayoffResult = SimulateAiMatch(fixture, topClub, middleClub);
+        }
+
+        private void AdvanceLowerPromotionThrough(DateTime day)
         {
             if (day.Date < RegularSeasonEndDate || promotionAiPlayoffResult != null || GetClosingResult() is not { } final ||
                 final.Qualification == PromotionQualification.Playoff)
@@ -131,10 +170,12 @@ namespace ESportsClub.Club
             promotionAiPlayoffResult = SimulateAiMatch(fixture, upperClub, lowerClub);
         }
 
-        internal LegacyOpeningAiMatchResult.Saved[] CapturePromotionAiPlayoff(DateTime day) =>
-            promotionAiPlayoffResult is { } result && result.Fixture.Date.Date <= day.Date
-                ? new[] { new LegacyOpeningAiMatchResult.Saved(result) }
-                : null;
+        internal LegacyOpeningAiMatchResult.Saved[] CapturePromotionAiPlayoff(DateTime day) => CaptureAiPlayoff(promotionAiPlayoffResult, day);
+
+        internal LegacyOpeningAiMatchResult.Saved[] CaptureTopPromotionAiPlayoff(DateTime day) => CaptureAiPlayoff(topPromotionAiPlayoffResult, day);
+
+        private static LegacyOpeningAiMatchResult.Saved[] CaptureAiPlayoff(LegacyOpeningAiMatchResult result, DateTime day) =>
+            result != null && result.Fixture.Date.Date <= day.Date ? new[] { new LegacyOpeningAiMatchResult.Saved(result) } : null;
 
         internal void RestorePromotionAiPlayoff(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
         {
@@ -147,7 +188,34 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The saved AI promotion playoff precedes its scheduled date.");
                 promotionAiPlayoffResult = saved[0].Restore(fixture);
             }
-            AdvancePromotionThrough(day);
+            AdvanceLowerPromotionThrough(day);
+        }
+
+        internal void RestoreTopPromotionAiPlayoff(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
+        {
+            if (saved is { Length: > 0 })
+            {
+                if (saved.Length != 1 || day.Date < RegularSeasonEndDate)
+                    throw new InvalidDataException("The saved top-division playoff has no eligible matchup.");
+                var fixture = GetUpperPromotionFixture(out _, out _);
+                if (day.Date < fixture.Date.Date)
+                    throw new InvalidDataException("The saved top-division playoff precedes its scheduled date.");
+                topPromotionAiPlayoffResult = saved[0].Restore(fixture);
+            }
+            GetUpperPromotionPlayoffResult(day);
+        }
+
+        private LegacyRegularSchedule.Fixture GetUpperPromotionFixture(out LeagueTeam topClub, out LeagueTeam middleClub)
+        {
+            var top = GetTopLeague();
+            var middle = GetPromotionLeague();
+            int topIndex = top.Config.RelegationPlayoffRanks.Single() - 1;
+            int middleIndex = middle.Config.PromotionPlayoffRanks.Single() - 1;
+            topClub = top.Ranking[topIndex];
+            middleClub = middle.Ranking[middleIndex];
+            return new LegacyRegularSchedule.Fixture(top.Fixtures[^1].SeasonId, top.Fixtures.Count, 0,
+                topIndex, middleIndex, topClub.ClubId, middleClub.ClubId,
+                top.Config.RelegationMatchType, PromotionPlayoffDate(top));
         }
 
         private LegacyRegularSchedule.Fixture GetAiPromotionFixture(PromotionLeague upper, out LeagueTeam first, out LeagueTeam second)
@@ -167,27 +235,41 @@ namespace ESportsClub.Club
         internal LeagueTeam GetMatchTeam(int teamId) =>
             Teams.FirstOrDefault(team => team.Id == teamId) ??
             promotionLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
+            topLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             GetOpeningCupOpponent(teamId) ??
             throw new InvalidOperationException($"The club cannot resolve opening team {teamId}.");
 
-        internal LegacyOpeningAiMatchResult.Saved[] CapturePromotionLeague(DateTime day) =>
-            day.Date >= RegularSeasonEndDate && promotionLeague?.Results != null
-                ? promotionLeague.Results.Select(result => new LegacyOpeningAiMatchResult.Saved(result)).ToArray()
+        internal LegacyOpeningAiMatchResult.Saved[] CapturePromotionLeague(DateTime day) => CaptureCompanionLeague(promotionLeague, day);
+
+        internal LegacyOpeningAiMatchResult.Saved[] CaptureTopLeague(DateTime day) => CaptureCompanionLeague(topLeague, day);
+
+        private LegacyOpeningAiMatchResult.Saved[] CaptureCompanionLeague(PromotionLeague companion, DateTime day) =>
+            day.Date >= RegularSeasonEndDate && companion?.Results != null
+                ? companion.Results.Select(result => new LegacyOpeningAiMatchResult.Saved(result)).ToArray()
                 : null;
 
         internal void RestorePromotionLeague(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
         {
-            if (saved == null || saved.Length == 0)
-                return;
+            if (saved is { Length: > 0 })
+                promotionLeague = RestoreCompanionLeague(LoadPromotionLeague(), saved, day);
+        }
+
+        internal void RestoreTopLeague(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
+        {
+            if (saved is { Length: > 0 })
+                topLeague = RestoreCompanionLeague(LoadTopLeague(), saved, day);
+        }
+
+        private PromotionLeague RestoreCompanionLeague(PromotionLeague companion, LegacyOpeningAiMatchResult.Saved[] saved, DateTime day)
+        {
             if (day.Date < RegularSeasonEndDate)
                 throw new InvalidDataException("The saved higher-division results precede the regular season close.");
-            var upper = LoadPromotionLeague();
-            if (saved.Length != upper.Fixtures.Count)
+            if (saved.Length != companion.Fixtures.Count)
                 throw new InvalidDataException("The saved higher division has an incomplete regular season.");
-            upper.Results = saved.OrderBy(result => result.matchId)
-                .Select((result, index) => result.Restore(upper.Fixtures[index])).ToArray();
-            RankPromotionLeague(upper);
-            promotionLeague = upper;
+            companion.Results = saved.OrderBy(result => result.matchId)
+                .Select((result, index) => result.Restore(companion.Fixtures[index])).ToArray();
+            RankPromotionLeague(companion);
+            return companion;
         }
 
         private RegularSeasonResult? GetClosingResult()
@@ -197,22 +279,33 @@ namespace ESportsClub.Club
             return GetRegularSeasonResult(GetStandings(RegularSeasonEndDate));
         }
 
-        private PromotionLeague GetPromotionLeague()
+        private PromotionLeague GetMiddleRoster() => promotionLeague ??= LoadPromotionLeague();
+
+        private PromotionLeague GetTopRoster() => topLeague ??= LoadTopLeague();
+
+        private PromotionLeague GetPromotionLeague() => CompleteCompanionLeague(GetMiddleRoster());
+
+        private PromotionLeague GetTopLeague() => CompleteCompanionLeague(GetTopRoster());
+
+        private PromotionLeague CompleteCompanionLeague(PromotionLeague companion)
         {
-            if (promotionLeague != null)
-                return promotionLeague;
-            var upper = LoadPromotionLeague();
-            var byClub = upper.Teams.ToDictionary(team => team.ClubId);
-            upper.Results = upper.Fixtures.Select(fixture => SimulateAiMatch(fixture,
+            if (companion.Results != null)
+                return companion;
+            var byClub = companion.Teams.ToDictionary(team => team.ClubId);
+            companion.Results = companion.Fixtures.Select(fixture => SimulateAiMatch(fixture,
                 byClub[fixture.ScheduledClub1Id], byClub[fixture.ScheduledClub2Id])).ToArray();
-            RankPromotionLeague(upper);
-            return promotionLeague = upper;
+            RankPromotionLeague(companion);
+            return companion;
         }
 
-        private PromotionLeague LoadPromotionLeague()
+        private PromotionLeague LoadPromotionLeague() => LoadCompanionLeague(config, 100000);
+
+        private PromotionLeague LoadTopLeague() => LoadCompanionLeague(GetMiddleRoster().Config, 110000);
+
+        private PromotionLeague LoadCompanionLeague(LegacyOpeningConfig lower, int memberId)
         {
-            var cfg = LegacyOpeningConfig.LoadPromotionLeague(config.Level + 1);
-            if (cfg.LeagueId != config.HigherLeagueId || cfg.RelegationMatchType != 1 ||
+            var cfg = LegacyOpeningConfig.LoadPromotionLeague(lower.Level + 1);
+            if (cfg.LeagueId != lower.HigherLeagueId || cfg.RelegationMatchType != 1 ||
                 cfg.DirectRelegationRanks.Count != 1 || cfg.RelegationPlayoffRanks.Count != 1 ||
                 cfg.RelegationRoundGaps.Count != 1)
                 throw new InvalidDataException("The opening promotion route does not match the original higher division.");
@@ -220,7 +313,6 @@ namespace ESportsClub.Club
             var roster = new LegacyStarterRoster(cfg, unchecked(gameSeed ^ cfg.LeagueId), unchecked(unitySeed ^ cfg.LeagueId));
             var identities = roster.CreateLeagueClubIdentity();
             var squads = roster.CreateAiRosters();
-            int memberId = 100000;
             var teams = new LeagueTeam[squads.Length];
             for (int i = 0; i < teams.Length; i++)
             {

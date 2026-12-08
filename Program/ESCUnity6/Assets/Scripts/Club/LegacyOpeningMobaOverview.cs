@@ -229,7 +229,9 @@ namespace ESportsClub.Club
                 var ranks = state.GetStandings(fixture.Date).Rows;
                 playerRank = ranks.Single(row => row.TeamId == first.Id).Rank - 1;
                 opponentRank = ranks.Single(row => row.TeamId == second.Id).Rank - 1;
-                competition.text = Localize(state.LeagueOptions.Single(option => option.Id == state.SupportedLeagueId).NameKey);
+                competition.text = fixture.CompetitionId == state.SupportedLeagueId
+                    ? Localize(state.LeagueOptions.Single(option => option.Id == fixture.CompetitionId).NameKey)
+                    : state.PromotionLeagueName;
                 phase.text = regularPhase;
                 round.text = ApplyFormat(gameCountFormat, (regular.RoundIndex + 1).ToString(CultureInfo.InvariantCulture));
             }

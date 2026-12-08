@@ -78,21 +78,12 @@ namespace ESportsClub.Club
         {
             int level = division[2] - '0';
             if (division.StartsWith("CN", StringComparison.Ordinal))
-            {
-                if (level == 2)
-                {
-                    var summer = GetNextSeasonFixtures(day);
-                    return summer.Count > 0 ? summer.SelectMany(match =>
-                        new[] { match.ScheduledClub1Id, match.ScheduledClub2Id }).Distinct().Select(ResolveFixtureClub) : Teams;
-                }
-                if (level == 3)
-                    return promotionLeague?.Teams ?? LoadPromotionLeague().Teams;
-            }
+                return GetCupDomesticTeams(level, day);
             if (cupDivisions.TryGetValue(division, out var guests))
                 return guests;
             string nation = division.Substring(0, 2) switch
             {
-                "CN" => "CHN", "EU" => "GER", "NA" => "USA", "WC" => "AUS",
+                "EU" => "GER", "NA" => "USA", "WC" => "AUS",
                 _ => throw new InvalidDataException($"Unsupported cup division '{division}'.")
             };
             var definition = LegacyOpeningConfig.LoadCupOpponentLeague(nation, level);

@@ -664,6 +664,7 @@ namespace ESportsClub.Club
         public LeagueTeam ResolveFixtureClub(int originalSlotClubId) =>
             Teams.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
             promotionLeague?.Teams.FirstOrDefault(team => team.ClubId == originalSlotClubId) ??
+            topLeague?.Teams.FirstOrDefault(team => team.ClubId == originalSlotClubId) ??
             throw new ArgumentOutOfRangeException(nameof(originalSlotClubId), originalSlotClubId, "No league slot for this club.");
 
         private LeagueTeam MakePlayerTeam(bool confirmed)
