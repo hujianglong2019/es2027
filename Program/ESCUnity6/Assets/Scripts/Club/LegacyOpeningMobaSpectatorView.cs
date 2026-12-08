@@ -78,7 +78,8 @@ namespace ESportsClub.Club
                 portraits[i] = LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(starter.HeroId).Image);
                 var row = overlay.Find(rowName);
                 row.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure);
-                rows[i] = new PlayerRow(row, playerNames[i], PositionNames[slot], portraits[i], () => SelectPlayer(side, slot));
+                rows[i] = new PlayerRow(row, side == 0 ? "champion" : "champion (1)", playerNames[i], PositionNames[slot], portraits[i],
+                    () => SelectPlayer(side, slot));
             }
 
             var mapArea = Rect("Map Area", overlay, 0.344f, 0.656f, 0.137f, 0.685f);
@@ -279,12 +280,12 @@ namespace ESportsClub.Club
             private readonly Transform health;
             private readonly Text kills, deaths, assists, level, gold, deadWait;
 
-            internal PlayerRow(Transform row, string name, string position, Sprite portrait, Action select)
+            internal PlayerRow(Transform row, string champion, string name, string position, Sprite portrait, Action select)
             {
                 row.Find("txt_name").GetComponent<Text>().text = name;
                 row.Find("lv/position").GetComponent<Text>().text = position;
                 row.Find("tip/txt_tip").GetComponent<Text>().text = "";
-                row.Find("champion").GetComponent<Image>().sprite = portrait;
+                row.Find(champion).GetComponent<Image>().sprite = portrait;
                 health = row.Find("hp/img_hp");
                 level = row.Find("lv/lv").GetComponent<Text>();
                 gold = row.Find("eco/txt_tip").GetComponent<Text>();

@@ -98,7 +98,7 @@ namespace ESportsClub.Editor
                     map.Find("Towers").childCount == 20 && heroMarkers.childCount == 10 &&
                     Mathf.Abs(mapRect.width - mapRect.height) < 1f &&
                     spectator.Find("PlayerInfo/champion").GetComponent<Image>().sprite != null &&
-                    spectator.Find("PlayerInfoRed (4)/champion").GetComponent<Image>().sprite != null,
+                    spectator.Find("PlayerInfoRed (4)/champion (1)").GetComponent<Image>().sprite != null,
                     "The spectator must show the actual square map with the original map artwork, towers and both drafted lineups.");
 
                 var pause = spectator.Find(Controls + "Btn_Play").GetComponent<Button>();
