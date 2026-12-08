@@ -201,7 +201,8 @@ namespace ESportsClub.Club
         {
             if (listing == null || TransferBlock(listing, day).Length != 0)
                 return false;
-            var generator = new LegacyStarterRoster(config, gameSeed ^ listing.Player.Id, unitySeed ^ listing.Player.Id);
+            var sellerConfig = league.GetTransferSellerConfig(listing.Seller.Id);
+            var generator = new LegacyStarterRoster(sellerConfig, gameSeed ^ listing.Player.Id, unitySeed ^ listing.Player.Id);
             var (player, contract) = generator.CreateTransferReplacement(listing.Player.Draft, listing.Seller.Nation, day.Date);
             var replacement = new Member(league.TransferReplacementId(transferCount), listing.Seller.Id, player, contract,
                 0, player.Growth.Personality, player.Growth.TeamClaims, new Dictionary<int, float>());
@@ -409,10 +410,22 @@ namespace ESportsClub.Club
 
         internal int TransferReplacementId(int index) => checked(firstPlayerMemberId + 10000 + index);
 
+        private (LeagueTeam[] Teams, LegacyOpeningConfig Definition) GetTransferRoster(int teamId)
+        {
+            if (slots.Any(team => team.Id == teamId))
+                return (slots, config);
+            if (promotionLeague?.Teams.Any(team => team.Id == teamId) == true)
+                return (promotionLeague.Teams, promotionLeague.Config);
+            if (topLeague?.Teams.Any(team => team.Id == teamId) == true)
+                return (topLeague.Teams, topLeague.Config);
+            throw new InvalidOperationException($"Transfer seller {teamId} is outside the domestic rosters.");
+        }
+
+        internal LegacyOpeningConfig GetTransferSellerConfig(int teamId) => GetTransferRoster(teamId).Definition;
+
         internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points)
         {
-            var sellerRoster = new[] { slots, promotionLeague?.Teams, topLeague?.Teams }
-                .Single(roster => roster != null && roster.Any(team => team.Id == outgoing.TeamId));
+            var sellerRoster = GetTransferRoster(outgoing.TeamId).Teams;
             int sellerIndex = Array.FindIndex(sellerRoster, team => team.Id == outgoing.TeamId);
             var seller = sellerRoster[sellerIndex];
             sellerRoster[sellerIndex] = seller.WithMembers(seller.Members.Where(member => member.Id != outgoing.Id)
