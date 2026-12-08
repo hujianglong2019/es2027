@@ -88,8 +88,9 @@ namespace ESportsClub.Editor
                 Require(LabelNamed("Selected Relation Status").text.Contains("团建中"),
                     "The selected participating player must also be marked busy in the relation view.");
                 Click("Show Team Activities");
-                Require(!ButtonNamed("Team Activity Member 0").IsInteractable() &&
-                    !ButtonNamed("Team Activity Member 1").IsInteractable(),
+                var busy = ButtonNamed("Team Activity Member 0");
+                Require(!busy.IsInteractable() && !ButtonNamed("Team Activity Member 1").IsInteractable() &&
+                    busy.GetComponentInChildren<Text>().text.Contains("正在参加另一项团建"),
                     "Players already in an active plan cannot be picked for another activity.");
 
                 var finish = day.AddDays(activities[activityIndex].Days);
@@ -98,6 +99,17 @@ namespace ESportsClub.Editor
                 Click("Show Active Team Activities");
                 Require(LabelNamed("Active Team Activity Summary").text == "暂无进行中的团建",
                     "The activity screen must stop displaying a project after the real model settles it.");
+                Click("Show Team Activities");
+                int mediation = Array.FindIndex(activities, activity => activity.Id == 101);
+                Require(mediation >= 0, "The original mediation activity must be available to inspect.");
+                for (int page = 0; page < mediation / 6; page++)
+                    Click("Next Team Activities");
+                Click($"Team Activity {mediation % 6}");
+                Click("Team Activity Member 0");
+                Require(Enumerable.Range(1, roster.Length - 1).All(index =>
+                    !ButtonNamed($"Team Activity Member {index}").IsInteractable()) &&
+                    !ButtonNamed("Start Team Activity").IsInteractable(),
+                    "Mediation cannot invent an eligible teammate when none have a waiting concern.");
                 Click("Close Team Relations");
                 Require(!(bool)ReadRegionalCup(view, "IsOpen"), "Return must close the relationship overlay.");
                 Debug.Log("Team relations view validated: live roster, original activity, selection and restrictions, active project and completion.");
