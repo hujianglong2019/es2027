@@ -606,6 +606,12 @@ namespace ESportsClub.Editor
             var calendar = home.transform.Find("Club Schedule/Schedule Panel");
             calendar.Find("Open World Cups").GetComponent<Button>().onClick.Invoke();
             var view = calendar.Find("World Cup Calendar");
+            Require(view.Find("World Cup Year").GetComponent<Text>().text == "2018 年",
+                "The world cup calendar must open in the current career year.");
+            view.Find("Previous World Cup Year").GetComponent<Button>().onClick.Invoke();
+            view.Find("World Cup Finals").GetComponent<Button>().onClick.Invoke();
+            Require(view.Find("World Cup Year").GetComponent<Text>().text == "2017 年",
+                "The previous year control must open the original 2017 editions.");
             var global = league.GetWorldCupStatus(LegacyOpeningWorldCup.GlobalFinals, day.AddDays(-1));
             Require(view.gameObject.activeInHierarchy && global.Groups.Count == 4 && global.ChampionTeamId.HasValue &&
                 view.GetComponentsInChildren<Text>().Any(label => label.name == "World Cup Qualification" &&

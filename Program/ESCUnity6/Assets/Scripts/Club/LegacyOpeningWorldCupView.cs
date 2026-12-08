@@ -11,11 +11,11 @@ namespace ESportsClub.Club
     {
         private const int MidSeason = LegacyOpeningWorldCup.MidSeason, GlobalFinals = LegacyOpeningWorldCup.GlobalFinals;
         private readonly RectTransform root;
-        private readonly Button midSeason, globalFinals, previousGroup, nextGroup;
-        private readonly Text dates, status, groupTitle;
+        private readonly Button midSeason, globalFinals, previousGroup, nextGroup, previousYear, nextYear;
+        private readonly Text dates, status, groupTitle, seasonYear;
         private readonly Text[] standings = new Text[10], knockoutMatches = new Text[7];
         private LegacyOpeningLeague league;
-        private DateTime today;
+        private DateTime currentDate, viewedDate;
         private int selection, group;
 
         internal bool IsOpen => root.gameObject.activeSelf;
@@ -25,6 +25,9 @@ namespace ESportsClub.Club
             root = Rect("World Cup Calendar", parent, new Vector2(0.025f, 0.045f), new Vector2(0.975f, 0.88f));
             midSeason = Button("World Cup Midseason", "季中冠军赛", 0.06f, 0.28f, 0.92f, 1, () => Select(MidSeason));
             globalFinals = Button("World Cup Finals", "全球总冠军赛", 0.31f, 0.54f, 0.92f, 1, () => Select(GlobalFinals));
+            previousYear = Button("Previous World Cup Year", "‹", 0.69f, 0.75f, 0.92f, 1, () => MoveYear(-1));
+            nextYear = Button("Next World Cup Year", "›", 0.91f, 0.97f, 0.92f, 1, () => MoveYear(1));
+            seasonYear = Label("World Cup Year", root, font, "", 19, new Vector2(0.76f, 0.92f), new Vector2(0.90f, 1));
             dates = Label("World Cup Dates", root, font, "", 17, new Vector2(0.02f, 0.83f), new Vector2(0.98f, 0.91f));
             status = Label("World Cup Qualification", root, font, "", 18, new Vector2(0.02f, 0.74f), new Vector2(0.98f, 0.82f));
             groupTitle = Label("World Cup Group", root, font, "", 20, new Vector2(0.10f, 0.65f), new Vector2(0.40f, 0.73f));
@@ -62,9 +65,9 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningLeague state, DateTime day)
         {
             league = state;
-            today = day.Year == league.OpeningDate.Year ? day.Date : new DateTime(league.OpeningDate.Year, 12, 31);
-            var finals = league.GetWorldCupStatus(GlobalFinals, today).Definition;
-            Select(today >= finals.QualificationDate ? GlobalFinals : MidSeason);
+            currentDate = viewedDate = day.Date;
+            var finals = league.GetWorldCupStatus(GlobalFinals, viewedDate).Definition;
+            Select(viewedDate >= finals.QualificationDate ? GlobalFinals : MidSeason);
             root.gameObject.SetActive(true);
         }
 
@@ -77,6 +80,15 @@ namespace ESportsClub.Club
             Refresh();
         }
 
+        private void MoveYear(int direction)
+        {
+            int year = viewedDate.Year + direction;
+            if (year < league.OpeningDate.Year || year > currentDate.Year)
+                return;
+            viewedDate = year == currentDate.Year ? currentDate : new DateTime(year, 12, 31);
+            Select(selection);
+        }
+
         private void MoveGroup(int direction)
         {
             group += direction;
@@ -85,8 +97,11 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
-            var edition = league.GetWorldCupStatus(selection, today);
+            var edition = league.GetWorldCupStatus(selection, viewedDate);
             var definition = edition.Definition;
+            seasonYear.text = FormattableString.Invariant($"{viewedDate.Year} 年");
+            previousYear.interactable = viewedDate.Year > league.OpeningDate.Year;
+            nextYear.interactable = viewedDate.Year < currentDate.Year;
             midSeason.interactable = selection != MidSeason;
             globalFinals.interactable = selection != GlobalFinals;
             int rank = definition.RequiredLeagueRanks.Values.Max();

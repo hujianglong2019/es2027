@@ -176,7 +176,7 @@ namespace ESportsClub.Club
         private void OpenWorldCup()
         {
             SetStandingsOpen(false);
-            title.text = league.OpeningDate.Year + " 世界赛";
+            title.text = "世界赛";
             standingsToggleLabel.text = "赛程";
             SetCalendarVisible(false);
             worldCup ??= new LegacyOpeningWorldCupView(panel, font);
