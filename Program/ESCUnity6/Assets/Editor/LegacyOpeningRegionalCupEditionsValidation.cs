@@ -50,13 +50,14 @@ namespace ESportsClub.Editor
                 var expected = new[]
                 {
                     (5, 2, 9), (6, 2, 13), (501, 2, 14), (9, 3, 28), (15, 4, 4), (14, 4, 9), (12, 4, 18), (13, 4, 25), (18, 5, 11),
-                    (20, 7, 16), (22, 7, 21), (24, 8, 13), (29, 9, 4), (27, 9, 25), (32, 10, 7), (36, 11, 8)
+                    (19, 7, 7), (20, 7, 16), (22, 7, 21), (23, 8, 9), (24, 8, 13),
+                    (29, 9, 4), (26, 9, 18), (27, 9, 25), (32, 10, 7), (36, 11, 8)
                 };
                 var editions = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCups", year));
                 Require(editions.Select(cup => ((int)ReadRegionalCup(cup, "Id"), (DateTime)ReadRegionalCup(cup, "FirstDay")))
                     .SequenceEqual(expected.Select(row => (row.Item1, new DateTime(year, 1, 1)
                         .AddDays(new DateTime(2017, row.Item2, row.Item3).DayOfYear - 1)))),
-                    $"The sixteen original cup cycles and day-of-year calendar must produce the {year} editions.");
+                    $"The nineteen original cup cycles and day-of-year calendar must produce the {year} editions.");
             }
 
             var oldRegistration = new DateTime(2017, 2, 1);
@@ -153,7 +154,7 @@ namespace ESportsClub.Editor
                 league.GetMobaResult(restored[0])?.Statistics != null &&
                 league.GetDuePlayerFixture(firstGroupDay, _ => false) == restored[1],
                 "A native 2019 Shanghai BO1 must restore its exact edition, group draw, scorecard and next same-day fixture.");
-            Debug.Log("Annual regional cups passed: sixteen original cycles, consecutive Youth Cup prizes and v1 restore, April choices in one letter, and a native 2019 Shanghai checkpoint.");
+            Debug.Log("Annual regional cups passed: nineteen original cycles, consecutive Youth Cup prizes and v1 restore, April choices in one letter, and a native 2019 Shanghai checkpoint.");
             return league;
         }
 

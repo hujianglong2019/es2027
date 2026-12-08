@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         private const int ShanghaiCupId = 18;
         private const int NewYorkCupId = 36;
         private static readonly int[] SupportedCups =
-            { 5, 6, 9, 12, 13, 14, 15, ShanghaiCupId, 20, 22, 24, 27, 29, 32, NewYorkCupId, 501 };
+            { 5, 6, 9, 12, 13, 14, 15, ShanghaiCupId, 19, 20, 22, 23, 24, 26, 27, 29, 32, NewYorkCupId, 501 };
 
         internal readonly struct Invitation
         {
