@@ -28,7 +28,7 @@ namespace ESportsClub.Club
             public float RecallHealthFraction { get; }
 
             internal Starter(LegacyOpeningLeague.LeagueMember member, Position lane, Pick pick, int mastery,
-                float recallHealthFraction, Rules rules)
+                float recallHealthFraction, Rules rules, float injuryFactor)
             {
                 if (member.Id != pick.MemberId)
                     throw new InvalidOperationException("The completed draft does not match the current starting lineup.");
@@ -49,7 +49,7 @@ namespace ESportsClub.Club
                 float positionMultiplier = string.Equals(member.Draft.Positions[0], lane.ToString(),
                     StringComparison.OrdinalIgnoreCase) ? 1f : rules.PositionDebuff;
                 Abilities = Array.AsReadOnly(member.Draft.Abilities.Select((ability, index) =>
-                    (ability + Rules.AbilityMoraleModifier(ability, index, morale)) * positionMultiplier).ToArray());
+                    (ability + Rules.AbilityMoraleModifier(ability, index, morale)) * positionMultiplier * injuryFactor).ToArray());
             }
         }
 
@@ -62,7 +62,8 @@ namespace ESportsClub.Club
             internal int DefenceAttitude { get; }
             internal LegacyOpeningMobaTactics.LanePlan CustomLanes { get; }
 
-            internal Side(LeagueTeam team, int index, IReadOnlyList<Pick?> picks, Func<int, int, int> mastery, Rules rules)
+            internal Side(LeagueTeam team, int index, IReadOnlyList<Pick?> picks, Func<int, int, int> mastery, Rules rules,
+                Func<int, float> injuryFactor = null)
             {
                 TeamId = team.Id;
                 Index = index;
@@ -88,8 +89,9 @@ namespace ESportsClub.Club
                         Position.Adc or Position.Support => rules.RecallHealthByAttitude[TeamInstructions[(int)Instruction.BotAttitude]],
                         _ => 0.5f
                     };
-                    starters[position] = new Starter(team.Members[position], lane, pick,
-                        mastery(position, pick.HeroId), recallHealth, rules);
+                    var member = team.Members[position];
+                    starters[position] = new Starter(member, lane, pick, mastery(position, pick.HeroId), recallHealth,
+                        rules, injuryFactor?.Invoke(member.Id) ?? 1f);
                 }
                 Starters = Array.AsReadOnly(starters);
             }

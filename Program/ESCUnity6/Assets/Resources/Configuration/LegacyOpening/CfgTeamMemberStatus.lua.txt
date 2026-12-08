@@ -1,0 +1,322 @@
+--[[
+	队员状态表
+	
+	
+	
+	
+	
+]]
+
+
+
+
+
+
+
+
+CfgTeamMemberStatus={
+	[1]={
+		id=1,
+		value=1
+
+	}
+}
+
+CfgPhysical={
+	[1]={
+		id=1,
+		range={0,30},
+		name="word.physicalweak",
+		advise={"sent.physicalweak1"},
+		color="1,0,0",
+		attributeFactor={50,60},
+		injureFactor=1.66666666666667E-02
+
+	},
+	[2]={
+		id=2,
+		range={30,45},
+		name="word.physicaltired",
+		advise={"sent.physicaltired1"},
+		color="1,0.5,0",
+		attributeFactor={60,70},
+		injureFactor=5.55555555555556E-03
+
+	},
+	[3]={
+		id=3,
+		range={45,56},
+		name="word.physicaltired",
+		advise={"sent.physicaltired1"},
+		color="1,0.5,0",
+		attributeFactor={70,80},
+		injureFactor=2.77777777777778E-03
+
+	},
+	[4]={
+		id=4,
+		range={56,68},
+		name="word.physicalokay",
+		advise={"sent.physicalokay1"},
+		color="1,1,0",
+		attributeFactor={80,90},
+		injureFactor=1.38888888888889E-03
+
+	},
+	[5]={
+		id=5,
+		range={68,75},
+		name="word.physicalokay",
+		advise={"sent.physicalokay1"},
+		color="1,1,0",
+		attributeFactor={90,100},
+		injureFactor=9.25925925925926E-04
+
+	},
+	[6]={
+		id=6,
+		range={75,90},
+		name="word.physicalgood",
+		advise={"sent.physicalgood1"},
+		color="0,1,0",
+		attributeFactor={100,100},
+		injureFactor=6.94444444444444E-04
+
+	},
+	[7]={
+		id=7,
+		range={90,100},
+		name="word.physicalsuperb",
+		advise={"sent.physicalsuperb1"},
+		color="0,1,0",
+		attributeFactor={102,105},
+		injureFactor=5.55555555555556E-04
+
+	}
+}
+
+CfgMental={
+	[1]={
+		id=1,
+		range={0,30},
+		name="word.mentalabysmal",
+		advise={"sent.mentalabysmal1"},
+		color="1,0,0",
+		attributeFactor={50,60},
+		injureFactor=1.66666666666667E-02
+
+	},
+	[2]={
+		id=2,
+		range={30,45},
+		name="word.mentalpoor",
+		advise={"sent.mentalpoor1"},
+		color="1,0.5,0",
+		attributeFactor={60,70},
+		injureFactor=5.55555555555556E-03
+
+	},
+	[3]={
+		id=3,
+		range={45,56},
+		name="word.mentalpoor",
+		advise={"sent.mentalpoor1"},
+		color="1,0.5,0",
+		attributeFactor={70,80},
+		injureFactor=2.77777777777778E-03
+
+	},
+	[4]={
+		id=4,
+		range={56,68},
+		name="word.mentalokay",
+		advise={"sent.mentalokay1"},
+		color="1,1,0",
+		attributeFactor={80,90},
+		injureFactor=1.38888888888889E-03
+
+	},
+	[5]={
+		id=5,
+		range={68,75},
+		name="word.mentalokay",
+		advise={"sent.mentalokay1"},
+		color="1,1,0",
+		attributeFactor={90,100},
+		injureFactor=9.25925925925926E-04
+
+	},
+	[6]={
+		id=6,
+		range={75,90},
+		name="word.mentalgood",
+		advise={"sent.mentalgood1"},
+		color="0,1,0",
+		attributeFactor={100,100},
+		injureFactor=6.94444444444444E-04
+
+	},
+	[7]={
+		id=7,
+		range={90,100},
+		name="word.mentalsuperb",
+		advise={"sent.mentalsuperb1"},
+		color="0,1,0",
+		attributeFactor={102,105},
+		injureFactor=5.55555555555556E-04
+
+	}
+}
+
+CfgPhysicalInjure={
+	[1]={
+		id=1,
+		probability=0.1,
+		name="word.physicalinjure1",
+		trainingFactor=0.1
+
+	},
+	[2]={
+		id=2,
+		probability=0.1,
+		name="word.physicalinjure2",
+		trainingFactor=0.1
+
+	},
+	[3]={
+		id=3,
+		probability=0.1,
+		name="word.physicalinjure3",
+		trainingFactor=0.1
+
+	},
+	[4]={
+		id=4,
+		probability=0.1,
+		name="word.physicalinjure4",
+		trainingFactor=0.1
+
+	},
+	[5]={
+		id=5,
+		probability=1,
+		name="word.physicalinjure5",
+		trainingFactor=0.5
+
+	},
+	[6]={
+		id=6,
+		probability=1,
+		name="word.physicalinjure6",
+		trainingFactor=0.5
+
+	},
+	[7]={
+		id=7,
+		probability=1,
+		name="word.physicalinjure7",
+		trainingFactor=0.5
+
+	},
+	[8]={
+		id=8,
+		probability=2,
+		name="word.physicalinjure8",
+		trainingFactor=0.5
+
+	}
+}
+
+CfgMentalInjure={
+	[1]={
+		id=1,
+		probability=0.1,
+		name="word.mentalinjure1",
+		trainingFactor=0.1
+
+	},
+	[2]={
+		id=2,
+		probability=0.1,
+		name="word.mentalinjure2",
+		trainingFactor=0.1
+
+	},
+	[3]={
+		id=3,
+		probability=0.1,
+		name="word.mentalinjure3",
+		trainingFactor=0.1
+
+	},
+	[4]={
+		id=4,
+		probability=0.1,
+		name="word.mentalinjure4",
+		trainingFactor=0.1
+
+	},
+	[5]={
+		id=5,
+		probability=1,
+		name="word.mentalinjure5",
+		trainingFactor=0.5
+
+	},
+	[6]={
+		id=6,
+		probability=1,
+		name="word.mentalinjure6",
+		trainingFactor=0.5
+
+	},
+	[7]={
+		id=7,
+		probability=1,
+		name="word.mentalinjure7",
+		trainingFactor=0.5
+
+	},
+	[8]={
+		id=8,
+		probability=2,
+		name="word.mentalinjure8",
+		trainingFactor=0.5
+
+	}
+}
+
+CfgEndurance={
+	[1]={
+		id=1,
+		range={0,3},
+		name="word.physicalweak",
+		advise={"sent.physicalweak1"},
+		color="0.95,0.26,0.26",
+		attributeFactor={50,60},
+		injureFactor=1.66666666666667E-02
+
+	},
+	[2]={
+		id=2,
+		range={4,8},
+		name="word.physicaltired",
+		advise={"sent.physicaltired1"},
+		color="1,0.81,0.22",
+		attributeFactor={60,70},
+		injureFactor=1.38888888888889E-03
+
+	},
+	[3]={
+		id=3,
+		range={9,20},
+		name="word.physicalgood",
+		advise={"sent.physicalgood1"},
+		color="0.65,0.94,0.39",
+		attributeFactor={70,80},
+		injureFactor=5.55555555555556E-04
+
+	}
+}
+
+
