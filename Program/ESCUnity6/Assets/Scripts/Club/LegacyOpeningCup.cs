@@ -207,6 +207,8 @@ namespace ESportsClub.Club
             internal int SeriesFormat(int index) => definition.Systems[index];
             internal string RoundName(int index)
             {
+                if (bracket.Length == 0)
+                    return "循环赛";
                 int playoffRound = index - definition.PlayoffRoundOffset;
                 if (playoffRound < 0)
                     return "小组赛";
@@ -280,12 +282,12 @@ namespace ESportsClub.Club
             {
                 if (!Entered)
                     return;
-                if (groupStage != null && bracket[0] == null)
+                if (groupStage != null && (bracket.Length == 0 || bracket[0] == null))
                 {
                     foreach (var match in groupStage.Matches)
                         if (match.Fixture.Date.Date <= day.Date)
                             SettleAiMatch(match);
-                    if (!groupStage.IsComplete(league))
+                    if (bracket.Length == 0 || !groupStage.IsComplete(league))
                         return;
                     bracket[0] = Pair(0, groupStage.SeedPlayoffs(this));
                 }
@@ -326,6 +328,10 @@ namespace ESportsClub.Club
 
             internal int? FinalRank()
             {
+                if (bracket.Length == 0)
+                    return groupStage?.IsComplete(league) == true
+                        ? groupStage.Standings(league, 0).FindIndex(row => row.Team.Id == league.PlayerTeam.Id) + 1
+                        : null;
                 if (bracket[^1]?[0] is not { } final || final.Winner(league) is not { } winner)
                     return null;
                 if (final.Player != null)

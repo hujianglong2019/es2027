@@ -21,20 +21,31 @@ namespace ESportsClub.Club
             internal readonly int[] Days;
             internal readonly Invitation[] Invitations;
 
-            internal Group(LuaTable row, string context)
+            internal Group(LuaTable row, string context, int expectedCount, int expectedPromotion)
             {
                 Count = Integer(row, "teamCount", context);
                 Promotion = Integer(row, "promotionCount", context);
                 Days = Integers(row, "roundDay", context);
                 Invitations = Strings(row, "teams", context).Select(rule => new Invitation(rule, context)).ToArray();
                 var systems = LegacyOpeningCupDefinition.ReadSystems(row, context);
-                if (Count != 8 || Promotion != 4 || Integer(row, "forceEntry", context) != 0 ||
+                if (Count != expectedCount || Promotion != expectedPromotion || Integer(row, "forceEntry", context) != 0 ||
                     row.Get<string>("type") != "RoundRobin" || Integer(row, "rounds", context) is < 0 or > 1 ||
                     Days.Length != Count - 1 || Days[0] != 0 || !Days.SequenceEqual(Days.OrderBy(day => day)) ||
                     systems.Length != Days.Length || systems.Any(format => format != 1))
-                    throw new InvalidDataException($"{context} does not define an eight-team single round robin.");
+                    throw new InvalidDataException($"{context} does not define the expected single round robin.");
                 Format = systems[0];
             }
+        }
+
+        internal LegacyOpeningCupGroupDefinition(LuaTable row, string context)
+        {
+            var group = new Group(row, context, expectedCount: 4, expectedPromotion: 0);
+            if (group.Invitations.Sum(invite => invite.Count) != group.Count - 1 || group.Days.Any(day => day != 0))
+                throw new InvalidDataException($"{context} must play a complete single-day group and leave one player slot.");
+            Groups = new[] { group };
+            GroupDates = new[] { 0 };
+            PlayoffSeeds = Array.Empty<(int Group, int Place)>();
+            PlayoffDays = PlayoffFormats = Array.Empty<int>();
         }
 
         internal LegacyOpeningCupGroupDefinition(LuaTable phases, LuaTable stages, string context)
@@ -48,7 +59,7 @@ namespace ESportsClub.Club
             {
                 int id = Integer(groupIds, index, context + ".phase");
                 using var row = Table(phases, id, "CfgCupPhase");
-                return new Group(row, $"CfgCupPhase[{id}]");
+                return new Group(row, $"CfgCupPhase[{id}]", expectedCount: 8, expectedPromotion: 4);
             }).ToArray();
             if (Groups[0].Invitations.Sum(invite => invite.Count) != Groups[0].Count ||
                 Groups[1].Invitations.Sum(invite => invite.Count) != Groups[1].Count - 1)

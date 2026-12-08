@@ -12,7 +12,8 @@ namespace ESportsClub.Club
     {
         private const int ShanghaiCupId = 18;
         private const int NewYorkCupId = 36;
-        private static readonly int[] SupportedCups = { 6, 13, 14, 15, ShanghaiCupId, 20, 22, 24, 27, 29, 32, NewYorkCupId, 501 };
+        private static readonly int[] SupportedCups =
+            { 5, 6, 9, 12, 13, 14, 15, ShanghaiCupId, 20, 22, 24, 27, 29, 32, NewYorkCupId, 501 };
 
         internal readonly struct Invitation
         {
@@ -65,8 +66,18 @@ namespace ESportsClub.Club
                 return;
             }
             if (groups.Length is < 1 or > 2)
-                throw new InvalidDataException($"{context} is not a supported knockout cup.");
+                throw new InvalidDataException($"{context} is not a supported cup bracket.");
             using var firstGroup = Phase(phases, groups, 1, context);
+            if (groups.Length == 1 && firstGroup.Get<string>("type") == "RoundRobin")
+            {
+                GroupStage = new LegacyOpeningCupGroupDefinition(firstGroup, context);
+                var group = GroupStage.Groups[0];
+                Invitations = group.Invitations;
+                PlayerSlot = group.Count - 1;
+                Days = GroupStage.GroupDates;
+                Systems = new[] { group.Format };
+                return;
+            }
             ReseedSemifinals = groups.Length == 2;
             int teamCount = Integer(firstGroup, "teamCount", context);
             int knockoutRounds = teamCount == 4 ? 2 : 3;

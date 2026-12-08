@@ -88,7 +88,8 @@ namespace ESportsClub.Club
             bool groupsAvailable = cup.GroupCount > 0;
             playerMatches.gameObject.SetActive(groupsAvailable);
             groupA.gameObject.SetActive(groupsAvailable);
-            groupB.gameObject.SetActive(groupsAvailable);
+            groupA.GetComponentInChildren<Text>(true).text = cup.GroupCount == 1 ? "积分榜" : "A 组";
+            groupB.gameObject.SetActive(cup.GroupCount > 1);
             playerMatches.interactable = group >= 0;
             groupA.interactable = group != 0;
             groupB.interactable = group != 1;
@@ -98,7 +99,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            var matches = cup.Matches.Where(match => match.GroupIndex < 0 || match.Player != null).ToArray();
+            var matches = cup.Matches.Where(match => cup.GroupCount == 1 || match.GroupIndex < 0 || match.Player != null).ToArray();
             int totalPages = Math.Max(1, (matches.Length + rows.Length - 1) / rows.Length);
             page = Math.Clamp(page, 0, totalPages - 1);
             previousPage.gameObject.SetActive(totalPages > 1);
