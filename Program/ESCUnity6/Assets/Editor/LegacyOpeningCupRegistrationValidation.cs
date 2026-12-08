@@ -115,7 +115,7 @@ namespace ESportsClub.Editor
         }
 
         private static bool HasPending(LegacyOpeningLeague league) => (bool)Read(league, "HasPendingCupRegistration");
-        private static bool Entered(LegacyOpeningLeague league) => (bool)Read(Read(league, "Cup"), "Entered");
+        private static bool Entered(LegacyOpeningLeague league) => (bool)Read(Invoke(league, "GetOpeningCup", 501), "Entered");
 
         private static LegacyOpeningLeague Restore(LegacyOpeningLeague league, DateTime day, bool omitRegistration = false)
         {
