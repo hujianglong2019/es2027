@@ -16,15 +16,30 @@ namespace ESportsClub.Club
         {
             internal readonly LegacyOpeningConfig Config;
             internal readonly LeagueTeam[] Teams;
-            internal readonly IReadOnlyList<Fixture> Spring;
+            internal readonly Dictionary<int, IReadOnlyList<Fixture>> Seasons = new();
             internal readonly Dictionary<(int Season, int Match), LegacyOpeningAiMatchResult> Results = new();
-            internal IReadOnlyList<Fixture> Summer;
 
-            internal WorldAiDivision(LegacyOpeningConfig config, LeagueTeam[] teams, DateTime openingDate) =>
-                (Config, Teams, Spring) = (config, teams, LegacyRegularSchedule.BuildFirstSeason(config, openingDate));
+            internal WorldAiDivision(LegacyOpeningConfig config, LeagueTeam[] teams, DateTime openingDate)
+            {
+                (Config, Teams) = (config, teams);
+                Seasons.Add(0, LegacyRegularSchedule.BuildFirstSeason(config, openingDate));
+            }
+        }
+
+        private sealed class WorldAiRegion
+        {
+            internal readonly WorldAiDivision[] Divisions;
+            internal readonly Dictionary<int, LeagueTeam> Clubs;
+
+            internal WorldAiRegion(WorldAiDivision[] divisions)
+            {
+                Divisions = divisions;
+                Clubs = divisions.SelectMany(division => division.Teams).ToDictionary(team => team.ClubId);
+            }
         }
 
         private readonly Dictionary<string, WorldAiDivision> worldAiDivisions = new();
+        private readonly Dictionary<string, WorldAiRegion> worldAiRegions = new();
         private IReadOnlyList<(int Id, string Tag, int Count)> worldLeagueDefinitions;
 
         private IReadOnlyList<(int Id, string Tag, int Count)> WorldLeagueDefinitions()
@@ -110,10 +125,17 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             var top = GetTopRoster();
             string tag = WorldTopDivisionTag(leagueId);
-            if (day.Year != OpeningDate.Year)
+            if (day.Year < OpeningDate.Year || day.Year > WinterSeasonStartDate.Year)
                 return Array.Empty<Fixture>();
             if (leagueId == top.Config.LeagueId)
+            {
+                if (day.Year == WinterSeasonStartDate.Year)
+                {
+                    var summer = WinterSeasonStartDate.AddDays(top.Config.SeasonStartDays[1] - 1);
+                    return day.Date < summer ? GetSpring2018Fixtures(leagueId, day) : Array.Empty<Fixture>();
+                }
                 return day.Date < NextSeasonStartDate ? top.Fixtures : GetSummerRegularFixtures(leagueId, day);
+            }
             return GetWorldForeignSchedule(tag, day);
         }
 
@@ -124,15 +146,14 @@ namespace ESportsClub.Club
                 return null;
             if (leagueId == GetTopRoster().Config.LeagueId)
             {
+                if (day.Year == WinterSeasonStartDate.Year)
+                    return GetSpring2018Standings(leagueId, day);
                 if (day.Date >= NextSeasonStartDate)
                     return GetSummerStandings(leagueId, day);
                 var top = GetTopLeague();
                 return WorldAiTable(schedule, day, top.Teams, top.Results);
             }
-            var division = GetWorldAiDivision(WorldTopDivisionTag(leagueId));
-            var clubs = ForeignSeasonClubs(division, day);
-            AdvanceForeignWorldLeague(division, schedule, clubs, day);
-            return WorldAiTable(schedule, day, clubs.Values, division.Results.Values);
+            return GetWorldForeignStandings(WorldTopDivisionTag(leagueId), day);
         }
 
         private string WorldTopDivisionTag(int leagueId)
@@ -145,46 +166,89 @@ namespace ESportsClub.Club
 
         private IReadOnlyList<Fixture> GetWorldForeignSchedule(string tag, DateTime day)
         {
-            var upper = GetWorldAiDivision(tag);
-            if (day.Date < NextSeasonStartDate)
-                return upper.Spring;
-            if (upper.Summer != null)
-                return upper.Summer;
-
-            var lower = GetWorldAiDivision(tag.Substring(0, 2) + "3");
-            var upperClubs = upper.Teams.ToDictionary(team => team.ClubId);
-            var lowerClubs = lower.Teams.ToDictionary(team => team.ClubId);
-            AdvanceForeignWorldLeague(upper, upper.Spring, upperClubs, upper.Spring[^1].Date);
-            AdvanceForeignWorldLeague(lower, lower.Spring, lowerClubs, lower.Spring[^1].Date);
-            var upperRanks = WorldAiTable(upper.Spring, upper.Spring[^1].Date, upper.Teams, upper.Results.Values).Rows;
-            var lowerRanks = WorldAiTable(lower.Spring, lower.Spring[^1].Date, lower.Teams, lower.Results.Values).Rows;
-            int upperDirect = upperRanks[upper.Config.DirectRelegationRanks.Single() - 1].TeamId;
-            int lowerDirect = lowerRanks[lower.Config.DirectPromotionRanks.Single() - 1].TeamId;
-            int upperPlayoff = upperRanks[upper.Config.RelegationPlayoffRanks.Single() - 1].TeamId;
-            int lowerPlayoff = lowerRanks[lower.Config.PromotionPlayoffRanks.Single() - 1].TeamId;
-            var playoffDate = upper.Spring[^1].Date.AddDays(upper.Config.RelegationRoundGaps.Single());
-            if (playoffDate.Date >= NextSeasonStartDate)
-                throw new InvalidDataException("An original first-tier playoff must precede its summer season.");
-            var playoff = new Fixture(upper.Spring[0].SeasonId, upper.Spring.Count, 0,
-                upper.Config.RelegationPlayoffRanks.Single() - 1, lower.Config.PromotionPlayoffRanks.Single() - 1,
-                upperPlayoff, lowerPlayoff, upper.Config.RelegationMatchType, playoffDate);
-            var result = SimulateAiMatch(playoff, upperClubs[upperPlayoff], lowerClubs[lowerPlayoff]);
-            upper.Results.Add((playoff.SeasonId, playoff.MatchId), result);
-
-            // The original carries the winning clubs into the exact outgoing slots, not into a new shuffle.
-            var signups = upper.Config.ClubSlots.Reverse().Select(slot =>
-                slot.ClubId == upperDirect ? lowerDirect : slot.ClubId == upperPlayoff && result.WinnerSide == 1
-                    ? lowerPlayoff : slot.ClubId).ToArray();
-            int season = upper.Config.SeasonStartDays.ToList().IndexOf(NextSeasonStartDate.DayOfYear);
-            return upper.Summer = LegacyRegularSchedule.BuildSeason(upper.Config, day.Year, season, signups);
+            var division = GetWorldAiDivision(tag);
+            var region = GetWorldAiRegion(division.Config.Division);
+            var startDays = division.Config.SeasonStartDays;
+            int season = (day.Year - OpeningDate.Year) * startDays.Count + startDays.Count(start => day.DayOfYear >= start) - 1;
+            for (int next = 1; next <= season; next++)
+                if (!division.Seasons.ContainsKey(next))
+                    StartForeignWorldSeason(region, next);
+            return division.Seasons[season];
         }
 
-        private Dictionary<int, LeagueTeam> ForeignSeasonClubs(WorldAiDivision division, DateTime day)
+        private WorldAiRegion GetWorldAiRegion(string tag)
         {
-            IEnumerable<LeagueTeam> clubs = division.Teams;
-            if (day.Date >= NextSeasonStartDate)
-                clubs = clubs.Concat(GetWorldAiDivision(division.Config.Division + "3").Teams);
-            return clubs.ToDictionary(team => team.ClubId);
+            if (worldAiRegions.TryGetValue(tag, out var region))
+                return region;
+            // Original MOBA league levels 2–4 exchange clubs. Level 1 has no active promotion or relegation.
+            var divisions = new[] { GetWorldAiDivision(tag + "2"), GetWorldAiDivision(tag + "3"), GetWorldAiDivision(tag + "4") };
+            worldAiRegions.Add(tag, region = new WorldAiRegion(divisions));
+            return region;
+        }
+
+        private LegacyOpeningStandings GetWorldForeignStandings(string tag, DateTime day)
+        {
+            var schedule = GetWorldForeignSchedule(tag, day);
+            var division = GetWorldAiDivision(tag);
+            var clubs = GetWorldAiRegion(division.Config.Division).Clubs;
+            AdvanceForeignWorldLeague(division, schedule, clubs, day);
+            return WorldAiTable(schedule, day, clubs.Values, division.Results.Values);
+        }
+
+        private void StartForeignWorldSeason(WorldAiRegion region, int next)
+        {
+            var divisions = region.Divisions;
+            var seasonDays = divisions[^1].Config.SeasonStartDays;
+            int year = OpeningDate.Year + next / seasonDays.Count;
+            int split = next % seasonDays.Count;
+            var firstDay = new DateTime(year, 1, 1).AddDays(seasonDays[split] - 1);
+            var prior = divisions.Select(division => division.Seasons[next - 1]).ToArray();
+            var rankings = new LegacyOpeningStandings[divisions.Length];
+            for (int tier = 0; tier < divisions.Length; tier++)
+            {
+                var division = divisions[tier];
+                var schedule = prior[tier];
+                var lastMatch = schedule[^1].Date;
+                AdvanceForeignWorldLeague(division, schedule, region.Clubs, lastMatch);
+                rankings[tier] = WorldAiTable(schedule, lastMatch, region.Clubs.Values, division.Results.Values);
+            }
+            var exchanges = new Dictionary<int, int>();
+            for (int tier = 1; tier < divisions.Length; tier++)
+            {
+                var upper = divisions[tier];
+                var lower = divisions[tier - 1];
+                var upperRanks = rankings[tier].Rows;
+                var lowerRanks = rankings[tier - 1].Rows;
+                int upperDirect = upperRanks[upper.Config.DirectRelegationRanks.Single() - 1].TeamId;
+                int lowerDirect = lowerRanks[lower.Config.DirectPromotionRanks.Single() - 1].TeamId;
+                exchanges.Add(upperDirect, lowerDirect);
+                exchanges.Add(lowerDirect, upperDirect);
+
+                int upperRank = upper.Config.RelegationPlayoffRanks.Single() - 1;
+                int lowerRank = lower.Config.PromotionPlayoffRanks.Single() - 1;
+                int upperClub = upperRanks[upperRank].TeamId;
+                int lowerClub = lowerRanks[lowerRank].TeamId;
+                var lastMatch = prior[tier][^1];
+                var kickoff = lastMatch.Date.AddDays(upper.Config.RelegationRoundGaps.Single());
+                if (kickoff.Date >= firstDay)
+                    throw new InvalidDataException("The original promotion playoff must precede the incoming season.");
+                var playoff = new Fixture(lastMatch.SeasonId, prior[tier].Count, 0, upperRank, lowerRank,
+                    upperClub, lowerClub, upper.Config.RelegationMatchType, kickoff);
+                var result = SimulateAiMatch(playoff, region.Clubs[upperClub], region.Clubs[lowerClub]);
+                upper.Results.Add((playoff.SeasonId, playoff.MatchId), result);
+                if (result.WinnerSide == 1)
+                {
+                    exchanges.Add(upperClub, lowerClub);
+                    exchanges.Add(lowerClub, upperClub);
+                }
+            }
+            for (int tier = 0; tier < divisions.Length; tier++)
+            {
+                var division = divisions[tier];
+                // EMCompetition.NewSeason retains the previous signed order and fills each outgoing slot.
+                var signups = GetSignedClubIds(prior[tier]).Select(club => exchanges.GetValueOrDefault(club, club)).ToArray();
+                division.Seasons.Add(next, LegacyRegularSchedule.BuildSeason(division.Config, year, split, signups));
+            }
         }
 
         private void AdvanceForeignWorldLeague(WorldAiDivision division, IReadOnlyList<Fixture> schedule,
