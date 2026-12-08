@@ -79,6 +79,13 @@ namespace ESportsClub.Club
             return assignments.Count(item => item.startedDay <= day && day - item.startedDay < rules.Days);
         }
 
+        internal bool TryGetReport(int memberId, DateTime date, out Report report)
+        {
+            bool known = targets.Contains(memberId);
+            report = known ? GetReport(memberId, date) : default;
+            return known;
+        }
+
         internal Report GetReport(int memberId, DateTime date)
         {
             if (!targets.Contains(memberId))

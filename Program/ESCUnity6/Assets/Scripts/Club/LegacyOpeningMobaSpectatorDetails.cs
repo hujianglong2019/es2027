@@ -27,6 +27,8 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningLeague.LeagueTeam[] matchTeams;
         private readonly Transform parent;
         private readonly Font font;
+        private readonly string[][] scoutedValues;
+        private readonly bool[] fullyKnown;
         private readonly RectTransform attributes, player, hero;
         private readonly RectTransform[] attackParts, healthParts;
         private readonly Text[] values;
@@ -49,6 +51,10 @@ namespace ESportsClub.Club
             copy = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
             starters = input.Player.Starters.Concat(input.Opponent.Starters).ToArray();
             perSide = input.Player.Starters.Count;
+            scoutedValues = new string[starters.Length][];
+            fullyKnown = new bool[starters.Length];
+            for (int i = 0; i < starters.Length; i++)
+                SetKnowledge(i, input.Fixture.Date);
             matchTeams = new[] { league.GetMatchTeam(input.Fixture.Team1Id), league.GetMatchTeam(input.Fixture.Team2Id) };
             portraits = starters.Select(starter => LegacyRosterPortraits.ResolveHero(
                 league.DevelopmentRules.GetChampion(starter.HeroId).Image)).ToArray();
@@ -275,13 +281,18 @@ namespace ESportsClub.Club
                 var shape = new float[values.Length];
                 for (int i = 0; i < values.Length; i++)
                 {
+                    if (scoutedValues[selected][i] is { } restricted)
+                    {
+                        values[i].text = restricted;
+                        continue;
+                    }
                     int morale = (int)starter.MoraleBonuses[i];
                     string arrow = morale == 0 ? "" : morale > 0 ? $"<color=#00FF00>↑{morale}</color>" :
                         $"<color=#FF0000>↓{-morale}</color>";
                     values[i].text = $"{(int)starter.BaseAbilities[i]}{arrow}";
                     shape[i] = (starter.BaseAbilities[i] + starter.MoraleBonuses[i]) / 100;
                 }
-                radar.SetRadar(shape);
+                radar.SetRadar(fullyKnown[selected] ? shape : new float[shape.Length]);
             }
             if (!hero.gameObject.activeSelf)
                 return;
@@ -307,6 +318,39 @@ namespace ESportsClub.Club
             DrawParts(healthParts, live.HitPoints, current.Players.Max(item => item.HitPoints.Total), origin: 15);
             attackValue.text = ((int)live.Attack.Total).ToString();
             healthValue.text = ((int)live.HitPoints.Total).ToString();
+        }
+
+        private void SetKnowledge(int index, DateTime date)
+        {
+            var starter = starters[index];
+            scoutedValues[index] = new string[starter.BaseAbilities.Count];
+            bool own = index < perSide;
+            if (own)
+            {
+                fullyKnown[index] = true;
+                return;
+            }
+
+            league.Scouting.TryGetReport(starter.MemberId, date, out var report);
+            int count = starter.BaseAbilities.Count;
+            int exactCount = (int)(report.Current * count);
+            fullyKnown[index] = exactCount == count;
+            var exact = new HashSet<int>();
+            var selection = new System.Random(starter.MemberId);
+            while (exact.Count < exactCount)
+                exact.Add(selection.Next() % count);
+
+            var bounds = new System.Random(starter.MemberId);
+            for (int i = 0; i < count; i++)
+            {
+                float basis = starter.BaseAbilities[i] * (0.9f + (float)bounds.NextDouble() * (1.1f - 0.9f));
+                int offset = bounds.Next();
+                if (exact.Contains(i))
+                    continue;
+                int min = Mathf.Max(1, (int)(basis - 25 + offset % 15));
+                int max = Mathf.Min(100, (int)(basis + 5 + offset % 10));
+                scoutedValues[index][i] = report.Current + report.Potential > 0 ? $"{min}–{max}" : "未知";
+            }
         }
 
         private static RectTransform[] Parts(Transform parent, string root) => new[]
@@ -363,16 +407,45 @@ namespace ESportsClub.Club
             var member = matchTeams[index / perSide].Members.FirstOrDefault(entry => entry.Id == starter.MemberId);
             if (member == null)
                 return;
-            var face = LegacyRosterPortraits.ResolveFace(member.Draft.PlayerIdentity.Figure);
-            foreach (var image in head.GetComponentsInChildren<Image>(true))
+            var identity = member.Draft.PlayerIdentity;
+            var headImage = FaceImage("head");
+            var hair = FaceImage("hair");
+            var bread = FaceImage("bread");
+            var glass = FaceImage("glass");
+            if (LegacyRosterPortraits.IsPlayerPortrait(identity.CustomFigure))
             {
-                Sprite sprite = image.name switch
-                {
-                    "head" => face.Head, "hair" => face.Hair, "bread" => face.Beard, "eyebrow" => face.Brows,
-                    "eyes" => face.Eyes, "glass" => face.Glasses, _ => image.sprite
-                };
-                image.sprite = sprite;
-                image.enabled = sprite != null;
+                Apply(headImage, LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure));
+                Apply(hair, null);
+                Apply(bread, null);
+                Apply(glass, null);
+                return;
+            }
+
+            var face = LegacyRosterPortraits.ResolveFace(identity.Figure);
+            Apply(headImage, face.Head);
+            Apply(hair, face.Hair);
+            Apply(bread, face.Beard);
+            Apply(glass, face.Glasses);
+            if (glass != null)
+            {
+                AttachLayer("eyebrow", face.Brows, 2);
+                AttachLayer("eyes", face.Eyes, 3);
+            }
+
+            Image FaceImage(string name) => head.GetComponentsInChildren<Image>(true).FirstOrDefault(item => item.name == name);
+            void AttachLayer(string name, Sprite sprite, int order)
+            {
+                var layer = FaceImage(name) ?? UnityEngine.Object.Instantiate(glass, glass.transform.parent, false);
+                layer.name = name;
+                layer.transform.SetSiblingIndex(order);
+                Apply(layer, sprite);
+            }
+            static void Apply(Image target, Sprite sprite)
+            {
+                if (target == null)
+                    return;
+                target.sprite = sprite;
+                target.gameObject.SetActive(sprite != null);
             }
         }
 
