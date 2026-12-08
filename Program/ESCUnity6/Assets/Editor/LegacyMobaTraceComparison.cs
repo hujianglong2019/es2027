@@ -54,6 +54,8 @@ namespace ESportsClub.Editor
             };
             File.WriteAllLines(Path.Combine(output, "original-native-diff.txt"), report);
             Debug.Log(string.Join(Environment.NewLine, report));
+            if (!File.ReadAllBytes(originalTrace).SequenceEqual(File.ReadAllBytes(Path.Combine(output, "trace.csv"))))
+                throw new InvalidOperationException("The native seed-1729 scoreboard differs from the original trace. See original-native-diff.txt.");
         }
 
         private static void WriteNativeTraces(string directory, ILegacyMobaMatchRuntime runtime, LegacyMobaMatchSimulation match)
@@ -70,6 +72,7 @@ namespace ESportsClub.Editor
             using var heroes = File.CreateText(Path.Combine(directory, "opening-heroes.csv"));
             heroes.WriteLine("tick,side,position,x,y,targetX,targetY");
             using var totals = File.CreateText(Path.Combine(directory, "trace.csv"));
+            totals.NewLine = "\n";
             totals.WriteLine("tick,side,kills,towers,dragons,score,nexusHp");
             WriteHeroes(heroes, match);
             do

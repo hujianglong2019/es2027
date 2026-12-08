@@ -1,4 +1,4 @@
-﻿# Original MOBA BO1 reference
+# Original MOBA BO1 reference
 
 Run from the repository root with Windows PowerShell and a locally installed original Steam game. Pass the directory that contains Unity.exe for the Unity 6 editor.
 
@@ -74,7 +74,7 @@ This run used commit 455b26e with the event-completion changes pending in its wo
 | First difference in active event identity | At tick 317, the mid-lane Combat event has cleared. | The red mid-lane Combat event is still active. |
 | Terminal state | Tick 578. Kills 14–8, towers 6–0, dragons 0–0. Blue wins. | Tick 536. Kills 22–11, towers 6–0, dragons 0–0. Blue wins. |
 
-The first that differs is now the set of heroes gathered for the mid-lane Combat event, sixteen ticks before the first different kill total.
+The first difference in an active event is the roster of the mid-lane Combat at tick 300. The kill totals first differ at tick 316.
 
 Original `player.log`:
 
@@ -90,3 +90,9 @@ Native BO1 club flow passed for 2017-02-03 (seed 1729, tick 536, 1-0, NexusDestr
 ```
 
 The calendar probe displays totals at frame boundaries. Its first nonzero screen update may occur after the exact tick reported by `trace.csv`.
+
+### Native BO1 after camp selection and event cleanup
+
+At commit `54382da`, all 9 opening events, 610 opening player tile and target observations, 558 active-event rows, and 1,116 scoreboard rows match the Unity 5 reference for seed 1729. Blue wins at tick 578 (28:54) with 14–8 kills, 6–0 towers, and 0–0 dragons. The diagnostic comparison requires the native scoreboard CSV to match the original file byte for byte. The Play Mode test also checks the terminal result from the production runner.
+
+A separate per-hero comparison found a red support path choice at tick 305 and a blue support HP difference at tick 397. The scoreboard and active-event comparisons cover the match timeline.

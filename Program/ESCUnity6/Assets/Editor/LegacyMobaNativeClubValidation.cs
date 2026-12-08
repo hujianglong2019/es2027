@@ -138,6 +138,10 @@ namespace ESportsClub.Editor
                         var firstFightSample = progress.First(sample => sample.Tick >= originalFirstFightTick);
                         Require(firstKill.Tick == firstFightSample.Tick && firstKill.Player.Kills == 1 && firstKill.Opponent.Kills == 2,
                             "The first progress batch after the original tick-73 league fight must show blue 1, red 2.");
+                        Require(played.FinishedTick == 578 && played.WinnerSide == 0 &&
+                            played.Player.Equals(new Totals(14, 6, 0)) && played.Opponent.Equals(new Totals(8, 0, 0)),
+                            "The original seed-1729 league fixture must end with the same winner, clock and totals.");
+
                         LegacyOpeningMobaMatchRunResult? repeated = null;
                         var repeatedProgress = new List<(int Tick, Totals Player, Totals Opponent)>();
                         var repeat = LegacyMobaNativeRunner.Run(started, result => repeated = result,
