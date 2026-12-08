@@ -183,7 +183,9 @@ namespace ESportsClub.Editor
             Require((DateTime)date.GetValue(home) == julyEnd && mailbox != null,
                 "Continuing from July 1 must reach the July payroll before the next fixture.");
             mailbox.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Payroll").onClick.Invoke();
-            advance.onClick.Invoke();
+            var opening = ContinueSummer2019Calendar(home, advance, augustRound);
+            while (opening.MoveNext())
+                yield return opening.Current;
             deadline = Time.realtimeSinceStartupAsDouble + 8;
             while (home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null && Time.realtimeSinceStartupAsDouble < deadline)
                 yield return null;

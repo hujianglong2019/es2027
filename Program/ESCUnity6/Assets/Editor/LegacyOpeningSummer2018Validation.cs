@@ -53,7 +53,9 @@ namespace ESportsClub.Editor
             Require(CurrentDate() == payroll && pay != null && pay.IsInteractable(),
                 "July advancement must pause at the original July 31 payroll.");
             pay.onClick.Invoke();
-            advance.onClick.Invoke();
+            var opening = ContinueSummer2019Calendar(home, advance, first);
+            while (opening.MoveNext())
+                yield return opening.Current;
             deadline = Time.realtimeSinceStartupAsDouble + 8;
             while ((CurrentDate() != first || home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null) &&
                 Time.realtimeSinceStartupAsDouble < deadline)
