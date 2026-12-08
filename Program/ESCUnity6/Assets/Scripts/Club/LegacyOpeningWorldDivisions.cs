@@ -125,13 +125,12 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             var top = GetTopRoster();
             string tag = WorldTopDivisionTag(leagueId);
-            // The career supplies 2019 spring qualification only. June uses the finished spring table.
-            if (day.Year < OpeningDate.Year || day.Date >= Summer2018StartDate.AddYears(1))
+            if (day.Year < OpeningDate.Year || day.Year > Spring2019StartDate.Year)
                 return Array.Empty<Fixture>();
             if (leagueId == top.Config.LeagueId)
             {
                 if (day.Year > WinterSeasonStartDate.Year)
-                    return GetSpring2019Fixtures(leagueId, day);
+                    return day.Date < Summer2018StartDate.AddYears(1) ? GetSpring2019Fixtures(leagueId, day) : Array.Empty<Fixture>();
                 if (day.Year == WinterSeasonStartDate.Year)
                     return day.Date < Summer2018StartDate ? GetSpring2018Fixtures(leagueId, day) : GetSummer2018Fixtures(leagueId, day);
                 return day.Date < NextSeasonStartDate ? top.Fixtures : GetSummerRegularFixtures(leagueId, day);

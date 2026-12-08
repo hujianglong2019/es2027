@@ -19,6 +19,7 @@ namespace ESportsClub.Editor
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private const string Baseline2017 = "147422f2c032b481c4e8f8692be5147df62a09ace34ec7caafb42028390fa61c";
         private const string Baseline2018 = "e411914313f0f3d52988deadb4fa62fb55658448e34e9a6dcd196f9e91997f4e";
+        private const string BaselineSpring2019 = "a7208480c9a1ed96c99be7cbe1886cafe02121ec9300d3d2fe6898908abd9ab8";
         private static readonly MethodInfo GetForeignSchedule = typeof(LegacyOpeningLeague)
             .GetMethod("GetWorldForeignSchedule", Hidden);
         private static readonly MethodInfo GetForeignStandings = typeof(LegacyOpeningLeague)
@@ -34,8 +35,9 @@ namespace ESportsClub.Editor
             var spring2018 = new DateTime(2018, 5, 31);
             var summer2018 = new DateTime(2018, 11, 30);
             var spring2019 = new DateTime(2019, 5, 31);
-            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018 };
-            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019 };
+            var summer2019 = new DateTime(2019, 11, 30);
+            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019 };
+            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019 };
             string[] regions = { "KR", "EU", "NA", "WC" };
             for (int region = 0; region < regions.Length; region++)
             {
@@ -80,21 +82,27 @@ namespace ESportsClub.Editor
                         "A historical standings query may only use that day's results.");
                 }
                 var june = league.GetWorldTopDivisionStandings(topId, new DateTime(2019, 6, 1));
+                var december = league.GetWorldTopDivisionStandings(topId, new DateTime(2019, 12, 1));
                 Require(june.SeasonId == 2019000000 + topId && june.Rows.SequenceEqual(
                         league.GetWorldTopDivisionStandings(topId, spring2019).Rows) &&
-                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2019, 7, 1)).Count == 0 &&
-                    league.GetWorldTopDivisionStandings(topId, new DateTime(2019, 11, 30)) == null,
-                    "June must retain the completed 2019 spring field and no later foreign season may be generated.");
+                    december.SeasonId == 2019001000 + topId && december.Rows.SequenceEqual(
+                        league.GetWorldTopDivisionStandings(topId, summer2019).Rows) &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2020, 1, 1)).Count == 0 &&
+                    league.GetWorldTopDivisionStandings(topId, new DateTime(2020, 5, 31)) == null,
+                    "June and December must read their own settled seasons and no 2020 season may be generated.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
                 "An unplayed Chinese career must wait for real 2017 domestic results before producing the 2018 field.");
             Require(league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2019, 6, 1)).Entry ==
-                LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2019, 12, 1)).Entry ==
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
                 "Overseas standings without a settled Chinese table do not qualify a world cup.");
-            Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018,
-                "The 2019 qualification must preserve every previous top-division fixture and settled ranking.");
-            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and four real signup transitions through 2019 spring.");
+            Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018 &&
+                Fingerprint(league, spring2019) == BaselineSpring2019,
+                "The 2019 summer qualification must preserve every previous top-division fixture and settled ranking.");
+            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and five real signup transitions through 2019 summer.");
         }
 
         public static void RunDomestic()
@@ -206,10 +214,13 @@ namespace ESportsClub.Editor
                 "The actual league seeds must qualify, with one eligible additional wildcard only in December.");
         }
 
-        private static string Fingerprint(LegacyOpeningLeague league, int year)
+        private static string Fingerprint(LegacyOpeningLeague league, int year) =>
+            Fingerprint(league, new DateTime(year, 5, 31), new DateTime(year, 11, 30));
+
+        private static string Fingerprint(LegacyOpeningLeague league, params DateTime[] dates)
         {
             var summary = new StringBuilder();
-            foreach (var through in new[] { new DateTime(year, 5, 31), new DateTime(year, 11, 30) })
+            foreach (var through in dates)
             {
                 foreach (int leagueId in Enumerable.Range(212, 4))
                 {
