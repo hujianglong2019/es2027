@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Cup = ESportsClub.Club.LegacyOpeningLeague.OpeningCup;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningCupRegistration
+    {
+        internal readonly struct Option
+        {
+            internal readonly int Id;
+            internal readonly Cup Cup;
+            internal Option(int id, Cup cup) => (Id, Cup) = (id, cup);
+        }
+
+        [Serializable]
+        internal sealed class Saved
+        {
+            public long dayTicks;
+            public bool read, confirmed;
+            public int[] selected;
+        }
+
+        internal sealed class Mail
+        {
+            private readonly HashSet<int> selected = new();
+            internal readonly DateTime Day;
+            internal readonly IReadOnlyList<Option> Options;
+            internal bool IsRead { get; set; }
+            internal bool IsConfirmed { get; set; }
+
+            internal Mail(DateTime day, Option[] options)
+            {
+                Day = day;
+                Options = Array.AsReadOnly(options);
+            }
+
+            internal bool IsSelected(int id) => selected.Contains(id);
+            internal bool TryAdd(int id) => selected.Add(id);
+            internal bool Remove(int id) => selected.Remove(id);
+            internal bool Clear()
+            {
+                if (selected.Count == 0)
+                    return false;
+                selected.Clear();
+                return true;
+            }
+
+            internal Saved Capture() => new()
+            {
+                dayTicks = Day.Ticks, read = IsRead, confirmed = IsConfirmed, selected = selected.OrderBy(id => id).ToArray()
+            };
+        }
+
+        private readonly LegacyOpeningLeague league;
+        private readonly Dictionary<DateTime, Mail> mailed = new();
+
+        internal LegacyOpeningCupRegistration(LegacyOpeningLeague league) => this.league = league;
+        internal bool HasPending => mailed.Values.Any(mail => !mail.IsConfirmed);
+        internal int UnreadCount => mailed.Values.Count(mail => !mail.IsRead);
+        internal IEnumerable<Mail> Visible(DateTime day) => mailed.Values.Where(mail =>
+            mail.Day <= day.Date && (!mail.IsConfirmed || mail.Day >= day.Date.AddDays(-30)))
+            .OrderByDescending(mail => mail.Day);
+
+        private Option[] OptionsFor(DateTime day) => league.RegistrationCupSources()
+            .Where(option => option.Cup.RegistrationOpen == day.Date).OrderBy(option => option.Cup.FirstDay).ToArray();
+
+        internal void ProcessDay(DateTime day)
+        {
+            if (day.Day != 1 || day.Date < league.OpeningDate || mailed.ContainsKey(day.Date) ||
+                !league.Settings.IsEmailEnabled(Email.CupRegister))
+                return;
+            var options = OptionsFor(day);
+            if (options.Length > 0)
+                mailed.Add(day.Date, new Mail(day.Date, options));
+        }
+
+        internal string BlockSelection(Mail mail, Option option, DateTime day)
+        {
+            if (!IsPending(mail, day) || option.Cup.Entered || !option.Cup.CanRegister(day))
+                return "报名当前不可更改。";
+            if (league.RegistrationCupSources().Any(other => other.Id != option.Id && other.Cup.Entered &&
+                    Overlaps(option, other)) ||
+                mail.Options.Any(other => other.Id != option.Id && mail.IsSelected(other.Id) && Overlaps(option, other)))
+                return "与另一项已选杯赛的日期重叠。";
+            return "";
+        }
+
+        private static bool Overlaps(Option left, Option right) =>
+            left.Cup.FirstDay <= right.Cup.LastDay && right.Cup.FirstDay <= left.Cup.LastDay;
+
+        internal bool Toggle(Mail mail, int id, DateTime day)
+        {
+            if (!IsPending(mail, day))
+                return false;
+            foreach (var option in mail.Options)
+                if (option.Id == id && !option.Cup.Entered)
+                    return mail.Remove(id) || (BlockSelection(mail, option, day).Length == 0 && mail.TryAdd(id));
+            return false;
+        }
+
+        internal bool Clear(Mail mail, DateTime day) => IsPending(mail, day) && mail.Clear();
+
+        internal string Confirm(Mail mail, DateTime day)
+        {
+            if (!IsPending(mail, day))
+                return "报名已经处理。";
+
+            foreach (var option in mail.Options.Where(option => mail.IsSelected(option.Id) && !option.Cup.Entered))
+            {
+                string reason = BlockSelection(mail, option, day);
+                if (reason.Length != 0)
+                    return $"{option.Cup.Name} · {reason}";
+            }
+            foreach (var option in mail.Options.Where(option => mail.IsSelected(option.Id) && !option.Cup.Entered))
+            {
+                if (!option.Cup.Register(day))
+                    return $"无法将{option.Cup.Name}加入赛程，请调整报名选择。";
+            }
+
+            mail.IsRead = mail.IsConfirmed = true;
+            return "";
+        }
+
+        private bool IsPending(Mail mail, DateTime day) => mail != null && !mail.IsConfirmed && day.Date >= mail.Day &&
+            mailed.TryGetValue(mail.Day, out var current) && current == mail;
+
+        internal Saved[] Capture() => mailed.Values.OrderBy(mail => mail.Day).Select(mail => mail.Capture()).ToArray();
+
+        internal void Restore(Saved[] entries, DateTime checkpointDay)
+        {
+            foreach (var entry in entries)
+            {
+                DateTime day = new(entry.dayTicks);
+                if (day.Date != day || day.Day != 1 || day < league.OpeningDate || day > checkpointDay ||
+                    mailed.ContainsKey(day) || (entry.confirmed && !entry.read))
+                    throw new InvalidDataException("Invalid monthly cup registration mail.");
+                var options = OptionsFor(day);
+                if (options.Length == 0)
+                    throw new InvalidDataException("Cup registration mail does not contain a supported opening tournament.");
+                var mail = new Mail(day, options) { IsRead = entry.read, IsConfirmed = entry.confirmed };
+                foreach (int id in entry.selected ?? Array.Empty<int>())
+                {
+                    if (!options.Any(option => option.Id == id && (!entry.confirmed || option.Cup.Entered)) || !mail.TryAdd(id))
+                        throw new InvalidDataException("Invalid selected opening cup.");
+                }
+                var chosen = options.Where(option => mail.IsSelected(option.Id)).ToArray();
+                for (int i = 0; i < chosen.Length; i++)
+                    if (chosen.Skip(i + 1).Any(other => Overlaps(chosen[i], other)))
+                        throw new InvalidDataException("Saved cup registrations overlap.");
+                mailed.Add(day, mail);
+            }
+        }
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningCupRegistration cupRegistration;
+
+        internal LegacyOpeningCupRegistration CupRegistration =>
+            cupRegistration ??= new LegacyOpeningCupRegistration(this);
+
+        internal bool HasPendingCupRegistration => cupRegistration?.HasPending == true;
+        internal int CupRegistrationUnread => cupRegistration?.UnreadCount ?? 0;
+
+        internal IEnumerable<LegacyOpeningCupRegistration.Option> RegistrationCupSources()
+        {
+            foreach (var cup in OpeningCups)
+                yield return new LegacyOpeningCupRegistration.Option(cup.Id, cup);
+        }
+
+        internal LegacyOpeningCupRegistration.Saved[] CaptureCupRegistration() => cupRegistration?.Capture();
+    }
+}

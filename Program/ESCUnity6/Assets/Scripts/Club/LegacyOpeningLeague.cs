@@ -214,9 +214,9 @@ namespace ESportsClub.Club
             Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.ClubFacilityRomeLevelUp) ? construction?.LastCompleted : null;
         private LegacyOpeningPayroll payroll;
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
-        internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards;
+        internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
-            (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread;
+            (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread;
 
         // Confirmed wage reports are unavoidable expenses in EMFinance.Expense.
         internal void DebitPayroll(long amount) => Balance = checked(Balance - amount);

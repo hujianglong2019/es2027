@@ -86,6 +86,7 @@ namespace ESportsClub.Club
             if (league == null)
                 return;
             HideCupReward();
+            HideRegistration();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
             welcomeGroup = -1;
@@ -121,14 +122,19 @@ namespace ESportsClub.Club
                 facilityGroup.gameObject.SetActive(false);
             var payrollReport = RefreshPayrollGroups();
             var cupAward = RefreshCupRewardGroups();
-            noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null);
+            var registration = RefreshRegistrationGroups();
+            noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null && cupAward == null && registration == null);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
             if (payrollReport != null && (category.value == FinanceCategory || league.Payroll.HasPending))
                 OpenPayroll(payrollReport);
+            else if (registration != null && league.HasPendingCupRegistration)
+                OpenRegistration(registration);
             else if (cupAward != null && (category.value == CupCompetitionCategory || league.HasPendingCupRewards))
                 OpenCupReward(cupAward);
+            else if (registration != null && category.value == CupCompetitionCategory)
+                OpenRegistration(registration);
             else if (facilityVisible && (!visible || !report.ReportRead || showingFacility))
                 OpenFacilityReport();
             else if (visible)
@@ -139,6 +145,7 @@ namespace ESportsClub.Club
 
         private void OpenWelcome()
         {
+            HideRegistration();
             HideCupReward();
             HidePayroll();
             var letter = league.WelcomeMail;
@@ -168,6 +175,7 @@ namespace ESportsClub.Club
             var report = league.FacilityMail;
             if (report == null)
                 return;
+            HideRegistration();
             HideCupReward();
             HidePayroll();
             if (facilityReceipt == null)
@@ -236,6 +244,7 @@ namespace ESportsClub.Club
                     rect.anchoredPosition = position;
                 y += group.StepLayout(immediate) + gap;
             }
+            LayoutRegistrationGroups(ref y, gap, immediate);
             LayoutCupRewardGroups(ref y, gap, immediate);
             LayoutPayrollGroups(ref y, gap, immediate);
             if (facilityGroup != null && facilityGroup.gameObject.activeSelf)

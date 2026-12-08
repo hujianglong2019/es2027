@@ -427,6 +427,7 @@ namespace ESportsClub.Editor
             LegacyOpeningPayrollValidation.Run(picker.GetComponentInParent<Canvas>());
             LegacyOpeningRecruitmentValidation.Run(picker.GetComponentInParent<Canvas>());
             LegacyOpeningCupRewardValidation.Run(picker.GetComponentInParent<Canvas>());
+            LegacyOpeningCupRegistrationValidation.Run(picker.GetComponentInParent<Canvas>());
             LegacyOpeningContractMarketValidation.Run(picker.GetComponentInParent<Canvas>());
         }
 

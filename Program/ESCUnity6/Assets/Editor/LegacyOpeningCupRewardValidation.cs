@@ -73,21 +73,22 @@ namespace ESportsClub.Editor
                 Check(automatic.CupPoints == 2 && automatic.Balance == automatic.InitialFunds + 6000,
                     "Reopening an auto-confirmed email has no financial effect.");
 
-                // Simulate a second official tournament completion at the integration boundary.
-                // The Shanghai fixture path is independent of the currently migrated opening cup.
-                var shanghaiDelivery = new DateTime(2017, 5, 16);
-                Check((bool)Invoke(paid, "QueueCupRewards", 18, 1, shanghaiDelivery), "The original IC settlement can supply earned points.");
-                Invoke(home, "Show", paid, shanghaiDelivery);
+                // Supply the real Sydney result at the same boundary used by a settled bracket.
+                var sydneyDelivery = new DateTime(2017, 4, 12);
+                Check((bool)Invoke(paid, "QueueCupRewards", 14, 1, sydneyDelivery),
+                    "The Sydney Open uses the original AREA prize table.");
+                Invoke(home, "Show", paid, sydneyDelivery);
                 home.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Cup Reward").onClick.Invoke();
-                Check(paid.CupPoints == 50, "AREA and IC victories award their original 10 and 40 points separately.");
-                var buyer = Restore(paid, shanghaiDelivery);
+                Check(paid.CupPoints == 20 && paid.Balance == paid.InitialFunds + 58000,
+                    "Both AREA victories award 10 points and their respective original prizes.");
+                var buyer = Restore(paid, sydneyDelivery);
                 var summerMarket = Read(buyer, "ContractMarket");
                 var purchase = ((IEnumerable)Invoke(summerMarket, "Listings", summer)).Cast<object>()
                     .OrderBy(row => (int)Read(row, "CupPoints")).First();
                 long initialCash = buyer.Balance;
                 int cost = (int)Read(purchase, "CupPoints");
                 Check((bool)Invoke(summerMarket, "TryBuy", purchase, summer) &&
-                    buyer.CupPoints == 50 - cost && buyer.Balance == initialCash - (long)Read(purchase, "Cash"),
+                    buyer.CupPoints == 20 - cost && buyer.Balance == initialCash - (long)Read(purchase, "Cash"),
                     "Points earned from actual reward tables, claimed in the mailbox and restored from the save fund a listed transfer.");
             }
             finally

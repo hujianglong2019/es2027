@@ -21,6 +21,7 @@ namespace ESportsClub.Club
             CupSponsorRemind = 1002,
             CupSecretaryBegin = 1003,
             CupSecretaryEnd = 1004,
+            CupRegister = 1005,
             TeamBuildResult_Character = 1100,
             TeamBuildResult_Mood = 1101,
             TeamBuildResult_Morale = 1102,

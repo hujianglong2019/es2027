@@ -169,6 +169,7 @@ namespace ESportsClub.Club
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
             public LegacyOpeningCupRewards.Saved[] cupRewards;
+            public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -263,6 +264,8 @@ namespace ESportsClub.Club
                     tactics.RestorePickPreferences(i, picks[i].heroes);
                 league.Payroll.Restore(payroll, day);
                 league.FinishRestoringOpeningCups(day);
+                if (cupRegistrations is { Length: > 0 })
+                    league.CupRegistration.Restore(cupRegistrations, day);
                 return (league, day);
             }
         }
@@ -289,6 +292,7 @@ namespace ESportsClub.Club
                 contractMarket = league.CaptureContractMarket(),
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),
+                cupRegistrations = league.CaptureCupRegistration(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

@@ -246,6 +246,7 @@ namespace ESportsClub.Club
             {
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
+                league.CupRegistration.ProcessDay(currentDate);
                 league.AdvanceAiMatchesThrough(currentDate);
                 league.AdvancePromotionThrough(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
@@ -534,6 +535,7 @@ namespace ESportsClub.Club
                 mailbox = Instantiate(mailboxPrefab, transform, false);
                 mailbox.PayrollChanged += OnClubMailSettlement;
                 mailbox.CupRewardsChanged += OnClubMailSettlement;
+                mailbox.CupRegistrationChanged += OnClubMailSettlement;
                 mailbox.FacilityReportRead += () =>
                 {
                     UpdateUnread();
@@ -665,6 +667,11 @@ namespace ESportsClub.Club
             if (advancing != null || DraftOpen || cupView?.IsOpen == true)
                 return;
             schedule?.Close();
+            if (league.HasPendingCupRegistration)
+            {
+                OpenEmail();
+                return;
+            }
             cupView ??= new LegacyOpeningCupView(transform, date.font, () => CheckpointChanged?.Invoke(currentDate));
             cupView.Show(league, currentDate);
         }
