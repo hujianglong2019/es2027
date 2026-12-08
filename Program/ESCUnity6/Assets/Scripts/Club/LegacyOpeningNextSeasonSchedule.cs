@@ -83,7 +83,8 @@ namespace ESportsClub.Club
                 return (companion?.Teams ?? Teams).Reverse();
 
             int leagueId = companion?.Config.LeagueId ?? config.LeagueId;
-            var fixtures = day.Date >= Spring2021StartDate ? GetSpring2021Fixtures(leagueId, day) :
+            var fixtures = day.Date >= Summer2021StartDate ? GetSummer2021Fixtures(leagueId, day) :
+                day.Date >= Spring2021StartDate ? GetSpring2021Fixtures(leagueId, day) :
                 day.Date >= Summer2020StartDate ? GetSummer2020Fixtures(leagueId, day) :
                 day.Date >= Spring2020StartDate ? GetSpring2020Fixtures(leagueId, day) :
                 day.Date >= Summer2019StartDate ? GetSummer2019Fixtures(leagueId, day) :
@@ -110,6 +111,9 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
+            var summer2021 = GetSummer2021ActiveFixtures(day);
+            if (summer2021.Count > 0)
+                return summer2021;
             var spring2021 = GetSpring2021ActiveFixtures(day);
             if (spring2021.Count > 0)
                 return spring2021;
@@ -137,8 +141,10 @@ namespace ESportsClub.Club
 
         internal DateTime GetCalendarEndDate(DateTime day)
         {
+            if (GetSummer2021EndDate(day) is { } summer2021End)
+                return GetSummer2021PlayoffDate(day).HasValue ? End2021CalendarDate : summer2021End;
             if (GetSpring2021EndDate(day) is { } spring2021End)
-                return GetSpring2021PlayoffDate(day).HasValue ? End2021SpringCalendarDate : spring2021End;
+                return GetSpring2021PlayoffDate(day).HasValue ? Summer2021StartDate : spring2021End;
             if (GetSummer2020EndDate(day) is { } summer2020End)
                 return GetSummer2020PlayoffDate(day).HasValue ? Spring2021StartDate : summer2020End;
             if (GetSpring2020EndDate(day) is { } spring2020End)
