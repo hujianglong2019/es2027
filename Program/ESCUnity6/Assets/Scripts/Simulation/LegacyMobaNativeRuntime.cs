@@ -225,10 +225,11 @@ namespace ESportsClub.Simulation
 
         private void ResolveEncounter(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
         {
-            battleRules.ResetOptions();
             bool blueAttacks = encounter.AttackingSide == 0;
             var blue = participants[0];
             var red = participants[1];
+            battleRules.ResetOptions(blue);
+            battleRules.ResetOptions(red);
             int period = Match.Events.PeriodIndex;
             int escapeRounds = encounter.Type == LegacyMobaEventType.Combat ? -1 : GetRetreatRounds(attackers, defenders);
             var options = battleRules.GetOptions(period, encounter.Type, blueAttacks);
