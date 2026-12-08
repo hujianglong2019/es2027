@@ -219,7 +219,7 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                var calendarYearEnd = league.End2018CalendarDate;
+                var calendarYearEnd = league.Spring2019StartDate.AddYears(1).AddDays(-1);
                 if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
@@ -229,6 +229,8 @@ namespace ESportsClub.Club
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
                 long spring2018Start = league.WinterSeasonStartDate.Ticks;
                 long summer2018Start = league.Summer2018StartDate.Ticks;
+                long spring2019Start = league.Spring2019StartDate.Ticks;
+                int spring2019SeasonId = league.Spring2019StartDate.Year * 1000000;
                 int spring2018SeasonId = league.WinterSeasonStartDate.Year * 1000000;
                 int summer2018SeasonId = spring2018SeasonId + 1000;
                 var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks)
@@ -260,14 +262,22 @@ namespace ESportsClub.Club
                 league.RestoreSpring2018Playoffs(spring2018Playoffs, day);
 
                 // Preserve the played spring playoff and both exchanges before resolving July sign-ups.
-                league.RestoreSummer2018AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2018SeasonId), day);
-                foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2018Start))
+                league.RestoreSummer2018AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2018SeasonId &&
+                    result.seasonId < spring2019SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2018Start &&
+                    result.fixtureTicks < spring2019Start))
                     result.Restore(league, day);
                 league.RestoreSummer2018Playoffs(summer2018Playoffs, day);
+
+                // The November playoff results determine the canonical January sign-up slots.
+                league.RestoreSpring2019AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2019SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= spring2019Start))
+                    result.Restore(league, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetNextSeasonMembership(day)?.LeagueId != nextCompetitionId)) ||
                     (day >= league.WinterSeasonStartDate && !league.GetSpring2018EndDate(day).HasValue) ||
-                    (day >= league.Summer2018StartDate && !league.GetSummer2018EndDate(day).HasValue))
+                    (day >= league.Summer2018StartDate && !league.GetSummer2018EndDate(day).HasValue) ||
+                    (day >= league.Spring2019StartDate && !league.GetSpring2019EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);
