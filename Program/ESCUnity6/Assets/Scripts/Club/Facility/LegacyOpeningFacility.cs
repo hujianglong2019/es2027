@@ -5,13 +5,13 @@ namespace ESportsClub.Club
 {
     public sealed class LegacyOpeningFacility : MonoBehaviour
     {
-        private const string TrainingRoomPath = "Build/Facility/SceneUnit/TrainingRoom/Level1/TrainingRoom1";
+        private const string OpeningRoomRoot = "Build/Facility/SceneUnit/";
         private const int FacilityLayers = (1 << 9) | (1 << 10);
         // CameraSupport plus its parent offset in the original FacilityManager3D prefab.
         private static readonly Vector3 CameraOrigin = new(-28.3877f, 36.802661f, 16.286533f);
         private static readonly Quaternion CameraRotation = new(0.17829888f, 0.81966186f, -0.35169145f, 0.4155444f);
 
-        [SerializeField] private Transform _trainingRoom;
+        [SerializeField] private Transform _trainingRoom, _bedRoom, _entertainmentRoom;
         [SerializeField] private float _initOrthographicSize, _minOrthographicSize, _maxOrthographicSize;
 
         private Camera facilityCamera;
@@ -20,16 +20,11 @@ namespace ESportsClub.Club
         private Vector2 pan;
         private Vector2 dragStart, panStart;
         private bool dragging;
+        private GameObject bedRoom, entertainmentRoom;
 
         internal void Show(Camera camera, Func<bool> modalOpen)
         {
-            var roomPrefab = Resources.Load<GameObject>(TrainingRoomPath);
-            if (roomPrefab == null || _trainingRoom == null)
-                throw new InvalidOperationException("The level-one training room or its building attachment is missing.");
-
-            var room = Instantiate(roomPrefab, _trainingRoom, false);
-            room.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            room.transform.localScale = Vector3.one;
+            MountRoom(_trainingRoom, "TrainingRoom");
 
             facilityCamera = camera;
             blocksInput = modalOpen;
@@ -39,6 +34,33 @@ namespace ESportsClub.Club
             facilityCamera.cullingMask = FacilityLayers;
             facilityCamera.transform.SetPositionAndRotation(CameraOrigin, CameraRotation);
             gameObject.SetActive(true);
+        }
+
+        internal void RefreshOpeningRooms(int bedRoomLevel, int entertainmentRoomLevel)
+        {
+            if (bedRoomLevel > 0 && bedRoom == null)
+                bedRoom = MountRoom(_bedRoom, "BedRoom");
+            if (entertainmentRoomLevel > 0 && entertainmentRoom == null)
+                entertainmentRoom = MountRoom(_entertainmentRoom, "EntertainmentRoom");
+        }
+
+        private static GameObject MountRoom(Transform attachment, string name)
+        {
+            string path = $"{OpeningRoomRoot}{name}/Level1/{name}1";
+            var prefab = Resources.Load<GameObject>(path);
+            if (prefab == null || attachment == null)
+                throw new InvalidOperationException($"The original room or its building attachment is missing: {path}.");
+
+            foreach (Transform placeholder in attachment)
+            {
+                placeholder.gameObject.SetActive(false);
+                Destroy(placeholder.gameObject);
+            }
+            var room = Instantiate(prefab, attachment, false);
+            room.name = prefab.name;
+            room.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            room.transform.localScale = Vector3.one;
+            return room;
         }
 
         private void LateUpdate()

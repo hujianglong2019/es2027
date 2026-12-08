@@ -28,3 +28,5 @@ EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/Material/eff_light.png,Asse
 EMGame_A4,Assets/Assets/Facility/Scene/SceneResource/Material/windowplane.png,Assets/Content/Facility/Material/windowplane.png,8f2133996e0f1f84f935a0726c4d6325
 EMGame_A4,Assets/Assets/Facility/testRot.cs,Assets/Scripts/Club/Facility/LegacyFacilityHint.cs,ff0a6a0840c695a49a05916137c74bff
 EMGame_A4,Assets/Scripts/Facility/3D/FacilityBuild3D.cs,Assets/Scripts/Club/Facility/LegacyOpeningFacility.cs,7c5d53cb15dcfdf4b9191df97f26eb36
+EMGame_A3_ShenCha,Assets/Resources/Build/Facility/SceneUnit/BedRoom/Level1/BedRoom1.prefab,Assets/Resources/Build/Facility/SceneUnit/BedRoom/Level1/BedRoom1.prefab,63beb5fd6bb5e324abe5a33ff419b1ef
+EMGame_A3_ShenCha,Assets/Resources/Build/Facility/SceneUnit/EntertainmentRoom/Level1/EntertainmentRoom1.prefab,Assets/Resources/Build/Facility/SceneUnit/EntertainmentRoom/Level1/EntertainmentRoom1.prefab,79233d9221b291543b2669ff38f58e46
