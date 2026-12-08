@@ -234,9 +234,12 @@ namespace ESportsClub.Club
                 pregame.Close();
             email.SetSelected(false);
             continueButton.interactable = false;
-            var regularEnd = league.GetSummer2018EndDate(currentDate) ?? league.GetSpring2018EndDate(currentDate) ??
-                league.GetSummerSeasonEndDate(currentDate) ?? league.RegularSeasonEndDate;
+            var regularEnd = league.GetSpring2019EndDate(currentDate) ?? league.GetSummer2018EndDate(currentDate) ??
+                league.GetSpring2018EndDate(currentDate) ?? league.GetSummerSeasonEndDate(currentDate) ?? league.RegularSeasonEndDate;
             var milestone = currentDate < regularEnd && regularEnd < calendarEnd ? regularEnd : calendarEnd;
+            var finalsEnd = league.End2018CalendarDate;
+            if (currentDate.Year == finalsEnd.Year && currentDate >= regularEnd && currentDate < finalsEnd && finalsEnd < milestone)
+                milestone = finalsEnd;
             var target = nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
             advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
@@ -256,6 +259,7 @@ namespace ESportsClub.Club
                 league.AdvanceWorldCupRewardsThrough(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
+                league.ProcessWinterTransferWindow(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
@@ -507,7 +511,8 @@ namespace ESportsClub.Club
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
             string calendarEndCaption = currentDate <= league.NextSeasonStartDate ? "查看下季参赛" :
-                currentDate >= league.End2018CalendarDate ? "查看赛程" : "查看联赛积分榜";
+                currentDate >= league.End2018CalendarDate && currentDate < league.Spring2019StartDate ? "查看赛程" :
+                    "查看联赛积分榜";
             continueLabel.text = currentDate >= league.GetCalendarEndDate(currentDate) ? calendarEndCaption : continueText;
         }
 
@@ -546,6 +551,8 @@ namespace ESportsClub.Club
                 mailbox.PayrollChanged += OnClubMailSettlement;
                 mailbox.CupRewardsChanged += OnClubMailSettlement;
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;
+                mailbox.WinterTransferChanged += OnClubMailSettlement;
+                mailbox.WinterMarketRequested += OpenWinterMarket;
                 mailbox.FacilityReportRead += () =>
                 {
                     UpdateUnread();
@@ -558,6 +565,16 @@ namespace ESportsClub.Club
             mailbox.Show(league, currentDate);
             UpdateUnread();
             CheckpointChanged?.Invoke(currentDate);
+        }
+
+        private void OpenWinterMarket()
+        {
+            if (advancing != null || DraftOpen)
+                return;
+            mailbox.gameObject.SetActive(false);
+            email.SetSelected(false);
+            OpenRecruitment();
+            OpenContractMarket(renew: false);
         }
 
         private void OpenPregame()

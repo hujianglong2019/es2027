@@ -35,12 +35,13 @@ namespace ESportsClub.Club
             internal readonly Member Player;
             internal readonly Terms Contract;
             internal readonly long Cash;
-            internal readonly int CupPoints;
+            internal readonly int CupPoints, SellerLevel;
             private readonly float exactCashCost;
 
-            internal Listing(Team seller, Member member, Terms contract, float cash, int points)
+            internal Listing(Team seller, int sellerLevel, Member member, Terms contract, float cash, int points)
             {
                 Seller = seller;
+                SellerLevel = sellerLevel;
                 Player = member;
                 Contract = contract;
                 exactCashCost = cash;
@@ -87,7 +88,7 @@ namespace ESportsClub.Club
             internal int ListingCount(Random random, int rosterSize) =>
                 Math.Min(rosterSize - MinimumMatchStarters, (int)(rosterSize * Roll(random, listingAmount)));
 
-            internal Listing Quote(Team seller, Member member, Terms contract, float rating, float clubMultiplier)
+            internal Listing Quote(Team seller, int sellerLevel, Member member, Terms contract, float rating, float clubMultiplier)
             {
                 float coefficient = Roll(new Random(member.Id), listingPrice);
                 float baseCash = member.Contract.PlayerValue * 0.2f * coefficient;
@@ -95,7 +96,7 @@ namespace ESportsClub.Club
                 float star = rating / 20f;
                 var bracket = points.FirstOrDefault(row => star >= row.Star);
                 int basePoints = Math.Max(2, (int)((star - bracket.Star) * bracket.A * 10f + bracket.B));
-                return new Listing(seller, member, contract, cash, (int)(basePoints * coefficient));
+                return new Listing(seller, sellerLevel, member, contract, cash, (int)(basePoints * coefficient));
             }
 
             internal (string Type, string[] Parameters) Claim(int id) => claims[id];
@@ -137,7 +138,9 @@ namespace ESportsClub.Club
 
         internal bool WindowOpen(DateTime day) => WindowStart(day.Date) != null;
 
-        private DateTime? WindowStart(DateTime day)
+        internal DateTime? WindowCloses(DateTime day) => WindowStart(day.Date)?.AddDays(WindowDays - 1);
+
+        internal DateTime? WindowStart(DateTime day)
         {
             foreach (int start in config.SeasonStartDays)
                 if (day.DayOfYear >= start && day.DayOfYear - start < WindowDays)
@@ -154,7 +157,7 @@ namespace ESportsClub.Club
 
             var pool = new List<Listing>();
             var random = new Random(unchecked(gameSeed ^ (window.Year * 397 + window.DayOfYear)));
-            foreach (var team in league.Teams.Where(team => team.Id != league.PlayerTeam.Id))
+            foreach (var (team, level) in league.GetTransferSellers(window))
             {
                 int count = config.ContractMarketRules.ListingCount(random, team.Members.Count);
                 var reserves = team.Members.Skip(MinimumMatchStarters).ToList();
@@ -163,7 +166,7 @@ namespace ESportsClub.Club
                     int index = LegacyStarterRoster.Next(random, 0, reserves.Count);
                     var player = reserves[index];
                     reserves.RemoveAt(index);
-                    pool.Add(config.ContractMarketRules.Quote(team, player, ResolveAiContract(player, window),
+                    pool.Add(config.ContractMarketRules.Quote(team, level, player, ResolveAiContract(player, window),
                         player.Draft.GetOverallRating(config.Contracts.RatingMagnification), clubMultiplier));
                 }
             }
@@ -189,7 +192,8 @@ namespace ESportsClub.Club
             !WindowOpen(date) || !Listings(date).Contains(listing) ? "选手未在当前窗口挂牌。" :
             league.Recruitment.IsFull ? "队伍已达 10 人。" :
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
-            !ClaimAchieved(listing.Player, Math.Clamp(config.Level + 9999, 10001, 10003), date) ? "俱乐部未达到对方联赛要求。" :
+            !ClaimAchieved(listing.Player, Math.Clamp(listing.SellerLevel + 9999, 10001, 10003), date)
+                ? "俱乐部未达到对方联赛要求。" :
             !listing.HasCash(league.Balance) ? "可用资金不足。" :
             league.CupPoints < listing.CupPoints ? "杯赛积分不足。" : "";
 
@@ -385,13 +389,33 @@ namespace ESportsClub.Club
         internal LegacyOpeningContractMarket ContractMarket =>
             contractMarket ??= new LegacyOpeningContractMarket(this, config, gameSeed, unitySeed);
 
+        internal IEnumerable<(LeagueTeam Team, int Level)> GetTransferSellers(DateTime window)
+        {
+            if (window.Date < Spring2019StartDate)
+            {
+                foreach (var team in Teams.Where(team => team.Id != PlayerTeam.Id))
+                    yield return (team, config.Level);
+                yield break;
+            }
+
+            foreach (var schedule in GetDomesticRegularSchedules(GetSpring2019Fixtures, window))
+            {
+                int leagueId = schedule[0].SeasonId % 1000;
+                int level = LeagueOptions.Single(option => option.Id == leagueId).Level;
+                foreach (var team in GetSignedClubIds(schedule).Select(ResolveFixtureClub).Where(team => team.Id != PlayerTeam.Id))
+                    yield return (team, level);
+            }
+        }
+
         internal int TransferReplacementId(int index) => checked(firstPlayerMemberId + 10000 + index);
 
         internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points)
         {
-            int sellerIndex = Array.FindIndex(slots, team => team.Id == outgoing.TeamId);
-            var seller = slots[sellerIndex];
-            slots[sellerIndex] = seller.WithMembers(seller.Members.Where(member => member.Id != outgoing.Id)
+            var sellerRoster = new[] { slots, promotionLeague?.Teams, topLeague?.Teams }
+                .Single(roster => roster != null && roster.Any(team => team.Id == outgoing.TeamId));
+            int sellerIndex = Array.FindIndex(sellerRoster, team => team.Id == outgoing.TeamId);
+            var seller = sellerRoster[sellerIndex];
+            sellerRoster[sellerIndex] = seller.WithMembers(seller.Members.Where(member => member.Id != outgoing.Id)
                 .Append(replacement).ToArray());
             Scouting.OnTransferred(outgoing.Id, replacement.Id);
             Recruitment.AddTransferredReserve(new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,

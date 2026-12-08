@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
@@ -93,7 +93,10 @@ namespace ESportsClub.Club
         private void Refresh()
         {
             var market = league.ContractMarket;
-            heading.text = renewing ? "俱乐部合同 · 续约" : "转会中心 · 挂牌转会";
+            heading.text = renewing ? "俱乐部合同 · 续约" :
+                market.WindowCloses(date) is { } closing
+                    ? FormattableString.Invariant($"转会中心 · 挂牌转会  {closing:yyyy/MM/dd} 截止")
+                    : "转会中心 · 挂牌转会";
             var rows = renewing
                 ? league.AllPlayerMembers.Select(player => (Player: player, Listing: (Listing)null)).ToArray()
                 : market.Listings(date).Select(row => (Player: row.Player, Listing: row)).ToArray();

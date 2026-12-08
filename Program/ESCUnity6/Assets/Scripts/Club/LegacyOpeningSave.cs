@@ -172,6 +172,7 @@ namespace ESportsClub.Club
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
             public LegacyOpeningPayroll.Entry[] payroll;
+            public LegacyOpeningWinterTransfer.Saved winterTransfer;
             public LegacyOpeningRecruitment.Entry[] recruitment;
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
@@ -306,6 +307,7 @@ namespace ESportsClub.Club
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
                 league.Payroll.Restore(payroll, day);
+                league.RestoreWinterTransfer(winterTransfer, day);
                 league.FinishRestoringOpeningCups(day);
                 if (cupRegistrations is { Length: > 0 })
                     league.CupRegistration.Restore(cupRegistrations, day);
@@ -333,6 +335,7 @@ namespace ESportsClub.Club
                 welcomeRead = league.WelcomeMail?.IsRead == true,
                 construction = league.Construction.Capture(),
                 payroll = league.Payroll.Capture(),
+                winterTransfer = league.CaptureWinterTransfer(),
                 recruitment = league.CaptureRecruitment(),
                 contractMarket = league.CaptureContractMarket(),
                 earnedCupPoints = league.EarnedCupPoints,
