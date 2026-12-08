@@ -117,6 +117,7 @@ namespace ESportsClub.Editor
                 Require(restored.CupPoints == expectedPoints && restored.Balance == expectedCash,
                     "A claimed cup reward stays claimed after reopening and reprocessing the same day.");
                 Debug.Log($"Original Youth Cup passed: registration, native qualifier and BO3, mid-series reload, next-day mail, {expectedPoints} cup points.");
+                ValidateAdditionalCups(config, home);
             }
             finally
             {
@@ -124,16 +125,98 @@ namespace ESportsClub.Editor
             }
         }
 
+        private static void ValidateAdditionalCups(LegacyOpeningConfig config, LegacyOpeningHomeView home)
+        {
+            var identity = new LegacyOpeningLeague.ClubIdentity("Cup Circuit Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, identity, 1729, 1729);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd, false);
+            league.ConfirmTeam();
+            var cups = ((IEnumerable)Read(league, "OpeningCups")).Cast<object>().ToArray();
+            var expected = new (int Id, DateTime First, int Semi)[]
+            {
+                (501, Qualifier, 3), (14, new DateTime(2017, 4, 9), 3), (22, new DateTime(2017, 7, 21), 1),
+                (29, new DateTime(2017, 9, 4), 3), (32, new DateTime(2017, 10, 7), 1)
+            };
+            Require(cups.Select(cup => ((int)Read(cup, "Id"), (DateTime)Read(cup, "FirstDay"), (int)Invoke(cup, "SeriesFormat", 1)))
+                .SequenceEqual(expected), "The original five cups must use their original calendars and game systems.");
+
+            foreach (var (id, first, semi) in expected.Take(2))
+            {
+                var registration = new DateTime(first.Year, first.Month, 1);
+                Invoke(home, "Show", league, registration);
+                ((Button)Read(home, "dateButton")).onClick.Invoke();
+                FindButton(home, "Open Club Cup").onClick.Invoke();
+                var title = home.GetComponentsInChildren<Text>().Single(label => label.name == "Cup Title").text;
+                string eventName = (string)Read(cups.Single(cup => (int)Read(cup, "Id") == id), "Name");
+                Require(title == eventName, "The cup browser must select the relevant registerable tournament.");
+                FindButton(home, "Register Cup").onClick.Invoke();
+                FindButton(home, "Close Club Cup").onClick.Invoke();
+
+                for (int round = 0; round < 3; round++)
+                {
+                    var day = first.AddDays(round);
+                    Advance(league, day);
+                    var fixture = league.GetDuePlayerFixture(day, _ => false);
+                    Require(fixture is { IsCup: true } && fixture.CompetitionId == id &&
+                        fixture.BestOf == (round == 0 ? 1 : semi), "Additional cup fixtures must enter the production fixture lookup.");
+                    // Controlled champions exercise the payout and transfer path independently of the native match result.
+                    while (league.GetMobaResult(fixture) == null)
+                    {
+                        var input = Draft(league, day);
+                        var clock = new LegacyMobaMatchClock(false);
+                        clock.BeginTick(false, true, 0, 0);
+                        Require(league.TryRecordMobaResult(input, clock, default, default), "The cup game must settle exactly once.");
+                    }
+                }
+                var delivery = first.AddDays(3);
+                Advance(league, delivery);
+                Invoke(home, "Show", league, delivery);
+                FindButton(home, "Confirm Cup Reward").onClick.Invoke();
+                league = Restore(league, delivery, legacyCup: id == 501);
+            }
+
+            Require(league.CupPoints == 20 && league.Balance == league.InitialFunds + 58000,
+                "Youth Cup and Sydney wins must each award ten points and their separate original cash prizes.");
+            var summer = new DateTime(2017, 7, 1);
+            object market = Read(league, "ContractMarket");
+            var listing = ((IEnumerable)Invoke(market, "Listings", summer)).Cast<object>()
+                .First(candidate => (string)Invoke(market, "TransferBlock", candidate, summer) == "");
+            long funds = league.Balance;
+            int cost = (int)Read(listing, "CupPoints");
+            Require((bool)Invoke(market, "TryBuy", listing, summer) && league.CupPoints == 20 - cost &&
+                league.Balance == funds - (long)Read(listing, "Cash"),
+                "The July market must accept the points genuinely earned from the two registered cups after reload.");
+            Debug.Log("Cup circuit passed: five original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
+        }
+
         private static void Advance(LegacyOpeningLeague league, DateTime day) =>
             typeof(LegacyOpeningLeague).GetMethod("AdvanceOpeningCupThrough", Internal).Invoke(league, new object[] { day });
 
-        private static LegacyOpeningLeague Restore(LegacyOpeningLeague league, DateTime day)
+        private static LegacyOpeningLeague Restore(LegacyOpeningLeague league, DateTime day, bool legacyCup = false)
         {
             var snapshot = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal).Invoke(league, new object[] { day });
+            if (legacyCup)
+            {
+                var field = snapshot.GetType().GetField("openingCups");
+                var entry = ((IEnumerable)field.GetValue(snapshot)).Cast<object>().Single();
+                entry.GetType().GetField("cupId").SetValue(entry, 0);
+                entry.GetType().GetField("entrants").SetValue(entry, null);
+                snapshot.GetType().GetField("openingCup").SetValue(snapshot, entry);
+                field.SetValue(snapshot, null);
+            }
             var saved = JsonUtility.FromJson(JsonUtility.ToJson(snapshot), snapshot.GetType());
             var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Internal).Invoke(saved, null);
             return restored;
         }
+
+        private static object Read(object target, string name) =>
+            target.GetType().GetProperty(name, Internal | BindingFlags.Public) is { } property
+                ? property.GetValue(target) : target.GetType().GetField(name, Internal | BindingFlags.Public).GetValue(target);
+
+        private static object Invoke(object target, string name, params object[] values) =>
+            target.GetType().GetMethod(name, Internal, null, values.Select(value => value.GetType()).ToArray(), null).Invoke(target, values);
 
         private static LegacyOpeningMobaMatchInput Draft(LegacyOpeningLeague league, DateTime date)
         {

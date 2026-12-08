@@ -131,6 +131,7 @@ namespace ESportsClub.Editor
                     (validation as IDisposable)?.Dispose();
                 }
             }
+            LegacyOpeningWorldCupValidation.Run();
         }
 
         private static void Validate()
