@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ESportsClub.Club
 {
@@ -39,12 +40,22 @@ namespace ESportsClub.Club
             for (int i = 0; i < config.SeasonStartDays.Count; i++)
                 if (openingDate.DayOfYear >= config.SeasonStartDays[i])
                     seasonIndex = i;
-            int seasonId = checked(openingDate.Year * 1000000 + seasonIndex * 1000 + config.LeagueId);
+            // EMCompetition.NewSeason signs up the first season in reverse configuration order.
+            var signedClubs = config.ClubSlots.Reverse().Select(slot => slot.ClubId).ToArray();
+            return BuildSeason(config, openingDate.Year, seasonIndex, signedClubs);
+        }
+
+        internal static IReadOnlyList<Fixture> BuildSeason(LegacyOpeningConfig config, int year, int seasonIndex,
+            IReadOnlyList<int> signedClubs)
+        {
+            if (signedClubs.Count != config.ClubSlots.Count || signedClubs.Distinct().Count() != signedClubs.Count)
+                throw new ArgumentException("A season needs one club for every signed slot.", nameof(signedClubs));
+            int seasonId = checked(year * 1000000 + seasonIndex * 1000 + config.LeagueId);
             int day = config.SeasonStartDays[seasonIndex];
             int hour = config.GameType == LegacyOpeningConfig.Game.FPS ? 8 : 11;
-            var yearStart = new DateTime(openingDate.Year, 1, 1, hour, 0, 0);
+            var yearStart = new DateTime(year, 1, 1, hour, 0, 0);
 
-            int teamCount = config.ClubSlots.Count;
+            int teamCount = signedClubs.Count;
             var teamOrder = new List<int>(teamCount);
             for (int i = 0; i < teamCount; i++)
                 teamOrder.Add(i);
@@ -59,10 +70,7 @@ namespace ESportsClub.Club
                 {
                     int team1 = teamOrder[i];
                     int team2 = teamOrder[teamCount - i - 1];
-                    // EMCompetition.NewSeason signs up the first season in reverse config order.
-                    int club1Id = config.ClubSlots[teamCount - team1 - 1].ClubId;
-                    int club2Id = config.ClubSlots[teamCount - team2 - 1].ClubId;
-                    matches.Add(new Fixture(seasonId, matches.Count, round, team1, team2, club1Id, club2Id,
+                    matches.Add(new Fixture(seasonId, matches.Count, round, team1, team2, signedClubs[team1], signedClubs[team2],
                         config.MatchType, date));
                 }
                 teamOrder.Insert(1, teamOrder[teamCount - 1]);

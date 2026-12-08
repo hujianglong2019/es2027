@@ -114,6 +114,8 @@ namespace ESportsClub.Editor
                 Require(nextDay == nextStart && nextReload.GetEnrolledLeagueId(nextDay) == membership.Value.LeagueId &&
                     nextReload.GetNextSeasonMembership(nextDay)?.ReplacedClubId == membership.Value.ReplacedClubId,
                     "Reload must preserve the resolved league entry and the actual replaced club.");
+                if (membership.Value.LeagueId == 231)
+                    CheckSummerSchedule(home, advance, config, nextReload, nextDay);
                 Debug.Log($"Complete regular season passed: 22 native player BO1s, 110 AI fixtures, final rank {playerRank} ({expected}), next league {membership.Value.LeagueId}.");
             }
             finally
@@ -123,6 +125,32 @@ namespace ESportsClub.Editor
             var routes = ValidatePromotionRoutes();
             while (routes.MoveNext())
                 yield return routes.Current;
+        }
+
+        private static void CheckSummerSchedule(LegacyOpeningHomeView home, Button advance, LegacyOpeningConfig config,
+            LegacyOpeningLeague league, DateTime nextDay)
+        {
+            var exchanges = league.GetPromotionExchanges(nextDay);
+            var schedule = league.GetNextSeasonFixtures(nextDay);
+            var roster = schedule.SelectMany(fixture => new[] { fixture.ScheduledClub1Id, fixture.ScheduledClub2Id }).ToHashSet();
+            var expected = config.ClubSlots.Select(slot => slot.ClubId).Except(exchanges.Select(pair => pair.LowerClubId))
+                .Concat(exchanges.Select(pair => pair.UpperClubId));
+            int slotId = config.PlayerSlot.ClubId;
+            Require(schedule.Count == 132 && schedule[0].Date == new DateTime(2017, 8, 3, 11, 0, 0) &&
+                schedule[^1].Date == new DateTime(2017, 11, 25, 11, 0, 0) &&
+                schedule.Count(fixture => fixture.ScheduledClub1Id == slotId || fixture.ScheduledClub2Id == slotId) == 22 &&
+                roster.SetEquals(expected), "The summer preview must use the original dates and exchanged clubs.");
+
+            var panel = home.transform.Find("Club Schedule/Schedule Panel");
+            panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
+            typeof(LegacyOpeningHomeView).GetMethod("Show", Internal).Invoke(home, new object[] { league, nextDay });
+            advance.onClick.Invoke();
+            panel.Find("Toggle Standings").GetComponent<Button>().onClick.Invoke();
+            panel.Find("Next Month").GetComponent<Button>().onClick.Invoke();
+            Require(panel.Find("Schedule Title").GetComponent<Text>().text == "次季赛程预览" &&
+                panel.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 第 1 轮"),
+                "The reopened club calendar must display the August summer fixtures as a preview.");
+            Debug.Log("Summer division 231 preview validated: 22 player fixtures and the actual exchanged clubs.");
         }
 
         private static IEnumerator ValidatePromotionRoutes()
