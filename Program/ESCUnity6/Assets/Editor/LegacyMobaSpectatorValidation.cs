@@ -45,7 +45,6 @@ namespace ESportsClub.Editor
 
         private static IEnumerator RunMatch(bool applyTactics)
         {
-            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Spectator Probe", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
@@ -57,7 +56,12 @@ namespace ESportsClub.Editor
             var teamTactics = league.Teams.Single(team => team.Id == fixture.Team1Id).MobaTactics;
             teamTactics.SetInstructionOption(Instruction.MidGank, 0);
             int originalRoam = teamTactics.GetInstruction(Instruction.JungleGank);
-            var home = Object.Instantiate(Bound<LegacyOpeningHomeView>(host, "homePrefab"), host.transform, false);
+            var canvas = new GameObject("Spectator Test Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
             try
             {
                 home.Show(league);
@@ -231,7 +235,7 @@ namespace ESportsClub.Editor
             finally
             {
                 home.gameObject.SetActive(false);
-                Object.Destroy(home.gameObject);
+                Object.Destroy(canvas);
             }
         }
 
