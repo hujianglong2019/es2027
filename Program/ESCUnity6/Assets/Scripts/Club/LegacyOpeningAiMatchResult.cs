@@ -40,7 +40,7 @@ namespace ESportsClub.Club
                 (uint)winnerSide > 1 || (int)type < minType || (int)type > maxType ||
                 team1.Length != LegacyOpeningMobaTactics.StarterCount || team2.Length != LegacyOpeningMobaTactics.StarterCount ||
                 team1.Concat(team2).Select(member => member.MemberId).Distinct().Count() != team1.Length + team2.Length)
-                throw new InvalidDataException("Invalid first-season AI match result.");
+                throw new InvalidDataException("Invalid regular-season AI match result.");
             (Fixture, WinnerSide, Team1WinType) = (fixture, winnerSide, type);
             LosingWins = losingWins;
             Team1Players = Array.AsReadOnly(team1);
@@ -94,29 +94,37 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningLeague
     {
-        private readonly Dictionary<int, LegacyOpeningAiMatchResult> aiMatchResults = new();
+        private readonly Dictionary<(int SeasonId, int MatchId), LegacyOpeningAiMatchResult> aiMatchResults = new();
 
         public IEnumerable<LegacyRegularSchedule.Fixture> GetAiFixturesOn(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
-            return RegularFixtures.Where(fixture => fixture.Date.Date == day.Date && IsAiFixture(fixture));
+            return GetActiveRegularFixtures(day).Where(fixture => fixture.Date.Date == day.Date && IsAiFixture(fixture));
         }
 
         public LegacyOpeningAiMatchResult GetAiResult(LegacyRegularSchedule.Fixture fixture)
         {
             RequireStage(OpeningStage.Confirmed);
-            return aiMatchResults.TryGetValue(fixture.MatchId, out var result) && result.Fixture.Equals(fixture) ? result : null;
+            return aiMatchResults.TryGetValue((fixture.SeasonId, fixture.MatchId), out var result) && result.Fixture.Equals(fixture) ? result : null;
         }
 
         public int AdvanceAiMatchesThrough(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
+            return AdvanceAiMatchesThrough(RegularFixtures, day) + AdvanceAiMatchesThrough(GetNextSeasonFixtures(day), day);
+        }
+
+        private int AdvanceAiMatchesThrough(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime day)
+        {
             int count = 0;
-            foreach (var fixture in RegularFixtures)
+            foreach (var fixture in schedule)
             {
-                if (fixture.Date.Date <= day.Date && IsAiFixture(fixture) && !aiMatchResults.ContainsKey(fixture.MatchId))
+                if (fixture.Date.Date > day.Date)
+                    break;
+                var key = (fixture.SeasonId, fixture.MatchId);
+                if (IsAiFixture(fixture) && !aiMatchResults.ContainsKey(key))
                 {
-                    aiMatchResults.Add(fixture.MatchId, SimulateAiMatch(fixture));
+                    aiMatchResults.Add(key, SimulateAiMatch(fixture));
                     count++;
                 }
             }
@@ -125,23 +133,25 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningAiMatchResult.Saved[] CaptureAiResults(DateTime day) =>
             aiMatchResults.Values.Where(result => result.Fixture.Date.Date <= day.Date)
-                .OrderBy(result => result.Fixture.MatchId).Select(result => new LegacyOpeningAiMatchResult.Saved(result)).ToArray();
+                .OrderBy(result => result.Fixture.SeasonId).ThenBy(result => result.Fixture.MatchId)
+                .Select(result => new LegacyOpeningAiMatchResult.Saved(result)).ToArray();
 
-        internal void RestoreAiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)
+        internal void RestoreAiResults(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule,
+            IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)
         {
             if (saved != null)
                 foreach (var record in saved)
                 {
-                    if ((uint)record.matchId >= RegularFixtures.Count)
-                        throw new InvalidDataException("The saved AI match is outside the opening schedule.");
-                    var fixture = RegularFixtures[record.matchId];
+                    if ((uint)record.matchId >= schedule.Count)
+                        throw new InvalidDataException("The saved AI match is outside the active schedule.");
+                    var fixture = schedule[record.matchId];
                     if (fixture.Date.Date > day.Date || !IsAiFixture(fixture) ||
-                        !aiMatchResults.TryAdd(fixture.MatchId, record.Restore(fixture)))
+                        !aiMatchResults.TryAdd((fixture.SeasonId, fixture.MatchId), record.Restore(fixture)))
                         throw new InvalidDataException("The saved AI match is early, duplicated, or includes the player.");
                 }
 
             // Older checkpoints may predate AI simulation. Only generate fixtures without a stored result.
-            AdvanceAiMatchesThrough(day);
+            AdvanceAiMatchesThrough(schedule, day);
         }
 
         private bool IsAiFixture(LegacyRegularSchedule.Fixture fixture) =>

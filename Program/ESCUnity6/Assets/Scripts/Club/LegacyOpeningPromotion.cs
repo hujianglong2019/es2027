@@ -45,7 +45,6 @@ namespace ESportsClub.Club
         public DateTime NextSeasonStartDate => new DateTime(OpeningDate.Year, 1, 1)
             .AddDays(config.SeasonStartDays.First(day => day > OpeningDate.DayOfYear) - 1);
         internal string PromotionLeagueName => GetPromotionLeague().Config.LeagueNameChinese;
-        internal DateTime CalendarEndDate => GetClosingResult().HasValue ? NextSeasonStartDate : RegularSeasonEndDate;
 
         public NextSeasonMembership? GetNextSeasonMembership(DateTime day)
         {

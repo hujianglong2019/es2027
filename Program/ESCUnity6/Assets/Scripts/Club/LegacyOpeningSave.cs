@@ -208,18 +208,26 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                if (days > (league.NextSeasonStartDate - league.OpeningDate).Days)
+                var calendarYearEnd = new DateTime(league.OpeningDate.Year, 12, 31);
+                if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
-                league.RestoreAiResults(aiMatchResults, day);
                 if (openingCup != null)
                     league.Cup.Restore(openingCup, day);
+                int firstSeasonId = league.RegularFixtures[0].SeasonId;
+                long secondSeasonStart = league.NextSeasonStartDate.Ticks;
+                var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks).ToArray();
+                league.RestoreAiResults(league.RegularFixtures, aiMatchResults?.Where(result => result.seasonId == firstSeasonId), day);
                 league.RestorePromotionLeague(promotionLeagueResults, day);
-                if (matchResults != null)
-                    foreach (var result in matchResults.OrderBy(result => result.fixtureTicks))
-                        result.Restore(league, day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks < secondSeasonStart))
+                    result.Restore(league, day);
                 league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
-                if (days > league.LastScheduledDay || (nextCompetitionId != 0 &&
+
+                // The first season's settled exchanges define the identities of all summer fixtures.
+                league.RestoreAiResults(league.GetNextSeasonFixtures(day), aiMatchResults?.Where(result => result.seasonId != firstSeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= secondSeasonStart))
+                    result.Restore(league, day);
+                if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetEnrolledLeagueId(day) != nextCompetitionId)))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 if (construction != null && construction.Length > 0)

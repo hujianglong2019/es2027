@@ -222,7 +222,8 @@ namespace ESportsClub.Club
                 return;
 
             var nextFixture = league.GetNextPlayerFixture(currentDate, isFixtureFinished);
-            if (nextFixture == null && currentDate >= league.CalendarEndDate)
+            var calendarEnd = league.GetCalendarEndDate(currentDate);
+            if (nextFixture == null && currentDate >= calendarEnd)
             {
                 OpenSchedule();
                 return;
@@ -233,7 +234,7 @@ namespace ESportsClub.Club
                 pregame.Close();
             email.SetSelected(false);
             continueButton.interactable = false;
-            var milestone = currentDate < league.RegularSeasonEndDate ? league.RegularSeasonEndDate : league.CalendarEndDate;
+            var milestone = currentDate < league.RegularSeasonEndDate ? league.RegularSeasonEndDate : calendarEnd;
             var target = nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
             advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
@@ -495,7 +496,8 @@ namespace ESportsClub.Club
             currentDate = day.Date;
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
-            continueLabel.text = currentDate >= league.CalendarEndDate ? "查看下季参赛" : continueText;
+            string calendarEndCaption = currentDate > league.NextSeasonStartDate ? "查看联赛积分榜" : "查看下季参赛";
+            continueLabel.text = currentDate >= league.GetCalendarEndDate(currentDate) ? calendarEndCaption : continueText;
         }
 
         private Color FundsColor(LegacyOpeningLeague state)

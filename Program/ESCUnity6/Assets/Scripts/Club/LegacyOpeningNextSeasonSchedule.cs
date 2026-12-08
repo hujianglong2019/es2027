@@ -7,11 +7,17 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
+        private IReadOnlyList<LegacyRegularSchedule.Fixture> secondSeasonFixtures;
+        private IReadOnlyDictionary<DateTime, PlayerFixture> secondSeasonPlayerFixtures;
+
         public IReadOnlyList<LegacyRegularSchedule.Fixture> GetNextSeasonFixtures(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
-            if (day.Date < NextSeasonStartDate || GetNextSeasonMembership(day) is not { } membership ||
-                membership.LeagueId != config.LeagueId)
+            if (day.Date < NextSeasonStartDate)
+                return Array.Empty<LegacyRegularSchedule.Fixture>();
+            if (secondSeasonFixtures != null)
+                return secondSeasonFixtures;
+            if (GetNextSeasonMembership(day) is not { } membership || membership.LeagueId != config.LeagueId)
                 return Array.Empty<LegacyRegularSchedule.Fixture>();
 
             var exchanges = GetPromotionExchanges(day);
@@ -25,11 +31,23 @@ namespace ESportsClub.Club
             int seasonIndex = config.SeasonStartDays.ToList().IndexOf(membership.StartsOn.DayOfYear);
             if (seasonIndex < 1)
                 throw new InvalidDataException("The next league season does not match the configured start days.");
-            return LegacyRegularSchedule.BuildSeason(config, membership.StartsOn.Year, seasonIndex, signedClubs);
+            var fixtures = LegacyRegularSchedule.BuildSeason(config, membership.StartsOn.Year, seasonIndex, signedClubs);
+            secondSeasonPlayerFixtures = IndexPlayerFixtures(fixtures, PlayerTeam.OriginalSlotClubId, Array.Empty<FriendlyFixture>());
+            return secondSeasonFixtures = fixtures;
         }
 
-        internal string GetNextSeasonClubName(int clubId) =>
-            Teams.FirstOrDefault(team => team.OriginalSlotClubId == clubId)?.Name ??
-            GetPromotionLeague().Teams.Single(team => team.ClubId == clubId).Name;
+        internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
+        {
+            var secondSeason = GetNextSeasonFixtures(day);
+            return secondSeason.Count > 0 ? secondSeason : RegularFixtures;
+        }
+
+        internal DateTime GetCalendarEndDate(DateTime day)
+        {
+            var secondSeason = GetNextSeasonFixtures(day);
+            if (secondSeason.Count > 0)
+                return secondSeason[^1].Date.Date.AddDays(1);
+            return GetClosingResult().HasValue ? NextSeasonStartDate : RegularSeasonEndDate;
+        }
     }
 }

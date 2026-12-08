@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
@@ -41,8 +40,8 @@ namespace ESportsClub.Club
         private bool standingsOpen, aiResultsOpen;
         private LegacyOpeningLeague league;
         private DateTime today, month, firstMonth, lastMonth;
-        private IReadOnlyDictionary<DateTime, LegacyRegularSchedule.Fixture> nextSeasonMatches;
-        private int playerSlot;
+        private DateTime calendarEnd;
+        private bool summerScheduleActive;
 
         internal bool IsOpen => root.activeInHierarchy;
 
@@ -122,22 +121,12 @@ namespace ESportsClub.Club
             today = currentDate.Date;
             month = MonthOf(today);
             firstMonth = MonthOf(league.OpeningDate);
-            playerSlot = league.PlayerTeam.OriginalSlotClubId;
-            nextSeasonMatches = league.GetNextSeasonFixtures(today)
-                .Where(fixture => fixture.ScheduledClub1Id == playerSlot || fixture.ScheduledClub2Id == playerSlot)
-                .ToDictionary(fixture => fixture.Date.Date);
-            var lastMatch = league.RegularFixtures
-                .Where(fixture => fixture.ScheduledClub1Id == playerSlot || fixture.ScheduledClub2Id == playerSlot)
-                .Select(fixture => fixture.Date)
-                .Concat(league.FriendlyFixtures.Select(fixture => fixture.Date))
-                .Concat(nextSeasonMatches.Keys)
-                .Append(league.CalendarEndDate)
-                .DefaultIfEmpty(today)
-                .Max();
-            lastMonth = MonthOf(lastMatch > today ? lastMatch : today);
+            calendarEnd = league.GetCalendarEndDate(today);
+            summerScheduleActive = league.GetNextSeasonFixtures(today).Count > 0;
+            lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            SetStandingsOpen(today >= league.RegularSeasonEndDate);
+            SetStandingsOpen(today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= calendarEnd));
         }
 
         internal void Close() => root.SetActive(false);
@@ -173,7 +162,12 @@ namespace ESportsClub.Club
             if (open)
             {
                 standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count);
-                var table = league.GetStandings(today);
+                var monthEnd = month.AddMonths(1).AddDays(-1);
+                var tableDay = monthEnd < today ? monthEnd : today;
+                var table = league.GetStandings(tableDay);
+                bool summer = table.SeasonId != league.RegularFixtures[0].SeasonId;
+                if (summer)
+                    title.text = "次季联赛积分榜";
                 var closing = league.GetRegularSeasonResult(table);
                 string nextSeason = null;
                 if (closing.HasValue && league.GetNextSeasonMembership(today) is { } membership)
@@ -185,7 +179,9 @@ namespace ESportsClub.Club
                 else if (closing?.Qualification == LegacyOpeningLeague.PromotionQualification.Playoff &&
                     league.GetPromotionPlayoff() is { } playoff)
                     nextSeason = FormattableString.Invariant($"附加赛 {playoff.Date:MM/dd} {league.GetMatchTeam(playoff.Team2Id).Name}");
-                standings.Show(table, closing, nextSeason);
+                bool summerComplete = summer && tableDay >= calendarEnd &&
+                    table.SettledMatches == league.GetNextSeasonFixtures(tableDay).Count;
+                standings.Show(table, closing, nextSeason, summerComplete);
             }
             else
             {
@@ -213,8 +209,8 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
-            title.text = nextSeasonMatches.Count > 0 && month >= MonthOf(league.NextSeasonStartDate)
-                ? "次季赛程预览" : "俱乐部赛程";
+            title.text = summerScheduleActive && month >= MonthOf(league.NextSeasonStartDate)
+                ? "次季赛程" : "俱乐部赛程";
             monthTitle.text = month.ToString("yyyy年 M月", CultureInfo.InvariantCulture);
             previous.interactable = month > firstMonth;
             next.interactable = month < lastMonth;
@@ -224,14 +220,15 @@ namespace ESportsClub.Club
                 var day = start.AddDays(index);
                 var cell = days[index];
                 bool inMonth = day.Month == month.Month;
-                var aiFixtures = inMonth ? league.GetAiFixturesOn(day).ToArray() : Array.Empty<LegacyRegularSchedule.Fixture>();
+                bool activeDay = inMonth && (day < league.NextSeasonStartDate || summerScheduleActive);
+                var aiFixtures = activeDay ? league.GetAiFixturesOn(day).ToArray() : Array.Empty<LegacyRegularSchedule.Fixture>();
                 cell.AiButton.gameObject.SetActive(aiFixtures.Length > 0);
                 if (aiFixtures.Length > 0)
                 {
                     int settled = aiFixtures.Count(ai => league.GetAiResult(ai) != null);
                     cell.AiCount.text = FormattableString.Invariant($"AI {settled}/{aiFixtures.Length}");
                 }
-                var fixture = inMonth ? league.GetScheduledPlayerFixture(day) : null;
+                var fixture = activeDay ? league.GetScheduledPlayerFixture(day) : null;
                 var result = fixture == null ? null : league.GetLatestMobaGame(fixture);
                 dayResults[index] = result;
                 if (cell.ResultButton != null)
@@ -251,13 +248,6 @@ namespace ESportsClub.Club
                     (fixture.IsCup ? LegacyOpeningLeague.CupRoundNames[fixture.CupRound] :
                         fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
                         fixture.IsPromotionPlayoff ? "晋级附加赛" : "友谊赛");
-                if (inMonth && nextSeasonMatches.TryGetValue(day, out var preview))
-                {
-                    int opposingClub = preview.ScheduledClub1Id == playerSlot ? preview.ScheduledClub2Id : preview.ScheduledClub1Id;
-                    cell.Background.color = MatchSurface;
-                    cell.Opponent.text = league.GetNextSeasonClubName(opposingClub);
-                    cell.Kickoff.text = FormattableString.Invariant($"{preview.Date:HH:mm} · 第 {preview.RoundIndex + 1} 轮");
-                }
             }
         }
 

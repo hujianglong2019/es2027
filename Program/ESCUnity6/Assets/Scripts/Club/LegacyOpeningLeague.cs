@@ -469,7 +469,7 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.TeamSetup);
             var lineup = MakePlayerTeam(confirmed: true);
             var friendlyFixtures = BuildWelcomeFriendlies(lineup.Id);
-            firstPlayerFixtureByDay = IndexFirstPlayerFixtures(lineup.OriginalSlotClubId, friendlyFixtures);
+            firstPlayerFixtureByDay = IndexPlayerFixtures(RegularFixtures, lineup.OriginalSlotClubId, friendlyFixtures);
             slots[config.PlayerSlotIndex] = lineup;
             FriendlyFixtures = friendlyFixtures;
             if (Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
@@ -533,11 +533,12 @@ namespace ESportsClub.Club
                 return fixture;
             if (openingCup?.GetPlayerFixture(day.Date) is { } cupFixture)
                 return cupFixture;
+            if (day.Date >= NextSeasonStartDate)
+                return GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day.Date, out fixture)
+                    ? fixture : null;
             return day.Date >= RegularSeasonEndDate && GetPromotionPlayoff() is { } playoff && playoff.Date.Date == day.Date
                 ? playoff : null;
         }
-
-        internal int LastScheduledDay => (CalendarEndDate - OpeningDate).Days;
 
         internal bool RestoreMobaResult(LegacyOpeningMobaResult result) => RecordMobaGame(result);
 
@@ -590,13 +591,14 @@ namespace ESportsClub.Club
             if (isFinished == null)
                 throw new ArgumentNullException(nameof(isFinished));
             var day = currentDate.Date;
-            for (int i = 0; i < 31; i++)
+            var lastDay = GetCalendarEndDate(day);
+            if (day < NextSeasonStartDate && lastDay >= NextSeasonStartDate)
+                lastDay = NextSeasonStartDate.AddDays(-1);
+            while (day <= lastDay)
             {
                 var match = FindUnfinishedPlayerFixture(day, isFinished);
                 if (match != null)
                     return match;
-                if (day == DateTime.MaxValue.Date)
-                    break;
                 day = day.AddDays(1);
             }
             return null;
@@ -616,12 +618,12 @@ namespace ESportsClub.Club
         private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
             GetScheduledPlayerFixture(day) is { } match && !matchResults.ContainsKey(match) && !isFinished(match) ? match : null;
 
-        private IReadOnlyDictionary<DateTime, PlayerFixture> IndexFirstPlayerFixtures(int playerSlotClubId,
-            IReadOnlyList<FriendlyFixture> friendlies)
+        private IReadOnlyDictionary<DateTime, PlayerFixture> IndexPlayerFixtures(
+            IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, int playerSlotClubId, IReadOnlyList<FriendlyFixture> friendlies)
         {
             var byDay = new Dictionary<DateTime, PlayerFixture>();
             // EMTeam appends friendlies after league fixtures, then the day gate considers only the first entry.
-            foreach (var fixture in RegularFixtures)
+            foreach (var fixture in schedule)
             {
                 var (club1, club2) = fixture.GetClubModeSides(playerSlotClubId);
                 if (club1 == playerSlotClubId)
@@ -660,7 +662,8 @@ namespace ESportsClub.Club
 
         public LeagueTeam ResolveFixtureClub(int originalSlotClubId) =>
             Teams.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
-            throw new ArgumentOutOfRangeException(nameof(originalSlotClubId), originalSlotClubId, "No opening league slot for this club.");
+            promotionLeague?.Teams.FirstOrDefault(team => team.ClubId == originalSlotClubId) ??
+            throw new ArgumentOutOfRangeException(nameof(originalSlotClubId), originalSlotClubId, "No league slot for this club.");
 
         private LeagueTeam MakePlayerTeam(bool confirmed)
         {

@@ -21,7 +21,8 @@ namespace ESportsClub.Club
 
         internal RegularSeasonResult? GetRegularSeasonResult(LegacyOpeningStandings standings)
         {
-            if (standings.ThroughDate < RegularSeasonEndDate || standings.SettledMatches != RegularFixtures.Count)
+            if (standings.SeasonId != RegularFixtures[0].SeasonId || standings.ThroughDate < RegularSeasonEndDate ||
+                standings.SettledMatches != RegularFixtures.Count)
                 return null;
 
             int playerRank = standings.Rows.Single(row => row.IsPlayer).Rank;

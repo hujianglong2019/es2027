@@ -115,7 +115,11 @@ namespace ESportsClub.Editor
                     nextReload.GetNextSeasonMembership(nextDay)?.ReplacedClubId == membership.Value.ReplacedClubId,
                     "Reload must preserve the resolved league entry and the actual replaced club.");
                 if (membership.Value.LeagueId == 231)
-                    CheckSummerSchedule(home, advance, nextReload, nextDay);
+                {
+                    var summer = ValidateSummerSeason(home, advance, nextReload, nextDay);
+                    while (summer.MoveNext())
+                        yield return summer.Current;
+                }
                 Debug.Log($"Complete regular season passed: 22 native player BO1s, 110 AI fixtures, final rank {playerRank} ({expected}), next league {membership.Value.LeagueId}.");
             }
             finally
@@ -127,7 +131,7 @@ namespace ESportsClub.Editor
                 yield return routes.Current;
         }
 
-        private static void CheckSummerSchedule(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
+        private static IEnumerator ValidateSummerSeason(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
         {
             var exchanges = league.GetPromotionExchanges(nextDay);
             var schedule = league.GetNextSeasonFixtures(nextDay);
@@ -139,18 +143,135 @@ namespace ESportsClub.Editor
             Require(schedule.Count == 132 && schedule[0].Date == new DateTime(2017, 8, 3, 11, 0, 0) &&
                 schedule[^1].Date == new DateTime(2017, 11, 25, 11, 0, 0) &&
                 schedule.Count(fixture => fixture.ScheduledClub1Id == slotId || fixture.ScheduledClub2Id == slotId) == 22 &&
-                roster.SetEquals(expected), "The summer preview must use the original dates and exchanged clubs.");
+                roster.SetEquals(expected), "The summer schedule must use the original dates and exchanged clubs.");
+            var augustRound = schedule[0].Date.Date;
+            var historical = league.GetStandings(league.RegularSeasonEndDate);
+            var summerOpening = league.GetStandings(nextDay);
+            Require(summerOpening.SeasonId == schedule[0].SeasonId && historical.SeasonId != summerOpening.SeasonId &&
+                summerOpening.SettledMatches == 0 && summerOpening.Rows.All(row => row.Points == 0) &&
+                league.GetNextPlayerFixture(nextDay, _ => false)?.Date.Date == augustRound,
+                "The new season must start with new standings and expose the first fixture from July 1.");
 
+            var homeType = typeof(LegacyOpeningHomeView);
+            var date = homeType.GetProperty("CurrentDate", Internal);
+            var dateButton = (Button)homeType.GetField("dateButton", Internal).GetValue(home);
             var panel = home.transform.Find("Club Schedule/Schedule Panel");
             panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
-            typeof(LegacyOpeningHomeView).GetMethod("Show", Internal).Invoke(home, new object[] { league, nextDay });
-            advance.onClick.Invoke();
-            panel.Find("Toggle Standings").GetComponent<Button>().onClick.Invoke();
+            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, nextDay });
+            home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+            dateButton.onClick.Invoke();
             panel.Find("Next Month").GetComponent<Button>().onClick.Invoke();
-            Require(panel.Find("Schedule Title").GetComponent<Text>().text == "次季赛程预览" &&
-                panel.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 第 1 轮"),
-                "The reopened club calendar must display the August summer fixtures as a preview.");
-            Debug.Log("Summer division 231 preview validated: 22 player fixtures and the actual exchanged clubs.");
+            Require(panel.Find("Schedule Title").GetComponent<Text>().text == "次季赛程" &&
+                panel.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 联赛第 1 轮"),
+                "The club calendar must display the active August dates and times.");
+            panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
+
+            advance.onClick.Invoke();
+            var julyEnd = new DateTime(2017, 7, 31);
+            double deadline = Time.realtimeSinceStartupAsDouble + 18;
+            while ((!advance.IsInteractable() || (DateTime)date.GetValue(home) != julyEnd) &&
+                Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            Require((DateTime)date.GetValue(home) == julyEnd && mailbox != null,
+                "Continuing from July 1 must reach the July payroll before the next fixture.");
+            mailbox.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Payroll").onClick.Invoke();
+            advance.onClick.Invoke();
+            deadline = Time.realtimeSinceStartupAsDouble + 8;
+            while (home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var fixture = league.GetDuePlayerFixture(augustRound, _ => false);
+            var roundAi = league.GetAiFixturesOn(augustRound).ToArray();
+            Require(fixture != null && (DateTime)date.GetValue(home) == augustRound &&
+                league.GetStandings(augustRound).SettledMatches == 5 && roundAi.Length == 5 &&
+                roundAi.All(match => league.GetAiResult(match) != null) && league.AdvanceAiMatchesThrough(augustRound) == 0,
+                "August 3 must open the player's fixture and settle the five distinct AI fixtures exactly once.");
+            StartNativeMatch(home, 81729);
+            deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+
+            var result = league.GetMobaResult(fixture);
+            var scorecard = home.transform.Find("MOBA Result/Result Panel");
+            var firstTable = league.GetStandings(augustRound);
+            Require(result?.Statistics != null && scorecard?.gameObject.activeInHierarchy == true &&
+                firstTable.SettledMatches == 6 && firstTable.Rows.All(row => row.Played == 1) &&
+                firstTable.Rows.Sum(row => row.Points) == 18 &&
+                historical.Rows.SequenceEqual(league.GetStandings(league.RegularSeasonEndDate).Rows),
+                "The native match must open its scorecard, update only summer points and preserve the spring standings.");
+            scorecard.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+            var (restored, restoredDay) = Reload(league, augustRound);
+            var restoredFixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
+                .GetMethod("GetScheduledPlayerFixture", Internal).Invoke(restored, new object[] { restoredDay });
+            Require(restoredDay == augustRound && restored.GetDuePlayerFixture(restoredDay, _ => false) == null &&
+                restored.GetMobaResult(restoredFixture)?.WinnerSide == result.WinnerSide &&
+                firstTable.Rows.SequenceEqual(restored.GetStandings(restoredDay).Rows) &&
+                roundAi.All(match => restored.GetAiResult(match)?.WinnerSide == league.GetAiResult(match).WinnerSide) &&
+                historical.Rows.SequenceEqual(restored.GetStandings(restored.RegularSeasonEndDate).Rows),
+                "Reload must preserve both seasons and the distinct player and AI results from August 3.");
+            foreach (var match in roundAi)
+            {
+                var spring = league.RegularFixtures[match.MatchId];
+                Require(spring.SeasonId != match.SeasonId &&
+                    restored.GetAiResult(spring)?.WinnerSide == league.GetAiResult(spring).WinnerSide,
+                    "Matching game IDs in spring and summer must not overwrite each other's AI results.");
+            }
+
+            foreach (var round in schedule.Select(match => match.Date.Date).Distinct().Skip(1))
+            {
+                Require(restored.AdvanceAiMatchesThrough(round) == 5 && restored.AdvanceAiMatchesThrough(round) == 0,
+                    "Every summer round must settle its five AI matches once.");
+                var draft = restored.CreateDueMobaDraft(round, _ => false);
+                draft.PassRemainingTurns();
+                int seed = 81729 + draft.Fixture.RegularFixture.Value.RoundIndex;
+                var random = new Random(seed);
+                while (!draft.IsComplete)
+                    draft.AdvanceAutomatic(random);
+                var input = draft.CreateMatchInput(seed);
+                LegacyOpeningMobaMatchRunResult? completed = null;
+                var match = LegacyMobaNativeRunner.Run(input, runResult => completed = runResult);
+                while (match.MoveNext()) { }
+                Require(completed is { } finish && finish.Statistics != null &&
+                    restored.TryRecordMobaResult(input, finish.Clock, finish.Player, finish.Opponent, finish.Statistics),
+                    $"The native summer fixture on {round:yyyy-MM-dd} must settle with a scorecard.");
+                yield return null;
+            }
+            var finalMatchDay = schedule[^1].Date.Date;
+            var close = finalMatchDay.AddDays(1);
+            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, finalMatchDay });
+            advance.onClick.Invoke();
+            deadline = Time.realtimeSinceStartupAsDouble + 8;
+            while ((DateTime)date.GetValue(home) != close && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var (finalReload, finalDate) = Reload(restored, close);
+            var finalTable = finalReload.GetStandings(finalDate);
+            Require((DateTime)date.GetValue(home) == close && finalDate == close && finalTable.SettledMatches == 132 &&
+                finalTable.SettledAiMatches == 110 && finalTable.Rows.All(row => row.Played == 22) &&
+                finalTable.Rows.SequenceEqual(restored.GetStandings(close).Rows) &&
+                finalReload.GetNextPlayerFixture(finalDate, _ => false) == null,
+                "The summer calendar must close with all 132 fixtures persisted and keep the actual final standings.");
+            Debug.Log("Summer division 231 passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
+        }
+
+        private static void StartNativeMatch(LegacyOpeningHomeView home, int seed)
+        {
+            var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            Require(pregame != null, "The available fixture must open the original pregame.");
+            var prepare = (Button)typeof(LegacyOpeningMobaOverview).GetField("startMatch", Internal).GetValue(pregame);
+            for (int i = 0; i < 3; i++)
+            {
+                Require(prepare.IsInteractable(), "The pregame must advance to draft.");
+                prepare.onClick.Invoke();
+            }
+            var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+            Require(board != null, "The fixture must have both draft lineups.");
+            typeof(LegacyOpeningMobaDraftBoard).GetField("random", Internal).SetValue(board, new Random(seed));
+            var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", Internal).GetValue(board);
+            typeof(LegacyOpeningMobaDraft).GetField("simulationSeed", Internal).SetValue(draft, seed);
+            var start = (Button)typeof(LegacyOpeningMobaDraftBoard).GetField("pass", Internal).GetValue(board);
+            start.onClick.Invoke();
+            Require(start.IsInteractable(), "Completing the draft must enable the native match.");
+            start.onClick.Invoke();
         }
 
         private static IEnumerator ValidatePromotionRoutes()
@@ -206,24 +327,7 @@ namespace ESportsClub.Editor
                 pay.onClick.Invoke();
                 advance.onClick.Invoke();
 
-                var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
-                Require(pregame != null, "Continue after payroll must open the same-day playoff.");
-                var prepare = (Button)typeof(LegacyOpeningMobaOverview).GetField("startMatch", Internal).GetValue(pregame);
-                for (int i = 0; i < 3; i++)
-                {
-                    Require(prepare.IsInteractable(), "The playoff pregame must advance to draft.");
-                    prepare.onClick.Invoke();
-                }
-                var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
-                Require(board != null, "The playoff must have both draft lineups.");
-                const int seed = 88221;
-                typeof(LegacyOpeningMobaDraftBoard).GetField("random", Internal).SetValue(board, new Random(seed));
-                var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", Internal).GetValue(board);
-                typeof(LegacyOpeningMobaDraft).GetField("simulationSeed", Internal).SetValue(draft, seed);
-                var start = (Button)typeof(LegacyOpeningMobaDraftBoard).GetField("pass", Internal).GetValue(board);
-                start.onClick.Invoke();
-                Require(start.IsInteractable(), "Completing the playoff draft must enable the real native match.");
-                start.onClick.Invoke();
+                StartNativeMatch(home, 88221);
                 deadline = Time.realtimeSinceStartupAsDouble + 30;
                 while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
