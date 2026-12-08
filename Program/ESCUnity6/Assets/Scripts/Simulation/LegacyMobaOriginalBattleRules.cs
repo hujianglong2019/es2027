@@ -102,6 +102,13 @@ namespace ESportsClub.Simulation
 
         public void ResetOptions() => activeOptions.Clear();
 
+        // Original ShowBegin clears the effects only for the newly participating fighters.
+        public void ResetOptions(IReadOnlyList<LegacyMobaFighter> participants)
+        {
+            foreach (var fighter in participants)
+                activeOptions.Remove(fighter);
+        }
+
         public void ApplyOption(LegacyMobaBattleOption option, IReadOnlyList<LegacyMobaFighter> players)
         {
             if (option == null)

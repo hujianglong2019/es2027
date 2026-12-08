@@ -64,6 +64,9 @@ public static class LegacyMobaOriginalBattleRulesValidation
         rules.AdvanceOptionRound(master);
         Near(rules.IgnoreAttractionChance(master, Role.Adc), 0.02f * 4, "full output targeting expiration");
         Near(rules.DefenseModifiers(master, tank, enemies).Protection, -0.3f, "full output persistent defense drawback");
+        rules.ResetOptions(new[] { master });
+        Near(rules.DefenseModifiers(master, tank, enemies).Protection, 0, "entering the next encounter clears a fighter's options");
+        Near(rules.DefenseModifiers(support, tank, enemies).Protection, -0.3f, "an absent fighter keeps the prior option");
 
         rules.ResetOptions();
         rules.ApplyOption(options[2], enemies);
