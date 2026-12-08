@@ -515,6 +515,8 @@ namespace ESportsClub.Editor
             Require(!finance.gameObject.activeSelf && continueButton.IsInteractable(),
                 "Closing finance must restore the home controls.");
             ValidateOpeningFacility(home, nav[1], continueButton, financeButton, Bound<Text>(home, "date"), Bound<Text>(home, "funds"));
+            ValidateClubSchedule(home, league);
+            ValidateScheduleFromCheckpoint(prefab, canvas, league);
             Click(email);
 
             var message = Bound<GameObject>(mailbox, "message");
@@ -613,6 +615,115 @@ namespace ESportsClub.Editor
             Require(home.transform.Cast<Transform>().Count(child => child.name == "Facility Management") == 1,
                 "Reopening facility management must reuse the same panel.");
             Click(card.Find("Close Facility").GetComponent<Button>());
+        }
+
+        private static void ValidateClubSchedule(LegacyOpeningHomeView home, LegacyOpeningLeague league)
+        {
+            var dateButton = Bound<Button>(home, "dateButton");
+            Require(dateButton.IsInteractable(), "The original date button must open the club schedule.");
+            Click(dateButton);
+            var panel = home.transform.Find("Club Schedule");
+            Require(panel != null && panel.gameObject.activeInHierarchy, "The date control must display the schedule.");
+            var dayGrid = panel.Find("Schedule Panel/Days");
+            var monthTitle = panel.Find("Schedule Panel/Month").GetComponent<Text>();
+            Button PanelButton(string name) => panel.Find("Schedule Panel/" + name).GetComponent<Button>();
+            var previous = PanelButton("Previous Month");
+            var next = PanelButton("Next Month");
+            Canvas.ForceUpdateCanvases();
+            Require(((RectTransform)dayGrid).rect.width > 700 && ((RectTransform)dayGrid).rect.height > 350 &&
+                RendersFullLabel(monthTitle) &&
+                RendersFullLabel(PanelButton("Close Schedule").GetComponentInChildren<Text>()),
+                "The calendar layout and its controls must fit the preview canvas.");
+            Require(dayGrid.childCount == 42 && !previous.IsInteractable(),
+                "The original calendar layout must provide six rows and start at the opening month.");
+
+            int myClub = league.Teams.Single(team => team.ClubId == int.MaxValue).OriginalSlotClubId;
+            var regular = league.RegularFixtures
+                .Where(fixture => fixture.ScheduledClub1Id == myClub || fixture.ScheduledClub2Id == myClub)
+                .ToArray();
+            int shownMatches = 0;
+            var month = new DateTime(league.OpeningDate.Year, league.OpeningDate.Month, 1);
+            do
+            {
+                Require(monthTitle.text == month.ToString("yyyy年 M月", CultureInfo.InvariantCulture),
+                    "Month navigation must follow the actual fixture calendar.");
+                var firstCell = month.AddDays(-(int)month.DayOfWeek);
+                for (int i = 0; i < dayGrid.childCount; i++)
+                {
+                    var day = firstCell.AddDays(i);
+                    var cell = dayGrid.GetChild(i);
+                    var number = cell.Find("Day Number").GetComponent<Text>();
+                    var opponent = cell.Find("Opponent").GetComponent<Text>();
+                    var kickoff = cell.Find("Kickoff").GetComponent<Text>();
+                    Require(number.text == day.Day.ToString(CultureInfo.InvariantCulture),
+                        "The day labels must follow the original Sunday-first grid.");
+                    var friendly = league.FriendlyFixtures.FirstOrDefault(fixture => fixture.Date.Date == day);
+                    var match = regular.FirstOrDefault(fixture => fixture.Date.Date == day);
+                    if (day.Month == month.Month && friendly.Team2Id != 0)
+                    {
+                        var rival = league.Teams.Single(team => team.Id == friendly.Team2Id);
+                        Require(opponent.text == rival.Name && kickoff.text == "08:00 · 友谊赛" &&
+                            RendersFullLabel(opponent) && RendersFullLabel(kickoff),
+                            "The opening month must display the actual friendly opponents and kickoff time.");
+                        shownMatches++;
+                    }
+                    else if (day.Month == month.Month && match.ScheduledClub1Id != 0)
+                    {
+                        int rivalId = match.ScheduledClub1Id == myClub ? match.ScheduledClub2Id : match.ScheduledClub1Id;
+                        Require(opponent.text == league.ResolveFixtureClub(rivalId).Name &&
+                            kickoff.text == "11:00 · 联赛第 " + (match.RoundIndex + 1) + " 轮" &&
+                            RendersFullLabel(opponent) && RendersFullLabel(kickoff),
+                            "The month grid must use the actual round, opponent and kickoff time.");
+                        shownMatches++;
+                    }
+                    else
+                        Require(opponent.text.Length == 0 && kickoff.text.Length == 0, "Idle days must remain empty.");
+                }
+                if (!next.IsInteractable())
+                    break;
+                Click(next);
+                month = month.AddMonths(1);
+            } while (shownMatches <= 24 && month <= league.OpeningDate.AddYears(1));
+
+            Require(regular.Length == 22 && shownMatches == 24 && previous.IsInteractable() && !next.IsInteractable(),
+                "Browsing across the opening schedule must show all 22 league fixtures and both friendlies.");
+            Click(previous);
+            Require(next.IsInteractable(), "The calendar must support navigating backward after reaching the last fixture.");
+            Click(PanelButton("Close Schedule"));
+            Require(!panel.gameObject.activeSelf && dateButton.IsInteractable(), "Closing the schedule must return to the HUD.");
+            Click(dateButton);
+            Require(monthTitle.text == "2017年 1月" && !previous.IsInteractable(),
+                "Reopening the schedule must reset the month to the current club date.");
+            Click(PanelButton("Close Schedule"));
+        }
+
+        private static void ValidateScheduleFromCheckpoint(LegacyOpeningHomeView prefab, Canvas canvas, LegacyOpeningLeague league)
+        {
+            var legacyDay = league.FriendlyFixtures[0].Date.Date;
+            var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(league, new object[] { legacyDay });
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            var restored = ((LegacyOpeningLeague League, DateTime Day))saved.GetType()
+                .GetMethod("Restore", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(saved, null);
+            var home = Object.Instantiate(prefab, canvas.transform, false);
+            try
+            {
+                typeof(LegacyOpeningHomeView).GetMethod("Show", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(home, new object[] { restored.League, restored.Day });
+                Click(Bound<Button>(home, "dateButton"));
+                var button = home.transform.Find("Club Schedule/Schedule Panel/Close Schedule").GetComponent<Button>();
+                var displayed = home.GetComponentsInChildren<Text>().Single(label => label.name == "date");
+                Require(button.IsInteractable() && displayed.text == "22/01/2017" &&
+                    restored.League.FriendlyFixtures.Select(fixture => fixture.Team2Id)
+                        .SequenceEqual(league.FriendlyFixtures.Select(fixture => fixture.Team2Id)),
+                    "A restored version-one checkpoint must retain its date and both original calendar opponents.");
+                Click(button);
+            }
+            finally
+            {
+                home.gameObject.SetActive(false);
+                Object.Destroy(home.gameObject);
+            }
         }
 
         private static void ValidateMobaPregame(LegacyOpeningHomeView home, LegacyOpeningHomeNav nav, LegacyOpeningLeague league)

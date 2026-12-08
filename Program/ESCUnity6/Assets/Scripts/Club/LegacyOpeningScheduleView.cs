@@ -1,0 +1,176 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningScheduleView
+    {
+        private static readonly Color Surface = new(0.10f, 0.15f, 0.23f, 1f);
+        private static readonly Color DaySurface = new(0.14f, 0.20f, 0.29f, 1f);
+        private static readonly Color MatchSurface = new(0.17f, 0.29f, 0.41f, 1f);
+        private static readonly Color TodaySurface = new(0.22f, 0.40f, 0.52f, 1f);
+        private static readonly Color Muted = new(0.60f, 0.69f, 0.79f, 1f);
+        private const int Columns = 7, Rows = 6;
+
+        private readonly struct DayCell
+        {
+            public readonly Image Background;
+            public readonly Text Number, Opponent, Kickoff;
+
+            public DayCell(Image background, Text number, Text opponent, Text kickoff) =>
+                (Background, Number, Opponent, Kickoff) = (background, number, opponent, kickoff);
+        }
+
+        private readonly GameObject root;
+        private readonly Text monthTitle;
+        private readonly Button previous, next;
+        private readonly DayCell[] days = new DayCell[Columns * Rows];
+        private LegacyOpeningLeague league;
+        private DateTime today, month, firstMonth, lastMonth;
+
+        internal bool IsOpen => root.activeInHierarchy;
+
+        internal LegacyOpeningScheduleView(Transform parent, Font font)
+        {
+            var overlay = Rect("Club Schedule", parent, Vector2.zero, Vector2.one);
+            root = overlay.gameObject;
+            root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
+
+            var panel = Rect("Schedule Panel", overlay, new Vector2(0.075f, 0.105f), new Vector2(0.925f, 0.895f));
+            panel.gameObject.AddComponent<Image>().color = Surface;
+            Label("Schedule Title", panel, font, "俱乐部赛程", 25, new Vector2(0.025f, 0.88f),
+                new Vector2(0.28f, 0.985f), TextAnchor.MiddleLeft);
+            monthTitle = Label("Month", panel, font, string.Empty, 24, new Vector2(0.40f, 0.88f), new Vector2(0.60f, 0.985f));
+            previous = MakeButton("Previous Month", panel, font, "‹", 0.35f, 0.39f, () => MoveMonth(-1));
+            next = MakeButton("Next Month", panel, font, "›", 0.61f, 0.65f, () => MoveMonth(1));
+            MakeButton("Close Schedule", panel, font, "关闭", 0.885f, 0.975f, Close);
+
+            var weekday = new[] { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
+            float leftEdge = 0.022f;
+            float cellWidth = (1f - 2 * leftEdge) / Columns;
+            var grid = Rect("Days", panel, new Vector2(leftEdge, 0.035f), new Vector2(1f - leftEdge, 0.83f));
+            for (int col = 0; col < Columns; col++)
+            {
+                float x = leftEdge + col * cellWidth;
+                Label("Weekday", panel, font, weekday[col], 16, new Vector2(x, 0.835f),
+                    new Vector2(x + cellWidth, 0.884f)).color = Muted;
+            }
+            for (int index = 0; index < days.Length; index++)
+            {
+                int row = index / Columns;
+                int col = index % Columns;
+                var cell = Rect("Day " + index, grid, new Vector2((float)col / Columns, 1f - (row + 1f) / Rows),
+                    new Vector2((col + 1f) / Columns, 1f - (float)row / Rows));
+                cell.offsetMin = new Vector2(2, 2);
+                cell.offsetMax = new Vector2(-2, -2);
+                var background = cell.gameObject.AddComponent<Image>();
+                background.raycastTarget = false;
+                var number = Label("Day Number", cell, font, string.Empty, 18,
+                    new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.98f), TextAnchor.MiddleLeft);
+                var opponent = Label("Opponent", cell, font, string.Empty, 18,
+                    new Vector2(0.08f, 0.31f), new Vector2(0.92f, 0.67f), TextAnchor.MiddleLeft);
+                var kickoff = Label("Kickoff", cell, font, string.Empty, 15,
+                    new Vector2(0.08f, 0.02f), new Vector2(0.92f, 0.31f), TextAnchor.MiddleLeft);
+                kickoff.color = Muted;
+                days[index] = new DayCell(background, number, opponent, kickoff);
+            }
+            Close();
+        }
+
+        internal void Show(LegacyOpeningLeague state, DateTime currentDate)
+        {
+            league = state;
+            today = currentDate.Date;
+            month = MonthOf(today);
+            firstMonth = MonthOf(league.OpeningDate);
+            int club = league.PlayerTeam.OriginalSlotClubId;
+            var lastMatch = league.RegularFixtures
+                .Where(fixture => fixture.ScheduledClub1Id == club || fixture.ScheduledClub2Id == club)
+                .Select(fixture => fixture.Date)
+                .Concat(league.FriendlyFixtures.Select(fixture => fixture.Date))
+                .DefaultIfEmpty(today)
+                .Max();
+            lastMonth = MonthOf(lastMatch > today ? lastMatch : today);
+            root.transform.SetAsLastSibling();
+            root.SetActive(true);
+            Refresh();
+        }
+
+        internal void Close() => root.SetActive(false);
+
+        private void MoveMonth(int direction)
+        {
+            month = month.AddMonths(direction);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            monthTitle.text = month.ToString("yyyy年 M月", CultureInfo.InvariantCulture);
+            previous.interactable = month > firstMonth;
+            next.interactable = month < lastMonth;
+            var start = month.AddDays(-(int)month.DayOfWeek);
+            for (int index = 0; index < days.Length; index++)
+            {
+                var day = start.AddDays(index);
+                var cell = days[index];
+                bool inMonth = day.Month == month.Month;
+                var fixture = inMonth ? league.GetDuePlayerFixture(day, _ => false) : null;
+                cell.Background.color = day == today ? TodaySurface : fixture != null ? MatchSurface : DaySurface;
+                cell.Number.color = inMonth ? Color.white : Muted;
+                cell.Number.text = day.Day.ToString(CultureInfo.InvariantCulture);
+                cell.Opponent.text = fixture == null ? string.Empty :
+                    league.Teams.First(team => team.Id == fixture.Team2Id).Name;
+                cell.Kickoff.text = fixture == null ? string.Empty : fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture) + " · " +
+                    (fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" : "友谊赛");
+            }
+        }
+
+        private static DateTime MonthOf(DateTime value) => new(value.Year, value.Month, 1);
+
+        private static Button MakeButton(string name, Transform parent, Font font, string caption, float left, float right,
+            UnityEngine.Events.UnityAction click)
+        {
+            var bounds = new Vector2(left, 0.902f);
+            var top = new Vector2(right, 0.97f);
+            var rect = Rect(name, parent, bounds, top);
+            var background = rect.gameObject.AddComponent<Image>();
+            background.color = MatchSurface;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = background;
+            button.onClick.AddListener(click);
+            Label("Label", rect, font, caption, 20, Vector2.zero, Vector2.one);
+            return button;
+        }
+
+        private static RectTransform Rect(string name, Transform parent, Vector2 minimum, Vector2 maximum)
+        {
+            var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = minimum;
+            rect.anchorMax = maximum;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            return rect;
+        }
+
+        private static Text Label(string name, Transform parent, Font font, string caption, int size, Vector2 minimum,
+            Vector2 maximum, TextAnchor alignment = TextAnchor.MiddleCenter)
+        {
+            var label = Rect(name, parent, minimum, maximum).gameObject.AddComponent<Text>();
+            label.font = font;
+            label.fontSize = size;
+            label.color = new Color(0.93f, 0.96f, 1f, 1f);
+            label.alignment = alignment;
+            label.supportRichText = false;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = size;
+            label.raycastTarget = false;
+            label.text = caption;
+            return label;
+        }
+    }
+}

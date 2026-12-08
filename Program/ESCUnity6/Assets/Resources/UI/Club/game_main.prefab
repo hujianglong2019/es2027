@@ -946,7 +946,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
   m_Color: {r: 0.8784314, g: 0.8980392, b: 0.93333334, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -1253,7 +1253,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
   m_Color: {r: 0.8784314, g: 0.8980392, b: 0.93333334, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -2190,6 +2190,7 @@ MonoBehaviour:
   pregamePrefab: {fileID: 11448860, guid: 312ea8f7e5891bf42bbfd82582725504, type: 3}
   draftBoardPrefab: {fileID: 11448308, guid: d37847e5b05da01458f371163bdd5d23, type: 3}
   rosterPrefab: {fileID: 11429704, guid: 0496caf66aa24c044aad3a269e44dda4, type: 3}
+  dateButton: {fileID: 11404036}
 --- !u!114 &11472722
 MonoBehaviour:
   m_ObjectHideFlags: 0
