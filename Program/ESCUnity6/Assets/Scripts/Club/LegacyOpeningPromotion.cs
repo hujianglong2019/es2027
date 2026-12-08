@@ -73,6 +73,8 @@ namespace ESportsClub.Club
 
         public int GetEnrolledLeagueId(DateTime day)
         {
+            if (day.Date >= Spring2022StartDate && GetSpring2022Membership(day) is { } spring2022)
+                return spring2022.LeagueId;
             if (day.Date >= Summer2021StartDate && GetSummer2021Membership(day) is { } summer2021)
                 return summer2021.LeagueId;
             if (day.Date >= Spring2021StartDate && GetSpring2021Membership(day) is { } spring2021)
