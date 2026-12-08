@@ -174,7 +174,7 @@ namespace ESportsClub.Club
             private readonly LegacyOpeningLeague league;
             private readonly DateTime[] rounds;
             private readonly LegacyOpeningCupDefinition definition;
-            private readonly Match[][] bracket = new Match[3][];
+            private readonly Match[][] bracket;
             private readonly Dictionary<int, LeagueTeam> guests = new();
             private readonly Dictionary<int, LegacyOpeningAiMatchResult.Saved> savedAi = new();
             private DateTime? registration;
@@ -196,6 +196,7 @@ namespace ESportsClub.Club
                 Year = year;
                 var first = new DateTime(year, 1, 1, 11, 0, 0).AddDays(definition.BaseDay);
                 rounds = definition.Days.Select(day => first.AddDays(day)).ToArray();
+                bracket = new Match[definition.PlayoffRoundCount][];
                 // GetCupsForMonth treats the configured date as a one-based day of year.
                 var configuredDay = first.AddDays(-1);
                 RegistrationOpen = new DateTime(year, configuredDay.Month, 1);
@@ -209,6 +210,8 @@ namespace ESportsClub.Club
                 int playoffRound = index - definition.PlayoffRoundOffset;
                 if (playoffRound < 0)
                     return "小组赛";
+                if (bracket.Length == 2)
+                    return CupRoundNames[playoffRound + 1];
                 return playoffRound == 0 && !definition.ReseedSemifinals ? "四分之一决赛" : CupRoundNames[playoffRound];
             }
 
@@ -257,12 +260,15 @@ namespace ESportsClub.Club
             {
                 int phaseRound = round + definition.PlayoffRoundOffset;
                 var date = rounds[phaseRound];
+                int dayMatchOffset = 0;
+                for (int previous = round - 1; previous >= 0 && rounds[previous + definition.PlayoffRoundOffset] == date; previous--)
+                    dayMatchOffset += bracket[previous].Length;
                 var matches = new Match[participants.Count / 2];
                 for (int i = 0; i < matches.Length; i++)
                 {
                     var first = participants[i * 2];
                     var second = participants[i * 2 + 1];
-                    int matchId = date.DayOfYear * 1000 + i + 1;
+                    int matchId = date.DayOfYear * 1000 + dayMatchOffset + i + 1;
                     var fixture = new Fixture(SeasonId, matchId, phaseRound, i * 2, i * 2 + 1,
                         first.OriginalSlotClubId, second.OriginalSlotClubId, SeriesFormat(phaseRound), date);
                     matches[i] = new Match(fixture, first, second, league.PlayerTeam, Id);
@@ -320,20 +326,27 @@ namespace ESportsClub.Club
 
             internal int? FinalRank()
             {
-                if (bracket[2]?[0] is not { } final || final.Winner(league) is not { } winner)
+                if (bracket[^1]?[0] is not { } final || final.Winner(league) is not { } winner)
                     return null;
                 if (final.Player != null)
                     return winner.Id == league.PlayerTeam.Id ? 1 : 2;
+                if (bracket.Length == 2)
+                    return RankEliminatedClubs(bracket[0], 3);
                 if (bracket[1].Any(match => match.Player != null))
                     return 3;
                 if (definition.ReseedSemifinals)
                     return 8;
                 if (groupStage != null && !bracket[0].Any(match => match.Player != null))
                     return groupStage.TeamCount;
-                var eliminated = bracket[0].Select(match => (Match: match,
+                return RankEliminatedClubs(bracket[0], 5);
+            }
+
+            private int RankEliminatedClubs(Match[] round, int firstRank)
+            {
+                var eliminated = round.Select(match => (Match: match,
                     Team: match.Winner(league).Id == match.First.Id ? match.Second : match.First))
                     .OrderByDescending(entry => entry.Match.RatingFor(league, entry.Team.Id)).Select(entry => entry.Team.Id).ToArray();
-                return 5 + Array.IndexOf(eliminated, league.PlayerTeam.Id);
+                return firstRank + Array.IndexOf(eliminated, league.PlayerTeam.Id);
             }
 
             internal Saved Capture(DateTime day) => registration is { } entered && entered <= day.Date ? new Saved

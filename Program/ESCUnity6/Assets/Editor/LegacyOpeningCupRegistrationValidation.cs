@@ -99,6 +99,7 @@ namespace ESportsClub.Editor
 
             Invoke(home, "OpenSchedule");
             Click(home, "Open Club Cup");
+            Click(home, "Next Cup");
             Click(home, "Register Cup");
             Check(Entered(skipped) && !HasPending(skipped), "The Calendar can still register before the real event closes.");
             Click(home, "Close Club Cup");

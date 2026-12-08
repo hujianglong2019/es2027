@@ -12,7 +12,7 @@ namespace ESportsClub.Club
     {
         private const int ShanghaiCupId = 18;
         private const int NewYorkCupId = 36;
-        private static readonly int[] SupportedCups = { 501, 14, 15, ShanghaiCupId, 22, 29, 32, NewYorkCupId };
+        private static readonly int[] SupportedCups = { 6, 13, 14, 15, ShanghaiCupId, 22, 29, 32, NewYorkCupId, 501 };
 
         internal readonly struct Invitation
         {
@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         internal readonly Invitation[] Invitations;
         internal readonly LegacyOpeningCupGroupDefinition GroupStage;
         internal int PlayoffRoundOffset => GroupStage?.GroupDates.Length ?? 0;
+        internal int PlayoffRoundCount => Days.Length - PlayoffRoundOffset;
         internal bool OccursIn(int year) => year >= FirstYear && (year - FirstYear) % RepeatYears == 0;
 
         internal LegacyOpeningCupDefinition(int id, LuaTable cups, LuaTable phases)
@@ -64,27 +65,30 @@ namespace ESportsClub.Club
                 return;
             }
             if (groups.Length is < 1 or > 2)
-                throw new InvalidDataException($"{context} is not an eight-team knockout cup.");
+                throw new InvalidDataException($"{context} is not a supported knockout cup.");
             using var firstGroup = Phase(phases, groups, 1, context);
             ReseedSemifinals = groups.Length == 2;
+            int teamCount = Integer(firstGroup, "teamCount", context);
+            int knockoutRounds = teamCount == 4 ? 2 : 3;
+            int aiSlots = teamCount - 1;
             int[] firstDays = Integers(firstGroup, "roundDay", context);
             var invitations = Strings(firstGroup, "teams", context).Select(rule => new Invitation(rule, context)).ToList();
             int invited = invitations.Sum(invitation => invitation.Count);
-            if (Integer(firstGroup, "teamCount", context) != 8 || Integer(firstGroup, "forceEntry", context) != 0 ||
-                firstGroup.Get<string>("type") != "KnockOut" || invited > 7 ||
-                firstDays.Length != (ReseedSemifinals ? 1 : 3))
+            if (teamCount is not (4 or 8) || (ReseedSemifinals && teamCount != 8) ||
+                Integer(firstGroup, "forceEntry", context) != 0 || firstGroup.Get<string>("type") != "KnockOut" ||
+                invited > aiSlots || firstDays.Length != (ReseedSemifinals ? 1 : knockoutRounds))
                 throw new InvalidDataException($"{context} has an unsupported first phase.");
             // BuildMatches adds the registered player before filling an unoccupied slot from replaceTeams.
             PlayerSlot = invited;
-            if (invited < 7)
+            if (invited < aiSlots)
             {
                 var replacements = Strings(firstGroup, "replaceTeams", context);
                 var replacement = new Invitation(replacements.First(), context);
                 invitations.Add(replacement);
                 invited += replacement.Count;
             }
-            if (invited != 7)
-                throw new InvalidDataException($"{context} must fill seven AI slots and one player slot.");
+            if (invited != aiSlots)
+                throw new InvalidDataException($"{context} must fill all available AI slots and leave one player slot.");
             Invitations = invitations.ToArray();
             var systems = ReadSystems(firstGroup, context);
             if (ReseedSemifinals)
@@ -103,8 +107,8 @@ namespace ESportsClub.Club
                 Days = firstDays;
                 Systems = systems;
             }
-            if (Days.Length != 3 || Systems.Length != Days.Length || Days[0] < 0 ||
-                !Days.SequenceEqual(Days.Distinct().OrderBy(day => day)) ||
+            if (Days.Length != knockoutRounds || Systems.Length != Days.Length || Days[0] < 0 ||
+                !Days.SequenceEqual(Days.OrderBy(day => day)) ||
                 Systems.Any(format => !LegacyOpeningLeague.SupportsMobaSeries(format)))
                 throw new InvalidDataException($"{context} has an unsupported round calendar or series format.");
         }
