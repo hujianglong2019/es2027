@@ -118,6 +118,9 @@ namespace ESportsClub.Editor
                     "A claimed cup reward stays claimed after reopening and reprocessing the same day.");
                 Debug.Log($"Original Youth Cup passed: registration, native qualifier and BO3, mid-series reload, next-day mail, {expectedPoints} cup points.");
                 ValidateAdditionalCups(config, home);
+                var shanghai = LegacyOpeningShanghaiCareerValidation.Run(home);
+                while (shanghai.MoveNext())
+                    yield return shanghai.Current;
             }
             finally
             {
