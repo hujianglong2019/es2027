@@ -169,7 +169,6 @@ namespace ESportsClub.Club
                 pregame.Close();
             continueButton.gameObject.SetActive(true);
             continueButton.interactable = true;
-            continueLabel.text = continueText;
             email.SetSelected(false);
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false } || league.Payroll.HasPending)
@@ -193,15 +192,18 @@ namespace ESportsClub.Club
                 return;
 
             var nextFixture = league.GetNextPlayerFixture(currentDate, isFixtureFinished);
-            if (nextFixture == null)
+            if (nextFixture == null && currentDate >= league.RegularSeasonEndDate)
+            {
+                OpenSchedule();
                 return;
+            }
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             if (pregame != null)
                 pregame.Close();
             email.SetSelected(false);
             continueButton.interactable = false;
-            advancing = StartCoroutine(AdvanceToMatchDay(nextFixture.Date.Date));
+            advancing = StartCoroutine(AdvanceToMatchDay(nextFixture?.Date.Date ?? league.RegularSeasonEndDate));
         }
 
         private IEnumerator AdvanceToMatchDay(DateTime matchDay)
@@ -447,6 +449,7 @@ namespace ESportsClub.Club
             currentDate = day.Date;
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
+            continueLabel.text = currentDate >= league.RegularSeasonEndDate ? "查看常规赛结果" : continueText;
         }
 
         private Color FundsColor(LegacyOpeningLeague state)

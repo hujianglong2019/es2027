@@ -511,7 +511,7 @@ namespace ESportsClub.Club
             return firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture) ? fixture : null;
         }
 
-        internal int LastScheduledDay => (firstPlayerFixtureByDay.Keys.Max() - OpeningDate).Days;
+        internal int LastScheduledDay => (RegularSeasonEndDate - OpeningDate).Days;
 
         internal IEnumerable<LegacyOpeningMobaResult> CaptureMobaResults() =>
             matchResults.Values.OrderBy(result => result.Fixture.Date);

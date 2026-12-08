@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         private static readonly Color PlayerText = new(0.59f, 1f, 0.92f, 1f);
 
         private readonly RectTransform root;
-        private readonly Text coverage;
+        private readonly Text coverage, seasonResult;
         private readonly Text[][] rows;
 
         internal LegacyOpeningStandingsView(Transform parent, Font font, int teamCount)
@@ -23,7 +23,10 @@ namespace ESportsClub.Club
                 new Vector2(0.02f, 0.93f), new Vector2(0.98f, 1f), TextAnchor.MiddleLeft);
             coverage.color = HeaderText;
 
-            var header = Row("Standings Header", font, 0.86f, 0.93f, new Color(0.10f, 0.15f, 0.23f, 1f));
+            seasonResult = Label("Regular Season Result", root, font, string.Empty, 19,
+                new Vector2(0.02f, 0.85f), new Vector2(0.98f, 0.93f), TextAnchor.MiddleLeft);
+            seasonResult.color = PlayerText;
+            var header = Row("Standings Header", font, 0.78f, 0.85f, new Color(0.10f, 0.15f, 0.23f, 1f));
             var captions = new[] { "排名", "俱乐部", "胜", "平", "负", "积分" };
             for (int i = 0; i < captions.Length; i++)
             {
@@ -34,17 +37,28 @@ namespace ESportsClub.Club
             rows = new Text[teamCount][];
             for (int i = 0; i < rows.Length; i++)
             {
-                float edge = 0.86f / rows.Length;
+                float edge = 0.78f / rows.Length;
                 var color = i % 2 == 0 ? new Color(0.14f, 0.20f, 0.29f, 1f) : new Color(0.12f, 0.18f, 0.26f, 1f);
-                rows[i] = Row("Standing " + (i + 1), font, 0.86f - (i + 1) * edge, 0.86f - i * edge, color);
+                rows[i] = Row("Standing " + (i + 1), font, 0.78f - (i + 1) * edge, 0.78f - i * edge, color);
             }
             Close();
         }
 
-        internal void Show(LegacyOpeningStandings standings)
+        internal void Show(LegacyOpeningStandings standings, LegacyOpeningLeague.RegularSeasonResult? result)
         {
             coverage.text = FormattableString.Invariant(
                 $"截至 {standings.ThroughDate:MM/dd}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
+            seasonResult.gameObject.SetActive(result.HasValue);
+            if (result is { } final)
+            {
+                string qualification = final.Qualification switch
+                {
+                    LegacyOpeningLeague.PromotionQualification.Direct => "获得直接晋级资格",
+                    LegacyOpeningLeague.PromotionQualification.Playoff => "获得晋级附加赛资格",
+                    _ => "未获得晋级资格"
+                };
+                seasonResult.text = FormattableString.Invariant($"常规赛结束   本队第 {final.PlayerRank} 名   {qualification}");
+            }
             for (int i = 0; i < rows.Length; i++)
             {
                 var entry = standings.Rows[i];

@@ -117,7 +117,7 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(lastMatch > today ? lastMatch : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            SetStandingsOpen(false);
+            SetStandingsOpen(today >= league.RegularSeasonEndDate);
         }
 
         internal void Close() => root.SetActive(false);
@@ -144,7 +144,8 @@ namespace ESportsClub.Club
             if (open)
             {
                 standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count);
-                standings.Show(league.GetStandings(today));
+                var table = league.GetStandings(today);
+                standings.Show(table, league.GetRegularSeasonResult(table));
             }
             else
             {

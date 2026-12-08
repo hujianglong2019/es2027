@@ -97,6 +97,7 @@ namespace ESportsClub.Club
         public readonly IReadOnlyList<ClubSlot> ClubSlots;
         public readonly IReadOnlyList<int> SeasonStartDays, RoundGaps;
         public readonly IReadOnlyList<string> Nicknames, FirstNames, LastNames;
+        internal readonly IReadOnlyList<int> DirectPromotionRanks, PromotionPlayoffRanks;
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
@@ -124,6 +125,9 @@ namespace ESportsClub.Club
             RoundGaps = Array.AsReadOnly(Integers(league, "regularRoundDay", context));
             RegularLoops = Integer(league, "regularLoops", context);
             MatchType = Integer(league, "regularMatchType", context);
+            bool hasPromotion = Integer(league, "promotionGame", context) == 1;
+            DirectPromotionRanks = Array.AsReadOnly(hasPromotion ? Integers(league, "promotionTeam", context) : Array.Empty<int>());
+            PromotionPlayoffRanks = Array.AsReadOnly(hasPromotion ? Integers(league, "promotionGameTeam", context) : Array.Empty<int>());
             (Nicknames, FirstNames, LastNames) =
                 (Array.AsReadOnly(names.Nicknames), Array.AsReadOnly(names.First), Array.AsReadOnly(names.Last));
             if (SeasonStartDays.Count == 0 || SeasonStartDays.Any(day => day < 1 || day > 366) ||
