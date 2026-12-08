@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private static readonly Color Panel = new(0.06f, 0.10f, 0.16f, 0.94f);
         private static readonly Color Blue = new(0.39f, 0.76f, 1f);
         private static readonly Color Red = new(1f, 0.53f, 0.47f);
+        private static readonly string[] PositionNames = { "上单", "打野", "中单", "下路", "辅助" };
 
         private readonly GameObject root, tables;
         private readonly Button closeButton;
@@ -113,7 +114,7 @@ namespace ESportsClub.Club
                 var player = stats[slot];
                 string image = league.DevelopmentRules.GetChampion(player.HeroId).Image;
                 rows[slot].Portrait.sprite = LegacyRosterPortraits.ResolveHero(image);
-                rows[slot].Name.text = player.Nickname;
+                rows[slot].Name.text = string.IsNullOrWhiteSpace(player.Nickname) ? PositionNames[slot] : player.Nickname;
                 rows[slot].Kda.text = FormattableString.Invariant($"{player.Kills}/{player.Deaths}/{player.Assists}");
                 rows[slot].LastHits.text = player.LastHits.ToString(CultureInfo.InvariantCulture);
                 rows[slot].Gold.text = ((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture);

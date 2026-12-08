@@ -35,7 +35,7 @@ namespace ESportsClub.Club
 
                 MemberId = member.Id;
                 var identity = member.Draft.PlayerIdentity;
-                Nickname = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname;
+                Nickname = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name?.Trim() ?? string.Empty : identity.Nickname;
                 Lane = lane;
                 HeroId = pick.HeroId;
                 SkillIndex = pick.SkillIndex;

@@ -32,12 +32,12 @@ namespace ESportsClub.Club
             internal PlayerStatistics(int memberId, string nickname, int heroId, int kills, int deaths, int assists,
                 int lastHits, float gold)
             {
-                if (string.IsNullOrWhiteSpace(nickname) || heroId <= 0 || kills < 0 || deaths < 0 ||
+                if (heroId <= 0 || kills < 0 || deaths < 0 ||
                     assists < 0 || lastHits < 0 || !float.IsFinite(gold) || gold < 0f)
                     throw new ArgumentException("Invalid post-match player statistics.");
 
                 (MemberId, Nickname, HeroId, Kills, Deaths, Assists, LastHits, Gold) =
-                    (memberId, nickname, heroId, kills, deaths, assists, lastHits, gold);
+                    (memberId, nickname ?? string.Empty, heroId, kills, deaths, assists, lastHits, gold);
             }
         }
 

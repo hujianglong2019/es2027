@@ -34,6 +34,13 @@ namespace ESportsClub.Editor
             {
                 var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
                 league.SelectLeague(config.LeagueId);
+                if (friendly)
+                {
+                    var edits = league.CapturePlayerEdits();
+                    edits[0] = new LegacyOpeningLeague.PlayerEdit("", "", "", edits[0].Nation, edits[0].CustomFigure);
+                    Require(league.ApplyPlayerEdits(edits) == LegacyOpeningLeague.PlayerEditRejection.None,
+                        "The opening permits an edited player without a nickname or personal name.");
+                }
                 league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
                 league.ConfirmTeam();
                 var home = Object.Instantiate(prefab, host.transform, false);
@@ -141,6 +148,10 @@ namespace ESportsClub.Editor
                         !Bound<Button>(home, "continueButton").IsInteractable(),
                         "Finishing the game must open the result before the calendar can advance.");
                     ValidateScorecard(scorecard, played);
+                    if (friendly)
+                        Require(played.Statistics.Player[0].Nickname.Length == 0 &&
+                            scorecard.Find("Player Statistics/Blue Players/Player 1/Name").GetComponent<Text>().text == "上单",
+                            "An unnamed starter must still settle and appear under their actual lane.");
                     Click(scorecard.Find("Close MOBA Result").GetComponent<Button>());
 
                     var firstKill = progress.First(sample => sample.Player.Kills + sample.Opponent.Kills > 0);
@@ -251,7 +262,8 @@ namespace ESportsClub.Editor
                 var lastHits = row.Find("Last Hits").GetComponent<Text>();
                 var gold = row.Find("Gold").GetComponent<Text>();
                 Require(row.Find("Hero Portrait").GetComponent<Image>().sprite != null &&
-                    name.text == player.Nickname && kda.text == FormattableString.Invariant($"{player.Kills}/{player.Deaths}/{player.Assists}") &&
+                    (string.IsNullOrWhiteSpace(player.Nickname) || name.text == player.Nickname) &&
+                    kda.text == FormattableString.Invariant($"{player.Kills}/{player.Deaths}/{player.Assists}") &&
                     lastHits.text == player.LastHits.ToString(CultureInfo.InvariantCulture) &&
                     gold.text == ((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture) &&
                     RendersFullLabel(name) && RendersFullLabel(lastHits) && RendersFullLabel(gold),
