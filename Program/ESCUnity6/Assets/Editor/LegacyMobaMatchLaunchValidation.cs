@@ -119,6 +119,16 @@ namespace ESportsClub.Editor
                 home.gameObject.SetActive(false);
                 Object.Destroy(home.gameObject);
             }
+            var native = LegacyMobaNativeClubValidation.Run();
+            try
+            {
+                while (native.MoveNext())
+                    yield return native.Current;
+            }
+            finally
+            {
+                (native as IDisposable)?.Dispose();
+            }
         }
 
         private static IEnumerator WithNestedFailure()
