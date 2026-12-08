@@ -1,0 +1,429 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ESportsClub.Configuration;
+using UnityEngine;
+using XLua;
+using static ESportsClub.Club.LegacyOpeningConfig;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+using HeroSkill = ESportsClub.Club.LegacyStarterRoster.HeroSkill;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
+using Random = System.Random;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningMobaResearch
+    {
+        internal enum State { Running, Ready, Learned, Discarded, Interrupted }
+
+        internal sealed class Project
+        {
+            internal int Id { get; }
+            internal int MemberId { get; }
+            internal string MemberName { get; }
+            internal int CoachId { get; }
+            internal string CoachName { get; }
+            internal int Target { get; }
+            internal HeroSkill Skill { get; }
+            internal DateTime StartedOn { get; }
+            internal DateTime DueOn { get; }
+            internal State Status { get; set; }
+            internal bool IsRead { get; set; }
+
+            internal Project(int id, int member, string name, int coach, string coachName, int target,
+                HeroSkill skill, DateTime started, DateTime due, State status = State.Running, bool isRead = false) =>
+                (Id, MemberId, MemberName, CoachId, CoachName, Target, Skill, StartedOn, DueOn, Status, IsRead) =
+                (id, member, name, coach, coachName, target, skill, started, due, status, isRead);
+        }
+
+        private static readonly string[] Roles = { "", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
+        private static readonly string[][] RoleSkills =
+        {
+            Array.Empty<string>(), new[] { "MeleeAttack" }, new[] { "Dart", "RemotePoke" },
+            new[] { "Dart" }, new[] { "MeleeAttack" }, new[] { "RemotePoke" }, new[] { "Protect" }
+        };
+
+        private static readonly Lazy<Rules> Original = new(() => new Rules());
+        private readonly LegacyOpeningLeague league;
+        private readonly int seed;
+        private readonly List<Project> projects = new();
+        private readonly HashSet<int> changedMembers = new();
+        private DateTime latest;
+
+        internal LegacyOpeningMobaResearch(LegacyOpeningLeague league, int seed) =>
+            (this.league, this.seed, latest) = (league, seed, league.OpeningDate.Date);
+
+        internal IReadOnlyList<Project> Projects => projects.AsReadOnly();
+        internal bool HasPending => league.Settings.IsEmailEnabled(Email.PlayerResearch) &&
+            !league.Settings.IsEmailAutoConfirmed(Email.PlayerResearch) &&
+            projects.Any(project => project.Status == State.Ready);
+        internal int UnreadCount => !league.Settings.IsEmailEnabled(Email.PlayerResearch) ? 0 :
+            projects.Count(project => IsResult(project) && !project.IsRead);
+
+        internal IEnumerable<Project> Visible(DateTime day) => !league.Settings.IsEmailEnabled(Email.PlayerResearch)
+            ? Enumerable.Empty<Project>() : projects.Where(project => IsResult(project) && project.DueOn <= day.Date &&
+                (project.Status == State.Ready || project.DueOn >= day.Date.AddDays(-30)));
+
+        internal static int Cost(int level) => Original.Value.Cost[level - 1];
+        internal static int Days(int level) => Original.Value.Days[level - 1];
+        internal static float RequiredStars(int level) => Original.Value.Stars[level - 1];
+        internal IReadOnlyList<string> SkillTypes(int target)
+        {
+            if (target < 0 && target >= -6)
+                return RoleSkills[-target];
+            if (!league.DevelopmentRules.ContainsChampion(target))
+                return Array.Empty<string>();
+            return league.DevelopmentRules.GetChampion(target).Roles
+                .SelectMany(role => RoleSkills[Array.IndexOf(Roles, role)]).Distinct().ToArray();
+        }
+
+        internal string StartBlocker(int memberId, int target, string type, int level)
+        {
+            if (league.RunningMobaDraft != null)
+                return "完成当前比赛准备后再研发。";
+            var member = FindMember(memberId);
+            if (member == null)
+                return "该选手已离队。";
+            if (!league.Coach.HasValue)
+                return "需要在任教练指导。";
+            if (projects.Any(project => project.MemberId == memberId && project.Status == State.Running))
+                return "该选手有研发正在进行。";
+            if (level < 1 || level > (target > 0 ? 5 : 3) || !SkillTypes(target).Contains(type))
+                return "该英雄或定位不支持所选技巧。";
+            if (Stars(member) < RequiredStars(level))
+                return $"选手总评须达到 {RequiredStars(level):0.#} 星。";
+            return league.Communication.HeroUnderstanding(memberId, target) < Cost(level) ? "英雄理解不足。" : "";
+        }
+
+        internal bool TryStart(int memberId, int target, string type, int level, DateTime day, out string error)
+        {
+            error = StartBlocker(memberId, target, type, level);
+            if (error.Length != 0 || day.Date < latest)
+                return false;
+
+            int id = projects.Count + 1;
+            var effects = Original.Value.Effects[type];
+            var random = For(id, day.Date, memberId);
+            var member = FindMember(memberId);
+            var coach = league.Coach.Value.Staff;
+            var skill = new HeroSkill(type, level, effects[Next(random, 0, effects.Length)],
+                Math.Max(target, 0), target < 0 ? Roles[-target] : "", 5);
+            if (!league.Communication.TrySpendUnderstanding(memberId, target, Cost(level)))
+            {
+                error = "英雄理解不足。";
+                return false;
+            }
+            projects.Add(new Project(id, memberId, DisplayName(member), coach.Id, coach.Name,
+                target, skill, day.Date, day.Date.AddDays(Days(level))));
+            return true;
+        }
+
+        internal void AdvanceThrough(DateTime day)
+        {
+            if (day.Date < latest || league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
+                return;
+            latest = day.Date;
+            foreach (var project in projects)
+            {
+                if (project.Status == State.Running)
+                {
+                    if (FindMember(project.MemberId) == null || league.Coach?.Staff.Id != project.CoachId)
+                        project.Status = State.Interrupted;
+                    else if (project.DueOn <= latest)
+                        project.Status = State.Ready;
+                }
+                if (project.Status != State.Ready)
+                    continue;
+                if (FindMember(project.MemberId) == null)
+                    project.Status = State.Interrupted;
+                else if (league.Settings.IsEmailAutoConfirmed(Email.PlayerResearch))
+                    TryLearn(project.Id, out _);
+            }
+        }
+
+        internal static bool IsResult(Project project) => project.Status is State.Ready or State.Learned or State.Discarded;
+
+        internal void MarkRead(int id)
+        {
+            if (Find(id) is { } project && IsResult(project))
+                project.IsRead = true;
+        }
+
+        internal string LearnBlocker(int id)
+        {
+            var project = Find(id);
+            if (project?.Status != State.Ready)
+                return "该研发成果尚不能领取。";
+            if (league.RunningMobaDraft != null)
+                return "完成当前比赛准备后再学习。";
+            var member = FindMember(project.MemberId);
+            if (member == null)
+                return "该选手已离队。";
+            var development = member.Draft.Development;
+            return development.SkillCost + SkillPoints(project.Skill) > development.Capacity
+                ? "技巧容量不足。可遗忘已有技巧，再领取研发成果。" : "";
+        }
+
+        internal bool TryLearn(int id, out string error)
+        {
+            error = LearnBlocker(id);
+            if (error.Length > 0)
+                return false;
+            var project = Find(id);
+            var member = FindMember(project.MemberId);
+            SetSkills(member, member.Draft.Development.Skills.Append(project.Skill));
+            project.Status = State.Learned;
+            project.IsRead = true;
+            return true;
+        }
+
+        internal bool TryDiscard(int id)
+        {
+            if (Find(id) is not { Status: State.Ready } project)
+                return false;
+            project.Status = State.Discarded;
+            project.IsRead = true;
+            return true;
+        }
+
+        internal bool TryForget(int memberId, int index)
+        {
+            var member = FindMember(memberId);
+            if (member == null || league.RunningMobaDraft != null || index < 0 ||
+                index >= member.Draft.Development.Skills.Count)
+                return false;
+            var skills = member.Draft.Development.Skills;
+            var skill = skills[index];
+            int target = skill.HeroId > 0 ? skill.HeroId : -Array.IndexOf(Roles, skill.Character);
+            league.Communication.FixUnderstanding(memberId, target);
+            SetSkills(member, skills.Where((_, position) => position != index));
+            return true;
+        }
+
+        internal void RecordGame(LegacyOpeningMobaMatchInput input, int winSide)
+        {
+            var random = For(input.Seed, input.Fixture.Date.Date, input.GameNumber);
+            foreach (var starter in input.Player.Starters)
+            {
+                var member = FindMember(starter.MemberId);
+                if (member == null)
+                    continue;
+                var skills = member.Draft.Development.Skills;
+                int index = starter.SkillIndex - 1;
+                int level = index >= 0 && index < skills.Count ? skills[index].Stars : 1;
+                var reward = Original.Value.Output[level - 1];
+                bool won = winSide == input.Player.Index;
+                int amount = Roll(random, reward.Base);
+                if (won)
+                    amount += Roll(random, reward.Win);
+                if (Stars(member) >= RequiredStars(level) + 0.5f)
+                    amount += Roll(random, reward.Star);
+                league.Communication.AddMatchUnderstanding(member.Id, starter.HeroId, amount);
+
+                if (won && (float)random.NextDouble() <= 0.25f)
+                {
+                    int common = Roll(random, reward.Common);
+                    if (common > 0)
+                    {
+                        var roles = league.DevelopmentRules.GetChampion(starter.HeroId).Roles;
+                        int target = -Array.IndexOf(Roles, roles[Next(random, 0, roles.Length)]);
+                        league.Communication.AddMatchUnderstanding(member.Id, target, common);
+                    }
+                }
+
+                if (starter.SelectedSkillEffectId == 0 || !skills.Any(skill =>
+                        skill.EffectId == starter.SelectedSkillEffectId && skill.HiddenUses > 0))
+                    continue;
+                SetSkills(member, skills.Select(skill => skill.EffectId == starter.SelectedSkillEffectId && skill.HiddenUses > 0
+                    ? skill.WithHiddenUses(skill.HiddenUses - 1) : skill));
+            }
+        }
+
+        private void SetSkills(Member member, IEnumerable<HeroSkill> skills)
+        {
+            var entries = skills.ToArray();
+            var old = member.Draft.Development;
+            var specialization = new LegacyStarterRoster.Specialization(entries, old.Capacity, entries.Sum(SkillPoints),
+                old.Styles.ToArray(), old.AbilityAging.ToArray());
+            league.ReplaceOwnedMember(member, member.WithDraft(member.Draft.WithSpecialization(specialization)));
+            changedMembers.Add(member.Id);
+        }
+
+        internal float SkillPoints(HeroSkill skill) => league.DevelopmentRules.Cost(skill.Stars, skill.HeroId != 0);
+        private float Stars(Member member) => member.Draft.GetOverallRating(league.RatingMagnification) / 20;
+        private Member FindMember(int id) => league.AllPlayerMembers.FirstOrDefault(member => member.Id == id);
+        private Project Find(int id) => id > 0 && id <= projects.Count ? projects[id - 1] : null;
+        private static string DisplayName(Member member) => string.IsNullOrWhiteSpace(member.Draft.PlayerIdentity.Nickname)
+            ? member.Draft.PlayerIdentity.Name : member.Draft.PlayerIdentity.Nickname;
+
+        private static int Roll(Random random, int[] range) => Next(random, range[0], range[1] + 1);
+        private static int Next(Random random, int min, int max) => min == max ? min : min + random.Next() % (max - min);
+        private Random For(int key, DateTime day, int subject) =>
+            new(unchecked(seed * 16_777_619 ^ key * 104729 ^ (int)(day.Ticks / TimeSpan.TicksPerDay) * 397 ^ subject));
+
+        private sealed class Rules
+        {
+            internal readonly int[] Cost, Days;
+            internal readonly float[] Stars = new float[5];
+            internal readonly Dictionary<string, int[]> Effects = new(StringComparer.Ordinal);
+            internal readonly (int[] Base, int[] Win, int[] Star, int[] Common)[] Output = new (int[], int[], int[], int[])[5];
+
+            internal Rules()
+            {
+                using var lua = new LuaEnv();
+                using var common = LuaConfigLoader.LoadTable(lua, Asset("Configuration/Lua/global_params.lua"), "CfgCommon");
+                using var cost = Table(common, "heroUnderstandingResearchConsume", "CfgCommon");
+                using var time = Table(common, "heroUnderstandingResearchTime", "CfgCommon");
+                Cost = Integers(cost, "value", "heroUnderstandingResearchConsume");
+                Days = Integers(time, "value", "heroUnderstandingResearchTime");
+                const string path = "Configuration/LegacyOpening/CfgMOBASimChampions.lua";
+                using var scope = LuaConfigLoader.LoadScope(lua, Asset(path));
+                using var thresholds = Table(scope, "CfgMobaSkillMatchOutput", path);
+                thresholds.ForEach<int, LuaTable>((_, row) =>
+                {
+                    using (row)
+                        Stars[Integer(row, "materialLevel", "CfgMobaSkillMatchOutput") - 1] =
+                            (float)Number(row, "star", "CfgMobaSkillMatchOutput");
+                });
+                using var skillRows = Table(scope, "CfgMobaSkill", path);
+                var effects = new List<(int Id, string Type)>();
+                skillRows.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                        effects.Add((id, row.Get<string>("skillType")));
+                });
+                foreach (var group in effects.OrderBy(effect => effect.Id).GroupBy(effect => effect.Type))
+                    Effects.Add(group.Key, group.Select(effect => effect.Id).ToArray());
+
+                using var outputs = Table(scope, "CfgMobaUnderstandMatchOutput", path);
+                const string context = "CfgMobaUnderstandMatchOutput";
+                for (int level = 1; level <= Output.Length; level++)
+                {
+                    using var row = Table(outputs, level, context);
+                    Output[level - 1] = (Integers(row, "baseOutput", context), Integers(row, "winAdd", context),
+                        Integers(row, "starAdd", context), Integers(row, "winAddCommon", context));
+                }
+            }
+
+            private static TextAsset Asset(string path) => Resources.Load<TextAsset>(path) ??
+                throw new FileNotFoundException($"Missing original MOBA research table {path}.");
+        }
+
+        // Save entries keep the deployed skill order, because BP stores one-based skill indices.
+        [Serializable]
+        internal sealed class Saved
+        {
+            public long date;
+            public SavedProject[] projects;
+            public SavedRoster[] roster;
+        }
+
+        [Serializable]
+        internal sealed class SavedProject
+        {
+            public int id, member, coach, target;
+            public string name, coachName;
+            public SavedSkill skill;
+            public long started;
+            public State state;
+            public bool read;
+        }
+
+        [Serializable]
+        internal sealed class SavedRoster
+        {
+            public int member;
+            public SavedSkill[] skills;
+        }
+
+        [Serializable]
+        internal sealed class SavedSkill
+        {
+            public string type, role;
+            public int star, effect, hero, hiddenUses;
+        }
+
+        internal Saved Capture() => new()
+        {
+            date = latest.Ticks,
+            projects = projects.Select(project => new SavedProject
+            {
+                id = project.Id, member = project.MemberId, name = project.MemberName, coach = project.CoachId,
+                coachName = project.CoachName, target = project.Target, skill = Store(project.Skill),
+                started = project.StartedOn.Ticks, state = project.Status, read = project.IsRead
+            }).ToArray(),
+            roster = league.AllPlayerMembers.Where(member => changedMembers.Contains(member.Id))
+                .OrderBy(member => member.Id).Select(member => new SavedRoster
+                {
+                    member = member.Id, skills = member.Draft.Development.Skills.Select(Store).ToArray()
+                }).ToArray()
+        };
+
+        internal void Restore(Saved saved, DateTime day)
+        {
+            projects.Clear();
+            changedMembers.Clear();
+            latest = day.Date;
+            if (saved == null)
+                return;
+            latest = ReadDay(saved.date);
+            if (latest < league.OpeningDate.Date || latest > day.Date)
+                throw new InvalidDataException("Invalid MOBA research calendar.");
+
+            foreach (var row in saved.roster ?? Array.Empty<SavedRoster>())
+            {
+                var member = row == null ? null : FindMember(row.member);
+                if (member == null || row.skills == null || changedMembers.Contains(row.member))
+                    throw new InvalidDataException("Invalid MOBA skills roster.");
+                var skills = row.skills.Select(ReadSkill).ToArray();
+                SetSkills(member, skills);
+            }
+
+            var running = new HashSet<int>();
+            foreach (var row in saved.projects ?? Array.Empty<SavedProject>())
+            {
+                if (row == null || row.id != projects.Count + 1 || row.member <= 0 || row.coach <= 0 ||
+                    !Enum.IsDefined(typeof(State), row.state) || string.IsNullOrWhiteSpace(row.name) ||
+                    string.IsNullOrWhiteSpace(row.coachName))
+                    throw new InvalidDataException("Invalid MOBA research project.");
+                var skill = ReadSkill(row.skill);
+                var started = ReadDay(row.started);
+                var due = started.AddDays(Days(skill.Stars));
+                if (started < league.OpeningDate.Date || started > day.Date ||
+                    row.target != (skill.HeroId > 0 ? skill.HeroId : -Array.IndexOf(Roles, skill.Character)) ||
+                    !SkillTypes(row.target).Contains(skill.Type) ||
+                    (row.state == State.Running && (!running.Add(row.member) || due <= latest)) ||
+                    (row.state is State.Ready or State.Learned or State.Discarded && due > latest))
+                    throw new InvalidDataException("Invalid MOBA research result state.");
+                projects.Add(new Project(row.id, row.member, row.name, row.coach, row.coachName, row.target,
+                    skill, started, due, row.state, row.read));
+            }
+        }
+
+        private static DateTime ReadDay(long ticks) => ticks >= 0 && ticks <= DateTime.MaxValue.Ticks && ticks % TimeSpan.TicksPerDay == 0
+            ? new DateTime(ticks) : throw new InvalidDataException("Invalid MOBA research date.");
+
+        private static SavedSkill Store(HeroSkill skill) => new()
+        {
+            star = skill.Stars, type = skill.Type, effect = skill.EffectId, role = skill.Character, hero = skill.HeroId,
+            hiddenUses = skill.HiddenUses
+        };
+
+        private HeroSkill ReadSkill(SavedSkill row)
+        {
+            if (row == null || string.IsNullOrEmpty(row.type) || row.star < 1 || row.star > (row.hero > 0 ? 5 : 3) ||
+                row.hiddenUses is < 0 or > 5 || !Original.Value.Effects.TryGetValue(row.type, out var effects) ||
+                !effects.Contains(row.effect) || (row.hero > 0 ? !league.DevelopmentRules.ContainsChampion(row.hero) :
+                    !Roles.Skip(1).Contains(row.role)))
+                throw new InvalidDataException("Invalid MOBA skill in checkpoint.");
+            return new HeroSkill(row.type, row.star, row.effect, row.hero, row.role, row.hiddenUses);
+        }
+    }
+
+    public sealed partial class LegacyOpeningLeague
+    {
+        private LegacyOpeningMobaResearch mobaResearch;
+        internal LegacyOpeningMobaResearch MobaResearch => mobaResearch ??= new LegacyOpeningMobaResearch(this, gameSeed);
+    }
+}

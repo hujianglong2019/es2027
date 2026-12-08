@@ -152,6 +152,26 @@ namespace ESportsClub.Club
             return Math.Min(MaxUnderstanding, legacy);
         }
 
+        internal bool TrySpendUnderstanding(int memberId, int target, int amount)
+        {
+            if (amount <= 0 || FindMember(memberId) == null || !IsTarget(target) || HeroUnderstanding(memberId, target) < amount)
+                return false;
+            ChangeUnderstanding(memberId, target, -amount);
+            return true;
+        }
+
+        internal void FixUnderstanding(int memberId, int target)
+        {
+            if (IsTarget(target))
+                understanding.TryAdd((memberId, target), HeroUnderstanding(memberId, target));
+        }
+
+        internal void AddMatchUnderstanding(int memberId, int target, int amount)
+        {
+            if (amount > 0 && IsTarget(target))
+                ChangeUnderstanding(memberId, target, amount);
+        }
+
         internal IReadOnlyList<Offer> AdvanceThrough(DateTime day)
         {
             day = day.Date;

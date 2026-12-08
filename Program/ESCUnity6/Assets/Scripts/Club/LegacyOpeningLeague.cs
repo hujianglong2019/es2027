@@ -224,11 +224,11 @@ namespace ESportsClub.Club
         private LegacyOpeningPayroll payroll;
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
-            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true ||
+            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true || mobaResearch?.HasPending == true ||
             HasPendingTeamRelations || communication?.HasPending == true;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
-            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) +
+            WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) + (mobaResearch?.UnreadCount ?? 0) +
             TeamRelationsUnread + (communication?.UnreadCount ?? 0);
 
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
@@ -522,6 +522,7 @@ namespace ESportsClub.Club
                 finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
             if (recorded && statistics != null)
             {
+                MobaResearch.RecordGame(input, finish.WinnerSide);
                 Training.RecordGame(input.Fixture, finish.WinnerSide, statistics);
                 if (matchResults.ContainsKey(input.Fixture))
                     Injuries.RecordSeries(input.Fixture);

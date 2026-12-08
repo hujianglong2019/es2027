@@ -536,7 +536,11 @@ namespace ESportsClub.Club
 
         internal void ReplaceTrainingMember(LeagueMember member, float experience, IReadOnlyList<float> abilities, int endurance)
         {
-            var updated = member.WithDevelopment(experience, member.Draft.WithTraining(abilities, endurance));
+            ReplaceOwnedMember(member, member.WithDevelopment(experience, member.Draft.WithTraining(abilities, endurance)));
+        }
+
+        internal void ReplaceOwnedMember(LeagueMember member, LeagueMember updated)
+        {
             var team = PlayerTeam;
             var lineup = team.Members.ToArray();
             int index = Array.IndexOf(lineup, member);

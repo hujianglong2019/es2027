@@ -90,6 +90,10 @@ namespace ESportsClub.Club
                 new(PlayerIdentity, TemplateId, Positions, abilities,
                     Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development, endurance);
 
+            internal Starter WithSpecialization(Specialization development) =>
+                new(PlayerIdentity, TemplateId, Positions, Abilities,
+                    Potential, Fans, BodyEndurance, MentalEndurance, Growth, development, Endurance);
+
             internal float GetOverallRating(float magnification) => GetOverallAbility() / Abilities.Count * magnification;
 
             internal float GetOverallAbility()
@@ -106,16 +110,19 @@ namespace ESportsClub.Club
         public readonly struct HeroSkill
         {
             public readonly string Type, Character;
-            public readonly int Stars, EffectId, HeroId;
+            public readonly int Stars, EffectId, HeroId, HiddenUses;
 
-            internal HeroSkill(string type, int stars, int effectId, int heroId, string character)
+            internal HeroSkill(string type, int stars, int effectId, int heroId, string character, int hiddenUses = 0)
             {
                 Type = type;
                 Stars = stars;
                 EffectId = effectId;
                 HeroId = heroId;
                 Character = character;
+                HiddenUses = hiddenUses;
             }
+
+            internal HeroSkill WithHiddenUses(int hiddenUses) => new(Type, Stars, EffectId, HeroId, Character, hiddenUses);
         }
 
         public sealed class Specialization

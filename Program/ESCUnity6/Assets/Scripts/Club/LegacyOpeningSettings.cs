@@ -14,6 +14,7 @@ namespace ESportsClub.Club
             ClubEndorsementResult = 204,
             PlayerInjury = 403,
             PlayerTrainingResult = 404,
+            PlayerResearch = 406,
             MatchPreAnalyze = 800,
             MatchResult = 801,
             LeagueSponsorGet = 900,
