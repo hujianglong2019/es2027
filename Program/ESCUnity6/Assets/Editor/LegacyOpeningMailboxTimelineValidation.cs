@@ -15,22 +15,26 @@ namespace ESportsClub.Editor
     {
         private const string Session = "ESportsClub.ValidateMailboxTimeline";
         private const string Failed = Session + ".Failed";
-        private const string EventMail = Session + ".EventMail";
+        private const string ValidationScope = Session + ".Scope";
+        private enum Scope { Timeline, TrainingEvents, RapEvent }
         private static IEnumerator validation;
 
         static LegacyOpeningMailboxTimelineValidation() => EditorApplication.playModeStateChanged += PlayModeChanged;
 
         [MenuItem("Tools/ESports Club/Validate Original Mail Timeline")]
-        public static void Run() => Begin(eventMail: false);
+        public static void Run() => Begin(Scope.Timeline);
 
         [MenuItem("Tools/ESports Club/Validate Original Member Event Mail")]
-        public static void RunMemberEvent() => Begin(eventMail: true);
+        public static void RunMemberEvent() => Begin(Scope.TrainingEvents);
 
-        private static void Begin(bool eventMail)
+        [MenuItem("Tools/ESports Club/Validate Original Rap Event Mail")]
+        public static void RunRapMemberEvent() => Begin(Scope.RapEvent);
+
+        private static void Begin(Scope scope)
         {
             SessionState.SetBool(Session, true);
             SessionState.SetBool(Failed, false);
-            SessionState.SetBool(EventMail, eventMail);
+            SessionState.SetInt(ValidationScope, (int)scope);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
             EditorApplication.isPlaying = true;
         }
@@ -41,9 +45,12 @@ namespace ESportsClub.Editor
                 return;
             if (state == PlayModeStateChange.EnteredPlayMode)
             {
-                validation = SessionState.GetBool(EventMail, false)
-                    ? LegacyOpeningRegularSeasonValidation.ValidateTrainingMemberEventMail()
-                    : LegacyOpeningRegularSeasonValidation.ValidateMailboxTimeline();
+                validation = (Scope)SessionState.GetInt(ValidationScope, 0) switch
+                {
+                    Scope.TrainingEvents => LegacyOpeningRegularSeasonValidation.ValidateTrainingMemberEventMail(),
+                    Scope.RapEvent => LegacyOpeningRegularSeasonValidation.ValidateRapMemberEventMail(),
+                    _ => LegacyOpeningRegularSeasonValidation.ValidateMailboxTimeline()
+                };
                 EditorApplication.update += Step;
             }
             if (state == PlayModeStateChange.EnteredEditMode)
@@ -51,7 +58,7 @@ namespace ESportsClub.Editor
                 bool failed = SessionState.GetBool(Failed, false);
                 SessionState.EraseBool(Session);
                 SessionState.EraseBool(Failed);
-                SessionState.EraseBool(EventMail);
+                SessionState.EraseInt(ValidationScope);
                 if (Application.isBatchMode)
                     EditorApplication.Exit(failed ? 1 : 0);
             }

@@ -126,10 +126,11 @@ namespace ESportsClub.Editor
                     var day = start.AddDays(elapsed);
                     InvokeRegionalCup(training, "AdvanceThrough", day);
                     InvokeRegionalCup(model, "AdvanceThrough", day);
-                    var notice = RegionalCupItems(InvokeRegionalCup(model, "Visible", day))
-                        .FirstOrDefault(item => (string)ReadRegionalCup(item, "EventId") == eventId);
-                    if (notice != null)
-                        return (league, day, notice);
+                    var notices = RegionalCupItems(InvokeRegionalCup(model, "Visible", day)).ToArray();
+                    if (notices.Length == 1 && (string)ReadRegionalCup(notices[0], "EventId") == eventId)
+                        return (league, day, notices[0]);
+                    if (notices.Length != 0)
+                        break;
                 }
             }
             throw new InvalidOperationException($"The actual course and original trait did not generate {eventId}.");
