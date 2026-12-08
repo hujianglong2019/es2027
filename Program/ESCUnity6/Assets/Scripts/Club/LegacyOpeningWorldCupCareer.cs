@@ -23,6 +23,7 @@ namespace ESportsClub.Club
             public IReadOnlyList<Cup.Match> GroupMatches { get; }
             public IReadOnlyList<Cup.Match> KnockoutMatches { get; }
             public IReadOnlyList<LegacyOpeningAiMatchResult> SettledAiMatches { get; }
+            public IReadOnlyList<LegacyOpeningMobaResult> SettledPlayerMatches { get; }
             public int? ChampionTeamId { get; }
 
             internal WorldCupStatus(Cup definition, WorldCupEntry entry,
@@ -30,7 +31,7 @@ namespace ESportsClub.Club
                 IReadOnlyList<IReadOnlyList<LeagueTeam>> groups = null,
                 IReadOnlyList<Cup.Match> groupMatches = null, IReadOnlyList<Cup.Match> knockoutMatches = null,
                 IReadOnlyList<LegacyOpeningAiMatchResult> settledAiMatches = null, int? championTeamId = null,
-                Cup.GroupStage groupStandings = null)
+                Cup.GroupStage groupStandings = null, IReadOnlyList<LegacyOpeningMobaResult> settledPlayerMatches = null)
             {
                 Definition = definition;
                 Entry = entry;
@@ -41,6 +42,7 @@ namespace ESportsClub.Club
                 KnockoutMatches = knockoutMatches ?? Array.Empty<Cup.Match>();
                 SettledAiMatches = settledAiMatches ?? Array.Empty<LegacyOpeningAiMatchResult>();
                 ChampionTeamId = championTeamId;
+                SettledPlayerMatches = settledPlayerMatches ?? Array.Empty<LegacyOpeningMobaResult>();
                 this.groupStandings = groupStandings;
             }
 
@@ -59,18 +61,50 @@ namespace ESportsClub.Club
 
         private void AdvanceWorldCupCareerThrough(DateTime day)
         {
-            // The first original title does not resolve its entrants until June.
             if (day.Date >= new DateTime(OpeningDate.Year, 6, 1))
                 WorldCups.AdvanceThrough(day.Date);
         }
 
+        internal IEnumerable<PlayerFixture> GetWorldCupPlayerFixtures(DateTime day) =>
+            worldCupCareer?.GetPlayerFixtures(day.Date) ?? Enumerable.Empty<PlayerFixture>();
+
+        internal void PrepareWorldCupPlayerResult(DateTime day, int seasonId) =>
+            WorldCups.PreparePlayerResult(day.Date, seasonId);
+
+        internal void RecordWorldCupPlayerResult(PlayerFixture fixture)
+        {
+            if (fixture.IsWorldCup && GetMobaResult(fixture) != null)
+                WorldCups.PreparePlayerResult(fixture.Date.Date, fixture.SeasonId);
+        }
+
+        internal LeagueTeam GetWorldCupOpponent(int teamId) => worldCupCareer?.GetOpponent(teamId);
+
+        internal string GetWorldCupCompetitionName(PlayerFixture fixture) => WorldCups.CompetitionName(fixture);
+        internal string GetWorldCupRoundName(PlayerFixture fixture) => WorldCups.RoundName(fixture);
+        internal bool WorldCupPlayerOnOriginalFirst(PlayerFixture fixture) => WorldCups.PlayerOnOriginalFirst(fixture);
+
+        internal IEnumerable<(int CupId, int Rank, DateTime Delivery)> GetWorldCupAwardsDue(DateTime day) =>
+            worldCupCareer?.AwardsDue(day.Date) ?? Enumerable.Empty<(int, int, DateTime)>();
+
         internal WorldCupCareer.Saved[] CaptureWorldCupCareer(DateTime day) => worldCupCareer?.Capture(day.Date);
 
-        internal void RestoreWorldCupCareer(WorldCupCareer.Saved[] records, DateTime day)
+        internal void LoadWorldCupCareer(WorldCupCareer.Saved[] records, DateTime day)
         {
             if (records is { Length: > 0 })
-                WorldCups.Restore(records, day.Date);
+                WorldCups.Load(records, day.Date);
+        }
+
+        internal void FinishRestoringWorldCupCareer(DateTime day)
+        {
             AdvanceWorldCupCareerThrough(day);
+            worldCupCareer?.ValidateRestoredResults();
+        }
+
+        // Old callers may still restore an AI-only career in one step.
+        internal void RestoreWorldCupCareer(WorldCupCareer.Saved[] records, DateTime day)
+        {
+            LoadWorldCupCareer(records, day);
+            FinishRestoringWorldCupCareer(day);
         }
 
         internal sealed class WorldCupCareer
@@ -78,9 +112,22 @@ namespace ESportsClub.Club
             [Serializable]
             internal sealed class Saved
             {
-                public int cupId;
+                public int year, cupId;
                 public int[] participants;
                 public LegacyOpeningAiMatchResult.Saved[] results;
+            }
+
+            private readonly struct Series
+            {
+                internal readonly Cup.Match Match;
+                internal readonly int FirstWins, SecondWins;
+                internal readonly float FirstRating, SecondRating;
+
+                internal Series(Cup.Match match, int firstWins, int secondWins, float firstRating, float secondRating) =>
+                    (Match, FirstWins, SecondWins, FirstRating, SecondRating) =
+                    (match, firstWins, secondWins, firstRating, secondRating);
+
+                internal int WinnerSide => FirstWins > SecondWins ? 0 : 1;
             }
 
             private sealed class Edition
@@ -91,7 +138,10 @@ namespace ESportsClub.Club
                 private readonly IReadOnlyDictionary<int, LegacyOpeningStandings> qualification;
                 private readonly IReadOnlyList<IReadOnlyList<LeagueTeam>> teams;
                 private readonly Dictionary<int, LeagueTeam> byTeam;
-                private readonly Dictionary<int, LegacyOpeningAiMatchResult> results = new();
+                private readonly Dictionary<int, LegacyOpeningAiMatchResult> aiResults = new();
+                private readonly Dictionary<int, LegacyOpeningAiMatchResult.Saved> restoredAi = new();
+                private readonly Dictionary<int, Series> results = new();
+                private readonly Dictionary<int, (Cup.Match Match, PlayerFixture Fixture)> playerFixtures = new();
 
                 internal Edition(LegacyOpeningLeague league, Cup definition, Cup.GroupStage groups,
                     Dictionary<int, LegacyOpeningStandings> qualification, IEnumerable<LeagueTeam> roster)
@@ -103,98 +153,221 @@ namespace ESportsClub.Club
                     byTeam = roster.ToDictionary(team => team.Id);
                     teams = Array.AsReadOnly(groups.Participants.Select(group =>
                         (IReadOnlyList<LeagueTeam>)Array.AsReadOnly(group.Select(id => byTeam[id]).ToArray())).ToArray());
+                    AddPlayerFixtures(groups.Matches);
                 }
 
-                private LegacyOpeningAiMatchResult Play(Cup.Match match,
-                    Dictionary<int, LegacyOpeningAiMatchResult.Saved> restored)
+                internal int SeasonId => checked(definition.FirstMatch.Year * 1000000 + definition.Id);
+                internal DateTime Delivery => definition.KnockoutDates[^1].Date.AddDays(1);
+
+                private void AddPlayerFixtures(IEnumerable<Cup.Match> matches)
+                {
+                    if (!groups.PlayerMustEnter)
+                        return;
+                    int player = league.PlayerTeam.Id;
+                    foreach (var match in matches)
+                    {
+                        if ((match.FirstTeamId != player && match.SecondTeamId != player) ||
+                            playerFixtures.ContainsKey(match.Id))
+                            continue;
+                        int opponent = match.FirstTeamId == player ? match.SecondTeamId : match.FirstTeamId;
+                        // Club mode represents the player as blue. The bracket keeps its original first and second sides.
+                        var fixture = new PlayerFixture(match.Date, player, opponent, match.BestOf, definition.Id,
+                            SeasonId, match.Id, cupRound: match.Round, isWorldCup: true);
+                        playerFixtures.Add(match.Id, (match, fixture));
+                    }
+                }
+
+                internal IEnumerable<PlayerFixture> PlayerFixtures(DateTime day) => playerFixtures.Values
+                    .Where(entry => entry.Match.Date.Date == day).Select(entry => entry.Fixture);
+
+                internal LeagueTeam GetOpponent(int teamId) => byTeam.GetValueOrDefault(teamId);
+
+                internal string CompetitionName => definition.Name;
+
+                internal string RoundName(PlayerFixture fixture)
+                {
+                    var match = playerFixtures[fixture.MatchId].Match;
+                    if (match.Group >= 0)
+                        return groups.Participants.Count == 1 ? "小组赛" : $"小组赛 {(char)('A' + match.Group)} 组";
+                    int remainingRounds = definition.KnockoutDates.Count - match.Round;
+                    return remainingRounds == 1 ? "决赛" : remainingRounds == 2 ? "半决赛" : "四分之一决赛";
+                }
+
+                internal bool PlayerOnOriginalFirst(PlayerFixture fixture) =>
+                    playerFixtures[fixture.MatchId].Match.FirstTeamId == fixture.Team1Id;
+
+                private LegacyOpeningAiMatchResult PlayAi(Cup.Match match)
                 {
                     var first = byTeam[match.FirstTeamId];
                     var second = byTeam[match.SecondTeamId];
-                    var fixture = new Fixture(checked(match.Date.Year * 1000000 + definition.Id), match.Id, match.Round,
-                        match.Slot * 2, match.Slot * 2 + 1, first.OriginalSlotClubId, second.OriginalSlotClubId,
-                        match.BestOf, match.Date);
-                    var result = restored != null && restored.Remove(match.Id, out var saved)
+                    var fixture = new Fixture(SeasonId, match.Id, match.Round, match.Slot * 2, match.Slot * 2 + 1,
+                        first.OriginalSlotClubId, second.OriginalSlotClubId, match.BestOf, match.Date);
+                    var result = restoredAi.Remove(match.Id, out var saved)
                         ? saved.Restore(fixture) : league.SimulateAiMatch(fixture, first, second);
-                    results.Add(match.Id, result);
+                    aiResults.Add(match.Id, result);
                     return result;
                 }
 
-                internal void AdvanceThrough(DateTime day, Dictionary<int, LegacyOpeningAiMatchResult.Saved> restored = null)
+                private bool TryGetSeries(Cup.Match match, out Series series)
                 {
-                    bool CanSimulate(Cup.Match match) => match.Date.Date <= day && !results.ContainsKey(match.Id) &&
-                        match.FirstTeamId != league.PlayerTeam.Id && match.SecondTeamId != league.PlayerTeam.Id;
+                    if (playerFixtures.TryGetValue(match.Id, out var entry))
+                    {
+                        var fixture = entry.Fixture;
+                        if (league.GetMobaResult(fixture) == null)
+                        {
+                            series = default;
+                            return false;
+                        }
+                        var (blue, red) = league.GetMobaSeriesScore(fixture);
+                        var games = league.GetMobaGames(fixture);
+                        float player = PlayerRating(games, true);
+                        float opponent = PlayerRating(games, false);
+                        bool first = match.FirstTeamId == fixture.Team1Id;
+                        series = first ? new Series(match, blue, red, player, opponent) :
+                            new Series(match, red, blue, opponent, player);
+                        return true;
+                    }
+                    var ai = PlayAi(match);
+                    int target = match.BestOf / 2 + 1;
+                    int firstWins = ai.WinnerSide == 0 ? target : ai.LosingWins;
+                    int secondWins = ai.WinnerSide == 1 ? target : ai.LosingWins;
+                    series = new Series(match, firstWins, secondWins,
+                        ai.Team1Players.Sum(row => (row.Kills + row.Assists) / (float)(row.Deaths + 1)),
+                        ai.Team2Players.Sum(row => (row.Kills + row.Assists) / (float)(row.Deaths + 1)));
+                    return true;
+                }
 
-                    foreach (var match in groups.Matches.Where(CanSimulate))
-                        RecordGroupMatch(groups, Play(match, restored));
+                private static float PlayerRating(IReadOnlyList<LegacyOpeningMobaResult> games, bool player) => games
+                    .Where(game => game.Statistics != null)
+                    .SelectMany(game => player ? game.Statistics.Player : game.Statistics.Opponent)
+                    .GroupBy(member => member.MemberId)
+                    .Sum(member => member.Sum(row => row.Kills + row.Assists) / (float)(member.Sum(row => row.Deaths) + 1));
+
+                internal void AdvanceThrough(DateTime day)
+                {
+                    foreach (var matches in groups.Matches.Where(match => match.Date.Date <= day).GroupBy(match => match.Date.Date))
+                        foreach (var match in matches.OrderBy(match => playerFixtures.ContainsKey(match.Id)).ThenBy(match => match.Id))
+                        {
+                            if (results.ContainsKey(match.Id) || !TryGetSeries(match, out var series))
+                                continue;
+                            RecordGroupMatch(groups, series);
+                            results.Add(match.Id, series);
+                        }
+
                     if (groups.CreateKnockout() is not { } bracket)
                         return;
+                    AddPlayerFixtures(bracket.Matches);
                     foreach (var round in definition.KnockoutDates.Where(date => date.Date <= day))
-                        foreach (var match in bracket.Matches.Where(match => match.Date == round && CanSimulate(match)).ToArray())
+                    {
+                        foreach (var match in bracket.Matches.Where(match => match.Date == round).ToArray())
                         {
-                            var result = Play(match, restored);
-                            int target = match.BestOf / 2 + 1;
-                            int firstWins = result.WinnerSide == 0 ? target : result.LosingWins;
-                            int secondWins = result.WinnerSide == 1 ? target : result.LosingWins;
-                            if (!bracket.TryRecordSeries(match.Id, firstWins, secondWins))
-                                throw new InvalidDataException("A world cup BO5 result does not match its official fixture.");
+                            if (results.ContainsKey(match.Id) || !TryGetSeries(match, out var series))
+                                continue;
+                            RecordKnockoutMatch(bracket, series);
+                            results.Add(match.Id, series);
                         }
+                        AddPlayerFixtures(bracket.Matches);
+                    }
+                }
+
+                private static void RecordGroupMatch(Cup.GroupStage stage, Series series)
+                {
+                    if (!stage.TryRecordMatch(series.Match.Id, series.WinnerSide, series.FirstRating, series.SecondRating))
+                        throw new InvalidDataException("A world cup group result does not match its official fixture.");
+                }
+
+                private static void RecordKnockoutMatch(Cup.KnockoutStage bracket, Series series)
+                {
+                    if (!bracket.TryRecordSeries(series.Match.Id, series.FirstWins, series.SecondWins))
+                        throw new InvalidDataException("A world cup BO5 result does not match its official fixture.");
                 }
 
                 internal WorldCupStatus Status(DateTime day)
                 {
-                    var history = MatchesThrough(day).ToArray();
                     var datedGroups = new Cup.GroupStage(definition, groups.Participants.Select(group => group.ToArray()).ToArray(),
                         groups.PlayerMustEnter);
-                    int lastGroupMatch = groups.Matches[^1].Id;
-                    foreach (var result in history.Where(result => result.Fixture.MatchId <= lastGroupMatch))
-                        RecordGroupMatch(datedGroups, result);
-                    var knockout = day >= groups.Matches[^1].Date.Date ? groups.CreateKnockout() : null;
-                    // A historical query may not expose a future series winner or a future knockout seed.
-                    var due = knockout?.Matches.Where(match => match.Round == 0 ||
-                        definition.KnockoutDates[match.Round - 1].Date <= day).ToArray() ?? Array.Empty<Cup.Match>();
+                    var history = results.Values.Where(result => result.Match.Date.Date <= day)
+                        .OrderBy(result => result.Match.Date).ThenBy(result => playerFixtures.ContainsKey(result.Match.Id))
+                        .ThenBy(result => result.Match.Id).ToArray();
+                    foreach (var series in history.Where(result => result.Match.Group >= 0))
+                        RecordGroupMatch(datedGroups, series);
+                    var knockout = datedGroups.CreateKnockout();
+                    if (knockout != null)
+                        foreach (var series in history.Where(result => result.Match.Group < 0))
+                            RecordKnockoutMatch(knockout, series);
+                    var matches = knockout?.Matches.ToArray() ?? Array.Empty<Cup.Match>();
+                    var playerResults = history.Where(series => playerFixtures.ContainsKey(series.Match.Id))
+                        .Select(series => league.GetMobaResult(playerFixtures[series.Match.Id].Fixture)).ToArray();
                     return new WorldCupStatus(definition, groups.PlayerMustEnter ? WorldCupEntry.PlayerQualified : WorldCupEntry.AiOnly,
-                        qualification, teams, groups.Matches, Array.AsReadOnly(due), Array.AsReadOnly(history),
-                        day >= definition.KnockoutDates[^1].Date ? knockout?.ChampionTeamId : null, datedGroups);
+                        qualification, teams, groups.Matches, Array.AsReadOnly(matches),
+                        Array.AsReadOnly(AiThrough(day).ToArray()), knockout?.ChampionTeamId, datedGroups,
+                        Array.AsReadOnly(playerResults));
                 }
 
-                private static void RecordGroupMatch(Cup.GroupStage stage, LegacyOpeningAiMatchResult result)
+                internal int? FinalRank()
                 {
-                    static float Rating(LegacyOpeningAiMatchResult.MemberKda row) =>
-                        (row.Kills + row.Assists) / (float)(row.Deaths + 1);
-                    if (!stage.TryRecordMatch(result.Fixture.MatchId, result.WinnerSide,
-                            result.Team1Players.Sum(Rating), result.Team2Players.Sum(Rating)))
-                        throw new InvalidDataException("A world cup group result does not match its official fixture.");
+                    if (!groups.PlayerMustEnter || groups.CreateKnockout() is not { ChampionTeamId: not null } bracket)
+                        return null;
+                    int player = league.PlayerTeam.Id;
+                    var seeds = bracket.Matches.Where(match => match.Round == 0)
+                        .SelectMany(match => new[] { match.FirstTeamId, match.SecondTeamId }).ToArray();
+                    if (!seeds.Contains(player))
+                        return groups.Participants.Sum(group => group.Count);
+                    var ratings = seeds.ToDictionary(team => team,
+                        _ => (Score: 0, Played: 0, Average: 0f));
+
+                    void Add(int team, int score, float rating)
+                    {
+                        var old = ratings[team];
+                        ratings[team] = (score, old.Played + 1, (old.Average * old.Played + rating) / (old.Played + 1));
+                    }
+
+                    foreach (var series in results.Values.Where(series => series.Match.Group < 0).OrderBy(series => series.Match.Id))
+                    {
+                        int round = series.Match.Round;
+                        Add(series.Match.FirstTeamId, round + (series.WinnerSide == 0 ? 1 : 0), series.FirstRating);
+                        Add(series.Match.SecondTeamId, round + (series.WinnerSide == 1 ? 1 : 0), series.SecondRating);
+                    }
+                    var ranked = seeds.ToList();
+                    LegacyMobaOrdering.Sort(ranked, (left, right) =>
+                    {
+                        var a = ratings[left];
+                        var b = ratings[right];
+                        return a.Score == b.Score ? b.Average.CompareTo(a.Average) : b.Score.CompareTo(a.Score);
+                    });
+                    int rank = ranked.IndexOf(player) + 1;
+                    return rank == 4 ? 3 : rank;
                 }
 
                 internal Saved Capture(DateTime day) => new()
                 {
+                    year = definition.FirstMatch.Year,
                     cupId = definition.Id,
                     participants = groups.Participants.SelectMany(group => group).ToArray(),
-                    results = MatchesThrough(day).Select(result => new LegacyOpeningAiMatchResult.Saved(result)).ToArray()
+                    results = AiThrough(day).Select(result => new LegacyOpeningAiMatchResult.Saved(result)).ToArray()
                 };
 
-                internal void Restore(Saved saved, DateTime day)
+                internal void Load(Saved saved)
                 {
                     if (saved.participants == null ||
                         !groups.Participants.SelectMany(group => group).SequenceEqual(saved.participants))
                         throw new InvalidDataException("The saved world cup no longer matches its qualifying tables.");
-                    var records = new Dictionary<int, LegacyOpeningAiMatchResult.Saved>();
                     foreach (var result in saved.results ?? Array.Empty<LegacyOpeningAiMatchResult.Saved>())
-                        if (!records.TryAdd(result.matchId, result))
+                        if (!restoredAi.TryAdd(result.matchId, result))
                             throw new InvalidDataException("Duplicate saved world cup match.");
-                    AdvanceThrough(day, records);
-                    if (records.Count > 0)
-                        throw new InvalidDataException("A saved world cup result has no due AI fixture.");
                 }
 
-                private IEnumerable<LegacyOpeningAiMatchResult> MatchesThrough(DateTime day) => results.Values
+                internal bool HasUnrestoredResults => restoredAi.Count > 0;
+
+                private IEnumerable<LegacyOpeningAiMatchResult> AiThrough(DateTime day) => aiResults.Values
                     .Where(result => result.Fixture.Date.Date <= day).OrderBy(result => result.Fixture.MatchId);
             }
 
             private static readonly int[] CupIds = { Cup.MidSeason, Cup.GlobalFinals };
             private readonly LegacyOpeningLeague league;
             private readonly Dictionary<(int Year, int Id), Cup> definitions = new();
-            private readonly Dictionary<int, Edition> editions = new();
+            private readonly Dictionary<(int Year, int Id), Edition> editions = new();
+            private readonly Dictionary<(int Year, int Id), Saved> pending = new();
 
             internal WorldCupCareer(LegacyOpeningLeague league) => this.league = league;
 
@@ -219,19 +392,50 @@ namespace ESportsClub.Club
 
             internal void AdvanceThrough(DateTime day)
             {
-                int seasonYear = league.OpeningDate.Year;
-                foreach (int id in CupIds)
-                    TryPrepare(Definition(id, seasonYear), day)?.AdvanceThrough(day);
+                for (int year = league.OpeningDate.Year; year <= day.Year; year++)
+                    foreach (int id in CupIds)
+                        TryPrepare(Definition(id, year), day)?.AdvanceThrough(day);
+            }
+
+            internal IEnumerable<PlayerFixture> GetPlayerFixtures(DateTime day) => editions.Values
+                .SelectMany(edition => edition.PlayerFixtures(day)).OrderBy(fixture => fixture.SeasonId)
+                .ThenBy(fixture => fixture.MatchId);
+
+            internal void PreparePlayerResult(DateTime day, int seasonId)
+            {
+                var key = (Year: seasonId / 1000000, Id: seasonId % 1000000);
+                TryPrepare(Definition(key.Id, key.Year), day)?.AdvanceThrough(day);
+            }
+
+            internal string CompetitionName(PlayerFixture fixture) => EditionFor(fixture).CompetitionName;
+            internal string RoundName(PlayerFixture fixture) => EditionFor(fixture).RoundName(fixture);
+            internal bool PlayerOnOriginalFirst(PlayerFixture fixture) => EditionFor(fixture).PlayerOnOriginalFirst(fixture);
+
+            private Edition EditionFor(PlayerFixture fixture) =>
+                editions[(fixture.SeasonId / 1000000, fixture.CompetitionId)];
+
+            internal LeagueTeam GetOpponent(int teamId) =>
+                editions.Values.Select(edition => edition.GetOpponent(teamId)).FirstOrDefault(team => team != null);
+
+            internal IEnumerable<(int CupId, int Rank, DateTime Delivery)> AwardsDue(DateTime day)
+            {
+                foreach (var pair in editions.OrderBy(pair => pair.Key.Year).ThenBy(pair => pair.Key.Id))
+                {
+                    var edition = pair.Value;
+                    if (edition.Delivery <= day && edition.FinalRank() is int rank)
+                        yield return (pair.Key.Id, rank, edition.Delivery);
+                }
             }
 
             private Edition TryPrepare(Cup definition, DateTime day)
             {
-                if (definition.FirstMatch.Year != league.OpeningDate.Year || day < definition.QualificationDate)
+                if (day < definition.QualificationDate)
                     return null;
-                if (editions.TryGetValue(definition.Id, out var edition))
+                var key = (definition.FirstMatch.Year, definition.Id);
+                if (editions.TryGetValue(key, out var edition))
                     return edition;
 
-                // EMGame snapshots the existing ranks at the start of day one, before any matches that day.
+                // EMGame snapshots existing ranks on the first day of the event month, before that day's matches.
                 DateTime lastRankDay = definition.QualificationDate.AddDays(-1);
                 var standings = new Dictionary<int, LegacyOpeningStandings>();
                 foreach (int leagueId in definition.RequiredLeagueRanks.Keys)
@@ -244,32 +448,48 @@ namespace ESportsClub.Club
                 }
                 var ranks = standings.ToDictionary(standing => standing.Key,
                     standing => (IReadOnlyList<int>)standing.Value.Rows.Select(row => row.TeamId).ToArray());
-                var roster = definition.Id == Cup.GlobalFinals ? league.GetWorldMobaTeams() :
-                    league.GetTopRoster().Teams.Concat(league.worldAiDivisions.Values.Where(division => division.Config.Level == 4)
-                        .SelectMany(division => division.Teams)).ToArray();
-                // Isolate the new championship draw from the existing league, player and cup random streams.
+                IEnumerable<LeagueTeam> roster = definition.Id == Cup.MidSeason && definition.FirstMatch.Year == league.OpeningDate.Year
+                    ? league.GetTopRoster().Teams.Concat(league.worldAiDivisions.Values.Where(division => division.Config.Level == 4)
+                        .SelectMany(division => division.Teams)).ToArray()
+                    : league.GetWorldMobaTeams();
                 var random = new LegacyMobaRandom(unchecked((league.gameSeed ^ definition.Id ^ definition.FirstMatch.Year) & int.MaxValue));
                 if (!definition.TryCreateGroupStage(definition.QualificationDate, ranks, league.PlayerTeam.Id,
                     roster.Select(team => team.Id).ToArray(), random, out var groups))
                     return null;
-                editions.Add(definition.Id, edition = new Edition(league, definition, groups, standings, roster));
+                edition = new Edition(league, definition, groups, standings, roster);
+                if (pending.Remove(key, out var saved))
+                    edition.Load(saved);
+                editions.Add(key, edition);
                 return edition;
             }
 
-            internal Saved[] Capture(DateTime day) => editions.OrderBy(entry => entry.Key)
-                .Where(entry => Definition(entry.Key, league.OpeningDate.Year).QualificationDate <= day)
+            internal Saved[] Capture(DateTime day) => editions.OrderBy(entry => entry.Key.Year).ThenBy(entry => entry.Key.Id)
+                .Where(entry => Definition(entry.Key.Id, entry.Key.Year).QualificationDate <= day)
                 .Select(entry => entry.Value.Capture(day)).ToArray();
 
-            internal void Restore(Saved[] entries, DateTime day)
+            internal void Load(Saved[] entries, DateTime day)
             {
-                var seen = new HashSet<int>();
                 foreach (var saved in entries)
                 {
-                    if (saved == null || !CupIds.Contains(saved.cupId) || !seen.Add(saved.cupId) ||
-                        TryPrepare(Definition(saved.cupId, league.OpeningDate.Year), day) is not { } edition)
-                        throw new InvalidDataException("The saved world cup edition has no real qualifying tables.");
-                    edition.Restore(saved, day);
+                    if (saved == null || !CupIds.Contains(saved.cupId))
+                        throw new InvalidDataException("Invalid world cup edition.");
+                    int year = saved.year == 0 ? league.OpeningDate.Year : saved.year;
+                    var key = (year, saved.cupId);
+                    if (year < league.OpeningDate.Year || year > day.Year || Definition(saved.cupId, year).QualificationDate > day)
+                        throw new InvalidDataException("The saved world cup is outside its calendar.");
+                    int seasonId = checked(year * 1000000 + saved.cupId);
+                    if (saved.results != null && saved.results.Any(result => result.seasonId != seasonId ||
+                        new DateTime(result.fixtureTicks).Date > day))
+                        throw new InvalidDataException("The saved AI result is outside its world cup edition.");
+                    if (!pending.TryAdd(key, saved))
+                        throw new InvalidDataException("Duplicate saved world cup edition.");
                 }
+            }
+
+            internal void ValidateRestoredResults()
+            {
+                if (pending.Count != 0 || editions.Values.Any(edition => edition.HasUnrestoredResults))
+                    throw new InvalidDataException("A saved world cup result has no due official fixture.");
             }
         }
     }
