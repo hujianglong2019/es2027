@@ -61,6 +61,7 @@ namespace ESportsClub.Club
         internal event System.Action SelectionCompleted;
         internal event System.Action ReturnToClub;
         internal bool IsComplete => draft?.IsComplete == true;
+        internal LegacyOpeningLeague.PlayerFixture Fixture => draft?.Fixture;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draft.CaptureCompleted();
         private Team opposingTeam;
         private System.Random random;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using ESportsClub.Simulation;
 using Save = ESportsClub.Club.LegacyOpeningSave;
 
 namespace ESportsClub.Club
@@ -165,6 +166,7 @@ namespace ESportsClub.Club
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
         private LegacyOpeningMobaTactics playerMobaTactics;
         private IReadOnlyDictionary<DateTime, PlayerFixture> firstPlayerFixtureByDay;
+        private readonly Dictionary<PlayerFixture, LegacyOpeningMobaResult> matchResults = new();
         private string[] entryPlayerNames;
         private LegacyCreateClubConfig editConfig;
         private readonly int gameSeed, unitySeed;
@@ -457,6 +459,44 @@ namespace ESportsClub.Club
             return Save.Capture(this, day, gameSeed, unitySeed, setupSteps);
         }
 
+        public bool TryRecordMobaResult(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
+            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent)
+        {
+            if (input == null)
+                throw new ArgumentNullException(nameof(input));
+            if (clock == null)
+                throw new ArgumentNullException(nameof(clock));
+            if (GetScheduledPlayerFixture(input.Fixture.Date) != input.Fixture)
+                throw new ArgumentException("The simulated fixture does not belong to this opening league.", nameof(input));
+            if (matchResults.ContainsKey(input.Fixture))
+                return false;
+            if (clock.Result is not { } finish)
+                throw new InvalidOperationException("The simulator must finish before recording a result.");
+            return matchResults.TryAdd(input.Fixture, new LegacyOpeningMobaResult(input.Fixture, input.Seed,
+                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent));
+        }
+
+        public LegacyOpeningMobaResult GetMobaResult(PlayerFixture fixture)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            if (fixture == null)
+                throw new ArgumentNullException(nameof(fixture));
+            return matchResults.TryGetValue(fixture, out var result) ? result : null;
+        }
+
+        internal PlayerFixture GetScheduledPlayerFixture(DateTime day)
+        {
+            RequireStage(OpeningStage.Confirmed);
+            return firstPlayerFixtureByDay.TryGetValue(day.Date, out var fixture) ? fixture : null;
+        }
+
+        internal int LastScheduledDay => (firstPlayerFixtureByDay.Keys.Max() - OpeningDate).Days;
+
+        internal IEnumerable<LegacyOpeningMobaResult> CaptureMobaResults() =>
+            matchResults.Values.OrderBy(result => result.Fixture.Date);
+
+        internal bool RestoreMobaResult(LegacyOpeningMobaResult result) => matchResults.TryAdd(result.Fixture, result);
+
         public PlayerFixture GetDuePlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
         {
             RequireStage(OpeningStage.Confirmed);
@@ -528,7 +568,7 @@ namespace ESportsClub.Club
         }
 
         private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
-            firstPlayerFixtureByDay.TryGetValue(day, out var match) && !isFinished(match) ? match : null;
+            firstPlayerFixtureByDay.TryGetValue(day, out var match) && !matchResults.ContainsKey(match) && !isFinished(match) ? match : null;
 
         private IReadOnlyDictionary<DateTime, PlayerFixture> IndexFirstPlayerFixtures(int playerSlotClubId,
             IReadOnlyList<FriendlyFixture> friendlies)

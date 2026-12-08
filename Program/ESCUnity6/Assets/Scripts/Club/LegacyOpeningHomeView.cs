@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Globalization;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -116,13 +117,7 @@ namespace ESportsClub.Club
             CloseScouting();
             schedule?.Close();
             league = state;
-            if (draftBoard != null)
-            {
-                draftBoard.gameObject.SetActive(false);
-                Destroy(draftBoard.gameObject);
-                draftBoard = null;
-                draftInputLock.interactable = true;
-            }
+            CloseDraft();
             if (email == null)
                 CreateNavigation();
             CloseRoster();
@@ -243,6 +238,35 @@ namespace ESportsClub.Club
             draftBoard.ReturnToClub += ParkDraft;
             draftBoard.Show(league, draft);
             CheckpointChanged?.Invoke(currentDate);
+        }
+
+        public bool TryCompleteMobaMatch(LegacyOpeningMobaMatchInput input, LegacyMobaMatchClock clock,
+            LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent)
+        {
+            if (input == null)
+                throw new ArgumentNullException(nameof(input));
+            if (draftBoard == null || !draftBoard.IsComplete ||
+                draftBoard.Fixture != input.Fixture || input.Fixture.Date.Date != currentDate)
+                return false;
+            if (!league.TryRecordMobaResult(input, clock, player, opponent))
+                return false;
+
+            CloseDraft();
+            continueButton.gameObject.SetActive(true);
+            continueButton.interactable = true;
+            continueLabel.text = continueText;
+            CheckpointChanged?.Invoke(currentDate);
+            return true;
+        }
+
+        private void CloseDraft()
+        {
+            if (draftBoard == null)
+                return;
+            draftBoard.gameObject.SetActive(false);
+            Destroy(draftBoard.gameObject);
+            draftBoard = null;
+            draftInputLock.interactable = true;
         }
 
         internal void ParkDraft()

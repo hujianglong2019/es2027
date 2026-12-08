@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ESportsClub.Simulation;
 using UnityEngine;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
@@ -57,6 +58,48 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal struct MatchResult
+        {
+            public long fixtureTicks;
+            public bool isFriendly;
+            public int team1, team2, seasonId, matchId, seed, winnerSide, finishedTick;
+            public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
+            public LegacyMobaMatchClock.EndReason reason;
+
+            internal MatchResult(LegacyOpeningMobaResult result)
+            {
+                var fixture = result.Fixture;
+                fixtureTicks = fixture.Date.Ticks;
+                isFriendly = fixture.IsFriendly;
+                team1 = fixture.Team1Id;
+                team2 = fixture.Team2Id;
+                seasonId = fixture.RegularFixture?.SeasonId ?? 0;
+                matchId = fixture.RegularFixture?.MatchId ?? 0;
+                seed = result.Seed;
+                winnerSide = result.WinnerSide;
+                finishedTick = result.FinishedTick;
+                reason = result.Reason;
+                (playerKills, playerTowers, playerDragons) = (result.Player.Kills, result.Player.Towers, result.Player.Dragons);
+                (opponentKills, opponentTowers, opponentDragons) = (result.Opponent.Kills, result.Opponent.Towers, result.Opponent.Dragons);
+            }
+
+            internal void Restore(LegacyOpeningLeague league, DateTime day)
+            {
+                var date = new DateTime(fixtureTicks);
+                if (date.Date > day || league.GetScheduledPlayerFixture(date) is not { } fixture ||
+                    fixture.Date != date || fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
+                    (fixture.RegularFixture?.SeasonId ?? 0) != seasonId || (fixture.RegularFixture?.MatchId ?? 0) != matchId)
+                    throw new InvalidDataException("The saved result does not match its opening fixture.");
+
+                var result = new LegacyOpeningMobaResult(fixture, seed, winnerSide, finishedTick, reason,
+                    new LegacyOpeningMobaResult.TeamTotals(playerKills, playerTowers, playerDragons),
+                    new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons));
+                if (!league.RestoreMobaResult(result))
+                    throw new InvalidDataException("An opening fixture has more than one saved result.");
+            }
+        }
+
+        [Serializable]
         internal sealed class Checkpoint
         {
             public int version = 1;
@@ -70,6 +113,7 @@ namespace ESportsClub.Club
             public PickOrder[] picks;
             public CompletedDraft draft;
             public bool draftAtHome;
+            public MatchResult[] matchResults;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
@@ -77,7 +121,7 @@ namespace ESportsClub.Club
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
                 if (version != 1 || nation != "CHN" || leagueId != 231 ||
-                    setup == null || setup.Length > 100000 || days < 0 || days > 3 ||
+                    setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
                     lineup?.Length != LegacyOpeningMobaTactics.StarterCount ||
                     instructions?.Length != 5 || bans?.Length != 6 || picks?.Length != lineup.Length)
@@ -127,7 +171,12 @@ namespace ESportsClub.Club
                 tactics.ApplyBanDraft(bans);
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
+                if (days > league.LastScheduledDay)
+                    throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
+                if (matchResults != null)
+                    foreach (var result in matchResults)
+                        result.Restore(league, day);
                 if (construction != null && construction.Length > 0)
                 {
                     league.Construction.Restore(construction, day);
@@ -159,6 +208,7 @@ namespace ESportsClub.Club
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,
+                matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enum.GetValues(typeof(LegacyOpeningMobaTactics.Instruction))
                     .Cast<LegacyOpeningMobaTactics.Instruction>().Select(team.MobaTactics.GetInstructionOption).ToArray(),

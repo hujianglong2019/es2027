@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
 using ESportsClub.Configuration;
+using ESportsClub.Simulation;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Build;
@@ -862,7 +863,9 @@ namespace ESportsClub.Editor
             var legacyDay = league.FriendlyFixtures[0].Date.Date;
             var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(league, new object[] { legacyDay });
-            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            string versionOne = JsonUtility.ToJson(checkpoint).Replace("\"matchResults\":[],", string.Empty);
+            Require(!versionOne.Contains("\"matchResults\""), "The legacy checkpoint fixture must lack the optional results field.");
+            var saved = JsonUtility.FromJson(versionOne, checkpoint.GetType());
             var restored = ((LegacyOpeningLeague League, DateTime Day))saved.GetType()
                 .GetMethod("Restore", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(saved, null);
             var home = Object.Instantiate(prefab, canvas.transform, false);
@@ -1036,6 +1039,7 @@ namespace ESportsClub.Editor
             ValidateOriginalMobaRandom(leagueDraft.CreateMatchInput(40102));
 
             ValidateActiveMobaDraft(home, start, first);
+            ValidateMobaResultSettlement(home, leagueInput);
         }
 
         private static void ValidateOriginalMobaRandom(LegacyOpeningMobaMatchInput input)
@@ -1131,6 +1135,77 @@ namespace ESportsClub.Editor
                 draft.PlayerPicks.Select(pick => pick.Value.HeroId).SequenceEqual(playerHeroes) &&
                 Bound<Text>(home, "date").text == fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 "Resuming a draft must retain the exact picks and fixture day.");
+        }
+
+        private static void ValidateMobaResultSettlement(LegacyOpeningHomeView home, LegacyOpeningMobaMatchInput regular)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+            var league = (LegacyOpeningLeague)typeof(LegacyOpeningMobaDraftBoard).GetField("league", flags).GetValue(board);
+            var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", flags).GetValue(board);
+            var friendly = draft.CreateMatchInput(73);
+            var player = new LegacyOpeningMobaResult.TeamTotals(12, 5, 2);
+            var opponent = new LegacyOpeningMobaResult.TeamTotals(9, 3, 1);
+            var clock = new LegacyMobaMatchClock(false);
+            bool rejected = false;
+            try
+            {
+                home.TryCompleteMobaMatch(friendly, clock, player, opponent);
+            }
+            catch (InvalidOperationException)
+            {
+                rejected = true;
+            }
+            Require(rejected && league.GetMobaResult(friendly.Fixture) == null && board.gameObject.activeSelf,
+                "The club must reject a running clock and preserve the pending draft and calendar.");
+
+            Require(!clock.BeginTick(false, true, player.Kills, opponent.Kills) &&
+                !home.TryCompleteMobaMatch(regular, clock, player, opponent) &&
+                home.TryCompleteMobaMatch(friendly, clock, player, opponent) &&
+                !home.TryCompleteMobaMatch(friendly, clock, player, opponent),
+                "The active draft must accept its own completed clock once.");
+            var friendlyResult = league.GetMobaResult(friendly.Fixture);
+            Require(friendlyResult.Fixture.IsFriendly && friendlyResult.WinnerTeamId == friendly.Fixture.Team1Id &&
+                friendlyResult.FinishedTick == clock.TickCount && friendlyResult.Player.Kills == player.Kills &&
+                friendlyResult.Opponent.Towers == opponent.Towers && friendlyResult.Player.Dragons == player.Dragons &&
+                !board.gameObject.activeSelf && home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>() == null &&
+                Bound<Button>(home, "continueButton").IsInteractable() &&
+                !home.TryShowMatchDay(friendly.Fixture.Date, _ => false) &&
+                league.GetNextPlayerFixture(friendly.Fixture.Date, _ => false)?.Date.Date == new DateTime(2017, 1, 26),
+                "Settling a friendly must unlock Continue, bypass the played match, and preserve the next fixture.");
+
+            Click(Bound<Button>(home, "dateButton"));
+            var schedule = home.transform.Find("Club Schedule/Schedule Panel");
+            var cells = schedule.Find("Days");
+            var played = cells.GetChild(friendly.Fixture.Date.Day - 1);
+            Require(played.Find("Kickoff").GetComponent<Text>().text == "1-0 · 友谊赛" &&
+                played.Find("Opponent").GetComponent<Text>().text == league.Teams.Single(team => team.Id == friendly.Fixture.Team2Id).Name,
+                "The calendar must retain the played friendly and display the actual BO1 score.");
+            Click(schedule.Find("Close Schedule").GetComponent<Button>());
+
+            var regularClock = new LegacyMobaMatchClock(false);
+            Require(!regularClock.BeginTick(true, false, player.Kills, opponent.Kills) &&
+                league.TryRecordMobaResult(regular, regularClock, player, opponent) &&
+                !league.TryRecordMobaResult(regular, clock, player, opponent),
+                "The scheduled league fixture must retain its own terminal result after a conflicting retry.");
+            var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", flags)
+                .Invoke(league, new object[] { regular.Fixture.Date });
+            var checkpointType = checkpoint.GetType();
+            var restoredCheckpoint = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpointType);
+            var (restored, day) = ((LegacyOpeningLeague, DateTime))checkpointType.GetMethod("Restore", flags)
+                .Invoke(restoredCheckpoint, null);
+            var results = typeof(LegacyOpeningLeague).GetMethod("CaptureMobaResults", flags)
+                .Invoke(restored, null) as IEnumerable<LegacyOpeningMobaResult>;
+            var settled = results.ToArray();
+            Require(day == regular.Fixture.Date.Date && settled.Length == 2 &&
+                settled[0].Fixture.IsFriendly && settled[0].WinnerSide == 0 && settled[0].Seed == 73 &&
+                !settled[1].Fixture.IsFriendly && settled[1].WinnerSide == 1 && settled[1].Seed == 1729 &&
+                settled[1].Fixture.RegularFixture?.MatchId == regular.Fixture.RegularFixture?.MatchId &&
+                settled[1].Fixture.RegularFixture?.SeasonId == regular.Fixture.RegularFixture?.SeasonId &&
+                settled.All(result => result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed) &&
+                restored.GetDuePlayerFixture(regular.Fixture.Date, _ => false) == null &&
+                restored.GetNextPlayerFixture(regular.Fixture.Date, _ => false)?.Date > regular.Fixture.Date,
+                "A save on the later match day must preserve both results, their original fixture identities and the next match.");
         }
 
         private static void RequireInvalidMatchInput(LegacyOpeningMobaDraft draft)

@@ -118,13 +118,16 @@ namespace ESportsClub.Club
                 var day = start.AddDays(index);
                 var cell = days[index];
                 bool inMonth = day.Month == month.Month;
-                var fixture = inMonth ? league.GetDuePlayerFixture(day, _ => false) : null;
+                var fixture = inMonth ? league.GetScheduledPlayerFixture(day) : null;
+                var result = fixture == null ? null : league.GetMobaResult(fixture);
                 cell.Background.color = day == today ? TodaySurface : fixture != null ? MatchSurface : DaySurface;
                 cell.Number.color = inMonth ? Color.white : Muted;
                 cell.Number.text = day.Day.ToString(CultureInfo.InvariantCulture);
                 cell.Opponent.text = fixture == null ? string.Empty :
                     league.Teams.First(team => team.Id == fixture.Team2Id).Name;
-                cell.Kickoff.text = fixture == null ? string.Empty : fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture) + " · " +
+                string timing = result != null ? (result.WinnerSide == 0 ? "1-0" : "0-1") :
+                    fixture?.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+                cell.Kickoff.text = fixture == null ? string.Empty : timing + " · " +
                     (fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" : "友谊赛");
             }
         }
