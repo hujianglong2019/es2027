@@ -2,6 +2,31 @@
 
 核对日期为 2026-12-08。原版使用 Steam 已安装 Build 3483620，在独立本地测试生涯中走到 2017 年 1 月 22 日首场中国 MOBA 乙级友谊赛。实机核对了欢迎信、队员随机事件、联赛与杯赛赞助来信、赛前准备、BP、原生观战、经济、伤害统计、英雄详情和赛中战术。Unity 6 以 Win64 CareerSystems 所用的运行时为参照。两边阵容按各自开档随机生成，赛果数字没有用作界面对齐证据。
 
+## 本轮迁移
+
+| 模块 | 原工程中实际使用的资源 | Unity 6 接入与验证 |
+| --- | --- | --- |
+| MOBA 主界面 | `UIPrefabs/Sim/UIMobaSimMain.prefab`、`UIPrefabs/Sim/UIMobaGameController.prefab`、`Resources/Sim/MobaGame.prefab` 的 `MapMobaBg.mat` 和 `Assets/Moba/map.png` | 沿用原记分牌、队徽、十人栏、战报和控制条的 Prefab 节点与贴图。地图使用原 PNG，绑定原生模拟的单位轨迹、生命、阵亡、击杀、塔、龙和选手经济。完成实战 Play Mode 的暂停、倍速、重进、战术和结算验收。 |
+| MOBA 属性与统计 | `UIMobaSimMain/Ability`、`UIPrefabs/Team/UIEconomicMoba.prefab`、`UIPrefabs/Team/UIStatisticsMoba.prefab` | 两种属性面板随选手选择切换。经济使用真实金币差、击杀及推塔事件，统计使用英雄间实际伤害。完整 BO1 验证了 18 个经济曲线节点、32 个地图事件标记和 57,270 点伤害。固定种子 1729 的 1,116 行比分轨迹与原版逐字节一致。 |
+| MOBA 战术暂停 | `UIPrefabs/Sim/UIMobaDynamicTacticSetting.prefab`、`UIPrefabs/Team/UIMobaTacticSettingPrefab.prefab`、`UIPrefabs/Base/UIDialog.prefab` | 保留前期下拉项、后期常用／自定义分路与防御、取消二次确认。Play Mode 覆盖了取消、确认、五比赛分钟冷却、已选分路和存档回读。 |
+| 邮箱外壳 | `UIPrefabs/Email/Email_Content.prefab` 和原分类图集 | 已接通同一列表的本周、上一周、本月分组、分类色条、共享发件人及正文容器。优先打开最新未读，再打开最近需要回复的邮件，最后打开最新已读。专项验证覆盖混排、筛选、已读、确认与重新打开。 |
+| 联赛／杯赛赞助 | `Email_Content.prefab` 内 900 和 1002 的活动内容树、`UI/UISponsorLogo/SponsorLogo.png` | 用实际候选填充品牌卡。联赛先选卡再确认签约，杯赛提醒显示六个品牌，可确认或进入商务。完整 Play Mode 覆盖来信、卡片、直接跳转、入账、自动回复和存档恢复。 |
+| 队员训练事件 | `Email_Content.prefab/Content_Event`、事件配置和原多语言文本 | 已接入特训性格、练习达人和说唱三种事件。特训选项可改变训练倍率、体力或士气。说唱信沿用单个确定动作，发信时确定的属性在确认后减少 0.25，读档保留这次预览与回复。 |
+
+仍需按原工程验收的项目有观战世界特效、回放战报、结束比赛过场，其余随机事件，以及赛前分析、赛果、本轮和赛季四种来信。工资、建设、训练、伤病、外交、研发仍须逐封核对原正文。其他模块按各自的 [模块文档](README.md) 继续跟踪。
+
+## 复验入口
+
+- `LegacyLeaguePreviewValidation.RunMobaSpectator` 从真实赛前入口走完 BP、观战和结算。另有 `LegacyMobaSpectatorDetailsValidation.Run` 核对每项实时数据。
+- `LegacyOpeningMailboxTimelineValidation.Run` 核对同日跨类别混排、原始色条、未读和必回的自动打开顺序、筛选与折叠。
+- `LegacyLeaguePreviewValidation.RunLeagueSponsorMail` 验证两种原版赞助信在实际日历中的来信、签约、自动确认和读档。
+- `LegacyOpeningMailboxTimelineValidation.RunMemberEvent` 验证原版队员事件的发信、正文、回复和存档。
+- Unity 6 已用 1280 × 720 实际渲染检查观战和队员邮件。原版实机与迁移版验收使用各自的测试阵容，尚无同一档案同一比赛帧的像素比对。
+
+## 迁移前基线
+
+下列“Unity 6 现状”和“差异”记录本轮改动之前的状态。已经实现并验证的内容见上表。
+
 ## MOBA 观战
 
 | 项目 | Steam 原版 | Unity 6 现状 | 差异 |
@@ -11,7 +36,7 @@
 | 选手／英雄属性 | 右下可切换选手五维雷达与英雄属性。后者显示英雄头像、等级、输出、生存及原版的经济和大小龙图例。 | 观战页无详情分区。 | 两个信息页及切人功能缺失。 |
 | 经济页 | 底栏经济入口打开按比赛时间绘制的经济差图和十人经济排行。普通暂停时仍可查看。 | 仅顶栏显示双方当前总金币。 | 缺时间历史、经济差曲线、个人排行和入口。 |
 | 统计页 | 底栏统计分红蓝两组，分别查看对英雄造成伤害与总承受伤害，可单独切换指标。 | 观战只显示 K／D／A 和总计；实时帧不提供该两项伤害序列给 UI。 | 缺统计入口及从正确的伤害口径到界面的连接。 |
-| 比赛战报 | 左下有独立比赛战报分区。本次实机可见开赛条目，原版源码由 MobaUIProgress 承接。 | 底部文字区只保留最近三条动态，以集结、击杀、塔和龙为主。 | 可回看的信息量、事件呈现和布局不同。 |
+| 比赛战报 | 左下有独立比赛战报分区。本次实机可见开赛条目，实时文字由 MobaUIGameLogger 显示，MobaUIProgress 负责独立进度和战报。 | 底部文字区只保留最近三条动态，以集结、击杀、塔和龙为主。 | 可回看的信息量、事件呈现和布局不同。 |
 | 战术与播放 | 战术暂停按对线及中后期分区，含常规／自定义分路与防御，取消有二次确认，确认后显示冷却。另有普通暂停、倍速及结束比赛。 | 已接真实赛中战术、暂停、加速和快速结算。战术窗使用新布局。 | 主要战术执行链已存在，面板和取消确认交互仍需核对与对齐。 |
 
 待验收的目标包括可辨认的地图和单位状态、可切人的十人详情、经济曲线、伤害统计、可读战报、不同暂停与加速状态下的观战操作。历史赛果保留原有记录语义。原版战斗结果与技能计算的既有自动验证继续单独运行。
