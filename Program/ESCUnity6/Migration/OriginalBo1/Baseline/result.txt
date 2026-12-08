@@ -1,0 +1,6 @@
+seed=1729
+tick=704
+seconds=2112
+tickLimit=1200
+end=nexusDestroyed
+score=1,0
