@@ -189,7 +189,7 @@ namespace ESportsClub.Club
             !WindowOpen(date) || !Listings(date).Contains(listing) ? "选手未在当前窗口挂牌。" :
             league.Recruitment.IsFull ? "队伍已达 10 人。" :
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
-            !ClaimAchieved(listing.Player, Math.Clamp(config.Level + 9999, 10001, 10003)) ? "俱乐部未达到对方联赛要求。" :
+            !ClaimAchieved(listing.Player, Math.Clamp(config.Level + 9999, 10001, 10003), date) ? "俱乐部未达到对方联赛要求。" :
             !listing.HasCash(league.Balance) ? "可用资金不足。" :
             league.CupPoints < listing.CupPoints ? "杯赛积分不足。" : "";
 
@@ -261,7 +261,7 @@ namespace ESportsClub.Club
                 return "选手舆论好感度过低，暂不续约。";
             if (PatienceRemaining(member, day) <= 0)
                 return "本转会期的协商机会已用完。";
-            if (member.TeamClaims.Any(id => !ClaimAchieved(member, id)))
+            if (member.TeamClaims.Any(id => !ClaimAchieved(member, id, day)))
                 return "俱乐部未满足选手的战队要求。";
             return "";
         }
@@ -311,7 +311,7 @@ namespace ESportsClub.Club
                 starter = starter
             });
 
-        private bool ClaimAchieved(Member member, int id)
+        private bool ClaimAchieved(Member member, int id, DateTime day)
         {
             var (type, fields) = config.ContractMarketRules.Claim(id);
             int Count(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);
@@ -319,7 +319,7 @@ namespace ESportsClub.Club
             string Nation() => fields[0] == "SELF" ? member.Draft.PlayerIdentity.Nation : fields[0];
             return type switch
             {
-                "LeagueIn" => config.Level >= Count(0),
+                "LeagueIn" => league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(day)).Level >= Count(0),
                 "TeamNation" => league.PlayerClub.Nation == Nation(),
                 "MemberNation" => league.AllPlayerMembers.Count(other => other.Draft.PlayerIdentity.Nation == Nation()) >= Count(1),
                 "ClubLevel" => league.Construction.GetLevel(fields[0]) >= Count(1),

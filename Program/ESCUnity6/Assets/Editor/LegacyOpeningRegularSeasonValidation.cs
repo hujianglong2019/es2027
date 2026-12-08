@@ -115,7 +115,7 @@ namespace ESportsClub.Editor
                     nextReload.GetNextSeasonMembership(nextDay)?.ReplacedClubId == membership.Value.ReplacedClubId,
                     "Reload must preserve the resolved league entry and the actual replaced club.");
                 if (membership.Value.LeagueId == 231)
-                    CheckSummerSchedule(home, advance, config, nextReload, nextDay);
+                    CheckSummerSchedule(home, advance, nextReload, nextDay);
                 Debug.Log($"Complete regular season passed: 22 native player BO1s, 110 AI fixtures, final rank {playerRank} ({expected}), next league {membership.Value.LeagueId}.");
             }
             finally
@@ -127,15 +127,15 @@ namespace ESportsClub.Editor
                 yield return routes.Current;
         }
 
-        private static void CheckSummerSchedule(LegacyOpeningHomeView home, Button advance, LegacyOpeningConfig config,
-            LegacyOpeningLeague league, DateTime nextDay)
+        private static void CheckSummerSchedule(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
         {
             var exchanges = league.GetPromotionExchanges(nextDay);
             var schedule = league.GetNextSeasonFixtures(nextDay);
             var roster = schedule.SelectMany(fixture => new[] { fixture.ScheduledClub1Id, fixture.ScheduledClub2Id }).ToHashSet();
-            var expected = config.ClubSlots.Select(slot => slot.ClubId).Except(exchanges.Select(pair => pair.LowerClubId))
+            var expected = league.Teams.Select(team => team.OriginalSlotClubId).Except(exchanges.Select(pair => pair.LowerClubId))
                 .Concat(exchanges.Select(pair => pair.UpperClubId));
-            int slotId = config.PlayerSlot.ClubId;
+            int playerId = league.GetStandings(league.RegularSeasonEndDate).Rows.Single(row => row.IsPlayer).TeamId;
+            int slotId = league.Teams.Single(team => team.Id == playerId).OriginalSlotClubId;
             Require(schedule.Count == 132 && schedule[0].Date == new DateTime(2017, 8, 3, 11, 0, 0) &&
                 schedule[^1].Date == new DateTime(2017, 11, 25, 11, 0, 0) &&
                 schedule.Count(fixture => fixture.ScheduledClub1Id == slotId || fixture.ScheduledClub2Id == slotId) == 22 &&
