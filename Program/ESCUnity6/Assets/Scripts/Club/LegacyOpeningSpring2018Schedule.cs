@@ -24,6 +24,16 @@ namespace ESportsClub.Club
             if (lowerExchanges.Count == 0 || upperExchanges.Count == 0)
                 return Array.Empty<LegacyRegularSchedule.Fixture>();
 
+            schedule = BuildExchangedSeason(leagueId, WinterSeasonStartDate, GetSummerRegularFixtures, lowerExchanges, upperExchanges);
+            spring2018Schedules.Add(leagueId, schedule);
+            return schedule;
+        }
+
+        private IReadOnlyList<LegacyRegularSchedule.Fixture> BuildExchangedSeason(int leagueId, DateTime start,
+            Func<int, DateTime, IReadOnlyList<LegacyRegularSchedule.Fixture>> previousSchedule,
+            IReadOnlyList<PromotionExchange> lowerExchanges, IReadOnlyList<PromotionExchange> upperExchanges)
+        {
+            var middle = GetMiddleRoster().Config;
             LegacyOpeningConfig division;
             IEnumerable<(int Outgoing, int Incoming)> exchanges;
             if (leagueId == config.LeagueId)
@@ -47,14 +57,13 @@ namespace ESportsClub.Club
 
             // Preserve the actual previous sign-up order, including clubs that already changed division in July.
             var replacements = exchanges.ToDictionary(pair => pair.Outgoing, pair => pair.Incoming);
-            var summer = GetSummerRegularFixtures(leagueId, day);
-            var signups = GetSignedClubIds(summer)
+            var previous = previousSchedule(leagueId, start);
+            var signups = GetSignedClubIds(previous)
                 .Select(club => replacements.TryGetValue(club, out int incoming) ? incoming : club).ToArray();
-            if (division.SeasonStartDays[0] != WinterSeasonStartDate.DayOfYear)
-                throw new InvalidDataException("The original spring season does not start on January 1.");
-            schedule = LegacyRegularSchedule.BuildSeason(division, WinterSeasonStartDate.Year, 0, signups);
-            spring2018Schedules.Add(leagueId, schedule);
-            return schedule;
+            int seasonIndex = division.SeasonStartDays.ToList().IndexOf(start.DayOfYear);
+            if (seasonIndex < 0)
+                throw new InvalidDataException("The domestic start date is absent from the original competition calendar.");
+            return LegacyRegularSchedule.BuildSeason(division, start.Year, seasonIndex, signups);
         }
 
         public LegacyOpeningStandings GetSpring2018Standings(int leagueId, DateTime day)
@@ -88,15 +97,7 @@ namespace ESportsClub.Club
             return schedule.Count > 0 ? schedule[^1].Date.Date.AddDays(1) : null;
         }
 
-        private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSpring2018WorldSchedules(DateTime day)
-        {
-            var bottom = GetSpring2018Fixtures(config.LeagueId, day);
-            if (bottom.Count == 0)
-                yield break;
-            var middle = GetMiddleRoster().Config;
-            yield return bottom;
-            yield return GetSpring2018Fixtures(middle.LeagueId, day);
-            yield return GetSpring2018Fixtures(middle.HigherLeagueId, day);
-        }
+        private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSpring2018WorldSchedules(DateTime day) =>
+            GetDomesticRegularSchedules(GetSpring2018Fixtures, day);
     }
 }

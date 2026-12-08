@@ -83,24 +83,31 @@ namespace ESportsClub.Club
                 return (companion?.Teams ?? Teams).Reverse();
 
             int leagueId = companion?.Config.LeagueId ?? config.LeagueId;
-            var fixtures = day.Date >= WinterSeasonStartDate
-                ? GetSpring2018Fixtures(leagueId, day) : GetSummerRegularFixtures(leagueId, day);
+            var fixtures = day.Date >= Summer2018StartDate ? GetSummer2018Fixtures(leagueId, day) :
+                day.Date >= WinterSeasonStartDate ? GetSpring2018Fixtures(leagueId, day) : GetSummerRegularFixtures(leagueId, day);
             return GetSignedClubIds(fixtures).Select(ResolveFixtureClub);
         }
 
-        private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSummerWorldSchedules(DateTime day)
+        private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSummerWorldSchedules(DateTime day) =>
+            GetDomesticRegularSchedules(GetSummerRegularFixtures, day);
+
+        private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetDomesticRegularSchedules(
+            Func<int, DateTime, IReadOnlyList<LegacyRegularSchedule.Fixture>> getSchedule, DateTime day)
         {
-            var bottom = GetSummerRegularFixtures(config.LeagueId, day);
+            var bottom = getSchedule(config.LeagueId, day);
             if (bottom.Count == 0)
                 yield break;
             var middle = GetMiddleRoster().Config;
             yield return bottom;
-            yield return GetSummerRegularFixtures(middle.LeagueId, day);
-            yield return GetSummerRegularFixtures(middle.HigherLeagueId, day);
+            yield return getSchedule(middle.LeagueId, day);
+            yield return getSchedule(middle.HigherLeagueId, day);
         }
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
+            var summer2018 = GetSummer2018ActiveFixtures(day);
+            if (summer2018.Count > 0)
+                return summer2018;
             var spring2018 = GetSpring2018ActiveFixtures(day);
             if (spring2018.Count > 0)
                 return spring2018;
@@ -110,6 +117,8 @@ namespace ESportsClub.Club
 
         internal DateTime GetCalendarEndDate(DateTime day)
         {
+            if (GetSummer2018EndDate(day) is { } summer2018End)
+                return GetSummer2018PlayoffDate(day).HasValue ? End2018CalendarDate : summer2018End;
             if (GetSpring2018EndDate(day) is { } springEnd)
                 return GetSpring2018PlayoffDate(day).HasValue ? Summer2018StartDate : springEnd;
             if (GetSummerSeasonEndDate(day) is { } summerEnd)
