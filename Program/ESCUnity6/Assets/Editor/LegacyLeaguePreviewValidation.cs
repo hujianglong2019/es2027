@@ -498,6 +498,22 @@ namespace ESportsClub.Editor
             Click(Bound<Button>(roster, "back"));
             Require(!roster.gameObject.activeSelf && continueButton.IsInteractable(),
                 "Back from club personnel must restore the home controls.");
+            var financeButton = Bound<Button>(home, "financeButton");
+            Require(financeButton.IsInteractable(), "The original Money button must open Current Finance.");
+            Click(financeButton);
+            var finance = home.transform.Find("Current Finance");
+            var amounts = finance.GetComponentsInChildren<Text>().Where(label => label.name == "Finance Value").ToArray();
+            var players = league.Teams.Single(team => team.ClubId == int.MaxValue).Members;
+            var salaries = players.Select(player => player.Contract.MonthlySalary)
+                .Concat(new[] { league.Coach.Value.MonthlySalary, league.Observer.Value.MonthlySalary }).ToArray();
+            var monthly = salaries.Sum();
+            var expectedAmounts = new[] { "$300,000", (league.InitialFunds / monthly).ToString(CultureInfo.InvariantCulture) + " 个月" }
+                .Concat(salaries.Concat(new[] { monthly }).Select(salary => FormattableString.Invariant($"${salary:N0}")));
+            Require(amounts.Select(amount => amount.text).SequenceEqual(expectedAmounts) && !mailbox.gameObject.activeSelf,
+                "Finance must use the actual club funds and confirmed salaries.");
+            Click(finance.GetComponentInChildren<Button>());
+            Require(!finance.gameObject.activeSelf && continueButton.IsInteractable(),
+                "Closing finance must restore the home controls.");
             Click(email);
 
             var message = Bound<GameObject>(mailbox, "message");

@@ -21,7 +21,7 @@ namespace ESportsClub.Club
         [SerializeField] private LegacyClubBadgeView clubBadge;
         [SerializeField] private LegacyOpeningHomeNav navTemplate;
         [SerializeField] private Navigation[] navigation;
-        [SerializeField] private Button continueButton;
+        [SerializeField] private Button continueButton, financeButton;
         [SerializeField] private LegacyOpeningMailbox mailboxPrefab;
         [SerializeField] private LegacyOpeningMobaOverview pregamePrefab;
         [SerializeField] private LegacyOpeningMobaDraftBoard draftBoardPrefab;
@@ -33,6 +33,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaOverview pregame;
         private LegacyOpeningMobaDraftBoard draftBoard;
         private LegacyTeamInitView roster;
+        private LegacyOpeningFinanceView finance;
         private CanvasGroup draftInputLock;
         private Coroutine advancing;
         private DateTime currentDate;
@@ -42,9 +43,15 @@ namespace ESportsClub.Club
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
-            (roster != null && roster.gameObject.activeInHierarchy) || draftBoard != null || advancing != null;
+            (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
+            draftBoard != null || advancing != null;
 
-        private void Awake() => continueButton.onClick.AddListener(Continue);
+        private void Awake()
+        {
+            continueButton.onClick.AddListener(Continue);
+            financeButton.interactable = true;
+            financeButton.onClick.AddListener(OpenFinance);
+        }
 
         private void OnDisable() => StopCalendar();
 
@@ -84,6 +91,7 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             StopCalendar();
+            finance?.Close();
             league = state;
             if (draftBoard != null)
             {
@@ -118,7 +126,7 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (advancing != null || draftBoard != null)
+            if (advancing != null || draftBoard != null || finance?.IsOpen == true)
                 return;
             CloseRoster();
             if (league.WelcomeMail is { IsRead: false })
@@ -176,6 +184,7 @@ namespace ESportsClub.Club
                 return false;
 
             SetDate(day);
+            finance?.Close();
             CloseRoster();
             isFixtureFinished = isFinished;
             continueButton.gameObject.SetActive(false);
@@ -188,6 +197,7 @@ namespace ESportsClub.Club
 
         internal void OpenDraft(LegacyOpeningMobaDraft draft)
         {
+            finance?.Close();
             CloseRoster();
             pregame?.Close();
             continueButton.gameObject.SetActive(false);
@@ -209,12 +219,8 @@ namespace ESportsClub.Club
 
         private Color FundsColor(LegacyOpeningLeague state)
         {
-            float monthlyCost = 0;
-            foreach (var member in state.PlayerTeam.Members)
-                monthlyCost += member.Contract.MonthlySalary;
-            monthlyCost += state.Coach.Value.MonthlySalary;
-            monthlyCost += state.Observer.Value.MonthlySalary;
-            float remainingMonths = state.InitialFunds / monthlyCost;
+            long monthlyCost = state.MonthlyPayroll;
+            long remainingMonths = monthlyCost == 0 ? long.MaxValue : state.InitialFunds / monthlyCost;
             return remainingMonths >= 12 ? green : remainingMonths >= 6 ? yellow : red;
         }
 
@@ -222,6 +228,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null)
                 return;
+            finance?.Close();
             CloseRoster();
             if (mailbox == null)
                 mailbox = Instantiate(mailboxPrefab, transform, false);
@@ -237,6 +244,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
+            finance?.Close();
             CloseRoster();
             GetPregame().Show(league, league.GetNextPlayerFixture(currentDate, isFixtureFinished));
             continueButton.gameObject.SetActive(true);
@@ -250,6 +258,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || draftBoard != null)
                 return;
+            finance?.Close();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             pregame?.Close();
@@ -262,6 +271,19 @@ namespace ESportsClub.Club
             }
             roster.transform.SetAsLastSibling();
             roster.ShowConfirmedRoster(league, "LTPL", currentDate);
+        }
+
+        private void OpenFinance()
+        {
+            if (advancing != null || draftBoard != null || finance?.IsOpen == true)
+                return;
+            CloseRoster();
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            pregame?.Close();
+            email.SetSelected(false);
+            finance ??= new LegacyOpeningFinanceView(transform, funds.font);
+            finance.Show(league, FundsColor(league));
         }
 
         private void CloseRoster()

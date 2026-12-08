@@ -185,6 +185,8 @@ namespace ESportsClub.Club
             new(0, LegacyOpeningStaff.Role.Secretary, DefaultSecretaryName, "NONE", "secretary_1.png");
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
         public long InitialFunds => config.InitialFunds;
+        internal long MonthlyPayroll => PlayerTeam.Members.Sum(member => member.Contract.MonthlySalary) +
+            Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
