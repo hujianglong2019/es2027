@@ -257,7 +257,7 @@ namespace ESportsClub.Club
                 league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
-                if (league.MandatoryClubMailPending)
+                if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
                     break;
             }
             advancing = null;

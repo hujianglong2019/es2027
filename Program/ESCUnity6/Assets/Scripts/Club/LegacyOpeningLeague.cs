@@ -124,6 +124,7 @@ namespace ESportsClub.Club
             internal int MatchId { get; }
             public bool IsPromotionPlayoff { get; }
             public bool IsRelegationPlayoff { get; }
+            public bool IsWorldCup { get; }
             internal string PlayoffName => IsRelegationPlayoff ? "保级附加赛" : "晋级附加赛";
             public int CupRound { get; } = -1;
             public bool IsCup => CupRound >= 0;
@@ -150,11 +151,12 @@ namespace ESportsClub.Club
             }
 
             internal PlayerFixture(DateTime date, int team1Id, int team2Id, int bestOf, int competitionId, int seasonId, int matchId,
-                int cupRound = -1, bool isRelegationPlayoff = false)
+                int cupRound = -1, bool isRelegationPlayoff = false, bool isWorldCup = false)
             {
                 (Date, Team1Id, Team2Id, BestOf) = (date, team1Id, team2Id, bestOf);
                 (CompetitionId, SeasonId, MatchId) = (competitionId, seasonId, matchId);
                 CupRound = cupRound;
+                IsWorldCup = isWorldCup;
                 IsPromotionPlayoff = !IsCup;
                 IsRelegationPlayoff = isRelegationPlayoff;
             }
