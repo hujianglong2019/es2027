@@ -14,8 +14,7 @@ namespace ESportsClub.Club
         private readonly Button midSeason, globalFinals, previousGroup, nextGroup;
         private readonly Text dates, status, groupTitle;
         private readonly Text[] standings = new Text[10], knockoutMatches = new Text[7];
-        private Func<int, (LegacyOpeningWorldCup Definition, LegacyOpeningWorldCup.GroupStage Groups)> getCup;
-        private Func<int, string> teamName;
+        private LegacyOpeningLeague league;
         private DateTime today;
         private int selection, group;
 
@@ -60,13 +59,11 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void Show(DateTime day, Func<int, (LegacyOpeningWorldCup Definition, LegacyOpeningWorldCup.GroupStage Groups)> readCup,
-            Func<int, string> findTeam)
+        internal void Show(LegacyOpeningLeague state, DateTime day)
         {
-            today = day.Date;
-            getCup = readCup;
-            teamName = findTeam;
-            var (finals, _) = getCup(GlobalFinals);
+            league = state;
+            today = day.Year == league.OpeningDate.Year ? day.Date : new DateTime(league.OpeningDate.Year, 12, 31);
+            var finals = league.GetWorldCupStatus(GlobalFinals, today).Definition;
             Select(today >= finals.QualificationDate ? GlobalFinals : MidSeason);
             root.gameObject.SetActive(true);
         }
@@ -95,9 +92,15 @@ namespace ESportsClub.Club
             int rank = definition.RequiredLeagueRanks.Values.Max();
             dates.text = FormattableString.Invariant(
                 $"{definition.QualificationDate:yyyy年 M月d日} 确定资格    {definition.FirstMatch:M月d日}–{definition.KnockoutDates[^1]:M月d日} 比赛");
-            status.text = stage != null ? (stage.PlayerMustEnter ? "本队获得参赛资格" : $"五赛区前 {rank} 名已确定 · 本队未入围") :
-                today < definition.QualificationDate ? $"五赛区各取前 {rank} 名" : "等待资格榜结算";
-            int count = stage?.Participants.Count ?? 0;
+            status.text = edition.Entry switch
+            {
+                Entry.BeforeQualification => selection == GlobalFinals ? $"五赛区各取前 {rank} 名，另设 1 个外卡席位" : $"五赛区各取前 {rank} 名",
+                Entry.AwaitingStandings => "等待资格榜结算",
+                Entry.PlayerQualified => "本队获得参赛资格",
+                _ => "参赛名单已公布 · 本队未入围"
+            };
+            var teams = edition.Groups.SelectMany(entrants => entrants).ToDictionary(team => team.Id);
+            int count = edition.Groups.Count;
             groupTitle.text = count <= 1 ? "小组积分榜" : "小组 " + (char)('A' + group);
             previousGroup.gameObject.SetActive(count > 1);
             nextGroup.gameObject.SetActive(count > 1);
@@ -116,8 +119,8 @@ namespace ESportsClub.Club
                     $"{i + 1,2}    {teams[row.TeamId].Name}   ·   {row.Played} 场  {row.Points} 分");
             }
 
-            var bracket = stage?.CreateKnockout();
-            var fixtures = bracket?.Matches.ToArray();
+            var fixtures = edition.KnockoutMatches;
+            var scores = edition.SettledAiMatches.ToDictionary(result => result.Fixture.MatchId);
             for (int i = 0; i < knockoutMatches.Length; i++)
             {
                 bool visible = i < (fixtures.Count > 0 ? fixtures.Count : definition.KnockoutDates.Count);
@@ -131,10 +134,11 @@ namespace ESportsClub.Club
                 }
 
                 var match = fixtures[i];
-                string result = bracket.GetSeriesScore(match.Id) is { } played
-                    ? FormattableString.Invariant($"{played.FirstWins} - {played.SecondWins}") : "待赛";
+                string result = !scores.TryGetValue(match.Id, out var played) ? "待赛" :
+                    played.WinnerSide == 0 ? FormattableString.Invariant($"3 - {played.LosingWins}") :
+                        FormattableString.Invariant($"{played.LosingWins} - 3");
                 knockoutMatches[i].text = FormattableString.Invariant(
-                    $"{match.Date:MM/dd}   {teamName(match.FirstTeamId)}   {result}   {teamName(match.SecondTeamId)}");
+                    $"{match.Date:MM/dd HH:mm}   {teams[match.FirstTeamId].Name}   {result}   {teams[match.SecondTeamId].Name}");
             }
         }
     }
