@@ -91,10 +91,10 @@ namespace ESportsClub.Editor
                     Require(board != null, "The original start path must enter the actual draft.");
                     int seed = friendly ? 3947 : 1729;
                     typeof(LegacyOpeningMobaDraftBoard).GetField("random", Fields).SetValue(board, new System.Random(seed));
-                    typeof(LegacyOpeningHomeView).GetField("matchSeed", Fields).SetValue(home, seed);
                     var start = Bound<Button>(board, "pass");
                     Click(start);
                     var draft = Field<LegacyOpeningMobaDraft>(board, "draft");
+                    typeof(LegacyOpeningMobaDraft).GetField("simulationSeed", Fields).SetValue(draft, seed);
                     Require(draft.IsComplete && start.IsInteractable() && !home.IsMobaMatchRunning,
                         "Finishing BP must enable, but not activate, the native match.");
                     Click(start);

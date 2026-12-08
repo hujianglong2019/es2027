@@ -60,14 +60,12 @@ namespace ESportsClub.Editor
                 Click(prepare);
                 var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
                 typeof(LegacyOpeningMobaDraftBoard).GetField("random", Fields).SetValue(board, new System.Random(1729));
-                typeof(LegacyOpeningHomeView).GetField("matchSeed", Fields).SetValue(home, 1729);
+                var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", Fields).GetValue(board);
+                typeof(LegacyOpeningMobaDraft).GetField("simulationSeed", Fields).SetValue(draft, 1729);
                 var start = Bound<Button>(board, "pass");
                 Click(start);
                 if (applyTactics)
-                {
-                    var draft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraftBoard).GetField("draft", Fields).GetValue(board);
                     ValidateDefenceScheduling(draft.CreateMatchInput(1729));
-                }
                 Click(start);
 
                 Transform spectator = null;
