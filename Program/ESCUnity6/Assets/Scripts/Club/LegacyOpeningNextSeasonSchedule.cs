@@ -82,10 +82,10 @@ namespace ESportsClub.Club
             if (day.Date < NextSeasonStartDate)
                 return (companion?.Teams ?? Teams).Reverse();
 
-            var fixtures = GetSummerRegularFixtures(companion?.Config.LeagueId ?? config.LeagueId, day);
-            return fixtures.TakeWhile(fixture => fixture.RoundIndex == 0).SelectMany(fixture => new[]
-                { (fixture.Team1Index, fixture.ScheduledClub1Id), (fixture.Team2Index, fixture.ScheduledClub2Id) })
-                .OrderBy(club => club.Item1).Select(club => ResolveFixtureClub(club.Item2));
+            int leagueId = companion?.Config.LeagueId ?? config.LeagueId;
+            var fixtures = day.Date >= WinterSeasonStartDate
+                ? GetSpring2018Fixtures(leagueId, day) : GetSummerRegularFixtures(leagueId, day);
+            return GetSignedClubIds(fixtures).Select(ResolveFixtureClub);
         }
 
         private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSummerWorldSchedules(DateTime day)
@@ -101,12 +101,17 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
+            var spring2018 = GetSpring2018ActiveFixtures(day);
+            if (spring2018.Count > 0)
+                return spring2018;
             var secondSeason = GetNextSeasonFixtures(day);
             return secondSeason.Count > 0 ? secondSeason : RegularFixtures;
         }
 
         internal DateTime GetCalendarEndDate(DateTime day)
         {
+            if (GetSpring2018EndDate(day) is { } springEnd)
+                return springEnd;
             if (GetSummerSeasonEndDate(day) is { } summerEnd)
                 return GetWinterPlayoffDate(day).HasValue ? WinterSeasonStartDate : summerEnd;
             return GetClosingResult().HasValue ? NextSeasonStartDate : RegularSeasonEndDate;

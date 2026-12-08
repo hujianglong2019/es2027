@@ -112,8 +112,8 @@ namespace ESportsClub.Club
         {
             RequireStage(OpeningStage.Confirmed);
             int counted = AdvanceAiMatchesThrough(RegularFixtures, day);
-            var active = GetNextSeasonFixtures(day);
-            foreach (var schedule in GetSummerWorldSchedules(day))
+            var active = GetActiveRegularFixtures(day);
+            foreach (var schedule in GetSummerWorldSchedules(day).Concat(GetSpring2018WorldSchedules(day)))
             {
                 int advanced = AdvanceAiMatchesThrough(schedule, day);
                 if (ReferenceEquals(schedule, active))
@@ -162,18 +162,25 @@ namespace ESportsClub.Club
             AdvanceAiMatchesThrough(schedule, day);
         }
 
-        internal void RestoreSummerWorldAiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)
+        internal void RestoreSummerWorldAiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day) =>
+            RestoreWorldAiResults(GetSummerWorldSchedules(day), saved, day);
+
+        internal void RestoreSpring2018AiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day) =>
+            RestoreWorldAiResults(GetSpring2018WorldSchedules(day), saved, day);
+
+        private void RestoreWorldAiResults(IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> schedules,
+            IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)
         {
             var bySeason = saved?.ToLookup(result => result.seasonId);
             var resolved = new HashSet<int>();
-            foreach (var schedule in GetSummerWorldSchedules(day))
+            foreach (var schedule in schedules)
             {
                 int seasonId = schedule[0].SeasonId;
                 RestoreAiResults(schedule, bySeason?[seasonId], day);
                 resolved.Add(seasonId);
             }
             if (bySeason != null && bySeason.Any(group => !resolved.Contains(group.Key)))
-                throw new InvalidDataException("The saved AI match is outside the summer league schedules.");
+                throw new InvalidDataException("The saved AI match is outside the active league schedules.");
         }
 
         private bool IsAiFixture(LegacyRegularSchedule.Fixture fixture) =>

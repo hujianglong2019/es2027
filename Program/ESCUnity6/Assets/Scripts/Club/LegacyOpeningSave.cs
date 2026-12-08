@@ -212,13 +212,15 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                var calendarYearEnd = league.WinterSeasonStartDate;
+                var calendarYearEnd = league.WinterSeasonStartDate.AddYears(1).AddDays(-1);
                 if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
                 league.RestoreOpeningCups(openingCup, openingCups, day, spring: true);
                 int firstSeasonId = league.RegularFixtures[0].SeasonId;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
+                long spring2018Start = league.WinterSeasonStartDate.Ticks;
+                int spring2018SeasonId = league.WinterSeasonStartDate.Year * 1000000;
                 var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks)
                     .ThenBy(result => result.isCup).ThenBy(result => result.seasonId).ThenBy(result => result.matchId)
                     .ThenBy(result => result.gameNumber).ToArray();
@@ -232,13 +234,20 @@ namespace ESportsClub.Club
                 league.RestoreOpeningCups(openingCup, openingCups, day, spring: false);
 
                 // The first season's settled exchanges define the identities of all summer fixtures.
-                league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId != firstSeasonId), day);
-                foreach (var result in playerResults.Where(result => result.fixtureTicks >= secondSeasonStart))
+                league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId != firstSeasonId &&
+                    result.seasonId < spring2018SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= secondSeasonStart &&
+                    result.fixtureTicks < spring2018Start))
                     result.Restore(league, day);
                 league.RestoreWinterPlayoffs(winterPlayoffs, day);
+
+                // Both winter exchanges must be restored before building the next year's sign-up slots.
+                league.RestoreSpring2018AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2018SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= spring2018Start))
+                    result.Restore(league, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetNextSeasonMembership(day)?.LeagueId != nextCompetitionId)) ||
-                    (day == league.WinterSeasonStartDate && !league.GetWinterMembership(day).HasValue))
+                    (day >= league.WinterSeasonStartDate && !league.GetSpring2018EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 if (cupRewards is { Length: > 0 })
                     league.CupRewards.Restore(cupRewards, day);

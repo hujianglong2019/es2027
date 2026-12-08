@@ -12,7 +12,7 @@ using Random = System.Random;
 
 namespace ESportsClub.Editor
 {
-    internal static class LegacyOpeningRegularSeasonValidation
+    internal static partial class LegacyOpeningRegularSeasonValidation
     {
         private const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic;
 
@@ -586,6 +586,10 @@ namespace ESportsClub.Editor
                     WinterExchanges(reloaded, 211, newYear).SequenceEqual(WinterExchanges(state, 211, newYear)),
                     "The actual playoff score, both league exchanges, the summer table and January membership must survive reload.");
                 Debug.Log($"Winter season passed: 231 rank 1 promoted, 221 rank 12 relegated, November 28 native BO1 winner {played.WinnerTeamId}, January league {winterLeague}.");
+                var (promotedSpring, springDay) = Reload(lowerChampion, newYear);
+                var spring = ValidateSpring2018(home, advance, promotedSpring, springDay);
+                while (spring.MoveNext())
+                    yield return spring.Current;
             }
             finally
             {

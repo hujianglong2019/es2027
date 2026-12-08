@@ -1,0 +1,174 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using Random = System.Random;
+
+namespace ESportsClub.Editor
+{
+    internal static partial class LegacyOpeningRegularSeasonValidation
+    {
+        private static IEnumerator ValidateSpring2018(LegacyOpeningHomeView home, Button advance,
+            LegacyOpeningLeague league, DateTime newYear)
+        {
+            var firstDay = new DateTime(2018, 2, 3);
+            var lastDay = new DateTime(2018, 5, 28);
+            var close = lastDay.AddDays(1);
+            const int activeLeague = 221;
+            Require(newYear == league.WinterSeasonStartDate && league.GetEnrolledLeagueId(newYear) == activeLeague &&
+                league.GetSpring2018Fixtures(activeLeague, newYear.AddDays(-1)).Count == 0,
+                "The new season must open January 1 in the actual winter-assigned division.");
+            ValidateSpring2018Rosters(league, newYear, firstDay, lastDay);
+            var schedule = league.GetSpring2018Fixtures(activeLeague, newYear);
+            var opening = league.GetStandings(newYear);
+            Require(opening.SeasonId == schedule[0].SeasonId && opening.SettledMatches == 0 &&
+                opening.Rows.All(row => row.Points == 0) && league.GetNextPlayerFixture(newYear, _ => false)?.Date.Date == firstDay,
+                "The 2018 active calendar must begin with new standings and expose February 3 from January 1.");
+            var first2017 = league.GetStandings(league.RegularSeasonEndDate);
+            var summer2017 = league.GetStandings(new DateTime(2017, 11, 26));
+
+            var homeType = typeof(LegacyOpeningHomeView);
+            var date = homeType.GetProperty("CurrentDate", Internal);
+            DateTime CurrentDate() => (DateTime)date.GetValue(home);
+            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, newYear });
+            home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+            advance.onClick.Invoke();
+            var payrollDay = new DateTime(2018, 1, 31);
+            double deadline = Time.realtimeSinceStartupAsDouble + 18;
+            while ((CurrentDate() != payrollDay || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
+                .SingleOrDefault(button => button.name == "Confirm Payroll");
+            Require(CurrentDate() == payrollDay && pay != null && pay.IsInteractable(),
+                "January payroll must pause advancement as it did in 2017.");
+            pay.onClick.Invoke();
+            advance.onClick.Invoke();
+            deadline = Time.realtimeSinceStartupAsDouble + 8;
+            while ((CurrentDate() != firstDay || home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null) &&
+                Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+
+            var fixture = league.GetDuePlayerFixture(firstDay, _ => false);
+            Require(CurrentDate() == firstDay && fixture is { CompetitionId: activeLeague, BestOf: 1 } &&
+                fixture.Date == firstDay.AddHours(11) && league.GetStandings(firstDay).SettledAiMatches == 5 &&
+                league.AdvanceAiMatchesThrough(firstDay) == 0,
+                "Home must open the official February 3 BO1 and settle only the five due active-division AI fixtures.");
+            foreach (int other in new[] { 211, 231 })
+                Require(league.GetSpring2018Standings(other, firstDay) is { SettledMatches: 6, SettledAiMatches: 6 },
+                    "Both companion spring divisions must settle their first six games.");
+
+            StartNativeMatch(home, 281729);
+            deadline = Time.realtimeSinceStartupAsDouble + 30;
+            while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var played = league.GetMobaResult(fixture);
+            var scorecard = home.transform.Find("MOBA Result/Result Panel");
+            Require(played?.Statistics != null && scorecard?.gameObject.activeInHierarchy == true &&
+                league.GetStandings(firstDay).SettledMatches == 6,
+                "The first 2018 native game must update spring points and open its match report.");
+            scorecard.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+
+            var (restored, resumedDay) = Reload(league, firstDay);
+            var restoredFixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
+                .GetMethod("GetScheduledPlayerFixture", Internal).Invoke(restored, new object[] { resumedDay });
+            var restoredMatch = restored.GetMobaResult(restoredFixture);
+            Require(resumedDay == firstDay && restoredMatch?.WinnerSide == played.WinnerSide &&
+                restoredMatch.Statistics?.Player.SequenceEqual(played.Statistics.Player) == true &&
+                restoredMatch.Statistics.Opponent.SequenceEqual(played.Statistics.Opponent) &&
+                league.GetStandings(firstDay).Rows.SequenceEqual(restored.GetStandings(resumedDay).Rows) &&
+                restored.GetNextPlayerFixture(resumedDay, _ => false)?.Date.Date == new DateTime(2018, 2, 5) &&
+                first2017.Rows.SequenceEqual(restored.GetStandings(first2017.ThroughDate).Rows) &&
+                summer2017.Rows.SequenceEqual(restored.GetStandings(summer2017.ThroughDate).Rows),
+                "Reload must preserve the 2018 native result, both 2017 tables and the next unplayed fixture.");
+
+            foreach (var round in schedule.Select(game => game.Date.Date).Distinct().Skip(1))
+            {
+                Require(restored.AdvanceAiMatchesThrough(round) == 5 && restored.AdvanceAiMatchesThrough(round) == 0,
+                    "Each 2018 round must settle exactly five distinct games in the active division.");
+                var draft = restored.CreateDueMobaDraft(round, _ => false);
+                draft.PassRemainingTurns();
+                int seed = 281729 + draft.Fixture.RegularFixture.Value.RoundIndex;
+                var random = new Random(seed);
+                while (!draft.IsComplete)
+                    draft.AdvanceAutomatic(random);
+                var input = draft.CreateMatchInput(seed);
+                LegacyOpeningMobaMatchRunResult? completed = null;
+                var match = LegacyMobaNativeRunner.Run(input, result => completed = result);
+                while (match.MoveNext()) { }
+                Require(completed is { } finish && finish.Statistics != null &&
+                    restored.TryRecordMobaResult(input, finish.Clock, finish.Player, finish.Opponent, finish.Statistics),
+                    $"The 2018 native match on {round:yyyy-MM-dd} must settle once.");
+                yield return null;
+            }
+
+            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, lastDay });
+            advance.onClick.Invoke();
+            deadline = Time.realtimeSinceStartupAsDouble + 8;
+            while (CurrentDate() != close && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var (finalReload, finalDay) = Reload(restored, close);
+            Require(CurrentDate() == close && finalDay == close && finalReload.GetNextPlayerFixture(close, _ => false) == null,
+                "Home must stop at the original May 29 regular-season settlement with no unresolved spring fixture.");
+            foreach (int leagueId in new[] { 211, 221, 231 })
+            {
+                var final = finalReload.GetSpring2018Standings(leagueId, finalDay);
+                var preSave = restored.GetSpring2018Standings(leagueId, finalDay);
+                var fixtures = finalReload.GetSpring2018Fixtures(leagueId, finalDay);
+                Require(final.SettledMatches == 132 && final.SettledAiMatches == (leagueId == activeLeague ? 110 : 132) &&
+                    final.Rows.All(row => row.Played == 22) && final.Rows.SequenceEqual(preSave.Rows) &&
+                    fixtures.Where(game => restored.GetAiResult(game) != null).All(game =>
+                        restored.GetAiResult(game).WinnerSide == finalReload.GetAiResult(game)?.WinnerSide),
+                    "All three 2018 spring divisions must preserve their settled points and AI results after reload.");
+            }
+            bool rejected = false;
+            try
+            {
+                Reload(finalReload, close.AddDays(1));
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException is InvalidDataException)
+            {
+                rejected = true;
+            }
+            Require(rejected, "A checkpoint past the last supported spring date must be rejected.");
+            Debug.Log("2018 spring passed: actual winter signups, January payroll, 22 native player BO1s, 374 AI fixtures, May 29 close and three-season reload.");
+        }
+
+        private static void ValidateSpring2018Rosters(LegacyOpeningLeague league, DateTime newYear, DateTime first, DateTime last)
+        {
+            var lowerExchanges = WinterExchanges(league, 221, newYear);
+            var upperExchanges = WinterExchanges(league, 211, newYear);
+            var allClubs = new HashSet<int>();
+            foreach (int leagueId in new[] { 211, 221, 231 })
+            {
+                var exchanges = leagueId switch
+                {
+                    211 => upperExchanges.Select(pair => (pair.UpperClubId, pair.LowerClubId)),
+                    221 => lowerExchanges.Select(pair => (pair.UpperClubId, pair.LowerClubId))
+                        .Concat(upperExchanges.Select(pair => (pair.LowerClubId, pair.UpperClubId))),
+                    _ => lowerExchanges.Select(pair => (pair.LowerClubId, pair.UpperClubId))
+                };
+                var bySlot = exchanges.ToDictionary(pair => pair.Item1, pair => pair.Item2);
+                var summer = league.GetSummerRegularFixtures(leagueId, newYear);
+                var winter = league.GetSpring2018Fixtures(leagueId, newYear);
+                var expected = OpeningRoundSlots(summer).Select(club => bySlot.TryGetValue(club, out int incoming) ? incoming : club);
+                var actual = OpeningRoundSlots(winter);
+                Require(winter.Count == 132 && winter[0].Date == first.AddHours(11) && winter[^1].Date == last.AddHours(11) &&
+                    winter.Select(game => game.MatchId).SequenceEqual(Enumerable.Range(0, 132)) &&
+                    winter.All(game => game.SeasonId == 2018000000 + leagueId && game.MatchType == 1) &&
+                    actual.SequenceEqual(expected) && actual.All(allClubs.Add),
+                    "Each sanctioned 2018 calendar must preserve actual summer signup slots after winter exchanges.");
+            }
+            Require(allClubs.Count == 36, "Exactly 36 domestic clubs must fill the three spring divisions.");
+        }
+
+        private static IEnumerable<int> OpeningRoundSlots(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule) =>
+            schedule.Take(6).SelectMany(game => new[] { (game.Team1Index, game.ScheduledClub1Id), (game.Team2Index, game.ScheduledClub2Id) })
+                .OrderBy(slot => slot.Item1).Select(slot => slot.Item2);
+    }
+}

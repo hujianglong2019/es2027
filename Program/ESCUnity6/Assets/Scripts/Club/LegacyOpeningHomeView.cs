@@ -505,7 +505,7 @@ namespace ESportsClub.Club
             currentDate = day.Date;
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
-            string calendarEndCaption = currentDate >= league.WinterSeasonStartDate || currentDate <= league.NextSeasonStartDate
+            string calendarEndCaption = currentDate <= league.NextSeasonStartDate
                 ? "查看下季参赛" : "查看联赛积分榜";
             continueLabel.text = currentDate >= league.GetCalendarEndDate(currentDate) ? calendarEndCaption : continueText;
         }
