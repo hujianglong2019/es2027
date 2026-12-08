@@ -28,6 +28,7 @@ namespace ESportsClub.Editor
             var spring = league.GetSpring2018Fixtures(211, january);
             SettleControlledSeason(league, spring, 1);
             var springEnd = new DateTime(2018, 5, 29);
+            int playerId = league.GetStandings(springEnd).Rows.Single(row => row.IsPlayer).TeamId;
             var payrollDay = new DateTime(2018, 5, 31);
             var juneQualification = new DateTime(2018, 6, 1);
             var groupStart = new DateTime(2018, 6, 9);
@@ -80,7 +81,7 @@ namespace ESportsClub.Editor
                     yield return null;
                 Require(league.GetMobaResult(opening)?.Statistics != null &&
                     league.GetWorldCupStatus(MidSeason, groupStart).GetGroupStandings(0)
-                        .Single(row => row.TeamId == league.PlayerTeam.Id).Played == 1,
+                        .Single(row => row.TeamId == playerId).Played == 1,
                     "The native group match must add one actual match to the official World Cup table.");
                 ButtonByName("Close MOBA Result").onClick.Invoke();
 
@@ -96,7 +97,7 @@ namespace ESportsClub.Editor
                 }
                 Require(groupMatches == 9 &&
                     league.GetWorldCupStatus(MidSeason, semifinalDate.AddDays(-1)).GetGroupStandings(0)
-                        .Single(row => row.TeamId == league.PlayerTeam.Id).Played == 9,
+                        .Single(row => row.TeamId == playerId).Played == 9,
                     "All nine player BO1s must settle in the original group before the bracket can open.");
 
                 league.AdvanceAiMatchesThrough(semifinalDate);
@@ -124,7 +125,7 @@ namespace ESportsClub.Editor
                 Require(final is { IsWorldCup: true, BestOf: 5 }, "The semifinal winner must open the original June 16 BO5 final.");
                 for (int i = 0; i < 3; i++)
                     PlayControlledWorldGame(league, finalDate, true);
-                Require(league.GetWorldCupStatus(MidSeason, finalDate).ChampionTeamId == league.PlayerTeam.Id,
+                Require(league.GetWorldCupStatus(MidSeason, finalDate).ChampionTeamId == playerId,
                     "The third final win must make the actual club champion.");
                 Show(league, finalDate);
                 long cash = league.Balance;
@@ -142,7 +143,7 @@ namespace ESportsClub.Editor
 
                 (league, _) = Reload(league, prizeDay);
                 Require(league.Balance == cash + 400000 && league.CupPoints == points + 200 &&
-                    league.GetWorldCupStatus(MidSeason, prizeDay).ChampionTeamId == league.PlayerTeam.Id,
+                    league.GetWorldCupStatus(MidSeason, prizeDay).ChampionTeamId == playerId,
                     "The claimed reward and 2018 title must survive reload.");
                 ValidateDecemberWorldCup2018(league);
                 Debug.Log("2018 world career passed: five-region qualification, native BO1 and BO5, full BO5 reload, championship reward and December player entry.");
@@ -158,6 +159,7 @@ namespace ESportsClub.Editor
             var july = new DateTime(2018, 7, 1);
             (league, _) = Reload(league, july);
             SettleControlledSeason(league, league.GetSummer2018Fixtures(211, july), 1);
+            int playerId = league.GetStandings(new DateTime(2018, 11, 26)).Rows.Single(row => row.IsPlayer).TeamId;
             var qualifies = new DateTime(2018, 12, 1);
             var firstMatch = new DateTime(2018, 12, 11);
             league.AdvanceAiMatchesThrough(qualifies);
@@ -173,9 +175,9 @@ namespace ESportsClub.Editor
                 "A qualified player must be able to play a native Global Finals group fixture at the original date.");
             (league, _) = Reload(league, firstMatch);
             var standings = league.GetWorldCupStatus(GlobalFinals, firstMatch);
-            int ownGroup = standings.Groups.ToList().FindIndex(group => group.Any(team => team.Id == league.PlayerTeam.Id));
-            Require(standings.GetGroupStandings(ownGroup).Single(row => row.TeamId == league.PlayerTeam.Id).Played == 1 &&
-                league.GetWorldCupStatus(MidSeason, firstMatch).ChampionTeamId == league.PlayerTeam.Id &&
+            int ownGroup = standings.Groups.ToList().FindIndex(group => group.Any(team => team.Id == playerId));
+            Require(standings.GetGroupStandings(ownGroup).Single(row => row.TeamId == playerId).Played == 1 &&
+                league.GetWorldCupStatus(MidSeason, firstMatch).ChampionTeamId == playerId &&
                 league.GetWorldCupStatus(GlobalFinals, new DateTime(2017, 12, 31)).ChampionTeamId.HasValue,
                 "Reload must preserve the December native result and keep both years' editions separate.");
         }
