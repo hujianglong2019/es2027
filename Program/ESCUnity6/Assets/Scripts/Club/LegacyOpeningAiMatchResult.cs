@@ -122,6 +122,7 @@ namespace ESportsClub.Club
             }
             AdvanceSpring2018PromotionThrough(day);
             AdvanceSummer2018PromotionThrough(day);
+            AdvanceSpring2019PromotionThrough(day);
             AdvanceWorldCupCareerThrough(day);
             return counted;
         }

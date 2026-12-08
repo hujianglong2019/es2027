@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -182,22 +181,10 @@ namespace ESportsClub.Editor
                             .All(match => final.GetAiResult(match)?.WinnerSide == restored.GetAiResult(match).WinnerSide),
                         "All three 2019 divisions must restore the same final rankings and results.");
                 }
-                bool rejected = false;
-                try
-                {
-                    Reload(final, new DateTime(2019, 7, 1));
-                }
-                catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-                {
-                    rejected = true;
-                }
-                Require(rejected, "A save must not invent the yet-unavailable 2019 summer season.");
-                dateButton.onClick.Invoke();
-                Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2019 春季积分榜" &&
-                    calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&
-                        label.text.Contains("常规赛结束")),
-                    "The May 29 calendar must show the settled 2019 standings.");
-                calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
+                var (postseason, postseasonDay) = Reload(final, close.AddDays(1));
+                Require(postseasonDay == close.AddDays(1) &&
+                    postseason.GetSpring2019Standings(221, postseasonDay).Rows.SequenceEqual(final.GetSpring2019Standings(221, close).Rows),
+                    "The original regular-season table must stay readable when the career enters the postseason.");
                 Debug.Log("2019 spring passed: actual November exchanges, December and January payroll, 221 promotion on January 1, 22 native BO1s, 374 AI fixtures, May 29 close and five-season reload.");
             }
             finally
