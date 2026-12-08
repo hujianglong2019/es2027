@@ -26,6 +26,7 @@ namespace ESportsClub.Club
             }
 
             public DateTime EndDate => StartDate.AddDays(DayCount);
+            public DateTime RenewalWindowStart => EndDate.AddDays(-90);
         }
 
         private readonly IReadOnlyList<int> starts, ends;

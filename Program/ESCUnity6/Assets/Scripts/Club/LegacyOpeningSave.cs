@@ -146,6 +146,7 @@ namespace ESportsClub.Club
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
+            public LegacyOpeningPayroll.Entry[] payroll;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -214,6 +215,7 @@ namespace ESportsClub.Club
                         completed.ReportRead = true;
                 }
                 league.Scouting.Restore(scouting, day);
+                league.Payroll.Restore(payroll, day);
                 return (league, day);
             }
         }
@@ -234,6 +236,7 @@ namespace ESportsClub.Club
                 automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),
                 welcomeRead = league.WelcomeMail?.IsRead == true,
                 construction = league.Construction.Capture(),
+                payroll = league.Payroll.Capture(),
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,

@@ -90,7 +90,9 @@ namespace ESportsClub.Club
             salaryAndExpiration.text = string.Format(CultureInfo.InvariantCulture, salaryFormat,
                 Dollars(contract.MonthlySalary), contract.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
             playerValue.text = valueLabel + " " + Dollars(contract.PlayerValue);
-            expiringSoon.SetActive((contract.EndDate - date).Days <= 90);
+            if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+                salaryAndExpiration.text += FormattableString.Invariant($"\n{contract.RenewalWindowStart:dd/MM/yyyy} 起可协商续约");
+            expiringSoon.SetActive(date.Date >= contract.RenewalWindowStart.Date);
             status.Show(member.Draft);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
             ability.Show(member, league);

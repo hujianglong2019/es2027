@@ -407,6 +407,7 @@ namespace ESportsClub.Editor
             ValidateStaffEditor(host.GetComponentInChildren<LegacyOpeningStaffEditView>(true), staffDetail, coach, observer, league);
             Click(back);
             ValidateHomeAndMailbox(picker.GetComponentInParent<Canvas>());
+            LegacyOpeningPayrollValidation.Run(picker.GetComponentInParent<Canvas>());
         }
 
         private static void ValidateLiveFacilityEntry(LegacyOpeningPreview host)

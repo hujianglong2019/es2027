@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
-    public sealed class LegacyOpeningMailbox : MonoBehaviour
+    public sealed partial class LegacyOpeningMailbox : MonoBehaviour
     {
         [Serializable]
         private sealed class FriendlyCard
@@ -77,6 +77,7 @@ namespace ESportsClub.Club
             if (facilityReceipt != null)
                 facilityReceipt.transform.parent.gameObject.SetActive(false);
             showingFacility = false;
+            HidePayroll();
             Refresh();
         }
 
@@ -117,11 +118,14 @@ namespace ESportsClub.Club
             }
             else if (facilityGroup != null)
                 facilityGroup.gameObject.SetActive(false);
-            noMessage.gameObject.SetActive(!visible && !facilityVisible);
+            var payrollReport = RefreshPayrollGroups();
+            noMessage.gameObject.SetActive(!visible && !facilityVisible && payrollReport == null);
             LayoutGroups(true);
             list.StopMovement();
             list.verticalNormalizedPosition = 1;
-            if (facilityVisible && (!visible || !report.ReportRead || showingFacility))
+            if (payrollReport != null && (category.value == FinanceCategory || league.Payroll.HasPending))
+                OpenPayroll(payrollReport);
+            else if (facilityVisible && (!visible || !report.ReportRead || showingFacility))
                 OpenFacilityReport();
             else if (visible)
                 OpenWelcome();
@@ -131,6 +135,7 @@ namespace ESportsClub.Club
 
         private void OpenWelcome()
         {
+            HidePayroll();
             var letter = league.WelcomeMail;
             if (league.FriendlyFixtures.Count != friendlies.Length)
                 throw new InvalidOperationException("Welcome mail requires both scheduled friendlies.");
@@ -158,6 +163,7 @@ namespace ESportsClub.Club
             var report = league.FacilityMail;
             if (report == null)
                 return;
+            HidePayroll();
             if (facilityReceipt == null)
             {
                 var original = (RectTransform)message.transform;
@@ -224,6 +230,7 @@ namespace ESportsClub.Club
                     rect.anchoredPosition = position;
                 y += group.StepLayout(immediate) + gap;
             }
+            LayoutPayrollGroups(ref y, gap, immediate);
             if (facilityGroup != null && facilityGroup.gameObject.activeSelf)
             {
                 var rect = (RectTransform)facilityGroup.transform;

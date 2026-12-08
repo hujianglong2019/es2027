@@ -172,7 +172,7 @@ namespace ESportsClub.Club
             continueLabel.text = continueText;
             email.SetSelected(false);
             UpdateUnread();
-            if (league.WelcomeMail is { IsRead: false })
+            if (league.WelcomeMail is { IsRead: false } || league.Payroll.HasPending)
                 OpenEmail();
         }
 
@@ -184,7 +184,7 @@ namespace ESportsClub.Club
             if (ResumeDraft())
                 return;
             CloseRoster();
-            if (league.WelcomeMail is { IsRead: false })
+            if (league.WelcomeMail is { IsRead: false } || league.Payroll.HasPending)
             {
                 OpenEmail();
                 return;
@@ -212,12 +212,18 @@ namespace ESportsClub.Club
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
                 league.Construction.AdvanceThrough(currentDate);
+                league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
+                if (league.Payroll.HasPending)
+                    break;
             }
             advancing = null;
             continueButton.interactable = true;
-            TryShowMatchDay(currentDate, isFixtureFinished);
+            if (league.Payroll.HasPending)
+                OpenEmail();
+            else
+                TryShowMatchDay(currentDate, isFixtureFinished);
         }
 
         private void StopCalendar()
@@ -237,7 +243,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || mobaResult?.IsOpen == true ||
+            if (draftBoard != null || mobaResult?.IsOpen == true || league.Payroll.HasPending ||
                 !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
 
@@ -467,6 +473,12 @@ namespace ESportsClub.Club
             if (mailbox == null)
             {
                 mailbox = Instantiate(mailboxPrefab, transform, false);
+                mailbox.PayrollChanged += () =>
+                {
+                    RefreshBalance();
+                    UpdateUnread();
+                    CheckpointChanged?.Invoke(currentDate);
+                };
                 mailbox.FacilityReportRead += () =>
                 {
                     UpdateUnread();

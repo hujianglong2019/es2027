@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningPayroll
+    {
+        [Serializable]
+        internal struct Line
+        {
+            public string name;
+            public long salary;
+
+            internal Line(string name, long salary) => (this.name, this.salary) = (name, salary);
+        }
+
+        [Serializable]
+        internal struct Entry
+        {
+            public long dueTicks;
+            public Line[] salaries;
+            public bool read, paid;
+        }
+
+        internal sealed class Statement
+        {
+            internal DateTime Day { get; }
+            internal IReadOnlyList<Line> Salaries { get; }
+            internal long Amount { get; }
+            internal bool IsRead { get; set; }
+            internal bool IsPaid { get; set; }
+
+            internal Statement(DateTime day, Line[] salaries, bool isRead = false, bool isPaid = false)
+            {
+                Day = day;
+                Salaries = Array.AsReadOnly(salaries);
+                Amount = salaries.Sum(line => line.salary);
+                IsRead = isRead;
+                IsPaid = isPaid;
+            }
+
+            internal Entry Capture() => new()
+            {
+                dueTicks = Day.Ticks,
+                salaries = Salaries.ToArray(),
+                read = IsRead,
+                paid = IsPaid
+            };
+        }
+
+        private readonly LegacyOpeningLeague league;
+        private readonly List<Statement> statements = new();
+
+        internal bool HasPending => statements.Any(statement => !statement.IsPaid);
+        internal int UnreadCount => statements.Count(statement => !statement.IsRead);
+
+        internal LegacyOpeningPayroll(LegacyOpeningLeague league) => this.league = league;
+
+        // EMFinance.Continue creates a report on the last calendar day.
+        internal void ProcessDay(DateTime date)
+        {
+            var day = date.Date;
+            if (day < league.OpeningDate || day.Day != DateTime.DaysInMonth(day.Year, day.Month) ||
+                !league.Settings.IsEmailEnabled(Email.FinanceMonthReport) ||
+                statements.Any(statement => statement.Day == day))
+                return;
+
+            var salaries = league.PlayerTeam.Members.Select(member =>
+                new Line(member.Draft.PlayerIdentity.Nickname, member.Contract.MonthlySalary)).ToList();
+            var coach = league.Coach.Value;
+            var observer = league.Observer.Value;
+            salaries.Add(new Line(coach.Staff.Name, coach.MonthlySalary));
+            salaries.Add(new Line(observer.Staff.Name, observer.MonthlySalary));
+            statements.Add(new Statement(day, salaries.ToArray()));
+        }
+
+        internal IEnumerable<Statement> VisibleStatements(DateTime now) =>
+            statements.Where(statement => !statement.IsPaid || statement.Day >= now.Date.AddDays(-30))
+                .OrderByDescending(statement => statement.Day);
+
+        internal bool TryPay(Statement statement)
+        {
+            if (statement == null || statement.IsPaid || !statements.Contains(statement))
+                return false;
+            league.DebitPayroll(statement.Amount);
+            statement.IsRead = statement.IsPaid = true;
+            return true;
+        }
+
+        internal Entry[] Capture() => statements.Select(statement => statement.Capture()).ToArray();
+
+        internal void Restore(Entry[] entries, DateTime checkpointDay)
+        {
+            if (entries == null || entries.Length == 0)
+                return;
+            if (statements.Count != 0)
+                throw new InvalidOperationException("Restore payroll only into a fresh opening club.");
+
+            var restored = new List<Statement>();
+            var days = new HashSet<DateTime>();
+            foreach (var entry in entries)
+            {
+                var day = new DateTime(entry.dueTicks);
+                if (day != day.Date || day < league.OpeningDate || day > checkpointDay.Date ||
+                    day.Day != DateTime.DaysInMonth(day.Year, day.Month) || !days.Add(day) ||
+                    entry.salaries?.Length != league.PlayerTeam.Members.Count + 2 ||
+                    entry.salaries.Any(line => string.IsNullOrWhiteSpace(line.name) || line.salary < 0) ||
+                    (entry.paid && !entry.read))
+                    throw new InvalidDataException("Invalid opening payroll journal.");
+
+                restored.Add(new Statement(day, (Line[])entry.salaries.Clone(), entry.read, entry.paid));
+            }
+
+            long settled = restored.Where(statement => statement.IsPaid).Sum(statement => statement.Amount);
+            league.DebitPayroll(settled);
+            statements.AddRange(restored);
+        }
+    }
+}
