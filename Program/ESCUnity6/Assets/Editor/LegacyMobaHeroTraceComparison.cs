@@ -18,28 +18,26 @@ namespace ESportsClub.Editor
 
         internal static IEnumerable<string> Compare(string original, string native, int originalEnd, int nativeEnd)
         {
-            var originalHeroes = ReadHeroes(Path.Combine(original, "heroes-full.csv"), originalEnd);
-            var nativeHeroes = ReadHeroes(Path.Combine(native, "heroes-full.csv"), nativeEnd);
-            string ShowHeroKey((int Tick, int Side, int Role) key) => $"tick {key.Tick} {ShowPlayerKey((key.Side, key.Role))}";
+            string originalHeroesPath = Path.Combine(original, "heroes-full.csv");
+            if (File.Exists(originalHeroesPath))
+            {
+                foreach (string line in CompareHeroFrames(originalHeroesPath, Path.Combine(native, "heroes-full.csv"),
+                    originalEnd, nativeEnd))
+                    yield return line;
+            }
+            else
+                yield return "Full original hero reference unavailable (heroes-full.csv). Opening and scoreboard checks still apply.";
 
-            var expectedOriginal = HeroKeysThrough(originalEnd);
-            var expectedNative = HeroKeysThrough(nativeEnd);
-            yield return $"Hero frame coverage: original ticks {LegacyMobaMatchClock.StartingTick} through {originalEnd}; " +
-                $"native ticks {LegacyMobaMatchClock.StartingTick} through {nativeEnd}.";
-            yield return Missing("Original missing hero rows", expectedOriginal, originalHeroes.Keys, ShowHeroKey);
-            yield return Missing("Native missing hero rows", expectedNative, nativeHeroes.Keys, ShowHeroKey);
-            yield return Missing("Hero rows only in original", originalHeroes.Keys, nativeHeroes.Keys, ShowHeroKey);
-            yield return Missing("Hero rows only in native", nativeHeroes.Keys, originalHeroes.Keys, ShowHeroKey);
+            string originalPlayersPath = Path.Combine(original, "players.csv");
+            if (!File.Exists(originalPlayersPath))
+            {
+                yield return "Original terminal player reference unavailable (players.csv).";
+                yield break;
+            }
 
-            var sharedFrames = originalHeroes.Keys.Intersect(nativeHeroes.Keys).OrderBy(key => key).ToArray();
-            yield return Measure("Hero tile", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Tile, ShowHeroKey);
-            yield return Measure("Hero next step", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Next, ShowHeroKey);
-            yield return Measure("Hero target", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Target, ShowHeroKey);
-            yield return Measure("Hero HP", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Hp, ShowHeroKey);
-
-            var originalPlayers = ReadFinalPlayers(Path.Combine(original, "players.csv"));
+            var originalPlayers = ReadFinalPlayers(originalPlayersPath);
             var nativePlayers = ReadFinalPlayers(Path.Combine(native, "players.csv"));
-            var expectedPlayers = expectedOriginal.Where(key => key.Tick == originalEnd).Select(key => (key.Side, key.Role));
+            var expectedPlayers = HeroKeysThrough(originalEnd).Where(key => key.Tick == originalEnd).Select(key => (key.Side, key.Role));
             yield return Missing("Original missing final players", expectedPlayers, originalPlayers.Keys, ShowPlayerKey);
             yield return Missing("Native missing final players", expectedPlayers, nativePlayers.Keys, ShowPlayerKey);
 
@@ -52,6 +50,35 @@ namespace ESportsClub.Editor
             yield return Measure("Final assists", sharedPlayers, originalPlayers, nativePlayers, player => player.Assists, ShowPlayerKey);
             yield return Measure("Final last hits", sharedPlayers, originalPlayers, nativePlayers, player => player.LastHits, ShowPlayerKey);
             yield return Measure("Final gold", sharedPlayers, originalPlayers, nativePlayers, player => player.Gold, ShowPlayerKey);
+        }
+
+        private static IEnumerable<string> CompareHeroFrames(string originalPath, string nativePath, int originalEnd, int nativeEnd)
+        {
+            var originalHeroes = ReadHeroes(originalPath, originalEnd);
+            var nativeHeroes = ReadHeroes(nativePath, nativeEnd);
+            string ShowHeroKey((int Tick, int Side, int Role) key) => $"tick {key.Tick} {ShowPlayerKey((key.Side, key.Role))}";
+
+            var expectedOriginal = HeroKeysThrough(originalEnd);
+            var expectedNative = HeroKeysThrough(nativeEnd);
+            yield return $"Hero frame coverage: original ticks {LegacyMobaMatchClock.StartingTick} through {originalEnd}; " +
+                $"native ticks {LegacyMobaMatchClock.StartingTick} through {nativeEnd}.";
+            yield return Missing("Original missing hero rows", expectedOriginal, originalHeroes.Keys, ShowHeroKey);
+            yield return Missing("Native missing hero rows", expectedNative, nativeHeroes.Keys, ShowHeroKey);
+            yield return Missing("Hero rows only in original", originalHeroes.Keys, nativeHeroes.Keys, ShowHeroKey);
+            yield return Missing("Hero rows only in native", nativeHeroes.Keys, originalHeroes.Keys, ShowHeroKey);
+
+            var sharedFrames = originalHeroes.Keys.Intersect(nativeHeroes.Keys).OrderBy(key => key).ToArray();
+            yield return Measure("Hero tile", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Tile, ShowHeroKey, value => value.X is null || value.Y is null);
+            yield return Measure("Hero next step", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Next, ShowHeroKey, value => value.X is null || value.Y is null);
+            yield return Measure("Hero target", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Target, ShowHeroKey, value => value.X is null || value.Y is null);
+            yield return Measure("Hero HP", sharedFrames, originalHeroes, nativeHeroes, frame => frame.Hp, ShowHeroKey, value => value is null);
+            var hpDifferences = sharedFrames.Select(key => (Original: originalHeroes[key].Hp, Native: nativeHeroes[key].Hp))
+                .Where(pair => pair.Original.HasValue && pair.Native.HasValue)
+                .Select(pair => Math.Abs((double)pair.Original.Value - pair.Native.Value)).ToArray();
+            const double diagnosticThreshold = 0.001;
+            yield return hpDifferences.Length == 0
+                ? "Hero HP magnitude: no shared rows with both values."
+                : FormattableString.Invariant($"Hero HP magnitude: maximum absolute difference {hpDifferences.Max():R}; {hpDifferences.Count(delta => delta > diagnosticThreshold)}/{hpDifferences.Length} rows exceed {diagnosticThreshold}.");
         }
 
         private static string ShowPlayerKey((int Side, int Role) key) =>
@@ -73,11 +100,16 @@ namespace ESportsClub.Editor
         }
 
         private static string Measure<TKey, TRow, TValue>(string label, IReadOnlyList<TKey> shared,
-            Dictionary<TKey, TRow> original, Dictionary<TKey, TRow> native, Func<TRow, TValue> field, Func<TKey, string> showKey)
+            Dictionary<TKey, TRow> original, Dictionary<TKey, TRow> native, Func<TRow, TValue> field, Func<TKey, string> showKey,
+            Func<TValue, bool> isMissing = null)
         {
-            var changed = shared.Where(key => !EqualityComparer<TValue>.Default.Equals(field(original[key]), field(native[key])))
-                .ToArray();
+            bool MissingValue(TKey key) => isMissing != null && (isMissing(field(original[key])) || isMissing(field(native[key])));
+            var changed = shared.Where(key => MissingValue(key) ||
+                !EqualityComparer<TValue>.Default.Equals(field(original[key]), field(native[key]))).ToArray();
+            int incomplete = changed.Count(MissingValue);
             string count = $"{label}: {changed.Length}/{shared.Count} shared rows differ.";
+            if (incomplete != 0)
+                count += $" Missing values on {incomplete} shared rows.";
             if (changed.Length == 0)
                 return count;
 
@@ -89,20 +121,22 @@ namespace ESportsClub.Editor
         private static string ShowValue<TValue>(TValue value) => value switch
         {
             float scalar => scalar.ToString("R", CultureInfo.InvariantCulture),
-            ValueTuple<float, float> pair => FormattableString.Invariant($"({pair.Item1:R}, {pair.Item2:R})"),
+            ValueTuple<float?, float?> pair => $"({ShowValue(pair.Item1)}, {ShowValue(pair.Item2)})",
+            null => "<missing>",
             _ => Convert.ToString(value, CultureInfo.InvariantCulture)
         };
 
         private static Dictionary<(int Tick, int Side, int Role),
-            ((float X, float Y) Tile, (float X, float Y) Target, (float X, float Y) Next, float Hp)>
+            ((float? X, float? Y) Tile, (float? X, float? Y) Target, (float? X, float? Y) Next, float? Hp)>
             ReadHeroes(string path, int terminalTick) => ReadRows(path, HeroColumns, cells =>
             {
                 int tick = Integer(cells[0]), side = Integer(cells[1]), role = Integer(cells[2]);
                 if (tick < LegacyMobaMatchClock.StartingTick || tick > terminalTick)
                     throw new InvalidDataException($"Hero frame tick {tick} is outside the scoreboard timeline.");
                 ValidateLineupSlot(side, role);
-                return ((tick, side, role), ((Number(cells[3]), Number(cells[4])), (Number(cells[5]), Number(cells[6])),
-                    (Number(cells[7]), Number(cells[8])), Number(cells[9])));
+                return ((tick, side, role), ((FrameNumber(cells[3]), FrameNumber(cells[4])),
+                    (FrameNumber(cells[5]), FrameNumber(cells[6])), (FrameNumber(cells[7]), FrameNumber(cells[8])),
+                    FrameNumber(cells[9])));
             });
 
         private static Dictionary<(int Side, int Role), (int Hero, int Kills, int Deaths, int Assists, int LastHits, float Gold)>
@@ -123,6 +157,8 @@ namespace ESportsClub.Editor
         }
 
         private static int Integer(string cell) => int.Parse(cell, CultureInfo.InvariantCulture);
+
+        private static float? FrameNumber(string cell) => string.IsNullOrWhiteSpace(cell) ? null : Number(cell);
 
         private static float Number(string cell)
         {

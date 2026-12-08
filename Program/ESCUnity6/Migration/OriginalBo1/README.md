@@ -58,7 +58,7 @@ To include the comparison in the normal UI and save regression, use `-batchmode 
 
 Both entry points verify the original scoreboard digest and reconstruct the actual seed-1729 drafted lineup. The native simulation exports its own match and writes its results to `original-native-diff.txt`. The scoreboard comparison still requires identical bytes. Both sides have a provisional score of 1 before a winner is decided, matching the original scoreboard's storage convention.
 
-Hero movement and HP are compared by tick, side and role. The report gives the number of differing shared rows and the first difference for each field, and lists missing rows and rows present in only one trace. Terminal KDA, last hits and gold are compared by side and role at each engine's own terminal tick. HP and gold use exact single-precision values. Hero differences are reported without failing the scoreboard regression.
+Hero movement and HP are compared by tick, side and role. The report gives the number of differing shared rows and the first difference for each field, and lists missing rows, blank hero values and rows present in only one trace. Terminal KDA, last hits and gold are compared by side and role at each engine's own terminal tick. HP and gold use exact single-precision values. The HP summary also reports the maximum absolute difference and the number of rows with an absolute difference greater than 0.001 HP, independent of the strict mismatch count. Hero differences are reported without failing the scoreboard regression. Older original recordings without `heroes-full.csv` retain the scoreboard and opening checks, with full hero coverage marked unavailable.
 
 ### Measured on Unity 6 commit 698a956
 
