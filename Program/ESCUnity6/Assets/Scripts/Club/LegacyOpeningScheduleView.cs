@@ -38,6 +38,7 @@ namespace ESportsClub.Club
         private LegacyOpeningStandingsView standings;
         private LegacyOpeningAiResultsView aiResults;
         private LegacyOpeningMatchDayView matchDay;
+        private LegacyOpeningWorldCupView worldCup;
         private bool standingsOpen, aiResultsOpen;
         private LegacyOpeningLeague league;
         private DateTime today, month, firstMonth, lastMonth;
@@ -62,7 +63,8 @@ namespace ESportsClub.Club
             monthTitle = Label("Month", panel, font, string.Empty, 24, new Vector2(0.40f, 0.88f), new Vector2(0.60f, 0.985f));
             previous = MakeButton("Previous Month", panel, font, "‹", 0.35f, 0.39f, () => MoveMonth(-1));
             next = MakeButton("Next Month", panel, font, "›", 0.61f, 0.65f, () => MoveMonth(1));
-            var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", 0.70f, 0.86f, ToggleStandings);
+            var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", 0.69f, 0.78f, ToggleStandings);
+            MakeButton("Open World Cups", panel, font, "世界赛", 0.785f, 0.875f, OpenWorldCup);
             if (showCup != null)
                 MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
@@ -171,13 +173,25 @@ namespace ESportsClub.Club
             aiResults.Show(league, day);
         }
 
-        private void ToggleStandings() => SetStandingsOpen(!standingsOpen && !aiResultsOpen && matchDay?.IsOpen != true);
+        private void OpenWorldCup()
+        {
+            SetStandingsOpen(false);
+            title.text = league.OpeningDate.Year + " 世界赛";
+            standingsToggleLabel.text = "赛程";
+            SetCalendarVisible(false);
+            worldCup ??= new LegacyOpeningWorldCupView(panel, font);
+            worldCup.Show(league, today);
+        }
+
+        private void ToggleStandings() =>
+            SetStandingsOpen(!standingsOpen && !aiResultsOpen && matchDay?.IsOpen != true && worldCup?.IsOpen != true);
 
         private void SetStandingsOpen(bool open)
         {
             aiResultsOpen = false;
             aiResults?.Close();
             matchDay?.Close();
+            worldCup?.Close();
             standingsOpen = open;
             title.text = open ? "联赛积分榜" : "俱乐部赛程";
             standingsToggleLabel.text = open ? "赛程" : "积分榜";

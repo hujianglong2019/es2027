@@ -160,6 +160,7 @@ namespace ESportsClub.Club
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
             public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs;
+            public LegacyOpeningLeague.WorldCupCareer.Saved[] worldCupCareer;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningScouting.Assignment[] scouting;
@@ -279,6 +280,7 @@ namespace ESportsClub.Club
                 league.FinishRestoringOpeningCups(day);
                 if (cupRegistrations is { Length: > 0 })
                     league.CupRegistration.Restore(cupRegistrations, day);
+                league.RestoreWorldCupCareer(worldCupCareer, day);
                 return (league, day);
             }
         }
@@ -317,6 +319,7 @@ namespace ESportsClub.Club
                 topLeagueResults = league.CaptureTopLeague(day),
                 topPromotionAiPlayoff = league.CaptureTopPromotionAiPlayoff(day),
                 winterPlayoffs = league.CaptureWinterPlayoffs(day),
+                worldCupCareer = league.CaptureWorldCupCareer(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
                     .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),
