@@ -2,6 +2,8 @@
 
 本目录记录 Unity 6 的可玩功能、迁移边界和验收证据。跨模块工作见[迁移待办](migration-backlog.md)，Steam 安装版的观察记录见[原版实机核对](steam-reference.md)。
 
+[观战与邮件差异核对](ui-parity-audit.md)记录了重点界面的原版对照和后续验收场景。
+
 | 模块 | 文档 |
 | --- | --- |
 | 开档、标题菜单和存档 | [本地生涯入口](modules/career-entry.md) |

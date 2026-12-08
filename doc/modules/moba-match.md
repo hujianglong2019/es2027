@@ -4,6 +4,8 @@
 
 ## 核对与验收
 
+- [MOBA 观战原版差异](../ui-parity-audit.md#moba-观战)记录了地图、十人栏、详情、经济曲线和伤害统计的缺项。已有原生比赛可运行的结论只覆盖模拟和结果链。
+
 - [原版匹配轨迹与复现说明](../../Program/ESCUnity6/Migration/OriginalBo1/README.md)。
 - [Unity 6 原轨迹对照](../../Program/ESCUnity6/Migration/Unity6OriginalBo1/README.md)。
 - 变更技巧、伤病或士气后，重跑健康基线和实际生效用例，覆盖跨局换人与系列赛重载。

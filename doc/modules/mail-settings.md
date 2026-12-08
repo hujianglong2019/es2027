@@ -4,6 +4,8 @@
 
 ## 核对与验收
 
+- [邮件原版差异](../ui-parity-audit.md#邮件)记录了日期分组、专用正文、发件人和赞助资源，以及尚未接通的来信。
+
 - 原版 EMEmail、UIEmail、邮件内容控制器及设置。
 - Unity 入口 RunClubSocial、RunPlayerTraining、RunWorldCup2023，分别覆盖延期、完成确认和赛程阻塞。
 - 新增邮件时测试屏蔽、可用时的自动确认、同日多邮件，以及重载后的未读和日期状态。
