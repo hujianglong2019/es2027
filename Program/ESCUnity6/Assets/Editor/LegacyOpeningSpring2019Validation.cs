@@ -67,7 +67,8 @@ namespace ESportsClub.Editor
                 var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
                 var decemberPayroll = new DateTime(2018, 12, 31);
                 var januaryPayroll = new DateTime(2019, 1, 31);
-                foreach (var boundary in new[] { decemberPayroll, newYear, januaryPayroll, first })
+                var februaryRegistration = new DateTime(2019, 2, 1);
+                foreach (var boundary in new[] { decemberPayroll, newYear, januaryPayroll, februaryRegistration, first })
                 {
                     advance.onClick.Invoke();
                     double deadline = Time.realtimeSinceStartupAsDouble + 18;
@@ -79,13 +80,36 @@ namespace ESportsClub.Editor
                         "The actual scheduled division must change only on January 1.");
                     if (boundary == decemberPayroll || boundary == januaryPayroll)
                     {
-                        var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
-                            .SingleOrDefault(button => button.name == "Confirm Payroll");
+                        if (boundary == decemberPayroll)
+                        {
+                            (league, _) = Reload(league, boundary);
+                            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, boundary });
+                        }
+                        var pay = CareerButton(home, "Confirm Payroll");
                         Require(pay != null && pay.IsInteractable(), "The original payroll mailbox must pause at each month end.");
+                        long before = league.Balance;
+                        long wageBill = (long)typeof(LegacyOpeningLeague).GetMethod("MonthlyPayrollOn", Internal)
+                            .Invoke(league, new object[] { boundary });
                         pay.onClick.Invoke();
+                        pay.onClick.Invoke();
+                        Require(league.Balance == before - wageBill, "The real month-end bill must debit actual salaries once.");
+                    }
+                    else if (boundary == newYear)
+                    {
+                        (league, _) = Reload(league, boundary);
+                        homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, boundary });
+                        league = Validate2019WinterTransfer(home, league, boundary);
+                    }
+                    else if (boundary == februaryRegistration)
+                    {
+                        var skip = CareerButton(home, "Skip Cup Registration");
+                        Require(skip != null && skip.IsInteractable(),
+                            "On February 1 the new edition must issue its own cup registration mail.");
+                        skip.onClick.Invoke();
                     }
                 }
 
+                var dateButton = (Button)homeType.GetField("dateButton", Internal).GetValue(home);
                 var due = league.GetDuePlayerFixture(first, _ => false);
                 Require(due is { BestOf: 1, CompetitionId: 221 } && due.Date == first.AddHours(11) &&
                     league.GetStandings(first).SettledAiMatches == 5 && league.AdvanceAiMatchesThrough(first) == 0,
@@ -101,6 +125,11 @@ namespace ESportsClub.Editor
                 Require(played?.Statistics != null && card?.gameObject.activeInHierarchy == true &&
                     league.GetStandings(first).SettledMatches == 6, "The 2019 opener must produce a persisted native scorecard.");
                 card.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+                dateButton.onClick.Invoke();
+                var calendar = home.transform.Find("Club Schedule/Schedule Panel");
+                Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2019 春季赛程",
+                    "The club calendar must show the current 2019 spring.");
+                calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
 
                 var (restored, resumed) = Reload(league, first);
                 var canonical = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod("GetSpring2019PlayerFixture", Internal)
@@ -163,6 +192,12 @@ namespace ESportsClub.Editor
                     rejected = true;
                 }
                 Require(rejected, "A save must not invent the yet-unavailable 2019 summer season.");
+                dateButton.onClick.Invoke();
+                Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2019 春季积分榜" &&
+                    calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&
+                        label.text.Contains("常规赛结束")),
+                    "The May 29 calendar must show the settled 2019 standings.");
+                calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
                 Debug.Log("2019 spring passed: actual November exchanges, December and January payroll, 221 promotion on January 1, 22 native BO1s, 374 AI fixtures, May 29 close and five-season reload.");
             }
             finally
@@ -170,6 +205,64 @@ namespace ESportsClub.Editor
                 Object.DestroyImmediate(home.gameObject);
             }
         }
+
+        private static LegacyOpeningLeague Validate2019WinterTransfer(LegacyOpeningHomeView home, LegacyOpeningLeague league, DateTime day)
+        {
+            var notice = CareerButton(home, "Open Winter Transfer Market");
+            Require(notice != null && notice.IsInteractable() &&
+                home.GetComponentsInChildren<Text>().Any(label => label.name == "Winter Window Dates" &&
+                    label.text.Contains("2019/01/01") && label.text.Contains("2019/01/30")),
+                "January 1 must reopen the unacknowledged original winter market notice after reload.");
+            var market = typeof(LegacyOpeningLeague).GetProperty("ContractMarket", Internal).GetValue(league);
+            var windowOpen = market.GetType().GetMethod("WindowOpen", Internal);
+            bool OpenOn(DateTime when) => (bool)windowOpen.Invoke(market, new object[] { when });
+            Require(!OpenOn(day.AddDays(-1)) && OpenOn(day) && OpenOn(day.AddDays(29)) && !OpenOn(day.AddDays(30)),
+                "The original January window is open from January 1 through January 30.");
+
+            // This route controls prior promotion ranks, so grant points in the fixture to exercise a real purchase.
+            typeof(LegacyOpeningLeague).GetMethod("EarnCupPoints", Internal).Invoke(league, new object[] { 500 });
+            notice.onClick.Invoke();
+            var listings = ((System.Collections.IEnumerable)market.GetType().GetMethod("Listings", Internal)
+                .Invoke(market, new object[] { day })).Cast<object>().ToArray();
+            T Field<T>(object item, string name) => (T)item.GetType().GetField(name, Internal | BindingFlags.Public).GetValue(item);
+            var transferBlock = market.GetType().GetMethod("TransferBlock", Internal);
+            object listing = listings.Where(item => Field<int>(item, "SellerLevel") == 3 &&
+                !league.Teams.Any(team => team.Id == Field<LegacyOpeningLeague.LeagueTeam>(item, "Seller").Id) &&
+                (string)transferBlock.Invoke(market, new[] { item, (object)day }) == string.Empty)
+                .OrderBy(item => Field<long>(item, "Cash")).FirstOrDefault();
+            Require(listing != null, "The market must offer an actual 2019 221 seller from the companion roster.");
+            int index = Array.IndexOf(listings, listing);
+            for (int page = 0; page < index / 10; page++)
+                CareerButton(home, "Next Contract Page").onClick.Invoke();
+            home.GetComponentsInChildren<Button>().Where(button => button.name == "Contract Candidate")
+                .ElementAt(index % 10).onClick.Invoke();
+            var confirm = CareerButton(home, "Confirm Contract Transaction");
+            Require(confirm != null && confirm.IsInteractable(), "The new market must accept the eligible listing.");
+            var player = Field<LegacyOpeningLeague.LeagueMember>(listing, "Player");
+            var seller = Field<LegacyOpeningLeague.LeagueTeam>(listing, "Seller");
+            long balance = league.Balance - Field<long>(listing, "Cash");
+            int points = league.CupPoints - Field<int>(listing, "CupPoints");
+            confirm.onClick.Invoke();
+            Require(league.Balance == balance && league.CupPoints == points &&
+                league.ResolveFixtureClub(seller.OriginalSlotClubId).Members.All(member => member.Id != player.Id),
+                "Buying from the actual companion club must update its roster and debit the quoted resources.");
+            CareerButton(home, "Close Contract Market").onClick.Invoke();
+            CareerButton(home, "Close Free Market").onClick.Invoke();
+
+            var (restored, resumed) = Reload(league, day);
+            typeof(LegacyOpeningHomeView).GetMethod("Show", Internal).Invoke(home, new object[] { restored, resumed });
+            var roster = (IEnumerable<LegacyOpeningLeague.LeagueMember>)typeof(LegacyOpeningLeague)
+                .GetProperty("AllPlayerMembers", Internal).GetValue(restored);
+            Require(restored.Balance == balance && restored.CupPoints == points && roster.Any(member => member.Id == player.Id) &&
+                restored.ResolveFixtureClub(seller.OriginalSlotClubId).Members.All(member => member.Id != player.Id) &&
+                CareerButton(home, "Acknowledge Winter Transfer") == null,
+                "The winter purchase and acknowledgement must both survive January 1 reload without appearing again.");
+            Debug.Log("2019 winter market passed: original January dates, persistent mailbox acknowledgement, real companion-club purchase and reload.");
+            return restored;
+        }
+
+        private static Button CareerButton(LegacyOpeningHomeView home, string name) =>
+            home.GetComponentsInChildren<Button>().SingleOrDefault(button => button.name == name);
 
         private static void ValidateSpring2019Rosters(LegacyOpeningLeague league, DateTime newYear, DateTime first, DateTime last)
         {

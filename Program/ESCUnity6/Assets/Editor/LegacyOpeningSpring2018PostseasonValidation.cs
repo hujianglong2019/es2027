@@ -122,6 +122,9 @@ namespace ESportsClub.Editor
                         yield return null;
                     Require(CurrentDate() == start && career.GetEnrolledLeagueId(start) == upcomingLeague,
                         "The actual May playoff membership must take effect at the July calendar breakpoint.");
+                    var skip = CareerButton(home, "Skip Cup Registration");
+                    Require(skip != null && skip.IsInteractable(), "The annual July edition must have its own invitation.");
+                    skip.onClick.Invoke();
                     var summer = ValidateSummer2018(home, advance, career, start);
                     while (summer.MoveNext())
                         yield return summer.Current;

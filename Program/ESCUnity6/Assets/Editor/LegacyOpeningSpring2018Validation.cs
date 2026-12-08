@@ -60,7 +60,15 @@ namespace ESportsClub.Editor
             deadline = Time.realtimeSinceStartupAsDouble + 8;
             while ((CurrentDate() != firstDay || home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null) &&
                 Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                if (CurrentDate() == new DateTime(2018, 2, 1) && CareerButton(home, "Skip Cup Registration") is { } skip &&
+                    skip.IsInteractable() && advance.IsInteractable())
+                {
+                    skip.onClick.Invoke();
+                    advance.onClick.Invoke();
+                }
                 yield return null;
+            }
 
             var fixture = league.GetDuePlayerFixture(firstDay, _ => false);
             Require(CurrentDate() == firstDay && fixture is { BestOf: 1 } && fixture.CompetitionId == activeLeague &&
