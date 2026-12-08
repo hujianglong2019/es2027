@@ -145,8 +145,10 @@ namespace ESportsClub.Editor
                 Require(league.Balance == cash + 400000 && league.CupPoints == points + 200 &&
                     league.GetWorldCupStatus(MidSeason, prizeDay).ChampionTeamId == playerId,
                     "The claimed reward and 2018 title must survive reload.");
-                ValidateDecemberWorldCup2018(league);
-                Debug.Log("2018 world career passed: five-region qualification, native BO1 and BO5, full BO5 reload, championship reward and December player entry.");
+                var december = ValidateDecemberWorldCup2018(league, home);
+                while (december.MoveNext())
+                    yield return december.Current;
+                Debug.Log("2018 world career passed: both events qualified from five-region tables, native BO1 and BO5, full BO5 reload and both original championship rewards.");
             }
             finally
             {
@@ -154,7 +156,7 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static void ValidateDecemberWorldCup2018(LegacyOpeningLeague league)
+        private static IEnumerator ValidateDecemberWorldCup2018(LegacyOpeningLeague league, LegacyOpeningHomeView home)
         {
             var july = new DateTime(2018, 7, 1);
             (league, _) = Reload(league, july);
@@ -180,6 +182,57 @@ namespace ESportsClub.Editor
                 league.GetWorldCupStatus(MidSeason, firstMatch).ChampionTeamId == playerId &&
                 league.GetWorldCupStatus(GlobalFinals, new DateTime(2017, 12, 31)).ChampionTeamId.HasValue,
                 "Reload must preserve the December native result and keep both years' editions separate.");
+
+            var knockoutDates = standings.Definition.KnockoutDates.Select(day => day.Date).ToArray();
+            int playerGroupGames = 1;
+            for (var day = firstMatch; day < knockoutDates[0]; day = day.AddDays(1))
+            {
+                league.AdvanceAiMatchesThrough(day);
+                while (league.GetDuePlayerFixture(day, _ => false) is { IsWorldCup: true, BestOf: 1 })
+                {
+                    PlayControlledWorldGame(league, day, true);
+                    playerGroupGames++;
+                }
+            }
+            Require(playerGroupGames == 6, "A Global Finals group must contain six player BO1s in the original rotation.");
+            foreach (var round in knockoutDates)
+            {
+                league.AdvanceAiMatchesThrough(round);
+                var due = league.GetDuePlayerFixture(round, _ => false);
+                Require(due is { IsWorldCup: true, CompetitionId: GlobalFinals, BestOf: 5 },
+                    "Each qualified Global Finals playoff round must be a playable BO5.");
+                if (round == knockoutDates[0])
+                    Require(RunNativeWorldGame(league, round, 20181218).Statistics != null,
+                        "The Global Finals quarterfinal must accept a native BO5 game.");
+                while (league.GetMobaResult(due) == null)
+                    PlayControlledWorldGame(league, round, true);
+            }
+
+            var finalDate = knockoutDates[^1];
+            var deliveryDay = finalDate.AddDays(1);
+            Require(league.GetWorldCupStatus(GlobalFinals, finalDate).ChampionTeamId == playerId,
+                "Winning the last December BO5 must settle the player's original Global Finals title.");
+            var homeType = typeof(LegacyOpeningHomeView);
+            homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, finalDate });
+            ((Button)homeType.GetField("continueButton", Internal).GetValue(home)).onClick.Invoke();
+            Button reward = null;
+            var date = homeType.GetProperty("CurrentDate", Internal);
+            double deadline = Time.realtimeSinceStartupAsDouble + 25;
+            while (Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                reward = home.GetComponentsInChildren<Button>().SingleOrDefault(button => button.name == "Confirm Cup Reward");
+                if ((DateTime)date.GetValue(home) == deliveryDay && reward != null)
+                    break;
+                yield return null;
+            }
+            Require(reward != null && reward.IsInteractable(), "The December 22 boundary must deliver the Global Finals prize.");
+            long balance = league.Balance;
+            int points = league.CupPoints;
+            reward.onClick.Invoke();
+            (league, _) = Reload(league, deliveryDay);
+            Require(league.Balance == balance + 1000000 && league.CupPoints == points + 200 &&
+                league.GetWorldCupStatus(GlobalFinals, deliveryDay).ChampionTeamId == playerId,
+                "The original Global Finals title and 1,000,000 cash and 200 points must survive December 22 reload.");
         }
 
         private static LegacyOpeningMobaMatchInput DraftWorldGame(LegacyOpeningLeague league, DateTime day, int seed)
