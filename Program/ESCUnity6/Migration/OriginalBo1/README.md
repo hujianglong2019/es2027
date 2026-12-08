@@ -112,3 +112,9 @@ A separate per-hero comparison found a red support path choice at tick 305 and a
 ### Full-match hero regression
 
 The clean replay of `f9d5582` compared all 5,590 hero rows from ticks 20 through 578 with no missing rows. The scoreboard was byte-identical. Targets matched on every row. Six next-step rows and six current-tile rows differed, first at ticks 304 and 305 for red support. The first HP difference was at tick 397 for blue support, with 1085.80969 HP in Unity 5 and 1097.6228 HP in Unity 6. HP differed on 218 rows. All ten final KDA, last-hit and gold records matched.
+
+### Native BO1 after river and tactic corrections
+
+The original river map refresh and per-encounter tactic lifetimes are restored by commit `a5b66fe`. For the February 3 seed-1729 fixture, the same 5,590 hero rows now agree on the current tile, next tile and target. Blue support has 1085.80969 HP at tick 397 in both engines.
+
+Strict single-precision comparison reports 204 HP rows with different final digits. The maximum absolute difference is 0.000244140625 HP, and no row exceeds 0.001 HP. The ten final KDA, last-hit and gold rows match, and the 1,116-row scoreboard CSV remains byte-identical to the reference.
