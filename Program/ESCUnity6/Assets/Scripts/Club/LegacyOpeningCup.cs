@@ -10,39 +10,58 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningLeague
     {
         internal static readonly string[] CupRoundNames = { "资格赛", "半决赛", "决赛" };
-        private readonly Dictionary<int, OpeningCup> openingCups = new();
+        private readonly Dictionary<(int Year, int Id), OpeningCup> openingCups = new();
 
-        internal IEnumerable<OpeningCup> OpeningCups => config.OpeningCups.Values
-            .Where(cup => (OpeningDate.Year - cup.FirstYear) % cup.RepeatYears == 0)
-            .OrderBy(cup => cup.BaseDay).Select(cup => GetOpeningCup(cup.Id));
+        internal IEnumerable<OpeningCup> OpeningCups => GetOpeningCups(OpeningDate.Year);
+        internal OpeningCup GetOpeningCup(int id) => GetOpeningCupEdition(id, OpeningDate.Year);
 
-        internal OpeningCup GetOpeningCup(int id)
+        internal IEnumerable<OpeningCup> GetOpeningCups(int year) => config.OpeningCups.Values
+            .Where(cup => year >= OpeningDate.Year && cup.OccursIn(year))
+            .OrderBy(cup => cup.BaseDay).Select(cup => GetOpeningCupEdition(cup.Id, year));
+
+        internal IEnumerable<OpeningCup> GetOpeningCupsForBrowser(DateTime day) =>
+            openingCups.Values.Where(cup => cup.Year < day.Year && cup.Entered).OrderBy(cup => cup.FirstDay).ToArray()
+                .Concat(GetOpeningCups(day.Year));
+
+        internal OpeningCup GetOpeningCupEdition(int id, int year)
         {
-            if (!openingCups.TryGetValue(id, out var cup))
+            if (!openingCups.TryGetValue((year, id), out var cup))
             {
                 if (!config.OpeningCups.TryGetValue(id, out var definition) ||
-                    (OpeningDate.Year - definition.FirstYear) % definition.RepeatYears != 0)
-                    throw new InvalidDataException($"Cup {id} is not available in this season.");
-                openingCups.Add(id, cup = new OpeningCup(this, definition));
+                    year < OpeningDate.Year || !definition.OccursIn(year))
+                    throw new InvalidDataException($"Cup {id} is not available in {year}.");
+                openingCups.Add((year, id), cup = new OpeningCup(this, definition, year));
             }
             return cup;
         }
 
         internal OpeningCup.Saved[] CaptureOpeningCups(DateTime day) => openingCups.Values
-            .Where(cup => cup.Entered).OrderBy(cup => cup.FirstDay).Select(cup => cup.Capture(day)).ToArray();
+            .Select(cup => cup.Capture(day)).Where(record => record != null)
+            .OrderBy(record => record.registrationTicks).ThenBy(record => record.cupId).ToArray();
 
-        internal void RestoreOpeningCups(OpeningCup.Saved legacy, OpeningCup.Saved[] saved, DateTime day, bool spring)
+        internal void RestoreOpeningCups(OpeningCup.Saved legacy, OpeningCup.Saved[] saved, DateTime day, bool spring) =>
+            RestoreOpeningCupRegistrations(legacy, saved, day,
+                spring ? OpeningDate : NextSeasonStartDate, spring ? NextSeasonStartDate : day.Date.AddDays(1));
+
+        internal void RestoreOpeningCupRegistrations(OpeningCup.Saved legacy, OpeningCup.Saved[] saved,
+            DateTime checkpointDay, DateTime startInclusive, DateTime endExclusive)
         {
-            var records = saved ?? Array.Empty<OpeningCup.Saved>();
+            IEnumerable<OpeningCup.Saved> records = saved ?? Array.Empty<OpeningCup.Saved>();
             if (legacy is { registrationTicks: > 0 })
-                records = records.Append(legacy).ToArray();
+                records = records.Append(legacy);
             foreach (var record in records)
             {
-                if (record == null || record.registrationTicks <= 0)
+                if (record == null || record.registrationTicks <= 0 || record.registrationTicks > checkpointDay.Date.Ticks)
                     throw new InvalidDataException("Invalid saved cup registration.");
-                var cup = GetOpeningCup(record.cupId == 0 ? OpeningCup.YouthCupId : record.cupId);
-                if ((cup.FirstDay < NextSeasonStartDate) == spring)
-                    cup.Restore(record, day);
+                var entered = new DateTime(record.registrationTicks);
+                int year = record.year == 0 ? entered.Year : record.year;
+                if (entered != entered.Date || entered < OpeningDate || entered.Year != year ||
+                    (record.cupId == 0 && year != OpeningDate.Year))
+                    throw new InvalidDataException("Invalid saved cup edition.");
+                if (entered < startInclusive.Date || entered >= endExclusive.Date)
+                    continue;
+                var cup = GetOpeningCupEdition(record.cupId == 0 ? OpeningCup.YouthCupId : record.cupId, year);
+                cup.Restore(record, checkpointDay);
             }
         }
 
@@ -57,14 +76,15 @@ namespace ESportsClub.Club
         {
             if (fixture.IsWorldCup)
                 return (GetWorldCupCompetitionName(fixture), GetWorldCupRoundName(fixture));
-            var cup = GetOpeningCup(fixture.CompetitionId);
+            var cup = GetOpeningCupEdition(fixture.CompetitionId, fixture.SeasonId / 1000000);
             return (cup.Name, cup.RoundName(fixture.CupRound));
         }
 
         internal void PrepareOpeningCupResult(DateTime day, int seasonId) =>
-            GetOpeningCup(seasonId % 1000000).AdvanceThrough(day.Date);
+            GetOpeningCupEdition(seasonId % 1000000, seasonId / 1000000).AdvanceThrough(day.Date);
 
         internal IEnumerable<PlayerFixture> GetOpeningCupFixtures(DateTime day) => openingCups.Values
+            .Where(cup => cup.Year == day.Year && cup.Entered)
             .SelectMany(cup => cup.GetPlayerFixtures(day)).OrderBy(fixture => fixture.MatchId);
 
         private LeagueTeam GetOpeningCupOpponent(int teamId) => openingCups.Values
@@ -72,7 +92,7 @@ namespace ESportsClub.Club
 
         internal void AdvanceOpeningCupThrough(DateTime day)
         {
-            foreach (var cup in openingCups.Values)
+            foreach (var cup in openingCups.Values.Where(cup => cup.Entered && cup.FirstDay <= day.Date))
             {
                 cup.AdvanceThrough(day.Date);
                 var delivery = cup.LastDay.AddDays(1);
@@ -86,7 +106,11 @@ namespace ESportsClub.Club
             int level = division[2] - '0';
             if (division.StartsWith("CN", StringComparison.Ordinal))
                 return GetCupDomesticTeams(level, day);
-            return GetWorldAiDivision(division).Teams;
+            if (day.Year == OpeningDate.Year || level == 1)
+                return GetWorldAiDivision(division).Teams;
+            var schedule = GetWorldForeignSchedule(division, day);
+            var region = GetWorldAiRegion(division.Substring(0, 2));
+            return GetSignedClubIds(schedule).Select(clubId => region.Clubs[clubId]);
         }
 
         internal sealed partial class OpeningCup
@@ -141,6 +165,7 @@ namespace ESportsClub.Club
             internal sealed class Saved
             {
                 public int cupId;
+                public int year;
                 public long registrationTicks;
                 public int[] entrants;
                 public LegacyOpeningAiMatchResult.Saved[] opponents;
@@ -156,19 +181,24 @@ namespace ESportsClub.Club
             private int[] originalEntrants;
 
             internal int Id => definition.Id;
+            internal int Year { get; }
+            internal int SeasonId => checked(Year * 1000000 + Id);
             internal string Name => definition.Name;
             internal DateTime RegistrationOpen { get; }
             internal DateTime FirstDay => rounds[0].Date;
             internal DateTime LastDay => rounds[^1].Date;
             internal bool Entered => registration.HasValue;
 
-            internal OpeningCup(LegacyOpeningLeague league, LegacyOpeningCupDefinition definition)
+            internal OpeningCup(LegacyOpeningLeague league, LegacyOpeningCupDefinition definition, int year)
             {
                 this.league = league;
                 this.definition = definition;
-                var first = new DateTime(league.OpeningDate.Year, 1, 1, 11, 0, 0).AddDays(definition.BaseDay);
+                Year = year;
+                var first = new DateTime(year, 1, 1, 11, 0, 0).AddDays(definition.BaseDay);
                 rounds = definition.Days.Select(day => first.AddDays(day)).ToArray();
-                RegistrationOpen = new DateTime(rounds[0].Year, rounds[0].Month, 1);
+                // GetCupsForMonth treats the configured date as a one-based day of year.
+                var configuredDay = first.AddDays(-1);
+                RegistrationOpen = new DateTime(year, configuredDay.Month, 1);
             }
 
             internal int RoundCount => rounds.Length;
@@ -183,8 +213,7 @@ namespace ESportsClub.Club
             }
 
             internal bool CanRegister(DateTime day) => !Entered && day.Date >= RegistrationOpen && day.Date < FirstDay &&
-                !league.openingCups.Values.Any(other => other.Entered && FirstDay <= other.LastDay && LastDay >= other.FirstDay) &&
-                (HasGroups || !rounds.Any(date => league.GetScheduledPlayerFixture(date) != null));
+                !league.openingCups.Values.Any(other => other.Entered && FirstDay <= other.LastDay && LastDay >= other.FirstDay);
 
             internal bool Register(DateTime day) => Register(day, null);
 
@@ -193,7 +222,8 @@ namespace ESportsClub.Club
                 int aiSlots = definition.Invitations.Sum(invitation => invitation.Count);
                 if (!CanRegister(day) || (entrantIds != null && entrantIds.Length != aiSlots))
                     return false;
-                var random = new LegacyMobaRandom(unchecked((league.gameSeed ^ Id) & int.MaxValue));
+                int editionSeed = unchecked((Year - league.OpeningDate.Year) * 397);
+                var random = new LegacyMobaRandom((league.gameSeed ^ Id ^ editionSeed) & int.MaxValue);
                 var invitees = new List<LeagueTeam>();
                 foreach (var invitation in definition.Invitations)
                 {
@@ -232,9 +262,8 @@ namespace ESportsClub.Club
                 {
                     var first = participants[i * 2];
                     var second = participants[i * 2 + 1];
-                    int seasonId = checked(date.Year * 1000000 + Id);
                     int matchId = date.DayOfYear * 1000 + i + 1;
-                    var fixture = new Fixture(seasonId, matchId, phaseRound, i * 2, i * 2 + 1,
+                    var fixture = new Fixture(SeasonId, matchId, phaseRound, i * 2, i * 2 + 1,
                         first.OriginalSlotClubId, second.OriginalSlotClubId, SeriesFormat(phaseRound), date);
                     matches[i] = new Match(fixture, first, second, league.PlayerTeam, Id);
                 }
@@ -307,10 +336,11 @@ namespace ESportsClub.Club
                 return 5 + Array.IndexOf(eliminated, league.PlayerTeam.Id);
             }
 
-            internal Saved Capture(DateTime day) => registration.HasValue ? new Saved
+            internal Saved Capture(DateTime day) => registration is { } entered && entered <= day.Date ? new Saved
             {
                 cupId = Id,
-                registrationTicks = registration.Value.Ticks,
+                year = Year,
+                registrationTicks = entered.Ticks,
                 entrants = originalEntrants,
                 opponents = Matches.Where(match => match.Fixture.Date.Date <= day.Date && match.AiResult != null)
                     .Select(match => new LegacyOpeningAiMatchResult.Saved(match.AiResult)).ToArray()
@@ -323,7 +353,8 @@ namespace ESportsClub.Club
                     saved.entrants is { Length: > 0 } ? saved.entrants : null))
                     throw new InvalidDataException("Invalid opening cup registration.");
                 foreach (var record in saved.opponents ?? Array.Empty<LegacyOpeningAiMatchResult.Saved>())
-                    if (new DateTime(record.fixtureTicks).Date > day.Date || !savedAi.TryAdd(record.matchId, record))
+                    if (record == null || record.seasonId != SeasonId || record.fixtureTicks < entered.Ticks ||
+                        record.fixtureTicks >= day.Date.AddDays(1).Ticks || !savedAi.TryAdd(record.matchId, record))
                         throw new InvalidDataException("Invalid or duplicated AI cup result.");
             }
 

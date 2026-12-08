@@ -34,6 +34,7 @@ namespace ESportsClub.Club
         internal readonly Invitation[] Invitations;
         internal readonly LegacyOpeningCupGroupDefinition GroupStage;
         internal int PlayoffRoundOffset => GroupStage?.GroupDates.Length ?? 0;
+        internal bool OccursIn(int year) => year >= FirstYear && (year - FirstYear) % RepeatYears == 0;
 
         internal LegacyOpeningCupDefinition(int id, LuaTable cups, LuaTable phases)
         {

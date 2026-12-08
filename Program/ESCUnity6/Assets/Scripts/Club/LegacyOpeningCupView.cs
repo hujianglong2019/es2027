@@ -57,7 +57,7 @@ namespace ESportsClub.Club
         {
             league = state;
             today = day.Date;
-            cups = league.OpeningCups.ToArray();
+            cups = league.GetOpeningCupsForBrowser(today).ToArray();
             selection = Array.FindIndex(cups, cup => today <= cup.LastDay);
             if (selection < 0)
                 selection = cups.Length - 1;
@@ -80,7 +80,7 @@ namespace ESportsClub.Club
             previous.interactable = selection > 0;
             next.interactable = selection + 1 < cups.Length;
             title.text = cup.Name;
-            dates.text = FormattableString.Invariant($"报名 {cup.RegistrationOpen:MM/dd}–{cup.FirstDay.AddDays(-1):MM/dd}   比赛 {cup.FirstDay:MM/dd}–{cup.LastDay:MM/dd}");
+            dates.text = FormattableString.Invariant($"{cup.Year} 年   报名 {cup.RegistrationOpen:MM/dd}–{cup.FirstDay.AddDays(-1):MM/dd}   比赛 {cup.FirstDay:MM/dd}–{cup.LastDay:MM/dd}");
             register.gameObject.SetActive(cup.CanRegister(today));
             registrationStatus.text = cup.FinalRank() is int rank ? $"最终名次  第 {rank} 名" :
                 cup.Entered ? "已报名" : today < cup.RegistrationOpen ? "报名尚未开始" :

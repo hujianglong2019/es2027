@@ -65,7 +65,7 @@ namespace ESportsClub.Club
             mail.Day <= day.Date && (!mail.IsConfirmed || mail.Day >= day.Date.AddDays(-30)))
             .OrderByDescending(mail => mail.Day);
 
-        private Option[] OptionsFor(DateTime day) => league.RegistrationCupSources()
+        private Option[] OptionsFor(DateTime day) => league.RegistrationCupSources(day.Year)
             .Where(option => option.Cup.RegistrationOpen == day.Date).OrderBy(option => option.Cup.FirstDay).ToArray();
 
         internal void ProcessDay(DateTime day)
@@ -82,7 +82,7 @@ namespace ESportsClub.Club
         {
             if (!IsPending(mail, day) || option.Cup.Entered || !option.Cup.CanRegister(day))
                 return "报名当前不可更改。";
-            if (league.RegistrationCupSources().Any(other => other.Id != option.Id && other.Cup.Entered &&
+            if (league.RegistrationCupSources(mail.Day.Year).Any(other => other.Id != option.Id && other.Cup.Entered &&
                     Overlaps(option, other)) ||
                 mail.Options.Any(other => other.Id != option.Id && mail.IsSelected(other.Id) && Overlaps(option, other)))
                 return "与另一项已选杯赛的日期重叠。";
@@ -166,9 +166,9 @@ namespace ESportsClub.Club
         internal bool HasPendingCupRegistration => cupRegistration?.HasPending == true;
         internal int CupRegistrationUnread => cupRegistration?.UnreadCount ?? 0;
 
-        internal IEnumerable<LegacyOpeningCupRegistration.Option> RegistrationCupSources()
+        internal IEnumerable<LegacyOpeningCupRegistration.Option> RegistrationCupSources(int year)
         {
-            foreach (var cup in OpeningCups)
+            foreach (var cup in GetOpeningCups(year))
                 yield return new LegacyOpeningCupRegistration.Option(cup.Id, cup);
         }
 

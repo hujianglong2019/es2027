@@ -42,7 +42,7 @@ namespace ESportsClub.Club
                     var fixtures = new List<Match>();
                     var dayCounts = new Dictionary<DateTime, int>();
                     int cursor = 0;
-                    int seasonId = checked(cup.FirstDay.Year * 1000000 + cup.Id);
+                    int seasonId = cup.SeasonId;
                     var start = cup.RoundDate(0);
 
                     for (int index = 0; index < definition.Groups.Length; index++)
