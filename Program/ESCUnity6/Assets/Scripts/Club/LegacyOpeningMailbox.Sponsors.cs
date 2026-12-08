@@ -132,8 +132,6 @@ namespace ESportsClub.Club
                 ConfirmSponsorMail();
         }
 
-        private static string Money(long cash) => FormattableString.Invariant($"${cash:N0}");
-
         private static string SponsorName(int id)
         {
             sponsorNames ??= Resources.Load<TextAsset>(SponsorMailResources + "SponsorNames").text
