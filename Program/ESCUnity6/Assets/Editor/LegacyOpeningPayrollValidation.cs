@@ -21,6 +21,8 @@ namespace ESportsClub.Editor
             var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(Email.Welcome, false);
+            league.Settings.SetEmailAutoConfirmed(Email.Communication_Trade, true);
+            league.Settings.SetEmailAutoConfirmed(Email.Communication_Train, true);
             league.ConfirmTeam();
             var firstDue = new DateTime(2017, 1, 31);
             var previousDay = firstDue.AddDays(-1);
