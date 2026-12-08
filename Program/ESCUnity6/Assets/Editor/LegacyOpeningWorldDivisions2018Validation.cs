@@ -19,7 +19,7 @@ namespace ESportsClub.Editor
         private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
         private const string Baseline2017 = "147422f2c032b481c4e8f8692be5147df62a09ace34ec7caafb42028390fa61c";
         private const string Baseline2018 = "e411914313f0f3d52988deadb4fa62fb55658448e34e9a6dcd196f9e91997f4e";
-        private const string BaselineSpring2019 = "a7208480c9a1ed96c99be7cbe1886cafe02121ec9300d3d2fe6898908abd9ab8";
+        private const string Baseline2019 = "37a58698997610ebd9751b465d91ce6d51bf853ee5faa9c9ab691f620f6fa4db";
         private static readonly int[] Midseason2019Order = { 1003, 2002, 3001, 4000, 5002, 1001, 2005, 3000, 4002, 5008 };
         private static readonly MethodInfo GetForeignSchedule = typeof(LegacyOpeningLeague)
             .GetMethod("GetWorldForeignSchedule", Hidden);
@@ -37,8 +37,9 @@ namespace ESportsClub.Editor
             var summer2018 = new DateTime(2018, 11, 30);
             var spring2019 = new DateTime(2019, 5, 31);
             var summer2019 = new DateTime(2019, 11, 30);
-            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019 };
-            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019 };
+            var spring2020 = new DateTime(2020, 5, 31);
+            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019 };
+            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020 };
             string[] regions = { "KR", "EU", "NA", "WC" };
             for (int region = 0; region < regions.Length; region++)
             {
@@ -87,10 +88,19 @@ namespace ESportsClub.Editor
                 Require(june.SeasonId == 2019000000 + topId && june.Rows.SequenceEqual(
                         league.GetWorldTopDivisionStandings(topId, spring2019).Rows) &&
                     december.SeasonId == 2019001000 + topId && december.Rows.SequenceEqual(
-                        league.GetWorldTopDivisionStandings(topId, summer2019).Rows) &&
-                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2020, 1, 1)).Count == 0 &&
-                    league.GetWorldTopDivisionStandings(topId, new DateTime(2020, 5, 31)) == null,
-                    "June and December must read their own settled seasons and no 2020 season may be generated.");
+                        league.GetWorldTopDivisionStandings(topId, summer2019).Rows),
+                    "The 2019 June and December draws must continue to read their own settled seasons.");
+                var leapSpring = league.GetWorldTopDivisionFixtures(topId, spring2020);
+                var leapTable = league.GetWorldTopDivisionStandings(topId, spring2020);
+                var lastSpringDay = league.GetWorldTopDivisionStandings(topId, new DateTime(2020, 6, 29));
+                Require(leapSpring.Count == 132 && leapSpring[0].Date == new DateTime(2020, 2, 3, 11, 0, 0) &&
+                    leapSpring[^1].Date == new DateTime(2020, 5, 27, 11, 0, 0) &&
+                    leapTable.SeasonId == 2020000000 + topId &&
+                    leapTable.Rows.SequenceEqual(lastSpringDay.Rows) &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2020, 6, 30)).Count == 0 &&
+                    league.GetWorldTopDivisionStandings(topId, new DateTime(2020, 11, 30)) == null &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2021, 1, 1)).Count == 0,
+                    "The original leap-year schedule ends in May and no second split starts on the original June 30 boundary.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
@@ -98,12 +108,14 @@ namespace ESportsClub.Editor
             Require(league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2019, 6, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2019, 12, 1)).Entry ==
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
+                league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2020, 6, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
                 "Overseas standings without a settled Chinese table do not qualify a world cup.");
             Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018 &&
-                Fingerprint(league, spring2019) == BaselineSpring2019,
-                "The 2019 summer qualification must preserve every previous top-division fixture and settled ranking.");
-            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and five real signup transitions through 2019 summer.");
+                Fingerprint(league, 2019) == Baseline2019,
+                "The 2020 qualification must preserve every previous top-division fixture and settled ranking.");
+            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and six real signup transitions through 2020 spring.");
         }
 
         public static void RunDomestic()
@@ -163,7 +175,7 @@ namespace ESportsClub.Editor
             Require(juneAfter.Groups.SelectMany(group => group).Select(team => team.Id).SequenceEqual(expectedJune) &&
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2020, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
-                "The December draw must preserve the archived June field and leave 2020 unavailable.");
+                "The December draw must preserve the archived June field and leave the 2020 summer qualifier unavailable.");
             Debug.Log($"2019 world qualification passed: five actual May 31 and November 30 tables, 10 June entrants and 16 December entrants. " +
                 $"December group order {string.Join(",", actualEntrants)}.");
         }
