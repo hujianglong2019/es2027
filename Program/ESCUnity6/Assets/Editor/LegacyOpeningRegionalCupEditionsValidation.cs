@@ -418,8 +418,10 @@ namespace ESportsClub.Editor
             var league = CreateLeague();
             league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
             var openingCruise = InvokeRegionalCup(league, "GetOpeningCupEdition", 4, 2017);
-            Require(!(bool)InvokeRegionalCup(openingCruise, "CanRegister", league.OpeningDate),
-                "The first Cruise signup must already be closed by the original opening date.");
+            InvokeRegionalCup(ReadRegionalCup(league, "CupRegistration"), "ProcessDay", league.OpeningDate);
+            Require((DateTime)ReadRegionalCup(openingCruise, "FirstDay") == league.OpeningDate.AddDays(2) &&
+                !(bool)ReadRegionalCup(league, "HasPendingCupRegistration"),
+                "The January 19 opening must retain the January 21 Cruise date without a retroactive January 1 letter.");
             ValidateExpandedSpringCupCircuit(league, 2017);
         }
 
