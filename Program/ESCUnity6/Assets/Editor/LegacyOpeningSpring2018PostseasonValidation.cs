@@ -122,6 +122,9 @@ namespace ESportsClub.Editor
                         yield return null;
                     Require(CurrentDate() == start && career.GetEnrolledLeagueId(start) == upcomingLeague,
                         "The actual May playoff membership must take effect at the July calendar breakpoint.");
+                    var summer = ValidateSummer2018(home, advance, career, start);
+                    while (summer.MoveNext())
+                        yield return summer.Current;
                 }
                 Debug.Log($"2018 May playoff passed: division {currentLeague}, opponent {opponent}, engine winner {played.WinnerTeamId}, July division {upcomingLeague}.");
             }
