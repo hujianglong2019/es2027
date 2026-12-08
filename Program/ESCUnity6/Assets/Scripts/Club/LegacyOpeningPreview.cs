@@ -31,6 +31,8 @@ namespace ESportsClub.Club
         private LegacyOpeningHomeView home;
         private LegacyOpeningFacility facility;
         private LegacyOpeningSave save;
+        private LegacyOpeningCareerLibrary careerLibrary;
+        private LegacyOpeningCareerMenu careerMenu;
         private LegacyOpeningMobaMatchRunner matchRunner;
         private bool hasMatchRunnerOverride;
 
@@ -103,21 +105,27 @@ namespace ESportsClub.Club
         {
             if (Application.isEditor)
                 return; // Editor validation starts with a fresh opening and tests checkpoints in its own directory.
-            var store = new LegacyOpeningSave(Application.persistentDataPath);
+            EnableCareerMenu(Application.persistentDataPath);
+        }
+
+        internal void EnableCareerMenu(string directory)
+        {
+            careerLibrary = new LegacyOpeningCareerLibrary(directory);
+            careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer);
+            CloseForm();
+        }
+
+        private void LoadCareer(string fileName)
+        {
             try
             {
-                var checkpoint = store.Load();
-                if (checkpoint == null)
-                {
-                    save = store;
-                    CloseForm();
-                    return;
-                }
-
+                var store = careerLibrary.Open(fileName);
+                var checkpoint = store.Load() ?? throw new InvalidDataException("Career slot no longer exists.");
                 var resumed = checkpoint.Restore();
                 var draft = LegacyOpeningMobaDraft.RestoreCompleted(resumed.League, resumed.Day, checkpoint.draft);
                 league = resumed.League;
                 form.gameObject.SetActive(false);
+                careerMenu.Hide();
                 OpenHome(resumed.Day);
                 if (draft != null)
                 {
@@ -130,8 +138,9 @@ namespace ESportsClub.Club
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
                 InvalidOperationException or ArgumentException)
             {
-                Debug.LogWarning($"Opening checkpoint could not be resumed: {error.Message}");
-                ShowStatus("无法读取开局存档。本次游戏不会覆盖现有存档。");
+                Debug.LogWarning($"Career slot could not be resumed: {error.Message}");
+                ReleaseHome();
+                ShowCareerMenu("无法读取该存档。可以选择其他存档。");
             }
         }
 
@@ -143,20 +152,26 @@ namespace ESportsClub.Club
 
         private void SaveCheckpoint(DateTime day)
         {
+            TrySaveCheckpoint(day);
+        }
+
+        private bool TrySaveCheckpoint(DateTime day)
+        {
             if (save == null)
-                return;
+                return false;
             try
             {
                 var checkpoint = league.CaptureCheckpoint(day);
                 checkpoint.draft = home.CaptureCompletedDraft();
                 checkpoint.draftAtHome = home.DraftAtHome;
                 save.Write(checkpoint);
+                return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                save = null;
                 Debug.LogWarning($"Opening checkpoint could not be saved: {error.Message}");
-                ShowStatus("开局存档写入失败，请检查目录权限或关闭另一个游戏实例。");
+                ShowStatus("生涯存档写入失败，请检查目录权限和其他游戏实例。");
+                return false;
             }
         }
 
@@ -226,6 +241,36 @@ namespace ESportsClub.Club
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;
             home.CheckpointChanged += SaveCheckpoint;
+            if (careerMenu != null)
+                home.AddCareerMenuButton(ReturnToCareerMenu);
+        }
+
+        private void ReturnToCareerMenu()
+        {
+            if (home == null || !home.CanLeaveCareer || !TrySaveCheckpoint(home.CurrentDate))
+                return;
+            ReleaseHome();
+            ShowCareerMenu();
+        }
+
+        private void ReleaseHome()
+        {
+            if (facility != null && league != null)
+            {
+                league.Construction.LevelsChanged -= RefreshFacilityRooms;
+                facility.gameObject.SetActive(false);
+                Destroy(facility.gameObject);
+            }
+            if (home != null)
+            {
+                home.CheckpointChanged -= SaveCheckpoint;
+                home.gameObject.SetActive(false);
+                Destroy(home.gameObject);
+            }
+            home = null;
+            facility = null;
+            league = null;
+            save = null;
         }
 
         private void RefreshFacilityRooms()
@@ -270,15 +315,42 @@ namespace ESportsClub.Club
         {
             form.gameObject.SetActive(false);
             status.transform.parent.gameObject.SetActive(false);
+            if (careerMenu != null)
+            {
+                save = null;
+                ShowCareerMenu();
+                return;
+            }
             menu.SetActive(true);
             reopen.Select();
         }
 
         private void ReopenForm()
         {
+            if (careerMenu != null)
+            {
+                careerMenu.Hide();
+                save = careerLibrary.NewSlot();
+                form.ResetNames();
+            }
             menu.SetActive(false);
             form.gameObject.SetActive(true);
             form.Reopen();
+        }
+
+        private void ShowCareerMenu(string message = "")
+        {
+            menu.SetActive(false);
+            status.transform.parent.gameObject.SetActive(false);
+            try
+            {
+                careerMenu.Show(careerLibrary.Entries(), message);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"Career slots could not be listed: {error.Message}");
+                careerMenu.Show(Array.Empty<LegacyOpeningCareerLibrary.Entry>(), "无法读取本地存档目录。");
+            }
         }
 
         private void ShowStatus(string message)

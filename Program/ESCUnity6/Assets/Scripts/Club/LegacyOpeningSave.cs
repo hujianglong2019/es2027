@@ -515,7 +515,14 @@ namespace ESportsClub.Club
         private readonly string path;
         private string previous;
 
-        internal LegacyOpeningSave(string directory) => path = Path.Combine(directory, "legacy-opening.json");
+        internal LegacyOpeningSave(string directory) : this(directory, LegacyOpeningCareerLibrary.OriginalFile) { }
+
+        internal LegacyOpeningSave(string directory, string fileName)
+        {
+            if (Path.GetFileName(fileName) != fileName)
+                throw new ArgumentException("A career slot must be a local filename.", nameof(fileName));
+            path = Path.Combine(directory, fileName);
+        }
 
         internal Checkpoint Load()
         {

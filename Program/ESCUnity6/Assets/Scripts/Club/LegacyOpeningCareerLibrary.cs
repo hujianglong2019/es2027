@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningCareerLibrary
+    {
+        internal const string OriginalFile = "legacy-opening.json";
+        private const string Prefix = "legacy-opening.";
+        private const string Extension = ".json";
+
+        internal sealed class Entry
+        {
+            internal string FileName { get; }
+            internal string Club { get; }
+            internal DateTime? Day { get; }
+            internal DateTime ModifiedAtUtc { get; }
+            internal bool Available => Day.HasValue;
+
+            internal Entry(string fileName, string club, DateTime? day, DateTime modifiedAtUtc) =>
+                (FileName, Club, Day, ModifiedAtUtc) = (fileName, club, day, modifiedAtUtc);
+        }
+
+        private readonly string directory;
+
+        internal LegacyOpeningCareerLibrary(string directory) => this.directory = directory;
+
+        internal LegacyOpeningSave NewSlot() =>
+            Open(Prefix + Guid.NewGuid().ToString("N") + Extension);
+
+        internal LegacyOpeningSave Open(string fileName)
+        {
+            if (!IsCareerSlot(fileName))
+                throw new ArgumentException("Unknown career slot.", nameof(fileName));
+            return new LegacyOpeningSave(directory, fileName);
+        }
+
+        internal IReadOnlyList<Entry> Entries()
+        {
+            if (!Directory.Exists(directory))
+                return Array.Empty<Entry>();
+            return Directory.EnumerateFiles(directory, "legacy-opening*.json")
+                .Where(path => IsCareerSlot(Path.GetFileName(path)))
+                .Select(Describe).OrderByDescending(item => item.ModifiedAtUtc)
+                .ThenBy(item => item.FileName, StringComparer.Ordinal).ToArray();
+        }
+
+        private Entry Describe(string path)
+        {
+            string name = Path.GetFileName(path);
+            DateTime modified = File.GetLastWriteTimeUtc(path);
+            string club = name == OriginalFile ? "原有生涯" : "俱乐部存档";
+            try
+            {
+                var checkpoint = Open(name).Load();
+                if (checkpoint is { version: 1, days: >= 0, setup: { Length: > 0 }, lineup: { Length: > 0 } } &&
+                    !string.IsNullOrWhiteSpace(checkpoint.clubName))
+                {
+                    club = checkpoint.clubName;
+                    return new Entry(name, club, LegacyOpeningConfig.StartDate.AddDays(checkpoint.days), modified);
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // A damaged or inaccessible slot stays visible so the other careers can still be loaded.
+            }
+            return new Entry(name, club, null, modified);
+        }
+
+        private static bool IsCareerSlot(string name) =>
+            name == OriginalFile || name != null && name.StartsWith(Prefix, StringComparison.Ordinal) &&
+            name.EndsWith(Extension, StringComparison.Ordinal) &&
+            Guid.TryParseExact(name.AsSpan(Prefix.Length, name.Length - Prefix.Length - Extension.Length), "N", out _);
+    }
+}

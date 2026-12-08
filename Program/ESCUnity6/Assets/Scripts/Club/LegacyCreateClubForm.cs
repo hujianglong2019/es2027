@@ -97,6 +97,12 @@ namespace ESportsClub.Club
             _name.Select();
         }
 
+        internal void ResetNames()
+        {
+            _name.text = "";
+            _nickName.text = "";
+        }
+
         private void LateUpdate()
         {
             var focus = _name.isFocused ? (RectTransform)_name.transform :

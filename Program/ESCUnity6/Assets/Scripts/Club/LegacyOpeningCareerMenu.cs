@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningBusinessView;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+using Entry = ESportsClub.Club.LegacyOpeningCareerLibrary.Entry;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningCareerMenu
+    {
+        private readonly RectTransform root, slotPanel;
+        private readonly Button resume, load, previous, next;
+        private readonly Button[] rows = new Button[6];
+        private readonly Text[] details = new Text[6];
+        private readonly Text notice;
+        private readonly UnityAction<string> open;
+        private IReadOnlyList<Entry> entries = Array.Empty<Entry>();
+        private int page;
+
+        internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
+            UnityAction<string> open)
+        {
+            this.open = open;
+            root = Rect("Career Menu", parent, Vector2.zero, Vector2.one);
+            root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f, 1f);
+            var titlePanel = Rect("Career Menu Actions", root, new Vector2(0.08f, 0.15f), new Vector2(0.36f, 0.86f));
+            Label("Career Title", titlePanel, font, "ES 2027", 54, new Vector2(0, 0.79f),
+                new Vector2(1, 0.99f), TextAnchor.MiddleLeft);
+            resume = AddButton("Continue Latest Career", titlePanel, font, "继续生涯", new Vector2(0, 0.54f),
+                new Vector2(1, 0.67f), Continue);
+            AddButton("New Career", titlePanel, font, "新建俱乐部", new Vector2(0, 0.37f),
+                new Vector2(1, 0.50f), newGame);
+            load = AddButton("Open Career Slots", titlePanel, font, "读取存档", new Vector2(0, 0.20f),
+                new Vector2(1, 0.33f), ShowSlots);
+            AddButton("Exit Career Game", titlePanel, font, "退出游戏", new Vector2(0, 0.03f),
+                new Vector2(1, 0.16f), Application.Quit);
+
+            slotPanel = Rect("Career Save Slots", root, new Vector2(0.43f, 0.12f), new Vector2(0.92f, 0.87f));
+            slotPanel.gameObject.AddComponent<Image>().color = new Color(0.09f, 0.15f, 0.23f);
+            Label("Career Save Heading", slotPanel, font, "本地存档", 27, new Vector2(0.06f, 0.86f),
+                new Vector2(0.95f, 0.98f), TextAnchor.MiddleLeft);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int slot = i;
+                float height = 0.83f - i * 0.117f;
+                rows[i] = AddButton($"Career Save Slot {i}", slotPanel, font, "", new Vector2(0.06f, height - 0.10f),
+                    new Vector2(0.94f, height), () => OpenSlot(slot));
+                details[i] = rows[i].GetComponentInChildren<Text>(true);
+            }
+            previous = AddButton("Previous Career Slots", slotPanel, font, "上一页", new Vector2(0.06f, 0.035f),
+                new Vector2(0.27f, 0.12f), () => { page--; RefreshSlots(); });
+            next = AddButton("Next Career Slots", slotPanel, font, "下一页", new Vector2(0.30f, 0.035f),
+                new Vector2(0.51f, 0.12f), () => { page++; RefreshSlots(); });
+            notice = Label("Career Menu Notice", root, font, "", 20, new Vector2(0.08f, 0.045f),
+                new Vector2(0.92f, 0.12f), TextAnchor.MiddleLeft);
+            Hide();
+        }
+
+        internal void Show(IReadOnlyList<Entry> slots, string message = "")
+        {
+            entries = slots;
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            slotPanel.gameObject.SetActive(false);
+            notice.text = message;
+            resume.interactable = entries.Any(item => item.Available);
+            load.interactable = entries.Count != 0;
+        }
+
+        internal void Hide() => root.gameObject.SetActive(false);
+
+        private void Continue()
+        {
+            var latest = entries.FirstOrDefault(item => item.Available);
+            if (latest != null)
+                open(latest.FileName);
+        }
+
+        private void ShowSlots()
+        {
+            page = 0;
+            slotPanel.gameObject.SetActive(true);
+            RefreshSlots();
+        }
+
+        private void OpenSlot(int index)
+        {
+            var item = entries.ElementAtOrDefault(page * rows.Length + index);
+            if (item?.Available == true)
+                open(item.FileName);
+        }
+
+        private void RefreshSlots()
+        {
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var item = entries.ElementAtOrDefault(page * rows.Length + i);
+                rows[i].gameObject.SetActive(item != null);
+                if (item == null)
+                    continue;
+                rows[i].interactable = item.Available;
+                details[i].text = item.Day is DateTime date ? $"{item.Club}   {date:yyyy-MM-dd}" : $"{item.Club}   无法读取";
+            }
+            previous.interactable = page > 0;
+            next.interactable = (page + 1) * rows.Length < entries.Count;
+        }
+    }
+}
