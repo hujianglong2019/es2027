@@ -219,7 +219,7 @@ namespace ESportsClub.Editor
             {
                 var spring = league.RegularFixtures[match.MatchId];
                 Require(spring.SeasonId != match.SeasonId &&
-                    restored.GetAiResult(spring)?.WinnerSide == league.GetAiResult(spring).WinnerSide,
+                    restored.GetAiResult(spring)?.WinnerSide == league.GetAiResult(spring)?.WinnerSide,
                     "Matching game IDs in spring and summer must not overwrite each other's AI results.");
             }
 
