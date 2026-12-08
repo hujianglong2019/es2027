@@ -701,6 +701,9 @@ namespace ESportsClub.Editor
             var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            // Career smoke tests keep original invitations without pausing for their response.
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.Communication_Trade, true);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.Communication_Train, true);
             league.ConfirmTeam();
             return league;
         }
