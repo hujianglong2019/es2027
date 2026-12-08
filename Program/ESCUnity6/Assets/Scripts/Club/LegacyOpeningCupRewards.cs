@@ -150,6 +150,9 @@ namespace ESportsClub.Club
         internal bool HasPending => awards.Values.Any(award => !award.IsClaimed);
         internal int UnreadCount => awards.Values.Count(award => !award.IsRead);
 
+        internal int? RecordedRank(int cupId, int year) =>
+            awards.TryGetValue((cupId, year), out var award) ? award.Rank : null;
+
         internal IEnumerable<Award> Visible(DateTime day) => awards.Values.Where(award =>
             award.Day <= day.Date && (!award.IsClaimed || award.Day >= day.Date.AddDays(-30)))
             .OrderByDescending(award => award.Day).ThenBy(award => award.CupId);

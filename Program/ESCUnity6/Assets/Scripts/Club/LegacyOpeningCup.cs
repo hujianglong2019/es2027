@@ -156,9 +156,10 @@ namespace ESportsClub.Club
                     static float Rating(int kills, int deaths, int assists) => (kills + assists) / (float)(deaths + 1);
                     if (Player != null)
                     {
-                        var result = league.GetMobaResult(Player);
-                        var players = teamId == Player.Team1Id ? result.Statistics?.Player : result.Statistics?.Opponent;
-                        return players?.Sum(row => Rating(row.Kills, row.Deaths, row.Assists)) ?? 0;
+                        bool onPlayerTeam = teamId == Player.Team1Id;
+                        return league.GetMobaGames(Player).Where(game => game.Statistics != null)
+                            .SelectMany(game => onPlayerTeam ? game.Statistics.Player : game.Statistics.Opponent)
+                            .Sum(row => Rating(row.Kills, row.Deaths, row.Assists));
                     }
                     var aiPlayers = teamId == First.Id ? AiResult.Team1Players : AiResult.Team2Players;
                     return aiPlayers.Sum(row => Rating(row.Kills, row.Deaths, row.Assists));
@@ -368,25 +369,38 @@ namespace ESportsClub.Club
                         : null;
                 if (bracket[^1]?[0] is not { } final || final.Winner(league) is not { } winner)
                     return null;
+                // Retain the rank that already determined the archived prize and sponsor outcome.
+                var recorded = league.cupRewards?.RecordedRank(Id, Year) ??
+                    league.cupSponsors?.RecordedRank(Id, LastDay.AddDays(1));
+                if (recorded.HasValue)
+                    return recorded;
                 if (final.Player != null)
                     return winner.Id == league.PlayerTeam.Id ? 1 : 2;
                 if (groupStage != null && !bracket[0].Any(match => match.Player != null))
                     return groupStage.TeamCount;
                 if (bracket.Length == 2)
-                    return RankEliminatedClubs(bracket[0], 3);
+                    return RankEliminatedClubs(0, 3);
                 if (bracket[1].Any(match => match.Player != null))
-                    return 3;
-                if (definition.ReseedSemifinals)
-                    return 8;
-                return RankEliminatedClubs(bracket[0], 5);
+                    return RankEliminatedClubs(1, 3);
+                return RankEliminatedClubs(0, 5);
             }
 
-            private int RankEliminatedClubs(Match[] round, int firstRank)
+            private int RankEliminatedClubs(int round, int firstRank)
             {
-                var eliminated = round.Select(match => (Match: match,
-                    Team: match.Winner(league).Id == match.First.Id ? match.Second : match.First))
-                    .OrderByDescending(entry => entry.Match.RatingFor(league, entry.Team.Id)).Select(entry => entry.Team.Id).ToArray();
-                return firstRank + Array.IndexOf(eliminated, league.PlayerTeam.Id);
+                var eliminated = bracket[round].Select(match =>
+                    match.Winner(league).Id == match.First.Id ? match.Second.Id : match.First.Id).ToList();
+                // Original EMCup appends the non-promoted qualifier teams in their starting order.
+                if (!definition.ReseedSemifinals || round > 0)
+                {
+                    var phaseMatches = round > 0 && !definition.ReseedSemifinals
+                        ? bracket.Take(round + 1).SelectMany(matches => matches).ToArray()
+                        : bracket[round];
+                    float PhaseRating(int teamId) => phaseMatches
+                        .Where(match => match.First.Id == teamId || match.Second.Id == teamId)
+                        .Average(match => match.RatingFor(league, teamId));
+                    eliminated = eliminated.OrderByDescending(PhaseRating).ToList();
+                }
+                return firstRank + eliminated.IndexOf(league.PlayerTeam.Id);
             }
 
             internal Saved Capture(DateTime day) => registration is { } entered && entered <= day.Date ? new Saved

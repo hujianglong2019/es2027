@@ -248,6 +248,9 @@ namespace ESportsClub.Club
             outcomes.TryGetValue(Edition(cupId, day), out var outcome) && outcome.rank == rank && outcome.dayTicks == day.Ticks
                 ? Prize(outcome) : 0;
 
+        internal int? RecordedRank(int cupId, DateTime day) =>
+            outcomes.TryGetValue(Edition(cupId, day), out var outcome) && outcome.dayTicks == day.Date.Ticks ? outcome.rank : null;
+
         internal Saved Capture() => new()
         {
             monthTicks = offerMonth.Ticks, firstOffers = offers[0], secondOffers = offers[1],
