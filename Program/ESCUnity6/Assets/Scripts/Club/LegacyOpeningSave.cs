@@ -229,7 +229,7 @@ namespace ESportsClub.Club
                 league.RestoreOpeningCups(openingCup, openingCups, day, spring: false);
 
                 // The first season's settled exchanges define the identities of all summer fixtures.
-                league.RestoreAiResults(league.GetNextSeasonFixtures(day), aiMatchResults?.Where(result => result.seasonId != firstSeasonId), day);
+                league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId != firstSeasonId), day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks >= secondSeasonStart))
                     result.Restore(league, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&

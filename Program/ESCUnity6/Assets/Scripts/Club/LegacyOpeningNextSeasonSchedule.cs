@@ -45,6 +45,8 @@ namespace ESportsClub.Club
             {
                 var middle = GetMiddleRoster().Config;
                 var upper = GetUpperPromotionExchanges(day);
+                if (upper.Count == 0)
+                    return Array.Empty<LegacyRegularSchedule.Fixture>();
                 if (leagueId == middle.LeagueId)
                 {
                     division = middle;
@@ -84,6 +86,17 @@ namespace ESportsClub.Club
             return fixtures.TakeWhile(fixture => fixture.RoundIndex == 0).SelectMany(fixture => new[]
                 { (fixture.Team1Index, fixture.ScheduledClub1Id), (fixture.Team2Index, fixture.ScheduledClub2Id) })
                 .OrderBy(club => club.Item1).Select(club => ResolveFixtureClub(club.Item2));
+        }
+
+        private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSummerWorldSchedules(DateTime day)
+        {
+            var bottom = GetSummerRegularFixtures(config.LeagueId, day);
+            if (bottom.Count == 0)
+                yield break;
+            var middle = GetMiddleRoster().Config;
+            yield return bottom;
+            yield return GetSummerRegularFixtures(middle.LeagueId, day);
+            yield return GetSummerRegularFixtures(middle.HigherLeagueId, day);
         }
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)

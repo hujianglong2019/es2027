@@ -43,9 +43,18 @@ namespace ESportsClub.Club
         public LegacyOpeningStandings GetStandings(DateTime throughDate)
         {
             RequireStage(OpeningStage.Confirmed);
-            var date = throughDate.Date;
+            return CalculateStandings(GetActiveRegularFixtures(throughDate), throughDate.Date);
+        }
+
+        public LegacyOpeningStandings GetSummerStandings(int leagueId, DateTime throughDate)
+        {
+            var schedule = GetSummerRegularFixtures(leagueId, throughDate);
+            return schedule.Count > 0 ? CalculateStandings(schedule, throughDate.Date) : null;
+        }
+
+        private LegacyOpeningStandings CalculateStandings(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime date)
+        {
             int playerId = PlayerTeam.Id;
-            var schedule = GetActiveRegularFixtures(date);
             int seasonId = schedule[0].SeasonId;
             var participants = schedule.SelectMany(fixture => new[] { fixture.ScheduledClub1Id, fixture.ScheduledClub2Id })
                 .Distinct().Select(ResolveFixtureClub).ToArray();
@@ -82,10 +91,12 @@ namespace ESportsClub.Club
             int Points(LeagueTeam team) => records[team.Id].Wins * 3 + records[team.Id].Draws;
             var order = participants.OrderByDescending(Points).ThenByDescending(team => team.Id).ToArray();
             int playerRank = Array.FindIndex(order, team => team.Id == playerId);
-            int firstTied = Array.FindIndex(order, team => Points(team) == Points(order[playerRank]));
-
-            // EMSeason.SortRankData swaps the player with the first club tied on points.
-            (order[firstTied], order[playerRank]) = (order[playerRank], order[firstTied]);
+            if (playerRank >= 0)
+            {
+                // EMSeason.SortRankData swaps the player with the first club tied on points.
+                int firstTied = Array.FindIndex(order, team => Points(team) == Points(order[playerRank]));
+                (order[firstTied], order[playerRank]) = (order[playerRank], order[firstTied]);
+            }
             var rows = order.Select((team, index) => new LegacyOpeningStandings.Entry(index + 1, team, team.Id == playerId,
                 records[team.Id])).ToArray();
             return new LegacyOpeningStandings(date, seasonId, due.Length, settled.Length + settledAi.Length, dueAi, settledAi.Length, rows);

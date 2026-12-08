@@ -215,6 +215,18 @@ namespace ESportsClub.Editor
                 roundAi.All(match => restored.GetAiResult(match)?.WinnerSide == league.GetAiResult(match).WinnerSide) &&
                 historical.Rows.SequenceEqual(restored.GetStandings(restored.RegularSeasonEndDate).Rows),
                 "Reload must preserve both seasons and the distinct player and AI results from August 3.");
+            int[] otherDivisions = new[] { 211, 221, 231 }.Where(id => id != leagueId).ToArray();
+            foreach (int other in otherDivisions)
+            {
+                var openingTable = restored.GetSummerStandings(other, nextDay);
+                var roundTable = restored.GetSummerStandings(other, augustRound);
+                var otherRound = restored.GetSummerRegularFixtures(other, restoredDay).Take(6).ToArray();
+                Require(openingTable.SettledMatches == 0 && roundTable.SettledMatches == 6 &&
+                    roundTable.SettledAiMatches == 6 && roundTable.Rows.All(row => !row.IsPlayer && row.Played == 1) &&
+                    otherRound.All(match => restored.GetAiResult(match)?.WinnerSide == league.GetAiResult(match)?.WinnerSide &&
+                        restored.GetAiResult(match) != null),
+                    "Both AI leagues must have six played matches and no player club after the first round and reload.");
+            }
             foreach (var match in roundAi)
             {
                 var spring = league.RegularFixtures[match.MatchId];
@@ -256,6 +268,18 @@ namespace ESportsClub.Editor
                 finalTable.Rows.SequenceEqual(restored.GetStandings(close).Rows) &&
                 finalReload.GetNextPlayerFixture(finalDate, _ => false) == null,
                 "The summer calendar must close with all 132 fixtures persisted and keep the actual final standings.");
+            foreach (int other in otherDivisions)
+            {
+                var companion = finalReload.GetSummerStandings(other, finalDate);
+                var worldFixtures = finalReload.GetSummerRegularFixtures(other, finalDate);
+                Require(companion.SettledMatches == 132 && companion.SettledAiMatches == 132 &&
+                    companion.Rows.All(row => row.Played == 22 && !row.IsPlayer) &&
+                    companion.Rows.SequenceEqual(restored.GetSummerStandings(other, close).Rows) &&
+                    worldFixtures.All(match => finalReload.GetAiResult(match)?.WinnerSide == restored.GetAiResult(match)?.WinnerSide &&
+                        finalReload.GetAiResult(match) != null),
+                    "Each background summer league must persist its 132 results and final standings.");
+            }
+            Debug.Log($"Domestic summer world passed with active {leagueId}: 264 other-division AI results and both final tables persisted.");
             Debug.Log($"Summer division {leagueId} passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
         }
 

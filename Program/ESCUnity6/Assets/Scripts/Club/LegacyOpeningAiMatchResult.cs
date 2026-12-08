@@ -111,7 +111,15 @@ namespace ESportsClub.Club
         public int AdvanceAiMatchesThrough(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
-            return AdvanceAiMatchesThrough(RegularFixtures, day) + AdvanceAiMatchesThrough(GetNextSeasonFixtures(day), day);
+            int counted = AdvanceAiMatchesThrough(RegularFixtures, day);
+            var active = GetNextSeasonFixtures(day);
+            foreach (var schedule in GetSummerWorldSchedules(day))
+            {
+                int advanced = AdvanceAiMatchesThrough(schedule, day);
+                if (ReferenceEquals(schedule, active))
+                    counted += advanced;
+            }
+            return counted;
         }
 
         private int AdvanceAiMatchesThrough(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime day)
@@ -152,6 +160,20 @@ namespace ESportsClub.Club
 
             // Older checkpoints may predate AI simulation. Only generate fixtures without a stored result.
             AdvanceAiMatchesThrough(schedule, day);
+        }
+
+        internal void RestoreSummerWorldAiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)
+        {
+            var bySeason = saved?.ToLookup(result => result.seasonId);
+            var resolved = new HashSet<int>();
+            foreach (var schedule in GetSummerWorldSchedules(day))
+            {
+                int seasonId = schedule[0].SeasonId;
+                RestoreAiResults(schedule, bySeason?[seasonId], day);
+                resolved.Add(seasonId);
+            }
+            if (bySeason != null && bySeason.Any(group => !resolved.Contains(group.Key)))
+                throw new InvalidDataException("The saved AI match is outside the summer league schedules.");
         }
 
         private bool IsAiFixture(LegacyRegularSchedule.Fixture fixture) =>
