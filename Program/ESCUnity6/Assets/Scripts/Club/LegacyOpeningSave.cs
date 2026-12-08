@@ -54,6 +54,8 @@ namespace ESportsClub.Club
         {
             public long fixtureTicks;
             public int opponent, gameNumber;
+            public bool hasSimulationSeed;
+            public int simulationSeed;
             public int[] playerBans, opponentBans, playerHeroes, opponentHeroes, playerSkills;
         }
 

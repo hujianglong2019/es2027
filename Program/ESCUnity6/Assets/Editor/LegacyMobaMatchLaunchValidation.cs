@@ -98,6 +98,15 @@ namespace ESportsClub.Editor
                 Require(cleaned && !home.IsMobaMatchRunning && start.IsInteractable() && league.GetMobaResult(fixture) == null,
                     "Disabling the host must dispose the runner, release its lock and ignore its stale completion.");
 
+                var inProgress = typeof(LegacyOpeningHomeView).GetMethod("CaptureCompletedDraft", flags).Invoke(home, null);
+                var resumedData = JsonUtility.FromJson(JsonUtility.ToJson(inProgress), inProgress.GetType());
+                var resumedDraft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraft)
+                    .GetMethod("RestoreCompleted", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new[] { league, (object)date.Date, resumedData });
+                int resumedSeed = (int)typeof(LegacyOpeningMobaDraft).GetMethod("GetSimulationSeed", flags)
+                    .Invoke(resumedDraft, null);
+                Require(resumedSeed == initial.Seed, "Reloading an interrupted game must retain its simulation seed.");
+
                 home.SetMobaMatchRunner((input, done) =>
                 {
                     Require(input.Seed == initial.Seed &&

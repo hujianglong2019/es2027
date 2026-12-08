@@ -46,7 +46,6 @@ namespace ESportsClub.Club
         private Coroutine advancing, matchCoroutine;
         private LegacyOpeningMobaMatchRunner matchRunner;
         private LegacyOpeningMobaMatchRun matchRun;
-        private int? matchSeed;
         private DateTime currentDate;
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
         private Text continueLabel;
@@ -328,8 +327,7 @@ namespace ESportsClub.Club
             LegacyOpeningMobaMatchInput input;
             try
             {
-                matchSeed ??= Guid.NewGuid().GetHashCode();
-                input = draft.CreateMatchInput(matchSeed.Value);
+                input = draft.CreateMatchInput(draft.GetSimulationSeed());
             }
             catch (InvalidOperationException error)
             {
@@ -342,6 +340,7 @@ namespace ESportsClub.Club
             var run = new LegacyOpeningMobaMatchRun(draft);
             matchRun = run;
             draftBoard.SetMatchRunning(true);
+            CheckpointChanged?.Invoke(currentDate);
             matchCoroutine = StartCoroutine(RunMobaMatch(run, runner, input));
         }
 
@@ -451,7 +450,6 @@ namespace ESportsClub.Club
             draftBoard.gameObject.SetActive(false);
             Destroy(draftBoard.gameObject);
             draftBoard = null;
-            matchSeed = null;
             draftInputLock.interactable = true;
         }
 

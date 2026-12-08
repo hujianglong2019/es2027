@@ -41,6 +41,7 @@ namespace ESportsClub.Club
         private readonly HashSet<int> used = new();
         private readonly HashSet<int> banWarningPositions = new();
         private int turnIndex;
+        private int? simulationSeed;
         private Mode mode;
 
         internal LegacyOpeningMobaDraft(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
@@ -69,6 +70,12 @@ namespace ESportsClub.Club
         public bool HasPassed { get; private set; }
         public bool RequiresPlayerChoice =>
             CurrentTurn is { IsPlayer: true } && !HasPassed && mode == Mode.Hand;
+
+        internal int GetSimulationSeed()
+        {
+            simulationSeed ??= Guid.NewGuid().GetHashCode();
+            return simulationSeed.Value;
+        }
 
         public LegacyOpeningMobaMatchInput CreateMatchInput(int seed)
         {
@@ -102,6 +109,7 @@ namespace ESportsClub.Club
             return new LegacyOpeningSave.CompletedDraft
             {
                 fixtureTicks = Fixture.Date.Ticks, opponent = Fixture.Team2Id, gameNumber = GameNumber,
+                hasSimulationSeed = simulationSeed.HasValue, simulationSeed = simulationSeed.GetValueOrDefault(),
                 playerBans = playerBans.ToArray(), opponentBans = opponentBans.ToArray(),
                 playerHeroes = playerPicks.Select(pick => pick.Value.HeroId).ToArray(),
                 opponentHeroes = opponentPicks.Select(pick => pick.Value.HeroId).ToArray(),
@@ -136,6 +144,7 @@ namespace ESportsClub.Club
                     continue;
                 draft.SetPlayerSkill(lane, saved.playerSkills[lane]);
             }
+            draft.simulationSeed = saved.hasSimulationSeed ? saved.simulationSeed : null;
             return draft;
         }
 
