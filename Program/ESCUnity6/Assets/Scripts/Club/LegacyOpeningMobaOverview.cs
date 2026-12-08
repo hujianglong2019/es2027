@@ -241,12 +241,14 @@ namespace ESportsClub.Club
             player.Show(first, state, lanes, RankLabel(playerRank), RankColor(playerRank), showEndurance: true);
             opponent.Show(second, state, lanes, RankLabel(opponentRank), RankColor(opponentRank), showEndurance: false);
             format.text = FormattableString.Invariant($"BO{fixture.BestOf}");
-            gameCount.text = ApplyFormat(gameCountFormat, FormattableString.Invariant($"1/{fixture.BestOf}"));
+            int nextGame = state.GetNextMobaGameNumber(fixture);
+            gameCount.text = ApplyFormat(gameCountFormat, FormattableString.Invariant($"{nextGame}/{fixture.BestOf}"));
             date.text = fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             int hour = fixture.Date.Hour;
             kickoff.text = hour < 12 ? FormattableString.Invariant($"AM {hour}:00") :
                 FormattableString.Invariant($"PM {hour - 12}:00");
-            score.text = "0 : 0";
+            var (blue, red) = state.GetMobaSeriesScore(fixture);
+            score.text = FormattableString.Invariant($"{blue} : {red}");
 
             mediaName.text = Localize(prediction.MediaKey);
             mediaContent.text = ApplyFormat(Localize(prediction.DescriptionKey),

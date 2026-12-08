@@ -58,6 +58,7 @@ namespace ESportsClub.Club
 
         public LegacyOpeningLeague.PlayerFixture Fixture { get; }
         public int Seed { get; }
+        public int GameNumber { get; }
         public int WinnerSide { get; }
         public int WinnerTeamId => WinnerSide == 0 ? Fixture.Team1Id : Fixture.Team2Id;
         public int FinishedTick { get; }
@@ -68,18 +69,20 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningMobaResult(LegacyOpeningLeague.PlayerFixture fixture, int seed, int winnerSide,
             int finishedTick, LegacyMobaMatchClock.EndReason reason, TeamTotals player, TeamTotals opponent,
-            Scorecard statistics = null)
+            Scorecard statistics = null, int gameNumber = 1)
         {
-            if (fixture.BestOf != 1 || winnerSide is < 0 or > 1 ||
+            if (!LegacyOpeningLeague.SupportsMobaSeries(fixture.BestOf) || gameNumber < 1 || gameNumber > fixture.BestOf ||
+                winnerSide is < 0 or > 1 ||
                 finishedTick <= LegacyMobaMatchClock.StartingTick ||
                 reason is not (LegacyMobaMatchClock.EndReason.NexusDestroyed or LegacyMobaMatchClock.EndReason.TimeLimit))
-                throw new ArgumentException("The opening result is not a completed BO1 match.");
+                throw new ArgumentException("The opening result is not a completed game in this match.");
             if (reason == LegacyMobaMatchClock.EndReason.TimeLimit && winnerSide != (player.Kills >= opponent.Kills ? 0 : 1))
                 throw new ArgumentException("The result at the time limit does not match the final kills.");
 
             (Fixture, Seed, WinnerSide, FinishedTick, Reason, Player, Opponent) =
                 (fixture, seed, winnerSide, finishedTick, reason, player, opponent);
             Statistics = statistics;
+            GameNumber = gameNumber;
         }
     }
 }

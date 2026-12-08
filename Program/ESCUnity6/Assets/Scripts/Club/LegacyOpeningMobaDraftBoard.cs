@@ -70,7 +70,8 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaDraftDetails draftDetails;
         private Button returnToClub;
         private bool matchRunnerAvailable, matchRunning;
-        private bool CanStartMatch => matchRunnerAvailable && Fixture?.BestOf == 1 && !matchRunning;
+        private bool CanStartMatch => matchRunnerAvailable && Fixture != null &&
+            LegacyOpeningLeague.SupportsMobaSeries(Fixture.BestOf) && !matchRunning;
         private LegacyOpeningMobaDraftSwap.Session heroSwap;
         private int? advicePosition;
         private float timeRemaining;

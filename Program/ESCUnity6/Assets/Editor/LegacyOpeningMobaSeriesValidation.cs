@@ -1,0 +1,172 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using PlayerFixture = ESportsClub.Club.LegacyOpeningLeague.PlayerFixture;
+
+namespace ESportsClub.Editor
+{
+    internal static class LegacyOpeningMobaSeriesValidation
+    {
+        private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        internal static IEnumerator Run()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Series Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = CreateLeague(config, club);
+            var fixture = InstallSeriesFixture(league, 3);
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var prefab = Field<LegacyOpeningHomeView>(host, "homePrefab");
+            var home = Object.Instantiate(prefab, host.transform, false);
+            try
+            {
+                home.Show(league);
+                var wins = new[] { 0, 1, 0 };
+                LegacyOpeningMobaMatchInput previous = null;
+                home.SetMobaMatchRunner((input, complete) =>
+                {
+                    Require(input.GameNumber == league.GetMobaGames(fixture).Count + 1 && input.Fixture == fixture,
+                        "The runner must receive the next game number of the same fixture.");
+                    previous = input;
+                    var clock = Finish(wins[input.GameNumber - 1]);
+                    complete(new LegacyOpeningMobaMatchRunResult(clock, default, default));
+                    return null;
+                });
+                Require(home.TryShowMatchDay(fixture.Date.Date, _ => false), "A BO3 fixture must use the standard pregame.");
+
+                foreach (int game in Enumerable.Range(1, wins.Length))
+                {
+                    var overview = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                    var next = Field<Button>(overview, "startMatch");
+                    next.onClick.Invoke();
+                    next.onClick.Invoke();
+                    next.onClick.Invoke();
+                    var draftBoard = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+                    var start = Field<Button>(draftBoard, "pass");
+                    start.onClick.Invoke();
+                    Require(start.IsInteractable(), "A completed series draft must enable the match runner.");
+                    start.onClick.Invoke();
+                    int frames = 0;
+                    while (home.IsMobaMatchRunning && frames++ < 400)
+                        yield return null;
+
+                    var games = league.GetMobaGames(fixture);
+                    bool decided = game == wins.Length;
+                    Require(games.Count == game && games[^1].GameNumber == game &&
+                        (league.GetMobaResult(fixture) != null) == decided &&
+                        !league.TryRecordMobaResult(previous, Finish(wins[game - 1]), default, default),
+                        "Only one result can settle per game, and league standings wait for the series winner.");
+                    var panel = home.transform.Find("MOBA Result/Result Panel");
+                    var close = panel.Find("Close MOBA Result").GetComponent<Button>();
+                    var score = panel.Find("Match Score").GetComponent<Text>();
+                    Require(panel.gameObject.activeInHierarchy &&
+                        score.text == (game == 1 ? "1 : 0" : game == 2 ? "1 : 1" : "2 : 1") &&
+                        close.GetComponentInChildren<Text>().text == (decided ? "返回" : "下一局"),
+                        "Each game report must show the current series score and the appropriate action.");
+                    if (game == 2)
+                    {
+                        panel.Find("Previous Game").GetComponent<Button>().onClick.Invoke();
+                        Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("第 1 局"),
+                            "The report must switch back to the first game's details.");
+                        CheckRestoredGames(config, club, league, fixture, 2);
+                    }
+                    close.onClick.Invoke();
+                }
+                CheckRestoredGames(config, club, league, fixture, 3);
+                Require(!home.TryShowMatchDay(fixture.Date.Date, _ => false),
+                    "After the winner is known no extra game may open.");
+
+                var sweepLeague = CreateLeague(config, club);
+                var sweep = InstallSeriesFixture(sweepLeague, 5);
+                for (int game = 1; game <= 3; game++)
+                {
+                    var draft = sweepLeague.CreateDueMobaDraft(sweep.Date, _ => false);
+                    var input = CompleteDraft(draft);
+                    Require(input.GameNumber == game && sweepLeague.TryRecordMobaResult(input, Finish(1), default, default),
+                        "A BO5 may advance up to the third win.");
+                }
+                Require(sweepLeague.GetMobaGames(sweep).Count == 3 && sweepLeague.GetMobaResult(sweep)?.WinnerSide == 1 &&
+                    sweepLeague.GetDuePlayerFixture(sweep.Date, _ => false) == null,
+                    "A BO5 sweep must finish at 0:3.");
+                Debug.Log("MOBA series flow passed: BO3 2:1 with per-game reports and reload, BO5 0:3 with an early finish.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
+        private static LegacyOpeningMobaMatchInput CompleteDraft(LegacyOpeningMobaDraft draft)
+        {
+            var random = new System.Random(1729);
+            draft.PassRemainingTurns();
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+            return draft.CreateMatchInput(1729);
+        }
+
+        private static LegacyMobaMatchClock Finish(int winner)
+        {
+            var clock = new LegacyMobaMatchClock(false);
+            clock.BeginTick(winner == 1, winner == 0, 0, 0);
+            return clock;
+        }
+
+        private static void CheckRestoredGames(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club,
+            LegacyOpeningLeague source, PlayerFixture fixture, int played)
+        {
+            var restored = CreateLeague(config, club);
+            var restoredFixture = InstallSeriesFixture(restored, fixture.BestOf);
+            var saved = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", PrivateInstance)
+                .Invoke(source, new object[] { fixture.Date });
+            var reloaded = JsonUtility.FromJson(JsonUtility.ToJson(saved), saved.GetType());
+            var records = Field<Array>(reloaded, "matchResults");
+            foreach (var record in records)
+                record.GetType().GetMethod("Restore", PrivateInstance).Invoke(record, new object[] { restored, fixture.Date.Date });
+            Require(restored.GetMobaGames(restoredFixture).Count == played &&
+                (restored.GetMobaResult(restoredFixture) != null) == (played == 3),
+                "The checkpoint must serialize every played game and reload partial or decided results.");
+        }
+
+        private static LegacyOpeningLeague CreateLeague(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club)
+        {
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(config.LeagueId);
+            league.ConfirmTeam();
+            league.SetMobaBanPickMode(LegacyOpeningMobaTactics.BanPickMode.FullAuto);
+            return league;
+        }
+
+        // The opening leagues remain BO1. Install a series fixture only in this editor validation.
+        private static PlayerFixture InstallSeriesFixture(LegacyOpeningLeague league, int bestOf)
+        {
+            var day = new DateTime(2017, 2, 3);
+            var active = league.GetDuePlayerFixture(day, _ => false);
+            var regular = active.RegularFixture.Value;
+            var definition = (LegacyRegularSchedule.Fixture)typeof(LegacyRegularSchedule.Fixture)
+                .GetConstructors(PrivateInstance).Single().Invoke(new object[] { regular.SeasonId, regular.MatchId, regular.RoundIndex,
+                    regular.Team1Index, regular.Team2Index, regular.ScheduledClub1Id, regular.ScheduledClub2Id, bestOf, regular.Date });
+            var fixture = (PlayerFixture)typeof(PlayerFixture).GetConstructor(PrivateInstance, null,
+                new[] { typeof(LegacyRegularSchedule.Fixture), typeof(int), typeof(int) }, null)
+                .Invoke(new object[] { definition, active.Team1Id, active.Team2Id });
+            Field<IDictionary<DateTime, PlayerFixture>>(league, "firstPlayerFixtureByDay")[day] = fixture;
+            return fixture;
+        }
+
+        private static T Field<T>(object target, string name) =>
+            (T)target.GetType().GetField(name, PrivateInstance | BindingFlags.Public).GetValue(target);
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
+        }
+    }
+}

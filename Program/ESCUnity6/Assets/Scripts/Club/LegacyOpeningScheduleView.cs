@@ -208,7 +208,7 @@ namespace ESportsClub.Club
                     cell.AiCount.text = FormattableString.Invariant($"AI {settled}/{aiFixtures.Length}");
                 }
                 var fixture = inMonth ? league.GetScheduledPlayerFixture(day) : null;
-                var result = fixture == null ? null : league.GetMobaResult(fixture);
+                var result = fixture == null ? null : league.GetLatestMobaGame(fixture);
                 dayResults[index] = result;
                 if (cell.ResultButton != null)
                     cell.ResultButton.interactable = cell.Background.raycastTarget = result != null;
@@ -217,8 +217,12 @@ namespace ESportsClub.Club
                 cell.Number.text = day.Day.ToString(CultureInfo.InvariantCulture);
                 cell.Opponent.text = fixture == null ? string.Empty :
                     league.Teams.First(team => team.Id == fixture.Team2Id).Name;
-                string timing = result != null ? (result.WinnerSide == 0 ? "1-0" : "0-1") :
-                    fixture?.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+                string timing = fixture?.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+                if (result != null)
+                {
+                    var (blue, red) = league.GetMobaSeriesScore(fixture);
+                    timing = FormattableString.Invariant($"{blue}-{red}");
+                }
                 cell.Kickoff.text = fixture == null ? string.Empty : timing + " · " +
                     (fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" : "友谊赛");
             }

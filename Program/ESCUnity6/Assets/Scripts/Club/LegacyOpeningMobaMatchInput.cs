@@ -93,17 +93,20 @@ namespace ESportsClub.Club
 
         public LegacyOpeningLeague.PlayerFixture Fixture { get; }
         public int Seed { get; }
+        public int GameNumber { get; }
         public Side Player { get; }
         public Side Opponent { get; }
 
         public LegacyMobaRandom CreateSimulationRandom() => new(Seed);
 
-        internal LegacyOpeningMobaMatchInput(LegacyOpeningLeague.PlayerFixture fixture, int seed, Side player, Side opponent)
+        internal LegacyOpeningMobaMatchInput(LegacyOpeningLeague.PlayerFixture fixture, int seed, Side player, Side opponent,
+            int gameNumber)
         {
             Fixture = fixture;
             Seed = seed;
             Player = player;
             Opponent = opponent;
+            GameNumber = gameNumber;
         }
 
         internal sealed class Rules

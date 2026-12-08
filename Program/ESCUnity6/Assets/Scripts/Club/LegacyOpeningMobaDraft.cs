@@ -47,6 +47,7 @@ namespace ESportsClub.Club
         {
             this.league = league;
             Fixture = fixture;
+            GameNumber = league.GetNextMobaGameNumber(fixture);
             player = league.PlayerTeam;
             opponent = league.Teams.Single(team => team.Id == fixture.Team2Id);
             mode = league.MobaBanPickMode;
@@ -58,6 +59,7 @@ namespace ESportsClub.Club
         }
 
         public LegacyOpeningLeague.PlayerFixture Fixture { get; }
+        public int GameNumber { get; }
         public IReadOnlyList<int> PlayerBans { get; }
         public IReadOnlyList<int> OpponentBans { get; }
         public IReadOnlyList<Pick?> PlayerPicks { get; }
@@ -70,15 +72,15 @@ namespace ESportsClub.Club
 
         public LegacyOpeningMobaMatchInput CreateMatchInput(int seed)
         {
-            if (!IsComplete || Fixture.BestOf != 1)
-                throw new InvalidOperationException("Match input requires a completed best-of-one draft.");
+            if (!IsComplete || !LegacyOpeningLeague.SupportsMobaSeries(Fixture.BestOf) || GameNumber > Fixture.BestOf)
+                throw new InvalidOperationException("Match input requires a completed draft for a pending game.");
 
             var rules = league.MobaMatchRules;
             var blue = new LegacyOpeningMobaMatchInput.Side(league.PlayerTeam, 0, PlayerPicks,
                 (position, hero) => HeroMastery(league.PlayerTeam, position, hero), rules);
             var red = new LegacyOpeningMobaMatchInput.Side(opponent, 1, OpponentPicks,
                 (position, hero) => HeroMastery(opponent, position, hero), rules);
-            return new LegacyOpeningMobaMatchInput(Fixture, seed, blue, red);
+            return new LegacyOpeningMobaMatchInput(Fixture, seed, blue, red, GameNumber);
         }
 
         private int HeroMastery(Team team, int position, int heroId) =>
@@ -99,7 +101,7 @@ namespace ESportsClub.Club
                 return null;
             return new LegacyOpeningSave.CompletedDraft
             {
-                fixtureTicks = Fixture.Date.Ticks, opponent = Fixture.Team2Id,
+                fixtureTicks = Fixture.Date.Ticks, opponent = Fixture.Team2Id, gameNumber = GameNumber,
                 playerBans = playerBans.ToArray(), opponentBans = opponentBans.ToArray(),
                 playerHeroes = playerPicks.Select(pick => pick.Value.HeroId).ToArray(),
                 opponentHeroes = opponentPicks.Select(pick => pick.Value.HeroId).ToArray(),
@@ -113,7 +115,9 @@ namespace ESportsClub.Club
             if (saved == null || saved.fixtureTicks == 0)
                 return null;
             var draft = league.CreateDueMobaDraft(day, _ => false);
+            int savedGame = saved.gameNumber == 0 ? 1 : saved.gameNumber;
             if (draft.Fixture.Date.Ticks != saved.fixtureTicks || draft.Fixture.Team2Id != saved.opponent ||
+                draft.GameNumber != savedGame ||
                 saved.playerBans?.Length != 3 || saved.opponentBans?.Length != 3 ||
                 saved.playerHeroes?.Length != 5 || saved.opponentHeroes?.Length != 5 || saved.playerSkills?.Length != 5)
                 throw new InvalidOperationException("The saved draft does not match the pending opening fixture.");

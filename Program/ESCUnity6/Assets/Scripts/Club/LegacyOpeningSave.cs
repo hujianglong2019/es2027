@@ -53,7 +53,7 @@ namespace ESportsClub.Club
         internal sealed class CompletedDraft
         {
             public long fixtureTicks;
-            public int opponent;
+            public int opponent, gameNumber;
             public int[] playerBans, opponentBans, playerHeroes, opponentHeroes, playerSkills;
         }
 
@@ -78,7 +78,7 @@ namespace ESportsClub.Club
         {
             public long fixtureTicks;
             public bool isFriendly;
-            public int team1, team2, seasonId, matchId, seed, winnerSide, finishedTick;
+            public int team1, team2, seasonId, matchId, seed, winnerSide, finishedTick, gameNumber;
             public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
             public LegacyMobaMatchClock.EndReason reason;
             public MatchPlayer[] playerStats, opponentStats;
@@ -94,6 +94,7 @@ namespace ESportsClub.Club
                 matchId = fixture.RegularFixture?.MatchId ?? 0;
                 seed = result.Seed;
                 winnerSide = result.WinnerSide;
+                gameNumber = result.GameNumber;
                 finishedTick = result.FinishedTick;
                 reason = result.Reason;
                 (playerKills, playerTowers, playerDragons) = (result.Player.Kills, result.Player.Towers, result.Player.Dragons);
@@ -122,9 +123,10 @@ namespace ESportsClub.Club
                 }
                 var result = new LegacyOpeningMobaResult(fixture, seed, winnerSide, finishedTick, reason,
                     new LegacyOpeningMobaResult.TeamTotals(playerKills, playerTowers, playerDragons),
-                    new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons), statistics);
+                    new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons), statistics,
+                    gameNumber == 0 ? 1 : gameNumber);
                 if (!league.RestoreMobaResult(result))
-                    throw new InvalidDataException("An opening fixture has more than one saved result.");
+                    throw new InvalidDataException("The opening fixture has an out-of-order or duplicate game result.");
             }
         }
 

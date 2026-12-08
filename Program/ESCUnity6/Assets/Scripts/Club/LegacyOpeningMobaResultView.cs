@@ -19,11 +19,15 @@ namespace ESportsClub.Club
         private static readonly string[] PositionNames = { "上单", "打野", "中单", "下路", "辅助" };
 
         private readonly GameObject root, tables;
-        private readonly Button closeButton;
-        private readonly Text outcome, details, score, oldSave;
+        private readonly Button closeButton, previousGame, nextGame;
+        private readonly Text outcome, details, score, oldSave, closeLabel;
         private readonly Text[] teamNames = new Text[2];
         private readonly Text[] teamTotals = new Text[2];
         private readonly PlayerRow[][] rows = new PlayerRow[2][];
+        private LegacyOpeningLeague league;
+        private IReadOnlyList<LegacyOpeningMobaResult> games;
+        private int selectedGame;
+        private Action continueSeries;
 
         internal LegacyOpeningMobaResultView(Transform parent, Font font, Action close)
         {
@@ -44,13 +48,12 @@ namespace ESportsClub.Club
             details = Label("Match Details", content, font, "", 19, 0.18f, 0.82f, 0.78f, 0.86f);
             details.color = Muted;
             score = Label("Match Score", content, font, "", 29, 0.43f, 0.57f, 0.64f, 0.78f);
-            var closeRect = Rect("Close MOBA Result", content, 0.89f, 0.978f, 0.886f, 0.964f);
-            var closeImage = closeRect.gameObject.AddComponent<Image>();
-            closeImage.color = new Color(0.20f, 0.33f, 0.48f);
-            closeButton = closeRect.gameObject.AddComponent<Button>();
-            closeButton.targetGraphic = closeImage;
-            closeButton.onClick.AddListener(() => close());
-            Label("Label", closeRect, font, "返回", 19, 0, 1, 0, 1);
+            (closeButton, closeLabel) = AddButton("Close MOBA Result", content, font, "返回",
+                0.89f, 0.978f, 0.886f, 0.964f, () => (continueSeries ?? close)());
+            (previousGame, _) = AddButton("Previous Game", content, font, "上一局战报",
+                0.025f, 0.145f, 0.78f, 0.855f, () => SelectGame(selectedGame - 1));
+            (nextGame, _) = AddButton("Next Game", content, font, "下一局战报",
+                0.855f, 0.975f, 0.78f, 0.855f, () => SelectGame(selectedGame + 1));
 
             var tableRoot = Rect("Player Statistics", content, 0, 1, 0.035f, 0.58f);
             tables = tableRoot.gameObject;
@@ -72,22 +75,50 @@ namespace ESportsClub.Club
         }
 
         internal bool IsOpen => root.activeSelf;
-        internal void Close() => root.SetActive(false);
-
-        internal void Show(LegacyOpeningLeague league, LegacyOpeningMobaResult result)
+        internal void Close()
         {
+            root.SetActive(false);
+            continueSeries = null;
+        }
+
+        internal void Show(LegacyOpeningLeague league, LegacyOpeningMobaResult result, Action continueSeries = null)
+        {
+            this.league = league;
+            this.continueSeries = continueSeries;
+            games = league.GetMobaGames(result.Fixture);
+            closeLabel.text = continueSeries == null ? "返回" : "下一局";
             var player = league.Teams.First(team => team.Id == result.Fixture.Team1Id);
             var opponent = league.Teams.First(team => team.Id == result.Fixture.Team2Id);
-            outcome.text = result.WinnerSide == 0 ? "胜利" : "失败";
+            var (blue, red) = league.GetMobaSeriesScore(result.Fixture);
+            score.text = FormattableString.Invariant($"{blue} : {red}");
+            teamNames[0].text = player.Name;
+            teamNames[1].text = opponent.Name;
+            previousGame.gameObject.SetActive(games.Count > 1);
+            nextGame.gameObject.SetActive(games.Count > 1);
+            SelectGame(result.GameNumber - 1);
+            root.transform.SetAsLastSibling();
+            root.SetActive(true);
+            closeButton.Select();
+        }
+
+        private void SelectGame(int index)
+        {
+            if ((uint)index >= games.Count)
+                return;
+            selectedGame = index;
+            previousGame.interactable = index > 0;
+            nextGame.interactable = index + 1 < games.Count;
+            var result = games[index];
+            string gameOutcome = result.WinnerSide == 0 ? "胜利" : "失败";
+            bool isSeries = result.Fixture.BestOf > 1;
+            outcome.text = isSeries ? "本局" + gameOutcome : gameOutcome;
             outcome.color = result.WinnerSide == 0 ? Blue : Red;
-            score.text = result.WinnerSide == 0 ? "1 : 0" : "0 : 1";
             int seconds = result.FinishedTick * LegacyMobaMatchClock.SecondsPerTick;
             string matchType = result.Fixture.IsFriendly ? "友谊赛" : "联赛";
             string reason = result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed ? "基地摧毁" : "时间结束";
+            string game = isSeries ? FormattableString.Invariant($" 第 {result.GameNumber} 局") : string.Empty;
             details.text = FormattableString.Invariant(
-                $"{result.Fixture.Date:yyyy-MM-dd}   ·   {matchType} BO1   ·   {seconds / 60:00}:{seconds % 60:00}   ·   {reason}");
-            teamNames[0].text = player.Name;
-            teamNames[1].text = opponent.Name;
+                $"{result.Fixture.Date:yyyy-MM-dd}   ·   {matchType} BO{result.Fixture.BestOf}{game}   ·   {seconds / 60:00}:{seconds % 60:00}   ·   {reason}");
             teamTotals[0].text = FormatTotals(result.Player);
             teamTotals[1].text = FormatTotals(result.Opponent);
 
@@ -99,9 +130,18 @@ namespace ESportsClub.Club
                 ShowRows(league, rows[0], result.Statistics.Player);
                 ShowRows(league, rows[1], result.Statistics.Opponent);
             }
-            root.transform.SetAsLastSibling();
-            root.SetActive(true);
-            closeButton.Select();
+        }
+
+        private static (Button, Text) AddButton(string name, Transform parent, Font font, string caption,
+            float left, float right, float bottom, float top, UnityEngine.Events.UnityAction action)
+        {
+            var rect = Rect(name, parent, left, right, bottom, top);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = new Color(0.20f, 0.33f, 0.48f);
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(action);
+            return (button, Label("Label", rect, font, caption, 19, 0, 1, 0, 1));
         }
 
         private static string FormatTotals(LegacyOpeningMobaResult.TeamTotals totals) =>

@@ -489,12 +489,12 @@ namespace ESportsClub.Club
                 throw new ArgumentNullException(nameof(clock));
             if (GetScheduledPlayerFixture(input.Fixture.Date) != input.Fixture)
                 throw new ArgumentException("The simulated fixture does not belong to this opening league.", nameof(input));
-            if (matchResults.ContainsKey(input.Fixture))
+            if (matchResults.ContainsKey(input.Fixture) || input.GameNumber != GetNextMobaGameNumber(input.Fixture))
                 return false;
             if (clock.Result is not { } finish)
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
-            return matchResults.TryAdd(input.Fixture, new LegacyOpeningMobaResult(input.Fixture, input.Seed,
-                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics));
+            return RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
+                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
         }
 
         public LegacyOpeningMobaResult GetMobaResult(PlayerFixture fixture)
@@ -513,10 +513,7 @@ namespace ESportsClub.Club
 
         internal int LastScheduledDay => (RegularSeasonEndDate - OpeningDate).Days;
 
-        internal IEnumerable<LegacyOpeningMobaResult> CaptureMobaResults() =>
-            matchResults.Values.OrderBy(result => result.Fixture.Date);
-
-        internal bool RestoreMobaResult(LegacyOpeningMobaResult result) => matchResults.TryAdd(result.Fixture, result);
+        internal bool RestoreMobaResult(LegacyOpeningMobaResult result) => RecordMobaGame(result);
 
         public PlayerFixture GetDuePlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
         {

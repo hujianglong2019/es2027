@@ -354,7 +354,7 @@ namespace ESportsClub.Club
                 ReleaseMatchRun(run);
             }
             if (settled)
-                ShowMobaResult(league.GetMobaResult(input.Fixture));
+                ShowMobaResult(league.GetLatestMobaGame(input.Fixture));
             else
                 ReportMatchFailure(failure ?? "The match runner did not return a settled result.");
         }
@@ -402,14 +402,21 @@ namespace ESportsClub.Club
         public bool ShowMobaResult(LegacyOpeningMobaResult result)
         {
             if (league == null || result == null || DraftOpen || IsMobaMatchRunning || advancing != null ||
-                league.GetMobaResult(result.Fixture) != result)
+                league.GetLatestMobaGame(result.Fixture) != result)
                 return false;
 
             mobaResult ??= new LegacyOpeningMobaResultView(transform, funds.font, CloseMobaResult);
-            mobaResult.Show(league, result);
+            bool nextGameDue = result.Fixture.Date.Date == currentDate && league.GetMobaResult(result.Fixture) == null;
+            mobaResult.Show(league, result, nextGameDue ? StartNextMobaGame : null);
             draftInputLock ??= gameObject.AddComponent<CanvasGroup>();
             draftInputLock.interactable = false;
             return true;
+        }
+
+        private void StartNextMobaGame()
+        {
+            CloseMobaResult();
+            TryShowMatchDay(currentDate, isFixtureFinished);
         }
 
         private void CloseMobaResult()
