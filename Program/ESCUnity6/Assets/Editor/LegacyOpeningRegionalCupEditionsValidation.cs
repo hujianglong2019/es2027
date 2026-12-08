@@ -49,6 +49,12 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate Spring 2022 Regional Cups")]
         public static void RunSpring2022() => LegacyOpeningRegularSeasonValidation.ValidateSpring2022RegionalCups();
+
+        [MenuItem("Tools/ESports Club/Validate January Fixed-Club Cups")]
+        public static void RunFixedJanuaryCups() => LegacyOpeningRegularSeasonValidation.ValidateFixedJanuaryCups();
+
+        [MenuItem("Tools/ESports Club/Validate London and Golden Mouse Cups")]
+        public static void RunSmallGroupPlayoffs() => LegacyOpeningRegularSeasonValidation.ValidateSmallGroupPlayoffCups();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
@@ -424,6 +430,105 @@ namespace ESportsClub.Editor
                 !(bool)ReadRegionalCup(league, "HasPendingCupRegistration"),
                 "The January 19 opening must retain the January 21 Cruise date without a retroactive January 1 letter.");
             ValidateExpandedSpringCupCircuit(league, 2017);
+        }
+
+        internal static void ValidateFixedJanuaryCups()
+        {
+            var league = CreateLeague();
+            league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+            SettleControlledSeason(league, league.RegularFixtures, 12);
+            var july = league.NextSeasonStartDate;
+            SettleControlledSeason(league, league.GetNextSeasonFixtures(july), 12);
+            var january = new DateTime(2018, 1, 1);
+            (league, _) = Reload(league, january);
+            RegisterRegionalCups(league, january, 1, 2, 3, 4);
+            var world = league.GetWorldMobaTeams().ToDictionary(team => team.Id);
+            int[] FixedClubIds(int id) => RegionalCupEntrants(league, 2018, id).Select(team => world[team].ClubId).ToArray();
+            Require(FixedClubIds(1).SequenceEqual(new[] { 2043, 2049, 2040 }) &&
+                FixedClubIds(2).SequenceEqual(new[] { 3043, 4043, 4041 }) &&
+                FixedClubIds(3).SequenceEqual(new[] { 1040, 2044, 3046, 1020, 2024, 3026, 1026 }),
+                "The exact SPC draws must use MOBA clubs and replace the player club's vacated 1043 slot with 2040.");
+            var storm = new DateTime(2018, 1, 7);
+            var first = RegionalCupItems(InvokeRegionalCup(league, "GetOpeningCupFixtures", storm))
+                .Cast<LegacyOpeningLeague.PlayerFixture>().First();
+            Require(world[first.Team2Id].ClubId == 2049,
+                "The original 1043 vacancy must place the player ahead of the standby club, in the original pairing.");
+            league = PlayThreeRoundRegionalGroup(league, 1, storm, nativeFirst: false);
+            ClaimRegionalAward(league, 1, storm.AddDays(1), 8400, 5);
+            var singapore = new DateTime(2018, 1, 12);
+            PlayRegionalDays(league, singapore, singapore.AddDays(2));
+            ClaimRegionalAward(league, 3, singapore.AddDays(3), 28000, 10);
+            var vanguard = new DateTime(2018, 1, 16);
+            league = PlayTwoRoundRegionalCup(league, 2, vanguard, nativeFinal: false);
+            ClaimRegionalAward(league, 2, vanguard.AddDays(1), 14000, 5);
+            var cruise = new DateTime(2018, 1, 21);
+            PlayRegionalDays(league, cruise, cruise.AddDays(2));
+            ClaimRegionalAward(league, 4, cruise.AddDays(3), 30000, 10);
+            (league, _) = Reload(league, cruise.AddDays(3));
+            Require(league.CupPoints == 30 && league.Balance == league.InitialFunds + 80400,
+                "All four January choices and fixed qualification draws must survive real awards and a checkpoint.");
+            Debug.Log("Fixed January cups passed: four choices in one letter, original named clubs, player-vacated SPC fallback, all four brackets and prizes.");
+        }
+
+        internal static void ValidateSmallGroupPlayoffCups()
+        {
+            var league = CreateLeague();
+            league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+            RegisterRegionalCups(league, new DateTime(2017, 2, 1), 7);
+            var korean = RegionalCupItems(InvokeRegionalCup(league, "GetRegisteredCupTeams", "KR", new DateTime(2017, 2, 1)))
+                .Cast<LegacyOpeningLeague.LeagueTeam>().Select(team => team.Id).ToArray();
+            Require(korean.Length == 48 && korean.Contains(RegionalCupEntrants(league, 2017, 7)[12]),
+                "London group D must draw its original unranked Korean slot across all four MOBA grades.");
+            var london = new DateTime(2017, 2, 23);
+            league = PlaySmallGroupPlayoff(league, 7, london, groupCount: 4, opponentGroup: 2, playoffRounds: 3);
+            ClaimRegionalAward(league, 7, london.AddDays(4), 60000, 40);
+
+            RegisterRegionalCups(league, new DateTime(2017, 3, 1), 10);
+            var mouse = new DateTime(2017, 3, 12);
+            league = PlaySmallGroupPlayoff(league, 10, mouse, groupCount: 2, opponentGroup: 0, playoffRounds: 2);
+            ClaimRegionalAward(league, 10, mouse.AddDays(3), 28000, 10);
+            (league, _) = Reload(league, mouse.AddDays(3));
+            Require(league.CupPoints == 50 && league.Balance == league.InitialFunds + 88000,
+                "Both original group-to-playoff prizes must be kept exactly once after restarting.");
+
+            var eliminated = CreateLeague();
+            RegisterRegionalCups(eliminated, new DateTime(2017, 3, 1), 10);
+            OpenRegionalCupRound(eliminated, mouse);
+            while (eliminated.GetDuePlayerFixture(mouse, _ => false) is { CompetitionId: 10 })
+                PlayRegionalGame(eliminated, mouse, native: false, win: false);
+            InvokeRegionalCup(eliminated, "AdvanceOpeningCupThrough", mouse.AddDays(2));
+            Require((int?)InvokeRegionalCup(InvokeRegionalCup(eliminated, "GetOpeningCupEdition", 10, 2017), "FinalRank") == 8 &&
+                RegionalCupItems(InvokeRegionalCup(eliminated, "GetOpeningCupFixtures", mouse.AddDays(1))).Length == 0,
+                "A club eliminated from its four-team group must keep its original place and never enter the knockout.");
+            Debug.Log("London and Golden Mouse cups passed: four and two original groups, seeded BO3 playoffs, native archive, true prizes and group elimination.");
+        }
+
+        private static LegacyOpeningLeague PlaySmallGroupPlayoff(LegacyOpeningLeague league, int id, DateTime day,
+            int groupCount, int opponentGroup, int playoffRounds)
+        {
+            var cup = InvokeRegionalCup(league, "GetOpeningCupEdition", id, day.Year);
+            var matches = RegionalCupItems(ReadRegionalCup(cup, "Matches"));
+            Require(matches.Length == groupCount * 6 && (int)ReadRegionalCup(cup, "GroupCount") == groupCount &&
+                matches.All(match => ((LegacyRegularSchedule.Fixture)ReadRegionalCup(match, "Fixture")).Date == day.AddHours(11)) &&
+                matches.Where(match => ReadRegionalCup(match, "Player") != null)
+                    .All(match => (int)ReadRegionalCup(match, "GroupIndex") == groupCount - 1),
+                "Every original four-team group must play its six BO1s at 11:00, with the player in the only open group.");
+            PlayRegionalDays(league, day, day);
+            var opposingRanks = RegionalCupItems(InvokeRegionalCup(cup, "GetGroupStandings", opponentGroup));
+            int opponent = (int)ReadRegionalCup(ReadRegionalCup(opposingRanks[1], "Team"), "Id");
+            var nextDay = day.AddDays(1);
+            OpenRegionalCupRound(league, nextDay);
+            var playoff = league.GetDuePlayerFixture(nextDay, _ => false);
+            Require(playoff is { BestOf: 3, CupRound: 1 } && playoff.CompetitionId == id && playoff.Team2Id == opponent,
+                "An undefeated group winner must enter the original next-day GPS-seeded BO3.");
+            PlayRegionalGame(league, nextDay, native: id == 7, win: true);
+            (league, _) = Reload(league, nextDay);
+            var resumed = league.GetDuePlayerFixture(nextDay, _ => false);
+            Require(resumed?.Team2Id == opponent && league.GetMobaGames(resumed).Count == 1 &&
+                (id != 7 || league.GetMobaGames(resumed)[0].Statistics != null),
+                "The first original BO3 must keep its actual opponent and scoreboard after reload.");
+            PlayRegionalDays(league, nextDay, day.AddDays(playoffRounds));
+            return league;
         }
 
         internal static void ValidateSpring2022RegionalCups()
