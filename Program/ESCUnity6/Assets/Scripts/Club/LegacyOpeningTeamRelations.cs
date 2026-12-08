@@ -221,30 +221,30 @@ namespace ESportsClub.Club
         {
             var activity = Activities.FirstOrDefault(item => item.Id == activityId);
             if (activity == null)
-                return "???????";
+                return "该活动尚未解锁";
             if (FindMember(memberId) == null)
-                return "??????";
+                return "该选手已离队";
             if (IsBusy(memberId))
-                return "????????????";
+                return "该选手正在参加另一项团建";
             if (!organizer && (memberId == organizerId || FindMember(organizerId) == null ||
                 !activity.Scope.Contains((int)GetRelation(memberId, organizerId))))
-                return "???????????????";
+                return "该选手与组织者的关系不符合要求";
             if (activity.Type == ActivityType.Emotion &&
                 (organizer ? HasDiscontent(memberId) : !HasWaitingEmotion(memberId)))
-                return organizer ? "????????????" : "????????????";
+                return organizer ? "组织者不能有未解决的不满" : "调解对象需要处于观望状态";
             return string.Empty;
         }
 
         internal string StartBlock(int activityId, IReadOnlyList<int> memberIds, DateTime day)
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through || league.RunningMobaDraft != null)
-                return "????????";
+                return "当前无法安排团建";
             var activity = Activities.FirstOrDefault(item => item.Id == activityId);
             if (activity == null)
-                return "???????";
+                return "该活动尚未解锁";
             if (memberIds == null || memberIds.Count < activity.MinMembers || memberIds.Count > activity.MaxMembers ||
                 memberIds.Distinct().Count() != memberIds.Count)
-                return "?????????????????";
+                return "请选择符合人数要求的组织者和参加者";
             for (int index = 0; index < memberIds.Count; index++)
             {
                 string blocked = ParticipantBlock(activityId, memberIds[index], index == 0, memberIds[0]);
@@ -376,7 +376,7 @@ namespace ESportsClub.Club
         {
             var identity = member.Draft.PlayerIdentity;
             return !string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Nickname :
-                !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : $"?? {member.Id}";
+                !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : $"选手 {member.Id}";
         }
     }
 
