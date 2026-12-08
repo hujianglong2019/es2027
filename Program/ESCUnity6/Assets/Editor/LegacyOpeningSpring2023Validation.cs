@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -238,21 +237,16 @@ namespace ESportsClub.Editor
                 archived?.WinnerSide == result.WinnerSide && archived.Statistics?.Player.SequenceEqual(result.Statistics.Player) == true &&
                 new[] { 211, 221 }.All(id => Spring2023Exchanges(restored, id, end).SequenceEqual(Spring2023Exchanges(league, id, end))),
                 "The June 30 checkpoint must retain the actual match and each exchange with the active spring registration.");
-            advance.onClick.Invoke();
-            var currentDate = typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Internal);
-            Require((DateTime)currentDate.GetValue(home) == end && restored.GetNextPlayerFixture(end.AddDays(1), _ => false) == null,
-                "Home must stop on June 30 with no next fixture outside this season.");
-            bool rejectsUnmigratedDate = false;
-            try
-            {
-                Reload(restored, end.AddDays(1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejectsUnmigratedDate = true;
-            }
-            Require(rejectsUnmigratedDate, "An unsupported July 1 checkpoint must remain outside the current career.");
-            Debug.Log($"2023 postseason passed: May 31 payroll and native BO1 winner {result.WinnerTeamId}, both exchanges and June 30 save.");
+            var july = restored.Summer2023StartDate;
+            advancing = ContinueSummer2019Calendar(home, advance, july);
+            while (advancing.MoveNext())
+                yield return advancing.Current;
+            var (summer, entered) = Reload(league, july);
+            Require(entered == new DateTime(2023, 7, 1) && summer.GetEnrolledLeagueId(entered) == (result.WinnerSide == 0 ? 221 : 231) &&
+                summer.GetMobaResult(LookupSpring2020Fixture(summer, day))?.WinnerSide == result.WinnerSide &&
+                summer.GetNextPlayerFixture(entered, _ => false)?.Date == new DateTime(2023, 8, 3, 11, 0, 0),
+                "After June payroll Home must activate the July membership decided by the actual May playoff and expose the August opener.");
+            Debug.Log($"2023 postseason passed: May 31 payroll and native BO1 winner {result.WinnerTeamId}, both exchanges, June 30 save and July enrollment.");
         }
 
         private static IReadOnlyList<LegacyOpeningLeague.PromotionExchange> Spring2023Exchanges(
