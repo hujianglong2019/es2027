@@ -125,6 +125,7 @@ namespace ESportsClub.Simulation
         public int PeriodIndex => DeepLate ? 3 : InLate ? 2 : (int)Phase;
         public int InferiorSide { get; private set; }
         public LegacyMobaScheduledEvent ActiveEvent { get; private set; }
+        internal bool ActiveEventFinished => activeFinished;
         public IReadOnlyList<LegacyMobaScheduledEvent> PendingEvents { get; }
 
         public void Tick(int tickCount) => Tick(tickCount, null);

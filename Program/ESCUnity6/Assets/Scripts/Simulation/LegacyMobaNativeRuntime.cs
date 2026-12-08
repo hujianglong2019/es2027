@@ -153,6 +153,9 @@ namespace ESportsClub.Simulation
                 return;
 
             hero.Travel.MovementEnabled = true;
+            if (Match.Events.ActiveEventFinished)
+                return;
+
             if (!Match.Events.InLate &&
                 (encounter.Type == LegacyMobaEventType.Combat ||
                  encounter.Type == LegacyMobaEventType.Gank && hero.Side == encounter.AttackingSide) &&
