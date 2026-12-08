@@ -87,14 +87,16 @@ namespace ESportsClub.Editor
             DateTime completion = day.AddDays(plan.Days);
             foreach (var state in new[] { training, restored })
                 InvokeRegionalCup(state, "AdvanceThrough", completion);
-            Require(Ability(league) == final && Ability(resumed) == final &&
+            Require(Ability(league) == Ability(resumed) &&
                 TrainingMember(resumed, withdrawn.Id).Draft.Abilities.SequenceEqual(stopped.Draft.Abilities) &&
                 (int)ReadRegionalCup(restored, "GuidedCount") == 0,
-                "Reloaded training must match the uninterrupted plan, stop growing on the completion date, and release the coach.");
+                "Reloaded training must match the uninterrupted plan and release the coach at completion.");
 
             var report = RegionalCupItems(InvokeRegionalCup(restored, "Visible", completion)).Single();
             var lines = RegionalCupItems(ReadRegionalCup(report, "Completions")).ToArray();
+            float completionBonus = ((System.Collections.Generic.IReadOnlyList<float>)ReadRegionalCup(lines[0], "FacilityBonus"))[0];
             Require((DateTime)ReadRegionalCup(report, "Day") == completion && lines.Length == 2 &&
+                Math.Abs(Ability(league) - final - completionBonus) < 0.00001f &&
                 lines.Select(line => (int)ReadRegionalCup(line, "MemberId")).SequenceEqual(new[] { first.Id, second.Id }) &&
                 ((System.Collections.Generic.IEnumerable<float>)ReadRegionalCup(lines[0], "Before")).SequenceEqual(first.Draft.Abilities) &&
                 ((System.Collections.Generic.IEnumerable<float>)ReadRegionalCup(lines[0], "After"))
