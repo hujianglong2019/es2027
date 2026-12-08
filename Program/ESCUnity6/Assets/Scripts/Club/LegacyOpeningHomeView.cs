@@ -64,7 +64,8 @@ namespace ESportsClub.Club
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
-            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true || DraftOpen || advancing != null;
+            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+            training?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -80,6 +81,7 @@ namespace ESportsClub.Club
         private void OnDisable()
         {
             StopCalendar();
+            CloseTraining();
             CloseMobaResult();
             var run = matchRun;
             if (run == null)
@@ -165,6 +167,10 @@ namespace ESportsClub.Club
                         scoutingNav = button;
                         open = OpenScouting;
                         break;
+                    case "training":
+                        trainingNav = button;
+                        open = OpenTraining;
+                        break;
                 }
                 button.Bind(item.icon, open);
                 button.gameObject.SetActive(true);
@@ -188,6 +194,7 @@ namespace ESportsClub.Club
             CloseFacility();
             CloseScouting();
             schedule?.Close();
+            CloseTraining();
             league = state;
             CloseDraft();
             if (email == null)
@@ -216,7 +223,8 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
-                recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true)
+                recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
+                leagueBusiness?.IsOpen == true || training?.IsOpen == true)
                 return;
             if (ResumeDraft())
                 return;
@@ -271,6 +279,7 @@ namespace ESportsClub.Club
                 if (currentDate.Day == 1)
                     league.CupSponsors.ProcessDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
+                league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessWinterTransferWindow(currentDate);
                 UpdateUnread();
@@ -303,7 +312,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || mobaResult?.IsOpen == true || league.MandatoryClubMailPending ||
+            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || league.MandatoryClubMailPending ||
                 !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
                 return false;
 
@@ -569,6 +578,7 @@ namespace ESportsClub.Club
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;
                 mailbox.WinterTransferChanged += OnClubMailSettlement;
                 mailbox.SponsorMailChanged += OnClubMailSettlement;
+                mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.WinterMarketRequested += OpenWinterMarket;
                 mailbox.FacilityReportRead += () =>
                 {

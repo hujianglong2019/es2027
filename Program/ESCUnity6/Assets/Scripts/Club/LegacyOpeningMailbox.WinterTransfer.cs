@@ -61,6 +61,7 @@ namespace ESportsClub.Club
 
         private void OpenWinterTransfer(LegacyOpeningWinterTransfer notice)
         {
+            HideTrainingReport();
             if (notice == null)
                 return;
             HideRegistration();

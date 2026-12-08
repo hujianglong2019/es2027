@@ -69,6 +69,7 @@ namespace ESportsClub.Club
 
         private void OpenRegistration(Mail mail)
         {
+            HideTrainingReport();
             HideSponsor();
             HideWinterTransfer();
             HideRegistration();

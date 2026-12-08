@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023 }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -96,6 +96,9 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate 2023 Summer Season")]
         public static void RunSummer2023() => EnterValidation(Scope.Summer2023);
+
+        [MenuItem("Tools/ESports Club/Validate Player Training")]
+        public static void RunPlayerTraining() => EnterValidation(Scope.PlayerTraining);
 
         private static void EnterValidation(Scope scope)
         {
@@ -165,7 +168,7 @@ namespace ESportsClub.Editor
                 var scope = (Scope)SessionState.GetInt(ValidationScope, (int)Scope.All);
                 if (matchLaunchProbe == null)
                 {
-                    if (scope is Scope.All or Scope.LeagueSponsorMail)
+                    if (scope is Scope.All or Scope.LeagueSponsorMail or Scope.PlayerTraining)
                         Validate();
                     matchLaunchProbe = scope switch
                     {
@@ -189,6 +192,7 @@ namespace ESportsClub.Editor
                         Scope.Spring2023 => LegacyOpeningRegularSeasonValidation.ValidateSpring2023Career(),
                         Scope.WorldCup2023 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2023Career(),
                         Scope.Summer2023 => LegacyOpeningRegularSeasonValidation.ValidateSummer2023Career(),
+                        Scope.PlayerTraining => LegacyOpeningRegularSeasonValidation.ValidatePlayerTraining(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
@@ -216,6 +220,7 @@ namespace ESportsClub.Editor
                     Scope.Spring2023 => "2023 spring Play Mode validation passed.",
                     Scope.WorldCup2023 => "2023 World Cup Career Play Mode validation passed.",
                     Scope.Summer2023 => "2023 summer Play Mode validation passed.",
+                    Scope.PlayerTraining => "Player training Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }
@@ -620,7 +625,7 @@ namespace ESportsClub.Editor
             var continueButton = home.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Next");
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
-                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[1], nav[2], nav[3], nav[4], nav[^1] }) &&
+                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[1], nav[2], nav[3], nav[4], nav[6], nav[^1] }) &&
                 continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
                 "The HUD must keep the original navigation and show the enabled opening calendar action.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();

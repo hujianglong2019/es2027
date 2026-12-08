@@ -49,16 +49,24 @@ namespace ESportsClub.Club
         private Dictionary<string, string> labels;
         private Sprite[] trainingLogos, activityLogos;
         private RectTransform infoAnchor;
+        private static LegacyOpeningCoachView trainingLabelSource;
+
+        private static LegacyOpeningCoachView TrainingLabelSource => trainingLabelSource != null ? trainingLabelSource :
+            trainingLabelSource = Resources.Load<LegacyTeamInitView>("UI/Club/team_init")
+                .GetComponentInChildren<LegacyOpeningCoachView>(true);
+
+        internal static string TrainingPlanName(LegacyOpeningCoachOptions.TrainingPlan plan) =>
+            TrainingLabelSource.TrainingName(plan);
+
+        internal static IReadOnlyList<string> TrainingAbilityNames => TrainingLabelSource.abilityNames;
+
+        internal static string TrainingPositionName(string position) => TrainingLabelSource.Position(position);
 
         internal void Show(LegacyOpeningStaff coach)
         {
             HideInfo();
-            if (labels == null)
-            {
-                labels = localizedLabels.ToDictionary(label => label.key, label => label.text);
-                trainingLogos = Resources.LoadAll<Sprite>("UI/UITrainingLogo/TrainingLogo");
-                activityLogos = Resources.LoadAll<Sprite>("UI/common2");
-            }
+            trainingLogos ??= Resources.LoadAll<Sprite>("UI/UITrainingLogo/TrainingLogo");
+            activityLogos ??= Resources.LoadAll<Sprite>("UI/common2");
 
             training.Show(coach.TrainingPlans, ShowPlanRow);
             activities.Show(coach.TeamActivities, ShowActivityRow);
@@ -148,8 +156,12 @@ namespace ESportsClub.Club
 
         private string Position(string position) => Localize("STRINGS.CONFIG.POSITION_MOBA." + position.ToUpperInvariant());
 
-        private string Localize(string key) => labels.TryGetValue(key, out string value) ? value :
-            throw new InvalidOperationException($"Missing original coach option label '{key}'.");
+        private string Localize(string key)
+        {
+            labels ??= localizedLabels.ToDictionary(label => label.key, label => label.text);
+            return labels.TryGetValue(key, out string value) ? value :
+                throw new InvalidOperationException($"Missing original coach option label '{key}'.");
+        }
 
         private static Sprite Logo(Sprite[] atlas, string key) => atlas.FirstOrDefault(sprite => sprite.name == key) ??
             throw new InvalidOperationException($"Missing original coach option sprite '{key}'.");
