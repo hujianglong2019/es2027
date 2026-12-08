@@ -93,14 +93,14 @@ namespace ESportsClub.Club
                 float coefficient = PriceCoefficient(member.Id);
                 float baseCash = value * 0.2f * coefficient;
                 float cash = baseCash + baseCash * (clubMultiplier - 1f);
-                return new Listing(seller, sellerLevel, member, contract, cash, CupCost(rating, coefficient));
+                return new Listing(seller, sellerLevel, member, contract, cash, ComputeCupCost(rating, coefficient));
             }
 
-            internal int CupCost(int memberId, float rating) => CupCost(rating, PriceCoefficient(memberId));
+            internal int CupCost(int memberId, float rating) => ComputeCupCost(rating, PriceCoefficient(memberId));
 
             private float PriceCoefficient(int memberId) => Roll(new Random(memberId), listingPrice);
 
-            private int CupCost(float rating, float coefficient)
+            private int ComputeCupCost(float rating, float coefficient)
             {
                 float star = rating / 20f;
                 var bracket = points.FirstOrDefault(row => star >= row.Star);
