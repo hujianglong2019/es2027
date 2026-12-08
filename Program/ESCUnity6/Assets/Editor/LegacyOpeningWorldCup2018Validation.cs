@@ -188,17 +188,10 @@ namespace ESportsClub.Editor
                 Require(league.Balance == cash + 400000 && league.CupPoints == points + 200 &&
                     league.GetWorldCupStatus(MidSeason, prizeDay).ChampionTeamId == playerId,
                     "The claimed reward and June title must survive reload.");
-                if (year == 2020)
-                {
-                    Debug.Log("2020 Midseason career passed: June 8 native BO1, June 13 native BO5, partial series reload, June 15 final and June 16 championship reward.");
-                }
-                else
-                {
-                    var december = ValidateDecemberWorldCup(league, home, year);
-                    while (december.MoveNext())
-                        yield return december.Current;
-                    Debug.Log($"{year} world career passed: both events qualified from five-region tables, native BO1 and BO5, full BO5 reload and both original championship rewards.");
-                }
+                var december = ValidateDecemberWorldCup(league, home, year);
+                while (december.MoveNext())
+                    yield return december.Current;
+                Debug.Log($"{year} world career passed: both events qualified from five-region tables, native BO1 and BO5, full BO5 reload and both original championship rewards.");
             }
             finally
             {
@@ -208,15 +201,26 @@ namespace ESportsClub.Editor
 
         private static IEnumerator ValidateDecemberWorldCup(LegacyOpeningLeague league, LegacyOpeningHomeView home, int year)
         {
-            var july = new DateTime(year, 7, 1);
-            (league, _) = Reload(league, july);
+            var summerStart = year == 2020 ? league.Summer2020StartDate : new DateTime(year, 7, 1);
+            (league, _) = Reload(league, summerStart);
+            Func<int, DateTime, IReadOnlyList<Fixture>> getFixtures = year switch
+            {
+                2018 => league.GetSummer2018Fixtures,
+                2019 => league.GetSummer2019Fixtures,
+                _ => league.GetSummer2020Fixtures
+            };
             if (year >= 2019)
-                ValidateTransferSellers(league, july, league.GetSummer2019Fixtures);
-            SettleControlledSeason(league, year == 2018 ? league.GetSummer2018Fixtures(211, july) :
-                league.GetSummer2019Fixtures(211, july), 1);
-            int playerId = league.GetStandings(new DateTime(year, 11, 26)).Rows.Single(row => row.IsPlayer).TeamId;
-            var qualifies = new DateTime(year, 12, 1);
-            var firstMatch = new DateTime(year, 12, 11);
+                ValidateTransferSellers(league, summerStart, getFixtures);
+            var summer = getFixtures(211, summerStart);
+            SettleControlledSeason(league, summer, 1);
+            int playerId = league.GetStandings(summer[^1].Date.Date.AddDays(1)).Rows.Single(row => row.IsPlayer).TeamId;
+            var edition = league.GetWorldCupStatus(GlobalFinals, summerStart).Definition;
+            var qualifies = edition.QualificationDate;
+            var firstMatch = edition.FirstMatch.Date;
+            if (year == 2020)
+                Require(summerStart == new DateTime(2020, 6, 30) && firstMatch == new DateTime(2020, 12, 10) &&
+                    edition.KnockoutDates.Select(day => day.Day).SequenceEqual(new[] { 17, 18, 20 }),
+                    "The leap-year Global Finals must retain its original December day offsets.");
             league.AdvanceAiMatchesThrough(qualifies);
             var global = league.GetWorldCupStatus(GlobalFinals, qualifies);
             Require(global.Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified &&
@@ -278,14 +282,31 @@ namespace ESportsClub.Editor
                     break;
                 yield return null;
             }
-            Require(reward != null && reward.IsInteractable(), "The December 22 boundary must deliver the Global Finals prize.");
+            Require(reward != null && reward.IsInteractable(), "The original December delivery date must open the Global Finals prize.");
             long balance = league.Balance;
             int points = league.CupPoints;
             reward.onClick.Invoke();
             (league, _) = Reload(league, deliveryDay);
             Require(league.Balance == balance + 1000000 && league.CupPoints == points + 200 &&
                 league.GetWorldCupStatus(GlobalFinals, deliveryDay).ChampionTeamId == playerId,
-                "The original Global Finals title and 1,000,000 cash and 200 points must survive December 22 reload.");
+                "The original Global Finals title and 1,000,000 cash and 200 points must survive the December reload.");
+            if (year == 2020)
+            {
+                Require(deliveryDay == new DateTime(2020, 12, 21), "The leap-year final must pay on December 21.");
+                homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, deliveryDay });
+                var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
+                var yearEnd = new DateTime(2020, 12, 31);
+                var calendar = ContinueSummer2019Calendar(home, advance, yearEnd);
+                while (calendar.MoveNext())
+                    yield return calendar.Current;
+                var pay = CareerButton(home, "Confirm Payroll");
+                Require(pay != null && pay.IsInteractable(), "Continue must reach December payroll after the Global Finals.");
+                pay.onClick.Invoke();
+                var (archived, dateAfterReload) = Reload(league, yearEnd);
+                Require(dateAfterReload == yearEnd &&
+                    archived.GetWorldCupStatus(GlobalFinals, yearEnd).ChampionTeamId == playerId,
+                    "The year-end checkpoint must keep the finished 2020 Global Finals.");
+            }
         }
 
         private static void SettlePriorWorldCup(LegacyOpeningLeague league, int id, DateTime start)
