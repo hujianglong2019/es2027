@@ -156,7 +156,49 @@ namespace ESportsClub.Editor
 
         public static void RunDomestic2020() => PlayThroughSpring2020();
 
-        public static void RunDomestic2020Summer()
+        public static void RunDomestic2020Summer() => PlayThroughSummer2020();
+
+        public static void RunDomestic2021()
+        {
+            var league = PlayThroughSummer2020();
+            var start = league.Spring2021StartDate;
+            var spring = league.GetSpring2021Fixtures(league.GetEnrolledLeagueId(start), start);
+            Require(start == new DateTime(2021, 1, 1) && spring.Count == 132 &&
+                spring[0].Date == new DateTime(2021, 2, 3, 11, 0, 0) && spring[^1].Date == new DateTime(2021, 5, 28, 11, 0, 0),
+                "Actual 2020 exchanges must open the original non-leap-year 2021 spring schedule.");
+            Career.PlaySeason(league, spring);
+            league.AdvanceAiMatchesThrough(spring[^1].Date.Date.AddDays(1));
+            if (Career.PlayerPlayoff(league, "GetSpring2021Playoff") is { } playoff)
+                Career.Play(league, playoff.Date, 20210531);
+
+            var may31 = new DateTime(2021, 5, 31);
+            league.AdvanceAiMatchesThrough(may31);
+            var schedule211 = league.GetSpring2021Fixtures(211, may31);
+            var expected211 = league.GetSpring2021Standings(211, may31);
+            var actual211 = league.GetWorldTopDivisionStandings(211, may31);
+            Require(league.GetWorldTopDivisionFixtures(211, may31).SequenceEqual(schedule211) &&
+                actual211?.SeasonId == 2021000211 && actual211.Rows.SequenceEqual(expected211.Rows) &&
+                league.GetWorldTopDivisionFixtures(211, new DateTime(2021, 6, 30)).SequenceEqual(schedule211) &&
+                league.GetWorldTopDivisionFixtures(211, new DateTime(2021, 7, 1)).Count == 0,
+                "The 2021 world draw must use the settled Chinese spring table and hold the original July split.");
+            var expected = VerifyQualificationSnapshot(league, may31, 2021000000, Cup.MidSeason);
+            var status = league.GetWorldCupStatus(Cup.MidSeason, may31.AddDays(1));
+            var entrants = status.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
+            bool playerQualified = status.QualificationStandings.Values.SelectMany(table => table.Rows.Take(2)).Any(row => row.IsPlayer);
+            Require(status.Entry == (playerQualified ? LegacyOpeningLeague.WorldCupEntry.PlayerQualified :
+                    LegacyOpeningLeague.WorldCupEntry.AiOnly) &&
+                status.QualificationStandings.Count == 5 && status.QualificationStandings.Values.All(table => table.ThroughDate == may31) &&
+                entrants.SequenceEqual(expected) && status.SettledAiMatches.Count == 0 &&
+                status.Definition.FirstMatch == new DateTime(2021, 6, 9, 11, 0, 0) &&
+                status.Definition.KnockoutDates.SequenceEqual(new[] { new DateTime(2021, 6, 14, 11, 0, 0), new DateTime(2021, 6, 16, 11, 0, 0) }) &&
+                league.GetWorldCupStatus(Cup.MidSeason, may31).Entry == LegacyOpeningLeague.WorldCupEntry.BeforeQualification &&
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2021, 12, 1)).Entry == LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
+                "The June 1 draw must resolve the 10 actual entrants on the original dates and leave the summer qualifier unavailable.");
+            Debug.Log($"2021 mid-season qualification passed: five May 31 standings, 10 entrants, June 9 kickoff and June 14/16 BO5 dates. " +
+                $"June group order {string.Join(",", entrants)}.");
+        }
+
+        private static LegacyOpeningLeague PlayThroughSummer2020()
         {
             var league = PlayThroughSpring2020();
             var december1 = new DateTime(2020, 12, 1);
@@ -191,6 +233,7 @@ namespace ESportsClub.Editor
                 "The original leap-year World Finals dates must preserve the archived June field and leave the 2021 finals unavailable.");
             Debug.Log($"2020 World Finals qualification passed: five settled November 30 tables, 16 entrants and December 10 kickoff. " +
                 $"Group order {string.Join(",", finalists)}.");
+            return league;
         }
 
         private static LegacyOpeningLeague PlayThroughSpring2020()
