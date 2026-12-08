@@ -36,6 +36,14 @@ namespace ESportsClub.Editor
             var homeType = typeof(LegacyOpeningHomeView);
             var date = homeType.GetProperty("CurrentDate", Internal);
             DateTime CurrentDate() => (DateTime)date.GetValue(home);
+            var dateButton = (Button)homeType.GetField("dateButton", Internal).GetValue(home);
+            dateButton.onClick.Invoke();
+            var calendar = home.transform.Find("Club Schedule/Schedule Panel");
+            calendar.Find("Next Month").GetComponent<Button>().onClick.Invoke();
+            Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2018 夏季赛程" &&
+                calendar.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 联赛第 1 轮"),
+                "July calendar navigation must show the real first August fixture in the 2018 summer season.");
+            calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             advance.onClick.Invoke();
             var payroll = new DateTime(2018, 7, 31);
             double deadline = Time.realtimeSinceStartupAsDouble + 18;
@@ -113,6 +121,12 @@ namespace ESportsClub.Editor
                         .All(match => final.GetAiResult(match)?.WinnerSide == restored.GetAiResult(match).WinnerSide),
                     "All three summer divisions must reload the same 132 matches, ranking and match results.");
             }
+            dateButton.onClick.Invoke();
+            Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2018 夏季积分榜" &&
+                calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&
+                    label.text.Contains("常规赛结束")),
+                "The November calendar must open the newly settled summer standings.");
+            calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             Debug.Log($"2018 summer division {active} passed: July payroll, August 3 native opener, 22 native BO1s, 374 AI fixtures, November 26 close and four-season reload.");
 
             SettleControlledSeason(controlledPlayoff, controlledPlayoff.GetSummer2018Fixtures(active, july), 2);
