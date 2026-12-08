@@ -13,7 +13,7 @@ public static class OriginalBo1Probe
     private const int QuickMatchLimitSeconds = 3600;
     private const int FirstTeamTemplate = 21300;
     private const int RosterSize = 5;
-    private const int OpeningHeroLastTick = 40;
+    private const int OpeningHeroLastTick = 80;
     private static bool started;
 
     public static void Run()

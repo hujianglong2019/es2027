@@ -14,7 +14,7 @@ namespace ESportsClub.Editor
     {
         private const string OutputVariable = "ES2027_NATIVE_LEAGUE_DIAGNOSTICS";
         private const string OriginalTraceVariable = "ES2027_ORIGINAL_LEAGUE_TRACE";
-        private const int OpeningHeroLastTick = 40;
+        private const int OpeningHeroLastTick = 80;
         private const BindingFlags RuntimeMembers = BindingFlags.Instance | BindingFlags.NonPublic;
 
         internal static void Run(LegacyOpeningMobaMatchInput input)
@@ -41,8 +41,10 @@ namespace ESportsClub.Editor
             {
                 "February 3 league BO1, seed 1729",
                 FirstDifference("Initial event plan", original, output, "opening-plan.csv", 7),
+                FirstDifference("Opening hero tile", original, output, "opening-heroes.csv", 5),
                 FirstDifference("Opening hero tile and target", original, output, "opening-heroes.csv", 7),
-                FirstDifference("Active event", original, output, "active-events.csv", 5),
+                FirstDifference("Active event", original, output, "active-events.csv", 7),
+                FirstDifference("Active event identity", original, output, "active-events.csv", 5),
                 FirstDifference("Scoreboard and nexus", original, output, "trace.csv", 7),
                 $"Original first active event: {FirstActiveEvent(original)}",
                 $"Native first active event: {FirstActiveEvent(output)}",

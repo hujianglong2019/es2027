@@ -36,7 +36,7 @@ Set the PowerShell environment variable `ES2027_ORIGINAL_LEAGUE_TRACE` to the ge
 The original league probe also writes three diagnostic files alongside the existing score trace:
 
 - `opening-plan.csv` captures the pending events before the first tick, including scheduled time, side, lane, and participants.
-- `opening-heroes.csv` captures the tile and movement target of each starter from ticks 20 through 40. Position indexes follow the draft order, starting at 0 for top.
+- `opening-heroes.csv` captures the tile and movement target of each starter from ticks 20 through 80. Position indexes follow the draft order, starting at 0 for top.
 - `active-events.csv` samples the active event after the engine and its scheduler advance, including the completion of any original quick-battle coroutine for that tick.
 
 Set both environment variables before running `ESportsClub.Editor.LegacyLeaguePreviewValidation.Run`:
@@ -59,3 +59,34 @@ Validation checks the original score trace digest and the actual in-editor start
 | Terminal state | Tick 578. Kills 14–8, towers 6–0, dragons 0–0. Blue wins. | Tick 717. Kills 15–12, towers 4–4, dragons 0–0. Blue wins. |
 
 The first recorded difference is already in the pending events, before either engine moves a hero. This bounds where to compare the random draws consumed before the scheduler creates its opening plan. At tick 53, the original activates its first event while the native scheduler has no active event.
+
+
+### After the opening RNG, safe recall, and event-completion corrections
+
+This run used commit 455b26e with the event-completion changes pending in its worktree. The recorded code versions were EventScheduler `4e17bda`, MatchSimulation `ba7afa8`, and NativeRuntime `37e145f` (Git blob IDs).
+
+| Observation | Original Unity 5 | Native Unity 6 after the corrections |
+| --- | --- | --- |
+| Opening plan and movement | All 9 plan rows and all 610 hero tile and target rows through tick 80 match. | All 9 plan rows and all 610 hero tile and target rows through tick 80 match. |
+| First event and kills | Red bot-lane Kill becomes active at tick 53. Kills become 1–2 at tick 73. The event clears at tick 74. | Identical event, participants, kill totals, and clear tick. |
+| First active-event difference | At tick 300, red jungle/mid/ADC/support attack all five blue starters in mid lane. | Red top/mid/ADC/support attack blue top/mid/ADC/support. Both sides omit the junglers. |
+| First combat-total difference | At tick 316, blue rises from 3 to 7 kills. Red remains at 4. | At tick 316, kills remain 3–4. |
+| First difference in active event identity | At tick 317, the mid-lane Combat event has cleared. | The red mid-lane Combat event is still active. |
+| Terminal state | Tick 578. Kills 14–8, towers 6–0, dragons 0–0. Blue wins. | Tick 536. Kills 22–11, towers 6–0, dragons 0–0. Blue wins. |
+
+The first that differs is now the set of heroes gathered for the mid-lane Combat event, sixteen ticks before the first different kill total.
+
+Original `player.log`:
+
+```text
+BO1_PROBE_COMPLETE seed=1729 tick=578
+```
+
+Native Unity 6 editor calendar validation log:
+
+```text
+Native BO1 club flow passed for 2017-01-22 (seed 3947, tick 768, 1-0, NexusDestroyed). Kills 25-21, towers 6-4, dragons 0-0. First nonzero samples: kills tick 68, towers tick 452.
+Native BO1 club flow passed for 2017-02-03 (seed 1729, tick 536, 1-0, NexusDestroyed). Kills 22-11, towers 6-0, dragons 0-0. First nonzero samples: kills tick 80, towers tick 380.
+```
+
+The calendar probe displays totals at frame boundaries. Its first nonzero screen update may occur after the exact tick reported by `trace.csv`.
