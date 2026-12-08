@@ -167,7 +167,7 @@ namespace ESportsClub.Club
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
             public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs, spring2018Playoffs, summer2018Playoffs;
             public LegacyOpeningAiMatchResult.Saved[] spring2019Playoffs, summer2019Playoffs, spring2020Playoffs, summer2020Playoffs, spring2021Playoffs, summer2021Playoffs;
-            public LegacyOpeningAiMatchResult.Saved[] spring2022Playoffs, summer2022Playoffs;
+            public LegacyOpeningAiMatchResult.Saved[] spring2022Playoffs, summer2022Playoffs, spring2023Playoffs;
             public LegacyOpeningLeague.WorldCupCareer.Saved[] worldCupCareer;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
@@ -224,7 +224,7 @@ namespace ESportsClub.Club
                     league.WelcomeMail?.MarkRead();
 
                 league.SetMobaBanPickMode(draftMode);
-                var calendarEnd = league.End2022CalendarDate;
+                var calendarEnd = league.End2023SpringCalendarDate;
                 if (days > (calendarEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
@@ -247,6 +247,8 @@ namespace ESportsClub.Club
                 long summer2021Start = league.Summer2021StartDate.Ticks;
                 long spring2022Start = league.Spring2022StartDate.Ticks;
                 long summer2022Start = league.Summer2022StartDate.Ticks;
+                long spring2023Start = league.Spring2023StartDate.Ticks;
+                int spring2023SeasonId = league.Spring2023StartDate.Year * 1000000;
                 int spring2022SeasonId = league.Spring2022StartDate.Year * 1000000;
                 int summer2022SeasonId = spring2022SeasonId + 1000;
                 int spring2021SeasonId = league.Spring2021StartDate.Year * 1000000;
@@ -351,12 +353,20 @@ namespace ESportsClub.Club
                     result.fixtureTicks < summer2022Start))
                     result.Restore(league, day);
                 league.RestoreSpring2022Playoffs(spring2022Playoffs, day);
-                RestoreRegionalCups(league.Summer2022StartDate, calendarEnd.AddDays(1));
+                RestoreRegionalCups(league.Summer2022StartDate, league.Spring2023StartDate);
 
-                league.RestoreSummer2022AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2022SeasonId), day);
-                foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2022Start))
+                league.RestoreSummer2022AiResults(aiMatchResults?.Where(result => result.seasonId >= summer2022SeasonId &&
+                    result.seasonId < spring2023SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= summer2022Start &&
+                    result.fixtureTicks < spring2023Start))
                     result.Restore(league, day);
                 league.RestoreSummer2022Playoffs(summer2022Playoffs, day);
+                RestoreRegionalCups(league.Spring2023StartDate, calendarEnd.AddDays(1));
+
+                league.RestoreSpring2023AiResults(aiMatchResults?.Where(result => result.seasonId >= spring2023SeasonId), day);
+                foreach (var result in playerResults.Where(result => result.fixtureTicks >= spring2023Start))
+                    result.Restore(league, day);
+                league.RestoreSpring2023Playoffs(spring2023Playoffs, day);
                 if (day > league.GetCalendarEndDate(day) || (nextCompetitionId != 0 &&
                     (day < league.NextSeasonStartDate || league.GetNextSeasonMembership(day)?.LeagueId != nextCompetitionId)) ||
                     (day >= league.WinterSeasonStartDate && !league.GetSpring2018EndDate(day).HasValue) ||
@@ -368,7 +378,8 @@ namespace ESportsClub.Club
                     (day >= league.Spring2021StartDate && !league.GetSpring2021EndDate(day).HasValue) ||
                     (day >= league.Summer2021StartDate && !league.GetSummer2021EndDate(day).HasValue) ||
                     (day >= league.Spring2022StartDate && !league.GetSpring2022EndDate(day).HasValue) ||
-                    (day >= league.Summer2022StartDate && !league.GetSummer2022EndDate(day).HasValue))
+                    (day >= league.Summer2022StartDate && !league.GetSummer2022EndDate(day).HasValue) ||
+                    (day >= league.Spring2023StartDate && !league.GetSpring2023EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 league.RestoreCupSponsors(cupSponsors, day);
                 league.RestoreLeagueSponsors(leagueSponsors, day);
@@ -456,6 +467,7 @@ namespace ESportsClub.Club
                 summer2021Playoffs = league.CaptureSummer2021Playoffs(day),
                 spring2022Playoffs = league.CaptureSpring2022Playoffs(day),
                 summer2022Playoffs = league.CaptureSummer2022Playoffs(day),
+                spring2023Playoffs = league.CaptureSpring2023Playoffs(day),
                 worldCupCareer = league.CaptureWorldCupCareer(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)

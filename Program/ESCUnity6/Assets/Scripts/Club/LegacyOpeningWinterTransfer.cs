@@ -59,7 +59,8 @@ namespace ESportsClub.Club
         }
 
         private bool IsWinterTransferOpening(DateTime day) =>
-            (day == Spring2019StartDate || day == Spring2020StartDate || day == Spring2021StartDate || day == Spring2022StartDate) &&
+            (day == Spring2019StartDate || day == Spring2020StartDate || day == Spring2021StartDate ||
+                day == Spring2022StartDate || day == Spring2023StartDate) &&
             ContractMarket.WindowStart(day) == day;
     }
 }
