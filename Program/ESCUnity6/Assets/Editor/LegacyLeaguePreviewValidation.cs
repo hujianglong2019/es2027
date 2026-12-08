@@ -1012,6 +1012,28 @@ namespace ESportsClub.Editor
             Require(!start.gameObject.activeInHierarchy && continueButton.gameObject.activeInHierarchy && opened.Count == 1,
                 "Closing match-day preparation must clear Start Match and restore Continue.");
 
+            Require(home.TryShowMatchDay(regular.Date, _ => false, opened.Add),
+                "The first league fixture must be available again after closing its pregame screen.");
+            Click(start);
+            Click(start);
+            Click(start);
+            Require(opened.Count == 2 && opened[1].Fixture == regular,
+                "The first league fixture must open its own ten-starter draft.");
+            var leagueDraft = opened[1];
+            leagueDraft.PassRemainingTurns();
+            var leagueRandom = new System.Random(1729);
+            while (!leagueDraft.IsComplete)
+                leagueDraft.AdvanceAutomatic(leagueRandom);
+            var leagueInput = leagueDraft.CreateMatchInput(1729);
+            Require(!leagueInput.Fixture.IsFriendly && leagueInput.Fixture.BestOf == 1 &&
+                leagueInput.Fixture.Date.Date == new DateTime(2017, 2, 3) && leagueInput.Seed == 1729 &&
+                leagueInput.Player.TeamId == regular.Team1Id && leagueInput.Opponent.TeamId == regular.Team2Id &&
+                leagueInput.Player.Starters.Select(starter => starter.MemberId)
+                    .SequenceEqual(leagueDraft.PlayerPicks.Select(pick => pick.Value.MemberId)) &&
+                leagueInput.Opponent.Starters.Select(starter => starter.MemberId)
+                    .SequenceEqual(leagueDraft.OpponentPicks.Select(pick => pick.Value.MemberId)),
+                "The Feb 3 league BO1 must use its scheduled teams and their actual drafted starters.");
+
             ValidateActiveMobaDraft(home, start, first);
         }
 
