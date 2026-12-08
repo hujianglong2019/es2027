@@ -106,22 +106,22 @@ namespace ESportsClub.Editor
 
                 if (!defending)
                 {
-                    advance.onClick.Invoke();
                     var payroll = new DateTime(2019, 6, 30);
-                    deadline = Time.realtimeSinceStartupAsDouble + 18;
-                    while ((CurrentDate() != payroll || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
-                        yield return null;
-                    pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
-                        .SingleOrDefault(button => button.name == "Confirm Payroll");
-                    Require(CurrentDate() == payroll && pay != null && pay.IsInteractable() &&
-                        career.GetEnrolledLeagueId(payroll) == current, "The June calendar must retain the spring club until the July breakpoint.");
+                    var crossing = ContinueSummer2019Calendar(home, advance, payroll);
+                    while (crossing.MoveNext())
+                        yield return crossing.Current;
+                    pay = CareerButton(home, "Confirm Payroll");
+                    Require(pay != null && pay.IsInteractable() && career.GetEnrolledLeagueId(payroll) == current,
+                        "The June calendar must retain the spring club until the July breakpoint.");
                     pay.onClick.Invoke();
-                    advance.onClick.Invoke();
-                    deadline = Time.realtimeSinceStartupAsDouble + 8;
-                    while (CurrentDate() != july && Time.realtimeSinceStartupAsDouble < deadline)
-                        yield return null;
-                    Require(CurrentDate() == july && career.GetEnrolledLeagueId(july) == expected,
+                    crossing = ContinueSummer2019Calendar(home, advance, july);
+                    while (crossing.MoveNext())
+                        yield return crossing.Current;
+                    Require(career.GetEnrolledLeagueId(july) == expected,
                         "The real May exchange must take effect on the original July 1 calendar breakpoint.");
+                    var summer = ValidateSummer2019(home, advance, career, july);
+                    while (summer.MoveNext())
+                        yield return summer.Current;
                 }
                 Debug.Log($"2019 May playoff passed: division {current}, opponent {opponent}, native winner {played.WinnerTeamId}, July division {expected}.");
             }
