@@ -21,6 +21,7 @@ namespace ESportsClub.Club
         private Action<LegacyOpeningMailGroup> selectedRow;
         private LegacyOpeningMailGroup dateGroup;
         private bool expanded = true, hasMail, isDateHeader, read, selected, pending;
+        private float firstRowY;
 
         private void Awake() => header.onClick.AddListener(() => SetExpanded(!expanded));
 
@@ -64,6 +65,7 @@ namespace ESportsClub.Club
         internal void UseAsDateHeader()
         {
             isDateHeader = true;
+            firstRowY = Row.anchoredPosition.y;
             SetExpanded(true);
         }
 
@@ -123,7 +125,7 @@ namespace ESportsClub.Club
         {
             var rect = (RectTransform)transform;
             float height = ((RectTransform)header.transform).rect.height;
-            float rowY = -105.149994f;
+            float rowY = firstRowY;
             foreach (var entry in rows)
             {
                 var frame = entry.Row;

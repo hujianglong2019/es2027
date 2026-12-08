@@ -105,6 +105,8 @@ namespace ESportsClub.Club
             }
             for (int i = 0; i < groups.Length; i++)
                 groups[i].Show(i == welcomeGroup, dateLabel);
+            if (welcomeGroup >= 0)
+                groups[welcomeGroup].SetReadState(letter.IsRead, selected: false);
             var report = league.FacilityMail;
             bool facilityVisible = report != null && (category.value == 0 || category.value == FacilityCategory);
             if (facilityVisible)
@@ -128,7 +130,7 @@ namespace ESportsClub.Club
             var cupAward = RefreshCupRewardGroups();
             var registration = RefreshRegistrationGroups();
             var transfer = RefreshWinterTransferGroup();
-            var sponsor = RefreshSponsorGroups();
+            RefreshSponsorGroups();
             var training = RefreshTrainingGroups();
             var injury = RefreshInjuryGroups();
             var social = RefreshSocialGroups();
