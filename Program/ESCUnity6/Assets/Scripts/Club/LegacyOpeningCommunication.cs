@@ -52,6 +52,7 @@ namespace ESportsClub.Club
             internal int TargetPosition { get; }
             internal int TargetHeroRole { get; }
             internal bool IsRead { get; set; }
+            internal bool IsDeferred { get; set; }
             internal bool IsCompletionRead { get; set; }
             internal bool IsCompletionAcknowledged { get; set; }
             internal IReadOnlyList<Resource> Requested { get; }
@@ -97,7 +98,7 @@ namespace ESportsClub.Club
         internal int UnreadCount => offers.Count(offer => IsMailVisible(offer) && !offer.IsRead)
             + offers.Count(offer => IsCompletionMailVisible(offer) && !offer.IsCompletionRead);
         internal bool HasPending => offers.Any(offer =>
-            offer.Status == OfferStatus.Waiting && IsMailVisible(offer) && !league.Settings.IsEmailAutoConfirmed(MailType(offer))
+            offer.Status == OfferStatus.Waiting && !offer.IsDeferred && IsMailVisible(offer) && !league.Settings.IsEmailAutoConfirmed(MailType(offer))
             || IsCompletionMailVisible(offer) && !offer.IsCompletionAcknowledged && !league.Settings.IsEmailAutoConfirmed(TrainingFinishedMail));
 
         internal bool IsMailVisible(Offer offer) => league.Settings.IsEmailEnabled(MailType(offer));
@@ -108,6 +109,15 @@ namespace ESportsClub.Club
         {
             if (Find(id) is { } offer)
                 offer.IsRead = true;
+        }
+
+        internal bool TryDefer(int id)
+        {
+            if (Find(id) is not { Status: OfferStatus.Waiting, IsDeferred: false } offer)
+                return false;
+            offer.IsRead = true;
+            offer.IsDeferred = true;
+            return true;
         }
 
         internal void MarkCompletionRead(int id)
@@ -291,7 +301,7 @@ namespace ESportsClub.Club
             public OfferKind kind;
             public OfferStatus status;
             public long created, completes;
-            public bool read, completionRead, completionAcknowledged;
+            public bool read, deferred, completionRead, completionAcknowledged;
             public SavedResource[] requested, offered, rewards;
             public SavedSelection[] selections;
         }
@@ -328,7 +338,7 @@ namespace ESportsClub.Club
             {
                 id = offer.Id, club = offer.ClubId, name = offer.ClubName, kind = offer.Kind, status = offer.Status,
                 created = offer.OfferedOn.Ticks, completes = offer.CompletesOn.Ticks, position = offer.TargetPosition,
-                role = offer.TargetHeroRole, duration = offer.TrainingDays, read = offer.IsRead,
+                role = offer.TargetHeroRole, duration = offer.TrainingDays, read = offer.IsRead, deferred = offer.IsDeferred,
                 completionRead = offer.IsCompletionRead, completionAcknowledged = offer.IsCompletionAcknowledged,
                 requested = SaveResources(offer.Requested), offered = SaveResources(offer.Offered), rewards = SaveResources(offer.Rewards),
                 selections = offer.Selections.Select(selection => new SavedSelection
@@ -368,7 +378,7 @@ namespace ESportsClub.Club
             var trainingMembers = new HashSet<int>();
             foreach (var row in saved.offers ?? Array.Empty<SavedOffer>())
             {
-                if (row == null || row.id != offers.Count + 1 || row.club <= 0 || string.IsNullOrWhiteSpace(row.name) ||
+                if (row == null || row.id != offers.Count + 1 || row.club <= 0 || string.IsNullOrWhiteSpace(row.name) || row.deferred && !row.read ||
                     !Enum.IsDefined(typeof(OfferKind), row.kind) || !Enum.IsDefined(typeof(OfferStatus), row.status))
                     throw new InvalidDataException("Invalid club communication request.");
                 var created = ReadDay(row.created);
@@ -403,7 +413,7 @@ namespace ESportsClub.Club
 
                 offers.Add(new Offer(row.id, row.kind, row.club, row.name, created, row.position, row.role, requested, offered)
                 {
-                    Status = row.status, CompletesOn = completes, TrainingDays = row.duration, IsRead = row.read,
+                    Status = row.status, CompletesOn = completes, TrainingDays = row.duration, IsRead = row.read, IsDeferred = row.deferred,
                     IsCompletionRead = row.completionRead, IsCompletionAcknowledged = row.completionAcknowledged,
                     Rewards = rewards, Selections = selections, MemberIds = Array.AsReadOnly(selections.Select(selection => selection.MemberId).ToArray())
                 });
@@ -820,4 +830,3 @@ namespace ESportsClub.Club
         internal void SpendCommunicationCupPoints(int amount) => CupPoints -= amount;
     }
 }
-
