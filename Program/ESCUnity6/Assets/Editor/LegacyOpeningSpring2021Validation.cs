@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -242,17 +241,11 @@ namespace ESportsClub.Editor
                 archived?.WinnerSide == result.WinnerSide && archived.Statistics?.Player.SequenceEqual(result.Statistics.Player) == true &&
                 new[] { 211, 221 }.All(id => Spring2021Exchanges(restored, id, end).SequenceEqual(Spring2021Exchanges(league, id, end))),
                 "The June 30 checkpoint must retain the actual match and each exchange with the active spring registration.");
-            bool rejected = false;
-            try
-            {
-                Reload(restored, end.AddDays(1));
-            }
-            catch (TargetInvocationException error) when (error.InnerException is InvalidDataException)
-            {
-                rejected = true;
-            }
-            Require(rejected, "The next unsupported season on July 1 must not open from a checkpoint.");
-            Debug.Log($"2021 postseason passed: May 31 payroll and native BO1 winner {result.WinnerTeamId}, both exchanges and June 30 save.");
+            var (summer, july) = Reload(restored, restored.Summer2021StartDate);
+            Require(july == new DateTime(2021, 7, 1) && summer.GetEnrolledLeagueId(july) == (result.WinnerSide == 0 ? 221 : 231) &&
+                summer.GetMobaResult(LookupSpring2020Fixture(summer, day))?.WinnerSide == result.WinnerSide,
+                "The July sign-up must preserve and use the actual May playoff result.");
+            Debug.Log($"2021 postseason passed: May 31 payroll and native BO1 winner {result.WinnerTeamId}, both exchanges, June 30 save and July signup.");
         }
 
         private static IReadOnlyList<LegacyOpeningLeague.PromotionExchange> Spring2021Exchanges(

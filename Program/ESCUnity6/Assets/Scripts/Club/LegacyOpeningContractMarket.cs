@@ -401,6 +401,7 @@ namespace ESportsClub.Club
 
             Func<int, DateTime, IReadOnlyList<LegacyRegularSchedule.Fixture>> getFixtures = window.Date switch
             {
+                var day when day >= Summer2021StartDate => GetSummer2021Fixtures,
                 var day when day >= Spring2021StartDate => GetSpring2021Fixtures,
                 var day when day >= Summer2020StartDate => GetSummer2020Fixtures,
                 var day when day >= Spring2020StartDate => GetSpring2020Fixtures,
