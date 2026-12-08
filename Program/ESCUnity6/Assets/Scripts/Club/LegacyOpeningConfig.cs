@@ -101,6 +101,7 @@ namespace ESportsClub.Club
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
         internal LegacyOpeningMatchMedia MatchMedia { get; private set; }
+        internal LegacyOpeningScouting.Rules Scouting { get; private set; }
         internal IReadOnlyDictionary<int, LegacyOpeningMobaTactics.Template> MobaTactics { get; private set; }
         internal IReadOnlyList<int> FriendlyOpponentClubIds { get; private set; }
         public LegacyOpeningContracts Contracts { get; private set; }
@@ -271,6 +272,7 @@ namespace ESportsClub.Club
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
                 using var training = LoadTable(lua, "CfgTraining");
                 config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, leagues, training, growth);
+                config.Scouting = new LegacyOpeningScouting.Rules(common);
                 using var media = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMedia.lua"));
                 config.MatchMedia = new LegacyOpeningMatchMedia(media);
                 using var friendly = Table(common, "friendlyMatchOpponentClubPool", "CfgCommon");

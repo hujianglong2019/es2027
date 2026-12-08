@@ -468,7 +468,7 @@ namespace ESportsClub.Editor
             var continueButton = home.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Next");
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
-                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[1], nav[3], nav[^1] }) &&
+                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[1], nav[3], nav[4], nav[^1] }) &&
                 continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
                 "The HUD must keep the original navigation and show the enabled opening calendar action.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
@@ -517,6 +517,7 @@ namespace ESportsClub.Editor
             ValidateOpeningFacility(home, league, nav[1], continueButton, financeButton, Bound<Text>(home, "date"), Bound<Text>(home, "funds"));
             ValidateClubSchedule(home, league);
             ValidateScheduleFromCheckpoint(prefab, canvas, league);
+            ValidateOpeningScouting(prefab, canvas, league);
             Click(email);
 
             var message = Bound<GameObject>(mailbox, "message");
@@ -581,6 +582,96 @@ namespace ESportsClub.Editor
             ValidateMobaPregame(home, nav[^1], blocked);
             home.gameObject.SetActive(false);
             Object.Destroy(home.gameObject);
+        }
+
+        private static void ValidateOpeningScouting(LegacyOpeningHomeView prefab, Canvas canvas, LegacyOpeningLeague sourceLeague)
+        {
+            var home = Object.Instantiate(prefab, canvas.transform, false);
+            try
+            {
+                var date = sourceLeague.OpeningDate;
+                var capture = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", BindingFlags.Instance | BindingFlags.NonPublic);
+                var state = capture.Invoke(sourceLeague, new object[] { date });
+                string legacyJson = JsonUtility.ToJson(state).Replace(",\"scouting\":[]", "");
+                Require(!legacyJson.Contains("\"scouting\""), "The old checkpoint test must omit the new optional field.");
+                var restoredState = JsonUtility.FromJson(legacyJson, state.GetType());
+                var restore = state.GetType().GetMethod("Restore", BindingFlags.Instance | BindingFlags.NonPublic);
+                var (league, _) = ((LegacyOpeningLeague League, DateTime Day))restore.Invoke(restoredState, null);
+                var show = typeof(LegacyOpeningHomeView).GetMethod("Show", BindingFlags.Instance | BindingFlags.NonPublic);
+                show.Invoke(home, new object[] { league, date });
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(entry => entry.name == "scouting");
+                Click(Bound<Button>(nav, "button"));
+                var scouting = home.transform.Find("Club Scouting/Scouting Panel");
+                Button Control(string key) => scouting.Find(key).GetComponent<Button>();
+                Text Label(string key) => scouting.Find(key).GetComponent<Text>();
+                var rival = league.Teams.First(team => team.ClubId != int.MaxValue);
+                Require(RendersFullLabel(Label("Header")) &&
+                    Label("Scouting Candidate").text.StartsWith(rival.Members[0].Draft.PlayerIdentity.Nickname, StringComparison.Ordinal) &&
+                    Label("Assigned Observer").text.EndsWith(league.Observer.Value.Staff.Name, StringComparison.Ordinal) &&
+                    Label("Investigation Status").text == "考察耗时 7 天",
+                    "The scouting panel must use the appointed analyst, a real rival and the original seven-day duration.");
+                var tasks = scouting.Find("Active Investigations");
+                var assign = Control("Start Investigation");
+                var cancel = Control("Cancel Investigation");
+                var actor = typeof(LegacyOpeningLeague).GetProperty("Scouting", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(league);
+                var getReport = actor.GetType().GetMethod("GetReport", BindingFlags.Instance | BindingFlags.NonPublic);
+                int memberId = rival.Members[0].Id;
+                float Potential(object model, DateTime today)
+                {
+                    var report = getReport.Invoke(model, new object[] { memberId, today });
+                    return (float)report.GetType().GetField("Potential", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(report);
+                }
+                float initialPotential = Potential(actor, date);
+                Click(assign);
+                Require(!assign.IsInteractable() && cancel.IsInteractable() &&
+                    Label("Task Capacity").text == "进行中 1 / 3" &&
+                    Label("Investigation Status").text == "考察中 · 剩余 7 天",
+                    "Starting an investigation must consume a slot and prevent a duplicate task.");
+                Click(cancel);
+                Require(assign.IsInteractable() && !cancel.IsInteractable() && Label("Task Capacity").text == "进行中 0 / 3",
+                    "Cancelling a pending investigation must free its slot.");
+                Click(assign);
+                for (int i = 1; i < 3; i++)
+                {
+                    var candidateButtons = scouting.Find("Rival Players").GetComponentsInChildren<Button>();
+                    Click(candidateButtons[i]);
+                    Click(assign);
+                }
+                Click(scouting.Find("Rival Players").GetComponentsInChildren<Button>()[3]);
+                Require(!assign.IsInteractable() && !cancel.IsInteractable() &&
+                    Label("Task Capacity").text == "进行中 3 / 3" && tasks.GetComponentsInChildren<Button>().Length == 3,
+                    "A fourth concurrent investigation must be rejected.");
+                state = capture.Invoke(league, new object[] { date.AddDays(3) });
+                var (resumed, resumeDate) = ((LegacyOpeningLeague League, DateTime Day))restore.Invoke(
+                    JsonUtility.FromJson(JsonUtility.ToJson(state), state.GetType()), null);
+                show.Invoke(home, new object[] { resumed, resumeDate });
+                Click(Bound<Button>(nav, "button"));
+                Click(tasks.GetComponentsInChildren<Button>()[0]);
+                Require(Label("Investigation Status").text == "考察中 · 剩余 4 天" &&
+                    Label("Task Capacity").text == "进行中 3 / 3",
+                    "Restoring an opening save must preserve the remaining days and all investigation slots.");
+                show.Invoke(home, new object[] { resumed, date.AddDays(7) });
+                Click(Bound<Button>(nav, "button"));
+                var resumedActor = typeof(LegacyOpeningLeague).GetProperty("Scouting", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(resumed);
+                float expected = Mathf.Min(1f, initialPotential + league.Observer.Value.Staff.Abilities[1] / 100f);
+                Require(Label("Investigation Status").text == "已完成 1 次考察" &&
+                    Label("Task Capacity").text == "进行中 0 / 3" && !cancel.IsInteractable() &&
+                    tasks.GetComponentsInChildren<Button>().Count(button => button.name == "Completed Investigation") == 3 &&
+                    Mathf.Approximately(Potential(resumedActor, date.AddDays(6)), initialPotential) &&
+                    Mathf.Approximately(Potential(resumedActor, date.AddDays(7)), expected) &&
+                    Mathf.Approximately(Potential(resumedActor, date.AddDays(8)), expected),
+                    "The original potential gain must apply only on the due day and remain idempotent afterward.");
+                Click(Control("Close Scouting"));
+                Require(!scouting.gameObject.activeInHierarchy && Bound<Button>(nav, "button").IsInteractable(),
+                    "Closing scouting must restore the home controls.");
+            }
+            finally
+            {
+                home.gameObject.SetActive(false);
+                Object.Destroy(home.gameObject);
+            }
         }
 
         private static void ValidateOpeningFacility(LegacyOpeningHomeView home, LegacyOpeningLeague league, LegacyOpeningHomeNav construction,

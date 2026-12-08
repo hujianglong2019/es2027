@@ -169,6 +169,7 @@ namespace ESportsClub.Club
         private LegacyCreateClubConfig editConfig;
         private readonly int gameSeed, unitySeed;
         private readonly List<Save.SetupStep> setupSteps = new();
+        private LegacyOpeningScouting scouting;
 
         public readonly ClubIdentity PlayerClub;
         public readonly IReadOnlyList<LeagueTeam> Teams;
@@ -200,6 +201,7 @@ namespace ESportsClub.Club
             Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;
+        internal LegacyOpeningScouting Scouting => scouting ??= new LegacyOpeningScouting(this, config.Scouting, gameSeed);
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
         internal float RatingMagnification => config.Contracts.RatingMagnification;
         internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;

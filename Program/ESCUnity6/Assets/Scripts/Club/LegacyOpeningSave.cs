@@ -71,6 +71,7 @@ namespace ESportsClub.Club
             public CompletedDraft draft;
             public bool draftAtHome;
             public LegacyOpeningConstruction.Order[] construction;
+            public LegacyOpeningScouting.Assignment[] scouting;
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
@@ -128,6 +129,7 @@ namespace ESportsClub.Club
                 var day = league.OpeningDate.AddDays(days);
                 if (construction != null && construction.Length > 0)
                     league.Construction.Restore(construction, day);
+                league.Scouting.Restore(scouting, day);
                 return (league, day);
             }
         }
@@ -153,6 +155,7 @@ namespace ESportsClub.Club
                 instructions = Enum.GetValues(typeof(LegacyOpeningMobaTactics.Instruction))
                     .Cast<LegacyOpeningMobaTactics.Instruction>().Select(team.MobaTactics.GetInstructionOption).ToArray(),
                 bans = team.MobaTactics.BanPreferences.ToArray(),
+                scouting = league.Scouting.Capture(),
                 picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)
                     .Select(slot => new PickOrder { heroes = team.MobaTactics.GetPickPreferences(slot).ToArray() }).ToArray()
             };

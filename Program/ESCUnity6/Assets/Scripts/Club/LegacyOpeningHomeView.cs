@@ -29,7 +29,7 @@ namespace ESportsClub.Club
         [SerializeField] private Button dateButton;
 
         private LegacyOpeningLeague league;
-        private LegacyOpeningHomeNav email, pregameNav, staffNav, constructionNav;
+        private LegacyOpeningHomeNav email, pregameNav, staffNav, constructionNav, scoutingNav;
         private LegacyOpeningMailbox mailbox;
         private LegacyOpeningMobaOverview pregame;
         private LegacyOpeningMobaDraftBoard draftBoard;
@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFinanceView finance;
         private LegacyOpeningFacilityView facility;
         private LegacyOpeningScheduleView schedule;
+        private LegacyOpeningScoutingView scouting;
         private CanvasGroup draftInputLock;
         private Coroutine advancing;
         private DateTime currentDate;
@@ -51,7 +52,7 @@ namespace ESportsClub.Club
         internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
-            facility?.IsOpen == true || schedule?.IsOpen == true || DraftOpen || advancing != null;
+            facility?.IsOpen == true || schedule?.IsOpen == true || scouting?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -91,6 +92,10 @@ namespace ESportsClub.Club
                         constructionNav = button;
                         open = OpenFacility;
                         break;
+                    case "scouting":
+                        scoutingNav = button;
+                        open = OpenScouting;
+                        break;
                 }
                 button.Bind(item.icon, open);
                 button.gameObject.SetActive(true);
@@ -108,6 +113,7 @@ namespace ESportsClub.Club
             StopCalendar();
             finance?.Close();
             CloseFacility();
+            CloseScouting();
             schedule?.Close();
             league = state;
             if (draftBoard != null)
@@ -143,7 +149,8 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true || schedule?.IsOpen == true)
+            if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
+                schedule?.IsOpen == true || scouting?.IsOpen == true)
                 return;
             if (ResumeDraft())
                 return;
@@ -206,6 +213,7 @@ namespace ESportsClub.Club
             SetDate(day);
             finance?.Close();
             CloseFacility();
+            CloseScouting();
             schedule?.Close();
             CloseRoster();
             isFixtureFinished = isFinished;
@@ -221,6 +229,7 @@ namespace ESportsClub.Club
         {
             finance?.Close();
             CloseFacility();
+            CloseScouting();
             schedule?.Close();
             CloseRoster();
             pregame?.Close();
@@ -252,6 +261,7 @@ namespace ESportsClub.Club
                 return false;
             finance?.Close();
             CloseFacility();
+            CloseScouting();
             schedule?.Close();
             CloseRoster();
             if (mailbox != null)
@@ -289,6 +299,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null)
                 return;
+            CloseScouting();
             finance?.Close();
             CloseFacility();
             CloseRoster();
@@ -306,6 +317,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
+            CloseScouting();
             finance?.Close();
             CloseFacility();
             CloseRoster();
@@ -321,6 +333,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen)
                 return;
+            CloseScouting();
             finance?.Close();
             CloseFacility();
             if (mailbox != null)
@@ -341,6 +354,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen || finance?.IsOpen == true)
                 return;
+            CloseScouting();
             CloseFacility();
             schedule?.Close();
             CloseRoster();
@@ -356,6 +370,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen || facility?.IsOpen == true)
                 return;
+            CloseScouting();
             finance?.Close();
             schedule?.Close();
             CloseRoster();
@@ -398,6 +413,7 @@ namespace ESportsClub.Club
         {
             if (advancing != null || DraftOpen || schedule?.IsOpen == true)
                 return;
+            CloseScouting();
             CloseRoster();
             CloseFacility();
             finance?.Close();
@@ -407,6 +423,32 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             schedule ??= new LegacyOpeningScheduleView(transform, date.font);
             schedule.Show(league, currentDate);
+        }
+
+        private void OpenScouting()
+        {
+            if (advancing != null || DraftOpen || scouting?.IsOpen == true)
+                return;
+            CloseRoster();
+            CloseFacility();
+            finance?.Close();
+            schedule?.Close();
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            pregame?.Close();
+            email.SetSelected(false);
+            scouting ??= new LegacyOpeningScoutingView(transform, date.font,
+                () => CheckpointChanged?.Invoke(currentDate), CloseScouting);
+            scoutingNav.SetSelected(true);
+            scouting.Show(league, currentDate);
+        }
+
+        private void CloseScouting()
+        {
+            if (scouting == null)
+                return;
+            scouting.Close();
+            scoutingNav.SetSelected(false);
         }
 
         private LegacyOpeningMobaOverview GetPregame()
