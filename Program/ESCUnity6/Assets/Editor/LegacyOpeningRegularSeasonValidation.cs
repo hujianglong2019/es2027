@@ -130,6 +130,9 @@ namespace ESportsClub.Editor
             var routes = ValidatePromotionRoutes();
             while (routes.MoveNext())
                 yield return routes.Current;
+            var winter = ValidateWinterSeason();
+            while (winter.MoveNext())
+                yield return winter.Current;
         }
 
         private static IEnumerator ValidateSummerSeason(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
@@ -263,10 +266,12 @@ namespace ESportsClub.Editor
                 yield return null;
             var (finalReload, finalDate) = Reload(restored, close);
             var finalTable = finalReload.GetStandings(finalDate);
+            var followingFixture = finalReload.GetNextPlayerFixture(finalDate, _ => false);
             Require((DateTime)date.GetValue(home) == close && finalDate == close && finalTable.SettledMatches == 132 &&
                 finalTable.SettledAiMatches == 110 && finalTable.Rows.All(row => row.Played == 22) &&
                 finalTable.Rows.SequenceEqual(restored.GetStandings(close).Rows) &&
-                finalReload.GetNextPlayerFixture(finalDate, _ => false) == null,
+                (followingFixture == null || (followingFixture.IsPromotionPlayoff || followingFixture.IsRelegationPlayoff) &&
+                    followingFixture.Date == new DateTime(2017, 11, 28, 11, 0, 0)),
                 "The summer calendar must close with all 132 fixtures persisted and keep the actual final standings.");
             foreach (int other in otherDivisions)
             {
@@ -444,6 +449,192 @@ namespace ESportsClub.Editor
             }
         }
 
+        private static IEnumerator ValidateWinterSeason()
+        {
+            var summerClose = new DateTime(2017, 11, 26);
+            var playoffDay = new DateTime(2017, 11, 28);
+            var newYear = new DateTime(2018, 1, 1);
+
+            var bottomSpring = CreateLeague();
+            SettleControlledSeason(bottomSpring, bottomSpring.RegularFixtures, 12);
+            var (bottom, july) = Reload(bottomSpring, bottomSpring.NextSeasonStartDate);
+            Require(bottom.GetEnrolledLeagueId(july) == 231, "The winter promotion fixture must begin in division 231.");
+
+            var (lowerChampion, _) = Reload(bottom, july);
+            SettleControlledSeason(lowerChampion, lowerChampion.GetNextSeasonFixtures(july), 1);
+            ValidateWinterDirectEntry(lowerChampion, summerClose, newYear, from: 231, to: 221, placement: 1, points: 66);
+
+            var middleSpring = CreateLeague();
+            SettleControlledSeason(middleSpring, middleSpring.RegularFixtures, 1);
+            var (middleLast, middleJuly) = Reload(middleSpring, middleSpring.NextSeasonStartDate);
+            Require(middleLast.GetEnrolledLeagueId(middleJuly) == 221, "The winter relegation fixture must begin in division 221.");
+            SettleControlledSeason(middleLast, middleLast.GetNextSeasonFixtures(middleJuly), 12);
+            ValidateWinterDirectEntry(middleLast, summerClose, newYear, from: 221, to: 231, placement: 12, points: 0);
+
+            SettleControlledSeason(bottom, bottom.GetNextSeasonFixtures(july), 2);
+            Require(bottom.WinterSeasonStartDate == newYear && WinterDate(bottom, "GetSummerSeasonEndDate", summerClose) == summerClose &&
+                WinterDate(bottom, "GetWinterPlayoffDate", summerClose) == playoffDay.AddHours(11) &&
+                bottom.GetWinterMembership(summerClose.AddDays(-1)) == null && bottom.GetWinterMembership(playoffDay) == null &&
+                bottom.GetEnrolledLeagueId(playoffDay) == 231 &&
+                WinterExchanges(bottom, 221, playoffDay).Count == 0,
+                "The summer runner-up must await their winter playoff before membership and that pair's exchanges are settled.");
+
+            int opponentClub = WinterRankClub(bottom, 221, summerClose, 11);
+            var pendingFixture = WinterFixture(bottom);
+            Require(pendingFixture is { IsPromotionPlayoff: true, IsRelegationPlayoff: false, IsFriendly: false, BestOf: 1,
+                CompetitionId: 221 } && pendingFixture.Date == playoffDay.AddHours(11) &&
+                pendingFixture.Team2Id == bottom.ResolveFixtureClub(opponentClub).Id,
+                "The winter runner-up must face the actual 221 rank 11 club in the original BO1.");
+            var (state, restoredDay) = Reload(bottom, summerClose);
+            var fixture = WinterFixture(state);
+            Require(restoredDay == summerClose && fixture?.Team2Id == pendingFixture.Team2Id &&
+                state.GetWinterMembership(playoffDay) == null, "Reload must keep the same pending winter playoff and opponent.");
+
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                var homeType = typeof(LegacyOpeningHomeView);
+                var date = homeType.GetProperty("CurrentDate", Internal);
+                DateTime CurrentDate() => (DateTime)date.GetValue(home);
+                homeType.GetMethod("Show", Internal).Invoke(home, new object[] { state, summerClose });
+                LegacyOpeningMobaMatchRunResult? native = null;
+                home.SetMobaMatchRunner((input, complete) => LegacyMobaNativeRunner.Run(input, result =>
+                {
+                    native = result;
+                    complete(result);
+                }));
+                var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
+                advance.onClick.Invoke();
+                double deadline = Time.realtimeSinceStartupAsDouble + 8;
+                while ((CurrentDate() != playoffDay || home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null) &&
+                    Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+
+                Require(CurrentDate() == playoffDay && state.GetDuePlayerFixture(playoffDay, _ => false) == fixture,
+                    "Continuing from November 26 must open the actual November 28 winter playoff.");
+                ValidateWinterExchangePair(state, 211, 221, summerClose, playoffDay);
+                StartNativeMatch(home, 118229);
+                deadline = Time.realtimeSinceStartupAsDouble + 30;
+                while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                var played = state.GetMobaResult(fixture);
+                var scorecard = home.transform.Find("MOBA Result/Result Panel");
+                Require(played?.Statistics != null && scorecard?.gameObject.activeInHierarchy == true &&
+                    native is { } simulated && simulated.Clock.Result is { } finish &&
+                    played.WinnerSide == finish.WinnerSide && played.FinishedTick == simulated.Clock.TickCount &&
+                    played.Player.Equals(simulated.Player) && played.Opponent.Equals(simulated.Opponent) &&
+                    played.Statistics.Player.SequenceEqual(simulated.Statistics.Player) &&
+                    played.Statistics.Opponent.SequenceEqual(simulated.Statistics.Opponent) &&
+                    WinterScore(state, fixture) == (played.WinnerSide == 0 ? (1, 0) : (0, 1)) &&
+                    state.GetStandings(playoffDay).SettledMatches == 132,
+                    "The native winter playoff must store the engine's exact result and leave the regular-season table untouched.");
+
+                bool promoted = played.WinnerTeamId == fixture.Team1Id;
+                int winterLeague = promoted ? 221 : 231;
+                var resolved = state.GetWinterMembership(playoffDay);
+                Require(resolved.HasValue && resolved.Value.LeagueId == winterLeague && resolved.Value.StartsOn == newYear &&
+                    (!promoted || resolved.Value.ReplacedClubId == opponentClub) && state.GetEnrolledLeagueId(playoffDay) == 231,
+                    "The actual winter playoff winner must decide the upcoming entry while December still uses the current division.");
+                Require(ValidateWinterExchangePair(state, 221, 231, summerClose, playoffDay).Count == (promoted ? 2 : 1),
+                    "The player exchange must occur only when the lower-division player wins the winter playoff.");
+                scorecard.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+
+                foreach (var boundary in new[] { new DateTime(2017, 11, 30), new DateTime(2017, 12, 31), newYear })
+                {
+                    advance.onClick.Invoke();
+                    deadline = Time.realtimeSinceStartupAsDouble + 18;
+                    while ((CurrentDate() != boundary || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
+                        yield return null;
+                    Require(CurrentDate() == boundary && advance.IsInteractable(),
+                        $"The club calendar must reach {boundary:yyyy-MM-dd} before continuing toward winter entry.");
+                    if (boundary == newYear)
+                        continue;
+                    Require(state.GetEnrolledLeagueId(boundary) == 231, "December must retain the summer division.");
+                    var payroll = home.GetComponentInChildren<LegacyOpeningMailbox>()
+                        ?.GetComponentsInChildren<Button>().SingleOrDefault(button => button.name == "Confirm Payroll");
+                    Require(payroll != null && payroll.IsInteractable(), "The original month-end payroll must stop winter advancement.");
+                    payroll.onClick.Invoke();
+                }
+
+                var (reloaded, winterDay) = Reload(state, newYear);
+                var archivedFixture = WinterFixture(reloaded);
+                var archived = reloaded.GetMobaResult(archivedFixture);
+                Require(winterDay == newYear && state.GetEnrolledLeagueId(newYear) == winterLeague &&
+                    reloaded.GetEnrolledLeagueId(newYear) == winterLeague &&
+                    reloaded.GetWinterMembership(newYear)?.ReplacedClubId == resolved.Value.ReplacedClubId &&
+                    archived?.Statistics != null && archived.WinnerTeamId == played.WinnerTeamId &&
+                    archived.FinishedTick == played.FinishedTick && WinterScore(reloaded, archivedFixture) == WinterScore(state, fixture) &&
+                    archived.Player.Equals(played.Player) && archived.Opponent.Equals(played.Opponent) &&
+                    archived.Statistics.Player.SequenceEqual(played.Statistics.Player) &&
+                    archived.Statistics.Opponent.SequenceEqual(played.Statistics.Opponent) &&
+                    reloaded.GetSummerStandings(231, summerClose).Rows.SequenceEqual(state.GetSummerStandings(231, summerClose).Rows) &&
+                    WinterExchanges(reloaded, 221, newYear).SequenceEqual(WinterExchanges(state, 221, newYear)) &&
+                    WinterExchanges(reloaded, 211, newYear).SequenceEqual(WinterExchanges(state, 211, newYear)),
+                    "The actual playoff score, both league exchanges, the summer table and January membership must survive reload.");
+                Debug.Log($"Winter season passed: 231 rank 1 promoted, 221 rank 12 relegated, November 28 native BO1 winner {played.WinnerTeamId}, January league {winterLeague}.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
+        private static void ValidateWinterDirectEntry(LegacyOpeningLeague league, DateTime close, DateTime newYear,
+            int from, int to, int placement, int points)
+        {
+            bool promoting = placement == 1;
+            var standing = league.GetSummerStandings(from, close).Rows.Single(row => row.IsPlayer);
+            int replaced = WinterRankClub(league, to, close, promoting ? 12 : 1);
+            var next = league.GetWinterMembership(close);
+            Require(standing.Rank == placement && standing.Points == points && standing.Played == 22 &&
+                league.WinterSeasonStartDate == newYear && league.GetWinterMembership(close.AddDays(-1)) == null &&
+                next.HasValue && next.Value.LeagueId == to && next.Value.ReplacedClubId == replaced &&
+                next.Value.StartsOn == newYear && WinterFixture(league) == null && league.GetEnrolledLeagueId(newYear.AddDays(-1)) == from,
+                "The rated summer finish must trigger its actual direct exchange on January 1.");
+            var (reloaded, savedDay) = Reload(league, newYear);
+            Require(savedDay == newYear && league.GetEnrolledLeagueId(newYear) == to && reloaded.GetEnrolledLeagueId(newYear) == to &&
+                reloaded.GetWinterMembership(newYear)?.ReplacedClubId == replaced &&
+                reloaded.GetSummerStandings(from, close).Rows.Single(row => row.IsPlayer).Points == points,
+                "Direct winter entry and the original final points must survive a January checkpoint.");
+        }
+
+        private static IReadOnlyList<LegacyOpeningLeague.PromotionExchange> ValidateWinterExchangePair(
+            LegacyOpeningLeague league, int upper, int lower, DateTime close, DateTime through)
+        {
+            var exchanges = WinterExchanges(league, upper, through);
+            Require(exchanges.Count is 1 or 2 && !exchanges[0].IsPlayoff &&
+                exchanges[0].LowerClubId == WinterRankClub(league, lower, close, 1) &&
+                exchanges[0].UpperClubId == WinterRankClub(league, upper, close, 12) &&
+                (exchanges.Count == 1 || exchanges[1].IsPlayoff &&
+                    exchanges[1].LowerClubId == WinterRankClub(league, lower, close, 2) &&
+                    exchanges[1].UpperClubId == WinterRankClub(league, upper, close, 11)),
+                "A winter exchange must use the original ranks in the settled summer tables.");
+            return exchanges;
+        }
+
+        private static int WinterRankClub(LegacyOpeningLeague league, int leagueId, DateTime day, int rank)
+        {
+            int teamId = league.GetSummerStandings(leagueId, day).Rows[rank - 1].TeamId;
+            var team = (LegacyOpeningLeague.LeagueTeam)typeof(LegacyOpeningLeague).GetMethod("GetMatchTeam", Internal)
+                .Invoke(league, new object[] { teamId });
+            return team.OriginalSlotClubId;
+        }
+
+        private static DateTime? WinterDate(LegacyOpeningLeague league, string method, DateTime day) =>
+            (DateTime?)typeof(LegacyOpeningLeague).GetMethod(method, Internal).Invoke(league, new object[] { day });
+
+        private static LegacyOpeningLeague.PlayerFixture WinterFixture(LegacyOpeningLeague league) =>
+            (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod("GetWinterPlayoff", Internal).Invoke(league, null);
+
+        private static (int Blue, int Red) WinterScore(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture) =>
+            ((int Blue, int Red))typeof(LegacyOpeningLeague).GetMethod("GetMobaSeriesScore", Internal)
+                .Invoke(league, new object[] { fixture });
+
+        private static IReadOnlyList<LegacyOpeningLeague.PromotionExchange> WinterExchanges(LegacyOpeningLeague league, int upper, DateTime day) =>
+            (IReadOnlyList<LegacyOpeningLeague.PromotionExchange>)typeof(LegacyOpeningLeague)
+                .GetMethod("GetWinterPromotionExchanges", Internal).Invoke(league, new object[] { upper, day });
+
         private static LegacyOpeningLeague CreateLeague()
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
@@ -455,26 +646,25 @@ namespace ESportsClub.Editor
             return league;
         }
 
-        private static void SettleControlledRegularSeason(LegacyOpeningLeague league, bool runnerUp)
+        private static void SettleControlledRegularSeason(LegacyOpeningLeague league, bool runnerUp) =>
+            SettleControlledSeason(league, league.RegularFixtures, runnerUp ? 2 : 1);
+
+        private static void SettleControlledSeason(LegacyOpeningLeague league,
+            IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, int placement)
         {
-            var closing = league.RegularSeasonEndDate;
-            var rounds = league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct().ToArray();
+            var rounds = schedule.Select(fixture => fixture.Date.Date).Distinct().ToArray();
+            var closing = rounds[^1].AddDays(1);
             league.AdvanceAiMatchesThrough(closing);
             var leaders = league.GetStandings(closing).Rows.Where(row => !row.IsPlayer).OrderByDescending(row => row.Wins).ToArray();
-            int[] losses = new int[leaders.Length];
-            if (runnerUp)
+
+            // Control only player regular-season results. All AI results and playoffs use their normal simulators.
+            int[] losses = placement switch
             {
-                // Control only regular-season outcomes to reach the runner-up branch. The playoff runs the real simulator.
-                int wins = leaders[0].Wins + 1;
-                int remaining = rounds.Length - wins - 2;
-                losses[0] = 2;
-                for (int i = 1; i < leaders.Length; i++)
-                {
-                    losses[i] = Math.Min(remaining, Math.Min(2, wins - leaders[i].Wins));
-                    remaining -= losses[i];
-                }
-                Require(remaining == 0, "The test can reach second place while preserving all AI results.");
-            }
+                1 => new int[leaders.Length],
+                2 => RunnerUpLosses(leaders, rounds.Length),
+                12 => Enumerable.Repeat(2, leaders.Length).ToArray(),
+                _ => throw new ArgumentOutOfRangeException(nameof(placement))
+            };
             foreach (var round in rounds)
             {
                 var draft = league.CreateDueMobaDraft(round, _ => false);
@@ -491,8 +681,31 @@ namespace ESportsClub.Editor
                 Require(league.TryRecordMobaResult(draft.CreateMatchInput(1), clock, default, default),
                     "Each controlled regular-season fixture must settle once.");
             }
-            Require(league.GetStandings(closing).Rows.Single(row => row.IsPlayer).Rank == (runnerUp ? 2 : 1),
-                "The controlled fixtures must reach the intended promotion branch.");
+            var standings = league.GetStandings(closing);
+            Require(standings.SettledMatches == schedule.Count && standings.Rows.Single(row => row.IsPlayer).Rank == placement,
+                "The controlled fixtures must finish the season at the intended placement.");
+        }
+
+        private static int[] RunnerUpLosses(LegacyOpeningStandings.Entry[] leaders, int gameCount)
+        {
+            // Allow just the leading AI club to score more wins than the player. A tie favors the player.
+            for (int wins = leaders[0].Wins + 1; wins >= leaders[0].Wins; wins--)
+            {
+                int[] losses = new int[leaders.Length];
+                int remaining = gameCount - wins;
+                losses[0] = Math.Min(2, remaining);
+                if (leaders[0].Wins + losses[0] <= wins)
+                    continue;
+                remaining -= losses[0];
+                for (int i = 1; i < leaders.Length; i++)
+                {
+                    losses[i] = Math.Min(remaining, Math.Min(2, wins - leaders[i].Wins));
+                    remaining -= losses[i];
+                }
+                if (remaining == 0)
+                    return losses;
+            }
+            throw new InvalidOperationException("The tested AI results cannot produce a second-place player.");
         }
 
         private static (LegacyOpeningLeague League, DateTime Day) Reload(LegacyOpeningLeague league, DateTime day,
