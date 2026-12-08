@@ -207,6 +207,12 @@ namespace ESportsClub.Club
         internal bool QueueCupRewards(int cupId, int rank, DateTime deliveryDay) =>
             Stage == OpeningStage.Confirmed && CupRewards.TryQueue(cupId, rank, deliveryDay);
 
+        internal void AdvanceWorldCupRewardsThrough(DateTime day)
+        {
+            foreach (var (cupId, rank, delivery) in GetWorldCupAwardsDue(day))
+                QueueCupRewards(cupId, rank, delivery);
+        }
+
         internal void CreditCupRewards(long cash, int points)
         {
             long balance = checked(Balance + cash);

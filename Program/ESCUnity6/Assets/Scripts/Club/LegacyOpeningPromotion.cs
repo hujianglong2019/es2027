@@ -245,6 +245,7 @@ namespace ESportsClub.Club
             promotionLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             topLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             GetOpeningCupOpponent(teamId) ??
+            GetWorldCupOpponent(teamId) ??
             throw new InvalidOperationException($"The club cannot resolve opening team {teamId}.");
 
         internal LegacyOpeningAiMatchResult.Saved[] CapturePromotionLeague(DateTime day) => CaptureCompanionLeague(promotionLeague, day);

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
@@ -149,12 +150,31 @@ namespace ESportsClub.Club
                 }
 
                 var match = fixtures[i];
-                string result = !scores.TryGetValue(match.Id, out var played) ? "待赛" :
-                    played.WinnerSide == 0 ? FormattableString.Invariant($"3 - {played.LosingWins}") :
-                        FormattableString.Invariant($"{played.LosingWins} - 3");
+                string result = GetMatchScore(match, scores.GetValueOrDefault(match.Id));
                 knockoutMatches[i].text = FormattableString.Invariant(
                     $"{match.Date:MM/dd HH:mm}   {teams[match.FirstTeamId].Name}   {result}   {teams[match.SecondTeamId].Name}");
             }
+        }
+
+        private string GetMatchScore(LegacyOpeningWorldCup.Match match, LegacyOpeningAiMatchResult played)
+        {
+            if (played != null)
+            {
+                int wins = match.BestOf / 2 + 1;
+                return played.WinnerSide == 0 ? FormattableString.Invariant($"{wins} - {played.LosingWins}") :
+                    FormattableString.Invariant($"{played.LosingWins} - {wins}");
+            }
+
+            int seasonId = match.Date.Year * 1000000 + selection;
+            if ((match.FirstTeamId == league.PlayerTeam.Id || match.SecondTeamId == league.PlayerTeam.Id) &&
+                league.FindScheduledPlayerFixture(match.Date, seasonId, match.Id) is { } playerMatch &&
+                league.GetLatestMobaGame(playerMatch) != null)
+            {
+                var (player, opponent) = league.GetMobaSeriesScore(playerMatch);
+                return league.WorldCupPlayerOnOriginalFirst(playerMatch) ? FormattableString.Invariant($"{player} - {opponent}") :
+                    FormattableString.Invariant($"{opponent} - {player}");
+            }
+            return "待赛";
         }
     }
 }

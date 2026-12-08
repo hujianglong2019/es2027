@@ -53,6 +53,14 @@ namespace ESportsClub.Club
             AdvanceOpeningCupThrough(day);
         }
 
+        internal (string Name, string Round) GetCupMatchLabels(PlayerFixture fixture)
+        {
+            if (fixture.IsWorldCup)
+                return (GetWorldCupCompetitionName(fixture), GetWorldCupRoundName(fixture));
+            var cup = GetOpeningCup(fixture.CompetitionId);
+            return (cup.Name, cup.RoundName(fixture.CupRound));
+        }
+
         internal void PrepareOpeningCupResult(DateTime day, int seasonId) =>
             GetOpeningCup(seasonId % 1000000).AdvanceThrough(day.Date);
 

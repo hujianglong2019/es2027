@@ -111,7 +111,13 @@ namespace ESportsClub.Club
             {
                 var date = new DateTime(fixtureTicks);
                 if (isCup && date.Date <= day)
-                    league.PrepareOpeningCupResult(date, seasonId);
+                {
+                    int cupId = seasonId % 1000000;
+                    if (cupId is LegacyOpeningWorldCup.MidSeason or LegacyOpeningWorldCup.GlobalFinals)
+                        league.PrepareWorldCupPlayerResult(date, seasonId);
+                    else
+                        league.PrepareOpeningCupResult(date, seasonId);
+                }
                 if (date.Date > day || league.FindScheduledPlayerFixture(date, seasonId, matchId) is not { } fixture ||
                     fixture.IsFriendly != isFriendly || fixture.Team1Id != team1 || fixture.Team2Id != team2 ||
                     fixture.IsPromotionPlayoff != isPromotionPlayoff || fixture.IsCup != isCup ||
@@ -217,6 +223,7 @@ namespace ESportsClub.Club
                 if (days > (calendarYearEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
+                league.LoadWorldCupCareer(worldCupCareer, day);
                 league.RestoreOpeningCups(openingCup, openingCups, day, spring: true);
                 int firstSeasonId = league.RegularFixtures[0].SeasonId;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
@@ -281,7 +288,8 @@ namespace ESportsClub.Club
                 league.FinishRestoringOpeningCups(day);
                 if (cupRegistrations is { Length: > 0 })
                     league.CupRegistration.Restore(cupRegistrations, day);
-                league.RestoreWorldCupCareer(worldCupCareer, day);
+                league.FinishRestoringWorldCupCareer(day);
+                league.AdvanceWorldCupRewardsThrough(day);
                 return (league, day);
             }
         }

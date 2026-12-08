@@ -253,6 +253,7 @@ namespace ESportsClub.Club
                 league.AdvancePromotionThrough(currentDate);
                 league.AdvanceWinterPromotionThrough(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
+                league.AdvanceWorldCupRewardsThrough(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 UpdateUnread();

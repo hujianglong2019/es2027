@@ -50,7 +50,7 @@ namespace ESportsClub.Club
                 row.Rect.anchorMax = new Vector2(0.92f, top);
                 row.Fixture = fixture;
                 row.Time.text = fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
-                string name = fixture.IsCup ? league.GetOpeningCup(fixture.CompetitionId).Name + " · " : string.Empty;
+                string name = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name + " · " : string.Empty;
                 row.Opponent.text = FormattableString.Invariant(
                     $"{name}{FixturePhase(league, fixture)} BO{fixture.BestOf} · {league.GetMatchTeam(fixture.Team2Id).Name}");
                 row.Button.interactable = league.GetLatestMobaGame(fixture) != null;

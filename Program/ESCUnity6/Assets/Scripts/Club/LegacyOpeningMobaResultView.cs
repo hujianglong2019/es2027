@@ -114,7 +114,7 @@ namespace ESportsClub.Club
             outcome.text = isSeries ? "本局" + gameOutcome : gameOutcome;
             outcome.color = result.WinnerSide == 0 ? Blue : Red;
             int seconds = result.FinishedTick * LegacyMobaMatchClock.SecondsPerTick;
-            string matchType = result.Fixture.IsCup ? league.GetOpeningCup(result.Fixture.CompetitionId).RoundName(result.Fixture.CupRound) :
+            string matchType = result.Fixture.IsCup ? league.GetCupMatchLabels(result.Fixture).Round :
                 result.Fixture.IsPromotionPlayoff ? result.Fixture.PlayoffName : result.Fixture.IsFriendly ? "友谊赛" : "联赛";
             string reason = result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed ? "基地摧毁" : "时间结束";
             string game = isSeries ? FormattableString.Invariant($" 第 {result.GameNumber} 局") : string.Empty;

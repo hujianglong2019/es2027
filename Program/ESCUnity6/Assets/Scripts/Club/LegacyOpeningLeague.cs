@@ -520,7 +520,9 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
             bool recorded = RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
                 finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
-            if (recorded && input.Fixture.IsCup)
+            if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
+                RecordWorldCupPlayerResult(input.Fixture);
+            else if (recorded && input.Fixture.IsCup && !input.Fixture.IsWorldCup)
                 AdvanceOpeningCupThrough(input.Fixture.Date);
             return recorded;
         }
@@ -540,7 +542,8 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (GetLeagueOrFriendlyFixture(day.Date) is { } leagueFixture)
                 yield return leagueFixture;
-            foreach (var fixture in GetOpeningCupFixtures(day.Date))
+            foreach (var fixture in GetOpeningCupFixtures(day.Date).Concat(GetWorldCupPlayerFixtures(day.Date))
+                .OrderBy(match => match.SeasonId).ThenBy(match => match.MatchId))
                 yield return fixture;
         }
 
@@ -565,7 +568,13 @@ namespace ESportsClub.Club
                 ? playoff : null;
         }
 
-        internal bool RestoreMobaResult(LegacyOpeningMobaResult result) => RecordMobaGame(result);
+        internal bool RestoreMobaResult(LegacyOpeningMobaResult result)
+        {
+            bool recorded = RecordMobaGame(result);
+            if (recorded && result.Fixture.IsWorldCup && matchResults.ContainsKey(result.Fixture))
+                RecordWorldCupPlayerResult(result.Fixture);
+            return recorded;
+        }
 
         public PlayerFixture GetDuePlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
         {

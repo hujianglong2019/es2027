@@ -314,7 +314,7 @@ namespace ESportsClub.Club
         }
 
         internal static string FixturePhase(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture) =>
-            fixture.IsCup ? league.GetOpeningCup(fixture.CompetitionId).RoundName(fixture.CupRound) :
+            fixture.IsCup ? league.GetCupMatchLabels(fixture).Round :
                 fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
                 fixture.IsPromotionPlayoff ? fixture.PlayoffName : "友谊赛";
 

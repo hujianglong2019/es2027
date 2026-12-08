@@ -219,9 +219,9 @@ namespace ESportsClub.Club
             int playerRank = -1, opponentRank = -1;
             if (fixture.IsCup)
             {
-                var cup = state.GetOpeningCup(fixture.CompetitionId);
-                competition.text = cup.Name;
-                phase.text = cup.RoundName(fixture.CupRound);
+                var (name, roundName) = state.GetCupMatchLabels(fixture);
+                competition.text = name;
+                phase.text = roundName;
                 round.text = string.Empty;
             }
             else if (fixture.RegularFixture is { } regular)
