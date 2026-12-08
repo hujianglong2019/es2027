@@ -5,4 +5,5 @@
 ## 核对与验收
 
 - 原版 UITeamTacticsDevelop、EMResearchManager、CfgMobaSkillMatchOutput。
-- R01–R03 正在集成。验收从积累理解到扣除、按期完成、领取／放弃、技巧实际参赛与读档恢复。
+- 2026-12-08，LegacyOpeningMobaResearchValidation.Run 已通过。实际外交集训获得理解，研发出的技巧在 BP 中选用并进入完整原生对局，验证重载和遗忘。
+- Unity Play Mode 入口 RunMobaResearch 验证训练页入口、406 完成邮件、日历暂停和领取。

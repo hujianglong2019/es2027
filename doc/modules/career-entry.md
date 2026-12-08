@@ -7,5 +7,5 @@
 ## 核对与验收
 
 - [Steam 实机](../steam-reference.md)确认原版标题和经理模式分层、云端／本地存档及载入确认。
-- Unity 入口 LegacyLeaguePreviewValidation.RunCareerMenu，覆盖原档和新档共存、最近有效档、列表载入与损坏档。
+- 2026-12-08，Unity 入口 LegacyLeaguePreviewValidation.RunCareerMenu 已通过。覆盖原档和新档共存、最近有效档、选档确认与损坏档。
 - M03／M04／X01 继续跟踪存档管理、云同步、其他开局和正式教程。

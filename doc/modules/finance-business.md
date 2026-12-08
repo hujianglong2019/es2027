@@ -6,4 +6,5 @@
 
 - 原版 UIFinance、EMFinance、UIBusiness。公关推广、投资代言和周边经营见 B01–B03。
 - F01／F02 验收工资与经营金额能对账，旧档接续区分已知余额与缺失的历史分类。Unity 入口 LegacyOpeningFinanceLedgerValidation.Run。
+- 2026-12-08，财务专项和外交回归已通过，覆盖真实工资、建设、转会签约、杯赛奖金、赞助和外交入账，以及跨季报表与旧档余额调整。
 - B04／B05 继续核对资金风险、设施维护费和相关结算。
