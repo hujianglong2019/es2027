@@ -99,7 +99,7 @@ namespace ESportsClub.Editor
                 if (matchLaunchProbe == null)
                 {
                     Validate();
-                    matchLaunchProbe = LegacyMobaMatchLaunchValidation.Run();
+                    matchLaunchProbe = ValidateMatchesAndSeason();
                 }
                 if (matchLaunchProbe.MoveNext())
                     return;
@@ -114,6 +114,22 @@ namespace ESportsClub.Editor
             (matchLaunchProbe as IDisposable)?.Dispose();
             matchLaunchProbe = null;
             EditorApplication.ExitPlaymode();
+        }
+
+        private static IEnumerator ValidateMatchesAndSeason()
+        {
+            foreach (var validation in new[] { LegacyMobaMatchLaunchValidation.Run(), LegacyOpeningRegularSeasonValidation.Run() })
+            {
+                try
+                {
+                    while (validation.MoveNext())
+                        yield return validation.Current;
+                }
+                finally
+                {
+                    (validation as IDisposable)?.Dispose();
+                }
+            }
         }
 
         private static void Validate()
