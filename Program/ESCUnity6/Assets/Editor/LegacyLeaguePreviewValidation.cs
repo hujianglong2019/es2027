@@ -28,18 +28,22 @@ namespace ESportsClub.Editor
         private const string Scene = "Assets/Scenes/LegacyOpeningLeaguePreview.unity";
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
-        private const string SuperLeagueOnly = Running + ".SuperLeagueOnly";
+        private const string ValidationScope = Running + ".Scope";
+        private enum Scope { All, SuperLeague2018, WorldCup2018 }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
 
         [MenuItem("Tools/ESports Club/Validate Original League Preview")]
-        public static void Run() => EnterValidation(superLeagueOnly: false);
+        public static void Run() => EnterValidation(Scope.All);
 
         [MenuItem("Tools/ESports Club/Validate 2018 Super League Start")]
-        public static void RunSuperLeague2018() => EnterValidation(superLeagueOnly: true);
+        public static void RunSuperLeague2018() => EnterValidation(Scope.SuperLeague2018);
 
-        private static void EnterValidation(bool superLeagueOnly)
+        [MenuItem("Tools/ESports Club/Validate 2018 World Cup Career")]
+        public static void RunWorldCup2018() => EnterValidation(Scope.WorldCup2018);
+
+        private static void EnterValidation(Scope scope)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Run the league preview validation from Edit Mode.");
@@ -48,7 +52,7 @@ namespace ESportsClub.Editor
             EditorSceneManager.OpenScene(Scene);
             SessionState.SetBool(Failed, false);
             SessionState.SetBool(Running, true);
-            SessionState.SetBool(SuperLeagueOnly, superLeagueOnly);
+            SessionState.SetInt(ValidationScope, (int)scope);
             EditorApplication.EnterPlaymode();
         }
 
@@ -94,7 +98,7 @@ namespace ESportsClub.Editor
             else if (state == PlayModeStateChange.EnteredEditMode)
             {
                 SessionState.EraseBool(Running);
-                SessionState.EraseBool(SuperLeagueOnly);
+                SessionState.EraseInt(ValidationScope);
                 if (Application.isBatchMode)
                     EditorApplication.Exit(SessionState.GetBool(Failed, false) ? 1 : 0);
             }
@@ -104,21 +108,26 @@ namespace ESportsClub.Editor
         {
             try
             {
-                bool superLeagueOnly = SessionState.GetBool(SuperLeagueOnly, false);
+                var scope = (Scope)SessionState.GetInt(ValidationScope, (int)Scope.All);
                 if (matchLaunchProbe == null)
                 {
-                    if (superLeagueOnly)
-                        matchLaunchProbe = LegacyOpeningRegularSeasonValidation.ValidatePromotedTopSpring2018();
-                    else
-                    {
+                    if (scope == Scope.All)
                         Validate();
-                        matchLaunchProbe = ValidateMatchesAndSeason();
-                    }
+                    matchLaunchProbe = scope switch
+                    {
+                        Scope.SuperLeague2018 => LegacyOpeningRegularSeasonValidation.ValidatePromotedTopSpring2018(),
+                        Scope.WorldCup2018 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2018Career(),
+                        _ => ValidateMatchesAndSeason()
+                    };
                 }
                 if (matchLaunchProbe.MoveNext())
                     return;
-                Debug.Log(superLeagueOnly ? "2018 Super League Play Mode validation passed." :
-                    "Legacy league preview validation passed, including the BO1 match runner lifecycle.");
+                Debug.Log(scope switch
+                {
+                    Scope.SuperLeague2018 => "2018 Super League Play Mode validation passed.",
+                    Scope.WorldCup2018 => "2018 World Cup Career Play Mode validation passed.",
+                    _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
+                });
             }
             catch (Exception exception)
             {

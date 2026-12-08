@@ -43,7 +43,7 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private DateTime today, month, firstMonth, lastMonth;
         private DateTime calendarEnd;
-        private bool summerScheduleActive, spring2018ScheduleActive;
+        private bool summerScheduleActive, spring2018ScheduleActive, summer2018ScheduleActive;
 
         internal bool IsOpen => root.activeInHierarchy;
 
@@ -127,12 +127,14 @@ namespace ESportsClub.Club
             calendarEnd = league.GetCalendarEndDate(today);
             summerScheduleActive = league.GetNextSeasonFixtures(today).Count > 0;
             DateTime? spring2018End = league.GetSpring2018EndDate(today);
+            DateTime? summer2018End = league.GetSummer2018EndDate(today);
             spring2018ScheduleActive = spring2018End.HasValue;
+            summer2018ScheduleActive = summer2018End.HasValue;
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            SetStandingsOpen(spring2018End is { } end ? today >= end : today >= league.RegularSeasonEndDate &&
-                (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
+            SetStandingsOpen((summer2018End ?? spring2018End) is { } end ? today == end :
+                today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }
 
         internal void Close() => root.SetActive(false);
@@ -202,9 +204,12 @@ namespace ESportsClub.Club
                 var monthEnd = month.AddMonths(1).AddDays(-1);
                 var tableDay = monthEnd < today ? monthEnd : today;
                 var table = league.GetStandings(tableDay);
-                bool spring2018 = spring2018ScheduleActive && tableDay >= league.WinterSeasonStartDate;
-                bool summer = !spring2018 && table.SeasonId != league.RegularFixtures[0].SeasonId;
-                if (spring2018)
+                bool summer2018 = summer2018ScheduleActive && tableDay >= league.Summer2018StartDate;
+                bool spring2018 = !summer2018 && spring2018ScheduleActive && tableDay >= league.WinterSeasonStartDate;
+                bool summer = !spring2018 && !summer2018 && table.SeasonId != league.RegularFixtures[0].SeasonId;
+                if (summer2018)
+                    title.text = "2018 夏季积分榜";
+                else if (spring2018)
                     title.text = "2018 春季积分榜";
                 else if (summer)
                     title.text = "次季联赛积分榜";
@@ -234,13 +239,35 @@ namespace ESportsClub.Club
                 }
                 bool spring2018Complete = spring2018 && tableDay >= league.GetSpring2018EndDate(tableDay) &&
                     table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
-                standings.Show(table, closing, nextSeason, summerComplete || spring2018Complete);
+                if (spring2018Complete)
+                {
+                    if (league.GetSummer2018Membership(today) is { } summerEntry)
+                        nextSeason = FormattableString.Invariant(
+                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                    else if (league.GetSpring2018Playoff() is { } springPlayoff)
+                        nextSeason = PlayoffCaption(springPlayoff);
+                }
+
+                bool summer2018Complete = summer2018 && tableDay >= league.GetSummer2018EndDate(tableDay) &&
+                    table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
+                if (summer2018Complete && league.GetSummer2018Playoff() is { } summerPlayoff)
+                    nextSeason = PlayoffCaption(summerPlayoff);
+
+                standings.Show(table, closing, nextSeason, summerComplete || spring2018Complete || summer2018Complete);
             }
             else
             {
                 standings?.Close();
                 Refresh();
             }
+        }
+
+        private string PlayoffCaption(LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            var result = league.GetMobaResult(fixture);
+            string outcome = result == null ? string.Empty : result.WinnerTeamId == league.PlayerTeam.Id ? " · 胜" : " · 负";
+            return FormattableString.Invariant(
+                $"{fixture.PlayoffName} {fixture.Date:MM/dd} {league.GetMatchTeam(fixture.Team2Id).Name}{outcome}");
         }
 
         private void SetCalendarVisible(bool visible)
@@ -262,7 +289,8 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
-            title.text = spring2018ScheduleActive && month >= MonthOf(league.WinterSeasonStartDate) ? "2018 春季赛程" :
+            title.text = summer2018ScheduleActive && month >= MonthOf(league.Summer2018StartDate) ? "2018 夏季赛程" :
+                spring2018ScheduleActive && month >= MonthOf(league.WinterSeasonStartDate) ? "2018 春季赛程" :
                 summerScheduleActive && month >= MonthOf(league.NextSeasonStartDate) ? "次季赛程" : "俱乐部赛程";
             monthTitle.text = month.ToString("yyyy年 M月", CultureInfo.InvariantCulture);
             previous.interactable = month > firstMonth;
