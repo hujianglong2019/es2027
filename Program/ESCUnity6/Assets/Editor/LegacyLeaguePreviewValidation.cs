@@ -1033,8 +1033,28 @@ namespace ESportsClub.Editor
                 leagueInput.Opponent.Starters.Select(starter => starter.MemberId)
                     .SequenceEqual(leagueDraft.OpponentPicks.Select(pick => pick.Value.MemberId)),
                 "The Feb 3 league BO1 must use its scheduled teams and their actual drafted starters.");
+            ValidateOriginalMobaRandom(leagueDraft.CreateMatchInput(40102));
 
             ValidateActiveMobaDraft(home, start, first);
+        }
+
+        private static void ValidateOriginalMobaRandom(LegacyOpeningMobaMatchInput input)
+        {
+            string baselinePath = Path.Combine(Application.dataPath,
+                "../Migration/OriginalBo1/Baseline/random-40102.txt");
+            string[] sample = File.ReadAllLines(baselinePath);
+            Require(sample.Length == 19 && sample[0] == "seed=40102" &&
+                sample[1] == "Next()" && sample[10] == "NextDouble()", "The original MOBA RNG baseline is invalid.");
+            var integers = input.CreateSimulationRandom();
+            var fractions = input.CreateSimulationRandom();
+            for (int draw = 0; draw < 8; draw++)
+            {
+                int expectedInteger = int.Parse(sample[2 + draw], CultureInfo.InvariantCulture);
+                double expectedFraction = double.Parse(sample[11 + draw], CultureInfo.InvariantCulture);
+                Require(integers.Next() == expectedInteger &&
+                    BitConverter.DoubleToInt64Bits(fractions.NextDouble()) == BitConverter.DoubleToInt64Bits(expectedFraction),
+                    $"MOBA simulation random draw {draw} must match the Unity 5 player.");
+            }
         }
 
         private static void ValidateActiveMobaDraft(LegacyOpeningHomeView home, Button start,

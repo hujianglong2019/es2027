@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ESportsClub.Simulation;
 using XLua;
 using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 using LeagueTeam = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
@@ -91,6 +92,8 @@ namespace ESportsClub.Club
         public int Seed { get; }
         public Side Player { get; }
         public Side Opponent { get; }
+
+        public LegacyMobaRandom CreateSimulationRandom() => new(Seed);
 
         internal LegacyOpeningMobaMatchInput(LegacyOpeningLeague.PlayerFixture fixture, int seed, Side player, Side opponent)
         {
