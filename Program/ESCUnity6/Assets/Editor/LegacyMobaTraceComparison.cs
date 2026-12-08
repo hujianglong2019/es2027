@@ -17,6 +17,29 @@ namespace ESportsClub.Editor
         private const int OpeningHeroLastTick = 80;
         private const BindingFlags RuntimeMembers = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        public static void ReplayLeagueFixture()
+        {
+            if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(OutputVariable)))
+                throw new InvalidOperationException($"Set {OutputVariable} to a directory for the native replay.");
+
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Test Club", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+            league.SelectLeague(231);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.ConfirmTeam();
+            var day = new DateTime(2017, 2, 3);
+            var fixture = league.GetDuePlayerFixture(day, _ => false);
+            var player = league.Teams.Single(team => team.Id == fixture.Team1Id);
+            player.MobaTactics.SetInstructionOption(LegacyOpeningMobaTactics.Instruction.MidGank, 0);
+            var draft = league.CreateDueMobaDraft(day, _ => false);
+            draft.PassRemainingTurns();
+            var random = new System.Random(1729);
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+            Run(draft.CreateMatchInput(1729));
+        }
+
         internal static void Run(LegacyOpeningMobaMatchInput input)
         {
             string output = Environment.GetEnvironmentVariable(OutputVariable);
@@ -29,7 +52,7 @@ namespace ESportsClub.Editor
             string original = Path.GetDirectoryName(Path.GetFullPath(originalTrace));
             if (string.Equals(Path.GetFullPath(output).TrimEnd(Path.DirectorySeparatorChar), original, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Write the native trace to a separate directory from the original trace.");
-            LegacyMobaReferenceSettlement.Read(input);
+            int originalEnd = LegacyMobaReferenceSettlement.Read(input).Value.Clock.TickCount;
 
             Directory.CreateDirectory(output);
             var runtimeType = typeof(LegacyMobaNativeRunner).Assembly.GetType("ESportsClub.Simulation.LegacyMobaNativeRuntime", true);
@@ -37,6 +60,8 @@ namespace ESportsClub.Editor
             var match = (LegacyMobaMatchSimulation)runtimeType.GetProperty("Match", RuntimeMembers).GetValue(runtime);
             WriteNativeTraces(output, runtime, match);
 
+            string nativeTrace = Path.Combine(output, "trace.csv");
+            bool scoreboardEqual = File.ReadAllBytes(originalTrace).SequenceEqual(File.ReadAllBytes(nativeTrace));
             var report = new[]
             {
                 "February 3 league BO1, seed 1729",
@@ -50,11 +75,13 @@ namespace ESportsClub.Editor
                 $"Native first active event: {FirstActiveEvent(output)}",
                 $"Original first nonzero combat totals: {FirstCombatTotals(original)}",
                 $"Native first nonzero combat totals: {FirstCombatTotals(output)}",
-                $"Native terminal tick: {match.Clock.TickCount}"
-            };
+                $"Native terminal tick: {match.Clock.TickCount}",
+                scoreboardEqual ? "Scoreboard CSV: byte-identical." : "Scoreboard CSV: bytes differ.",
+                string.Empty
+            }.Concat(LegacyMobaHeroTraceComparison.Compare(original, output, originalEnd, match.Clock.TickCount)).ToArray();
             File.WriteAllLines(Path.Combine(output, "original-native-diff.txt"), report);
             Debug.Log(string.Join(Environment.NewLine, report));
-            if (!File.ReadAllBytes(originalTrace).SequenceEqual(File.ReadAllBytes(Path.Combine(output, "trace.csv"))))
+            if (!scoreboardEqual)
                 throw new InvalidOperationException("The native seed-1729 scoreboard differs from the original trace. See original-native-diff.txt.");
         }
 
@@ -71,16 +98,16 @@ namespace ESportsClub.Editor
             events.WriteLine("tick,type,side,lane,scheduledSeconds,attackers,defenders");
             using var heroes = File.CreateText(Path.Combine(directory, "opening-heroes.csv"));
             heroes.WriteLine("tick,side,position,x,y,targetX,targetY");
+            using var fullHeroes = LegacyMobaHeroTraceComparison.OpenHeroTrace(directory);
             using var totals = File.CreateText(Path.Combine(directory, "trace.csv"));
             totals.NewLine = "\n";
             totals.WriteLine("tick,side,kills,towers,dragons,score,nexusHp");
-            WriteHeroes(heroes, match);
+            LegacyMobaHeroTraceComparison.WriteHeroFrames(fullHeroes, heroes, match, OpeningHeroLastTick);
             do
             {
                 match.AdvanceTick();
                 WriteEvent(events, match.Clock.TickCount, match.Events.ActiveEvent);
-                if (match.Clock.TickCount <= OpeningHeroLastTick)
-                    WriteHeroes(heroes, match);
+                LegacyMobaHeroTraceComparison.WriteHeroFrames(fullHeroes, heroes, match, OpeningHeroLastTick);
                 for (int side = 0; side < 2; side++)
                 {
                     // The original clock records a provisional score of 1 for both sides until the match ends.
@@ -90,6 +117,7 @@ namespace ESportsClub.Editor
                         $"{match.Clock.TickCount},{side},{runtime.GetSide(side).Kills},{match.Battlefield.TowerKills(side)},{match.Battlefield.DragonKills(side)},{score},{nexusHealth:R}"));
                 }
             } while (!match.Clock.Result.HasValue);
+            LegacyMobaHeroTraceComparison.WriteFinalPlayers(directory, match);
         }
 
         private static void WriteEvent(TextWriter writer, int index, LegacyMobaScheduledEvent action)
@@ -105,19 +133,6 @@ namespace ESportsClub.Editor
 
         private static string EncodePositions(IEnumerable<LegacyOpeningMobaMatchInput.Position> positions) =>
             string.Join("|", positions.Select(position => ((int)position).ToString(CultureInfo.InvariantCulture)));
-
-        private static void WriteHeroes(TextWriter writer, LegacyMobaMatchSimulation match)
-        {
-            for (int side = 0; side < 2; side++)
-            {
-                foreach (var actor in match.Battlefield.GetPlayers(side))
-                {
-                    var hero = (LegacyMobaHeroActor)actor;
-                    writer.WriteLine(FormattableString.Invariant(
-                        $"{match.Clock.TickCount},{side},{(int)hero.Role},{hero.Position.x},{hero.Position.y},{hero.Travel.Target.x},{hero.Travel.Target.y}"));
-                }
-            }
-        }
 
         private static string FirstActiveEvent(string directory) =>
             File.ReadLines(Path.Combine(directory, "active-events.csv")).Skip(1)

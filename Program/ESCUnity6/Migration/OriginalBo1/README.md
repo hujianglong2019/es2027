@@ -33,20 +33,32 @@ Set the PowerShell environment variable `ES2027_ORIGINAL_LEAGUE_TRACE` to the ge
 
 ## Native Unity 6 comparison
 
-The original league probe also writes three diagnostic files alongside the existing score trace:
+Run the original league probe again to generate the complete hero trace. It writes these diagnostic files alongside the existing score trace and terminal player statistics:
 
 - `opening-plan.csv` captures the pending events before the first tick, including scheduled time, side, lane, and participants.
 - `opening-heroes.csv` captures the tile and movement target of each starter from ticks 20 through 80. Position indexes follow the draft order, starting at 0 for top.
 - `active-events.csv` samples the active event after the engine and its scheduler advance, including the completion of any original quick-battle coroutine for that tick.
+- `heroes-full.csv` records the current tile, queued next tile, movement target and HP for all ten starters from the initial state through the terminal tick. The first three columns are tick, side and role, with roles following draft order.
+- `players.csv` provides terminal KDA, last hits and gold. The original file also includes player templates and selected skills.
 
-Set both environment variables before running `ESportsClub.Editor.LegacyLeaguePreviewValidation.Run`:
+Set both environment variables to run the Unity 6 comparison:
 
 ```powershell
 $env:ES2027_ORIGINAL_LEAGUE_TRACE = 'C:\path\to\original-output\trace.csv'
 $env:ES2027_NATIVE_LEAGUE_DIAGNOSTICS = 'C:\path\to\separate-native-output'
 ```
 
-Validation checks the original score trace digest and the actual in-editor starting input before tracing the native match tick by tick. The native output uses the same four CSV schemas and writes the first differences to `original-native-diff.txt`. Both sides have a provisional score of 1 in the CSV before a winner is decided, matching the original scoreboard's storage convention. The diagnostic run never submits the original trace as a native result.
+For a clean replay without loading the club UI, start the Unity 6 editor with:
+
+```text
+-batchmode -quit -projectPath "<ESCUnity6>" -executeMethod ESportsClub.Editor.LegacyMobaTraceComparison.ReplayLeagueFixture
+```
+
+To include the comparison in the normal UI and save regression, use `-batchmode -projectPath "<ESCUnity6>" -executeMethod ESportsClub.Editor.LegacyLeaguePreviewValidation.Run` with the same variables. This command exits after the Play Mode validation.
+
+Both entry points verify the original scoreboard digest and reconstruct the actual seed-1729 drafted lineup. The native simulation exports its own match and writes its results to `original-native-diff.txt`. The scoreboard comparison still requires identical bytes. Both sides have a provisional score of 1 before a winner is decided, matching the original scoreboard's storage convention.
+
+Hero movement and HP are compared by tick, side and role. The report gives the number of differing shared rows and the first difference for each field, and lists missing rows and rows present in only one trace. Terminal KDA, last hits and gold are compared by side and role at each engine's own terminal tick. HP and gold use exact single-precision values. Hero differences are reported without failing the scoreboard regression.
 
 ### Measured on Unity 6 commit 698a956
 
@@ -96,3 +108,7 @@ The calendar probe displays totals at frame boundaries. Its first nonzero screen
 At commit `54382da`, all 9 opening events, 610 opening player tile and target observations, 558 active-event rows, and 1,116 scoreboard rows match the Unity 5 reference for seed 1729. Blue wins at tick 578 (28:54) with 14–8 kills, 6–0 towers, and 0–0 dragons. The diagnostic comparison requires the native scoreboard CSV to match the original file byte for byte. The Play Mode test also checks the terminal result from the production runner.
 
 A separate per-hero comparison found a red support path choice at tick 305 and a blue support HP difference at tick 397. The scoreboard and active-event comparisons cover the match timeline.
+
+### Full-match hero regression
+
+The clean replay of `f9d5582` compared all 5,590 hero rows from ticks 20 through 578 with no missing rows. The scoreboard was byte-identical. Targets matched on every row. Six next-step rows and six current-tile rows differed, first at ticks 304 and 305 for red support. The first HP difference was at tick 397 for blue support, with 1085.80969 HP in Unity 5 and 1097.6228 HP in Unity 6. HP differed on 218 rows. All ten final KDA, last-hit and gold records matched.

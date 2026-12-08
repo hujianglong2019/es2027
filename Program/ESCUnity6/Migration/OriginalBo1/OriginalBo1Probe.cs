@@ -125,6 +125,7 @@ public static class OriginalBo1Probe
         var trace = new StringBuilder("tick,side,kills,towers,dragons,score,nexusHp\n");
         var activeEvents = new StringBuilder("tick,type,side,lane,scheduledSeconds,attackers,defenders\n");
         var openingHeroes = new StringBuilder("tick,side,position,x,y,targetX,targetY\n");
+        var fullHeroes = new StringBuilder("tick,side,role,x,y,targetX,targetY,nextX,nextY,hp\n");
         if (league != null)
         {
             var pending = (IList)typeof(MobaEventController).GetField("_allEvents", InstanceMembers).GetValue(events);
@@ -132,7 +133,7 @@ public static class OriginalBo1Probe
             for (int index = 0; index < pending.Count; index++)
                 AppendEvent(openingPlan, index, (MobaEvent)pending[index]);
             File.WriteAllText(Path.Combine(output, "opening-plan.csv"), openingPlan.ToString());
-            AppendOpeningHeroes(openingHeroes, core);
+            AppendHeroes(fullHeroes, openingHeroes, core);
         }
         while (core.RealTime < QuickMatchLimitSeconds)
         {
@@ -157,8 +158,7 @@ public static class OriginalBo1Probe
             if (league != null)
             {
                 AppendEvent(activeEvents, core._tickCount, events._currentEvent);
-                if (core._tickCount <= OpeningHeroLastTick)
-                    AppendOpeningHeroes(openingHeroes, core);
+                AppendHeroes(fullHeroes, openingHeroes, core);
             }
             if (!ended)
                 continue;
@@ -168,6 +168,7 @@ public static class OriginalBo1Probe
             {
                 File.WriteAllText(Path.Combine(output, "active-events.csv"), activeEvents.ToString());
                 File.WriteAllText(Path.Combine(output, "opening-heroes.csv"), openingHeroes.ToString());
+                File.WriteAllText(Path.Combine(output, "heroes-full.csv"), fullHeroes.ToString());
             }
             WriteResult(core, rosters, output, seed);
             Debug.Log("BO1_PROBE_COMPLETE seed=" + seed + " tick=" + core._tickCount);
@@ -198,15 +199,20 @@ public static class OriginalBo1Probe
         return string.Join("|", order);
     }
 
-    private static void AppendOpeningHeroes(StringBuilder heroes, MobaCoreGame core)
+    private static void AppendHeroes(StringBuilder heroes, StringBuilder opening, MobaCoreGame core)
     {
         for (int side = 0; side < core._teams.Length; side++)
             for (int position = 0; position < RosterSize; position++)
             {
                 var player = core._teams[side]._players[position];
-                heroes.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R},{6:R}\n",
-                    core._tickCount, side, position, player.Position.x, player.Position.y,
-                    player._move.TargetPosition.x, player._move.TargetPosition.y);
+                var tile = player.Position;
+                var target = player._move.TargetPosition;
+                var next = player._move._nextPosition;
+                if (core._tickCount <= OpeningHeroLastTick)
+                    opening.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R},{6:R}\n",
+                        core._tickCount, side, position, tile.x, tile.y, target.x, target.y);
+                heroes.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2},{3:R},{4:R},{5:R},{6:R},{7:R},{8:R},{9:R}\n",
+                    core._tickCount, side, position, tile.x, tile.y, target.x, target.y, next.x, next.y, player.CurrentHp);
             }
     }
 
