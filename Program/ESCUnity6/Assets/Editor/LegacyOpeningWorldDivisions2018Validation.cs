@@ -20,6 +20,7 @@ namespace ESportsClub.Editor
         private const string Baseline2017 = "147422f2c032b481c4e8f8692be5147df62a09ace34ec7caafb42028390fa61c";
         private const string Baseline2018 = "e411914313f0f3d52988deadb4fa62fb55658448e34e9a6dcd196f9e91997f4e";
         private const string BaselineSpring2019 = "a7208480c9a1ed96c99be7cbe1886cafe02121ec9300d3d2fe6898908abd9ab8";
+        private static readonly int[] Midseason2019Order = { 1003, 2002, 3001, 4000, 5002, 1001, 2005, 3000, 4002, 5008 };
         private static readonly MethodInfo GetForeignSchedule = typeof(LegacyOpeningLeague)
             .GetMethod("GetWorldForeignSchedule", Hidden);
         private static readonly MethodInfo GetForeignStandings = typeof(LegacyOpeningLeague)
@@ -113,6 +114,62 @@ namespace ESportsClub.Editor
 
         public static void RunDomestic2019()
         {
+            PlayThroughSpring2019();
+            Debug.Log("2019 mid-season qualification passed: five May 31 standings and the 10 confirmed June 1 entrants.");
+        }
+
+        public static void RunDomestic2019Summer()
+        {
+            var league = PlayThroughSpring2019();
+            var june1 = new DateTime(2019, 6, 1);
+            var juneBefore = league.GetWorldCupStatus(Cup.MidSeason, june1);
+            var expectedJune = juneBefore.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
+            var december1 = new DateTime(2019, 12, 1);
+            Require(league.GetWorldCupStatus(Cup.GlobalFinals, december1).Entry == LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
+                "December qualification must wait for settled summer results.");
+
+            if (Career.PlayerPlayoff(league, "GetSpring2019Playoff") is { } springPlayoff)
+                Career.Play(league, springPlayoff.Date, 20190531);
+            var summerStart = league.Summer2019StartDate;
+            var summer = league.GetSummer2019Fixtures(league.GetEnrolledLeagueId(summerStart), summerStart);
+            Require(summer.Count == 132, "Actual 2019 spring standings and promotion matches must open the original summer fixtures.");
+            Career.PlaySeason(league, summer);
+            if (Career.PlayerPlayoff(league, "GetSummer2019Playoff") is { } summerPlayoff)
+                Career.Play(league, summerPlayoff.Date, 20191128);
+
+            var november30 = december1.AddDays(-1);
+            league.AdvanceAiMatchesThrough(november30);
+            var expected211 = league.GetSummer2019Standings(211, november30);
+            var actual211 = league.GetWorldTopDivisionStandings(211, november30);
+            Require(league.GetWorldTopDivisionFixtures(211, november30).SequenceEqual(league.GetSummer2019Fixtures(211, november30)) &&
+                actual211?.SeasonId == 2019001211 && actual211.Rows.SequenceEqual(expected211.Rows),
+                "December qualification must read China's actual 211 summer schedule and standings.");
+            var expectedDecember = VerifyQualificationSnapshot(league, november30, 2019001000, Cup.GlobalFinals);
+
+            var december = league.GetWorldCupStatus(Cup.GlobalFinals, december1);
+            var seeds = december.QualificationStandings.Values.SelectMany(table => table.Rows.Take(3)).ToArray();
+            var actualEntrants = december.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
+            var remaining = actualEntrants.Except(seeds.Select(row => row.TeamId)).ToArray();
+            var pool = league.GetWorldMobaTeams();
+            int player = pool.Single(team => team.Name == league.PlayerClub.Name).Id;
+            Require(december.Entry == (seeds.Any(row => row.IsPlayer) ? LegacyOpeningLeague.WorldCupEntry.PlayerQualified :
+                    LegacyOpeningLeague.WorldCupEntry.AiOnly) && december.QualificationStandings.Count == 5 &&
+                december.QualificationStandings.Values.All(table => table.ThroughDate == november30) &&
+                actualEntrants.SequenceEqual(expectedDecember) && seeds.All(row => actualEntrants.Contains(row.TeamId)) &&
+                pool.Count == 240 && remaining.Length == 1 && remaining[0] != player && pool.Any(team => team.Id == remaining[0]) &&
+                december.SettledAiMatches.Count == 0 && december.Definition.FirstMatch.Date == new DateTime(2019, 12, 11),
+                "The December 1 career draw must confirm 15 league qualifiers and one eligible wildcard before play begins.");
+            var juneAfter = league.GetWorldCupStatus(Cup.MidSeason, june1);
+            Require(juneAfter.Groups.SelectMany(group => group).Select(team => team.Id).SequenceEqual(expectedJune) &&
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2020, 12, 1)).Entry ==
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
+                "The December draw must preserve the archived June field and leave 2020 unavailable.");
+            Debug.Log($"2019 world qualification passed: five actual May 31 and November 30 tables, 10 June entrants and 16 December entrants. " +
+                $"December group order {string.Join(",", actualEntrants)}.");
+        }
+
+        private static LegacyOpeningLeague PlayThroughSpring2019()
+        {
             var league = PlayThrough2018();
             if (Career.PlayerPlayoff(league, "GetSummer2018Playoff") is { } winterPlayoff)
                 Career.Play(league, winterPlayoff.Date, 20181128);
@@ -134,19 +191,17 @@ namespace ESportsClub.Editor
             var june1 = may31.AddDays(1);
             var status = league.GetWorldCupStatus(Cup.MidSeason, june1);
             var ranks = status.QualificationStandings.Values.SelectMany(table => table.Rows.Take(2)).ToArray();
-            var actualEntrants = status.Groups.SelectMany(group => group).Select(team => team.Id).ToHashSet();
+            var actualEntrants = status.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
             Require(status.Entry == (ranks.Any(row => row.IsPlayer) ? LegacyOpeningLeague.WorldCupEntry.PlayerQualified :
                     LegacyOpeningLeague.WorldCupEntry.AiOnly) && status.QualificationStandings.Count == 5 &&
                 status.QualificationStandings.Values.All(table => table.ThroughDate == may31) &&
-                actualEntrants.Count == 10 && actualEntrants.SetEquals(ranks.Select(row => row.TeamId)) &&
+                actualEntrants.SequenceEqual(Midseason2019Order) && actualEntrants.ToHashSet().SetEquals(ranks.Select(row => row.TeamId)) &&
                 status.SettledAiMatches.Count == 0 && status.Definition.FirstMatch.Date == new DateTime(2019, 6, 9),
                 "The June 1 career draw must resolve the 10 actual qualifying teams before play begins.");
             Require(league.GetWorldCupStatus(Cup.MidSeason, may31).Entry == LegacyOpeningLeague.WorldCupEntry.BeforeQualification &&
-                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2019, 12, 1)).Entry ==
-                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
-                (DateTime)typeof(LegacyOpeningLeague).GetMethod("GetCalendarEndDate", Hidden).Invoke(league, new object[] { close }) == close,
-                "Qualification reads must preserve the spring calendar boundary and leave 2019 summer unavailable.");
-            Debug.Log("2019 world qualification passed: five May 31 standings and the 10 confirmed June 1 entrants, with career play capped at May 29.");
+                close == new DateTime(2019, 5, 29),
+                "Spring settlement and the June draw must keep their original dates.");
+            return league;
         }
 
         private static LegacyOpeningLeague PlayThrough2018()
@@ -189,7 +244,7 @@ namespace ESportsClub.Editor
             return league;
         }
 
-        private static void VerifyQualificationSnapshot(LegacyOpeningLeague league, DateTime day, int seasonPrefix, int cupId)
+        private static int[] VerifyQualificationSnapshot(LegacyOpeningLeague league, DateTime day, int seasonPrefix, int cupId)
         {
             var ranks = new Dictionary<int, IReadOnlyList<int>>();
             foreach (int leagueId in Enumerable.Range(211, 5))
@@ -207,11 +262,12 @@ namespace ESportsClub.Editor
             Require(cup.TryCreateGroupStage(day.AddDays(1), ranks, player, roster.Select(team => team.Id).ToArray(), random, out var groups),
                 "The original draw must accept the complete actual field.");
             var expected = ranks.SelectMany(pair => pair.Value.Take(cup.RequiredLeagueRanks[pair.Key])).ToHashSet();
-            var entrantIds = groups.Participants.SelectMany(entrant => entrant).ToHashSet();
-            Require(expected.IsSubsetOf(entrantIds) && entrantIds.Count == (cupId == Cup.MidSeason ? 10 : 16) &&
+            var entrantIds = groups.Participants.SelectMany(entrant => entrant).ToArray();
+            Require(expected.IsSubsetOf(entrantIds) && entrantIds.Length == (cupId == Cup.MidSeason ? 10 : 16) &&
                 entrantIds.Except(expected).All(team => team != player && roster.Any(candidate => candidate.Id == team)) &&
                 groups.PlayerMustEnter == expected.Contains(player),
                 "The actual league seeds must qualify, with one eligible additional wildcard only in December.");
+            return entrantIds;
         }
 
         private static string Fingerprint(LegacyOpeningLeague league, int year) =>
