@@ -123,6 +123,13 @@ namespace ESportsClub.Club
                 turnTip.text = "比赛未完成，请重试";
         }
 
+        internal void UpdateMatchStatus(int gameSeconds, LegacyOpeningMobaResult.TeamTotals player,
+            LegacyOpeningMobaResult.TeamTotals opponent)
+        {
+            if (matchRunning)
+                LegacyOpeningMobaMatchStatus.Show(turnTip, gameSeconds, player, opponent);
+        }
+
         private void OpenSkillGuide()
         {
             if (matchRunning)

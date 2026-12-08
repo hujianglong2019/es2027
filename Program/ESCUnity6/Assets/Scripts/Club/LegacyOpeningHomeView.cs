@@ -89,6 +89,13 @@ namespace ESportsClub.Club
             draftBoard?.SetMatchRunnerAvailable(runner != null);
         }
 
+        public void UpdateMobaMatchStatus(LegacyMobaMatchClock clock, LegacyOpeningMobaResult.TeamTotals player,
+            LegacyOpeningMobaResult.TeamTotals opponent)
+        {
+            if (IsMobaMatchRunning)
+                draftBoard?.UpdateMatchStatus(clock.GameSeconds, player, opponent);
+        }
+
         private void CreateNavigation()
         {
             foreach (var item in navigation)
