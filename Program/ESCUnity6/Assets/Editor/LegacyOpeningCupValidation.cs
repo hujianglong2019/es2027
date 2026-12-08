@@ -149,15 +149,17 @@ namespace ESportsClub.Editor
                 (15, new DateTime(2017, 4, 4), 1),
                 (14, new DateTime(2017, 4, 9), 3), (12, new DateTime(2017, 4, 18), 1), (13, new DateTime(2017, 4, 25), 1),
                 (18, new DateTime(2017, 5, 11), 1), (16, new DateTime(2017, 5, 23), 1), (17, new DateTime(2017, 5, 25), 1),
-                (19, new DateTime(2017, 7, 7), 1),
+                (19, new DateTime(2017, 7, 7), 1), (21, new DateTime(2017, 7, 12), 3),
                 (20, new DateTime(2017, 7, 16), 1), (22, new DateTime(2017, 7, 21), 1),
                 (23, new DateTime(2017, 8, 9), 1), (24, new DateTime(2017, 8, 13), 1),
-                (29, new DateTime(2017, 9, 4), 3), (26, new DateTime(2017, 9, 18), 1), (27, new DateTime(2017, 9, 25), 1),
-                (32, new DateTime(2017, 10, 7), 1), (36, new DateTime(2017, 11, 8), 1)
+                (29, new DateTime(2017, 9, 4), 3), (28, new DateTime(2017, 9, 9), 1),
+                (26, new DateTime(2017, 9, 18), 1), (27, new DateTime(2017, 9, 25), 1),
+                (32, new DateTime(2017, 10, 7), 1), (30, new DateTime(2017, 10, 16), 1), (31, new DateTime(2017, 10, 23), 1),
+                (36, new DateTime(2017, 11, 8), 1), (34, new DateTime(2017, 11, 20), 1), (35, new DateTime(2017, 11, 22), 1)
             };
             Require(cups.Select(cup => ((int)Read(cup, "Id"), (DateTime)Read(cup, "FirstDay"),
                     (int)Invoke(cup, "SeriesFormat", Math.Min(1, (int)Read(cup, "RoundCount") - 1))))
-                .SequenceEqual(expected), "The twenty-nine migrated cups must use their original calendars and game systems.");
+                .SequenceEqual(expected), "The thirty-five migrated cups must use their original calendars and game systems.");
 
             ValidateSingleGroupCupUi(league, home);
             foreach (var (id, first, semi) in expected.Where(cup => cup.Id is 501 or 14))
@@ -209,7 +211,7 @@ namespace ESportsClub.Editor
             Require((bool)Invoke(market, "TryBuy", listing, summer) && league.CupPoints == 20 - cost &&
                 league.Balance == funds - (long)Read(listing, "Cash"),
                 "The July market must accept the points genuinely earned from the two registered cups after reload.");
-            Debug.Log("Cup circuit passed: twenty-nine original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
+            Debug.Log("Cup circuit passed: thirty-five original calendars, legacy 501 registration, Sydney settlement, and actual market purchase from two 10-point awards.");
         }
 
         private static void ValidateSingleGroupCupUi(LegacyOpeningLeague club, LegacyOpeningHomeView home)
