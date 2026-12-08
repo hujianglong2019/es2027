@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -111,6 +111,9 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate MOBA Research UI")]
         public static void RunMobaResearch() => EnterValidation(Scope.MobaResearch);
+
+        [MenuItem("Tools/ESports Club/Validate Original MOBA Spectator")]
+        public static void RunMobaSpectator() => EnterValidation(Scope.MobaSpectator);
 
         private static void EnterValidation(Scope scope)
         {
@@ -209,6 +212,7 @@ namespace ESportsClub.Editor
                         Scope.CareerMenu => LegacyOpeningRegularSeasonValidation.ValidateCareerMenu(),
                         Scope.Career2024 => LegacyOpeningRegularSeasonValidation.ValidateContinuedCareer(),
                         Scope.MobaResearch => LegacyOpeningMobaResearchValidation.RunUi(),
+                        Scope.MobaSpectator => LegacyMobaSpectatorValidation.Run(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
