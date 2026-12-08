@@ -468,7 +468,7 @@ namespace ESportsClub.Editor
             var continueButton = home.GetComponentsInChildren<Button>().Single(button => button.name == "Btn_Next");
             Require(nav.Select(entry => entry.name).SequenceEqual(navNames) &&
                 nav.Select(entry => Bound<Image>(entry, "icon").sprite.name).SequenceEqual(navNames.Select(name => "icon_" + name)) &&
-                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[3], nav[^1] }) &&
+                nav.Where(entry => Bound<Button>(entry, "button").IsInteractable()).SequenceEqual(new[] { nav[0], nav[1], nav[3], nav[^1] }) &&
                 continueButton.IsInteractable() && RendersFullLabel(continueButton.GetComponentInChildren<Text>()),
                 "The HUD must keep the original navigation and show the enabled opening calendar action.");
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
@@ -514,6 +514,7 @@ namespace ESportsClub.Editor
             Click(finance.GetComponentInChildren<Button>());
             Require(!finance.gameObject.activeSelf && continueButton.IsInteractable(),
                 "Closing finance must restore the home controls.");
+            ValidateOpeningFacility(home, nav[1], continueButton, financeButton, Bound<Text>(home, "date"), Bound<Text>(home, "funds"));
             Click(email);
 
             var message = Bound<GameObject>(mailbox, "message");
@@ -578,6 +579,40 @@ namespace ESportsClub.Editor
             ValidateMobaPregame(home, nav[^1], blocked);
             home.gameObject.SetActive(false);
             Object.Destroy(home.gameObject);
+        }
+
+        private static void ValidateOpeningFacility(LegacyOpeningHomeView home, LegacyOpeningHomeNav construction,
+            Button advance, Button finance, Text date, Text funds)
+        {
+            var button = Bound<Button>(construction, "button");
+            Click(button);
+            Canvas.ForceUpdateCanvases();
+            var facility = home.transform.Find("Facility Management");
+            var card = facility.Find("Facility Details");
+            var rows = card.Cast<Transform>().Where(row => row.name.StartsWith("Facility Row ", StringComparison.Ordinal)).ToArray();
+            var expected = new[]
+            {
+                new[] { "基地", "1 级", "$1,250", "$20,000 / 10 天", "需先建造休息室、娱乐室" },
+                new[] { "训练房", "1 级", "$512", "$8,192 / 7 天", "可升级至 2 级" },
+                new[] { "休息室", "未建造", "$0", "$2,500 / 3 天", "满足建造条件" },
+                new[] { "娱乐室", "未建造", "$0", "$2,704 / 3 天", "满足建造条件" },
+                new[] { "健身房", "未建造", "$0", "$1,600 / 2 天", "基地 3 级解锁" },
+                new[] { "餐厅", "未建造", "$0", "$1,764 / 3 天", "基地 2 级解锁" }
+            };
+            Require(facility.gameObject.activeInHierarchy && rows.Length == 9 &&
+                expected.SelectMany(item => item).SequenceEqual(rows.Take(expected.Length)
+                    .SelectMany(row => row.GetComponentsInChildren<Text>()).Select(label => label.text)) &&
+                rows.SelectMany(row => row.GetComponentsInChildren<Text>()).All(RendersFullLabel),
+                "Facility management must fit the original room levels, costs, upkeep and construction gates.");
+            Click(advance);
+            Require(date.text == "19/01/2017" && funds.text == "$300,000", "Reading facility terms cannot change the date or balance.");
+            Click(card.Find("Close Facility").GetComponent<Button>());
+            Require(!facility.gameObject.activeSelf && advance.IsInteractable() && finance.IsInteractable(),
+                "Closing facility management must restore the home controls.");
+            Click(button);
+            Require(home.transform.Cast<Transform>().Count(child => child.name == "Facility Management") == 1,
+                "Reopening facility management must reuse the same panel.");
+            Click(card.Find("Close Facility").GetComponent<Button>());
         }
 
         private static void ValidateMobaPregame(LegacyOpeningHomeView home, LegacyOpeningHomeNav nav, LegacyOpeningLeague league)

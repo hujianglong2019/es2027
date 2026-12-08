@@ -1,0 +1,868 @@
+--[[
+	设施配置表 
+	
+	
+	
+	
+	
+	
+	
+	
+	
+]]
+
+
+
+
+
+
+
+
+
+
+
+
+CfgFacility={
+	[1]={
+		level=1,
+		room={"TrainingRoom","BedRoom","EntertainmentRoom"},
+		roomLevel={1,0,0}
+
+	},
+	[2]={
+		level=2,
+		room={"TrainingRoom","BedRoom","EntertainmentRoom","DiningRoom","PeripheralProducts"},
+		roomLevel={1,1,1,0,0}
+
+	},
+	[3]={
+		level=3,
+		room={"TrainingRoom","BedRoom","EntertainmentRoom","DiningRoom","PeripheralProducts","Gym","HealthCenter","Media"},
+		roomLevel={1,1,1,1,1,0,0,0}
+
+	}
+}
+
+CfgFacilityRoom={
+	["Home"]={
+
+		[1]={
+			id="Home",
+			level=1,
+			weight=5,
+			costCreate=0,
+			cost1=5,
+			cost2=10000,
+			cost3=1250,
+			icon="Level1",
+			name="STRINGS.UI.FACILITY.BASE",
+			description="STRINGS.UI.FACILITY.BASEDESC1"
+		},
+		[2]={
+			id="Home",
+			level=2,
+			weight=5,
+			costCreate=10,
+			cost1=10,
+			cost2=20000,
+			cost3=2500,
+			icon="Level2",
+			name="STRINGS.UI.FACILITY.BASE",
+			description="STRINGS.UI.FACILITY.BASEDESC2"
+		},
+		[3]={
+			id="Home",
+			level=3,
+			weight=5,
+			costCreate=20,
+			cost1=15,
+			cost2=30000,
+			cost3=3750,
+			icon="Level3",
+			name="STRINGS.UI.FACILITY.BASE",
+			description="STRINGS.UI.FACILITY.BASEDESC3"
+		},
+	},
+	["TrainingRoom"]={
+
+		[1]={
+			id="TrainingRoom",
+			level=1,
+			weight=3.2,
+			costCreate=5,
+			cost1=4,
+			cost2=4096,
+			cost3=512,
+			icon="TrainingRoom",
+			name="STRINGS.UI.FACILITY.TRAININGROOM",
+			description="STRINGS.UI.FACILITY.TRAININGROOMDESC"
+		},
+		[2]={
+			id="TrainingRoom",
+			level=2,
+			weight=3.2,
+			costCreate=10,
+			cost1=7,
+			cost2=8192,
+			cost3=1024,
+			icon="TrainingRoom",
+			name="STRINGS.UI.FACILITY.TRAININGROOM",
+			description="STRINGS.UI.FACILITY.TRAININGROOMDESC"
+		},
+		[3]={
+			id="TrainingRoom",
+			level=3,
+			weight=3.2,
+			costCreate=15,
+			cost1=10,
+			cost2=12288,
+			cost3=1536,
+			icon="TrainingRoom",
+			name="STRINGS.UI.FACILITY.TRAININGROOM",
+			description="STRINGS.UI.FACILITY.TRAININGROOMDESC"
+		},
+		[4]={
+			id="TrainingRoom",
+			level=4,
+			weight=3.2,
+			costCreate=20,
+			cost1=13,
+			cost2=16384,
+			cost3=2048,
+			icon="TrainingRoom",
+			name="STRINGS.UI.FACILITY.TRAININGROOM",
+			description="STRINGS.UI.FACILITY.TRAININGROOMDESC"
+		},
+		[5]={
+			id="TrainingRoom",
+			level=5,
+			weight=3.2,
+			costCreate=25,
+			cost1=16,
+			cost2=20480,
+			cost3=2560,
+			icon="TrainingRoom",
+			name="STRINGS.UI.FACILITY.TRAININGROOM",
+			description="STRINGS.UI.FACILITY.TRAININGROOMDESC"
+		},
+	},
+	["BedRoom"]={
+
+		[1]={
+			id="BedRoom",
+			level=1,
+			weight=2.5,
+			costCreate=5,
+			cost1=3,
+			cost2=2500,
+			cost3=313,
+			icon="BedRoom",
+			name="STRINGS.UI.FACILITY.BEDROOM",
+			description="STRINGS.UI.FACILITY.BEDROOMDESC"
+		},
+		[2]={
+			id="BedRoom",
+			level=2,
+			weight=2.5,
+			costCreate=10,
+			cost1=5,
+			cost2=5000,
+			cost3=625,
+			icon="BedRoom",
+			name="STRINGS.UI.FACILITY.BEDROOM",
+			description="STRINGS.UI.FACILITY.BEDROOMDESC"
+		},
+		[3]={
+			id="BedRoom",
+			level=3,
+			weight=2.5,
+			costCreate=15,
+			cost1=8,
+			cost2=7500,
+			cost3=938,
+			icon="BedRoom",
+			name="STRINGS.UI.FACILITY.BEDROOM",
+			description="STRINGS.UI.FACILITY.BEDROOMDESC"
+		},
+		[4]={
+			id="BedRoom",
+			level=4,
+			weight=2.5,
+			costCreate=20,
+			cost1=10,
+			cost2=10000,
+			cost3=1250,
+			icon="BedRoom",
+			name="STRINGS.UI.FACILITY.BEDROOM",
+			description="STRINGS.UI.FACILITY.BEDROOMDESC"
+		},
+		[5]={
+			id="BedRoom",
+			level=5,
+			weight=2.5,
+			costCreate=25,
+			cost1=13,
+			cost2=12500,
+			cost3=1563,
+			icon="BedRoom",
+			name="STRINGS.UI.FACILITY.BEDROOM",
+			description="STRINGS.UI.FACILITY.BEDROOMDESC"
+		},
+	},
+	["EntertainmentRoom"]={
+
+		[1]={
+			id="EntertainmentRoom",
+			level=1,
+			weight=2.6,
+			costCreate=5,
+			cost1=3,
+			cost2=2704,
+			cost3=338,
+			icon="EntertainmentRoom",
+			name="STRINGS.UI.FACILITY.ENTERTAINMENTROOM",
+			description="STRINGS.UI.FACILITY.ENTERTAINMENTROOMDESC"
+		},
+		[2]={
+			id="EntertainmentRoom",
+			level=2,
+			weight=2.6,
+			costCreate=10,
+			cost1=6,
+			cost2=5408,
+			cost3=676,
+			icon="EntertainmentRoom",
+			name="STRINGS.UI.FACILITY.ENTERTAINMENTROOM",
+			description="STRINGS.UI.FACILITY.ENTERTAINMENTROOMDESC"
+		},
+		[3]={
+			id="EntertainmentRoom",
+			level=3,
+			weight=2.6,
+			costCreate=15,
+			cost1=8,
+			cost2=8112,
+			cost3=1014,
+			icon="EntertainmentRoom",
+			name="STRINGS.UI.FACILITY.ENTERTAINMENTROOM",
+			description="STRINGS.UI.FACILITY.ENTERTAINMENTROOMDESC"
+		},
+		[4]={
+			id="EntertainmentRoom",
+			level=4,
+			weight=2.6,
+			costCreate=20,
+			cost1=11,
+			cost2=10816,
+			cost3=1352,
+			icon="EntertainmentRoom",
+			name="STRINGS.UI.FACILITY.ENTERTAINMENTROOM",
+			description="STRINGS.UI.FACILITY.ENTERTAINMENTROOMDESC"
+		},
+		[5]={
+			id="EntertainmentRoom",
+			level=5,
+			weight=2.6,
+			costCreate=25,
+			cost1=13,
+			cost2=13520,
+			cost3=1690,
+			icon="EntertainmentRoom",
+			name="STRINGS.UI.FACILITY.ENTERTAINMENTROOM",
+			description="STRINGS.UI.FACILITY.ENTERTAINMENTROOMDESC"
+		},
+	},
+	["Gym"]={
+
+		[1]={
+			id="Gym",
+			level=1,
+			weight=2,
+			costCreate=5,
+			cost1=2,
+			cost2=1600,
+			cost3=200,
+			icon="GYMRoom",
+			name="STRINGS.UI.FACILITY.GYM",
+			description="STRINGS.UI.FACILITY.GYMDESC"
+		},
+		[2]={
+			id="Gym",
+			level=2,
+			weight=2,
+			costCreate=10,
+			cost1=4,
+			cost2=3200,
+			cost3=400,
+			icon="GYMRoom",
+			name="STRINGS.UI.FACILITY.GYM",
+			description="STRINGS.UI.FACILITY.GYMDESC"
+		},
+		[3]={
+			id="Gym",
+			level=3,
+			weight=2,
+			costCreate=15,
+			cost1=6,
+			cost2=4800,
+			cost3=600,
+			icon="GYMRoom",
+			name="STRINGS.UI.FACILITY.GYM",
+			description="STRINGS.UI.FACILITY.GYMDESC"
+		},
+		[4]={
+			id="Gym",
+			level=4,
+			weight=2,
+			costCreate=20,
+			cost1=8,
+			cost2=6400,
+			cost3=800,
+			icon="GYMRoom",
+			name="STRINGS.UI.FACILITY.GYM",
+			description="STRINGS.UI.FACILITY.GYMDESC"
+		},
+		[5]={
+			id="Gym",
+			level=5,
+			weight=2,
+			costCreate=25,
+			cost1=10,
+			cost2=8000,
+			cost3=1000,
+			icon="GYMRoom",
+			name="STRINGS.UI.FACILITY.GYM",
+			description="STRINGS.UI.FACILITY.GYMDESC"
+		},
+	},
+	["DiningRoom"]={
+
+		[1]={
+			id="DiningRoom",
+			level=1,
+			weight=2.1,
+			costCreate=5,
+			cost1=3,
+			cost2=1764,
+			cost3=221,
+			icon="DiningRoom",
+			name="STRINGS.UI.FACILITY.DININGROOM",
+			description="STRINGS.UI.FACILITY.DININGROOMDESC"
+		},
+		[2]={
+			id="DiningRoom",
+			level=2,
+			weight=2.1,
+			costCreate=10,
+			cost1=5,
+			cost2=3528,
+			cost3=441,
+			icon="DiningRoom",
+			name="STRINGS.UI.FACILITY.DININGROOM",
+			description="STRINGS.UI.FACILITY.DININGROOMDESC"
+		},
+		[3]={
+			id="DiningRoom",
+			level=3,
+			weight=2.1,
+			costCreate=15,
+			cost1=7,
+			cost2=5292,
+			cost3=662,
+			icon="DiningRoom",
+			name="STRINGS.UI.FACILITY.DININGROOM",
+			description="STRINGS.UI.FACILITY.DININGROOMDESC"
+		},
+		[4]={
+			id="DiningRoom",
+			level=4,
+			weight=2.1,
+			costCreate=20,
+			cost1=9,
+			cost2=7056,
+			cost3=882,
+			icon="DiningRoom",
+			name="STRINGS.UI.FACILITY.DININGROOM",
+			description="STRINGS.UI.FACILITY.DININGROOMDESC"
+		},
+		[5]={
+			id="DiningRoom",
+			level=5,
+			weight=2.1,
+			costCreate=25,
+			cost1=11,
+			cost2=8820,
+			cost3=1103,
+			icon="DiningRoom",
+			name="STRINGS.UI.FACILITY.DININGROOM",
+			description="STRINGS.UI.FACILITY.DININGROOMDESC"
+		},
+	},
+	["HealthCenter"]={
+
+		[1]={
+			id="HealthCenter",
+			level=1,
+			weight=2.2,
+			costCreate=5,
+			cost1=3,
+			cost2=1936,
+			cost3=242,
+			icon="HealthCenterRoom",
+			name="STRINGS.UI.FACILITY.HEALTHCENTER",
+			description="STRINGS.UI.FACILITY.HEALTHCENTERDESC"
+		},
+		[2]={
+			id="HealthCenter",
+			level=2,
+			weight=2.2,
+			costCreate=10,
+			cost1=5,
+			cost2=3872,
+			cost3=484,
+			icon="HealthCenterRoom",
+			name="STRINGS.UI.FACILITY.HEALTHCENTER",
+			description="STRINGS.UI.FACILITY.HEALTHCENTERDESC"
+		},
+		[3]={
+			id="HealthCenter",
+			level=3,
+			weight=2.2,
+			costCreate=15,
+			cost1=7,
+			cost2=5808,
+			cost3=726,
+			icon="HealthCenterRoom",
+			name="STRINGS.UI.FACILITY.HEALTHCENTER",
+			description="STRINGS.UI.FACILITY.HEALTHCENTERDESC"
+		},
+		[4]={
+			id="HealthCenter",
+			level=4,
+			weight=2.2,
+			costCreate=20,
+			cost1=9,
+			cost2=7744,
+			cost3=968,
+			icon="HealthCenterRoom",
+			name="STRINGS.UI.FACILITY.HEALTHCENTER",
+			description="STRINGS.UI.FACILITY.HEALTHCENTERDESC"
+		},
+		[5]={
+			id="HealthCenter",
+			level=5,
+			weight=2.2,
+			costCreate=25,
+			cost1=11,
+			cost2=9680,
+			cost3=1210,
+			icon="HealthCenterRoom",
+			name="STRINGS.UI.FACILITY.HEALTHCENTER",
+			description="STRINGS.UI.FACILITY.HEALTHCENTERDESC"
+		},
+	},
+	["Media"]={
+
+		[1]={
+			id="Media",
+			level=1,
+			weight=3,
+			costCreate=5,
+			cost1=3,
+			cost2=3600,
+			cost3=450,
+			icon="MediaRoom",
+			name="STRINGS.UI.FACILITY.MEDIAROOM",
+			description="STRINGS.UI.FACILITY.MEDIAROOMDESC"
+		},
+		[2]={
+			id="Media",
+			level=2,
+			weight=3,
+			costCreate=10,
+			cost1=6,
+			cost2=7200,
+			cost3=900,
+			icon="MediaRoom",
+			name="STRINGS.UI.FACILITY.MEDIAROOM",
+			description="STRINGS.UI.FACILITY.MEDIAROOMDESC"
+		},
+		[3]={
+			id="Media",
+			level=3,
+			weight=3,
+			costCreate=15,
+			cost1=9,
+			cost2=10800,
+			cost3=1350,
+			icon="MediaRoom",
+			name="STRINGS.UI.FACILITY.MEDIAROOM",
+			description="STRINGS.UI.FACILITY.MEDIAROOMDESC"
+		},
+		[4]={
+			id="Media",
+			level=4,
+			weight=3,
+			costCreate=20,
+			cost1=12,
+			cost2=14400,
+			cost3=1800,
+			icon="MediaRoom",
+			name="STRINGS.UI.FACILITY.MEDIAROOM",
+			description="STRINGS.UI.FACILITY.MEDIAROOMDESC"
+		},
+		[5]={
+			id="Media",
+			level=5,
+			weight=3,
+			costCreate=25,
+			cost1=15,
+			cost2=18000,
+			cost3=2250,
+			icon="MediaRoom",
+			name="STRINGS.UI.FACILITY.MEDIAROOM",
+			description="STRINGS.UI.FACILITY.MEDIAROOMDESC"
+		},
+	},
+	["PeripheralProducts"]={
+
+		[1]={
+			id="PeripheralProducts",
+			level=1,
+			weight=2.8,
+			costCreate=5,
+			cost1=3,
+			cost2=3136,
+			cost3=392,
+			icon="PeripheralProductsRoom",
+			name="STRINGS.UI.FACILITY.PERIPHERALSROOM",
+			description="STRINGS.UI.FACILITY.PERIPHERALSROOMDESC"
+		},
+		[2]={
+			id="PeripheralProducts",
+			level=2,
+			weight=2.8,
+			costCreate=10,
+			cost1=6,
+			cost2=6272,
+			cost3=784,
+			icon="PeripheralProductsRoom",
+			name="STRINGS.UI.FACILITY.PERIPHERALSROOM",
+			description="STRINGS.UI.FACILITY.PERIPHERALSROOMDESC"
+		},
+		[3]={
+			id="PeripheralProducts",
+			level=3,
+			weight=2.8,
+			costCreate=15,
+			cost1=9,
+			cost2=9408,
+			cost3=1176,
+			icon="PeripheralProductsRoom",
+			name="STRINGS.UI.FACILITY.PERIPHERALSROOM",
+			description="STRINGS.UI.FACILITY.PERIPHERALSROOMDESC"
+		},
+		[4]={
+			id="PeripheralProducts",
+			level=4,
+			weight=2.8,
+			costCreate=20,
+			cost1=12,
+			cost2=12544,
+			cost3=1568,
+			icon="PeripheralProductsRoom",
+			name="STRINGS.UI.FACILITY.PERIPHERALSROOM",
+			description="STRINGS.UI.FACILITY.PERIPHERALSROOMDESC"
+		},
+		[5]={
+			id="PeripheralProducts",
+			level=5,
+			weight=2.8,
+			costCreate=25,
+			cost1=14,
+			cost2=15680,
+			cost3=1960,
+			icon="PeripheralProductsRoom",
+			name="STRINGS.UI.FACILITY.PERIPHERALSROOM",
+			description="STRINGS.UI.FACILITY.PERIPHERALSROOMDESC"
+		}
+	},
+}
+
+CfgTrainingRoom={
+	[1]={
+		level=1,
+		func="TraningEffectChanceAdd",
+		chance=0.1,
+		value=0.2
+
+	},
+	[2]={
+		level=2,
+		func="TraningEffectChanceAdd",
+		chance=0.15,
+		value=0.2
+
+	},
+	[3]={
+		level=3,
+		func="TraningEffectChanceAdd",
+		chance=0.15,
+		value=0.3
+
+	},
+	[4]={
+		level=4,
+		func="TraningEffectChanceAdd",
+		chance=0.2,
+		value=0.3
+
+	},
+	[5]={
+		level=5,
+		func="TraningEffectChanceAdd",
+		chance=0.2,
+		value=0.4
+
+	}
+}
+
+CfgBedRoom={
+	[1]={
+		level=1,
+		func="EnduranceRecoverChanceAdd",
+		chance=0.08,
+		value=1
+
+	},
+	[2]={
+		level=2,
+		func="EnduranceRecoverChanceAdd",
+		chance=0.1,
+		value=1
+
+	},
+	[3]={
+		level=3,
+		func="EnduranceRecoverChanceAdd",
+		chance=0.12,
+		value=1
+
+	},
+	[4]={
+		level=4,
+		func="EnduranceRecoverChanceAdd",
+		chance=0.14,
+		value=1
+
+	},
+	[5]={
+		level=5,
+		func="EnduranceRecoverChanceAdd",
+		chance=0.16,
+		value=1
+
+	}
+}
+
+CfgEntertainmentRoom={
+	[1]={
+		level=1,
+		func="TeambuildAngryChanceReduce",
+		chance=1,
+		value=0.1
+
+	},
+	[2]={
+		level=2,
+		func="TeambuildAngryChanceReduce",
+		chance=1,
+		value=0.15
+
+	},
+	[3]={
+		level=3,
+		func="TeambuildAngryChanceReduce",
+		chance=1,
+		value=0.2
+
+	},
+	[4]={
+		level=4,
+		func="TeambuildAngryChanceReduce",
+		chance=1,
+		value=0.25
+
+	},
+	[5]={
+		level=5,
+		func="TeambuildAngryChanceReduce",
+		chance=1,
+		value=0.3
+
+	}
+}
+
+CfgGym={
+	[1]={
+		level=1,
+		func="FansChangeAdd",
+		chance=0.1,
+		value=0.3
+
+	},
+	[2]={
+		level=2,
+		func="FansChangeAdd",
+		chance=0.15,
+		value=0.3
+
+	},
+	[3]={
+		level=3,
+		func="FansChangeAdd",
+		chance=0.2,
+		value=0.3
+
+	},
+	[4]={
+		level=4,
+		func="FansChangeAdd",
+		chance=0.25,
+		value=0.3
+
+	},
+	[5]={
+		level=5,
+		func="FansChangeAdd",
+		chance=0.3,
+		value=0.3
+
+	}
+}
+
+CfgDiningRoom={
+	[1]={
+		level=1,
+		func="WinMoralChanceAdd",
+		chance=0.1,
+		value=1
+
+	},
+	[2]={
+		level=2,
+		func="WinMoralChanceAdd",
+		chance=0.15,
+		value=1
+
+	},
+	[3]={
+		level=3,
+		func="WinMoralChanceAdd",
+		chance=0.2,
+		value=1
+
+	},
+	[4]={
+		level=4,
+		func="WinMoralChanceAdd",
+		chance=0.25,
+		value=1
+
+	},
+	[5]={
+		level=5,
+		func="WinMoralChanceAdd",
+		chance=0.3,
+		value=1
+
+	}
+}
+
+CfgHealthCenter={
+	[1]={
+		level=1,
+		func="LowEnduranceRecoverChanceAdd",
+		chance=0.1,
+		value=1
+
+	},
+	[2]={
+		level=2,
+		func="LowEnduranceRecoverChanceAdd",
+		chance=0.15,
+		value=1
+
+	},
+	[3]={
+		level=3,
+		func="LowEnduranceRecoverChanceAdd",
+		chance=0.2,
+		value=1
+
+	},
+	[4]={
+		level=4,
+		func="LowEnduranceRecoverChanceAdd",
+		chance=0.25,
+		value=1
+
+	},
+	[5]={
+		level=5,
+		func="LowEnduranceRecoverChanceAdd",
+		chance=0.3,
+		value=1
+
+	}
+}
+
+CfgMedia={
+}
+
+CfgPeripheralProducts={
+	[0]={
+		level=0,
+		func="PeripheralChanceAdd",
+		chance=1,
+		value=2
+
+	},
+	[1]={
+		level=1,
+		func="PeripheralChanceAdd",
+		chance=1,
+		value=3
+
+	},
+	[2]={
+		level=2,
+		func="PeripheralChanceAdd",
+		chance=1,
+		value=4
+
+	},
+	[3]={
+		level=3,
+		func="PeripheralChanceAdd",
+		chance=1,
+		value=5
+
+	},
+	[4]={
+		level=4,
+		func="PeripheralChanceAdd",
+		chance=1,
+		value=6
+
+	},
+	[5]={
+		level=5,
+		func="PeripheralChanceAdd",
+		chance=1,
+		value=7
+
+	}
+}
+
+
