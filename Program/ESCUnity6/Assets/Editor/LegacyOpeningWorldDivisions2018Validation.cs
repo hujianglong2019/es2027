@@ -20,7 +20,7 @@ namespace ESportsClub.Editor
         private const string Baseline2017 = "147422f2c032b481c4e8f8692be5147df62a09ace34ec7caafb42028390fa61c";
         private const string Baseline2018 = "e411914313f0f3d52988deadb4fa62fb55658448e34e9a6dcd196f9e91997f4e";
         private const string Baseline2019 = "37a58698997610ebd9751b465d91ce6d51bf853ee5faa9c9ab691f620f6fa4db";
-        private const string BaselineSpring2020 = "9f216106817a8ba0ff391ecc9d5c2617841788a33ae617787fd6994930f5895a";
+        private const string Baseline2020 = "d8f7e214d048fcefde76234bf7f40ae0a165d7fc1bbdc80b356d1f38856c0960";
         private static readonly int[] Midseason2019Order = { 1003, 2002, 3001, 4000, 5002, 1001, 2005, 3000, 4002, 5008 };
         private static readonly int[] Midseason2020Order = { 1001, 2007, 3000, 4007, 5001, 1004, 2001, 3020, 4005, 5002 };
         private static readonly MethodInfo GetForeignSchedule = typeof(LegacyOpeningLeague)
@@ -41,8 +41,9 @@ namespace ESportsClub.Editor
             var summer2019 = new DateTime(2019, 11, 30);
             var spring2020 = new DateTime(2020, 5, 31);
             var summer2020 = new DateTime(2020, 11, 30);
-            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019, spring2020 };
-            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020, summer2020 };
+            var spring2021 = new DateTime(2021, 5, 31);
+            var previousDays = new[] { new DateTime(2017, 5, 31), new DateTime(2017, 11, 30), spring2018, summer2018, spring2019, summer2019, spring2020, summer2020 };
+            var currentDays = new[] { previousDays[1], spring2018, summer2018, spring2019, summer2019, spring2020, summer2020, spring2021 };
             string[] regions = { "KR", "EU", "NA", "WC" };
             for (int region = 0; region < regions.Length; region++)
             {
@@ -107,9 +108,17 @@ namespace ESportsClub.Editor
                     leapSummer.Count == 132 && leapSummer[0].Date == new DateTime(2020, 8, 2, 11, 0, 0) &&
                     leapSummer[^1].Date == new DateTime(2020, 11, 24, 11, 0, 0) &&
                     finalsTable.SeasonId == firstSummerDay.SeasonId && finalsTable.SettledMatches == 132 &&
-                    finalsTable.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2020).Rows) &&
-                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2021, 1, 1)).Count == 0,
-                    "The leap-year schedule must switch on June 30 and use the November table for December without opening 2021.");
+                    finalsTable.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, summer2020).Rows),
+                    "The leap-year schedule must switch on June 30 and use the November table for December.");
+                var newSpring = league.GetWorldTopDivisionFixtures(topId, spring2021);
+                var newTable = league.GetWorldTopDivisionStandings(topId, spring2021);
+                Require(newSpring.Count == 132 && newSpring[0].Date == new DateTime(2021, 2, 3, 11, 0, 0) &&
+                    newSpring[^1].Date == new DateTime(2021, 5, 28, 11, 0, 0) &&
+                    newTable.SeasonId == 2021000000 + topId &&
+                    newTable.Rows.SequenceEqual(league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 6, 30)).Rows) &&
+                    league.GetWorldTopDivisionFixtures(topId, new DateTime(2021, 7, 1)).Count == 0 &&
+                    league.GetWorldTopDivisionStandings(topId, new DateTime(2021, 11, 30)) == null,
+                    "The 2021 spring standings must retain the non-leap-year dates and stop at the July 1 boundary.");
             }
             Require(league.GetWorldTopDivisionFixtures(211, spring2018).Count == 0 &&
                 league.GetWorldTopDivisionStandings(211, spring2018) == null,
@@ -121,12 +130,14 @@ namespace ESportsClub.Editor
                 league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2020, 6, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
                 league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2020, 12, 1)).Entry ==
+                    LegacyOpeningLeague.WorldCupEntry.AwaitingStandings &&
+                league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2021, 6, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
                 "Overseas standings without a settled Chinese table do not qualify a world cup.");
             Require(Fingerprint(league, 2017) == Baseline2017 && Fingerprint(league, 2018) == Baseline2018 &&
-                Fingerprint(league, 2019) == Baseline2019 && Fingerprint(league, spring2020) == BaselineSpring2020,
-                "The 2020 qualification must preserve every previous top-division fixture and settled ranking.");
-            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and seven real signup transitions through 2020 summer.");
+                Fingerprint(league, 2019) == Baseline2019 && Fingerprint(league, 2020) == Baseline2020,
+                "The 2021 qualification must preserve every previous top-division fixture and settled ranking.");
+            Debug.Log("World qualifiers passed: four overseas regions, three active tiers each and eight real signup transitions through 2021 spring.");
         }
 
         public static void RunDomestic()
@@ -175,9 +186,9 @@ namespace ESportsClub.Editor
             Require(finals.KnockoutDates.SequenceEqual(new[] { new DateTime(2020, 12, 17, 11, 0, 0),
                     new DateTime(2020, 12, 18, 11, 0, 0), new DateTime(2020, 12, 20, 11, 0, 0) }) &&
                 june.Groups.SelectMany(group => group).Select(team => team.Id).SequenceEqual(Midseason2020Order) &&
-                league.GetWorldCupStatus(Cup.MidSeason, new DateTime(2021, 6, 1)).Entry ==
+                league.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2021, 12, 1)).Entry ==
                     LegacyOpeningLeague.WorldCupEntry.AwaitingStandings,
-                "The original leap-year World Finals dates must preserve the archived June field and leave 2021 unavailable.");
+                "The original leap-year World Finals dates must preserve the archived June field and leave the 2021 finals unavailable.");
             Debug.Log($"2020 World Finals qualification passed: five settled November 30 tables, 16 entrants and December 10 kickoff. " +
                 $"Group order {string.Join(",", finalists)}.");
         }
