@@ -329,6 +329,30 @@ namespace ESportsClub.Editor
             return reloaded;
         }
 
+        internal static void ValidateContinuedWorldCareer()
+        {
+            var league = LegacyOpeningRegularSeasonValidation.StartContinuedTopDivisionValidation();
+            var may31 = new DateTime(2024, 5, 31);
+            var june16 = new DateTime(2024, 6, 16);
+            var november30 = new DateTime(2024, 11, 30);
+            var january2025 = new DateTime(2025, 1, 1);
+            LegacyOpeningRegularSeasonValidation.SettleContinuedTopDivisionValidation(league, new DateTime(2024, 1, 1));
+            var midseason = VerifyAndPlayMidseason(league, may31);
+            Require(midseason.Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified &&
+                midseason.SettledPlayerMatches.Count > 0, "The two 2023 league titles must open a real 2024 midseason player path.");
+            var summer = ReloadCareer(league, new DateTime(2024, 6, 30));
+            VerifyWorldReplay(midseason, summer.GetWorldCupStatus(Cup.MidSeason, june16));
+            LegacyOpeningRegularSeasonValidation.SettleContinuedTopDivisionValidation(summer, new DateTime(2024, 6, 30));
+            summer.AdvanceAiMatchesThrough(november30);
+            var finals = VerifyAndPlayFinals(summer, new DateTime(2024, 12, 10, 11, 0, 0));
+            Require(finals.Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified &&
+                finals.SettledPlayerMatches.Count > 0, "The actual 2024 summer title must qualify the club and play its native World Finals.");
+            var restored = ReloadCareer(summer, january2025);
+            VerifyWorldReplay(midseason, restored.GetWorldCupStatus(Cup.MidSeason, june16));
+            VerifyWorldReplay(finals, restored.GetWorldCupStatus(Cup.GlobalFinals, new DateTime(2024, 12, 21)));
+            Debug.Log("2024 continued world career passed: five actual qualification regions, both native draws and January 2025 archive.");
+        }
+
         private static LegacyOpeningLeague.WorldCupStatus VerifyAndPlayFinals(LegacyOpeningLeague league, DateTime kickoff)
         {
             int year = kickoff.Year;
@@ -340,7 +364,7 @@ namespace ESportsClub.Editor
             Require(qualified.GroupMatches.GroupBy(match => match.Date).Select(round => (round.Key, round.Count()))
                     .SequenceEqual(groupDates.Select(date => (date, 16))) && qualified.GroupMatches.All(match => match.BestOf == 1) &&
                 qualified.Definition.KnockoutDates.SequenceEqual(knockoutDates),
-                "The original World Finals require 48 BO1s and the December 18, 19 and 21 BO5 rounds.");
+                "The original World Finals require 48 BO1s and the exact December BO5 knockout dates.");
             PlayWorldDates(league, groupDates.Concat(knockoutDates), year * 10000 + 1200 + kickoff.Day);
             var finalDay = knockoutDates[^1].Date;
             var final = league.GetWorldCupStatus(Cup.GlobalFinals, finalDay);
@@ -421,8 +445,10 @@ namespace ESportsClub.Editor
             var status = league.GetWorldCupStatus(Cup.MidSeason, may31.AddDays(1));
             var entrants = status.Groups.SelectMany(group => group).Select(team => team.Id).ToArray();
             bool playerQualified = status.QualificationStandings.Values.SelectMany(table => table.Rows.Take(2)).Any(row => row.IsPlayer);
-            var groupDates = new[] { 9, 11, 13 }.Select(day => new DateTime(year, 6, day, 11, 0, 0)).ToArray();
-            var knockoutDates = new[] { 14, 16 }.Select(day => new DateTime(year, 6, day, 11, 0, 0)).ToArray();
+            int firstDay = DateTime.IsLeapYear(year) ? 8 : 9;
+            var kickoff = new DateTime(year, 6, firstDay, 11, 0, 0);
+            var groupDates = new[] { 0, 2, 4 }.Select(offset => kickoff.AddDays(offset)).ToArray();
+            var knockoutDates = new[] { 5, 7 }.Select(offset => kickoff.AddDays(offset)).ToArray();
             Require(status.Entry == (playerQualified ? LegacyOpeningLeague.WorldCupEntry.PlayerQualified :
                     LegacyOpeningLeague.WorldCupEntry.AiOnly) &&
                 status.QualificationStandings.Count == 5 && status.QualificationStandings.Values.All(table => table.ThroughDate == may31) &&
@@ -443,7 +469,7 @@ namespace ESportsClub.Editor
                 completed.KnockoutMatches.Count == 3 && completed.KnockoutMatches.All(match => match.BestOf == 5) &&
                 completed.KnockoutMatches.GroupBy(match => match.Date).Select(round => (round.Key, round.Count()))
                     .SequenceEqual(new[] { (knockoutDates[0], 2), (knockoutDates[1], 1) }),
-                "The actual group results must produce two BO5 semifinals and the original June 16 final.");
+                "The actual group results must produce two BO5 semifinals and the original final.");
             VerifyWorldRewardRules(league, Cup.MidSeason, finalDay, playerQualified, 10, 400000, 240000, 40000);
             Debug.Log($"{year} mid-season qualification passed: five May 31 tables, 10 entrants, 45 BO1 and 3 BO5. " +
                 $"June group order {string.Join(",", entrants)}. Champion {completed.ChampionTeamId}.");

@@ -149,6 +149,20 @@ namespace ESportsClub.Editor
             }
         }
 
+        internal static LegacyOpeningLeague StartContinuedTopDivisionValidation()
+        {
+            var (spring, january) = StartSpring2023Validation();
+            SettleControlledSeason(spring, spring.GetSpring2023Fixtures(231, january), 1);
+            var (summer, july) = Reload(spring, spring.Summer2023StartDate);
+            SettleControlledSeason(summer, summer.GetSummer2023Fixtures(221, july), 1);
+            summer.AdvanceAiMatchesThrough(new DateTime(2023, 12, 31));
+            var (top, _) = Reload(summer, new DateTime(2024, 1, 1));
+            return top;
+        }
+
+        internal static void SettleContinuedTopDivisionValidation(LegacyOpeningLeague league, DateTime seasonStart) =>
+            SettleControlledSeason(league, league.GetCareerSeasonFixtures(211, seasonStart), 1);
+
         private static void LogCareerSignUp(DateTime start, int division) =>
             Debug.Log($"Ongoing season sign-up {start:yyyy-MM-dd}, division {division}.");
 
