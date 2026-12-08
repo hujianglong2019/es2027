@@ -1,0 +1,598 @@
+{
+    "date": "2017-02-03T11:00:00",
+    "seed": 1729,
+    "bestOf": 1,
+    "isFriendly": false,
+    "sides": [
+        {
+            "side": 0,
+            "teamId": 4,
+            "clubId": 2147483647,
+            "originalSlotClubId": 1043,
+            "teamTemplateId": 22302,
+            "name": "Test Club",
+            "teamInstructions": [
+                3,
+                1,
+                1,
+                1,
+                1
+            ],
+            "bannedHeroIds": [
+                14,
+                4,
+                12
+            ],
+            "starters": [
+                {
+                    "memberId": 121,
+                    "memberTemplateId": 2691012,
+                    "position": 0,
+                    "heroId": 13,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 302,
+                    "activeSkillEffectId": 302,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 19,
+                    "name": "TRUMP",
+                    "primaryPosition": "Top",
+                    "rawAbilities": [
+                        30.89411163330078,
+                        16.42020034790039,
+                        18.853248596191408,
+                        26.257497787475587,
+                        26.770822525024415
+                    ],
+                    "matchAbilities": [
+                        30.89411163330078,
+                        16.42020034790039,
+                        18.853248596191408,
+                        26.257497787475587,
+                        26.770822525024415
+                    ],
+                    "recallHealthFraction": 0.4000000059604645,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 303,
+                            "heroId": 5,
+                            "type": "MeleeAttack",
+                            "character": "Fighters",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 302,
+                            "heroId": 0,
+                            "type": "MeleeAttack",
+                            "character": "Tank",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 122,
+                    "memberTemplateId": 2692011,
+                    "position": 1,
+                    "heroId": 3,
+                    "selectedSkillIndex": 1,
+                    "selectedSkillEffectId": 104,
+                    "activeSkillEffectId": 104,
+                    "heroMastery": 2,
+                    "rawHeroMastery": 2,
+                    "endurance": 19,
+                    "name": "Jux",
+                    "primaryPosition": "Jungle",
+                    "rawAbilities": [
+                        40.77896499633789,
+                        22.01545524597168,
+                        21.81614875793457,
+                        36.871952056884769,
+                        34.437721252441409
+                    ],
+                    "matchAbilities": [
+                        40.77896499633789,
+                        22.01545524597168,
+                        21.81614875793457,
+                        36.871952056884769,
+                        34.437721252441409
+                    ],
+                    "recallHealthFraction": 0.5,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 104,
+                            "heroId": 3,
+                            "type": "Dart",
+                            "character": "Assassin",
+                            "appliesToDraftedHero": true
+                        },
+                        {
+                            "index": 2,
+                            "stars": 2,
+                            "effectId": 303,
+                            "heroId": 2,
+                            "type": "MeleeAttack",
+                            "character": "Fighters",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 3,
+                            "stars": 2,
+                            "effectId": 301,
+                            "heroId": 2,
+                            "type": "MeleeAttack",
+                            "character": "Fighters",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 4,
+                            "stars": 2,
+                            "effectId": 104,
+                            "heroId": 30,
+                            "type": "Dart",
+                            "character": "Assassin",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 5,
+                            "stars": 2,
+                            "effectId": 301,
+                            "heroId": 13,
+                            "type": "MeleeAttack",
+                            "character": "Tank",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 6,
+                            "stars": 1,
+                            "effectId": 104,
+                            "heroId": 0,
+                            "type": "Dart",
+                            "character": "Assassin",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 123,
+                    "memberTemplateId": 2693013,
+                    "position": 2,
+                    "heroId": 15,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 205,
+                    "activeSkillEffectId": 205,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 14,
+                    "name": "mini",
+                    "primaryPosition": "Mid",
+                    "rawAbilities": [
+                        32.75110626220703,
+                        21.338441848754884,
+                        23.53655433654785,
+                        23.326202392578126,
+                        19.09975242614746
+                    ],
+                    "matchAbilities": [
+                        32.75110626220703,
+                        21.338441848754884,
+                        23.53655433654785,
+                        23.326202392578126,
+                        19.09975242614746
+                    ],
+                    "recallHealthFraction": 0.4000000059604645,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 104,
+                            "heroId": 12,
+                            "type": "Dart",
+                            "character": "Assassin",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 205,
+                            "heroId": 0,
+                            "type": "RemotePoke",
+                            "character": "Master",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 124,
+                    "memberTemplateId": 2694013,
+                    "position": 3,
+                    "heroId": 25,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 201,
+                    "activeSkillEffectId": 201,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 18,
+                    "name": "EnCoRe",
+                    "primaryPosition": "Adc",
+                    "rawAbilities": [
+                        31.752281188964845,
+                        20.985309600830079,
+                        23.46034812927246,
+                        18.385744094848634,
+                        23.41823387145996
+                    ],
+                    "matchAbilities": [
+                        31.752281188964845,
+                        20.985309600830079,
+                        23.46034812927246,
+                        18.385744094848634,
+                        23.41823387145996
+                    ],
+                    "recallHealthFraction": 0.4000000059604645,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 201,
+                            "heroId": 8,
+                            "type": "RemotePoke",
+                            "character": "Shooter",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 201,
+                            "heroId": 0,
+                            "type": "RemotePoke",
+                            "character": "Shooter",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 125,
+                    "memberTemplateId": 2695012,
+                    "position": 4,
+                    "heroId": 23,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 401,
+                    "activeSkillEffectId": 401,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 11,
+                    "name": "Taxes",
+                    "primaryPosition": "Support",
+                    "rawAbilities": [
+                        34.67691421508789,
+                        16.519058227539064,
+                        23.226972579956056,
+                        19.071197509765626,
+                        34.3974609375
+                    ],
+                    "matchAbilities": [
+                        34.67691421508789,
+                        16.519058227539064,
+                        23.226972579956056,
+                        19.071197509765626,
+                        34.3974609375
+                    ],
+                    "recallHealthFraction": 0.4000000059604645,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 402,
+                            "heroId": 18,
+                            "type": "Protect",
+                            "character": "Support",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 401,
+                            "heroId": 0,
+                            "type": "Protect",
+                            "character": "Support",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "side": 1,
+            "teamId": 9,
+            "clubId": 1048,
+            "originalSlotClubId": 1048,
+            "teamTemplateId": 22305,
+            "name": "Mad Dog",
+            "teamInstructions": [
+                3,
+                4,
+                0,
+                0,
+                0
+            ],
+            "bannedHeroIds": [
+                30,
+                8,
+                5
+            ],
+            "starters": [
+                {
+                    "memberId": 81,
+                    "memberTemplateId": 2236001,
+                    "position": 0,
+                    "heroId": 21,
+                    "selectedSkillIndex": 1,
+                    "selectedSkillEffectId": 301,
+                    "activeSkillEffectId": 301,
+                    "heroMastery": 2,
+                    "rawHeroMastery": 2,
+                    "endurance": 13,
+                    "name": "ottoNd",
+                    "primaryPosition": "Top",
+                    "rawAbilities": [
+                        17.286685943603517,
+                        34.22117614746094,
+                        20.492061614990236,
+                        27.028759002685548,
+                        27.274381637573243
+                    ],
+                    "matchAbilities": [
+                        17.286685943603517,
+                        34.22117614746094,
+                        20.492061614990236,
+                        27.028759002685548,
+                        27.274381637573243
+                    ],
+                    "recallHealthFraction": 0.6000000238418579,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 301,
+                            "heroId": 21,
+                            "type": "MeleeAttack",
+                            "character": "Tank",
+                            "appliesToDraftedHero": true
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 302,
+                            "heroId": 0,
+                            "type": "MeleeAttack",
+                            "character": "Tank",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 82,
+                    "memberTemplateId": 2236001,
+                    "position": 1,
+                    "heroId": 18,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 204,
+                    "activeSkillEffectId": 204,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 13,
+                    "name": "spiker",
+                    "primaryPosition": "Mid",
+                    "rawAbilities": [
+                        21.358736038208009,
+                        32.64470672607422,
+                        24.48162841796875,
+                        24.60321807861328,
+                        19.523141860961915
+                    ],
+                    "matchAbilities": [
+                        19.222862243652345,
+                        29.38023567199707,
+                        22.033464431762697,
+                        22.142894744873048,
+                        17.57082748413086
+                    ],
+                    "recallHealthFraction": 0.5,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 104,
+                            "heroId": 14,
+                            "type": "Dart",
+                            "character": "Master",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 204,
+                            "heroId": 0,
+                            "type": "RemotePoke",
+                            "character": "Master",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 83,
+                    "memberTemplateId": 2236001,
+                    "position": 2,
+                    "heroId": 19,
+                    "selectedSkillIndex": 1,
+                    "selectedSkillEffectId": 104,
+                    "activeSkillEffectId": 104,
+                    "heroMastery": 2,
+                    "rawHeroMastery": 2,
+                    "endurance": 20,
+                    "name": "mistou",
+                    "primaryPosition": "Mid",
+                    "rawAbilities": [
+                        21.624324798583986,
+                        32.26628875732422,
+                        24.617347717285158,
+                        23.535737991333009,
+                        19.273752212524415
+                    ],
+                    "matchAbilities": [
+                        21.624324798583986,
+                        32.26628875732422,
+                        24.617347717285158,
+                        23.535737991333009,
+                        19.273752212524415
+                    ],
+                    "recallHealthFraction": 0.6000000238418579,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 104,
+                            "heroId": 19,
+                            "type": "Dart",
+                            "character": "Assassin",
+                            "appliesToDraftedHero": true
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 103,
+                            "heroId": 0,
+                            "type": "Dart",
+                            "character": "Master",
+                            "appliesToDraftedHero": false
+                        }
+                    ]
+                },
+                {
+                    "memberId": 84,
+                    "memberTemplateId": 2236001,
+                    "position": 3,
+                    "heroId": 10,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 303,
+                    "activeSkillEffectId": 303,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 11,
+                    "name": "NK4Y",
+                    "primaryPosition": "Jungle",
+                    "rawAbilities": [
+                        17.13343048095703,
+                        33.43502426147461,
+                        17.112703323364259,
+                        28.580095291137697,
+                        26.99356460571289
+                    ],
+                    "matchAbilities": [
+                        15.420086860656739,
+                        30.091520309448243,
+                        15.401432991027832,
+                        25.72208595275879,
+                        24.294206619262697
+                    ],
+                    "recallHealthFraction": 0.6000000238418579,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 101,
+                            "heroId": 12,
+                            "type": "Dart",
+                            "character": "Assassin",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 303,
+                            "heroId": 0,
+                            "type": "MeleeAttack",
+                            "character": "Fighters",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                },
+                {
+                    "memberId": 85,
+                    "memberTemplateId": 2236001,
+                    "position": 4,
+                    "heroId": 9,
+                    "selectedSkillIndex": 2,
+                    "selectedSkillEffectId": 301,
+                    "activeSkillEffectId": 301,
+                    "heroMastery": 1,
+                    "rawHeroMastery": 1,
+                    "endurance": 18,
+                    "name": "spyleadeR",
+                    "primaryPosition": "Jungle",
+                    "rawAbilities": [
+                        18.498830795288087,
+                        32.01639175415039,
+                        17.25371742248535,
+                        28.24390983581543,
+                        25.942155838012697
+                    ],
+                    "matchAbilities": [
+                        16.64894676208496,
+                        28.81475257873535,
+                        15.528345108032227,
+                        25.419517517089845,
+                        23.34794044494629
+                    ],
+                    "recallHealthFraction": 0.6000000238418579,
+                    "skills": [
+                        {
+                            "index": 1,
+                            "stars": 2,
+                            "effectId": 304,
+                            "heroId": 4,
+                            "type": "MeleeAttack",
+                            "character": "Fighters",
+                            "appliesToDraftedHero": false
+                        },
+                        {
+                            "index": 2,
+                            "stars": 1,
+                            "effectId": 301,
+                            "heroId": 0,
+                            "type": "MeleeAttack",
+                            "character": "Fighters",
+                            "appliesToDraftedHero": true
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "playerCoach": {
+        "staffTemplateId": 10003,
+        "teamId": 4,
+        "name": "Aaron Cook",
+        "abilities": [
+            37.0,
+            36.0,
+            54.0,
+            52.0,
+            36.0
+        ],
+        "skills": [
+            12201,
+            12301,
+            12401
+        ],
+        "functions": [
+            5
+        ]
+    }
+}

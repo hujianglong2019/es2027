@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$SteamGameDirectory,
     [Parameter(Mandatory)][string]$UnityEditorDirectory,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [int]$Seed = 1729
+    [int]$Seed = 1729,
+    [string]$MatchInputPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,6 +14,7 @@ $output = [IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\')
 if (Test-Path -LiteralPath $output) { throw 'Choose a new output directory for the isolated game copy.' }
 if ($output.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Choose an output directory outside the Steam installation.' }
 
+$inputFile = if ($MatchInputPath) { (Resolve-Path -LiteralPath $MatchInputPath).Path }
 $originalAssembly = Join-Path $source 'ESports Club_Data/Managed/Assembly-CSharp.dll'
 $binaryHash = (Get-FileHash -LiteralPath $originalAssembly -Algorithm SHA256).Hash
 if ($binaryHash -ne '7B0F596D0691169921934B8D9C10A485515EC5888771B4CEE0A2276C397F502A') {
@@ -41,7 +43,7 @@ $managed = Join-Path $copy 'ESports Club_Data/Managed'
 $probe = Join-Path $managed 'OriginalBo1Probe.dll'
 $references = @("/r:$managed/mscorlib.dll", "/r:$managed/System.dll", "/r:$managed/UnityEngine.dll",
     "/r:$managed/Assembly-CSharp.dll", "/r:$managed/Assembly-CSharp-firstpass.dll", "/r:$managed/BehaviorDesignerRuntime.dll")
-& $csc /nologo /noconfig /nostdlib+ /target:library "/out:$probe" @references (Join-Path $PSScriptRoot 'OriginalBo1Probe.cs')
+& $csc /nologo /noconfig /nostdlib+ /target:library "/out:$probe" @references (Join-Path $PSScriptRoot 'OriginalBo1Probe.cs') (Join-Path $PSScriptRoot 'LeagueMatchInput.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Probe compilation failed.' }
 
 Copy-Item -LiteralPath $cecil -Destination (Join-Path $output 'Mono.Cecil.dll')
@@ -62,6 +64,7 @@ $boot.CreateNoWindow = $true
 $boot.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
 $boot.EnvironmentVariables['ES2027_ORIGINAL_BO1_SEED'] = $Seed.ToString([Globalization.CultureInfo]::InvariantCulture)
 $boot.EnvironmentVariables['ES2027_ORIGINAL_BO1_OUTPUT'] = $output
+if ($inputFile) { $boot.EnvironmentVariables['ES2027_ORIGINAL_BO1_INPUT'] = $inputFile }
 $player = [Diagnostics.Process]::Start($boot)
 try {
     if (-not $player.WaitForExit(60000)) {

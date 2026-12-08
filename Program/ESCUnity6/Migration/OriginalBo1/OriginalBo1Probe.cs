@@ -77,41 +77,47 @@ public static class OriginalBo1Probe
         game._regenManager = new EMRegenManager();
         game._club.Add(0, new EMClub());
         game._regenManager.Start();
+        var league = LeagueMatchInput.Load(Environment.GetEnvironmentVariable("ES2027_ORIGINAL_BO1_INPUT"), seed, game);
+        if (league != null)
+            manager._playerStatusInfluenceAbility = true;
 
         var teams = new EMTeam[2];
         var rosters = new EMTeamMember[2][];
         for (int side = 0; side < teams.Length; side++)
         {
-            teams[side] = game._regenManager._teamTemplate[FirstTeamTemplate + side].CreateTeamRandom(EMGameType.MOBA);
+            var leagueTeam = league == null ? null : league.sides[side];
+            int teamTemplate = leagueTeam == null ? FirstTeamTemplate + side : leagueTeam.teamTemplateId;
+            teams[side] = game._regenManager._teamTemplate[teamTemplate].CreateTeamRandom(EMGameType.MOBA);
+            if (leagueTeam != null)
+                teams[side]._data.mobaLineupData.teamInstruction = leagueTeam.teamInstructions;
             rosters[side] = new EMTeamMember[RosterSize];
             for (int position = 0; position < RosterSize; position++)
             {
                 int slot = side * RosterSize + position + 1;
-                int memberTemplate = teams[side]._data.randomMembers[position];
+                var leagueStarter = leagueTeam == null ? null : leagueTeam.starters[position];
+                int memberTemplate = leagueStarter == null ? teams[side]._data.randomMembers[position] : leagueStarter.memberTemplateId;
                 var member = game._regenManager._teamMemberTemplate[memberTemplate].CreateTeamMemberRandom(EMDivision.NONE, EMGameType.MOBA, false);
-                member._data.id = slot;
-                teams[side]._data.members[position] = slot;
-                game._teamMember.Add(slot, member);
-                rosters[side][position] = member;
-            }
-        }
+                if (leagueStarter == null)
+                {
+                    member._data.id = slot;
+                    member.mobaGameUseHero = slot;
+                }
+                else
+                {
+                    leagueStarter.Apply(member);
+                }
 
-        // Preserve the original fixture's RNG order by selecting heroes after both teams exist.
-        for (int side = 0; side < teams.Length; side++)
-        {
-            for (int position = 0; position < RosterSize; position++)
-            {
-                var member = rosters[side][position];
-                int heroId = side * RosterSize + position + 1;
-                member.mobaGameUseHero = heroId;
-                var skills = member.GetHeroSkill(heroId);
-                member.mobaGameUseHeroSkill = skills.Count == 0 ? 0 : (int)skills[0].attack;
+                teams[side]._data.members[position] = member._data.id;
+                game._teamMember.Add(member._data.id, member);
+                rosters[side][position] = member;
             }
         }
 
         var core = new MobaCoreGame();
         typeof(MobaGame).GetField("_coreGame", InstanceMembers).SetValue(moba, core);
         core.Init(seed, null, 0, 0, teams[0], rosters[0], teams[1], rosters[1], null, true, true, true, false, "");
+        if (league != null)
+            league.ValidateApplied(core, output);
         var events = new MobaEventController(core);
         typeof(MobaGame).GetProperty("EventController", InstanceMembers).GetSetMethod(true).Invoke(moba, new object[] { events });
 
