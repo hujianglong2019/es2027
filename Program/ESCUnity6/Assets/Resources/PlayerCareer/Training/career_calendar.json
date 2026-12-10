@@ -306,6 +306,11 @@
       "action": "CalendarNoonFree"
     },
     {
+      "id": "calendar:friendly:opponents",
+      "next": [],
+      "action": "CalendarFriendlyOpponents"
+    },
+    {
       "id": "calendar:friendly:close",
       "next": [],
       "text": "一直训练到很晚，精疲力尽。简单洗漱就上床睡觉了。",

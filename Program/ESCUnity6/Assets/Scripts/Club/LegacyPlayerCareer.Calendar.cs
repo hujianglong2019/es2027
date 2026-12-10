@@ -14,6 +14,7 @@ namespace ESportsClub.Club
         {
             public int dayOffset, ladderBaseline, trainingReward;
             public TrainingProgress training;
+            public bool friendlyReserved;
             public int[] priorTrainingHeroes;
             public CoachProgress coach;
         }
@@ -30,7 +31,9 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/Training/career_calendar").text);
         private static IEnumerable<StoryNode> CalendarNodes => CareerCalendar.story;
         private static bool IsCareerCalendarNode(string node) => node.StartsWith("calendar:", StringComparison.Ordinal);
-        private static bool CalendarEveningState(string node) => node == "calendar:friendly:close";
+        private const string FriendlyOpponentNode = "calendar:friendly:opponents";
+        private const string FriendlyCloseNode = "calendar:friendly:close";
+        private static bool CalendarEveningState(string node) => node is FriendlyOpponentNode or FriendlyCloseNode;
         internal static bool IsCalendarEvening(string node) => CalendarEveningState(node) || node == "calendar:evening:transition";
 
         internal bool HasCalendarDay => current.calendar.dayOffset > 0;
@@ -38,10 +41,20 @@ namespace ESportsClub.Club
         internal int CalendarLadderBaseline => current.calendar.ladderBaseline;
         internal TrainingProgress CalendarTraining => current.calendar.training;
         internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder;
-        internal bool CanAdvanceEveningCalendar => (Node.id == "evening3:free" || CalendarEveningState(Node.id)) &&
+        internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
             !HasPendingLadder && current.calendar.dayOffset < CareerCalendar.authoredDays.Length;
-        internal int DailyPracticeRemaining => Math.Max(0,
-            DailyFriendlyAllowance - EveningPracticeReceipts.Count(receipt => receipt.dayOffset == CareerDayOffset));
+        internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
+            EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
+
+        internal bool TryOpenEveningPracticeOpponents()
+        {
+            if (!CanVisitEveningCoach || DailyPracticeRemaining == 0)
+                return false;
+            var next = current;
+            next.calendar.friendlyReserved = true;
+            Commit(next, FriendlyOpponentNode);
+            return true;
+        }
 
         internal static DateTime CareerDateFor(Checkpoint save) => save.calendar.dayOffset > 0
             ? Original.Starts.AddDays(2 + save.calendar.dayOffset) : DateFor(save.node);
@@ -129,7 +142,8 @@ namespace ESportsClub.Club
         {
             var calendar = save.calendar;
             var history = calendar.priorTrainingHeroes ?? Array.Empty<int>();
-            if (!ValidCoach(save))
+            if (!ValidCoach(save) || save.node == FriendlyOpponentNode && !calendar.friendlyReserved ||
+                calendar.friendlyReserved && save.node != FriendlyOpponentNode && !IsEveningPracticeNode(save.node))
                 return false;
             if (calendar.dayOffset == 0)
                 return (!IsCareerCalendarNode(save.node) || CalendarEveningState(save.node)) && calendar.ladderBaseline == 0 &&

@@ -338,6 +338,11 @@ namespace ESportsClub.Club
                 training.Show(career);
                 return;
             }
+            if (node.action == "CalendarFriendlyOpponents")
+            {
+                OpenEveningOpponents();
+                return;
+            }
             if (node.action is "PracticeOpponent" or "PracticeLineup" or "PracticePreferences")
             {
                 SetPanel(null);
@@ -469,8 +474,7 @@ namespace ESportsClub.Club
                 Show();
                 return;
             }
-            if (Progress(career.CancelEveningPractice))
-                OpenEveningOpponents();
+            Progress(career.CancelEveningPractice);
         }
 
         private void ReviewPracticeDraft()
@@ -484,7 +488,7 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
-                OpenEveningLadder, OpenEveningOpponents, OpenEveningResearch, null, RenderStory);
+                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, null, RenderStory);
             if (career.CoachAppointmentAvailable)
                 eveningCoach.ShowAppointment(career);
             else
@@ -512,8 +516,9 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningOpponents ??= new LegacyPlayerCareerEveningOpponentView(root, font,
-                id => Progress(() => career.SelectPracticeOpponent(id)), OpenEveningCoach);
-            eveningOpponents.Show(career.EveningOpponents, career.HasDefeatedEveningTeam, career.DailyPracticeRemaining);
+                id => Progress(() => career.SelectPracticeOpponent(id)), null);
+            eveningOpponents.Show(career.EveningOpponents, career.HasDefeatedEveningTeam, career.DailyPracticeRemaining,
+                attemptReserved: true);
             notice.transform.SetAsLastSibling();
         }
 

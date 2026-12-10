@@ -187,17 +187,20 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require(!Visible("Original Player Career Evening Ladder"), "Escape must return from the ladder goals.");
                 OpenCoachActivity(3, 2, alreadyWithCoach: true);
-                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 1 && new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
+                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0 && new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
                     "The original opponent selection prefab must list all three unlocked teams.");
                 yield return null;
                 PointerClick("Confirm Player Career Evening Opponent", "Image");
                 Click("Return from Player Career Practice Overview");
-                Require(File.ReadAllText(path).Contains("evening3:free") && Visible("Confirm Player Career Evening Opponent") &&
+                Require(File.ReadAllText(path).Contains("calendar:friendly:opponents") && Visible("Confirm Player Career Evening Opponent") &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
-                    "Returning before kickoff must restore the evening selection without paying or charging.");
-                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 1,
-                    "Choosing and leaving a team must preserve the single daily friendly.");
+                    "Returning before kickoff must restore the reserved team selection without a settlement.");
+                Reopen();
+                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0 &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.name == "Player Career Daily Practice Remaining" &&
+                        label.text.EndsWith("1/3", StringComparison.Ordinal)),
+                    "The reserved original selection must retain its displayed attempt and zero unreserved uses through reload.");
                 yield return null;
                 PointerClick("Select Player Career Evening Opponent 102", "Name");
                 PointerClick("Confirm Player Career Evening Opponent", "Image");
@@ -221,7 +224,7 @@ namespace ESportsClub.Editor
                 Click("Start Player Career Practice Match");
                 Require(Visible("Original Player Career Match Loading"), "The chosen original opponent must enter the native loading screen.");
                 Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0,
-                    "The original daily allowance must be charged at actual kickoff.");
+                    "Kickoff cannot release or charge another daily allowance.");
                 Reopen();
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 4f);
                 match = ReadRegionalCup(view, "practiceMatch");

@@ -42,17 +42,20 @@ namespace ESportsClub.Club
             var title = TextAt(root.transform, "Bg/Title");
             title.text = "友谊赛对手选择";
             title.verticalOverflow = VerticalWrapMode.Overflow;
-            var originalConfirm = root.transform.Find("BtnConfirm");
-            var backClone = (RectTransform)Object.Instantiate(originalConfirm, root.transform, false);
-            backClone.name = "BtnBack";
-            backClone.anchoredPosition += Vector2.left * 270f;
-            back = LegacyOpeningCareerMenu.Bind(root.transform, "BtnBack", "Close Player Career Evening Opponents", () =>
+            if (close != null)
             {
-                Hide();
-                close();
-            });
-            back.transform.Find("Image").gameObject.SetActive(false);
-            back.GetComponentInChildren<Text>(true).text = "返回";
+                var originalConfirm = root.transform.Find("BtnConfirm");
+                var backClone = (RectTransform)Object.Instantiate(originalConfirm, root.transform, false);
+                backClone.name = "BtnBack";
+                backClone.anchoredPosition += Vector2.left * 270f;
+                back = LegacyOpeningCareerMenu.Bind(root.transform, "BtnBack", "Close Player Career Evening Opponents", () =>
+                {
+                    Hide();
+                    close();
+                });
+                back.transform.Find("Image").gameObject.SetActive(false);
+                back.GetComponentInChildren<Text>(true).text = "返回";
+            }
             confirm = LegacyOpeningCareerMenu.Bind(root.transform, "BtnConfirm", "Confirm Player Career Evening Opponent", () =>
             {
                 if (selected >= 0 && selected < teams.Count)
@@ -63,7 +66,8 @@ namespace ESportsClub.Club
             Hide();
         }
 
-        internal void Show(IReadOnlyList<Team> availableTeams, Func<int, bool> hasDefeated, int remaining = LegacyPlayerCareer.DailyFriendlyAllowance)
+        internal void Show(IReadOnlyList<Team> availableTeams, Func<int, bool> hasDefeated, int remaining = LegacyPlayerCareer.DailyFriendlyAllowance,
+            bool attemptReserved = false)
         {
             teams = availableTeams;
             root.transform.SetAsLastSibling();
@@ -78,8 +82,8 @@ namespace ESportsClub.Club
                 rows[index].gameObject.SetActive(false);
             selected = -1;
             detail.text = "";
-            times.text = $"今天友谊赛可用次数 {remaining}/3";
-            confirm.interactable = teams.Count > 0 && remaining > 0;
+            times.text = $"今天友谊赛可用次数 {remaining + (attemptReserved ? 1 : 0)}/3";
+            confirm.interactable = teams.Count > 0 && (attemptReserved || remaining > 0);
             if (teams.Count > 0)
                 Select(0, 0);
             LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
@@ -99,7 +103,7 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
-            if (!root.activeInHierarchy)
+            if (!root.activeInHierarchy || back == null)
                 return false;
             back.onClick.Invoke();
             return true;

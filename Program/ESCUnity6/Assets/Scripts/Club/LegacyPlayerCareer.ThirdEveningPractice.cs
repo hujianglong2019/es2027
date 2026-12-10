@@ -48,7 +48,8 @@ namespace ESportsClub.Club
 
         private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) || IsCareerCalendarNode(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
-        internal bool CanChooseEveningPracticeOpponent => CanVisitEveningCoach && DailyPracticeRemaining > 0;
+        internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
+            CanVisitEveningCoach && DailyPracticeRemaining > 0;
         internal int CompletedEveningPracticeCount => current.eveningPractice.receipts?.Length ?? 0;
         internal PracticeDefinition ActivePracticeOpponent => PracticeOpponentFor(current.practice.opponent);
         private IReadOnlyList<EveningPracticeReceipt> EveningPracticeReceipts => current.eveningPractice.receipts ??
@@ -80,6 +81,7 @@ namespace ESportsClub.Club
             if (!CanChooseEveningPracticeOpponent || !EveningOpponents.Any(team => team.id == opponent))
                 return false;
             var next = current;
+            next.calendar.friendlyReserved = true;
             next.eveningPractice.openingPractice = next.practice;
             next.eveningPractice.openingResult = next.practiceResult;
             next.practice = new PracticeProgress { opponent = opponent, lineup = EveningPracticeLineup() };
@@ -100,7 +102,9 @@ namespace ESportsClub.Club
         {
             if (!IsEveningPractice || Node.action is "PracticeChess" or "PracticeResult")
                 return false;
-            ReturnToEvening(current);
+            var next = current;
+            next.calendar.friendlyReserved = true;
+            ReturnToEvening(next, FriendlyOpponentNode);
             return true;
         }
 
@@ -136,11 +140,12 @@ namespace ESportsClub.Club
             };
             next.eveningPractice.receipts = EveningPracticeReceipts.Append(receipt).ToArray();
             SettleThirdEveningFirstWin(ref next.thirdEvening, receipt.opponent, receipt.result.Won);
-            ReturnToEvening(next, "calendar:friendly:close");
+            next.calendar.friendlyReserved = false;
+            ReturnToEvening(next, FriendlyCloseNode);
             return true;
         }
 
-        private void ReturnToEvening(Checkpoint next, string destination = "evening3:free")
+        private void ReturnToEvening(Checkpoint next, string destination)
         {
             next.practice = next.eveningPractice.openingPractice;
             next.practiceResult = next.eveningPractice.openingResult;
@@ -218,7 +223,7 @@ namespace ESportsClub.Club
                     return false;
                 SettleThirdEveningFirstWin(ref rewardState, receipt.opponent, receipt.result.Won);
             }
-            return rewardState.defeatedTeams == save.thirdEvening.defeatedTeams && (!CalendarEveningState(save.node) ||
+            return rewardState.defeatedTeams == save.thirdEvening.defeatedTeams && (save.node != FriendlyCloseNode ||
                 receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset));
         }
 
