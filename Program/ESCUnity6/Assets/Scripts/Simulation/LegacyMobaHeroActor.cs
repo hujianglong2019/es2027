@@ -33,8 +33,8 @@ namespace ESportsClub.Simulation
         {
         }
 
-        private LegacyMobaHeroActor(int side, Starter starter, LegacyMobaHeroStats stats,
-            LegacyMobaRandom random, ILegacyMobaHeroActions actions)
+        internal LegacyMobaHeroActor(int side, Starter starter, LegacyMobaHeroStats stats,
+            LegacyMobaRandom random, ILegacyMobaHeroActions actions, Action afterTreeInitialization = null)
             : base(side, starter, stats.MaximumHealth, stats.Attack)
         {
             this.stats = stats;
@@ -47,6 +47,7 @@ namespace ESportsClub.Simulation
                 random.Next();
                 random.Next();
             }
+            afterTreeInitialization?.Invoke();
             MinimumCombatHealthFraction = 0.7f + (float)random.NextDouble() * (0.8f - 0.7f);
         }
 

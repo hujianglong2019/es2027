@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Club;
+using ESportsClub.Configuration;
+using UnityEngine;
+using XLua;
+using Input = ESportsClub.Club.LegacyOpeningMobaMatchInput;
+using Saved = ESportsClub.Club.LegacyOpeningMobaReplay;
+using Setup = ESportsClub.Club.LegacyPlayerCareer.CareerPracticeChessSetup;
+using SetupMember = ESportsClub.Club.LegacyPlayerCareer.PracticeChessMember;
+using Tactic = ESportsClub.Club.LegacyPlayerCareer.PracticeTactic;
+
+namespace ESportsClub.Simulation
+{
+    internal sealed class LegacyCareerPracticeMatch
+    {
+        internal sealed class Encounter
+        {
+            internal LegacyCareerChessEventInput BoardInput { get; }
+            internal LegacyCareerChessEventKind Kind => BoardInput.Kind;
+            internal LegacyCareerChessLane Lane => BoardInput.Lane;
+            internal int AttackingSide => BoardInput.AttackingSide;
+            internal int ScheduledSeconds { get; }
+            internal int Tick { get; }
+            internal Vector2Int Position { get; }
+
+            internal Encounter(LegacyCareerChessEventInput input, int scheduledSeconds, int tick, Vector2Int position) =>
+                (BoardInput, ScheduledSeconds, Tick, Position) = (input, scheduledSeconds, tick, position);
+        }
+
+        private static readonly Lazy<OriginalRules> Rules = new(() => new OriginalRules());
+        private readonly LegacyMobaNativeRuntime runtime;
+        private readonly Setup setup;
+        private readonly uint[,] attackSkills = new uint[2, 5];
+        private LegacyCareerChessBoard pendingBoard;
+
+        internal LegacyCareerPracticeMatch(LegacyPlayerCareer career, int simulationSeed)
+        {
+            setup = career.PracticeChessSetup ??
+                throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
+            Input = new Input(null, simulationSeed, CreateSide(career, 0, setup.Blue), CreateSide(career, 1, setup.Red), 1);
+            runtime = new LegacyMobaNativeRuntime(Input, this);
+        }
+
+        internal Input Input { get; }
+        internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
+        internal int TickCount => runtime.Match.Clock.TickCount;
+        internal Encounter PendingEncounter { get; private set; }
+        internal bool OpeningComplete => runtime.Match.Events.Phase != LegacyMobaEventPhase.Early;
+
+        internal bool AdvanceTick() => PendingEncounter == null && !OpeningComplete && runtime.Match.AdvanceTick();
+
+        internal LegacyMobaLiveFrame Capture() => new(runtime, runtime.GetTotals(0), runtime.GetTotals(1));
+
+        internal LegacyCareerChessBoard CreatePendingBoard()
+        {
+            if (PendingEncounter == null)
+                throw new InvalidOperationException("The practice match has no assembled event.");
+            return pendingBoard ??= runtime.CreateCareerBoard(PendingEncounter.BoardInput);
+        }
+
+        internal LegacyMobaHeroStats HeroStats(int hero, LegacyMobaHeroCatalog catalog) => new(catalog.Get(hero), level =>
+        {
+            var values = LegacyCareerChessCombatStats.BaseStats(hero, level);
+            return (values.Hp, values.Attack);
+        });
+
+        internal void InitializeAttackSkill(int side, int slot, LegacyMobaRandom random)
+        {
+            int skillId = (side == 0 ? setup.Blue : setup.Red)[slot].SkillId;
+            if (skillId == 0)
+            {
+                // ModTalentSkillManager has only TS_Common_901 in the Common pool.
+                random.Next();
+                skillId = 901;
+            }
+            attackSkills[side, slot] = (uint)skillId;
+        }
+
+        internal void OpenEncounter(LegacyMobaScheduledEvent active,
+            IReadOnlyList<LegacyMobaHeroActor> blue, IReadOnlyList<LegacyMobaHeroActor> red)
+        {
+            if (OpeningComplete || PendingEncounter != null)
+                return;
+            var kind = active.Type switch
+            {
+                LegacyMobaEventType.Kill => LegacyCareerChessEventKind.Duel,
+                LegacyMobaEventType.Gank => LegacyCareerChessEventKind.Gank,
+                _ => LegacyCareerChessEventKind.Teamfight
+            };
+            int defender = 1 - active.AttackingSide;
+            var defending = defender == 0 ? blue : red;
+            // Original MobaCoreMap.Distance is Chebyshev. A nearby living defensive structure joins duels and ganks.
+            bool tower = kind != LegacyCareerChessEventKind.Teamfight &&
+                LegacyMobaBalance.Towers.Any(towerRule =>
+                {
+                    var actor = Battlefield.GetTower(defender, towerRule.Type);
+                    var site = new Vector2Int(actor.Position.X, actor.Position.Y);
+                    return !actor.IsDead && LegacyMobaBattlefield.GridDistance(site, defending[0].Position) <= 5;
+                });
+            var board = new LegacyCareerChessEventInput(kind, active.AttackingSide, runtime.GetSide(defender).DefenseAttitude,
+                blue.Select(actor => ChessPlayer(actor, setup.Blue[(int)actor.Role])).ToArray(),
+                red.Select(actor => ChessPlayer(actor, setup.Red[(int)actor.Role])).ToArray(),
+                (LegacyCareerChessLane)active.Lane, defenderHasTower: tower,
+                blueDefenseAttitude: runtime.GetSide(0).DefenseAttitude, redDefenseAttitude: runtime.GetSide(1).DefenseAttitude);
+            PendingEncounter = new Encounter(board, active.ScheduledSeconds, TickCount,
+                Battlefield.GetLaneFront(active.AttackingSide, active.Lane));
+        }
+
+        private LegacyCareerChessParticipant ChessPlayer(LegacyMobaHeroActor actor, SetupMember member)
+        {
+            int[] duties = (int[])Rules.Value.DutyValues[member.HeroId].Clone();
+            // UI duty order is strike, disturb, front, back, support and the source enum begins with None.
+            duties[member.Duty + 1] += 100;
+            var stats = LegacyCareerChessCombatStats.BaseStats(member.HeroId, actor.ChampionLevel);
+            float consciousness = actor.GetAbility(LegacyMobaHeroActor.Ability.Consciousness);
+            float judgement = actor.GetAbility(LegacyMobaHeroActor.Ability.Judgement);
+            var combat = LegacyCareerChessCombatStats.LoadOriginal(member.HeroId, actor.ChampionLevel, attackSkills[actor.Side, member.Position],
+                actor.GetAbility(LegacyMobaHeroActor.Ability.Solo), actor.GetAbility(LegacyMobaHeroActor.Ability.Teamfight),
+                member.Level, actor.SpectatorStats.Experience);
+            return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
+                actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, member.MemberId == 0, combat);
+        }
+
+        private Input.Side CreateSide(LegacyPlayerCareer career, int side, IReadOnlyList<SetupMember> members)
+        {
+            var tactics = setup.TeamInstruction;
+            var instructions = side == 0 ? tactics.Take(5).Append(tactics[(int)Tactic.Defense]).ToArray() : new int[6];
+            // Gank_Mid maps raw zero to the original free roaming mode in LegacyMobaEventSide.
+            var saved = new Saved.Side
+            {
+                instructions = instructions,
+                customLanes = side == 0 && tactics[(int)Tactic.CustomLane] != 0,
+                laneMask = side == 0 ? tactics[(int)Tactic.LaneMask] : 0,
+                starters = members.Select(member => CreateStarter(career, side, member)).ToArray()
+            };
+            return new Input.Side(side == 0 ? 0 : setup.OpponentId, side, saved);
+        }
+
+        private static Saved.Starter CreateStarter(LegacyPlayerCareer career, int side, SetupMember member)
+        {
+            var source = career.PracticeMember(member.MemberId);
+            int mainPosition = member.MemberId == 0 ? career.PlayerRole.position : source.position;
+            float[] raw = member.Ability.ToArray();
+            if (member.MemberId == 0)
+                for (int ability = 0; ability < raw.Length; ability++)
+                    raw[ability] += career.PlayerRole.addAbilityPerLevel[ability] * (career.PlayerRole.level - 1);
+            float factor = mainPosition == member.Position ? 1 : Rules.Value.PositionDebuff;
+            var chosen = career.PracticePick(side, member.Position);
+            return new Saved.Starter
+            {
+                id = member.MemberId,
+                hero = member.HeroId,
+                skill = member.SkillIndex,
+                selectedEffect = member.SkillEffectId,
+                activeEffect = member.SkillEffectId,
+                mastery = chosen.Skill?.level ?? 0,
+                name = member.MemberId == 0 ? career.PlayerNickname : source.nickname,
+                position = ((Input.Position)mainPosition).ToString(),
+                figure = source.portrait,
+                customFigure = string.Empty,
+                recall = 0.5f,
+                abilities = raw.Select(value => value * factor).ToArray(),
+                original = raw,
+                morale = new float[5]
+            };
+        }
+
+        private sealed class OriginalRules
+        {
+            private const string Champions = "Configuration/LegacyOpening/CfgMOBASimChampions.lua";
+            private const string Common = "Configuration/Lua/global_params.lua";
+            internal readonly Dictionary<int, int[]> DutyValues = new();
+            internal readonly float PositionDebuff;
+
+            internal OriginalRules()
+            {
+                using var lua = new LuaEnv();
+                using var common = LuaConfigLoader.LoadTable(lua, Resources.Load<TextAsset>(Common), "CfgCommon");
+                using var position = LegacyOpeningConfig.Table(common, "positionDebuffer", Common);
+                PositionDebuff = (float)LegacyOpeningConfig.Number(position, "value", Common);
+                using var scope = LuaConfigLoader.LoadScope(lua, Resources.Load<TextAsset>(Champions));
+                using var table = LegacyOpeningConfig.Table(scope, "CfgChampions", Champions);
+                table.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                    {
+                        using var roles = LegacyOpeningConfig.Table(row, "role", Champions);
+                        var weights = LegacyOpeningConfig.Integers(row, "roleAbility", Champions);
+                        var duty = new int[6];
+                        for (int index = 1; index <= roles.Length; index++)
+                        {
+                            int slot = roles.Get<int, string>(index) switch
+                            {
+                                "Assassin" => 1, "Fighters" => 2, "Tank" => 3,
+                                "Master" or "Shooter" => 4, "Support" => 5, _ => 0
+                            };
+                            if (slot > 0)
+                                duty[slot] += weights[index - 1];
+                        }
+                        DutyValues.Add(id, duty);
+                    }
+                });
+            }
+        }
+    }
+}

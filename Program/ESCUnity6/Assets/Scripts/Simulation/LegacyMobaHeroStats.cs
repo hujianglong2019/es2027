@@ -95,16 +95,17 @@ namespace ESportsClub.Simulation
 
         // The active buffs retain the original insertion order by monster type, then by acquisition.
         private readonly Dictionary<LegacyMobaMonsterType, List<(LegacyMobaMonsterBuff Buff, int RemainingTicks)>> buffs = new();
+        private readonly Func<int, (float Health, float Attack)> careerValues;
 
         public LegacyMobaHeroProfile Hero { get; }
         public int Level { get; private set; } = 1;
         public float Experience { get; private set; }
         public float Gold { get; private set; }
         public float MaximumHealth { get; private set; }
-        public float BaseHealth => Hero.InitialHealth + (Level - 1) * Hero.HealthPerLevel;
-        public float BaseAttack => Hero.InitialAttack + (Level - 1) * Hero.AttackPerLevel;
-        public int GoldHealth => (int)(Math.Clamp(Gold, 0, 20000) / 100 * 1.5f * Hero.DefenseAbility);
-        public int GoldAttack => (int)(Math.Clamp(Gold, 0, 20000) / 100 * 0.2f * Hero.OffenseAbility);
+        public float BaseHealth => careerValues?.Invoke(Level).Health ?? Hero.InitialHealth + (Level - 1) * Hero.HealthPerLevel;
+        public float BaseAttack => careerValues?.Invoke(Level).Attack ?? Hero.InitialAttack + (Level - 1) * Hero.AttackPerLevel;
+        public int GoldHealth => careerValues == null ? (int)(Math.Clamp(Gold, 0, 20000) / 100 * 1.5f * Hero.DefenseAbility) : 0;
+        public int GoldAttack => careerValues == null ? (int)(Math.Clamp(Gold, 0, 20000) / 100 * 0.2f * Hero.OffenseAbility) : 0;
 
         internal float MonsterHealth => (BaseHealth + GoldHealth) * SumMonsterBonus(health: true);
         internal float MonsterAttack => (BaseAttack + GoldAttack) * SumMonsterBonus(health: false);
@@ -118,9 +119,12 @@ namespace ESportsClub.Simulation
             }
         }
 
-        public LegacyMobaHeroStats(LegacyMobaHeroProfile hero)
+        public LegacyMobaHeroStats(LegacyMobaHeroProfile hero) : this(hero, null) { }
+
+        internal LegacyMobaHeroStats(LegacyMobaHeroProfile hero, Func<int, (float Health, float Attack)> careerValues)
         {
             Hero = hero ?? throw new ArgumentNullException(nameof(hero));
+            this.careerValues = careerValues;
             ResetHealth();
         }
 

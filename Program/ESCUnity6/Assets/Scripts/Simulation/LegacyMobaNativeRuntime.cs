@@ -26,13 +26,17 @@ namespace ESportsClub.Simulation
         private readonly LegacyMobaLaneActions laneActions;
         private readonly LegacyMobaOriginalBattleRules battleRules;
         private readonly LegacyMobaBattlefield battlefield;
+        private readonly LegacyCareerPracticeMatch career;
         private readonly HashSet<LegacyMobaHeroActor> ready = new();
         private readonly HashSet<LegacyMobaHeroActor> waitingAtTower = new();
         private LegacyMobaScheduledEvent encounter;
         private LegacyMobaHeroActor[][] participants;
 
-        internal LegacyMobaNativeRuntime(LegacyOpeningMobaMatchInput input)
+        internal LegacyMobaNativeRuntime(LegacyOpeningMobaMatchInput input) : this(input, null) { }
+
+        internal LegacyMobaNativeRuntime(LegacyOpeningMobaMatchInput input, LegacyCareerPracticeMatch career)
         {
+            this.career = career;
             var sides = new[] { input.Player, input.Opponent };
             teamInstructions = sides.Select(side => side.CopyLiveInstructions()).ToArray();
             customLanes = sides.Select(side => side.CustomLanes).ToArray();
@@ -44,13 +48,17 @@ namespace ESportsClub.Simulation
             laneActions = new LegacyMobaLaneActions(random, battleRules);
             var catalog = LegacyMobaHeroCatalog.LoadOriginal();
             heroes = sides.Select(side => side.Starters.Select(starter =>
-                new LegacyMobaHeroActor(side.Index, starter, catalog, random, this)).ToArray()).ToArray();
+                career == null ? new LegacyMobaHeroActor(side.Index, starter, catalog, random, this) :
+                    new LegacyMobaHeroActor(side.Index, starter, career.HeroStats(starter.HeroId, catalog), random, this,
+                        () => career.InitializeAttackSkill(side.Index, (int)starter.Lane, random))).ToArray()).ToArray();
             battlefield = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), heroes[0], heroes[1]);
             laneActions.BindBattlefield(battlefield);
             Match = new LegacyMobaMatchSimulation(input, battlefield, this, random, usesDelaysBetweenTicks: false);
         }
 
         internal LegacyMobaMatchSimulation Match { get; }
+
+        internal LegacyCareerChessBoard CreateCareerBoard(LegacyCareerChessEventInput input) => new(random, input);
 
         internal Totals GetTotals(int side) => new(KillCount(side), battlefield.TowerKills(side), battlefield.DragonKills(side));
 
@@ -217,7 +225,12 @@ namespace ESportsClub.Simulation
                 ready.Add(hero);
         }
 
-        public void TickSkills(LegacyMobaHeroActor hero) => laneActions.TickSkills(hero);
+        public void TickSkills(LegacyMobaHeroActor hero)
+        {
+            // Career's MobaCorePlayerChampionNew does not run the club's per-tick lane skills.
+            if (career == null)
+                laneActions.TickSkills(hero);
+        }
 
         public bool HasLaneTask(LegacyMobaHeroActor hero, Lane lane) => laneActions.HasLaneTask(hero, lane);
 
@@ -245,7 +258,14 @@ namespace ESportsClub.Simulation
                 return;
 
             if (state == LegacyMobaEventReadiness.Ready)
+            {
+                if (career != null)
+                {
+                    career.OpenEncounter(active, participants[0], participants[1]);
+                    return;
+                }
                 ResolveEncounter(attackers, defenders);
+            }
             Match.Events.FinishActiveEvent();
         }
 
