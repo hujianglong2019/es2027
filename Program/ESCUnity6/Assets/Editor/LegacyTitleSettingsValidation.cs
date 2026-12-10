@@ -19,6 +19,7 @@ namespace ESportsClub.Editor
         private const string ProductKey = RunKey + ".Product";
         private const string TestProduct = "ES2027 Title Settings Validation";
         private const string PrefKey = "ESC2027.TitleSettings";
+        private static readonly string[] GamePrefKeys = { "currency", "timeformat", "autosave", "tutorial" };
         private const BindingFlags HiddenStatic = BindingFlags.Static | BindingFlags.NonPublic;
         private static IEnumerator test;
 
@@ -104,7 +105,7 @@ namespace ESportsClub.Editor
         {
             ValidateOriginalLabels();
             Require(Application.productName == TestProduct, "Preferences must use the isolated validation product.");
-            PlayerPrefs.DeleteKey(PrefKey);
+            DeleteTestPreferences();
             var canvas = new GameObject("Title Settings Test", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             MethodInfo show = typeof(LegacyTitleSettingsView).GetMethod("Show", HiddenStatic);
@@ -128,9 +129,14 @@ namespace ESportsClub.Editor
                         $"The original setting node {node.name} has an unresolved script.");
                 Require(panel.GetComponentsInChildren<Image>(true).Count(image => image.sprite != null) >= 10,
                     "The original shared settings art did not resolve.");
-                Dropdown[] gameDropdowns = panel.GetComponentsInChildren<Dropdown>(false);
-                Require(gameDropdowns.Length >= 4 && gameDropdowns.All(dropdown => !dropdown.interactable),
-                    "Unsupported game setting rows were left actionable.");
+                Require(!Field<Dropdown>(panel, "_languageConfig").interactable,
+                    "The language selector should reflect the available localization.");
+                CheckGameControls(panel, 0, 1, 0, true);
+                Field<Dropdown>(panel, "_currencyConfig").value = 3;
+                Field<Dropdown>(panel, "_autoSavesConfig").value = 5;
+                Field<Dropdown>(panel, "_timeFormatConfig").value = 1;
+                Field<Toggle[]>(panel, "_tutorials")[0].isOn = true;
+                CheckGameControls(panel, 3, 5, 1, false);
 
                 Toggle[] background = Field<Toggle[]>(panel, "_runInBackgrounds");
                 bool originalBackground = Application.runInBackground;
@@ -155,13 +161,59 @@ namespace ESportsClub.Editor
                     && QualitySettings.GetQualityLevel() == initialQuality && Mathf.Approximately(AudioListener.volume, 1)
                     && Mathf.Approximately(sources[0].volume, 0.5f) && Mathf.Approximately(sources[1].volume, 0.5f),
                     "Cancel failed to roll back the preview state.");
+                Require(GamePrefKeys.All(key => !PlayerPrefs.HasKey(key)), "Cancel must keep all original game preferences.");
 
+                var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+                var identity = new LegacyOpeningLeague.ClubIdentity("Settings Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+                var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
+                league.SelectLeague(config.LeagueId);
+                league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+                league.ConfirmTeam();
+                var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
+                home.Show(league);
+                var date = HomeField<Text>(home, "date");
+                var funds = HomeField<Text>(home, "funds");
+                Require(date.text == "19/01/2017" && funds.text == "$300,000",
+                    "Opening must show the authentic default date and ledger balance.");
                 panel = (GameObject)show.Invoke(null, new object[] { canvas.transform, null, (Action)(() => closed++) });
+                CheckGameControls(panel, 0, 1, 0, true);
+                Field<Dropdown>(panel, "_currencyConfig").value = 1;
+                Field<Dropdown>(panel, "_autoSavesConfig").value = 2;
+                Field<Dropdown>(panel, "_timeFormatConfig").value = 2;
+                Field<Toggle[]>(panel, "_tutorials")[0].isOn = true;
                 ButtonNamed(panel, "BtnAudio").onClick.Invoke();
                 Field<Slider>(panel, "_masterSound").value = 0.73f;
                 Field<Slider>(panel, "_sound").value = 0.27f;
                 ButtonNamed(panel, "Button_OK").onClick.Invoke();
                 Require(closed == 2 && PlayerPrefs.HasKey(PrefKey), "Confirmation did not save the original settings.");
+                Require(PlayerPrefs.GetInt("currency") == 1 && PlayerPrefs.GetInt("autosave") == 2
+                    && PlayerPrefs.GetInt("timeformat") == 2 && PlayerPrefs.GetInt("tutorial") == 0,
+                    "Confirmation must persist the original game preferences.");
+                Require(date.text == "2017/01/19" && funds.text == "2,086,746 CNY" && league.Balance == 300000L,
+                    "Confirming date and currency must refresh the live home and preserve its ledger.");
+                panel = (GameObject)show.Invoke(null, new object[] { canvas.transform, null, null });
+                CheckGameControls(panel, 1, 2, 2, false);
+                ButtonNamed(panel, "Button_Cancel").onClick.Invoke();
+                VerifyOriginalPresentation();
+                VerifyCalendarSchedule();
+
+                PlayerPrefs.SetInt("autosave", 0);
+                int daysAdvanced = 0;
+                var calendarEvent = typeof(LegacyOpeningHomeView).GetEvent("CalendarDayAdvanced", BindingFlags.Instance | BindingFlags.NonPublic);
+                Action<DateTime, DateTime> onAdvance = (previous, current) =>
+                {
+                    if (current == previous.AddDays(1))
+                        daysAdvanced++;
+                };
+                calendarEvent.GetAddMethod(true).Invoke(home, new object[] { onAdvance });
+                HomeField<Button>(home, "continueButton").onClick.Invoke();
+                double deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (daysAdvanced == 0 && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require(daysAdvanced == 1 && date.text == "2017/01/20",
+                    "The real Continue button must publish one calendar event after processing the day.");
+                calendarEvent.GetRemoveMethod(true).Invoke(home, new object[] { onAdvance });
+                home.gameObject.SetActive(false);
                 AudioListener.volume = 1;
                 sources[1].volume = 1;
                 applyStored.Invoke(null, null);
@@ -169,15 +221,113 @@ namespace ESportsClub.Editor
                     "Startup did not restore the confirmed volume.");
                 audio.Invoke(null, new object[] { false });
                 Require(!sources[0].isPlaying, "Title background music did not stop on leaving the title.");
-                Debug.Log("TITLE SETTINGS VERIFIED original prefab, settings tabs, audio sources, live previews, cancellation and saved restore.");
+                Debug.Log("TITLE SETTINGS VERIFIED original prefab, settings tabs, audio sources, live previews, cancellation and saved restore, live game preferences, calendar cadence and real date advances.");
             }
             finally
             {
-                PlayerPrefs.DeleteKey(PrefKey);
+                DeleteTestPreferences();
                 PlayerPrefs.Save();
                 audio.Invoke(null, new object[] { false });
                 Object.Destroy(canvas);
             }
+        }
+
+        private static void CheckGameControls(GameObject panel, int currency, int autosave, int order, bool tutorial)
+        {
+            void CheckDropdown(string field, int count, int expected)
+            {
+                Dropdown dropdown = Field<Dropdown>(panel, field);
+                Require(dropdown.interactable && dropdown.options.Count == count && dropdown.value == expected,
+                    $"Original game setting {field} should provide {count} options with {expected} selected.");
+            }
+
+            CheckDropdown("_currencyConfig", 4, currency);
+            CheckDropdown("_autoSavesConfig", 6, autosave);
+            CheckDropdown("_timeFormatConfig", 3, order);
+            Toggle[] choices = Field<Toggle[]>(panel, "_tutorials");
+            Require(choices[0].isOn == !tutorial && choices[1].isOn == tutorial &&
+                Field<Toggle>(panel, "_tutorial").isOn == tutorial, "Original tutorial toggles disagreed.");
+        }
+
+        private static void VerifyOriginalPresentation()
+        {
+            var settings = typeof(LegacyTitleSettingsView).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings", true);
+            string Money(long amount, bool sign) => (string)settings.GetMethod("FormatMoney", HiddenStatic)
+                .Invoke(null, new object[] { amount, sign });
+            var day = new DateTime(2020, 2, 29, 16, 45, 0);
+            string Date(string method, bool clock) => (string)settings.GetMethod(method, HiddenStatic)
+                .Invoke(null, new object[] { day, clock });
+            string[] full = { "29/02/2020 16:45", "02/29/2020 16:45", "2020/02/29 16:45" };
+            string[] shortDate = { "29/02", "02/29", "02/29" };
+            for (int index = 0; index < full.Length; index++)
+            {
+                PlayerPrefs.SetInt("timeformat", index);
+                Require(Date("FormatDate", true) == full[index] && Date("FormatShortDate", false) == shortDate[index],
+                    "Original date order or kickoff time drifted.");
+            }
+
+            string[] positive = { "+$1,000", "+6,956 CNY", "+\u20ac957", "+\u00a3817" };
+            string[] negative = { "-$1,000", "-6,956 CNY", "-\u20ac957", "-\u00a3817" };
+            for (int index = 0; index < positive.Length; index++)
+            {
+                PlayerPrefs.SetInt("currency", index);
+                Require(Money(1000, true) == positive[index] && Money(-1000, false) == negative[index],
+                    "An original exchange rate, sign or symbol drifted.");
+            }
+            PlayerPrefs.SetInt("currency", 1);
+        }
+
+        private static void VerifyCalendarSchedule()
+        {
+            var type = typeof(LegacyTitleSettingsView).Assembly.GetType("ESportsClub.Club.LegacyAutoSaveSchedule", true);
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            object NewSchedule(int option)
+            {
+                PlayerPrefs.SetInt("autosave", option);
+                return Activator.CreateInstance(type, true);
+            }
+            bool Due(object schedule, DateTime previous, DateTime current) =>
+                (bool)type.GetMethod("ShouldSave", flags).Invoke(schedule, new object[] { previous, current });
+            void Acknowledge(object schedule) => type.GetMethod("MarkSaved", flags).Invoke(schedule, null);
+
+            var start = new DateTime(2020, 1, 30);
+            var daily = NewSchedule(0);
+            Require(!Due(daily, start, start) && Due(daily, start, start.AddDays(1)), "Daily autosave must require a real date change.");
+            Acknowledge(daily);
+            var weekly = NewSchedule(1);
+            for (int day = 1; day <= 7; day++)
+                Require(Due(weekly, start.AddDays(day - 1), start.AddDays(day)) == (day == 7), "Weekly autosave drifted.");
+            Acknowledge(weekly);
+            Require(!Due(weekly, start.AddDays(7), start.AddDays(8)), "The successful weekly save must reset its day counter.");
+            var reloaded = NewSchedule(1);
+            Require(!Due(reloaded, start.AddDays(6), start.AddDays(7)), "Reloaded careers start the original per-session count at zero.");
+            var fortnightly = NewSchedule(2);
+            for (int day = 1; day <= 14; day++)
+                Require(Due(fortnightly, start.AddDays(day - 1), start.AddDays(day)) == (day == 14), "Fortnightly autosave drifted.");
+            Require(Due(fortnightly, start.AddDays(14), start.AddDays(15)), "An unacknowledged autosave must retry on the next day.");
+
+            var monthly = NewSchedule(3);
+            var jan31 = new DateTime(2020, 1, 31);
+            var feb1 = new DateTime(2020, 2, 1);
+            var feb29 = new DateTime(2020, 2, 29);
+            Require(!Due(monthly, start, jan31) && Due(monthly, jan31, feb1), "Monthly autosave must count month crossings.");
+            Acknowledge(monthly);
+            Require(!Due(monthly, feb1, feb29) && Due(monthly, feb29, feb29.AddDays(1)), "Monthly autosave must handle leap day.");
+            var yearly = NewSchedule(4);
+            for (int month = 1; month <= 12; month++)
+                Require(Due(yearly, feb1.AddMonths(month - 1), feb1.AddMonths(month)) == (month == 12), "Yearly autosave must count twelve month crossings.");
+            var never = NewSchedule(5);
+            Require(!Due(never, start, start.AddYears(2)), "Never autosave must suppress timed writes.");
+        }
+
+        private static T HomeField<T>(LegacyOpeningHomeView home, string field) =>
+            (T)typeof(LegacyOpeningHomeView).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(home);
+
+        private static void DeleteTestPreferences()
+        {
+            PlayerPrefs.DeleteKey(PrefKey);
+            foreach (string key in GamePrefKeys)
+                PlayerPrefs.DeleteKey(key);
         }
 
         private static T Field<T>(GameObject panel, string field) =>
