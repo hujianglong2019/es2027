@@ -29,6 +29,16 @@ namespace ESportsClub.Editor
             {
                 Button ButtonNamed(string name) => home.GetComponentsInChildren<Button>().Single(button => button.name == name);
                 var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
+                void OpenLetter(string name)
+                {
+                    var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+                    ((Button)typeof(LegacyOpeningHomeNav).GetField("button", Internal).GetValue(nav)).onClick.Invoke();
+                    var group = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item => item.name == name);
+                    var row = (Button)typeof(LegacyOpeningMailGroup).GetField("row", Internal).GetValue(group);
+                    Require(row.gameObject.activeInHierarchy, $"The restored mail row {name} must be visible.");
+                    row.onClick.Invoke();
+                }
+
                 void Show(DateTime date)
                 {
                     InvokeRegionalCup(home, "Show", league, date);
@@ -55,6 +65,7 @@ namespace ESportsClub.Editor
 
                 (league, _) = Reload(league, delivery);
                 Show(delivery);
+                OpenLetter("Match Analysis Mail Row");
                 ButtonNamed("Confirm Match Analysis Mail").onClick.Invoke();
                 Require(!(bool)ReadRegionalCup(Notice(Email.MatchPreAnalyze, delivery), "Pending"),
                     "The restored analysis must confirm only its own fixture.");
@@ -73,6 +84,7 @@ namespace ESportsClub.Editor
                 Require(result?.Statistics != null, "The real February match must have saved ten-player statistics.");
                 ButtonNamed("Close MOBA Result").onClick.Invoke();
                 advance.onClick.Invoke();
+                OpenLetter("Match Result Mail Row");
                 var letter = Notice(Email.MatchResult, matchDay);
                 string score = result.WinnerSide == 0 ? "1 - 0" : "0 - 1";
                 Require((DateTime)ReadRegionalCup(letter, "Day") == matchDay && (bool)ReadRegionalCup(letter, "Pending") &&
@@ -88,6 +100,7 @@ namespace ESportsClub.Editor
                 league.Settings.SetEmailAutoConfirmed(Email.MatchResult, true);
                 (league, _) = Reload(league, matchDay);
                 Show(matchDay);
+                OpenLetter("Match Result Mail Row");
                 deadline = Time.realtimeSinceStartupAsDouble + 4;
                 while (ButtonNamed("Confirm Match Result Mail").IsInteractable() && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
