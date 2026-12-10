@@ -146,10 +146,15 @@ namespace ESportsClub.Club
                 group.interactable = false;
                 step.OnTarget();
             }
-            else
+            else if (index == steps.Length - 1)
             {
                 Advance();
                 step.OnTarget();
+            }
+            else
+            {
+                step.OnTarget();
+                Advance();
             }
         }
 
