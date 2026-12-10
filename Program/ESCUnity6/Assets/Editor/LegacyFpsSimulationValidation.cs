@@ -54,6 +54,12 @@ namespace ESportsClub.Editor
 
             var state = new StringBuilder();
             var shotsByPlayer = new int[10];
+            var deathsByPlayer = new int[10];
+            var ratingDeaths = new int[10];
+            var roundKills = new int[10];
+            var roundKillSquares = new int[10];
+            var spending = new int[10];
+            int ratingTime = 1;
             int installations = 0;
             LegacyFpsMatchFrame frame = sim.Capture();
             foreach (LegacyFpsPlayerFrame player in frame.Players)
@@ -62,13 +68,21 @@ namespace ESportsClub.Editor
                     "Invalid initial player state.");
                 Require(grid.GetSpawns(player.Side == 0).ContainsCell(player.X, player.Y), "Starter used a wrong-side spawn.");
                 Require(player.PrimaryWeapon == "" && player.SecondaryWeapon == (player.Side == 0 ? "USP" : "Glock18")
-                    && player.EquipmentValue == 200 && player.RoundSpend == 0, "Original opening loadout changed.");
+                    && player.EquipmentValue == 200 && player.RoundSpend == 0 && player.TotalSpend == 0,
+                    "Original opening loadout changed.");
             }
 
             for (int tick = 0; !frame.WinnerSide.HasValue && tick < 25000; tick++)
             {
+                LegacyFpsMatchFrame previous = frame;
                 sim.AdvanceTick();
                 frame = sim.Capture();
+                bool newRound = frame.Round != previous.Round;
+                bool settledRound = frame.FirstScore != previous.FirstScore || frame.SecondScore != previous.SecondScore;
+                if (newRound)
+                    ratingTime++;
+                if (!settledRound)
+                    ratingTime++;
                 state.Append(frame.Round).Append('/').Append(frame.RoundTick).Append('/').Append(frame.TicksRemaining)
                     .Append('/').Append(frame.FirstScore).Append('/').Append(frame.SecondScore)
                     .Append('/').Append(frame.BombX).Append('/').Append(frame.BombY);
@@ -82,6 +96,10 @@ namespace ESportsClub.Editor
                         "Combat counting was inconsistent.");
                     Require(player.RoundSpend >= 0 && player.Armor >= 0 && player.Armor <= 100
                         && (player.IsAlive || player.EquipmentValue == 0), "Equipment state was inconsistent.");
+                    int playerIndex = player.Side * 5 + player.Slot;
+                    if (newRound)
+                        spending[playerIndex] += player.RoundSpend;
+                    Require(player.TotalSpend == spending[playerIndex], "Total spending diverged from round purchases.");
                     state.Append('|').Append(player.X).Append(',').Append(player.Y).Append(',').Append(player.Health)
                         .Append(',').Append(player.Money).Append(',').Append(player.Kills).Append(',')
                         .Append(player.Deaths).Append(',').Append(player.Assists).Append(',').Append(player.Shots)
@@ -92,6 +110,14 @@ namespace ESportsClub.Editor
                 {
                     if (item.Kind == LegacyFpsMatchEventKind.Shot)
                         shotsByPlayer[item.Side * 5 + item.Slot]++;
+                    if (item.Kind == LegacyFpsMatchEventKind.Kill)
+                    {
+                        int killerIndex = item.Side * 5 + item.Slot;
+                        int victimIndex = item.TargetSide * 5 + item.TargetSlot;
+                        roundKills[killerIndex]++;
+                        deathsByPlayer[victimIndex]++;
+                        ratingDeaths[victimIndex] = deathsByPlayer[killerIndex];
+                    }
                     if (item.Kind == LegacyFpsMatchEventKind.BombPlanted)
                     {
                         installations++;
@@ -101,6 +127,14 @@ namespace ESportsClub.Editor
                     }
                     state.Append('#').Append((int)item.Kind).Append(',').Append(item.Side).Append(',')
                         .Append(item.Slot).Append(',').Append(item.TargetSide).Append(',').Append(item.TargetSlot);
+                }
+                if (settledRound)
+                {
+                    for (int index = 0; index < roundKills.Length; index++)
+                    {
+                        roundKillSquares[index] += roundKills[index] * roundKills[index];
+                        roundKills[index] = 0;
+                    }
                 }
                 state.Append('\n');
             }
@@ -118,7 +152,12 @@ namespace ESportsClub.Editor
             {
                 kills += player.Kills;
                 deaths += player.Deaths;
-                Require(player.Shots == shotsByPlayer[player.Side * 5 + player.Slot],
+                int index = player.Side * 5 + player.Slot;
+                float expectedRating = (player.Kills + 0.7f * (ratingTime - ratingDeaths[index]) + roundKillSquares[index])
+                    / (2.7f * ratingTime);
+                Require(Mathf.Abs(player.Rating - expectedRating) < 0.000001f,
+                    "Player rating diverged from the original event-based scorecard.");
+                Require(player.Shots == shotsByPlayer[index],
                     "Shot events did not match the earned player totals.");
                 Require((player.Kills == 0 || player.Damage > 0) && (player.Hits > 0 || player.Damage == 0),
                     "Damage totals did not match the earned kills and hits.");
