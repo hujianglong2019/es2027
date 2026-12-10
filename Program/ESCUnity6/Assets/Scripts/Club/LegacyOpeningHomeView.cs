@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Globalization;
+using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
@@ -289,6 +290,7 @@ namespace ESportsClub.Club
                 league.AdvanceWinterPromotionThrough(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
                 league.AdvanceWorldCupRewardsThrough(currentDate);
+                league.MatchMail.AdvanceThrough(currentDate);
                 league.AdvanceLeagueSponsors(currentDate);
                 league.IssueLeagueSponsorOffer(currentDate);
                 if (currentDate.Day == 1 || currentDate.Month == 1)
@@ -469,8 +471,10 @@ namespace ESportsClub.Club
 
             if (mobaPlayback?.Recording is { } replay && replay.CanPlay(clock.TickCount))
                 league.GetLatestMobaGame(input.Fixture).Replay = replay;
+            league.MatchMail.RecordResult(input.Fixture);
             CommitLiveMobaTactics();
             CloseDraft();
+            UpdateUnread();
             continueButton.gameObject.SetActive(true);
             continueButton.interactable = true;
             continueLabel.text = continueText;
@@ -480,10 +484,10 @@ namespace ESportsClub.Club
 
         public bool ShowMobaResult(LegacyOpeningMobaResult result) => ShowMobaResultPage(result, nowPlaying: false);
 
-        private bool ShowMobaResultPage(LegacyOpeningMobaResult result, bool nowPlaying)
+        private bool ShowMobaResultPage(LegacyOpeningMobaResult result, bool nowPlaying, bool fromMail = false)
         {
             if (league == null || result == null || DraftOpen || IsMobaMatchRunning || advancing != null ||
-                league.GetLatestMobaGame(result.Fixture) != result)
+                (fromMail ? !league.GetMobaGames(result.Fixture).Contains(result) : league.GetLatestMobaGame(result.Fixture) != result))
                 return false;
 
             mobaResult ??= new LegacyOpeningMobaResultView(transform, funds.font, CloseMobaResult, OpenMobaReplay);
@@ -606,6 +610,8 @@ namespace ESportsClub.Club
                 mailbox.CupSponsorBusinessRequested += () => OpenBusiness(null);
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
+                mailbox.MatchMailChanged += OnClubMailSettlement;
+                mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;

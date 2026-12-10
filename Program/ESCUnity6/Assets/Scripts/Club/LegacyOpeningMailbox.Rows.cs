@@ -198,6 +198,12 @@ namespace ESportsClub.Club
                     Add(group, notice.Day, TeamCategory, () => notice.Pending);
             }
 
+            foreach (var notice in league.MatchMail.Visible(currentDate))
+            {
+                if (matchMailGroups.TryGetValue(notice.Key, out var group))
+                    Add(group, notice.Day, CupCompetitionCategory, () => notice.Pending);
+            }
+
             // The source mailbox inserts new mail at the front; category-specific journals retain their actual dates.
             var sorted = mailRows.OrderByDescending(entry => entry.Day).ToArray();
             mailRows.Clear();

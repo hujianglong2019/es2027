@@ -136,6 +136,7 @@ namespace ESportsClub.Club
             RefreshInjuryGroups();
             RefreshSocialGroups();
             RefreshMemberEventGroups();
+            RefreshMatchMailGroups();
             CollectMailRows(facilityVisible ? report : null, transfer);
             noMessage.gameObject.SetActive(mailRows.Count == 0);
             LayoutGroups(true);
