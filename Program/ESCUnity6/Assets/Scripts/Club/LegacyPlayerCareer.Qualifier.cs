@@ -130,7 +130,9 @@ namespace ESportsClub.Club
             bool wonStage = save.node.StartsWith(QualifierWin, StringComparison.Ordinal) || save.calendar.dayOffset > QualifierDayOffset;
             bool lostStage = save.node.StartsWith(QualifierLoss, StringComparison.Ordinal);
             if (!wonStage && !lostStage)
-                return match.Equals(default(QualifierProgress));
+                return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
+                    (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
+                    match.result.Equals(default(PracticeResultProgress));
             if (match.result.Won != wonStage || !ValidFinishedPractice(match.result, match.seed, float.MaxValue) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
                 match.starters is not { Length: 5 } || match.starters.Distinct().Count() != 5 ||
