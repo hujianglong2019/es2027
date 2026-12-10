@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
 using UnityEngine;
+using UnityEngine.UI;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
 
@@ -64,6 +65,8 @@ namespace ESportsClub.Editor
                 lineup.Player.SelectMany(member => member.Draft.Abilities)
                     .SequenceEqual(restoredRoster.Player.SelectMany(member => member.Draft.Abilities)),
                 "The FPS checkpoint must restore the mode, seeded lineup, result and standings without creating another match.");
+            ValidateCalendar(restored, day, restoredResult);
+            ValidatePlayerDetail(restored, restoredRoster.Player[0], day);
 
             var moba = new LegacyOpeningLeague(LegacyOpeningConfig.Load("CHN", Game.MOBA, 2, Finance.Normal), identity, 17729, 38467);
             moba.SelectLeague(231);
@@ -72,7 +75,66 @@ namespace ESportsClub.Editor
             Require(oldDay == old.OpeningDate && old.GameType == Game.MOBA &&
                 old.GetDuePlayerFixture(day, _ => false).Date.Hour == 11,
                 "A mode-less v1 MOBA checkpoint must still restore the normal China league and its original hour.");
-            Debug.Log("Original FPS opening validated: Asian league and roles, 22 rounds, 08:00 fixtures, AI standings, FPS checkpoint and legacy MOBA.");
+            Debug.Log("Original FPS opening validated: Asian league and roles, 22 rounds, 08:00 fixtures, calendar results, FPS checkpoint and legacy MOBA.");
+        }
+
+        private static void ValidateCalendar(LegacyOpeningLeague league, DateTime day, LegacyOpeningFpsMatchResult settled)
+        {
+            var canvas = new GameObject("FPS calendar validation", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningScheduleView", true);
+                LegacyOpeningFpsMatchResult selected = null;
+                var view = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new object[] { canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), null,
+                        (Action)(() => throw new InvalidOperationException("The FPS calendar cannot open MOBA cups.")),
+                        (Func<LegacyOpeningFpsMatchResult, bool>)(result => (selected = result) != null) }, null);
+                Invoke(view, "Show", league, day);
+                var buttons = canvas.GetComponentsInChildren<Button>(true);
+                Require(!buttons.Single(button => button.name == "Open World Cups").gameObject.activeSelf &&
+                    !buttons.Single(button => button.name == "Open Club Cup").gameObject.activeSelf,
+                    "The calendar must reserve MOBA world and cup entries for the supported mode.");
+                var score = canvas.GetComponentsInChildren<Text>().Single(label =>
+                    label.name == "Kickoff" && label.text.StartsWith("19-17", StringComparison.Ordinal));
+                var ai = score.transform.parent.GetComponentsInChildren<Text>()
+                    .Single(label => label.name == "AI Coverage");
+                Require(ai.text == "AI 5/5", "The completed date must show its five resolved AI matches.");
+                ai.GetComponentInParent<Button>().onClick.Invoke();
+                var aiScores = canvas.GetComponentsInChildren<Text>().Where(label =>
+                    label.name == "Score" && label.transform.parent.name.StartsWith("AI Game ", StringComparison.Ordinal)).ToArray();
+                Require(aiScores.Length == 5 && aiScores.All(label => label.text is "1-0" or "0-1"),
+                    "FPS background results must show the map winner of each original fixture.");
+                Invoke(view, "Show", league, day);
+                var cell = score.GetComponentInParent<Button>();
+                Require(cell.IsInteractable(), "A completed FPS fixture must allow opening its saved result.");
+                cell.onClick.Invoke();
+                Require(selected == settled, "The calendar click must reopen the exact results from the loaded checkpoint.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(canvas);
+            }
+        }
+
+        private static void ValidatePlayerDetail(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember member, DateTime day)
+        {
+            var team = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Club/team_init"));
+            try
+            {
+                var detail = team.GetComponentInChildren<LegacyOpeningPlayerDetail>(true);
+                Invoke(detail, "Show", member, league, (Func<string, string>)(position => position), day);
+                detail.GetType().GetMethod("ShowAbility", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(detail, new object[] { true });
+                var ability = detail.GetType().GetField("ability", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(detail);
+                var values = (Text[])ability.GetType().GetField("values", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ability);
+                var heroes = (LegacyOpeningHeroPool)ability.GetType().GetField("heroPool", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ability);
+                Require(values.Select(value => value.transform.parent.GetComponent<Text>().text)
+                        .SequenceEqual(new[] { "枪法", "身法", "意识", "反应", "战术能力" }) && !heroes.gameObject.activeSelf,
+                    "The original five FPS captions must be shown and the hero pool must stay closed on the ability tab.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(team);
+            }
         }
 
         private static (LegacyOpeningLeague, DateTime) Reload(LegacyOpeningLeague league, DateTime day)

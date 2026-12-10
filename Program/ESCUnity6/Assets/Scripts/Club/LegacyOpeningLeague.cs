@@ -508,6 +508,8 @@ namespace ESportsClub.Club
             LegacyOpeningMobaResult.TeamTotals player, LegacyOpeningMobaResult.TeamTotals opponent,
             LegacyOpeningMobaResult.Scorecard statistics = null)
         {
+            if (GameType != LegacyOpeningConfig.Game.MOBA)
+                return false;
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
             if (clock == null)
@@ -637,6 +639,8 @@ namespace ESportsClub.Club
 
         public LegacyOpeningMobaDraft CreateDueMobaDraft(DateTime currentDate, Predicate<PlayerFixture> isFinished)
         {
+            if (GameType != LegacyOpeningConfig.Game.MOBA)
+                throw new InvalidOperationException("This opening league does not use a MOBA draft.");
             var fixture = GetDuePlayerFixture(currentDate, isFinished);
             if (fixture == null)
                 throw new InvalidOperationException("There is no unfinished opening MOBA fixture on this day.");

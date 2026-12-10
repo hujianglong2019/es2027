@@ -31,6 +31,7 @@ namespace ESportsClub.Club
         [SerializeField] private float sectionGap;
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string followersLabel, startingLabel, salaryFormat, valueLabel;
+        private bool hasHeroes = true;
 
         private void Awake()
         {
@@ -53,7 +54,7 @@ namespace ESportsClub.Club
             foreach (var section in overviewSections)
                 section.SetActive(!show);
             foreach (var section in abilitySections)
-                section.SetActive(show);
+                section.SetActive(show && (hasHeroes || !ability.IsHeroSection(section)));
             LayoutSections();
         }
 
@@ -106,8 +107,9 @@ namespace ESportsClub.Club
             expiringSoon.SetActive(date.Date >= contract.RenewalWindowStart.Date);
             status.Show(member.Draft, league.TeamMoraleAdjustment(member.Id));
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
+            hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
             ability.Show(member, league);
-            LayoutSections();
+            ShowAbility(!abilityTab.interactable);
         }
 
         internal void SetClubAndLeague(LegacyOpeningLeague.ClubIdentity club, string competition, Color[] badgePalette)

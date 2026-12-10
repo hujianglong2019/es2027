@@ -37,9 +37,10 @@ namespace ESportsClub.Club
                     rows.Add(BuildRow("AI Game " + (i + 1), 0.64f - i * 0.13f, 0.76f - i * 0.13f));
                 var row = rows[i];
                 var fixture = fixtures[i];
-                var result = league.GetAiResult(fixture);
+                int? winnerSide = league.GameType == LegacyOpeningConfig.Game.FPS ?
+                    league.GetFpsAiWinnerSide(fixture) : league.GetAiResult(fixture)?.WinnerSide;
                 row[0].text = league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name;
-                row[1].text = result == null ? "待赛" : result.WinnerSide == 0 ? "1-0" : "0-1";
+                row[1].text = winnerSide == null ? "待赛" : winnerSide == 0 ? "1-0" : "0-1";
                 row[2].text = league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name;
                 row[0].transform.parent.gameObject.SetActive(true);
             }

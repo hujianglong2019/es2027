@@ -32,9 +32,11 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Text title, monthTitle, standingsToggleLabel;
         private readonly Button previous, next;
+        private readonly Button worldButton, cupButton;
         private readonly DayCell[] days = new DayCell[Columns * Rows];
         private readonly LegacyOpeningLeague.PlayerFixture[][] dayFixtures = new LegacyOpeningLeague.PlayerFixture[Columns * Rows][];
         private readonly Func<LegacyOpeningMobaResult, bool> showResult;
+        private readonly Func<LegacyOpeningFpsMatchResult, bool> showFpsResult;
         private LegacyOpeningStandingsView standings;
         private LegacyOpeningAiResultsView aiResults;
         private LegacyOpeningMatchDayView matchDay;
@@ -50,10 +52,11 @@ namespace ESportsClub.Club
         internal bool IsOpen => root.activeInHierarchy;
 
         internal LegacyOpeningScheduleView(Transform parent, Font font, Func<LegacyOpeningMobaResult, bool> showResult = null,
-            Action showCup = null)
+            Action showCup = null, Func<LegacyOpeningFpsMatchResult, bool> showFpsResult = null)
         {
             this.font = font;
             this.showResult = showResult;
+            this.showFpsResult = showFpsResult;
             var overlay = Rect("Club Schedule", parent, Vector2.zero, Vector2.one);
             root = overlay.gameObject;
             root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
@@ -66,9 +69,9 @@ namespace ESportsClub.Club
             previous = MakeButton("Previous Month", panel, font, "‹", 0.35f, 0.39f, () => MoveMonth(-1));
             next = MakeButton("Next Month", panel, font, "›", 0.61f, 0.65f, () => MoveMonth(1));
             var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", 0.69f, 0.78f, ToggleStandings);
-            MakeButton("Open World Cups", panel, font, "世界赛", 0.785f, 0.875f, OpenWorldCup);
+            worldButton = MakeButton("Open World Cups", panel, font, "世界赛", 0.785f, 0.875f, OpenWorldCup);
             if (showCup != null)
-                MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
+                cupButton = MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
             MakeButton("Close Schedule", panel, font, "关闭", 0.885f, 0.975f, Close);
 
@@ -94,7 +97,7 @@ namespace ESportsClub.Club
                 var background = cell.gameObject.AddComponent<Image>();
                 background.raycastTarget = false;
                 Button resultButton = null;
-                if (showResult != null)
+                if (showResult != null || showFpsResult != null)
                 {
                     int cellIndex = index;
                     resultButton = cell.gameObject.AddComponent<Button>();
@@ -123,6 +126,10 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningLeague state, DateTime currentDate)
         {
             league = state;
+            bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
+            worldButton.gameObject.SetActive(!isFps);
+            if (cupButton != null)
+                cupButton.gameObject.SetActive(!isFps);
             today = currentDate.Date;
             month = MonthOf(today);
             firstMonth = MonthOf(league.OpeningDate);
@@ -182,8 +189,15 @@ namespace ESportsClub.Club
 
         private void OpenResult(LegacyOpeningLeague.PlayerFixture fixture)
         {
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                var fps = league.GetFpsMatchResult(fixture);
+                if (fps != null && showFpsResult?.Invoke(fps) == true)
+                    Close();
+                return;
+            }
             var result = league.GetLatestMobaGame(fixture);
-            if (result != null && showResult(result))
+            if (result != null && showResult?.Invoke(result) == true)
                 Close();
         }
 
@@ -227,6 +241,12 @@ namespace ESportsClub.Club
                 var monthEnd = month.AddMonths(1).AddDays(-1);
                 var tableDay = monthEnd < today ? monthEnd : today;
                 var table = league.GetStandings(tableDay);
+                if (league.GameType == LegacyOpeningConfig.Game.FPS)
+                {
+                    var final = league.GetRegularSeasonResult(table);
+                    standings.Show(table, null, null, final.HasValue);
+                    return;
+                }
                 DateTime? careerEnd = league.GetCareerSeasonEndDate(tableDay);
                 bool summer2023 = summer2023ScheduleActive && tableDay >= league.Summer2023StartDate &&
                     tableDay < league.FirstCareerSeasonStartDate;
@@ -472,6 +492,7 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
             var displayedDay = month == MonthOf(today) ? today : month;
             title.text = displayedDay >= league.FirstCareerSeasonStartDate ? CareerTitle(displayedDay, "赛程") :
                 summer2023ScheduleActive && month >= MonthOf(league.Summer2023StartDate) ? "2023 夏季赛程" :
@@ -501,15 +522,18 @@ namespace ESportsClub.Club
                 cell.AiButton.gameObject.SetActive(aiFixtures.Length > 0);
                 if (aiFixtures.Length > 0)
                 {
-                    int settled = aiFixtures.Count(ai => league.GetAiResult(ai) != null);
+                    int settled = aiFixtures.Count(ai => isFps ?
+                        league.GetFpsAiWinnerSide(ai).HasValue : league.GetAiResult(ai) != null);
                     cell.AiCount.text = FormattableString.Invariant($"AI {settled}/{aiFixtures.Length}");
                 }
                 var fixtures = activeDay ? league.GetScheduledPlayerFixtures(day).ToArray() : Array.Empty<LegacyOpeningLeague.PlayerFixture>();
                 dayFixtures[index] = fixtures;
                 var fixture = fixtures.FirstOrDefault();
-                var result = fixture == null ? null : league.GetLatestMobaGame(fixture);
+                bool hasResult = fixture != null && (isFps ?
+                    showFpsResult != null && league.GetFpsMatchResult(fixture) != null :
+                    league.GetLatestMobaGame(fixture) != null);
                 if (cell.ResultButton != null)
-                    cell.ResultButton.interactable = cell.Background.raycastTarget = fixtures.Length > 1 || result != null;
+                    cell.ResultButton.interactable = cell.Background.raycastTarget = fixtures.Length > 1 || hasResult;
                 cell.Background.color = day == today ? TodaySurface : fixture != null ? MatchSurface : DaySurface;
                 cell.Number.color = inMonth ? Color.white : Muted;
                 cell.Number.text = day.Day.ToString(CultureInfo.InvariantCulture);
@@ -530,6 +554,8 @@ namespace ESportsClub.Club
 
         internal static string FixtureScoreOrTime(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
         {
+            if (league.GetFpsMatchResult(fixture) is { } fps)
+                return FormattableString.Invariant($"{fps.PlayerRounds}-{fps.OpponentRounds}");
             if (league.GetLatestMobaGame(fixture) == null)
                 return fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
             var (blue, red) = league.GetMobaSeriesScore(fixture);

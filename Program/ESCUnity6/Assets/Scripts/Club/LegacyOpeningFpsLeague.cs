@@ -52,6 +52,10 @@ namespace ESportsClub.Club
         public LegacyOpeningFpsMatchResult GetFpsMatchResult(PlayerFixture fixture) =>
             fixture != null && fpsPlayerResults.TryGetValue(fixture, out var result) ? result : null;
 
+        internal int? GetFpsAiWinnerSide(LegacyRegularSchedule.Fixture fixture) =>
+            fpsAiWinners.TryGetValue(fixture, out int winner) ?
+                (winner == ResolveFixtureClub(fixture.ScheduledClub1Id).Id ? 0 : 1) : null;
+
         public bool TryRecordFpsMatch(PlayerFixture fixture, int seed, int playerRounds, int opponentRounds)
         {
             RequireStage(OpeningStage.Confirmed);
