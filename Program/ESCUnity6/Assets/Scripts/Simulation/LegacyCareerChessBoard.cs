@@ -79,6 +79,8 @@ namespace ESportsClub.Simulation
                 if (actor.Action < MaximumAction)
                     continue;
                 activeIndex = index;
+                float unused = 0f;
+                AdvanceTechniqueBuffs(actor, false, ref unused);
                 actor.TurnOrigin = actor.Location;
                 actor.MoveRemaining = actor.Participant.MoveRange;
                 actor.SafeRounds++;
@@ -152,6 +154,7 @@ namespace ESportsClub.Simulation
                 reset = actor.ResetValue;
                 actor.ResetTurns--;
             }
+            AdvanceTechniqueBuffs(actor, true, ref reset);
             actor.Action = Mathf.Max(MinimumAction, reset);
             actor.MoveRemaining = 0;
             actor.TurnsTaken++;

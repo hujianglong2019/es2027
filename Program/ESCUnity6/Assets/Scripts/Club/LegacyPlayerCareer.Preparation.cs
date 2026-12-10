@@ -37,17 +37,19 @@ namespace ESportsClub.Club
             internal int SkillIndex { get; }
             internal int SkillId { get; }
             internal int SkillEffectId { get; }
+            internal uint LearnedEffectId { get; }
             internal int Duty { get; }
             internal int TalentId { get; }
             internal int Level { get; }
             internal IReadOnlyList<float> Ability { get; }
 
-            internal PracticeChessMember(int memberId, int roleId, int position,
-                LegacyPlayerCareerDraftRules.Decision pick, int duty, int talent, int level, float[] ability)
+            internal PracticeChessMember(int memberId, int roleId, int position, int hero,
+                LegacyPlayerCareerDraftRules.DraftSkill skill, uint learnedEffect, int duty, int talent, int level, float[] ability)
             {
                 (MemberId, RoleId, Position, HeroId, Duty, TalentId, Level, Ability) =
-                    (memberId, roleId, position, pick.HeroId, duty, talent, level, Array.AsReadOnly(ability));
-                (SkillIndex, SkillId, SkillEffectId) = (pick.Skill?.index ?? 0, pick.Skill?.id ?? 0, pick.Skill?.effect ?? 0);
+                    (memberId, roleId, position, hero, duty, talent, level, Array.AsReadOnly(ability));
+                (SkillIndex, SkillId, SkillEffectId, LearnedEffectId) =
+                    (skill?.index ?? 0, skill?.id ?? 0, skill?.effect ?? 0, learnedEffect);
             }
         }
 
@@ -198,7 +200,9 @@ namespace ESportsClub.Club
                 {
                     int memberId = MemberIdFor(side, pick.Slot);
                     var member = PracticeMember(memberId);
-                    return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick,
+                    var skill = PracticeMatchSkill(side, pick.Slot);
+                    uint learnedEffect = memberId == 0 && skill != null && IsLearnedTechnique(skill.index) ? (uint)skill.effect : 0;
+                    return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick.HeroId, skill, learnedEffect,
                         side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot),
                         side == 0 && IsEveningPractice ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level,
                         memberId == 0 ? PlayerRole.baseAbility : member.ability);

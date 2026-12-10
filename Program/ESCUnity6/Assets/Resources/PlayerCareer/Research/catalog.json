@@ -215,7 +215,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 10,
@@ -249,14 +249,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40409012,
       "name": "战意高昂",
-      "description": "模拟中：按比例改变自身英雄属性物攻，按比例改变自身英雄属性魔攻",
+      "description": "模拟中：按比例改变自身英雄属性物攻 +10%，按比例改变自身英雄属性魔攻 +10%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -321,7 +321,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 30,
@@ -355,7 +355,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -427,7 +427,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 10,
@@ -461,14 +461,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40409014,
       "name": "奥术覆体",
-      "description": "模拟中：按比例改变自身英雄属性物防，按比例改变自身英雄属性魔防",
+      "description": "模拟中：按比例改变自身英雄属性物防 +10%，按比例改变自身英雄属性魔防 +10%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -533,7 +533,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 30,
@@ -567,14 +567,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40409015,
       "name": "透视之眼",
-      "description": "模拟中：改变自身英雄属性物穿，改变自身英雄属性法穿",
+      "description": "模拟中：改变自身英雄属性物穿 +10%，改变自身英雄属性法穿 +10%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -639,7 +639,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 10,
@@ -673,7 +673,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -745,7 +745,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 10,
@@ -779,14 +779,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40409502,
       "name": "战神祝福",
-      "description": "模拟中：按比例改变自身英雄属性物攻，按比例改变自身英雄属性魔攻",
+      "description": "模拟中：按比例改变自身英雄属性物攻 +15%，按比例改变自身英雄属性魔攻 +15%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -851,7 +851,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 30,
@@ -885,7 +885,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -957,7 +957,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 10,
@@ -991,14 +991,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40409504,
       "name": "奥术神盾",
-      "description": "模拟中：按比例改变自身英雄属性物防，按比例改变自身英雄属性魔防",
+      "description": "模拟中：按比例改变自身英雄属性物防 +15%，按比例改变自身英雄属性魔防 +15%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -1063,7 +1063,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 30,
@@ -1097,14 +1097,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40409505,
       "name": "弹道穿击",
-      "description": "模拟中：改变自身英雄属性物穿，改变自身英雄属性法穿",
+      "description": "模拟中：改变自身英雄属性物穿 +15%，改变自身英雄属性法穿 +15%",
       "types": [],
       "initial": false,
       "timing": 0,
@@ -1169,7 +1169,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 10,
@@ -1203,14 +1203,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40402011,
       "name": "敌意吸收",
-      "description": "攻击后，范围内角色数不大于2：限制自身行动值 +50",
+      "description": "攻击后，范围内角色数不大于2：限制自身行动值 +50，持续1回合",
       "types": [
         2
       ],
@@ -1277,7 +1277,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
@@ -1338,14 +1338,14 @@
           "targetChampionAbilityPercentTemp": 0,
           "entry": 0,
           "values": [],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40402013,
       "name": "虚弱吸收",
-      "description": "攻击后，目标生命比例不大于50%：限制自身行动值 +50",
+      "description": "攻击后，目标生命比例不大于50%：限制自身行动值 +50，持续1回合",
       "types": [
         2
       ],
@@ -1412,14 +1412,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40402014,
       "name": "双刃充能",
-      "description": "攻击前，目标生命比例不大于50%：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "description": "攻击前，目标生命比例不大于50%：临时按比例改变自身英雄属性物攻 +25%，临时按比例改变自身英雄属性魔攻 +25%",
       "types": [
         2
       ],
@@ -1486,7 +1486,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 31,
@@ -1520,14 +1520,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40402015,
       "name": "摄魂术",
-      "description": "攻击后，击杀目标后：限制自身行动值 +50",
+      "description": "攻击后，击杀目标后：限制自身行动值 +50，持续1回合",
       "types": [
         2
       ],
@@ -1594,14 +1594,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40402016,
       "name": "魇袭",
-      "description": "攻击前，目标行动值不大于60：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "description": "攻击前，目标行动值不大于60：临时按比例改变自身英雄属性物攻 +25%，临时按比例改变自身英雄属性魔攻 +25%",
       "types": [
         2
       ],
@@ -1668,7 +1668,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 31,
@@ -1702,14 +1702,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40402017,
       "name": "射程清算",
-      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性物攻 +25%，临时按比例改变自身英雄属性魔攻 +25%",
       "types": [
         2
       ],
@@ -1776,7 +1776,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 31,
@@ -1810,7 +1810,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -1884,14 +1884,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40401013,
       "name": "强制弹压",
-      "description": "攻击后，自身生命比例不小于75%：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "description": "攻击后，自身生命比例不小于75%：临时按比例改变目标英雄属性物攻 -25%，持续1回合，临时按比例改变目标英雄属性魔攻 -25%，持续1回合",
       "types": [
         1
       ],
@@ -1958,7 +1958,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         },
         {
           "type": 32,
@@ -1992,14 +1992,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40401014,
       "name": "嗜血奇术",
-      "description": "攻击后，自身生命比例不大于50%：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "description": "攻击后，自身生命比例不大于50%：临时按比例改变目标英雄属性物防 +25%，持续1回合，临时按比例改变目标英雄属性魔防 +25%，持续1回合",
       "types": [
         1
       ],
@@ -2066,7 +2066,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         },
         {
           "type": 32,
@@ -2100,7 +2100,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
@@ -2174,7 +2174,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -2248,14 +2248,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40401017,
       "name": "超·点燃",
-      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性物攻 +25%，临时按比例改变自身英雄属性魔攻 +25%",
       "types": [
         1
       ],
@@ -2322,7 +2322,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 31,
@@ -2356,7 +2356,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -2430,7 +2430,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -2504,14 +2504,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40404012,
       "name": "授剑仪式",
-      "description": "攻击后：转移自身选手能力至友方",
+      "description": "攻击后：转移自身选手能力至友方 +50%，持续1回合",
       "types": [
         4
       ],
@@ -2578,14 +2578,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40404013,
       "name": "作战联络",
-      "description": "攻击后：转移自身选手能力至友方",
+      "description": "攻击后：转移自身选手能力至友方 +50%，持续1回合",
       "types": [
         4
       ],
@@ -2652,14 +2652,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40404014,
       "name": "双刃充能",
-      "description": "攻击后：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "description": "攻击后：临时按比例改变目标英雄属性物攻 -30%，持续1回合，临时按比例改变目标英雄属性魔攻 -30%，持续1回合",
       "types": [
         4
       ],
@@ -2726,7 +2726,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         },
         {
           "type": 32,
@@ -2760,14 +2760,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40404015,
       "name": "摄魂术",
-      "description": "攻击后：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "description": "攻击后：临时按比例改变目标英雄属性物防 -30%，持续1回合，临时按比例改变目标英雄属性魔防 -30%，持续1回合",
       "types": [
         4
       ],
@@ -2834,7 +2834,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         },
         {
           "type": 32,
@@ -2868,7 +2868,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
@@ -2942,7 +2942,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
@@ -3016,14 +3016,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     },
     {
       "id": 40403011,
       "name": "休憩",
-      "description": "攻击后，范围内角色数不大于0：限制自身行动值 +35",
+      "description": "攻击后，范围内角色数不大于0：限制自身行动值 +35，持续1回合",
       "types": [
         3
       ],
@@ -3090,14 +3090,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40403012,
       "name": "瞄准时间",
-      "description": "攻击后，与目标距离不小于2：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "description": "攻击后，与目标距离不小于2：临时按比例改变自身英雄属性物攻 +10%，持续3回合，临时按比例改变自身英雄属性魔攻 +10%，持续3回合",
       "types": [
         3
       ],
@@ -3164,7 +3164,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 3
         },
         {
           "type": 31,
@@ -3198,14 +3198,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 3
         }
       ]
     },
     {
       "id": 40403013,
       "name": "鹰眼",
-      "description": "攻击后，自身生命比例不小于50%：临时改变自身英雄属性物穿",
+      "description": "攻击后，自身生命比例不小于50%：临时改变自身英雄属性物穿 +5%，持续3回合",
       "types": [
         1
       ],
@@ -3272,14 +3272,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 3
         }
       ]
     },
     {
       "id": 40403014,
       "name": "再次行动",
-      "description": "攻击后，与目标距离不小于2：限制自身行动值 +35",
+      "description": "攻击后，与目标距离不小于2：限制自身行动值 +35，持续1回合",
       "types": [
         1
       ],
@@ -3346,14 +3346,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 1
         }
       ]
     },
     {
       "id": 40403015,
       "name": "魔素重集",
-      "description": "攻击后，符合目标技巧类型：临时按比例改变自身英雄属性生命",
+      "description": "攻击后，符合目标技巧类型：临时按比例改变自身英雄属性魔攻 +7%，持续3回合",
       "types": [
         3
       ],
@@ -3420,14 +3420,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 3
         }
       ]
     },
     {
       "id": 40403016,
       "name": "充装弹",
-      "description": "攻击后，符合目标技巧类型：临时按比例改变自身英雄属性生命",
+      "description": "攻击后，符合目标技巧类型：临时按比例改变自身英雄属性物攻 +7%，持续3回合",
       "types": [
         3
       ],
@@ -3494,14 +3494,14 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 3
         }
       ]
     },
     {
       "id": 40403017,
       "name": "破甲奇术",
-      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性物攻 +25%，临时按比例改变自身英雄属性魔攻 +25%",
       "types": [
         3
       ],
@@ -3568,7 +3568,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         },
         {
           "type": 31,
@@ -3602,7 +3602,7 @@
               "targetChampionAbility": 0
             }
           ],
-          "entryTime": []
+          "duration": 0
         }
       ]
     }

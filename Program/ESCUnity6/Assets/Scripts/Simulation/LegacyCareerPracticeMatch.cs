@@ -36,6 +36,7 @@ namespace ESportsClub.Simulation
         private readonly Setup setup;
         private readonly float playerStressAtStart;
         private readonly uint[,] attackSkills = new uint[2, 5];
+        private readonly Dictionary<int, uint> learnedTechniques;
         private LegacyCareerChessBoard pendingBoard;
 
         internal LegacyCareerPracticeMatch(LegacyPlayerCareer career, int simulationSeed)
@@ -44,6 +45,8 @@ namespace ESportsClub.Simulation
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
             ValidatePreparation(setup);
             playerStressAtStart = career.Stress;
+            learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
+                .ToDictionary(member => member.HeroId, member => member.LearnedEffectId);
             OpponentLevels = Array.AsReadOnly(setup.Red.Select(member => member.Level).ToArray());
             Input = new Input(null, simulationSeed, CreateSide(career, 0, setup.Blue), CreateSide(career, 1, setup.Red), 1);
             runtime = new LegacyMobaNativeRuntime(Input, this);
@@ -122,7 +125,8 @@ namespace ESportsClub.Simulation
 
         internal LegacyMobaHeroStats HeroStats(int hero, LegacyMobaHeroCatalog catalog) => new(catalog.Get(hero), level =>
         {
-            var values = LegacyCareerChessCombatStats.BaseStats(hero, level);
+            learnedTechniques.TryGetValue(hero, out uint effect);
+            var values = LegacyCareerChessCombatStats.BaseStats(hero, level, effect);
             return (values.Hp, values.Attack);
         });
 
@@ -205,7 +209,7 @@ namespace ESportsClub.Simulation
             float judgement = actor.GetAbility(LegacyMobaHeroActor.Ability.Judgement);
             var combat = LegacyCareerChessCombatStats.LoadOriginal(member.HeroId, actor.ChampionLevel, attackSkills[actor.Side, member.Position],
                 actor.GetAbility(LegacyMobaHeroActor.Ability.Solo), actor.GetAbility(LegacyMobaHeroActor.Ability.Teamfight),
-                member.Level, actor.SpectatorStats.Experience);
+                member.Level, actor.SpectatorStats.Experience, member.LearnedEffectId);
             return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
                 actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, isManual, combat,
                 (uint)member.TalentId, actor.Spirit, actor.SpiritLimit, actor.Stress, actor.StressLimit, SpiritReserve);
@@ -235,7 +239,6 @@ namespace ESportsClub.Simulation
                 for (int ability = 0; ability < raw.Length; ability++)
                     raw[ability] += career.PlayerRole.addAbilityPerLevel[ability] * (member.Level - 1);
             float factor = mainPosition == member.Position ? 1 : Rules.Value.PositionDebuff;
-            var chosen = career.PracticePick(side, member.Position);
             return new Saved.Starter
             {
                 id = member.MemberId,
@@ -243,7 +246,7 @@ namespace ESportsClub.Simulation
                 skill = member.SkillIndex,
                 selectedEffect = member.SkillEffectId,
                 activeEffect = member.SkillEffectId,
-                mastery = chosen.Skill?.level ?? 0,
+                mastery = career.PracticeHeroMastery(side, member.Position),
                 name = member.MemberId == 0 ? career.PlayerNickname : source.nickname,
                 position = ((Input.Position)mainPosition).ToString(),
                 figure = source.portrait,

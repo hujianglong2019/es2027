@@ -98,9 +98,24 @@ namespace ESportsClub.Club
                     stressLimit = npc.stressBase + npc.stressPerLevel * configuredLevel;
                 }
 
-                var known = MatchingSkills(skills, hero).OrderByDescending(skill => skill.level).ToArray();
-                int stars = known.Length == 0 ? 0 : known[0].level;
-                uint attack = known.Length == 0 ? 0 : (uint)known[Roll(random, 0, known.Length)].skill;
+                int stars;
+                uint attack;
+                uint researchEffect = 0;
+                if (player && HasResearchChanges)
+                {
+                    var learned = CompatibleResearchSkills(hero).OrderByDescending(skill => skill.level).ToArray();
+                    stars = learned.FirstOrDefault()?.level ?? 0;
+                    var selected = learned.Length == 0 ? null : learned[Roll(random, 0, learned.Length)];
+                    attack = (uint)(selected?.id ?? 0);
+                    if (selected != null && IsLearnedTechnique(selected.index))
+                        researchEffect = (uint)selected.effect;
+                }
+                else
+                {
+                    var known = MatchingSkills(skills, hero).OrderByDescending(skill => skill.level).ToArray();
+                    stars = known.Length == 0 ? 0 : known[0].level;
+                    attack = known.Length == 0 ? 0 : (uint)known[Roll(random, 0, known.Length)].skill;
+                }
                 var owned = talents.Where(id => LadderTalentEligible(id, hero)).ToArray();
                 uint talent = owned.Length == 0 ? 0 : (uint)owned[Roll(matchmaking, 0, owned.Length)];
                 remaining.Remove(hero);
@@ -120,7 +135,8 @@ namespace ESportsClub.Club
                     return ability[index] + growthLevels * growth[index];
                 }
 
-                var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, level, attack, Ability(0), Ability(1), roleLevel);
+                var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, level, attack, Ability(0), Ability(1), roleLevel,
+                    effectId: researchEffect);
                 var duties = (int[])LadderDuties.Value[hero].Clone();
                 // GetTeamMember creates a new member with mobaWarchessPosition=0 (Strike).
                 duties[1] += 100;

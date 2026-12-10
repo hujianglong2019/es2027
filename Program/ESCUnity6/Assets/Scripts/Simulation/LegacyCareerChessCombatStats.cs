@@ -12,6 +12,7 @@ namespace ESportsClub.Simulation
 
         private readonly HeroData hero;
         internal readonly AttackData Attack;
+        internal readonly LegacyCareerChessTechnique Technique;
         public int HeroId => hero.id;
         public int HeroLevel { get; }
         public float HeroExperience { get; }
@@ -19,15 +20,17 @@ namespace ESportsClub.Simulation
         public float Solo { get; }
         public float Teamfight { get; }
         public int? RoleLevel { get; }
-        public float MaximumHealth => hero.Ability(0, HeroLevel);
+        public float MaximumHealth => Ability(0, HeroLevel);
         public int MoveRange => hero.move;
         public float AttackRange => Attack.range == 0 ? hero.range : Attack.range;
+        internal int AttackKind => (Attack.kind / 100) switch { 1 => 2, 2 => 3, 3 => 1, 4 => 4, _ => 5 };
 
         private LegacyCareerChessCombatStats(HeroData hero, AttackData attack, int level, float experience,
-            float solo, float teamfight, int? roleLevel)
+            float solo, float teamfight, int? roleLevel, uint effectId)
         {
             this.hero = hero;
             Attack = attack;
+            Technique = LegacyCareerChessTechnique.Find(effectId);
             HeroLevel = level;
             HeroExperience = experience;
             Solo = solo;
@@ -36,7 +39,7 @@ namespace ESportsClub.Simulation
         }
 
         public static LegacyCareerChessCombatStats LoadOriginal(int heroId, int heroLevel, uint attackSkillId,
-            float solo, float teamfight, int? roleLevel = null, float? heroExperience = null)
+            float solo, float teamfight, int? roleLevel = null, float? heroExperience = null, uint effectId = 0)
         {
             ValidateLevel(heroLevel);
             if (!Finite(solo) || !Finite(teamfight) || solo < 0 || teamfight < 0 || roleLevel < 0
@@ -46,17 +49,41 @@ namespace ESportsClub.Simulation
             if (attack == null)
                 throw new ArgumentOutOfRangeException(nameof(attackSkillId), attackSkillId, "Unknown original attack skill.");
             return new LegacyCareerChessCombatStats(GetHero(heroId), attack, heroLevel,
-                heroExperience ?? ExperienceThresholds[heroLevel - 1], solo, teamfight, roleLevel);
+                heroExperience ?? ExperienceThresholds[heroLevel - 1], solo, teamfight, roleLevel, effectId);
         }
 
-        public static (float Hp, float Attack, int MoveRange) BaseStats(int heroId, int level)
+        public static (float Hp, float Attack, int MoveRange) BaseStats(int heroId, int level, uint effectId = 0)
         {
             ValidateLevel(level);
             HeroData hero = GetHero(heroId);
-            return (hero.Ability(0, level), Mathf.Max(hero.Ability(1, level), hero.Ability(2, level)), hero.move);
+            var technique = LegacyCareerChessTechnique.Find(effectId);
+            return (Ability(hero, technique, 0, level), Mathf.Max(Ability(hero, technique, 1, level),
+                Ability(hero, technique, 2, level)), hero.move);
         }
 
-        internal float Ability(int index, int level) => hero.Ability(index, level);
+        internal float Ability(int index, int level) => Ability(hero, Technique, index, level);
+
+        private static float Ability(HeroData hero, LegacyCareerChessTechnique effect, int index, int level)
+        {
+            float original = hero.Ability(index, level);
+            if (effect?.timing != LegacyCareerChessTechnique.Phase.Simulation ||
+                (effect.condition != LegacyCareerChessTechnique.Check.None &&
+                 (effect.condition != LegacyCareerChessTechnique.Check.Level ||
+                  !LegacyCareerChessTechnique.Compare(effect.conditionCompare, level, effect.conditionValue))))
+                return original;
+            float multiplier = 1f;
+            float delta = 0f;
+            foreach (var change in effect.changes)
+            {
+                if (change.championAbility != index)
+                    continue;
+                if (change.type == LegacyCareerChessTechnique.ChangeKind.PassiveAttribute)
+                    delta += LegacyCareerChessTechnique.Amount(change.values);
+                else if (change.type == LegacyCareerChessTechnique.ChangeKind.PassiveScale)
+                    multiplier += LegacyCareerChessTechnique.Amount(change.values);
+            }
+            return original * multiplier + delta;
+        }
         internal bool IsMagic => hero.magic;
 
         private static void ValidateLevel(int level)

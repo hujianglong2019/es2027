@@ -135,12 +135,14 @@ namespace ESportsClub.Simulation
                 return false;
 
             var attack = attacker.Participant.Combat.Attack;
+            ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.BeforeAttack);
             bool hit = (float)random.NextDouble() <= attack.success;
             float damage = hit ? CalculateDamage(attacker, defender) : 0;
             bool killed = hit && (attack.kind == 0 || attacker.Side != defender.Side) && ApplyDamage(attacker, defender, damage);
 
             LastAttack = new LegacyCareerChessAttack(attacker.Side, attacker.Participant.Position, attacker.Location,
                 defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed);
+            ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.AfterAttack);
             FinishTurn(0);
             CheckForOutcome();
             return true;
@@ -196,8 +198,8 @@ namespace ESportsClub.Simulation
             int stars = attacker.Participant.SkillStars;
             float power = common ? (from.Ability(1, attacker.Level) * 5 + from.Ability(2, attacker.Level) * 5)
                 : from.Ability(offense, attacker.Level) * (attack.tag == 4 ? ProtectPower[stars] : AttackPower[stars]);
-            float defense = to.Ability(resistance, target.Level);
-            float pierce = from.Ability(penetration, attacker.Level);
+            float defense = TechniqueAdjustedAbility(target, resistance, to.Ability(resistance, target.Level));
+            float pierce = TechniqueAdjustedAbility(attacker, penetration, from.Ability(penetration, attacker.Level));
             float mitigation = 100 / (100 + defense * (1 - pierce));
             float attribute = 1 + (input.Kind == LegacyCareerChessEventKind.Teamfight ? from.Teamfight : from.Solo) / 100 * 0.3f;
             float restraint = common ? 1 : Restraint(attack.tag, to.Attack.tag);
