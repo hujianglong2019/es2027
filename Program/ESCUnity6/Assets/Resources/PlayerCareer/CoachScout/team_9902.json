@@ -1,0 +1,366 @@
+{
+  "id": 9902,
+  "name": "CrazyPink",
+  "portrait": "PlayerCareer/CoachScout/scout_silhouette",
+  "members": [
+    {
+      "id": -9002001,
+      "talents": [
+        {
+          "id": 25202,
+          "name": "雨嚎哭碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 0,
+          "description": ""
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 7,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ],
+      "level": 5,
+      "position": 0,
+      "name": "MaHao",
+      "nickname": "MaHao",
+      "description": "",
+      "ability": [
+        12.0,
+        13.0,
+        9.0,
+        12.0,
+        9.0
+      ],
+      "spirit": 54.0,
+      "stressLimit": 55.0
+    },
+    {
+      "id": -9002002,
+      "talents": [
+        {
+          "id": 25201,
+          "name": "乱嚎哭碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 0,
+          "description": ""
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ],
+      "level": 5,
+      "position": 1,
+      "name": "WaterKing",
+      "nickname": "WaterKing",
+      "description": "",
+      "ability": [
+        9.0,
+        9.0,
+        10.0,
+        12.0,
+        10.0
+      ],
+      "spirit": 54.0,
+      "stressLimit": 55.0
+    },
+    {
+      "id": -9002003,
+      "talents": [
+        {
+          "id": 1001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 0,
+          "description": ""
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 14,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        }
+      ],
+      "level": 5,
+      "position": 2,
+      "name": "WangB",
+      "nickname": "WangB",
+      "description": "",
+      "ability": [
+        7.0,
+        6.0,
+        6.0,
+        5.0,
+        6.0
+      ],
+      "spirit": 54.0,
+      "stressLimit": 55.0
+    },
+    {
+      "id": -9002004,
+      "talents": [
+        {
+          "id": 4003,
+          "name": "污泥刺痕",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 0,
+          "description": ""
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 23,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        }
+      ],
+      "level": 5,
+      "position": 3,
+      "name": "NONONO",
+      "nickname": "NONONO",
+      "description": "",
+      "ability": [
+        7.0,
+        11.0,
+        11.0,
+        8.0,
+        8.0
+      ],
+      "spirit": 54.0,
+      "stressLimit": 55.0
+    },
+    {
+      "id": -9002005,
+      "talents": [
+        {
+          "id": 5004,
+          "name": "默默欢歌",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 0,
+          "description": ""
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 18,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 4
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        }
+      ],
+      "level": 5,
+      "position": 4,
+      "name": "DaLao",
+      "nickname": "DaLao",
+      "description": "",
+      "ability": [
+        7.0,
+        7.0,
+        9.0,
+        11.0,
+        11.0
+      ],
+      "spirit": 54.0,
+      "stressLimit": 55.0
+    }
+  ]
+}
