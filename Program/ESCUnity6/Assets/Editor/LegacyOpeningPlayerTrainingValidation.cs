@@ -143,13 +143,19 @@ namespace ESportsClub.Editor
                 Click("Close Club Health");
                 advance.onClick.Invoke();
                 Require((DateTime)ReadRegionalCup(home, "CurrentDate") == injuryDay &&
-                    CareerButton(home, "Acknowledge Player Health Mail") != null,
-                    "Viewing a diagnosis must leave the health notice pending and the date held.");
+                    (bool)ReadRegionalCup(injuredLeague, "MandatoryClubMailPending"),
+                    "Viewing a diagnosis must keep its required reply and hold the date.");
+                category.value = 3;
+                Require(CareerButton(home, "Acknowledge Player Health Mail") != null,
+                    "The health notice must still be available after viewing the diagnosis.");
                 for (int notice = 0; notice < 3 && (bool)ReadRegionalCup(injuredLeague, "MandatoryClubMailPending"); notice++)
                 {
                     Click("Acknowledge Player Health Mail");
                     if ((bool)ReadRegionalCup(injuredLeague, "MandatoryClubMailPending"))
+                    {
                         advance.onClick.Invoke();
+                        category.value = 3;
+                    }
                 }
                 (injuredLeague, _) = Reload(injuredLeague, injuryDay);
                 Show(injuredLeague, injuryDay);
