@@ -81,7 +81,14 @@ namespace ESportsClub.Editor
                 league.Settings.SetEmailAutoConfirmed(Email.MatchResult, true);
                 var analysisDay = days[2].AddDays(-1);
                 var upcoming = league.GetDuePlayerFixture(days[2], _ => false);
-                InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "AdvanceThrough", analysisDay);
+                Show(league, analysisDay.AddDays(-1));
+                ((Button)ReadRegionalCup(home, "continueButton")).onClick.Invoke();
+                double deadline = Time.realtimeSinceStartupAsDouble + 8.0;
+                while ((DateTime)ReadRegionalCup(home, "currentDate") < analysisDay && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require((DateTime)ReadRegionalCup(home, "currentDate") == analysisDay &&
+                    (bool)ReadRegionalCup(FpsLetter(league, analysisDay), "Pending"),
+                    "The real FPS calendar must stop on the day-prior analysis created by the Continue button.");
                 (league, _) = Reload(league, analysisDay);
                 Show(league, analysisDay);
                 var preview = home.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Content_PreGameAnelyze");
