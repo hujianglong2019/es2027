@@ -286,7 +286,51 @@ namespace ESportsClub.Editor
                     Stamina() == 50 && Experience(0) == 4 && Understanding(28) == 5 &&
                     File.ReadAllText(clubFile) == clubData,
                     "The original first tutorial must open in Hand mode and resume without simulating or awarding a match.");
-                Debug.Log("Standalone player career Play Mode passed: creation and legacy v1 resume, original training, staged payout, research tutorial, original Gaint lineup and saved pre-match BP.");
+                yield return null;
+                PointerClick("Skip Player Career Draft Tutorial");
+                var draftTimeout = EditorApplication.timeSinceStartup + 10;
+                int Turn() => (int)ReadRegionalCup(CurrentCareer(), "PracticeDraftTurn");
+                string[] Decisions() => RegionalCupItems(ReadRegionalCup(CurrentCareer(), "PracticeDraftDecisions"))
+                    .Select(item => $"{ReadRegionalCup(item, "IsBan")}:{ReadRegionalCup(item, "Side")}:" +
+                        $"{ReadRegionalCup(item, "Slot")}:{ReadRegionalCup(item, "HeroId")}").ToArray();
+                while (Turn() < 4 && EditorApplication.timeSinceStartup < draftTimeout)
+                    yield return null;
+                int pausedTurn = Turn();
+                var pausedHistory = Decisions();
+                string pausedCheckpoint = File.ReadAllText(playerFile);
+                Require(pausedTurn is >= 4 and < 16 && pausedHistory.Length == pausedTurn &&
+                    pausedCheckpoint.Contains($"\"draftTurn\":{pausedTurn}"),
+                    "The tutorial skip must commit each original draft turn before proceeding.");
+                ReopenStory();
+                Require(Turn() == pausedTurn && Decisions().SequenceEqual(pausedHistory) &&
+                    File.ReadAllText(playerFile) == pausedCheckpoint,
+                    "Reloading a partially played BP must retain the exact committed turns.");
+                draftTimeout = EditorApplication.timeSinceStartup + 10;
+                while (Turn() < 16 && EditorApplication.timeSinceStartup < draftTimeout)
+                    yield return null;
+                var completed = Decisions();
+                var banOrder = new[] { "True:0:0", "True:1:0", "True:0:1", "True:1:1", "True:0:2", "True:1:2" };
+                var pickOrder = new[] { "False:0:0", "False:1:0", "False:1:1", "False:0:1", "False:0:2",
+                    "False:1:2", "False:1:3", "False:0:3", "False:0:4", "False:1:4" };
+                Require(Turn() == 16 && completed.Take(6).Select(WithoutHero).SequenceEqual(banOrder) &&
+                    completed.Skip(6).Select(WithoutHero).SequenceEqual(pickOrder) &&
+                    completed.Select(item => int.Parse(item.Split(':')[3])).Distinct().Count() == 16,
+                    "First practice must produce six legal bans and ten unique picks in original order.");
+                Require(Control<Text>("Player Career Practice Duty Assignments").text.Contains("Get") &&
+                    Control<RectTransform>("Player Career Draft 1 Pick 4").Find("Hero/Hero/Icon")
+                        .GetComponent<Image>().sprite != null,
+                    "Resolved heroes must appear on the original board before the original duties prompt.");
+                string completedCheckpoint = File.ReadAllText(playerFile);
+                ReopenStory();
+                Require(completedCheckpoint.Contains("\"node\":\"practice:duty\"") &&
+                    Control<Text>("Player Career Practice Duty Assignments").text.Contains("Get") &&
+                    Decisions().SequenceEqual(completed) && File.ReadAllText(playerFile) == completedCheckpoint &&
+                    Stamina() == 50 && Experience(0) == 4 && Understanding(28) == 5 &&
+                    File.ReadAllText(clubFile) == clubData,
+                    "The completed BP and duties tutorial must resume without awarding an unplayed practice match.");
+                Debug.Log("Standalone player career Play Mode passed: creation, training, Gaint lineup, original 6 bans/10 picks, round-by-round resume and duties tutorial.");
+
+                string WithoutHero(string item) => item.Substring(0, item.LastIndexOf(':'));
             }
             finally
             {
