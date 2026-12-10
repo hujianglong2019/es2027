@@ -49,7 +49,8 @@ namespace ESportsClub.Club
             view.score.text = "";
             view.heading.text = "模拟比赛 …";
             string[] tips = Resources.Load<TextAsset>("UI/Club/moba_finish_match_tips").text.Split('\n');
-            view.tip.text = tips[Random.Range(0, tips.Length)].TrimEnd('\r');
+            var rotation = new System.Random(input.Seed);
+            view.tip.text = tips[rotation.Next(tips.Length)].TrimEnd('\r');
             view.background.color = new Color(0, 0, 0, 0.8f);
             view.progress.value = 0;
             view.board.anchoredPosition = new Vector2(0, view.startY);

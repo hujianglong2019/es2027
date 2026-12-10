@@ -213,7 +213,28 @@ namespace ESportsClub.Editor
                 }
 
                 Click(spectator.Find(Controls + "Btn_Play").GetComponent<Button>());
-                Click(spectator.Find(Controls + "Btn_Finish").GetComponent<Button>());
+                string pausedClock = liveClock.text;
+                var finish = spectator.Find(Controls + "Btn_Finish").GetComponent<Button>();
+                Click(finish);
+                var transition = spectator.Find("UIFinishMatch");
+                var finishBoard = (RectTransform)transition.Find("GameBoard");
+                var progress = finishBoard.Find("progress").GetComponent<Slider>();
+                Require(transition.gameObject.activeInHierarchy && finishBoard.anchoredPosition.y == 277 && progress.value == 0 &&
+                    finishBoard.Find("txt_team1").GetComponent<Text>().text == league.PlayerClub.Name &&
+                    finishBoard.Find("txt_team2").GetComponent<Text>().text.Length != 0 &&
+                    finishBoard.Find("players_team1").childCount == 5 && finishBoard.Find("players_team1 (1)").childCount == 5 &&
+                    finishBoard.Find("txt_hintInfo").GetComponent<Text>().text.StartsWith("技巧与提示：") &&
+                    !finish.IsInteractable() && !tacticsButton.IsInteractable() && league.GetMobaResult(fixture) == null,
+                    "Finish must open the original team and roster loading prefab before settlement.");
+                finish.onClick.Invoke();
+                Require(spectator.Cast<Transform>().Count(child => child.name == "UIFinishMatch") == 1,
+                    "Repeated finish input must retain just one transition.");
+                double transitionStart = Time.unscaledTimeAsDouble;
+                while (Time.unscaledTimeAsDouble - transitionStart < 0.4)
+                    yield return null;
+                Require(liveClock.text == pausedClock && finishBoard.anchoredPosition.y < 277 && progress.value == 0 &&
+                    home.IsMobaMatchRunning && league.GetMobaResult(fixture) == null,
+                    "A paused match must retain its real tick while the board moves before the original fast-forward delay.");
                 until = Time.realtimeSinceStartupAsDouble + 10;
                 while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < until)
                     yield return null;
