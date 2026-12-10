@@ -232,13 +232,15 @@ namespace ESportsClub.Club
             float goal = LegacyPlayerCareer.ExperienceForLevel(level);
             var caption = TextAt(experience, "Text");
             caption.gameObject.SetActive(true);
+            caption.enabled = true;
             caption.text = "EXP";
             TextAt(experience, "ExpText").text = $"+{Mathf.FloorToInt(reward)}";
             var baseBar = (RectTransform)experience.Find("ProgressBg/Base");
             var rewardBar = (RectTransform)experience.Find("ProgressBg/Add");
-            baseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Clamp01(current / goal) * ExperienceWidth);
+            float initial = Mathf.Clamp01(current / goal);
+            baseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, initial * ExperienceWidth);
             rewardBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                Mathf.Clamp01((current + reward) / goal) * ExperienceWidth);
+                (Mathf.Clamp01((current + reward) / goal) - initial) * ExperienceWidth);
             experience.Find("LevelUp").gameObject.SetActive(current + reward >= goal);
         }
 

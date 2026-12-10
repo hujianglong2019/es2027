@@ -171,6 +171,7 @@ namespace ESportsClub.Club
                 var player = career.PracticeMember(member);
                 int level = member == 0 ? career.PlayerRole.level : player.level;
                 text.gameObject.SetActive(true);
+                text.enabled = true;
                 text.text = $"Lv.{level}";
                 text.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
