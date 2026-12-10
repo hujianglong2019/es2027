@@ -4,6 +4,8 @@ using UnityEngine;
 
 namespace ESportsClub.Simulation
 {
+    public enum LegacyCareerChessRetreatBlocker { None, Teamfight, DefendingSide, RecentlyHurt, Unavailable }
+
     public sealed class LegacyCareerChessAttack
     {
         public int AttackerSide { get; }
@@ -78,14 +80,16 @@ namespace ESportsClub.Simulation
         public LegacyCareerChessEventKind Kind { get; }
         public int AttackingSide { get; }
         public int WinnerSide { get; }
+        public bool AttackerEscaped { get; }
         public IReadOnlyList<LegacyCareerChessParticipantResult> Participants { get; }
 
         internal LegacyCareerChessOutcome(LegacyCareerChessEventKind kind, int attackingSide, int winnerSide,
-            LegacyCareerChessParticipantResult[] participants)
+            LegacyCareerChessParticipantResult[] participants, bool attackerEscaped)
         {
             Kind = kind;
             AttackingSide = attackingSide;
             WinnerSide = winnerSide;
+            AttackerEscaped = attackerEscaped;
             Participants = Array.AsReadOnly(participants);
         }
     }
@@ -135,6 +139,28 @@ namespace ESportsClub.Simulation
                 defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed);
             FinishTurn(0);
             CheckForOutcome();
+            return true;
+        }
+
+        public LegacyCareerChessRetreatBlocker GetRetreatBlocker(int side)
+        {
+            if (!CanFight || IsComplete || !HasSurvivors(0) || !HasSurvivors(1))
+                return LegacyCareerChessRetreatBlocker.Unavailable;
+            if (input.Kind == LegacyCareerChessEventKind.Teamfight)
+                return LegacyCareerChessRetreatBlocker.Teamfight;
+            if (side != input.AttackingSide)
+                return LegacyCareerChessRetreatBlocker.DefendingSide;
+            foreach (Actor actor in actors)
+                if (actor.Side == side && actor.IsAlive && actor.SafeRounds < 2)
+                    return LegacyCareerChessRetreatBlocker.RecentlyHurt;
+            return LegacyCareerChessRetreatBlocker.None;
+        }
+
+        public bool TryRetreat(int side)
+        {
+            if (GetRetreatBlocker(side) != LegacyCareerChessRetreatBlocker.None)
+                return false;
+            EndEncounter(1 - side, true);
             return true;
         }
 
@@ -204,6 +230,7 @@ namespace ESportsClub.Simulation
                 defender.DamageTaken += damage;
             }
 
+            defender.SafeRounds = 0;
             defender.Health = Mathf.Max(0, defender.Health - damage);
             if (defender.IsAlive)
                 return false;
@@ -271,6 +298,11 @@ namespace ESportsClub.Simulation
                     if (actor.IsAlive && actor.Side == winningSide && InDanger(actor, actor.Location))
                         return;
 
+            EndEncounter(winningSide, false);
+        }
+
+        private void EndEncounter(int winningSide, bool attackerEscaped)
+        {
             var results = new LegacyCareerChessParticipantResult[actors.Count];
             for (int index = 0; index < results.Length; index++)
             {
@@ -283,13 +315,20 @@ namespace ESportsClub.Simulation
                 {
                     spirit = actor.Kills * (actor.Side == input.AttackingSide ? 20 : 30);
                     stress = !actor.IsAlive && actor.Side != input.AttackingSide ? 10 : 0;
+                    if (attackerEscaped)
+                    {
+                        if (actor.Side == winningSide)
+                            spirit += 20;
+                        else
+                            stress += 20;
+                    }
                 }
                 else if (winningSide == input.AttackingSide)
                 {
                     spirit = actor.Side == winningSide ? 30 : 0;
                     stress = actor.Side == winningSide ? 0 : 20;
                 }
-                else if (actor.Side != winningSide)
+                else if (!attackerEscaped && actor.Side != winningSide)
                     spirit = 50;
 
                 results[index] = new LegacyCareerChessParticipantResult(actor.Side, actor.Participant, actor.Level,
@@ -298,7 +337,7 @@ namespace ESportsClub.Simulation
             }
 
             activeIndex = -1;
-            Outcome = new LegacyCareerChessOutcome(input.Kind, input.AttackingSide, winningSide, results);
+            Outcome = new LegacyCareerChessOutcome(input.Kind, input.AttackingSide, winningSide, results, attackerEscaped);
         }
 
         private bool HasSurvivors(int side)

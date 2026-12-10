@@ -80,6 +80,7 @@ namespace ESportsClub.Simulation
                 activeIndex = index;
                 actor.TurnOrigin = actor.Location;
                 actor.MoveRemaining = actor.Participant.MoveRange;
+                actor.SafeRounds++;
                 turns++;
                 return true;
             }
@@ -290,6 +291,7 @@ namespace ESportsClub.Simulation
             internal bool IsAlive => Health > 0;
             internal int MoveRemaining;
             internal int TurnsTaken;
+            internal int SafeRounds = 2;
             internal int ResetTurns;
             internal float ResetValue;
 
