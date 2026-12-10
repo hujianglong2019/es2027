@@ -86,6 +86,13 @@ namespace ESportsClub.Editor
                     "Normal date advancement must finish both plans and open the original mandatory team report.");
                 var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
                 ((Dropdown)ReadRegionalCup(mailbox, "category")).value = 2;
+                void OpenTrainingLetter()
+                {
+                    var row = mailbox.GetComponentsInChildren<Button>().First(button =>
+                        button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text == "选手训练报告");
+                    row.onClick.Invoke();
+                }
+                OpenTrainingLetter();
                 Click("Next Training Report Member");
                 Click("Previous Training Report Member");
                 advance.onClick.Invoke();
