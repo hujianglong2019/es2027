@@ -437,7 +437,7 @@ namespace ESportsClub.Club
         private void ClosePlayerEditor()
         {
             teamInit.RefreshPlayerEdits();
-            EnableTeamInput();
+            teamInit.SetInputEnabled(true);
         }
 
         private void OpenStaffEditor(LegacyOpeningStaff.Role role)
@@ -449,7 +449,7 @@ namespace ESportsClub.Club
         private void CloseStaffEditor()
         {
             teamInit.RefreshStaffEdits();
-            EnableTeamInput();
+            teamInit.SetInputEnabled(true);
         }
 
         private void ReturnToForm()
