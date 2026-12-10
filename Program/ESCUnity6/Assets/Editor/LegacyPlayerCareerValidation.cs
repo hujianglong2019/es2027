@@ -237,7 +237,7 @@ namespace ESportsClub.Editor
                 Click("Confirm Player Career Training Plan");
                 Require(host.GetComponentsInChildren<Button>().Count(button =>
                     button.name.StartsWith("Select Player Career Training Hero ", StringComparison.Ordinal)) == 30 &&
-                    !Control<Button>("Confirm Player Career Training Hero").IsInteractable(),
+                    !host.GetComponentsInChildren<Button>().Any(button => button.name == "Confirm Player Career Training Hero"),
                     "Original plan 10001 must expose the full career hero roster and require a choice.");
                 Click("Return to Player Career Training Plan");
                 Click("Confirm Player Career Training Plan");
