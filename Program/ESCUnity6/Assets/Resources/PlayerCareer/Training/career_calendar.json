@@ -1,0 +1,315 @@
+{
+  "authoredDays": [
+    "calendar:digA:2",
+    "calendar:train:start00",
+    "calendar:train:start00",
+    "calendar:train:start00"
+  ],
+  "story": [
+    {
+      "id": "calendar:day:transition",
+      "next": [],
+      "action": "CareerCalendarTransition"
+    },
+    {
+      "id": "calendar:noon:transition",
+      "next": [],
+      "action": "CareerCalendarTransition"
+    },
+    {
+      "id": "calendar:evening:transition",
+      "next": [],
+      "action": "CareerCalendarTransition"
+    },
+    {
+      "id": "calendar:digA:2",
+      "next": [
+        "calendar:digA:4"
+      ],
+      "text": "IceSword、Anword……对了，还有{player:nickname}你们三个过来一下。",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digA:4",
+      "next": [
+        "calendar:digA:6"
+      ],
+      "text": "今天的训练内容是配合IceSword支援中路，在每一次小规模团战时掌握对中路的优势或者防止中路劣势的进一步扩散。",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digA:6",
+      "next": [
+        "calendar:digA:8"
+      ],
+      "text": "……喂，IceSword，你今天怎么没什么精神？",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digA:8",
+      "next": [
+        "calendar:digA:10"
+      ],
+      "text": "啊，教练，我昨天熬了个通宵……",
+      "actor": 18
+    },
+    {
+      "id": "calendar:digA:10",
+      "next": [
+        "calendar:digA:12"
+      ],
+      "text": "都跟你们说过多少回了，该训练的时候训练，该休息的时候……",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digA:12",
+      "next": [
+        "calendar:digA:14"
+      ],
+      "text": "通宵打游戏来着……",
+      "actor": 18
+    },
+    {
+      "id": "calendar:digA:14",
+      "next": [
+        "calendar:digA:16"
+      ],
+      "text": "唉……怎么说你好呢。总之，训练你也不能落下。",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digA:16",
+      "next": [
+        "calendar:digA:18"
+      ],
+      "text": "以后你可给我少熬点夜，你说今天要是有比赛不就全耽误了。",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digA:18",
+      "next": [
+        "calendar:digA:20"
+      ],
+      "text": "唉，麻烦……知道了知道了，今天不是没有比赛吗。",
+      "actor": 18
+    },
+    {
+      "id": "calendar:digA:20",
+      "next": [
+        "calendar:train:start00"
+      ],
+      "text": "那你也得给我……行了，训练吧！",
+      "actor": 16
+    },
+    {
+      "id": "calendar:digB:2",
+      "next": [
+        "calendar:digB:4"
+      ],
+      "text": "训练进行中……",
+      "actor": 0
+    },
+    {
+      "id": "calendar:digB:4",
+      "next": [
+        "calendar:digB:6"
+      ],
+      "text": "呼叫Anword！呼叫{player:nickname}！",
+      "actor": 18
+    },
+    {
+      "id": "calendar:digB:6",
+      "next": [
+        "calendar:digB:8"
+      ],
+      "text": "中路顶不住了！请求支援！",
+      "actor": 18
+    },
+    {
+      "id": "calendar:digB:8",
+      "next": [
+        "calendar:digB:10"
+      ],
+      "text": "我们马上过去……",
+      "actor": 21
+    },
+    {
+      "id": "calendar:digB:10",
+      "next": [
+        "calendar:digB:12"
+      ],
+      "text": "{player:nickname}要不……我们先帮打野把这个buff收掉吧？",
+      "actor": 21
+    },
+    {
+      "id": "calendar:digB:12",
+      "next": [
+        "calendar:digB:20",
+        "calendar:digB:28",
+        "calendar:digB:37"
+      ],
+      "choices": [
+        "专注自身",
+        "前往中路帮助IceSword",
+        "前往野区和Anword收掉buff"
+      ]
+    },
+    {
+      "id": "calendar:digB:20",
+      "next": [
+        "calendar:digB:22"
+      ],
+      "text": "留在下路不断收掉兵线提供了坚实的经济收入。感觉对经济收入的理解和实行有了提升。",
+      "actor": 0
+    },
+    {
+      "id": "calendar:digB:22",
+      "next": [
+        "calendar:digB:26"
+      ],
+      "action": "CalendarTrainingAward"
+    },
+    {
+      "id": "calendar:digB:26",
+      "next": [
+        "calendar:train:end01"
+      ],
+      "text": "训练结束了。",
+      "actor": 0
+    },
+    {
+      "id": "calendar:digB:28",
+      "next": [
+        "calendar:digB:30"
+      ],
+      "text": "中路一塔被打掉之前，驱逐了敌人，并主动开团打开局面，让IceSword拿到了五杀。",
+      "actor": 0
+    },
+    {
+      "id": "calendar:digB:30",
+      "next": [
+        "calendar:digB:26"
+      ],
+      "action": "CalendarTrainingAward"
+    },
+    {
+      "id": "calendar:digB:37",
+      "next": [
+        "calendar:digB:39"
+      ],
+      "text": "虽然IceSword被卖，但中路的损失赢得了更多的打野机会，收掉了双方所有野区。",
+      "actor": 0
+    },
+    {
+      "id": "calendar:digB:39",
+      "next": [
+        "calendar:digB:26"
+      ],
+      "action": "CalendarTrainingAward"
+    },
+    {
+      "id": "calendar:train:start00",
+      "next": [
+        "calendar:train:start01"
+      ],
+      "text": "战队的日常训练要开始了。"
+    },
+    {
+      "id": "calendar:train:start01",
+      "next": [
+        "calendar:train:plan"
+      ],
+      "text": "请选择合适的训练计划和英雄。"
+    },
+    {
+      "id": "calendar:train:plan",
+      "next": [
+        "calendar:train:hero"
+      ],
+      "action": "TrainingPlan"
+    },
+    {
+      "id": "calendar:train:hero",
+      "next": [
+        "calendar:train:start02"
+      ],
+      "action": "TrainingHero"
+    },
+    {
+      "id": "calendar:train:common02",
+      "next": [
+        "calendar:train:common03"
+      ],
+      "text": "使用英雄： {training:hero} 开始了训练。"
+    },
+    {
+      "id": "calendar:train:start02",
+      "next": [
+        "calendar:train:start03"
+      ],
+      "text": "使用英雄： {training:hero} 开始了训练。"
+    },
+    {
+      "id": "calendar:train:common03",
+      "next": [
+        "calendar:train:end01"
+      ],
+      "text": "训练进行中......"
+    },
+    {
+      "id": "calendar:train:start03",
+      "next": [
+        "calendar:digB:2"
+      ],
+      "text": "训练进行中......"
+    },
+    {
+      "id": "calendar:train:end01",
+      "next": [
+        "calendar:train:end02"
+      ],
+      "text": "经过一段时间......"
+    },
+    {
+      "id": "calendar:train:end02",
+      "next": [
+        "calendar:train:result"
+      ],
+      "text": "训练有收获了！"
+    },
+    {
+      "id": "calendar:train:result",
+      "next": [
+        "calendar:train:stamina"
+      ],
+      "action": "TrainingResult"
+    },
+    {
+      "id": "calendar:train:stamina",
+      "next": [
+        "calendar:train:end03"
+      ],
+      "text": "行动值减少{training:stamina}"
+    },
+    {
+      "id": "calendar:train:end03",
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "text": "战队日常训练结束了。"
+    },
+    {
+      "id": "calendar:noon:free",
+      "next": [
+        "calendar:evening:transition"
+      ],
+      "action": "CalendarNoonFree"
+    },
+    {
+      "id": "calendar:friendly:close",
+      "next": [],
+      "text": "一直训练到很晚，精疲力尽。简单洗漱就上床睡觉了。",
+      "action": "CalendarFriendlyClose"
+    }
+  ]
+}

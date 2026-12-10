@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        internal const int DailyFriendlyAllowance = 1;
+
+        [Serializable]
+        internal struct CareerCalendarProgress
+        {
+            public int dayOffset, ladderBaseline, trainingReward;
+            public TrainingProgress training;
+            public int[] priorTrainingHeroes;
+            public CoachProgress coach;
+        }
+
+        [Serializable]
+        private sealed class CalendarDefinition
+        {
+            public string[] authoredDays;
+            public StoryNode[] story;
+        }
+
+        private static CalendarDefinition calendarDefinition;
+        private static CalendarDefinition CareerCalendar => calendarDefinition ??= JsonUtility.FromJson<CalendarDefinition>(
+            Resources.Load<TextAsset>("PlayerCareer/Training/career_calendar").text);
+        private static IEnumerable<StoryNode> CalendarNodes => CareerCalendar.story;
+        private static bool IsCareerCalendarNode(string node) => node.StartsWith("calendar:", StringComparison.Ordinal);
+        private static bool CalendarEveningState(string node) => node == "calendar:friendly:close";
+        private static bool IsCalendarTraining(string node) => node.StartsWith("calendar:train:", StringComparison.Ordinal);
+
+        internal bool HasCalendarDay => current.calendar.dayOffset > 0;
+        internal int CareerDayOffset => current.calendar.dayOffset;
+        internal int CalendarLadderBaseline => current.calendar.ladderBaseline;
+        internal TrainingProgress CalendarTraining => current.calendar.training;
+        internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder;
+        internal bool CanAdvanceEveningCalendar => (Node.id == "evening3:free" || CalendarEveningState(Node.id)) &&
+            !HasPendingLadder && current.calendar.dayOffset < CareerCalendar.authoredDays.Length;
+        internal int DailyPracticeRemaining => Math.Max(0,
+            DailyFriendlyAllowance - EveningPracticeReceipts.Count(receipt => receipt.dayOffset == CareerDayOffset));
+
+        private static DateTime CareerDateFor(Checkpoint save) => save.calendar.dayOffset > 0
+            ? Original.Starts.AddDays(2 + save.calendar.dayOffset) : DateFor(save.node);
+
+        internal bool TryAdvanceEveningCalendar()
+        {
+            if (!CanAdvanceEveningCalendar)
+                return false;
+            var next = current;
+            var previousDays = next.calendar.priorTrainingHeroes ?? Array.Empty<int>();
+            if (next.calendar.dayOffset != 0)
+                next.calendar.priorTrainingHeroes = previousDays.Append(next.calendar.training.hero).ToArray();
+            next.calendar.dayOffset++;
+            next.calendar.training = default;
+            next.calendar.ladderBaseline = LadderHistory.Count;
+            Commit(next, "calendar:day:transition");
+            return true;
+        }
+
+        internal bool TryContinueCareerCalendarTransition()
+        {
+            if (Node.action != "CareerCalendarTransition")
+                return false;
+            string next = Node.id switch
+            {
+                "calendar:day:transition" => CareerCalendar.authoredDays[current.calendar.dayOffset - 1],
+                "calendar:noon:transition" => "calendar:noon:free",
+                "calendar:evening:transition" => "evening3:free",
+                _ => null
+            };
+            if (next == null)
+                return false;
+            Commit(current, next);
+            return true;
+        }
+
+        internal bool TryAdvanceCalendarTrainingAward()
+        {
+            if (Node.action != "CalendarTrainingAward" || current.calendar.dayOffset != 1 || current.calendar.trainingReward != 0)
+                return false;
+            int winner = Node.id switch
+            {
+                "calendar:digB:22" => 0,
+                "calendar:digB:30" => 18,
+                "calendar:digB:39" => 21,
+                _ => -1
+            };
+            if (winner < 0)
+                return false;
+            var next = current;
+            next.calendar.trainingReward = winner + 1;
+            Commit(next, Node.next.Single());
+            return true;
+        }
+
+        private void CommitCalendarTraining(TrainingProgress session, string destination)
+        {
+            var next = current;
+            next.calendar.training = session;
+            if (destination == "calendar:train:start02" && next.calendar.dayOffset != 1)
+                destination = "calendar:train:common02";
+            Commit(next, destination);
+        }
+
+        private static void ChargeCalendarTraining(ref Checkpoint next, string destination)
+        {
+            if (destination == "calendar:train:result")
+                next.calendar.training.charged = true;
+        }
+
+        private float CalendarTrainingExperience(int memberId)
+        {
+            int days = (current.calendar.priorTrainingHeroes?.Length ?? 0) + (current.calendar.training.settled ? 1 : 0);
+            return (TeamMembers().Contains(memberId) ? days * Training.plan.exp : 0) +
+                (current.calendar.trainingReward == memberId + 1 ? 20 : 0);
+        }
+
+        private int CalendarTrainingUnderstanding(int heroId) => CalendarTrainingUnderstanding(current, heroId);
+
+        private static int CalendarTrainingUnderstanding(Checkpoint save, int heroId) =>
+            (save.calendar.priorTrainingHeroes?.Count(hero => hero == heroId) ?? 0) * Training.plan.understand +
+            (save.calendar.training.settled && save.calendar.training.hero == heroId ? Training.plan.understand : 0);
+
+        private static bool ValidCareerCalendar(Checkpoint save)
+        {
+            var calendar = save.calendar;
+            var history = calendar.priorTrainingHeroes ?? Array.Empty<int>();
+            if (!ValidCoach(save))
+                return false;
+            if (calendar.dayOffset == 0)
+                return (!IsCareerCalendarNode(save.node) || CalendarEveningState(save.node)) && calendar.ladderBaseline == 0 &&
+                    calendar.trainingReward == 0 && history.Length == 0 && calendar.training.Equals(default(TrainingProgress));
+            if (calendar.dayOffset < 1 || calendar.dayOffset > CareerCalendar.authoredDays.Length ||
+                (!IsCareerCalendarNode(save.node) && save.node != "evening3:free" && !IsEveningPracticeNode(save.node)) ||
+                calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
+                calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
+                history.Length != calendar.dayOffset - 1 || history.Any(id => !Training.heroes.Any(hero => hero.id == id)))
+                return false;
+            if (calendar.dayOffset != 1 && (save.node.StartsWith("calendar:dig", StringComparison.Ordinal) ||
+                save.node == "calendar:train:start02"))
+                return false;
+
+            var training = calendar.training;
+            bool plan = training.plan == Training.plan.id;
+            bool selected = plan && Training.heroes.Any(hero => hero.id == training.hero);
+            if (save.node is "calendar:day:transition" or "calendar:train:plan" or "calendar:train:start00" or
+                "calendar:train:start01" || save.node.StartsWith("calendar:digA:", StringComparison.Ordinal))
+                return training.Equals(default(TrainingProgress));
+            if (save.node == "calendar:train:hero")
+                return plan && training.hero == 0 && !training.charged && !training.settled;
+            if (save.node == "calendar:train:result")
+                return selected && training.charged && !training.settled && calendar.trainingReward != 0;
+            if (save.node is "calendar:train:stamina" or "calendar:train:end03" or "calendar:noon:transition" or
+                "calendar:noon:free" or "calendar:evening:transition" or "evening3:free" || IsEveningPracticeNode(save.node) ||
+                CalendarEveningState(save.node))
+                return selected && training.charged && training.settled && calendar.trainingReward != 0;
+            return selected && !training.charged && !training.settled;
+        }
+    }
+}

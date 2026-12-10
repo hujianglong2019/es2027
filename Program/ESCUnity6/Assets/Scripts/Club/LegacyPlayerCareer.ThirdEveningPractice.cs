@@ -18,7 +18,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct EveningPracticeReceipt
         {
-            public int opponent, seed, hero, priorLadderGames;
+            public int opponent, seed, hero, priorLadderGames, dayOffset;
             public PracticeResultProgress result;
             public int[] starters;
             public float[] experience;
@@ -41,14 +41,14 @@ namespace ESportsClub.Club
             id = "evening3:" + stage, action = action, next = new[] { "evening3:" + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
 
-        private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node);
+        private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) || IsCareerCalendarNode(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
-        internal bool CanChooseEveningPracticeOpponent => Node.id == "evening3:free" && !HasPendingLadder;
+        internal bool CanChooseEveningPracticeOpponent => CanVisitEveningCoach && DailyPracticeRemaining > 0;
         internal int CompletedEveningPracticeCount => current.eveningPractice.receipts?.Length ?? 0;
         internal PracticeDefinition ActivePracticeOpponent => PracticeOpponentFor(current.practice.opponent);
         private IReadOnlyList<EveningPracticeReceipt> EveningPracticeReceipts => current.eveningPractice.receipts ??
@@ -131,21 +131,22 @@ namespace ESportsClub.Club
             {
                 opponent = next.practice.opponent, seed = next.practice.simulationSeed,
                 hero = PracticeRewardHero, starters = starters, result = next.practiceResult,
-                experience = starters.Select(PracticeExperienceReward).ToArray(), priorLadderGames = LadderHistory.Count
+                experience = starters.Select(PracticeExperienceReward).ToArray(), priorLadderGames = LadderHistory.Count,
+                dayOffset = CareerDayOffset
             };
             next.eveningPractice.receipts = EveningPracticeReceipts.Append(receipt).ToArray();
             SettleThirdEveningFirstWin(ref next.thirdEvening, receipt.opponent, receipt.result.Won);
-            ReturnToEvening(next);
+            ReturnToEvening(next, "calendar:friendly:close");
             return true;
         }
 
-        private void ReturnToEvening(Checkpoint next)
+        private void ReturnToEvening(Checkpoint next, string destination = "evening3:free")
         {
             next.practice = next.eveningPractice.openingPractice;
             next.practiceResult = next.eveningPractice.openingResult;
             next.eveningPractice.openingPractice = default;
             next.eveningPractice.openingResult = default;
-            Commit(next, "evening3:free");
+            Commit(next, destination);
         }
 
         private PracticeResultProgress OpeningPracticeResult => IsEveningPractice ? current.eveningPractice.openingResult : current.practiceResult;
@@ -185,6 +186,7 @@ namespace ESportsClub.Club
                 opening.practice = openingState;
                 opening.practiceResult = openingResult;
                 if (!ValidPractice(opening) || !ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == save.practice.opponent) ||
+                    receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset) ||
                     receipts.Any(receipt => receipt.seed == save.practice.simulationSeed))
                     return false;
             }
@@ -195,12 +197,16 @@ namespace ESportsClub.Club
             var distinctSeeds = new HashSet<int>();
             var allowed = Original.roster.Append(0).ToHashSet();
             int previousLadderGames = 0;
+            int previousDay = -1;
             foreach (var receipt in receipts)
             {
                 if (receipt.priorLadderGames < previousLadderGames ||
-                    receipt.priorLadderGames > (save.ladder.history?.Length ?? 0))
+                    receipt.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
+                    receipt.dayOffset < 0 || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
+                    receipt.dayOffset > 0 && receipt.dayOffset == previousDay)
                     return false;
                 previousLadderGames = receipt.priorLadderGames;
+                previousDay = receipt.dayOffset;
                 if (!ThirdEvening.practiceTeams.Any(team => team.id == receipt.opponent) ||
                     receipt.seed <= 0 || !distinctSeeds.Add(receipt.seed) ||
                     receipt.starters == null || receipt.starters.Length != 5 ||
@@ -212,7 +218,8 @@ namespace ESportsClub.Club
                     return false;
                 SettleThirdEveningFirstWin(ref rewardState, receipt.opponent, receipt.result.Won);
             }
-            return rewardState.defeatedTeams == save.thirdEvening.defeatedTeams;
+            return rewardState.defeatedTeams == save.thirdEvening.defeatedTeams && (!CalendarEveningState(save.node) ||
+                receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset));
         }
 
         private static bool ValidReceiptExperience(EveningPracticeReceipt receipt)
