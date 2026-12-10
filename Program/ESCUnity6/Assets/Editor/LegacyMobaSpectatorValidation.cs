@@ -311,8 +311,8 @@ namespace ESportsClub.Editor
             var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Fields).Invoke(saved, null);
             typeof(LegacyOpeningHomeView).GetMethod("Show", Fields, null,
                 new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null).Invoke(home, new object[] { restored, date });
-            var fixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod("FindScheduledPlayerFixture", Fields)
-                .Invoke(restored, new object[] { date, result.Fixture.SeasonId, result.Fixture.MatchId });
+            var fixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod("GetScheduledPlayerFixture", Fields)
+                .Invoke(restored, new object[] { date });
             Require(home.ShowMobaResult(restored.GetMobaResult(fixture)), "A restored result must open its replay entry.");
             var resultPage = home.transform.Find("MOBA Result/Result Panel");
             var watch = resultPage.Find("Watch MOBA Replay").GetComponent<Button>();
