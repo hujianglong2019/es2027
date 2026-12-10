@@ -97,6 +97,32 @@ namespace ESportsClub.Editor
             var roster = home.GetComponentsInChildren<LegacyTeamInitView>().Single();
             Require(roster.gameObject.activeInHierarchy && tutorial.GetComponent<CanvasGroup>().alpha == 0,
                 "The tutorial club badge must open the real roster and yield input to it.");
+            var rosterGuide = roster.transform.Find("Manager Roster Tutorial");
+            Require(rosterGuide.GetComponentsInChildren<Text>().Any(text => text.text.Contains("战队和选手的基本信息")),
+                "The original team tutorial must begin only after entering the actual roster.");
+            Click(input, ButtonNamed(rosterGuide, "Manager Tutorial Advance"));
+            yield return null;
+            Click(input, ButtonNamed(rosterGuide, "Manager Tutorial Highlight"));
+            yield return null;
+            var profileGuide = roster.transform.Find("Manager Player Tutorial");
+            Require(profileGuide.GetComponentsInChildren<Text>().Any(text => text.text.Contains("合同状态")),
+                "The highlighted player must open the real profile and start its distinct tutorial.");
+            var profile = roster.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            var ability = (Button)typeof(LegacyOpeningPlayerDetail).GetField("abilityTab", Flags).GetValue(profile);
+            Require(ability.interactable, "The profile tutorial must start on the real overview tab.");
+            Click(input, ButtonNamed(profileGuide, "Manager Tutorial Advance"));
+            yield return null;
+            Click(input, ButtonNamed(profileGuide, "Manager Tutorial Highlight"));
+            yield return null;
+            Require(!ability.interactable && profileGuide.GetComponentsInChildren<Text>().Any(text => text.text.Contains("5条基本属性")),
+                "The highlighted button must open the genuine player ability tab.");
+            for (int page = 0; page < 2; page++)
+            {
+                Click(input, ButtonNamed(profileGuide, "Manager Tutorial Advance"));
+                yield return null;
+            }
+            Require(profileGuide == null && tutorial.GetComponent<CanvasGroup>().alpha == 0,
+                "Completing the nested tutorial leaves the roster open and the home tutorial suspended.");
             var back = (Button)typeof(LegacyTeamInitView).GetField("back", Flags).GetValue(roster);
             Click(input, back);
             yield return null;
@@ -131,13 +157,14 @@ namespace ESportsClub.Editor
 
             var saved = Invoke(league, "CaptureCheckpoint", league.OpeningDate);
             string json = JsonUtility.ToJson(saved);
-            Require(json.Contains("\"managerTutorial\":{\"enabled\":true,\"home\":true,\"calendar\":true}"),
-                "The actual manager checkpoint must carry approval and both completion flags.");
+            Require(json.Contains("\"managerTutorial\":{\"enabled\":true,\"home\":true,\"calendar\":true,\"roster\":true,\"player\":true}"),
+                "The actual manager checkpoint must carry approval and all four completion flags.");
             VerifyReopen(json, saved.GetType(), false);
+            VerifyReopen(json.Replace(",\"roster\":true,\"player\":true", string.Empty), saved.GetType(), false);
             VerifyReopen(Regex.Replace(json, ",\"managerTutorial\":\\{[^}]+\\}", ""), saved.GetType(), false);
             VerifyReopen(json.Replace("\"home\":true", "\"home\":false"), saved.GetType(), true);
             VerifyReopen(json.Replace("\"home\":true", "\"home\":false").Replace("\"enabled\":true", "\"enabled\":false"), saved.GetType(), false);
-            Debug.Log("Manager tutorial Play Mode passed: original welcome, real roster, day control step, live calendar, same-career completion, disabled and old save compatibility.");
+            Debug.Log("Manager tutorial Play Mode passed: original welcome, real roster and player ability tab, day control step, live calendar, same-career completion, disabled and old save compatibility.");
 
             void VerifyReopen(string document, Type type, bool expectGuide)
             {

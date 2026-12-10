@@ -733,6 +733,7 @@ namespace ESportsClub.Club
             }
             roster.transform.SetAsLastSibling();
             roster.ShowConfirmedRoster(league, "LTPL", currentDate);
+            roster.ShowManagerTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
         }
 
         private void OpenBusiness(LegacyOpeningLeague.PlayerFixture fixture)

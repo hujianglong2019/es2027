@@ -10,7 +10,7 @@ namespace ESportsClub.Club
 
     internal sealed class LegacyManagerTutorial
     {
-        internal enum Sequence { Home, Calendar }
+        internal enum Sequence { Home, Calendar, Roster, Player }
 
         [Serializable]
         internal sealed class Saved
@@ -18,6 +18,8 @@ namespace ESportsClub.Club
             public bool enabled;
             public bool home;
             public bool calendar;
+            public bool roster;
+            public bool player;
         }
 
         private Saved state = new();
@@ -26,18 +28,33 @@ namespace ESportsClub.Club
         internal void SetEnabled(bool on) => state.enabled = on;
         internal static void SetGlobalEnabled(bool on) => PlayerPrefs.SetInt("tutorial", on ? 1 : 0);
 
-        internal bool ShouldShow(Sequence sequence) => state.enabled && !(sequence == Sequence.Home ? state.home : state.calendar);
+        internal bool ShouldShow(Sequence sequence) => state.enabled && (sequence switch
+        {
+            Sequence.Home => !state.home,
+            Sequence.Calendar => !state.calendar,
+            Sequence.Roster => !state.roster,
+            Sequence.Player => !state.player,
+            _ => false
+        });
 
         internal void Finish(Sequence sequence)
         {
-            if (sequence == Sequence.Home)
-                state.home = true;
-            else
-                state.calendar = true;
+            switch (sequence)
+            {
+                case Sequence.Home: state.home = true; break;
+                case Sequence.Calendar: state.calendar = true; break;
+                case Sequence.Roster: state.roster = true; break;
+                case Sequence.Player: state.player = true; break;
+            }
         }
 
-        internal Saved Capture() => new() { enabled = state.enabled, home = state.home, calendar = state.calendar };
-        internal void Restore(Saved saved) => state = saved == null ? new Saved() :
-            new Saved { enabled = saved.enabled, home = saved.home, calendar = saved.calendar };
+        internal Saved Capture() => Copy(state);
+        internal void Restore(Saved saved) => state = saved == null ? new Saved() : Copy(saved);
+
+        private static Saved Copy(Saved value) => new()
+        {
+            enabled = value.enabled, home = value.home, calendar = value.calendar,
+            roster = value.roster, player = value.player
+        };
     }
 }

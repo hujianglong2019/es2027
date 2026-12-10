@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
-    public sealed class LegacyTeamInitView : MonoBehaviour
+    public sealed partial class LegacyTeamInitView : MonoBehaviour
     {
         private const int MembersPerRow = 5;
         private enum Detail { Player, Coach, Observer }
@@ -156,7 +156,11 @@ namespace ESportsClub.Club
                     new Vector2(i % MembersPerRow * step.x, -(i / MembersPerRow) * step.y);
                 card.name = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 int index = i;
-                card.BindSelection(() => ShowMemberDetail(index));
+                card.BindSelection(() =>
+                {
+                    ShowMemberDetail(index);
+                    ShowManagerPlayerTutorial();
+                });
                 cards[i] = card;
             }
             return cards;

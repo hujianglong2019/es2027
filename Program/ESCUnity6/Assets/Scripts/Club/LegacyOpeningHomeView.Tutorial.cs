@@ -19,6 +19,8 @@ namespace ESportsClub.Club
                 managerTutorial.Cancel();
             managerTutorial = null;
             schedule?.CancelTutorial();
+            if (roster != null)
+                roster.CancelManagerTutorial();
             CheckpointChanged?.Invoke(currentDate);
         }
 

@@ -33,6 +33,11 @@ namespace ESportsClub.Club
         [SerializeField] private string followersLabel, startingLabel, salaryFormat, valueLabel;
         private bool hasHeroes = true;
 
+        internal Button TutorialOverviewTab => overviewTab;
+        internal Button TutorialAbilityTab => abilityTab;
+        internal RectTransform TutorialProfile => scroll.viewport;
+        internal RectTransform TutorialAbilitySummary => (RectTransform)ability.transform;
+
         private void Awake()
         {
             heading.richText = false;
