@@ -323,7 +323,9 @@
     },
     {
       "id": "afternoonComplete",
-      "next": [],
+      "next": [
+        "evening:2"
+      ],
       "action": "AfternoonComplete"
     }
   ],

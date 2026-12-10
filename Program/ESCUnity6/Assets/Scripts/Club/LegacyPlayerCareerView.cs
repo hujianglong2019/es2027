@@ -35,6 +35,7 @@ namespace ESportsClub.Club
         private IReadOnlyList<LegacyPlayerCareerStore.Entry> entries;
         private LegacyPlayerCareer career;
         private LegacyPlayerCareerTrainingView training;
+        private LegacyPlayerCareerPracticeView practice;
         private int page, logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
@@ -275,9 +276,17 @@ namespace ESportsClub.Club
                 training.Show(career);
                 return;
             }
+            if (node.action is "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial")
+            {
+                SetPanel(null);
+                practice ??= new LegacyPlayerCareerPracticeView(root, font, Progress, Show);
+                notice.transform.SetAsLastSibling();
+                practice.Show(career);
+                return;
+            }
 
             SetPanel(story);
-            string time = career.Date == LegacyPlayerCareer.Original.Starts ? "  晚上" :
+            string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ? "  晚上" :
                 LegacyPlayerCareer.IsAfternoon(node.id) ? "  中午" : "  上午";
             date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + time;
             var role = career.PlayerRole;
@@ -302,7 +311,11 @@ namespace ESportsClub.Club
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 _ => career.Substitute(node.text)
             };
-            advanceCaption.text = node.action switch { "OpenMap" => "前往战队基地", "Rest" => "休息", "OpeningComplete" => "开始午间日程", _ => "继续" };
+            advanceCaption.text = node.action switch
+            {
+                "OpenMap" => "前往战队基地", "Rest" => "休息", "OpeningComplete" => "开始午间日程",
+                "AfternoonComplete" => "前往晚间训练赛", _ => "继续"
+            };
             if (hasChoices)
                 for (int index = 0; index < node.choices.Length; index++)
                 {
@@ -340,6 +353,7 @@ namespace ESportsClub.Club
             teamForm.gameObject.SetActive(panel == teamForm);
             saves.gameObject.SetActive(panel == saves);
             training?.Hide();
+            practice?.Hide();
         }
 
         private static RectTransform Load(string name, Transform parent) =>

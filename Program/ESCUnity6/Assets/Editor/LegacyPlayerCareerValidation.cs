@@ -157,8 +157,9 @@ namespace ESportsClub.Editor
                 int Understanding(int hero) => (int)InvokeRegionalCup(CurrentCareer(), "HeroUnderstanding", hero);
                 int Stamina() => (int)ReadRegionalCup(CurrentCareer(), "Stamina");
 
-                string oldSlot = Regex.Replace(final, ",\"training\":\\{[^}]+\\},\"researchStep\":0", "");
-                Require(!oldSlot.Contains("\"training\""), "The career validation must exercise the old v1 JSON shape.");
+                string oldSlot = Regex.Replace(final, ",\"training\":\\{[^}]+\\},\"researchStep\":0,\"practice\":\\{[^}]+\\}", "");
+                Require(!oldSlot.Contains("\"training\"") && !oldSlot.Contains("\"practice\""),
+                    "The career validation must exercise the old v1 JSON shape.");
                 File.WriteAllText(playerFile, oldSlot);
                 ReopenStory();
                 for (int i = 0; i < 6; i++) Click("Advance Player Career Story");
@@ -219,10 +220,52 @@ namespace ESportsClub.Editor
                 ReopenStory();
                 Require(Control<Text>("Player Career Line").text.Contains("\u665a\u4e0a") &&
                     Stamina() == 50 && Understanding(28) == 5 && Understanding(1) == 0 && Experience(0) == 4 &&
-                    !host.GetComponentsInChildren<Button>().Any(button => button.name == "Advance Player Career Story") &&
                     File.ReadAllText(clubFile) == clubData,
                     "Finishing the tutorial must retain only earned rewards and land at the real first training-match boundary.");
-                Debug.Log("Standalone player career Play Mode passed: original chapter, registration and team, legacy v1 resume, original plan and 30 training heroes, staged payout, six-member experience, and research tutorial replay.");
+                string prePractice = Regex.Replace(File.ReadAllText(playerFile), ",\"practice\":\\{[^}]+\\}", "");
+                File.WriteAllText(playerFile, prePractice);
+                ReopenStory();
+                for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
+                Require(Control<Text>("Times").text.EndsWith("1/3", StringComparison.Ordinal) &&
+                    host.GetComponentsInChildren<Text>().Any(text => text.text == "Gaint") &&
+                    host.GetComponentsInChildren<RectTransform>().Count(item =>
+                        item.name.StartsWith("Career Practice Opponent ", StringComparison.Ordinal)) == 5,
+                    "The evening scene must offer the original single BO1 opponent with five named roles, and show the original practice count.");
+                Click("Confirm Player Career Practice Opponent");
+                Require(Control<RectTransform>("Career Practice Starter 0").Find("Name").GetComponent<Text>().text == "FFFFire" &&
+                    Control<RectTransform>("Career Practice Rival 4").Find("Name").GetComponent<Text>().text == "BigEye" &&
+                    Control<Text>("BO").text == "BO1", "The pre-match overview must expose both real five-player lineups.");
+                Click("Swap Player Career Starter 0");
+                Click("Choose Player Career Lineup Slot 5");
+                ReopenStory();
+                Require(Control<RectTransform>("Career Practice Starter 0").Find("Name").GetComponent<Text>().text == "Get" &&
+                    Control<Text>("Player Career Practice Reserve").text.EndsWith("FFFFire", StringComparison.Ordinal),
+                    "Swapping one starter with reserve must update both positions and persist through reload.");
+                Click("Confirm Player Career Practice Lineup");
+                Require(!Control<Button>("Edit Player Career Ban Priorities").IsInteractable(),
+                    "The original automatic mode must leave manual priorities locked.");
+                Click("Set Player Career Draft CustomAuto");
+                Click("Edit Player Career Ban Priorities");
+                Click("Select Player Career Draft Hero 9");
+                Click("Select Player Career Draft Hero 5");
+                Click("Confirm Player Career Hero Priorities");
+                Click("Edit Player Career Pick Priorities 0");
+                Click("Select Player Career Draft Hero 17");
+                Click("Select Player Career Draft Hero 21");
+                Click("Confirm Player Career Hero Priorities");
+                ReopenStory();
+                var bans = RegionalCupItems(ReadRegionalCup(CurrentCareer(), "PracticeBans")).Cast<int>();
+                var picks = RegionalCupItems(InvokeRegionalCup(CurrentCareer(), "PracticePicks", 19)).Cast<int>();
+                Require(bans.SequenceEqual(new[] { 9, 5 }) && picks.SequenceEqual(new[] { 17, 21 }),
+                    "Confirming custom automatic BP must persist ordered ban and per-member pick preferences.");
+                Click("Proceed to Player Career Draft Tutorial");
+                ReopenStory();
+                Require(ReadRegionalCup(CurrentCareer(), "EffectivePracticeDraftMode").ToString() == "Hand" &&
+                    Control<Text>("Player Career First Draft Phase").text.Contains("Gaint") &&
+                    Stamina() == 50 && Experience(0) == 4 && Understanding(28) == 5 &&
+                    File.ReadAllText(clubFile) == clubData,
+                    "The original first tutorial must open in Hand mode and resume without simulating or awarding a match.");
+                Debug.Log("Standalone player career Play Mode passed: creation and legacy v1 resume, original training, staged payout, research tutorial, original Gaint lineup and saved pre-match BP.");
             }
             finally
             {

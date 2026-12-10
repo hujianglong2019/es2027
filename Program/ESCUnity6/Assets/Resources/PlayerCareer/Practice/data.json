@@ -1,0 +1,459 @@
+{
+  "id": 100,
+  "name": "Gaint",
+  "logo": "PlayerCareer/Practice/opponent_team_100",
+  "maxDaily": 3,
+  "todayAvailable": 1,
+  "bestOf": 1,
+  "opponents": [
+    {
+      "id": -1000001,
+      "role": 1000001,
+      "position": 0,
+      "level": 1,
+      "name": "Grrr",
+      "nickname": "Grrr",
+      "portrait": "PlayerCareer/Practice/rival_1000001",
+      "ability": [
+        3.0,
+        4.0,
+        2.0,
+        4.0,
+        2.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 3,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 4,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": -1000002,
+      "role": 1000002,
+      "position": 1,
+      "level": 1,
+      "name": "CelerD",
+      "nickname": "CelerD",
+      "portrait": "PlayerCareer/Practice/rival_1000002",
+      "ability": [
+        3.0,
+        2.0,
+        3.0,
+        4.0,
+        3.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 3,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 5,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": -1000003,
+      "role": 1000003,
+      "position": 2,
+      "level": 1,
+      "name": "BigFoot",
+      "nickname": "BigFoot",
+      "portrait": "PlayerCareer/Practice/rival_1000003",
+      "ability": [
+        4.0,
+        3.0,
+        3.0,
+        2.0,
+        3.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 11,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 12,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": -1000004,
+      "role": 1000004,
+      "position": 3,
+      "level": 1,
+      "name": "HugeMouth",
+      "nickname": "HugeMouth",
+      "portrait": "PlayerCareer/Practice/rival_1000004",
+      "ability": [
+        1.0,
+        5.0,
+        5.0,
+        2.0,
+        2.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 23,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 8,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": -1000005,
+      "role": 1000005,
+      "position": 4,
+      "level": 1,
+      "name": "BigEye",
+      "nickname": "BigEye",
+      "portrait": "PlayerCareer/Practice/rival_1000005",
+      "ability": [
+        1.0,
+        1.0,
+        3.0,
+        5.0,
+        5.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 9,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 22,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    }
+  ],
+  "squad": [
+    {
+      "id": 0,
+      "role": 9901,
+      "position": 0,
+      "level": 1,
+      "name": "",
+      "nickname": "",
+      "portrait": "PlayerCareer/Practice/player_0",
+      "ability": [
+        4.0,
+        6.0,
+        5.0,
+        6.0,
+        4.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 5,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 6,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "role": 1,
+      "position": 0,
+      "level": 1,
+      "name": "王豪成",
+      "nickname": "FFFFire",
+      "portrait": "PlayerCareer/Practice/player_17",
+      "ability": [
+        4.0,
+        6.0,
+        5.0,
+        6.0,
+        4.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 5,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 6,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 13,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "role": 4,
+      "position": 1,
+      "level": 1,
+      "name": "周望",
+      "nickname": "Watch",
+      "portrait": "PlayerCareer/Practice/player_20",
+      "ability": [
+        6.0,
+        4.0,
+        4.0,
+        5.0,
+        6.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 3,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 4,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 6,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "role": 2,
+      "position": 2,
+      "level": 1,
+      "name": "苏凌云",
+      "nickname": "IceSword",
+      "portrait": "PlayerCareer/Practice/player_18",
+      "ability": [
+        6.0,
+        4.0,
+        5.0,
+        6.0,
+        4.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 11,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 12,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 14,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "role": 5,
+      "position": 3,
+      "level": 1,
+      "name": "杨小石",
+      "nickname": "Anword",
+      "portrait": "PlayerCareer/Practice/player_21",
+      "ability": [
+        6.0,
+        4.0,
+        5.0,
+        6.0,
+        4.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 23,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 24,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 8,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "role": 3,
+      "position": 4,
+      "level": 1,
+      "name": "陈然",
+      "nickname": "Get",
+      "portrait": "PlayerCareer/Practice/player_19",
+      "ability": [
+        4.0,
+        4.0,
+        5.0,
+        6.0,
+        6.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 27,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 9,
+          "level": 1,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 28,
+          "level": 1,
+          "character": 1
+        }
+      ]
+    }
+  ],
+  "story": [
+    {
+      "id": "evening:2",
+      "text": "训练赛一会就要开始了。",
+      "actor": 16,
+      "next": [
+        "evening:4"
+      ]
+    },
+    {
+      "id": "evening:4",
+      "text": "大家不用太紧张，这是我们第一次合作。",
+      "actor": 16,
+      "next": [
+        "evening:6"
+      ]
+    },
+    {
+      "id": "evening:6",
+      "text": "主要还是希望大家能熟悉彼此，加油！！！",
+      "actor": 16,
+      "next": [
+        "evening:8"
+      ]
+    },
+    {
+      "id": "evening:8",
+      "text": "选择一只战队作为训练对手。",
+      "next": [
+        "practice:opponent"
+      ]
+    },
+    {
+      "id": "practice:opponent",
+      "action": "PracticeOpponent",
+      "next": [
+        "practice:lineup"
+      ]
+    },
+    {
+      "id": "practice:lineup",
+      "action": "PracticeLineup",
+      "next": [
+        "practice:preferences"
+      ]
+    },
+    {
+      "id": "practice:preferences",
+      "action": "PracticePreferences",
+      "next": [
+        "practice:tutorial"
+      ]
+    },
+    {
+      "id": "practice:tutorial",
+      "action": "PracticeTutorial",
+      "next": []
+    }
+  ],
+  "preferenceNotes": [
+    "全自动：比赛时会根据己方与对方英雄熟练度自动进行禁用 & 选用",
+    "自定义自动：比赛时会根据下方优先级设置自动进行禁用 & 选用",
+    "手动：比赛时手动进行禁用 & 选用"
+  ],
+  "tutorial": [
+    "BP规则现在就不改了，让我们快速开始。"
+  ],
+  "banSides": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+  ],
+  "pickOrder": [
+    0,
+    10,
+    11,
+    1,
+    2,
+    12,
+    13,
+    3,
+    4,
+    14
+  ]
+}

@@ -60,6 +60,7 @@ namespace ESportsClub.Club
             public string node, name, nickname, team, logo;
             public TrainingProgress training;
             public int researchStep;
+            public PracticeProgress practice;
         }
 
         private static Definition definition;
@@ -90,7 +91,7 @@ namespace ESportsClub.Club
         }
 
         internal static DateTime DateFor(string node) =>
-            node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" || IsAfternoon(node) ?
+            node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" || IsAfternoon(node) || IsEvening(node) ?
                 Original.Starts.AddDays(1) : Original.Starts;
 
         internal static bool CanResume(Checkpoint save)
@@ -99,9 +100,10 @@ namespace ESportsClub.Club
                 (uint)save.position >= Original.roles.Length || !StoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
-                !ValidTraining(save))
+                !ValidTraining(save) || !ValidPractice(save))
                 return false;
-            bool teamFounded = IsAfternoon(save.node) || save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
+            bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) ||
+                save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
             return teamFounded ? ValidName(save.team) && Original.logoNames.Contains(save.logo) :
                 string.IsNullOrEmpty(save.team) && string.IsNullOrEmpty(save.logo);
         }
@@ -125,6 +127,11 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<int> TeamMembers()
         {
+            return current.practice.lineup is { Length: > 0 } ? Array.AsReadOnly(current.practice.lineup) : InitialTeamMembers();
+        }
+
+        private int[] InitialTeamMembers()
+        {
             var roster = Original.roster.Append(0).ToArray();
             if (HasPlayer)
                 (roster[current.position], roster[^1]) = (roster[^1], roster[current.position]);
@@ -135,7 +142,8 @@ namespace ESportsClub.Club
         {
             var node = Node;
             if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam" or
-                "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial")
+                "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial" or
+                "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial")
                 return false;
             Commit(current, node.next[choice]);
             return true;

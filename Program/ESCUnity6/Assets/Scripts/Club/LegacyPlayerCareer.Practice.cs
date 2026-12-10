@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        internal enum DraftMode { FullAuto, CustomAuto, Hand }
+
+        [Serializable]
+        internal sealed class PracticeDefinition
+        {
+            public int id, bestOf, maxDaily, todayAvailable;
+            public string name, logo;
+            public PracticePlayer[] opponents, squad;
+            public StoryNode[] story;
+            public string[] preferenceNotes, tutorial;
+            public int[] banSides, pickOrder;
+        }
+
+        [Serializable]
+        internal sealed class PracticePlayer
+        {
+            public int id, role, position, level;
+            public string name, nickname, portrait;
+            public float[] ability;
+            public Skill[] skills;
+        }
+
+        [Serializable]
+        internal struct PracticeProgress
+        {
+            public int opponent;
+            public int[] lineup, bans;
+            public DraftMode mode;
+            public HeroPreferences[] picks;
+        }
+
+        [Serializable]
+        internal struct HeroPreferences
+        {
+            public int member;
+            public int[] heroes;
+        }
+
+        private static PracticeDefinition practiceDefinition;
+        internal static PracticeDefinition Practice => practiceDefinition ??= JsonUtility.FromJson<PracticeDefinition>(
+            Resources.Load<TextAsset>("PlayerCareer/Practice/data").text);
+
+        internal static bool IsEvening(string node) =>
+            node.StartsWith("evening:", StringComparison.Ordinal) || node.StartsWith("practice:", StringComparison.Ordinal);
+
+        internal PracticePlayer PracticeMember(int id) =>
+            (id < 0 ? Practice.opponents : Practice.squad).Single(item => item.id == id);
+        internal DraftMode PreferredDraftMode => current.practice.mode;
+        internal DraftMode EffectivePracticeDraftMode => Node.action == "PracticeTutorial" ? DraftMode.Hand : PreferredDraftMode;
+        internal IReadOnlyList<int> PracticeBans => Array.AsReadOnly(current.practice.bans ?? Array.Empty<int>());
+        internal IReadOnlyList<int> PracticePicks(int memberId) =>
+            Array.AsReadOnly(current.practice.picks?.FirstOrDefault(entry => entry.member == memberId).heroes ?? Array.Empty<int>());
+
+        internal bool SelectPracticeOpponent(int id)
+        {
+            if (Node.action != "PracticeOpponent" || id != Practice.id || current.practice.opponent != 0)
+                return false;
+            var next = current;
+            next.practice.opponent = id;
+            next.practice.lineup = InitialTeamMembers();
+            Commit(next, Node.next[0]);
+            return true;
+        }
+
+        internal bool SwapPracticeLineup(int first, int second)
+        {
+            if (Node.action != "PracticeLineup" || first == second ||
+                (uint)first >= current.practice.lineup.Length || (uint)second >= current.practice.lineup.Length)
+                return false;
+
+            var lineup = (int[])current.practice.lineup.Clone();
+            (lineup[first], lineup[second]) = (lineup[second], lineup[first]);
+            var next = current;
+            next.practice.lineup = lineup;
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool ConfirmPracticeLineup()
+        {
+            if (Node.action != "PracticeLineup")
+                return false;
+            Commit(current, Node.next[0]);
+            return true;
+        }
+
+        internal bool SetPracticeDraftMode(DraftMode mode)
+        {
+            if (Node.action != "PracticePreferences" || !Enum.IsDefined(typeof(DraftMode), mode))
+                return false;
+            var next = current;
+            next.practice.mode = mode;
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool SavePracticeBans(IReadOnlyList<int> heroes) => SavePracticePreferences(-1, heroes);
+
+        internal bool SavePracticePicks(int member, IReadOnlyList<int> heroes) => SavePracticePreferences(member, heroes);
+
+        private bool SavePracticePreferences(int member, IReadOnlyList<int> heroes)
+        {
+            if (Node.action != "PracticePreferences" || PreferredDraftMode != DraftMode.CustomAuto ||
+                member != -1 && !TeamMembers().Take(5).Contains(member) || !ValidHeroes(heroes))
+                return false;
+            var next = current;
+            if (member == -1)
+                next.practice.bans = heroes.ToArray();
+            else
+            {
+                var existing = next.practice.picks ?? Array.Empty<HeroPreferences>();
+                next.practice.picks = existing.Where(entry => entry.member != member)
+                    .Append(new HeroPreferences { member = member, heroes = heroes.ToArray() }).ToArray();
+            }
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool EnterPracticeTutorial()
+        {
+            if (Node.action != "PracticePreferences")
+                return false;
+            Commit(current, Node.next[0]);
+            return true;
+        }
+
+        private static bool ValidPractice(Checkpoint save)
+        {
+            var state = save.practice;
+            if (save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial"))
+                return state.opponent == 0 && (state.lineup?.Length ?? 0) == 0 && (state.bans?.Length ?? 0) == 0 &&
+                    (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto;
+            if (state.opponent != Practice.id || state.lineup == null ||
+                !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
+                !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()))
+                return false;
+            if (save.node == "practice:lineup")
+                return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
+            var picks = state.picks ?? Array.Empty<HeroPreferences>();
+            return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
+                picks.All(entry => state.lineup.Take(5).Contains(entry.member) && ValidHeroes(entry.heroes));
+        }
+
+        private static bool ValidHeroes(IReadOnlyList<int> heroes) => heroes != null && heroes.Count <= 6 &&
+            heroes.Distinct().Count() == heroes.Count && heroes.All(id => Training.heroes.Any(hero => hero.id == id));
+    }
+}
