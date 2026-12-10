@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -58,12 +59,7 @@ namespace ESportsClub.Editor
             var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
             Require(ReferenceEquals(board, Invoke(match, "CreatePendingBoard")) && board.CanFight,
                 "The ready event must initialize one board with the shared simulation RNG and real combat rules.");
-            for (int step = 0; step < 10000 && board.Outcome == null; step++)
-            {
-                board.Advance(0.25f);
-                board.TryAutoTurn();
-            }
-            var outcome = board.Outcome;
+            var outcome = ResolveAiBoard(board);
             Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome) &&
                 !(bool)Invoke(match, "TryApplyChessOutcome", outcome) && Read(match, "PendingEncounter") == null,
                 "A resolved board must commit its actual outcome once and resume outside the paused event.");
@@ -80,16 +76,58 @@ namespace ESportsClub.Editor
                 $"board result side {outcome.WinnerSide}, then live tick {field.TickCount}.");
         }
 
-        private static object CreatePractice(int simulationSeed)
+        public static void RunFull()
+        {
+            var match = CreatePractice(0, playerBenched: true);
+            var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
+            var events = new List<(LegacyCareerChessEventKind Kind, int Tick)>();
+            while (Read(match, "Result") == null && field.TickCount < 2400)
+            {
+                while (Read(match, "PendingEncounter") == null && Read(match, "Result") == null && field.TickCount < 2400)
+                    Require((bool)Invoke(match, "AdvanceTick") || Read(match, "Result") != null,
+                        "Unpaused career map must advance until a board or the original terminal rule.");
+                var encounter = Read(match, "PendingEncounter");
+                if (encounter == null)
+                    break;
+                var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
+                var outcome = ResolveAiBoard(board);
+                Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome),
+                    $"The benched-player run must resolve the actual AI board at tick {field.TickCount}.");
+                events.Add((outcome.Kind, field.TickCount));
+            }
+            var result = Read(match, "Result");
+            Require(result is LegacyMobaMatchClock.Finish && events.Any(e => e.Kind == LegacyCareerChessEventKind.Gank) &&
+                events.Any(e => e.Kind == LegacyCareerChessEventKind.Teamfight && e.Tick >= 300),
+                "The continued original career maps and battles must naturally reach a terminal result.");
+            var finish = (LegacyMobaMatchClock.Finish)result;
+            Require(finish.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed &&
+                field.GetTower(1 - finish.WinnerSide, LegacyMobaTowerType.Nexus).IsDead,
+                "The seeded full-award-free practice run must finish on an actual opposing nexus destruction.");
+            Debug.Log($"Gaint practice finished at tick {field.TickCount}, {finish.Reason}, winner side {finish.WinnerSide}. " +
+                $"Events {string.Join(", ", events.Select(e => $"{e.Kind}@{e.Tick}"))}.");
+        }
+
+        private static LegacyCareerChessOutcome ResolveAiBoard(LegacyCareerChessBoard board)
+        {
+            for (int step = 0; step < 10000 && board.Outcome == null; step++)
+            {
+                board.Advance(0.25f);
+                board.TryAutoTurn();
+            }
+            return board.Outcome;
+        }
+
+        private static object CreatePractice(int simulationSeed, bool playerBenched = false)
         {
             var assembly = typeof(LegacyOpeningLeague).Assembly;
             var careerType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
             var saveType = careerType.GetNestedType("Checkpoint", BindingFlags.NonPublic);
-            const string json = "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"practice:chess\"," +
+            string json = "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"practice:chess\"," +
                 "\"name\":\"Career\",\"nickname\":\"Live\",\"team\":\"Practice\",\"logo\":\"teamlogo_1\"," +
                 "\"training\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true},\"researchStep\":20," +
-                "\"practice\":{\"opponent\":100,\"lineup\":[17,20,18,21,0,19],\"draftSeed\":1729,\"draftTurn\":16," +
-                "\"setupUnlocked\":3,\"tactics\":[0,3,0,0,0,0,0,0,1,1]}}";
+                "\"practice\":{\"opponent\":100,\"lineup\":[17,20,18,21," + (playerBenched ? "19,0" : "0,19") +
+                "],\"draftSeed\":1729,\"draftTurn\":16,\"setupUnlocked\":3,\"tactics\":[0,3,0,0,0,0,0,0,1," +
+                (playerBenched ? "0" : "1") + "]}}";
             var saved = JsonUtility.FromJson(json, saveType);
             var constructor = careerType.GetConstructors(Instance).Single();
             var career = constructor.Invoke(new[] { null, saved });
