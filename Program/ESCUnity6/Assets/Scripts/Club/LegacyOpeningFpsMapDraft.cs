@@ -71,6 +71,7 @@ namespace ESportsClub.Club
                 orderIndicators[i] = item.Find("Panel/Image").gameObject;
                 item.Find("Panel/Random").gameObject.SetActive(false);
                 LegacyOpeningFpsPresentation.Badge(item, "Panel/Team", teams[Side(i)], league, named: false);
+                item.Find("Panel/Team").gameObject.SetActive(true);
             }
 
             var mapTemplate = page.Find("MapSelect/Content/Map");
