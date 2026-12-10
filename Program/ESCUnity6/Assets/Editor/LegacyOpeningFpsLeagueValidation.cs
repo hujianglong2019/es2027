@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
@@ -13,6 +14,65 @@ namespace ESportsClub.Editor
 {
     public static class LegacyOpeningFpsLeagueValidation
     {
+        public static void RunSeason()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", Game.FPS, 2, Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("FPS season", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, identity, 17729, 38467);
+            league.SelectLeague(31);
+            league.ConfirmTeam();
+            int played = 0, friendlies = 0, settledAi = 0;
+            var scores = new List<string>();
+            for (DateTime day = league.OpeningDate; day <= league.RegularSeasonEndDate; day = day.AddDays(1))
+            {
+                settledAi += league.AdvanceAiMatchesThrough(day);
+                if (league.GetDuePlayerFixture(day, _ => false) is not { } fixture)
+                    continue;
+                var lineup = league.GetFpsLineups(fixture);
+                int seed = unchecked((int)fixture.Date.Ticks ^ fixture.Team1Id * 397 ^ fixture.Team2Id ^ (int)Read(fixture, "MatchId"));
+                var simulation = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed,
+                    SimulationRoster(lineup.Player), SimulationRoster(lineup.Opponent)));
+                var frame = simulation.Capture();
+                for (int tick = 0; !frame.WinnerSide.HasValue && tick < 25000; tick++)
+                {
+                    simulation.AdvanceTick();
+                    if (simulation.Rounds.Count > (frame.LastRound?.Round ?? 0))
+                        frame = simulation.Capture();
+                }
+                Require(frame.WinnerSide.HasValue && league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore) &&
+                    league.GetDuePlayerFixture(day, _ => false) == null,
+                    $"A native FPS match must settle once on {day:yyyy-MM-dd}.");
+                if (fixture.IsFriendly)
+                    friendlies++;
+                else
+                    played++;
+                scores.Add($"{frame.FirstScore}-{frame.SecondScore}");
+            }
+
+            var closing = league.RegularSeasonEndDate;
+            var standings = league.GetStandings(closing);
+            Require(played == 22 && friendlies == 2 && settledAi == 110 && standings.SettledMatches == 132 &&
+                standings.Rows.All(row => row.Wins + row.Losses == 22),
+                "The first Asian FPS split must complete its 22 native player rounds and 110 background fixtures.");
+            var (loaded, loadedDay) = Reload(league, closing);
+            Require(loadedDay == closing && loaded.GetStandings(closing).Rows.SequenceEqual(standings.Rows) &&
+                loaded.GetStandings(closing).SettledMatches == 132 && loaded.AdvanceAiMatchesThrough(closing) == 0,
+                "The completed FPS split must restore its exact final standings with no duplicate settlement.");
+            foreach (var date in league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct())
+            {
+                var original = league.GetFpsMatchResult((LegacyOpeningLeague.PlayerFixture)Invoke(league, "GetScheduledPlayerFixture", date));
+                var restored = loaded.GetFpsMatchResult((LegacyOpeningLeague.PlayerFixture)Invoke(loaded, "GetScheduledPlayerFixture", date));
+                Require(restored != null && (original.Seed, original.PlayerRounds, original.OpponentRounds) ==
+                    (restored.Seed, restored.PlayerRounds, restored.OpponentRounds),
+                    $"The archived FPS score and replay seed must survive reloading {date:yyyy-MM-dd}.");
+            }
+            Debug.Log($"Original FPS season validated: {friendlies} native friendlies, {played} native league matches, " +
+                $"{settledAi} background results, final date {closing:yyyy-MM-dd}. Scores {string.Join(", ", scores)}.");
+        }
+
+        private static LegacyFpsStarter[] SimulationRoster(IEnumerable<LegacyOpeningLeague.LeagueMember> members) =>
+            members.Select(member => new LegacyFpsStarter(member.Id, member.Draft.PlayerIdentity.Nickname, member.Draft.Abilities)).ToArray();
+
         public static void Run()
         {
             var config = LegacyOpeningConfig.Load("CHN", Game.FPS, 2, Finance.Normal);
