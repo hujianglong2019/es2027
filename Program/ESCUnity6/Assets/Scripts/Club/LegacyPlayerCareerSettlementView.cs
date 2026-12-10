@@ -99,7 +99,11 @@ namespace ESportsClub.Club
             calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
             if (newDay)
                 PlayCalendarCue("calendar_turn");
-            TextAt(timePanel.transform, "Content/Date").text = $"{state.Date.Month}月{state.Date.Day}日";
+            var dateLabel = TextAt(timePanel.transform, "Content/Date");
+            dateLabel.text = $"{state.Date.Month}月{state.Date.Day}日";
+            // Keep the original evening offset clear of the larger Chinese time label in the Unity 6 font.
+            if (evening)
+                dateLabel.rectTransform.anchoredPosition += Vector2.up * 32f;
             TextAt(timePanel.transform, "Content/Text").text = newDay ? "上午" : evening ? "晚上" : "中午";
             timePanel.transform.Find("Bg/Moon").gameObject.SetActive(evening);
             timePanel.transform.Find("Bg/Sun").gameObject.SetActive(!evening);
