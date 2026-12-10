@@ -54,7 +54,10 @@ namespace ESportsClub.Editor
                     var actor = (LegacyMobaHeroActor)field.GetPlayers(side)[participant.Position];
                     Require(participant.MemberId == actor.MemberId && participant.HeroId == actor.Starter.HeroId &&
                         participant.Health == actor.CurrentHealth && participant.Combat?.HeroLevel == actor.ChampionLevel &&
-                        !participant.IsManual, "The first board must use the actual living combatants and the selected AI-only early period.");
+                        participant.Spirit == actor.Spirit && participant.SpiritLimit == actor.SpiritLimit &&
+                        participant.Stress == actor.Stress && participant.StressLimit == actor.StressLimit &&
+                        participant.SpiritReserve == 60 && !participant.IsManual,
+                        "The first board must use the actual combatants and their original early mental resources.");
                 }
             var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
             Require(ReferenceEquals(board, Invoke(match, "CreatePendingBoard")) && board.CanFight,
@@ -66,8 +69,9 @@ namespace ESportsClub.Editor
             foreach (var result in outcome.Participants)
             {
                 var actor = (LegacyMobaHeroActor)field.GetPlayers(result.Side)[result.Position];
-                Require(actor.IsDead != result.IsAlive && actor.Kills == result.Kills && actor.Assists == result.Assists,
-                    "The outer map must retain the chess result's true deaths, kills and assists.");
+                Require(actor.IsDead != result.IsAlive && actor.Kills == result.Kills && actor.Assists == result.Assists &&
+                    actor.Spirit == result.Spirit && actor.Stress == result.Stress,
+                    "The outer map must retain the chess result's true deaths, kills, assists, spirit and stress.");
             }
             Require((bool)Invoke(match, "AdvanceTick") && field.TickCount == assembled + 1 && Read(match, "Result") == null,
                 "Finishing one chess encounter must resume the real map without fabricating an overall match result.");
@@ -95,6 +99,9 @@ namespace ESportsClub.Editor
                 if (encounter == null)
                     break;
                 var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
+                if (request.IsLateTeamfight)
+                    Require(request.Blue.Concat(request.Red).All(member => member.SpiritReserve == 0),
+                        "Deep-late combatants must retain no spirit reserve.");
                 var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
                 var outcome = ResolveBoard(board, ref playerMoves, ref playerAttacks);
                 Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome),

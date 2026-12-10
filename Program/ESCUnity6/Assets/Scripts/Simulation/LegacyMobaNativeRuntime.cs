@@ -85,8 +85,11 @@ namespace ESportsClub.Simulation
 
         public void AssignLane(int side, Position position, Lane lane) => laneActions.AssignLane(heroes[side][(int)position], lane);
 
-        // Spirit retention gates talent selection in the career auto-battler.
-        public void ApplyPhase(LegacyMobaEventPhase phase, int spiritRetention) { }
+        public void ApplyPhase(LegacyMobaEventPhase phase, int spiritRetention)
+        {
+            if (career != null)
+                career.SpiritReserve = spiritRetention;
+        }
 
         // The opening has one live tactic chunk. Its three push tasks start on the first team tick.
         public void TickTeam(int side, int tick)

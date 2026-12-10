@@ -48,6 +48,7 @@ namespace ESportsClub.Simulation
         internal Input Input { get; }
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
         internal int TickCount => runtime.Match.Clock.TickCount;
+        internal int SpiritReserve { private get; set; }
         internal Encounter PendingEncounter { get; private set; }
         internal LegacyMobaMatchClock.Finish? Result => runtime.Match.Clock.Result;
         internal Input.Position? PlayerSlot => setup.Blue.Where(member => member.MemberId == 0)
@@ -179,7 +180,8 @@ namespace ESportsClub.Simulation
                 actor.GetAbility(LegacyMobaHeroActor.Ability.Solo), actor.GetAbility(LegacyMobaHeroActor.Ability.Teamfight),
                 member.Level, actor.SpectatorStats.Experience);
             return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
-                actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, isManual, combat);
+                actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, isManual, combat,
+                (uint)member.TalentId, actor.Spirit, actor.SpiritLimit, actor.Stress, actor.StressLimit, SpiritReserve);
         }
 
         private Input.Side CreateSide(LegacyPlayerCareer career, int side, IReadOnlyList<SetupMember> members)

@@ -153,8 +153,8 @@ namespace ESportsClub.Simulation
             RecordCareerEncounter(result);
             AddGold(result.Gold);
             AddExperience(result.Experience);
-            ChangeSpirit(result.SpiritChange);
-            ChangeStress(result.StressChange);
+            spirit = result.Spirit;
+            stress = result.Stress;
             MaximumHealth = stats.BaseHealth;
             CurrentHealth = Mathf.Clamp(result.Health, 0, MaximumHealth);
         }
