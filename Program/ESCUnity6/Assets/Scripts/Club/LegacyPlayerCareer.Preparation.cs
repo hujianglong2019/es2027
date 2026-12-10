@@ -189,7 +189,7 @@ namespace ESportsClub.Club
         private static bool MeetsHeroRequirement(LegacyPlayerCareerDraftRules.Talent talent, int hero)
         {
             var champion = LegacyPlayerCareerDraftRules.Original.champions.Single(candidate => candidate.id == hero);
-            return talent.characters.All(champion.characters.Contains);
+            return talent.characters.All(character => character == 0 || champion.characters.Contains(character));
         }
 
         private static int SetupStage(string node) => node switch

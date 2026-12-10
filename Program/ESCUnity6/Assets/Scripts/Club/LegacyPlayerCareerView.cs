@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerTrainingView training;
         private LegacyPlayerCareerPracticeView practice;
         private LegacyPlayerCareerDraftView draft;
+        private LegacyPlayerCareerPreparationView preparation;
         private int page, logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
@@ -289,12 +290,21 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "PracticeTutorial" or "PracticeDuty")
+            if (node.action == "PracticeTutorial")
             {
                 SetPanel(null);
-                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, Show);
+                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, Show, RenderStory);
                 notice.transform.SetAsLastSibling();
                 draft.Show(career);
+                return;
+            }
+
+            if (node.action is "PracticeDuty" or "PracticeTalents" or "PracticeTactics")
+            {
+                SetPanel(null);
+                preparation ??= new LegacyPlayerCareerPreparationView(root, font, Progress, Show, ReviewPracticeDraft);
+                notice.transform.SetAsLastSibling();
+                preparation.Show(career);
                 return;
             }
 
@@ -358,6 +368,13 @@ namespace ESportsClub.Club
                 logoImages[current].gameObject.SetActive(index == current);
         }
 
+        private void ReviewPracticeDraft()
+        {
+            SetPanel(null);
+            draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, Show, RenderStory);
+            draft.Show(career, review: true);
+        }
+
         private void SetPanel(RectTransform panel)
         {
             chapter.gameObject.SetActive(panel == chapter);
@@ -368,6 +385,7 @@ namespace ESportsClub.Club
             training?.Hide();
             practice?.Hide();
             draft?.Hide();
+            preparation?.Hide();
         }
 
         private static RectTransform Load(string name, Transform parent) =>

@@ -19,14 +19,14 @@ namespace ESportsClub.Club
         private readonly Transform[] clubs;
         private readonly Dictionary<int, Sprite> players, heroArt;
         private readonly Dictionary<int, string> heroNames;
-        private readonly Text phase, tip, tutorial, duty, skipCaption;
+        private readonly Text phase, tip, tutorial, skipCaption;
         private readonly Image tutorialPanel;
-        private readonly Button skip;
+        private readonly Button skip, reviewBack;
         private readonly LegacyPlayerCareerDraftPlayback playback;
         private readonly Func<Func<bool>, bool> act;
         private LegacyPlayerCareer career;
 
-        internal LegacyPlayerCareerDraftView(Transform parent, Font font, Func<Func<bool>, bool> act, Action close)
+        internal LegacyPlayerCareerDraftView(Transform parent, Font font, Func<Func<bool>, bool> act, Action close, Action returnToPreparation)
         {
             this.act = act;
             var practice = LegacyPlayerCareer.Practice;
@@ -79,9 +79,6 @@ namespace ESportsClub.Club
             tutorial.resizeTextForBestFit = true;
             tutorial.resizeTextMinSize = 16;
             tutorial.resizeTextMaxSize = 23;
-            duty = Label("Player Career Practice Duty Assignments", tutorialSurface, font, "", 22, new Vector2(.08f, .08f),
-                new Vector2(.92f, .53f));
-
             var originalSkip = board.Find("Bottom/BtnStep");
             skip = AddButton("Skip Player Career Draft Tutorial", board, font, "跳过",
                 new Vector2(.76f, .035f), new Vector2(.94f, .088f), Skip);
@@ -92,27 +89,26 @@ namespace ESportsClub.Club
             originalSkip.gameObject.SetActive(false);
             AddButton("Return from Player Career Practice Tutorial", board, font, "主菜单", new Vector2(.11f, .035f),
                 new Vector2(.24f, .088f), () => close());
+            reviewBack = AddButton("Return to Player Career Preparation", board, font, "??",
+                new Vector2(.76f, .035f), new Vector2(.94f, .088f), () => returnToPreparation());
             playback = board.gameObject.AddComponent<LegacyPlayerCareerDraftPlayback>();
             Hide();
         }
 
         internal void Hide() => board.gameObject.SetActive(false);
 
-        internal void Show(LegacyPlayerCareer currentCareer)
+        internal void Show(LegacyPlayerCareer currentCareer, bool review = false)
         {
             career = currentCareer;
             var source = LegacyPlayerCareerDraftRules.Original;
-            bool complete = career.Node.action == "PracticeDuty";
+            bool complete = review;
             bool started = career.PracticeDraftStarted;
             phase.text = $"第1场  BO{LegacyPlayerCareer.Practice.bestOf}   {career.TeamName} vs {LegacyPlayerCareer.Practice.name}";
-            tutorial.text = complete ? source.tutorial[2] :
-                started ? "" : string.Join("\n", source.tutorial.Take(2));
-            tutorialPanel.gameObject.SetActive(complete || !started);
-            tutorial.rectTransform.anchorMin = new Vector2(.08f, complete ? .53f : .12f);
-            tutorial.rectTransform.anchorMax = new Vector2(.92f, complete ? .94f : .88f);
-            duty.gameObject.SetActive(complete);
-            if (complete)
-                duty.text = string.Join("\n", career.TeamMembers().Take(5).Select((id, slot) => $"{Name(id)}    {Duties[source.slotDuties[slot]]}"));
+            tutorial.text = started ? "" : string.Join("\n", source.tutorial.Take(2));
+            tutorialPanel.gameObject.SetActive(!started);
+            tutorial.rectTransform.anchorMin = new Vector2(.08f, .12f);
+            tutorial.rectTransform.anchorMax = new Vector2(.92f, .88f);
+            reviewBack.gameObject.SetActive(review);
             skipCaption.text = "跳过";
             skip.gameObject.SetActive(!complete && !started);
 

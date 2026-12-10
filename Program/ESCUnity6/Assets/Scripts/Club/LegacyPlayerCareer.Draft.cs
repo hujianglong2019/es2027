@@ -35,8 +35,8 @@ namespace ESportsClub.Club
         [Serializable]
         internal sealed class Talent
         {
-            public int id;
-            public string name;
+            public int id, cost;
+            public string name, icon;
             public int[] characters;
         }
 
@@ -183,10 +183,20 @@ namespace ESportsClub.Club
 
     internal sealed partial class LegacyPlayerCareer
     {
+        private IReadOnlyList<LegacyPlayerCareerDraftRules.Decision> draftDecisions =
+            Array.Empty<LegacyPlayerCareerDraftRules.Decision>();
         internal bool PracticeDraftStarted => current.practice.draftSeed > 0;
         internal int PracticeDraftTurn => current.practice.draftTurn;
-        internal IReadOnlyList<LegacyPlayerCareerDraftRules.Decision> PracticeDraftDecisions =>
-            LegacyPlayerCareerDraftRules.Play(current.practice.draftSeed, current.practice.lineup, PlayerRole.id, PracticeDraftTurn);
+        internal IReadOnlyList<LegacyPlayerCareerDraftRules.Decision> PracticeDraftDecisions
+        {
+            get
+            {
+                if (draftDecisions.Count != PracticeDraftTurn)
+                    draftDecisions = LegacyPlayerCareerDraftRules.Play(
+                        current.practice.draftSeed, current.practice.lineup, PlayerRole.id, PracticeDraftTurn);
+                return draftDecisions;
+            }
+        }
 
         internal bool BeginPracticeDraft() => BeginPracticeDraft(UnityEngine.Random.Range(1, int.MaxValue));
 
