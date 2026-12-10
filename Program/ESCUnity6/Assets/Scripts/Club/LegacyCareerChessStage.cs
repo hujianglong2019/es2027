@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Simulation;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyCareerChessStage : IDisposable
+    {
+        private const string AssetsPath = "PlayerCareer/Chess/";
+        private const int SceneLayer = 31;
+        private static readonly Vector3 StageOrigin = new Vector3(-3000, -1500, 3000);
+        private static readonly Color MoveColor = new Color(0, .904f, .985f, .373f);
+        private static readonly Color AttackColor = new Color(1f, .2f, .26f, .48f);
+        private static readonly Color PathColor = new Color(.94f, .78f, .33f, .72f);
+
+        private readonly GameObject stage;
+        private readonly Camera camera;
+        private readonly Mesh grass, dirt;
+        private readonly Mesh[] obstacles;
+        private readonly Material grassMaterial, dirtMaterial, obstacleMaterial;
+        private readonly Sprite tileOutline, shadow, targetZone, redTower, blueTower;
+        private readonly Dictionary<int, Sprite> heroSprites = new Dictionary<int, Sprite>();
+        private readonly Dictionary<Vector2Int, SpriteRenderer> marks = new Dictionary<Vector2Int, SpriteRenderer>();
+        private SpriteRenderer[] heroes;
+        private SpriteRenderer[] rings;
+        private Vector3 gridOrigin;
+        private int width, height;
+        private GameObject content;
+
+        internal RenderTexture Texture { get; }
+
+        internal LegacyCareerChessStage()
+        {
+            var terrain = Resources.LoadAll<Mesh>(AssetsPath + "Terrain/Terrain_Cubes");
+            var props = Resources.LoadAll<Mesh>(AssetsPath + "Terrain/Cube_Props");
+            grass = MeshByName(terrain, "Grass_01");
+            dirt = MeshByName(terrain, "Dirt");
+            obstacles = new[] { MeshByName(props, "Tree_01"), MeshByName(props, "Props_Rock"), MeshByName(props, "Bush") };
+            grassMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Grass");
+            dirtMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Dirt");
+            obstacleMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Props");
+            var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI");
+            tileOutline = atlas.Single(sprite => sprite.name == "bg_gezi");
+            targetZone = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "bg_16");
+            shadow = Resources.Load<Sprite>(AssetsPath + "Terrain/shadow_1");
+            blueTower = Resources.Load<Sprite>(AssetsPath + "Terrain/tower_blue");
+            redTower = Resources.Load<Sprite>(AssetsPath + "Terrain/tower_red");
+
+            stage = NewObject("Original Career Chess Terrain and Pieces", null, StageOrigin);
+            camera = NewObject("Original Career Chess Camera", stage.transform, Vector3.zero).AddComponent<Camera>();
+            camera.enabled = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.16f, .24f, .27f);
+            camera.cullingMask = 1 << SceneLayer;
+            camera.fieldOfView = 30f;
+            camera.nearClipPlane = .1f;
+            camera.farClipPlane = 90f;
+            Texture = new RenderTexture(1600, 900, 24)
+            {
+                name = "Career Chess Terrain",
+                antiAliasing = camera.enabled ? 2 : 1
+            };
+            camera.targetTexture = Texture;
+            Light("WarChess key light", new Vector3(50f, -165f, 0f), .9f);
+            Light("WarChess fill light", new Vector3(23.416f, -230.025f, -336.566f), .58f);
+            stage.SetActive(false);
+        }
+
+        internal void SetVisible(bool visible) => stage.SetActive(visible);
+
+        internal int TerrainCellCount { get; private set; }
+
+        internal void Build(LegacyCareerChessFrame frame)
+        {
+            if (content != null)
+            {
+                content.SetActive(false);
+                Object.Destroy(content);
+            }
+            content = NewObject("Career Chess Battlefield", stage.transform, StageOrigin);
+            marks.Clear();
+            (width, height) = (frame.Width, frame.Height);
+            float originX = -(width / 2) + .5f, originZ = -(height / 2) + .5f;
+            gridOrigin = StageOrigin + new Vector3(originX, 0, originZ);
+
+            camera.transform.rotation = Quaternion.Euler(33.725f, -182.1f, 0);
+            float distance = Mathf.Max(15.3f, width * 1.52f, height * 1.95f);
+            var center = Point(new Vector2((width - 1) * .5f, (height - 1) * .5f), .36f);
+            camera.transform.position = center - camera.transform.forward * distance;
+
+            var board = NewObject("Original Grass, Dirt and Obstacle Meshes", content.transform, StageOrigin).transform;
+            TerrainCellCount = 0;
+            Vector2Int? tower = null;
+            for (int y = -3; y < height + 3; y++)
+                for (int x = -3; x < width + 3; x++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    bool onMap = InBounds(cell);
+                    var tile = onMap ? frame.Tiles[y * width + x] : LegacyCareerChessTile.Border;
+                    bool border = (tile & LegacyCareerChessTile.Border) != 0;
+                    bool isTower = (tile & LegacyCareerChessTile.Tower) != 0;
+                    bool obstacle = (tile & LegacyCareerChessTile.Obstacle) != 0;
+                    int variant = (x + 3) * 19 + (y + 3) * 23;
+
+                    bool isDirt = isTower || variant % 11 == 0;
+                    MeshObject(onMap ? $"Career Chess Terrain {x} {y}" : "Original Background Terrain",
+                        board, isDirt ? dirt : grass, isDirt ? dirtMaterial : grassMaterial, Point(cell, -.5f));
+                    if (onMap)
+                        TerrainCellCount++;
+                    if (!border)
+                        Surface("Original Board Cell Outline", board, tileOutline, Point(cell, .012f), .84f,
+                            new Color(.319f, .904f, .173f, .55f));
+                    if (isTower && !tower.HasValue)
+                        tower = cell;
+                    if (obstacle || border && variant % 13 == 0)
+                    {
+                        int index = variant % obstacles.Length;
+                        var prop = MeshObject("Original Chess Obstacle", board, obstacles[index], obstacleMaterial, Point(cell, -.24f));
+                        prop.transform.localScale = Vector3.one * (index == 0 ? 1f : 1.5f);
+                    }
+                }
+
+            if (tower.HasValue)
+            {
+                var coordinate = new Vector2(tower.Value.x + .5f, tower.Value.y + .5f);
+                Surface("Original Tower Shadow", board, shadow, Point(coordinate, .016f), 1.5f, Color.white);
+                Billboard("Original Defense Tower", board, frame.AttackingSide == 0 ? redTower : blueTower,
+                    Point(coordinate, .81f), 1.46f, Color.white);
+            }
+
+            heroes = new SpriteRenderer[frame.Pieces.Count];
+            rings = new SpriteRenderer[heroes.Length];
+            var pieces = NewObject("Original Chess Hero Portraits", content.transform, StageOrigin).transform;
+            for (int index = 0; index < frame.Pieces.Count; index++)
+            {
+                var piece = frame.Pieces[index];
+                heroes[index] = Billboard($"Career Chess Hero {piece.Side} {piece.Participant.Position}", pieces,
+                    Hero(piece.Participant.HeroId), Point(piece.Location, .5f), .93f, Color.white);
+                rings[index] = Surface($"Career Chess Side Marker {piece.Side} {piece.Participant.Position}", pieces, targetZone,
+                    Point(piece.Location, .029f), .78f, SideColor(piece.Side, .75f));
+            }
+        }
+
+        internal void RenderPieces(LegacyCareerChessFrame frame, Func<LegacyCareerChessPiece, bool> alive)
+        {
+            for (int index = 0; index < frame.Pieces.Count; index++)
+            {
+                var piece = frame.Pieces[index];
+                bool visible = alive(piece);
+                heroes[index].gameObject.SetActive(visible);
+                rings[index].gameObject.SetActive(visible);
+                if (!visible)
+                    continue;
+                heroes[index].transform.position = Point(piece.Location, .54f);
+                var ring = rings[index];
+                ring.transform.position = Point(piece.Location, .029f);
+                ring.color = SideColor(piece.Side, index == frame.ActiveIndex ? .94f : .58f);
+            }
+        }
+
+        internal void Highlight(IReadOnlyList<Vector2Int> cells, bool attacking, IReadOnlyList<Vector2Int> path = null)
+        {
+            foreach (var mark in marks.Values)
+                mark.gameObject.SetActive(false);
+            foreach (var cell in cells)
+                ShowMark(cell, attacking ? AttackColor : MoveColor);
+            if (path != null)
+                foreach (var step in path)
+                    ShowMark(step, PathColor);
+        }
+
+        internal bool TryPick(Vector2 viewport, out Vector2Int cell)
+        {
+            var ray = camera.ViewportPointToRay(viewport);
+            var plane = new Plane(Vector3.up, StageOrigin + Vector3.up * .02f);
+            if (!plane.Raycast(ray, out float distance))
+            {
+                cell = default;
+                return false;
+            }
+            Vector3 local = ray.GetPoint(distance) - gridOrigin;
+            cell = new Vector2Int(Mathf.RoundToInt(local.x), Mathf.RoundToInt(local.z));
+            return InBounds(cell);
+        }
+
+        internal Vector2 Viewport(Vector2Int cell, float elevation) => camera.WorldToViewportPoint(Point(cell, elevation));
+
+        internal Sprite Hero(int id)
+        {
+            if (!heroSprites.TryGetValue(id, out var sprite))
+                heroSprites[id] = sprite = Resources.Load<Sprite>(AssetsPath + $"Heroes/hero_{id}");
+            return sprite;
+        }
+
+        public void Dispose()
+        {
+            if (camera != null)
+                camera.targetTexture = null;
+            if (Texture != null)
+            {
+                Texture.Release();
+                Object.Destroy(Texture);
+            }
+            if (stage != null)
+                Object.Destroy(stage);
+        }
+
+        private void ShowMark(Vector2Int cell, Color color)
+        {
+            if (!marks.TryGetValue(cell, out var marker))
+                marks[cell] = marker = Surface($"Career Chess Target {cell.x} {cell.y}", content.transform,
+                    targetZone, Point(cell, .044f), .92f, color);
+            marker.color = color;
+            marker.gameObject.SetActive(true);
+        }
+
+        private void Light(string name, Vector3 angles, float intensity)
+        {
+            var light = NewObject(name, stage.transform, StageOrigin).AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = intensity;
+            light.cullingMask = 1 << SceneLayer;
+            light.transform.rotation = Quaternion.Euler(angles);
+        }
+
+        private Vector3 Point(Vector2 cell, float elevation) => gridOrigin + new Vector3(cell.x, elevation, cell.y);
+        private bool InBounds(Vector2Int cell) => (uint)cell.x < width && (uint)cell.y < height;
+        private static Color SideColor(int side, float alpha) => side == 0 ?
+            new Color(.12f, .84f, .99f, alpha) : new Color(1f, .19f, .36f, alpha);
+        private static Mesh MeshByName(Mesh[] meshes, string name) => meshes.Single(mesh => mesh.name == name);
+
+        private static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material material, Vector3 position)
+        {
+            var model = NewObject(name, parent, position);
+            model.AddComponent<MeshFilter>().sharedMesh = mesh;
+            model.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return model;
+        }
+
+        private SpriteRenderer Billboard(string name, Transform parent, Sprite sprite, Vector3 position, float width, Color color)
+        {
+            var renderer = MakeSprite(name, parent, sprite, position, width, color);
+            renderer.transform.rotation = camera.transform.rotation;
+            return renderer;
+        }
+
+        private static SpriteRenderer Surface(string name, Transform parent, Sprite sprite, Vector3 position, float width, Color color)
+        {
+            var renderer = MakeSprite(name, parent, sprite, position, width, color);
+            renderer.transform.rotation = Quaternion.Euler(90f, 0, 0);
+            return renderer;
+        }
+
+        private static SpriteRenderer MakeSprite(string name, Transform parent, Sprite sprite, Vector3 position, float width, Color color)
+        {
+            var renderer = NewObject(name, parent, position).AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.color = color;
+            if (sprite != null)
+                renderer.transform.localScale = Vector3.one * (width / sprite.bounds.size.x);
+            return renderer;
+        }
+
+        private static GameObject NewObject(string name, Transform parent, Vector3 position)
+        {
+            var item = new GameObject(name) { layer = SceneLayer };
+            item.transform.SetParent(parent, false);
+            item.transform.position = position;
+            return item;
+        }
+    }
+}

@@ -362,7 +362,7 @@ Objects:  {
 			ReferenceInformationType: "IndexToDirect"
 			BlendMode: "Translucent"
 			TextureAlpha: 1
-			TextureId: 
+			TextureId:
 		}
 		LayerElementMaterial: 0 {
 			Version: 101
@@ -675,7 +675,7 @@ Objects:  {
 			ReferenceInformationType: "IndexToDirect"
 			BlendMode: "Translucent"
 			TextureAlpha: 1
-			TextureId: 
+			TextureId:
 		}
 		LayerElementMaterial: 0 {
 			Version: 101
@@ -834,7 +834,7 @@ Objects:  {
 			ReferenceInformationType: "IndexToDirect"
 			BlendMode: "Translucent"
 			TextureAlpha: 1
-			TextureId: 
+			TextureId:
 		}
 		LayerElementMaterial: 0 {
 			Version: 101
@@ -993,7 +993,7 @@ Objects:  {
 			ReferenceInformationType: "IndexToDirect"
 			BlendMode: "Translucent"
 			TextureAlpha: 1
-			TextureId: 
+			TextureId:
 		}
 		LayerElementMaterial: 0 {
 			Version: 101
@@ -1252,7 +1252,7 @@ Objects:  {
 			ReferenceInformationType: "IndexToDirect"
 			BlendMode: "Translucent"
 			TextureAlpha: 1
-			TextureId: 
+			TextureId:
 		}
 		LayerElementMaterial: 0 {
 			Version: 101
