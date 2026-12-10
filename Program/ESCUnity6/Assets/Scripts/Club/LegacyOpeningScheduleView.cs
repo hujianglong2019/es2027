@@ -31,7 +31,8 @@ namespace ESportsClub.Club
         private readonly RectTransform panel, grid, weekdays;
         private readonly Font font;
         private readonly Text title, monthTitle, standingsToggleLabel;
-        private readonly Button previous, next;
+        private readonly Button previous, next, close;
+        private LegacyManagerTutorialOverlay tutorial;
         private readonly Button worldButton, cupButton;
         private readonly DayCell[] days = new DayCell[Columns * Rows];
         private readonly LegacyOpeningLeague.PlayerFixture[][] dayFixtures = new LegacyOpeningLeague.PlayerFixture[Columns * Rows][];
@@ -73,7 +74,7 @@ namespace ESportsClub.Club
             if (showCup != null)
                 cupButton = MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
-            MakeButton("Close Schedule", panel, font, "关闭", 0.885f, 0.975f, Close);
+            close = MakeButton("Close Schedule", panel, font, "关闭", 0.885f, 0.975f, Close);
 
             var weekday = new[] { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
             float leftEdge = 0.022f;
@@ -168,6 +169,23 @@ namespace ESportsClub.Club
         }
 
         internal void Close() => root.SetActive(false);
+
+        internal void ShowTutorial(Action onFinished)
+        {
+            if (tutorial != null || !league.ManagerTutorial.ShouldShow(LegacyManagerTutorial.Sequence.Calendar))
+                return;
+            var monthControls = new GameObject("Calendar Month Tutorial Target", typeof(RectTransform));
+            var month = (RectTransform)monthControls.transform;
+            month.SetParent(panel, false);
+            month.anchorMin = new Vector2(.35f, .88f);
+            month.anchorMax = new Vector2(.65f, .985f);
+            month.offsetMin = month.offsetMax = Vector2.zero;
+            tutorial = LegacyManagerTutorialOverlay.Show(root.transform, font, league, "Manager Calendar Tutorial",
+                null, () => { UnityEngine.Object.Destroy(monthControls); onFinished(); },
+                new LegacyManagerTutorialOverlay.Step("日程表可以查看最近的比赛安排,每年的1月和7月份是联赛的转会期.", grid),
+                new LegacyManagerTutorialOverlay.Step("这里可以切换月份，查看战队未来几个月的比赛安排.", month),
+                new LegacyManagerTutorialOverlay.Step("关闭该窗口.", (RectTransform)close.transform, () => close.onClick.Invoke()));
+        }
 
         private void OpenDay(int index)
         {

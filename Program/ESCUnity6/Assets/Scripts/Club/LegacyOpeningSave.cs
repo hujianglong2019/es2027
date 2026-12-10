@@ -161,6 +161,7 @@ namespace ESportsClub.Club
             public SetupStep[] setup;
             public Email[] blocked, automatic;
             public bool welcomeRead;
+            public LegacyManagerTutorial.Saved managerTutorial;
             public LegacyOpeningMobaTactics.BanPickMode draftMode;
             public int[] lineup, instructions, bans;
             public int mobaDefenceAttitude;
@@ -491,6 +492,7 @@ namespace ESportsClub.Club
                     league.Settings.SetEmailAutoConfirmed(type, automatic.Contains(type));
                 }
                 league.ConfirmTeam();
+                league.ManagerTutorial.Restore(managerTutorial);
                 if (welcomeRead)
                     league.WelcomeMail?.MarkRead();
 
@@ -549,6 +551,7 @@ namespace ESportsClub.Club
                     blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
                     automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),
                     welcomeRead = league.WelcomeMail?.IsRead == true,
+                    managerTutorial = league.ManagerTutorial.Capture(),
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
                     matchMail = league.MatchMail.Capture(),
@@ -577,6 +580,7 @@ namespace ESportsClub.Club
                 blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
                 automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),
                 welcomeRead = league.WelcomeMail?.IsRead == true,
+                managerTutorial = league.ManagerTutorial.Capture(),
                 construction = league.Construction.Capture(),
                 payroll = league.Payroll.Capture(),
                 winterTransfer = league.CaptureWinterTransfer(),

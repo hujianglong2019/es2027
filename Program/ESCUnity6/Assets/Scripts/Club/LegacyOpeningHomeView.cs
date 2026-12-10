@@ -62,7 +62,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
-        internal bool HasOpenPanel => clubPause?.activeInHierarchy == true || FpsPanelOpen || (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
+        internal bool HasOpenPanel => (managerTutorial != null && managerTutorial.BlocksInput) || clubPause?.activeInHierarchy == true || FpsPanelOpen || (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
@@ -248,6 +248,7 @@ namespace ESportsClub.Club
             UpdateUnread();
             if (league.WelcomeMail is { IsRead: false } || league.MandatoryClubMailPending)
                 OpenEmail();
+            StartManagerTutorial();
         }
 
         private void Continue()
@@ -867,6 +868,7 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup, ShowSavedFpsResult);
             schedule.Show(league, currentDate);
+            schedule.ShowTutorial(() => FinishManagerTutorial(LegacyManagerTutorial.Sequence.Calendar));
         }
 
         private void OpenCup()

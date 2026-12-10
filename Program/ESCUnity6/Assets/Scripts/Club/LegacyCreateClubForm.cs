@@ -91,6 +91,12 @@ namespace ESportsClub.Club
 
         private void Start() => _name.Select();
 
+        private void OnEnable()
+        {
+            bool enabled = LegacyManagerTutorial.GlobalEnabled;
+            _tutorials[enabled ? 1 : 0].isOn = true;
+        }
+
         internal void Reopen()
         {
             _createClubIcon.ResetBadge();
@@ -148,7 +154,9 @@ namespace ESportsClub.Club
                 Debug.LogError("No club-opening handler is connected to the legacy creation form.", this);
                 return;
             }
-            Confirmed.Invoke(new Request(this));
+            var request = new Request(this);
+            LegacyManagerTutorial.SetGlobalEnabled(request.Tutorial);
+            Confirmed.Invoke(request);
         }
 
         private void SetContinent(int index)
