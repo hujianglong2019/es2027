@@ -84,6 +84,23 @@ namespace ESportsClub.Editor
                     Require(control.IsInteractable(), $"Player career action {name} must be available.");
                     control.onClick.Invoke();
                 }
+                void PointerClick(string name)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var control = Control<Button>(name);
+                    var rect = (RectTransform)control.transform;
+                    var input = new PointerEventData(EventSystem.current)
+                    {
+                        button = PointerEventData.InputButton.Left,
+                        position = RectTransformUtility.WorldToScreenPoint(control.GetComponentInParent<Canvas>().worldCamera,
+                            rect.TransformPoint(rect.rect.center))
+                    };
+                    var hits = new System.Collections.Generic.List<RaycastResult>();
+                    EventSystem.current.RaycastAll(input, hits);
+                    Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
+                        $"The original {name} must receive pointer input. Top hit: {hits.FirstOrDefault().gameObject?.name}.");
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, input, ExecuteEvents.pointerClickHandler);
+                }
 
                 InvokeRegionalCup(host, "EnableCareerMenu", directory);
                 Click("Open Player Career");
@@ -231,11 +248,13 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<RectTransform>().Count(item =>
                         item.name.StartsWith("Career Practice Opponent ", StringComparison.Ordinal)) == 5,
                     "The evening scene must offer the original single BO1 opponent with five named roles, and show the original practice count.");
-                Click("Confirm Player Career Practice Opponent");
+                yield return null;
+                PointerClick("Confirm Player Career Practice Opponent");
                 Require(Control<RectTransform>("Career Practice Starter 0").Find("Name").GetComponent<Text>().text == "FFFFire" &&
                     Control<RectTransform>("Career Practice Rival 4").Find("Name").GetComponent<Text>().text == "BigEye" &&
                     Control<Text>("BO").text == "BO1", "The pre-match overview must expose both real five-player lineups.");
-                Click("Swap Player Career Starter 0");
+                yield return null;
+                PointerClick("Swap Player Career Starter 0");
                 Click("Choose Player Career Lineup Slot 5");
                 ReopenStory();
                 Require(Control<RectTransform>("Career Practice Starter 0").Find("Name").GetComponent<Text>().text == "Get" &&
@@ -244,9 +263,11 @@ namespace ESportsClub.Editor
                 Click("Confirm Player Career Practice Lineup");
                 Require(!Control<Button>("Edit Player Career Ban Priorities").IsInteractable(),
                     "The original automatic mode must leave manual priorities locked.");
-                Click("Set Player Career Draft CustomAuto");
+                yield return null;
+                PointerClick("Set Player Career Draft CustomAuto");
                 Click("Edit Player Career Ban Priorities");
-                Click("Select Player Career Draft Hero 9");
+                yield return null;
+                PointerClick("Select Player Career Draft Hero 9");
                 Click("Select Player Career Draft Hero 5");
                 Click("Confirm Player Career Hero Priorities");
                 Click("Edit Player Career Pick Priorities 0");
