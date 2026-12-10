@@ -159,7 +159,7 @@ namespace ESportsClub.Club
                 details.ShowStatistics();
             });
             if (replayMode)
-                finishValue.text = "返回";
+                finish.transform.Find("Text").GetComponent<Text>().text = "返回";
             finish.onClick.AddListener(() =>
             {
                 if (closeReplay != null)
@@ -241,7 +241,6 @@ namespace ESportsClub.Club
         private void RefreshTacticsButton(int gameSeconds)
         {
             int remaining = playback.TacticsCooldownAt(gameSeconds);
-
             tacticsButton.interactable = !replayMode && !playback.TacticsOpen && !playback.FastForward && !playback.FinishTransitionOpen && remaining == 0;
             cooldown.text = remaining > 0 ? $"{FormatTime(remaining)}后可以再次调整" : "";
         }
