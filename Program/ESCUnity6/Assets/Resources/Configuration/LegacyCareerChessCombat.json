@@ -1,0 +1,2304 @@
+{
+  "heroes": [
+    {
+      "id": 1,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 430.0,
+          "increase": 78.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 45.0,
+          "increase": 4.7
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 168.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 40.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 102.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.04
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 2,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 395.0,
+          "increase": 75.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 5.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.65
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 63.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 11.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 30.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 0,
+          "value": 129.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.13
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 3,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 470.0,
+          "increase": 82.0
+        },
+        {
+          "initial": 57.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 15.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 6.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 168.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 40.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 102.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.04
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 4,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 500.0,
+          "increase": 82.0
+        },
+        {
+          "initial": 58.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 14.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 9.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 1,
+          "value": 6.0
+        },
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 0,
+          "value": 117.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.06
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 394.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 1,
+          "value": 15.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 0,
+          "value": 285.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 70.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 5,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 540.0,
+          "increase": 86.0
+        },
+        {
+          "initial": 59.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 17.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 95.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 18.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 4,
+          "value": 17.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 26.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 4,
+          "value": 24.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 37.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 6,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 540.0,
+          "increase": 86.0
+        },
+        {
+          "initial": 59.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 17.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 95.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 18.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 17.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 26.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 3,
+          "value": 24.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 37.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 7,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 460.0,
+          "increase": 80.0
+        },
+        {
+          "initial": 54.0,
+          "increase": 4.7
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 8.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 6.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 168.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 40.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.12
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 102.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 1,
+          "value": 12.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 8,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 440.0,
+          "increase": 80.0
+        },
+        {
+          "initial": 54.0,
+          "increase": 4.85
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 0.8
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 95.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 18.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 138.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 26.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 0,
+          "value": 194.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 37.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 9,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 470.0,
+          "increase": 82.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 2.2
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 12.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 4,
+          "value": 4.0
+        },
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 0,
+          "value": 156.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 4,
+          "value": 16.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 524.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 4,
+          "value": 11.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 0,
+          "value": 380.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 4,
+          "value": 8.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 10,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 480.0,
+          "increase": 82.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 2.3
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 13.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 3,
+          "value": 7.0
+        },
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 0,
+          "value": 137.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 3,
+          "value": 24.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 460.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 3,
+          "value": 17.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 0,
+          "value": 333.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 8.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 11,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 395.0,
+          "increase": 78.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 48.0,
+          "increase": 4.8
+        },
+        {
+          "initial": 7.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 7.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.04
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.08
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.02
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 2,
+          "value": 12.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 12,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 380.0,
+          "increase": 77.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 4.8
+        },
+        {
+          "initial": 8.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 8.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 0,
+          "value": 98.0
+        },
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 2,
+          "value": 8.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.08
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 27.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.06
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 2,
+          "value": 19.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 5.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 13,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 540.0,
+          "increase": 85.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 3.5
+        },
+        {
+          "initial": 20.0,
+          "increase": 1.15
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 14.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 252.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 27.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 486.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 102.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 3,
+          "value": 19.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 14,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 560.0,
+          "increase": 87.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 55.0,
+          "increase": 3.2
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 22.0,
+          "increase": 1.2
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 10.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 294.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 4,
+          "value": 30.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 567.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 4,
+          "value": 9.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 177.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 15,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 380.0,
+          "increase": 75.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 5.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.03
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 15.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.04
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 23.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.06
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 2,
+          "value": 32.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 16,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 400.0,
+          "increase": 75.0
+        },
+        {
+          "initial": 45.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 7.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 28.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 13.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 54.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 1,
+          "value": 16.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 17,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 430.0,
+          "increase": 77.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 49.0,
+          "increase": 2.3
+        },
+        {
+          "initial": 8.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 8.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 10.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 294.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 30.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 567.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 3,
+          "value": 9.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 177.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 18,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 435.0,
+          "increase": 78.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 48.0,
+          "increase": 2.2
+        },
+        {
+          "initial": 8.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 8.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 2,
+          "value": 3.0
+        },
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 0,
+          "value": 156.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 10.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 526.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 2,
+          "value": 7.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 0,
+          "value": 380.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 70.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 19,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 450.0,
+          "increase": 80.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 15.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.02
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 28.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.04
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 54.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 1,
+          "value": 16.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 20,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 430.0,
+          "increase": 76.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 4.9
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 23.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 34.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 48.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 21,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 540.0,
+          "increase": 86.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 2.6
+        },
+        {
+          "initial": 21.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 252.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 3,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 486.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 153.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 3,
+          "value": 12.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 22,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 525.0,
+          "increase": 84.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 2.4
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 18.0,
+          "increase": 1.05
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 252.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 4,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 486.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 4,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 153.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 4,
+          "value": 12.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 23,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 425.0,
+          "increase": 75.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 4.95
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 21.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 63.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 34.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 5.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 48.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 3,
+          "value": 8.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 24,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 420.0,
+          "increase": 75.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 5.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 26.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 38.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 54.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 25,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 430.0,
+          "increase": 76.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 4.8
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 12.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 126.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 24.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.1
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 33.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 1,
+          "value": 17.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 3,
+          "value": 6.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 26,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 435.0,
+          "increase": 77.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 4.7
+        },
+        {
+          "initial": 12.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 126.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 24.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.08
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 2,
+          "value": 20.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 27,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 525.0,
+          "increase": 84.0
+        },
+        {
+          "initial": 50.0,
+          "increase": 2.4
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 18.0,
+          "increase": 1.05
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 252.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 4,
+          "value": 21.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 486.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 3,
+          "value": 15.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 4,
+          "value": 15.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 28,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 580.0,
+          "increase": 88.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 2.2
+        },
+        {
+          "initial": 15.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 15.0,
+          "increase": 1.1
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 1,
+          "value": 16.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 526.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 10.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 3,
+          "value": 29.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 4,
+          "value": 29.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 70.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 29,
+      "magic": false,
+      "stats": [
+        {
+          "initial": 450.0,
+          "increase": 80.0
+        },
+        {
+          "initial": 55.0,
+          "increase": 4.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 10.0,
+          "increase": 1.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 21.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 63.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 34.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 3,
+          "value": 5.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 43.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 4,
+          "value": 16.0
+        }
+      ],
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 30,
+      "magic": true,
+      "stats": [
+        {
+          "initial": 400.0,
+          "increase": 78.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 52.0,
+          "increase": 4.2
+        },
+        {
+          "initial": 5.0,
+          "increase": 0.75
+        },
+        {
+          "initial": 12.0,
+          "increase": 0.85
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        },
+        {
+          "initial": 0.0,
+          "increase": 0.0
+        }
+      ],
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 4,
+          "value": 15.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 2,
+          "value": 24.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 6,
+          "value": 0.08
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 2,
+          "value": 40.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 0,
+          "value": 51.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 2,
+          "value": 16.0
+        }
+      ],
+      "move": 2,
+      "range": 2.0
+    }
+  ],
+  "attacks": [
+    {
+      "id": 101,
+      "tag": 1,
+      "kind": 101,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    },
+    {
+      "id": 102,
+      "tag": 2,
+      "kind": 102,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    },
+    {
+      "id": 201,
+      "tag": 1,
+      "kind": 201,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    },
+    {
+      "id": 202,
+      "tag": 2,
+      "kind": 202,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    },
+    {
+      "id": 301,
+      "tag": 1,
+      "kind": 301,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    },
+    {
+      "id": 302,
+      "tag": 2,
+      "kind": 302,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    },
+    {
+      "id": 401,
+      "tag": 1,
+      "kind": 401,
+      "range": 0.0,
+      "target": 0,
+      "success": 1.0
+    },
+    {
+      "id": 402,
+      "tag": 2,
+      "kind": 402,
+      "range": 0.0,
+      "target": 0,
+      "success": 1.0
+    },
+    {
+      "id": 901,
+      "tag": 0,
+      "kind": 0,
+      "range": 0.0,
+      "target": 1,
+      "success": 1.0
+    }
+  ]
+}
