@@ -51,6 +51,8 @@ namespace ESportsClub.Club
             return view.gameObject;
         }
 
+        internal static float EffectVolume => ReadSettings().Sound;
+
         internal static void ApplyStored() => ReadSettings().Apply();
 
         internal static void SetTitleAudioActive(bool active)

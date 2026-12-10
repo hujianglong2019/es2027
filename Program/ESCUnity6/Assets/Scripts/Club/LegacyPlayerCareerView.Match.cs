@@ -156,7 +156,7 @@ namespace ESportsClub.Club
 
         internal void ExitPracticeMatch()
         {
-            if (practiceLoading != null || practiceMatch != null)
+            if (settlement?.TryConfirm() != true && (practiceLoading != null || practiceMatch != null))
                 Show();
         }
 

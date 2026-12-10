@@ -25,7 +25,8 @@ namespace ESportsClub.Club
         private AnimationClip nextDay, nextTime;
         private GameObject dayPanel, timePanel;
         private float elapsed;
-        private bool morningComplete;
+        private bool morningComplete, timeStarted, timeOutPlayed;
+        private AudioSource calendarSound;
 
         internal LegacyPlayerCareerSettlementView(RectTransform root, Font font, Action<Func<bool>> progress) =>
             (this.root, this.font, this.progress) = (root, font, progress);
@@ -92,9 +93,15 @@ namespace ESportsClub.Club
                 DateTime date = state.Date.AddDays(index - 4);
                 column.anchoredPosition = new Vector2(200 * (index - 3), 0);
                 TextAt(column, "Day").text = date.Day.ToString(CultureInfo.InvariantCulture);
-                TextAt(column, "Week").text = $"星期{weekdays[(int)date.DayOfWeek]}";
+                TextAt(column, "Week").text = $"周{weekdays[(int)date.DayOfWeek]}";
                 column.Find("Icon").gameObject.SetActive(false);
             }
+            timePanel.transform.Find("Bg").GetComponent<Image>().color = new Color32(40, 95, 108, 255);
+            ((RectTransform)timePanel.transform.Find("Content")).anchoredPosition = new Vector2(-15, 187);
+            calendarSound = screen.AddComponent<AudioSource>();
+            calendarSound.playOnAwake = false;
+            calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
+            PlayCalendarCue("calendar_turn");
             TextAt(timePanel.transform, "Content/Date").text = state.Date.ToString("MM/dd", CultureInfo.InvariantCulture);
             TextAt(timePanel.transform, "Content/Text").text = "上午";
             timePanel.transform.Find("Bg/Moon").gameObject.SetActive(false);
@@ -120,10 +127,20 @@ namespace ESportsClub.Club
                 return;
             }
 
-            dayPanel.SetActive(false);
-            timePanel.SetActive(true);
+            if (!timeStarted)
+            {
+                dayPanel.SetActive(false);
+                timePanel.SetActive(true);
+                timeStarted = true;
+                PlayCalendarCue("calendar_time_in");
+            }
             float afterDay = elapsed - nextDay.length;
             nextTime.SampleAnimation(screen, Mathf.Min(afterDay, nextTime.length));
+            if (!timeOutPlayed && afterDay >= 1.5f)
+            {
+                timeOutPlayed = true;
+                PlayCalendarCue("calendar_time_out");
+            }
             if (!morningComplete && afterDay >= nextTime.length)
             {
                 morningComplete = true;
@@ -156,25 +173,28 @@ namespace ESportsClub.Club
             nextDay = nextTime = null;
             dayPanel = timePanel = null;
             elapsed = 0f;
-            morningComplete = false;
+            morningComplete = timeStarted = timeOutPlayed = false;
+            calendarSound = null;
             rows.Clear();
         }
 
         private void Confirm() => progress(career.ConfirmPracticeResult);
 
+        private void PlayCalendarCue(string cue) => calendarSound.PlayOneShot(Resources.Load<AudioClip>(ResourcesPath + cue));
+
         private void BindPlayer(Transform player, int memberId)
         {
             var info = career.PracticeMember(memberId);
             int level = memberId == 0 ? career.PlayerRole.level : info.level;
-            string name = memberId == 0 ? career.PlayerNickname : info.nickname;
-            TextAt(player, "Level").text = $"{name}    Lv.{level}";
+            TextAt(player, "Level").color = new Color32(255, 207, 57, 255);
+            TextAt(player, "Level").text = $"Lv.{level}";
             player.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(info.portrait);
 
             var experience = player.Find("EXP");
             int baseExperience = career.GameExperience(memberId);
             int reward = Mathf.FloorToInt(career.PracticeExperienceReward(memberId));
             float goal = LegacyPlayerCareer.ExperienceForLevel(level);
-            TextAt(experience, "Text").text = "选手经验";
+            TextAt(experience, "Text").text = "EXP";
             TextAt(experience, "ExpText").text = $"+{reward}";
             var baseBar = (RectTransform)experience.Find("ProgressBg/Base");
             var rewardBar = (RectTransform)experience.Find("ProgressBg/Add");
@@ -190,7 +210,7 @@ namespace ESportsClub.Club
             if (!heroes.gameObject.activeSelf)
                 return;
             specific.gameObject.SetActive(true);
-            TextAt(specific, "Text").text = "专用英雄理解";
+            TextAt(specific, "Text").text = "英雄理解";
             TextAt(specific, "Understand").text = $"+{career.PracticeUnderstandingReward}";
             var hero = LegacyPlayerCareer.Training.heroes.Single(item => item.id == career.PracticeRewardHero);
             TextAt(specific, "Hero/Name").text = hero.name;

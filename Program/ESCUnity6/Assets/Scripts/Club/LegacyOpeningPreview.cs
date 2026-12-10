@@ -428,6 +428,7 @@ namespace ESportsClub.Club
             var club = new LegacyOpeningLeague.ClubIdentity(request.Name, request.Nickname,
                 request.BadgeFigure, request.Nation, request.Region);
             league = new LegacyOpeningLeague(config, club, Guid.NewGuid().GetHashCode(), Guid.NewGuid().GetHashCode());
+            league.ManagerTutorial.SetEnabled(useOriginalEntry && request.Tutorial);
             progress?.Invoke(.85f);
             form.gameObject.SetActive(false);
             ShowLeagueSelection();
