@@ -1,0 +1,264 @@
+{
+  "id": 9901,
+  "name": "FFG",
+  "title": "预选资格",
+  "logo": "PlayerCareer/Qualifier/teamlogo_11",
+  "bestOf": 1,
+  "opponents": [
+    {
+      "id": -9001001,
+      "role": 9001001,
+      "position": 0,
+      "level": 1,
+      "name": "JokerA",
+      "nickname": "JokerA",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        5.0,
+        7.0,
+        6.0,
+        5.0,
+        7.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "spirit": 50.0,
+      "stressLimit": 51.0,
+      "skills": [
+        {
+          "hero": 5,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 21,
+          "level": 1,
+          "skill": 302,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 28,
+          "level": 1,
+          "skill": 302,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9001002,
+      "role": 9001002,
+      "position": 1,
+      "level": 1,
+      "name": "Me.W",
+      "nickname": "Me.W",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        7.0,
+        5.0,
+        5.0,
+        7.0,
+        6.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "spirit": 50.0,
+      "stressLimit": 51.0,
+      "skills": [
+        {
+          "hero": 2,
+          "level": 1,
+          "skill": 302,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 4,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 6,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9001003,
+      "role": 9001003,
+      "position": 2,
+      "level": 1,
+      "name": "Ase",
+      "nickname": "Ase",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        7.0,
+        5.0,
+        6.0,
+        5.0,
+        7.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "spirit": 50.0,
+      "stressLimit": 51.0,
+      "skills": [
+        {
+          "hero": 11,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 12,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 15,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9001004,
+      "role": 9001004,
+      "position": 3,
+      "level": 1,
+      "name": "Couch",
+      "nickname": "Couch",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        5.0,
+        7.0,
+        7.0,
+        5.0,
+        6.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "spirit": 50.0,
+      "stressLimit": 51.0,
+      "skills": [
+        {
+          "hero": 23,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 8,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 24,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9001005,
+      "role": 9001005,
+      "position": 4,
+      "level": 1,
+      "name": "Oho",
+      "nickname": "Oho",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        5.0,
+        5.0,
+        6.0,
+        7.0,
+        7.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "spirit": 50.0,
+      "stressLimit": 51.0,
+      "skills": [
+        {
+          "hero": 10,
+          "level": 1,
+          "skill": 401,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 27,
+          "level": 1,
+          "skill": 401,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 22,
+          "level": 1,
+          "skill": 401,
+          "effect": 40409505,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    }
+  ]
+}

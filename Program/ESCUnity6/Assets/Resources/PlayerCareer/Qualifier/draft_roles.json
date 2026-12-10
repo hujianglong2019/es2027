@@ -1,0 +1,264 @@
+{
+  "roles": [
+    {
+      "id": 9001001,
+      "talents": [
+        {
+          "id": 3001,
+          "name": "大声声援",
+          "characters": [
+            4
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_4",
+          "cost": 30
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 21,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 28,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9001002,
+      "talents": [
+        {
+          "id": 2001,
+          "name": "迟缓碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9001003,
+      "talents": [
+        {
+          "id": 1001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 15,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        }
+      ]
+    },
+    {
+      "id": 9001004,
+      "talents": [
+        {
+          "id": 4003,
+          "name": "污泥刺痕",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 23,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        }
+      ]
+    },
+    {
+      "id": 9001005,
+      "talents": [
+        {
+          "id": 5004,
+          "name": "默默欢歌",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 30
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 10,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        },
+        {
+          "index": 2,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 27,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409505,
+          "effectName": "弹道穿击",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        }
+      ]
+    }
+  ]
+}
