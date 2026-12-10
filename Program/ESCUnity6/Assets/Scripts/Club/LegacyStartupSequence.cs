@@ -42,7 +42,7 @@ namespace ESportsClub.Club
             gameLogo.SetActive(false);
             Transform platform = gameLogo.transform.Find(weGame ? "WeGame" : "Steam");
             platform.gameObject.SetActive(true);
-            gameAnimator = (weGame ? platform.Find("Logo") : platform).GetComponent<Animator>();
+            gameAnimator = (weGame ? platform.Find("Publisher") : platform).GetComponent<Animator>();
             PlaySound("craftsman");
         }
 

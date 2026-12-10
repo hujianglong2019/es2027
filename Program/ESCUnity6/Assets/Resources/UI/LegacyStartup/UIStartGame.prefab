@@ -82,6 +82,7 @@ GameObject:
   m_Component:
   - component: {fileID: 22419072}
   - component: {fileID: 22208448}
+  - component: {fileID: 11409922}
   - component: {fileID: 9501414}
   m_Layer: 5
   m_Name: Publisher
@@ -99,7 +100,6 @@ GameObject:
   serializedVersion: 5
   m_Component:
   - component: {fileID: 22429336}
-  - component: {fileID: 11428720}
   m_Layer: 5
   m_Name: UIStartGame
   m_TagString: Untagged
@@ -161,6 +161,32 @@ Animator:
   m_WarningMessage:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
+--- !u!114 &11409922
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 174766}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
+  m_RaycastTarget: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: cad6e13665ef2864b8b46cf155400e31, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
 --- !u!114 &11418982
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -187,23 +213,6 @@ MonoBehaviour:
   m_FillAmount: 1
   m_FillClockwise: 1
   m_FillOrigin: 0
---- !u!114 &11428720
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 191362}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e7dee3c21a3f3de4baf13dc2eabe76c6, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  _modleName: 40
-  _canvasType: 0
-  _canvas: {fileID: 0}
-  _steamAnimatior: {fileID: 9558782}
-  _weGameAnimator: {fileID: 9501414}
 --- !u!114 &11453724
 MonoBehaviour:
   m_ObjectHideFlags: 1

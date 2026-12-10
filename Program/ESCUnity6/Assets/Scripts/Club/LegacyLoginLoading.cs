@@ -74,7 +74,7 @@ namespace ESportsClub.Club
                 return;
             float width = Mathf.MoveTowards(process.rect.width, target * fullWidth, 600 * frameTime);
             process.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
-            value.text = (width >= fullWidth ? 100 : Mathf.FloorToInt(100 * width / fullWidth)) + "%";
+            value.text = Mathf.FloorToInt(100 * width / fullWidth + 0.0001f) + "%";
 
             if (completing)
             {
