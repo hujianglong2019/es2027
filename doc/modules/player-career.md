@@ -54,7 +54,9 @@
 - `ESportsClub.Editor.LegacyPlayerCareerCalendarValidation.Run` 覆盖原教练预约、预留后换队和读档、两天真实友谊赛、4 月 11 日原训练奖励。`LegacyPlayerCareerEveningPracticeValidation.Run` 与 `RunMixed` 覆盖跨日三队战果、首胜和复胜奖励、天梯压力水位。
 - `ESportsClub.Editor.LegacyPlayerCareerDraftModeValidation.Run` 在晚间实际手动锁定蓝方八次并重载，验证自定义优先序与冲突回退，以及实际合成的技巧从原管理窗装备并进入棋盘。`LegacyPlayerCareerResearchValidation.Run` 实点五步研发、预览费用、结果读档、赛前装备、取消遗忘和确认遗忘。通用技巧专项覆盖入口和锁定条件，并用原 2500 分和首胜奖励验证通用合成扣账。
 
+- `ESportsClub.Editor.LegacyPlayerCareerQualifierValidation.Run` 从开场训练赛进入 4 月 15 日，使用原发布阵容跑出 FFG 真胜和真败，验证结算、跨等级三点分配、拒绝超额、进度重载和 4 月 16 日衔接。
+
 ## 待迁移
 
-- 4 月 17 日 `ScheduleDay_Common_Interview` 的记者采访包含五组原随机对白。该日以后赛历、后续关系剧情和其余自由时间场景仍待迁移。
+- 4 月 17 日 `ScheduleDay_Common_Interview` 的记者采访包含五组原随机对白。该日以后赛历、后续关系剧情和其余自由时间场景仍待迁移。运行包 4 月 12 日和 14 日的附加晨练对白也待补齐。
 - 天梯中途读档从同一种子重开，后续天梯训练方案、局内棋步存档和时间上限终局的完整 UI 对照仍待迁移。

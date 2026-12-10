@@ -242,6 +242,7 @@ namespace ESportsClub.Club
             start.gameObject.SetActive(stage == 3);
             tutorial.gameObject.SetActive(!career.IsFollowUpMatch);
             backCaption.text = career.IsEveningPractice ? "返回" : "主菜单";
+            backCaption.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
 
             var steps = LegacyPlayerCareerDraftRules.Original.tutorial;
             switch (stage)
