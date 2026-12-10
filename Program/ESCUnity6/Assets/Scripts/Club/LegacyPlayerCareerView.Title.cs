@@ -17,7 +17,7 @@ namespace ESportsClub.Club
             {
                 var latest = LegacyPlayerCareerStore.Discover(directory).FirstOrDefault(entry => entry.Checkpoint.HasValue);
                 return latest?.Checkpoint is { } checkpoint ?
-                    $"{checkpoint.nickname}    {LegacyPlayerCareer.DateFor(checkpoint.node):yyyy-MM-dd}" : "";
+                    $"{checkpoint.nickname}    {LegacyPlayerCareer.CareerDateFor(checkpoint):yyyy-MM-dd}" : "";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {

@@ -88,8 +88,8 @@ namespace ESportsClub.Club
         {
             Hide();
             career = state;
-            bool evening = LegacyPlayerCareer.IsThirdEvening(state.Node.id);
-            bool newDay = state.Node.action == "PracticeNextMorning";
+            bool evening = LegacyPlayerCareer.IsThirdEvening(state.Node.id) || LegacyPlayerCareer.IsCalendarEvening(state.Node.id);
+            bool newDay = state.Node.action == "PracticeNextMorning" || state.Node.id == "calendar:day:transition";
             screen = Mount("next_day", newDay ? "Original Player Career Next Day" : "Original Player Career Next Time", root);
             nextTime = Resources.Load<AnimationClip>(ResourcesPath + "calendar_time");
             dayPanel = screen.transform.Find("Day").gameObject;

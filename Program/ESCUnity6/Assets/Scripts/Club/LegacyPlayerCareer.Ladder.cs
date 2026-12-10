@@ -50,7 +50,8 @@ namespace ESportsClub.Club
         internal LadderReceipt? PendingLadderResult => current.ladder.result.hero == 0 ? null : current.ladder.result;
         internal int LadderScore => Score(current.ladder.history);
         internal IReadOnlyList<LadderReceipt> LadderHistory => current.ladder.history ?? Array.Empty<LadderReceipt>();
-        internal int LadderSpentStamina => (LadderHistory.Count + (PendingLadderResult.HasValue ? 1 : 0)) * LadderStaminaCost;
+        internal int LadderSpentStamina => (LadderHistory.Count - CalendarLadderBaseline +
+            (PendingLadderResult.HasValue ? 1 : 0)) * LadderStaminaCost;
         internal int LadderAccumulatedStress => (LadderHistory.Count + (PendingLadderResult.HasValue ? 1 : 0)) * LadderStressCost;
         internal float LadderExperience(int memberId) => TeamMembers().Contains(memberId) ? LadderHistory.Sum(result => result.experience) : 0f;
         internal int LadderUnderstanding(int heroId) => LadderHistory.Where(result => result.hero == heroId).Sum(result => result.understanding);
@@ -160,9 +161,13 @@ namespace ESportsClub.Club
             var history = ladder.history ?? Array.Empty<LadderReceipt>();
             if (ladder.attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt)) && history.Length == 0)
                 return true;
-            int trainingStamina = save.morningTraining.charged ? Training.plan.stamina : 0;
+            bool trainedToday = save.calendar.dayOffset > 0 ? save.calendar.training.charged : save.morningTraining.charged;
+            int trainingStamina = trainedToday ? Training.plan.stamina : 0;
+            int playedToday = history.Length - save.calendar.ladderBaseline;
+            int trainedDailyMaximum = (Original.startingStamina - Training.plan.stamina) / LadderStaminaCost;
             if (!EveningUnlockedAt(save.node) || !save.thirdEvening.unlocked ||
-                history.Length > (Original.startingStamina - trainingStamina) / LadderStaminaCost)
+                save.calendar.ladderBaseline > trainedDailyMaximum * save.calendar.dayOffset ||
+                playedToday > (Original.startingStamina - trainingStamina) / LadderStaminaCost)
                 return false;
             var phase = save.thirdEvening;
             phase.claimedGoals = 0;
@@ -179,7 +184,7 @@ namespace ESportsClub.Club
                 attempt.kind != BattleKind(attempt.seed) || attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;
-            int beforeStamina = Original.startingStamina - trainingStamina - history.Length * LadderStaminaCost;
+            int beforeStamina = Original.startingStamina - trainingStamina - playedToday * LadderStaminaCost;
             if (beforeStress + LadderStressCost > Training.startingStressLimit || beforeStamina < LadderStaminaCost)
                 return false;
             return ladder.result.hero == 0 ? ladder.result.Equals(default(LadderReceipt)) : attempt.control != LadderControl.None &&

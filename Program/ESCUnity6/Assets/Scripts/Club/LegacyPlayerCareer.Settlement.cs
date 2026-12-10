@@ -34,7 +34,7 @@ namespace ESportsClub.Club
         }
 
         internal static bool IsThirdDay(string node) =>
-            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node);
+            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node) || IsCareerCalendarNode(node);
 
         internal bool RecordPracticeResult(LegacyCareerPracticeMatch match)
         {
@@ -74,6 +74,8 @@ namespace ESportsClub.Club
 
         internal bool ContinueThirdDayTransition()
         {
+            if (Node.action == "CareerCalendarTransition")
+                return TryContinueCareerCalendarTransition();
             if (Node.action is not ("PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening"))
                 return false;
             Commit(current, Node.next[0]);

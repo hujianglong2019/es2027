@@ -20,7 +20,7 @@ namespace ESportsClub.Club
         private readonly Func<bool> unlocked;
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
-        private readonly Button eveningLadderButton, eveningOpponentButton;
+        private readonly Button eveningCoachButton;
         private readonly Button[] choices, slotButtons = new Button[6];
         private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
         private readonly Text[] abilityLabels;
@@ -43,6 +43,8 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerRoomView bedroom;
         private LegacyPlayerCareerEveningLadderView eveningLadder;
         private LegacyPlayerCareerEveningOpponentView eveningOpponents;
+        private LegacyPlayerCareerCoachView eveningCoach;
+        private LegacyPlayerCareerResearchView research;
         private Action<Action> loadProfile;
         private int page, logoIndex;
 
@@ -96,12 +98,10 @@ namespace ESportsClub.Club
             speaker.color = dialogue.color = new Color(.11f, .10f, .08f);
             speaker.supportRichText = dialogue.supportRichText = profile.supportRichText = false;
             advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),
-                () => Progress(() => career.Advance()));
+                () => Progress(AdvanceStory));
             advanceCaption = advance.GetComponentInChildren<Text>();
-            eveningLadderButton = AddButton("Open Player Career Ladder Goals", paper, font, "天梯训练",
-                new Vector2(.15f, .064f), new Vector2(.35f, .28f), OpenEveningLadder);
-            eveningOpponentButton = AddButton("Open Player Career Evening Opponents", paper, font, "训练赛对手",
-                new Vector2(.38f, .064f), new Vector2(.62f, .28f), OpenEveningOpponents);
+            eveningCoachButton = AddButton("Open Player Career Evening Coach", paper, font, "前往战队基地",
+                new Vector2(.15f, .064f), new Vector2(.42f, .28f), OpenEveningCoach);
             choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
             AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
@@ -244,7 +244,7 @@ namespace ESportsClub.Club
                     continue;
                 button.interactable = entry.Checkpoint.HasValue;
                 button.GetComponentInChildren<Text>(true).text = entry.Checkpoint is { } checkpoint ?
-                    $"{checkpoint.nickname}   {LegacyPlayerCareer.DateFor(checkpoint.node):yyyy/MM/dd}" : "选手生涯存档无法读取";
+                    $"{checkpoint.nickname}   {LegacyPlayerCareer.CareerDateFor(checkpoint):yyyy/MM/dd}" : "选手生涯存档无法读取";
             }
         }
 
@@ -291,6 +291,13 @@ namespace ESportsClub.Club
             }
         }
 
+        private bool AdvanceStory() => career.Node.action switch
+        {
+            "CalendarTrainingAward" => career.TryAdvanceCalendarTrainingAward(),
+            "ThirdEveningFree" or "CalendarFriendlyClose" => career.TryAdvanceEveningCalendar(),
+            _ => career.Advance()
+        };
+
         private void RenderStory()
         {
             notice.text = "";
@@ -298,6 +305,11 @@ namespace ESportsClub.Club
             if (career.HasPendingLadder)
             {
                 OpenEveningLadder();
+                return;
+            }
+            if (career.PendingResearch.HasValue)
+            {
+                OpenEveningResearch();
                 return;
             }
             if (node.action == "OpenUICreatePlayer")
@@ -368,7 +380,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening")
+            if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening" or "CareerCalendarTransition")
             {
                 SetPanel(null);
                 settlement ??= new LegacyPlayerCareerSettlementView(root, font, move => Progress(move));
@@ -381,7 +393,8 @@ namespace ESportsClub.Club
             }
 
             SetPanel(story);
-            string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ? "  晚上" :
+            string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ||
+                LegacyPlayerCareer.IsThirdEvening(node.id) || LegacyPlayerCareer.IsCalendarEvening(node.id) ? "  晚上" :
                 LegacyPlayerCareer.IsAfternoon(node.id) ? "  中午" : "  上午";
             date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + time;
             var role = career.PlayerRole;
@@ -401,15 +414,15 @@ namespace ESportsClub.Club
             foreach (var button in choices)
                 button.gameObject.SetActive(false);
             bool hasChoices = node.choices is { Length: > 0 };
-            advance.gameObject.SetActive(!hasChoices && node.next.Length > 0);
-            eveningLadderButton.gameObject.SetActive(node.action == "ThirdEveningFree");
-            eveningOpponentButton.gameObject.SetActive(node.action == "ThirdEveningFree");
+            advance.gameObject.SetActive(!hasChoices && (node.next.Length > 0 || career.CanAdvanceEveningCalendar));
+            eveningCoachButton.gameObject.SetActive(career.CanVisitEveningCoach);
+            eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable ? "查看教练预约" : "前往战队基地";
             dialogue.text = node.action switch
             {
                 "OpenMap" => "战队基地",
                 "Rest" => "在家休息",
                 "OpeningComplete" => "战队已经成立。",
-                "ThirdNoonFree" or "ThirdEveningFree" => "自由时间",
+                "ThirdNoonFree" or "ThirdEveningFree" or "CalendarNoonFree" => "自由时间",
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 "PracticeChess" => "训练赛赛前设置已确认。",
                 _ => career.Substitute(node.text)
@@ -417,7 +430,8 @@ namespace ESportsClub.Club
             advanceCaption.text = node.action switch
             {
                 "OpenMap" => "前往战队基地", "Rest" => "休息", "OpeningComplete" => "开始午间日程",
-                "AfternoonComplete" => "前往晚间训练赛", "ThirdNoonFree" => "选手宿舍", _ => "继续"
+                "AfternoonComplete" => "前往晚间训练赛", "ThirdNoonFree" => "选手宿舍",
+                "ThirdEveningFree" or "CalendarFriendlyClose" => "休息", "CalendarNoonFree" => "结束自由时间", _ => "继续"
             };
             if (hasChoices)
                 for (int index = 0; index < node.choices.Length; index++)
@@ -466,10 +480,30 @@ namespace ESportsClub.Club
             draft.Show(career, review: true);
         }
 
+        private void OpenEveningCoach()
+        {
+            SetPanel(null);
+            eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
+                OpenEveningLadder, OpenEveningOpponents, OpenEveningResearch, null, RenderStory);
+            if (career.CoachAppointmentAvailable)
+                eveningCoach.ShowAppointment(career);
+            else
+                eveningCoach.Show(career);
+            notice.transform.SetAsLastSibling();
+        }
+
+        private void OpenEveningResearch()
+        {
+            SetPanel(null);
+            research ??= new LegacyPlayerCareerResearchView(root, font, OpenEveningCoach);
+            research.ShowResearch(career);
+            notice.transform.SetAsLastSibling();
+        }
+
         private void OpenEveningLadder()
         {
             SetPanel(null);
-            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, RenderStory);
+            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, OpenEveningCoach);
             eveningLadder.Show(career);
             notice.transform.SetAsLastSibling();
         }
@@ -478,8 +512,8 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningOpponents ??= new LegacyPlayerCareerEveningOpponentView(root, font,
-                id => Progress(() => career.SelectPracticeOpponent(id)), RenderStory);
-            eveningOpponents.Show(career.EveningOpponents, career.HasDefeatedEveningTeam);
+                id => Progress(() => career.SelectPracticeOpponent(id)), OpenEveningCoach);
+            eveningOpponents.Show(career.EveningOpponents, career.HasDefeatedEveningTeam, career.DailyPracticeRemaining);
             notice.transform.SetAsLastSibling();
         }
 
@@ -498,6 +532,8 @@ namespace ESportsClub.Club
             settlement?.Hide();
             eveningLadder?.Hide();
             eveningOpponents?.Hide();
+            eveningCoach?.Hide();
+            research?.Hide();
             if (!keepBedroom)
                 bedroom?.Hide();
         }

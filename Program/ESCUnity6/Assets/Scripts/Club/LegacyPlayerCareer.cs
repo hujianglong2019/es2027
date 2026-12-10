@@ -66,6 +66,7 @@ namespace ESportsClub.Club
             public EveningPracticeProgress eveningPractice;
             public LadderProgress ladder;
             public ResearchProgress research;
+            public CareerCalendarProgress calendar;
         }
 
         private static Definition definition;
@@ -77,7 +78,7 @@ namespace ESportsClub.Club
         internal static Definition Original => definition ??= JsonUtility.FromJson<Definition>(
             Resources.Load<TextAsset>("PlayerCareer/opening").text);
         internal StoryNode Node => story[current.node];
-        internal DateTime Date => DateFor(current.node);
+        internal DateTime Date => CareerDateFor(current);
         internal ThirdEveningGoal ActiveLadderGoal => NextThirdEveningLadderGoal(current.thirdEvening);
         internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => ThirdEveningPracticeTeams(current.thirdEvening);
         internal string PlayerName => current.name;
@@ -109,7 +110,7 @@ namespace ESportsClub.Club
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
                 !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, EveningUnlockedAt(save.node)) ||
-                !ValidEveningPractice(save) || !ValidLadder(save) || !ValidResearch(save))
+                !ValidEveningPractice(save) || !ValidCareerCalendar(save) || !ValidLadder(save) || !ValidResearch(save))
                 return false;
             bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) || IsThirdDay(save.node) ||
                 save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
@@ -188,6 +189,7 @@ namespace ESportsClub.Club
                 next.training.charged = true;
             else if (destination == "morning3:result")
                 next.morningTraining.charged = true;
+            ChargeCalendarTraining(ref next, destination);
             if (destination == "evening3:free")
                 next.thirdEvening = UnlockThirdEvening(next.thirdEvening);
             next.node = destination;

@@ -179,15 +179,15 @@ namespace ESportsClub.Editor
                     (int)ReadRegionalCup(career, "Stamina") == 50 && Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 15f) &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
                     "Evening reopens with unchanged stamina, the once-applied rest and no unearned cash.");
-                Click("Open Player Career Ladder Goals");
+                OpenCoachActivity(2, 1);
                 Require(host.GetComponentsInChildren<Text>().Any(label => label.name == "LadderScore" && label.text == "2000") &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("2250")) &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("奥术覆体")),
                     "The original ladder page must show its first real target and its authored reward.");
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require(!Visible("Original Player Career Evening Ladder"), "Escape must return from the ladder goals.");
-                Click("Open Player Career Evening Opponents");
-                Require(new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
+                OpenCoachActivity(3, 2, alreadyWithCoach: true);
+                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 1 && new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
                     "The original opponent selection prefab must list all three unlocked teams.");
                 yield return null;
@@ -196,6 +196,8 @@ namespace ESportsClub.Editor
                 Require(File.ReadAllText(path).Contains("evening3:free") && Visible("Confirm Player Career Evening Opponent") &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
                     "Returning before kickoff must restore the evening selection without paying or charging.");
+                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 1,
+                    "Choosing and leaving a team must preserve the single daily friendly.");
                 yield return null;
                 PointerClick("Select Player Career Evening Opponent 102", "Name");
                 PointerClick("Confirm Player Career Evening Opponent", "Image");
@@ -218,6 +220,8 @@ namespace ESportsClub.Editor
                 yield return null;
                 Click("Start Player Career Practice Match");
                 Require(Visible("Original Player Career Match Loading"), "The chosen original opponent must enter the native loading screen.");
+                Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0,
+                    "The original daily allowance must be charged at actual kickoff.");
                 Reopen();
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 4f);
                 match = ReadRegionalCup(view, "practiceMatch");
@@ -240,16 +244,27 @@ namespace ESportsClub.Editor
                 Click("Confirm Player Career Match Result");
                 string eveningSettled = File.ReadAllText(path);
                 Reopen();
-                Require(eveningSettled == File.ReadAllText(path) &&
+                Require(eveningSettled == File.ReadAllText(path) && eveningSettled.Contains("calendar:friendly:close") &&
+                    (int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0 &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney + (eveningWon ? 100 : 0) &&
                     (bool)InvokeRegionalCup(career, "HasDefeatedEveningTeam", 102) == eveningWon,
                     "The match must settle its real cash and permanent first-win flag exactly once.");
-                Debug.Log($"Original evening R.O.S.E BO1 settled. Won {eveningWon}, {eveningEvents.Count} native encounters.");
+                Click("Advance Player Career Story");
+                Require(Visible("Original Player Career Next Day"), "The original fatigue line must lead to the next date.");
+                Reopen();
+                Require((DateTime)ReadRegionalCup(career, "Date") == date.AddDays(1) &&
+                    (int)ReadRegionalCup(career, "Stamina") == 90 &&
+                    (int)ReadRegionalCup(career, "DailyPracticeRemaining") == 1,
+                    "The new date must restore the original daily allowance and stamina through reload.");
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 6f);
+                Require(File.ReadAllText(path).Contains("calendar:digA:2"),
+                    "The day transition must reach the authored April 11 training event.");
+                Debug.Log($"Original evening R.O.S.E BO1 settled. Won {eveningWon}, {eveningEvents.Count} native encounters. April 11 loaded.");
 
                 File.WriteAllText(path, evening);
                 Reopen();
                 int ladderUnderstanding = (int)InvokeRegionalCup(career, "HeroUnderstanding", 28);
-                Click("Open Player Career Ladder Goals");
+                OpenCoachActivity(2, 1);
                 InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
                 Click("Select Player Career Ladder Hero 28");
                 Click("Confirm Player Career Ladder Hero");
@@ -278,7 +293,7 @@ namespace ESportsClub.Editor
                     (int)InvokeRegionalCup(career, "HeroUnderstanding", 28) == ladderUnderstanding + (points > 0 ? 1 : 0),
                     "Confirming the receipt must apply exactly the actual point change and hero understanding.");
                 Click("Close Player Career Ladder Goals");
-                Click("Open Player Career Evening Opponents");
+                OpenCoachActivity(3, 2, alreadyWithCoach: true);
                 Click("Confirm Player Career Evening Opponent");
                 Reopen();
                 Require(Visible("Confirm Player Career Practice Lineup") && (int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
@@ -286,6 +301,15 @@ namespace ESportsClub.Editor
                     "A friendly lineup must resume after completed ladder training with the recorded score and pressure.");
                 Click("Return from Player Career Practice Overview");
                 Debug.Log($"Original career ladder via evening menu settled {points:+0;-0} and then restored a friendly lineup.");
+
+                void OpenCoachActivity(int choice, int lines, bool alreadyWithCoach = false)
+                {
+                    if (!alreadyWithCoach)
+                        Click("Open Player Career Evening Coach");
+                    PointerClick($"Player Career Coach Choice {choice}");
+                    for (int i = 0; i < lines; i++)
+                        Click("Advance Player Career Coach Dialogue");
+                }
 
                 void PointerClick(string name, string part = null)
                 {

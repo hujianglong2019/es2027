@@ -31,7 +31,7 @@ namespace ESportsClub.Club
         private static IEnumerable<StoryNode> CalendarNodes => CareerCalendar.story;
         private static bool IsCareerCalendarNode(string node) => node.StartsWith("calendar:", StringComparison.Ordinal);
         private static bool CalendarEveningState(string node) => node == "calendar:friendly:close";
-        private static bool IsCalendarTraining(string node) => node.StartsWith("calendar:train:", StringComparison.Ordinal);
+        internal static bool IsCalendarEvening(string node) => CalendarEveningState(node) || node == "calendar:evening:transition";
 
         internal bool HasCalendarDay => current.calendar.dayOffset > 0;
         internal int CareerDayOffset => current.calendar.dayOffset;
@@ -43,7 +43,7 @@ namespace ESportsClub.Club
         internal int DailyPracticeRemaining => Math.Max(0,
             DailyFriendlyAllowance - EveningPracticeReceipts.Count(receipt => receipt.dayOffset == CareerDayOffset));
 
-        private static DateTime CareerDateFor(Checkpoint save) => save.calendar.dayOffset > 0
+        internal static DateTime CareerDateFor(Checkpoint save) => save.calendar.dayOffset > 0
             ? Original.Starts.AddDays(2 + save.calendar.dayOffset) : DateFor(save.node);
 
         internal bool TryAdvanceEveningCalendar()

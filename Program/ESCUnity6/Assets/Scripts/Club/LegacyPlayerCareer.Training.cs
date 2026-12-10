@@ -48,9 +48,10 @@ namespace ESportsClub.Club
 
         internal static bool IsAfternoon(string node) =>
             node.StartsWith("midday:", StringComparison.Ordinal) || node.StartsWith("training:", StringComparison.Ordinal) ||
-            node == "afternoonComplete" || IsThirdNoon(node);
+            node == "afternoonComplete" || IsThirdNoon(node) || node is "calendar:noon:free" or "calendar:noon:transition";
 
-        private TrainingProgress ActiveTraining => IsThirdDay(Node.id) ? current.morningTraining : current.training;
+        private TrainingProgress ActiveTraining => HasCalendarDay ? CalendarTraining :
+            IsThirdDay(Node.id) ? current.morningTraining : current.training;
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
         internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? Training.plan.stamina : 0) - LadderSpentStamina;
@@ -59,7 +60,8 @@ namespace ESportsClub.Club
         {
             int completed = (current.training.settled ? 1 : 0) + (current.morningTraining.settled ? 1 : 0);
             return (TeamMembers().Contains(memberId) ? completed * Training.plan.exp : 0) +
-                (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) + LadderExperience(memberId) : 0f);
+                (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) + LadderExperience(memberId) +
+                    CalendarTrainingExperience(memberId) : 0f);
         }
 
         internal int HeroUnderstanding(int heroId) => GrossHeroUnderstanding(current, heroId) - SpecificResearchSpent(heroId);
@@ -86,7 +88,7 @@ namespace ESportsClub.Club
                     understanding++;
             }
 
-            return understanding + (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won && receipt.hero == heroId) ?? 0)
+            return understanding + CalendarTrainingUnderstanding(save, heroId) + (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won && receipt.hero == heroId) ?? 0)
                 + (save.ladder.history?.Where(receipt => receipt.hero == heroId).Sum(receipt => receipt.understanding) ?? 0);
         }
         internal int ResearchStep => current.researchStep;
@@ -106,7 +108,7 @@ namespace ESportsClub.Club
         {
             if (Node.action != "TrainingHero")
                 return false;
-            CommitTraining(default, IsThirdDay(Node.id) ? "morning3:plan" : "training:plan");
+            CommitTraining(default, HasCalendarDay ? "calendar:train:plan" : IsThirdDay(Node.id) ? "morning3:plan" : "training:plan");
             return true;
         }
 
@@ -133,6 +135,11 @@ namespace ESportsClub.Club
 
         private void CommitTraining(TrainingProgress session, string destination)
         {
+            if (HasCalendarDay)
+            {
+                CommitCalendarTraining(session, destination);
+                return;
+            }
             var next = current;
             if (IsThirdDay(Node.id))
                 next.morningTraining = session;
@@ -187,7 +194,7 @@ namespace ESportsClub.Club
                     plan && hero && !progress.charged && !progress.settled,
                 "morning3:result" => plan && hero && progress.charged && !progress.settled,
                 "morning3:stamina" or "morning3:end03" => plan && hero && progress.charged && progress.settled,
-                _ when IsThirdNoon(node) || IsThirdEvening(node) => plan && hero && progress.charged && progress.settled,
+                _ when IsThirdNoon(node) || IsThirdEvening(node) || IsCareerCalendarNode(node) => plan && hero && progress.charged && progress.settled,
                 _ => progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled
             };
         }
