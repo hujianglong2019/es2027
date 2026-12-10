@@ -33,6 +33,7 @@ namespace ESportsClub.Club
         private readonly Text title, monthTitle, standingsToggleLabel;
         private readonly Button previous, next, close;
         private LegacyManagerTutorialOverlay tutorial;
+        private GameObject monthTutorialTarget;
         private readonly Button worldButton, cupButton;
         private readonly DayCell[] days = new DayCell[Columns * Rows];
         private readonly LegacyOpeningLeague.PlayerFixture[][] dayFixtures = new LegacyOpeningLeague.PlayerFixture[Columns * Rows][];
@@ -174,17 +175,27 @@ namespace ESportsClub.Club
         {
             if (tutorial != null || !league.ManagerTutorial.ShouldShow(LegacyManagerTutorial.Sequence.Calendar))
                 return;
-            var monthControls = new GameObject("Calendar Month Tutorial Target", typeof(RectTransform));
-            var month = (RectTransform)monthControls.transform;
+            monthTutorialTarget = new GameObject("Calendar Month Tutorial Target", typeof(RectTransform));
+            var month = (RectTransform)monthTutorialTarget.transform;
             month.SetParent(panel, false);
             month.anchorMin = new Vector2(.35f, .88f);
             month.anchorMax = new Vector2(.65f, .985f);
             month.offsetMin = month.offsetMax = Vector2.zero;
             tutorial = LegacyManagerTutorialOverlay.Show(root.transform, font, league, "Manager Calendar Tutorial",
-                null, () => { UnityEngine.Object.Destroy(monthControls); onFinished(); },
+                null, () => { CancelTutorial(); onFinished(); },
                 new LegacyManagerTutorialOverlay.Step("日程表可以查看最近的比赛安排,每年的1月和7月份是联赛的转会期.", grid),
                 new LegacyManagerTutorialOverlay.Step("这里可以切换月份，查看战队未来几个月的比赛安排.", month),
                 new LegacyManagerTutorialOverlay.Step("关闭该窗口.", (RectTransform)close.transform, () => close.onClick.Invoke()));
+        }
+
+        internal void CancelTutorial()
+        {
+            if (tutorial != null)
+                tutorial.Cancel();
+            tutorial = null;
+            if (monthTutorialTarget != null)
+                UnityEngine.Object.Destroy(monthTutorialTarget);
+            monthTutorialTarget = null;
         }
 
         private void OpenDay(int index)

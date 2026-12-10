@@ -63,6 +63,7 @@ namespace ESportsClub.Club
                     waiting = null;
                     group.alpha = 1;
                     group.blocksRaycasts = true;
+                    group.interactable = true;
                     transform.SetAsLastSibling();
                     Advance();
                 }
@@ -142,6 +143,7 @@ namespace ESportsClub.Club
                 waiting = step.Wait;
                 group.alpha = 0;
                 group.blocksRaycasts = false;
+                group.interactable = false;
                 step.OnTarget();
             }
             else
@@ -157,10 +159,15 @@ namespace ESportsClub.Club
                 Render();
             else
             {
-                gameObject.SetActive(false);
-                Destroy(gameObject);
+                Cancel();
                 onFinished?.Invoke();
             }
+        }
+
+        internal void Cancel()
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
         }
 
         private void PlaceShade(RectTransform parent, Rect bounds)

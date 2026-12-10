@@ -21,6 +21,7 @@ namespace ESportsClub.Club
         }
 
         private Saved state = new();
+        internal bool Enabled => state.enabled;
         internal static bool GlobalEnabled => PlayerPrefs.GetInt("tutorial", 1) == 1;
         internal void SetEnabled(bool on) => state.enabled = on;
         internal static void SetGlobalEnabled(bool on) => PlayerPrefs.SetInt("tutorial", on ? 1 : 0);

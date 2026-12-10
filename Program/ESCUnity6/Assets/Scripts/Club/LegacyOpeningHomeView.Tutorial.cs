@@ -8,6 +8,20 @@ namespace ESportsClub.Club
     {
         private LegacyManagerTutorialOverlay managerTutorial;
 
+        internal bool CanExitManagerTutorial => league?.ManagerTutorial.Enabled == true;
+
+        internal void ExitManagerTutorial()
+        {
+            if (!CanExitManagerTutorial)
+                return;
+            league.ManagerTutorial.SetEnabled(false);
+            if (managerTutorial != null)
+                managerTutorial.Cancel();
+            managerTutorial = null;
+            schedule?.CancelTutorial();
+            CheckpointChanged?.Invoke(currentDate);
+        }
+
         private void StartManagerTutorial()
         {
             if (managerTutorial != null || !league.ManagerTutorial.ShouldShow(Sequence.Home))
