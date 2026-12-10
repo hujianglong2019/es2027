@@ -86,11 +86,13 @@ namespace ESportsClub.Club
             var fixture = FindFixture(notice);
             if (notice.type == Email.MatchPreAnalyze)
                 return fixture.IsRelegationPlayoff ? "保级赛赛前分析" : fixture.IsPromotionPlayoff ? "晋级赛赛前分析" : "赛前分析";
-            var score = league.GetFpsMatchResult(fixture) is { } fps
+            var fps = league.GetFpsMatchResult(fixture);
+            var score = fps != null
                 ? fps.WinnerTeamId == fixture.Team1Id ? (Blue: 1, Red: 0) : (Blue: 0, Red: 1)
                 : league.GetMobaSeriesScore(fixture);
+            string opponent = fps?.Statistics?.SecondTeam.Name ?? fps?.Replay?.SecondTeam.Name ?? league.GetMatchTeam(fixture.Team2Id).Name;
             return FormattableString.Invariant(
-                $"{score.Blue}-{score.Red} {(score.Blue > score.Red ? "战胜了" : "输给了")} {league.GetMatchTeam(fixture.Team2Id).Name} 战队");
+                $"{score.Blue}-{score.Red} {(score.Blue > score.Red ? "战胜了" : "输给了")} {opponent} 战队");
         }
 
         internal Notice[] Capture() => notices.Values.OrderBy(notice => notice.fixtureTicks)

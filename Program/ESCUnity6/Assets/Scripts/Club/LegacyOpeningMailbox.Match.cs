@@ -207,8 +207,10 @@ namespace ESportsClub.Club
                 var game = fps == null ? games[index] : null;
                 var row = matchMailGameRows[index];
                 var score = row.Find("GameObject");
-                MatchMailClub(score.Find("clubicon1"), first);
-                MatchMailClub(score.Find("clubicon2"), second);
+                MatchMailClub(score.Find("clubicon1"), fps?.Statistics?.FirstTeam.Name ?? fps?.Replay?.FirstTeam.Name ?? first.Name,
+                    fps?.Statistics?.FirstTeam.BadgeFigure ?? fps?.Replay?.FirstTeam.BadgeFigure ?? first.BadgeFigure);
+                MatchMailClub(score.Find("clubicon2"), fps?.Statistics?.SecondTeam.Name ?? fps?.Replay?.SecondTeam.Name ?? second.Name,
+                    fps?.Statistics?.SecondTeam.BadgeFigure ?? fps?.Replay?.SecondTeam.BadgeFigure ?? second.BadgeFigure);
                 MatchMailText(score, "Text", fps != null
                     ? FormattableString.Invariant($"{fps.PlayerRounds} - {fps.OpponentRounds}")
                     : game.WinnerSide == 0 ? "1 - 0" : "0 - 1");
@@ -321,9 +323,12 @@ namespace ESportsClub.Club
             Layer("glass", custom ? null : face.Glasses);
         }
 
-        private void MatchMailClub(Transform root, LegacyOpeningLeague.LeagueTeam team, bool showName = true)
+        private void MatchMailClub(Transform root, LegacyOpeningLeague.LeagueTeam team, bool showName = true) =>
+            MatchMailClub(root, team.Name, team.BadgeFigure, showName);
+
+        private void MatchMailClub(Transform root, string teamName, string badgeFigure, bool showName = true)
         {
-            var parts = team.BadgeFigure.Split('_').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
+            var parts = badgeFigure.Split('_').Select(value => int.Parse(value, CultureInfo.InvariantCulture)).ToArray();
             var colors = league.IdentityEditConfig.Colors;
             void Layer(Image image, string sprite, Color color)
             {
@@ -337,7 +342,7 @@ namespace ESportsClub.Club
             var name = root.Find("name");
             name.gameObject.SetActive(showName);
             if (showName)
-                MatchMailLabel(name, team.Name, 18);
+                MatchMailLabel(name, teamName, 18);
         }
 
         private RectTransform InstantiateMatchMailPart(string path, Transform parent)
