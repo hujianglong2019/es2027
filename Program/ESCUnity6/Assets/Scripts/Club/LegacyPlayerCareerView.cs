@@ -46,7 +46,6 @@ namespace ESportsClub.Club
             this.directory = directory;
             this.font = font;
             this.unlocked = unlocked;
-            this.returnToMenu = returnToMenu;
             root = Rect("Standalone Player Career", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f);
             logos = LegacyPlayerCareer.Original.logoNames.ToDictionary(key => key,

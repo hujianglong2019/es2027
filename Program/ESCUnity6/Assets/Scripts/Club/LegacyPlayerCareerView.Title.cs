@@ -1,14 +1,14 @@
 using System;
 using System.IO;
 using System.Linq;
-using UnityEngine.Events;
+using UnityEngine;
 
 namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareerView
     {
-        private LegacyOpeningTitleSaves titleSaves;
-        private Action returnToMenu;
+        private LegacyPlayerCareerTitleSaves titleSaves;
+        private Transform titleSaveParent;
 
         internal string LatestTitleSave()
         {
@@ -32,19 +32,20 @@ namespace ESportsClub.Club
                 OpenSlot(latest);
         }
 
-        internal void LoadFromTitle()
+        internal void LoadFromTitle(Transform menuRoot, Action<Action> openSelected)
         {
-            Show();
-            titleSaves ??= new LegacyOpeningTitleSaves(root, font, "Player Career Title Saves",
-                "Player Career Title Save Slot", "Confirm Player Career Title Load", "Cancel Player Career Title Load",
-                () => { Hide(); returnToMenu(); });
-            titleSaves.Show(entries.Select(entry =>
+            var saves = LegacyPlayerCareerStore.Discover(directory);
+            if (titleSaves == null || titleSaveParent != menuRoot)
             {
-                var checkpoint = entry.Checkpoint;
-                return new LegacyOpeningTitleSaves.Slot(checkpoint?.nickname ?? "\u9009\u624b\u751f\u6daf",
-                    checkpoint.HasValue ? LegacyPlayerCareer.DateFor(checkpoint.Value.node) : null, entry.Modified,
-                    checkpoint.HasValue ? (UnityAction)(() => OpenSlot(entry)) : null);
-            }).ToArray());
+                titleSaves?.Hide();
+                titleSaveParent = menuRoot;
+                titleSaves = new LegacyPlayerCareerTitleSaves(menuRoot, font);
+            }
+            titleSaves.Show(saves, entry => openSelected(() =>
+            {
+                Show();
+                OpenSlot(entry);
+            }));
         }
     }
 }

@@ -100,6 +100,8 @@ namespace ESportsClub.Club
             Select(page, false);
         }
 
+        internal Transform Root => root.transform;
+
         internal void ShowTitle() => Select(Page.Title);
         internal void Hide() => root.SetActive(false);
 
