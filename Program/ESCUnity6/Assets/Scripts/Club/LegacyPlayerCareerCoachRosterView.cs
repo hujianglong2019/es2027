@@ -248,6 +248,7 @@ namespace ESportsClub.Club
         private static Button Bind(Transform panel, string path, string name, string label, Action action)
         {
             var button = LegacyOpeningCareerMenu.Bind(panel, path, name, action.Invoke);
+            button.gameObject.SetActive(true);
             if (label != null)
                 button.GetComponentInChildren<Text>(true).text = label;
             return button;
