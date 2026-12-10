@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using ESportsClub.Club;
+using ESportsClub.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -49,6 +50,7 @@ namespace ESportsClub.Editor
                 var day = league.OpeningDate;
                 league.WelcomeMail.MarkRead();
                 league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSponsorGet, false);
+                league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.MatchResult, true);
                 var fixture = league.GetNextPlayerFixture(day, _ => false);
                 Click(BoundButton(home, "continueButton"));
                 float deadline = Time.realtimeSinceStartup + 16;
@@ -59,14 +61,47 @@ namespace ESportsClub.Editor
                     $"Reached {ReadRegionalCup(home, "currentDate")}; first fixture {fixture?.Date}; " +
                     $"mail {ReadRegionalCup(league, "MandatoryClubMailPending")}.");
                 var preview = prep.Find("content/FPS Overview");
-                var previewMap = preview.Find("Map/maps/Scroll View/Viewport/Content/MapItem/Map").GetComponent<Image>().sprite;
-                Require(previewMap?.name == "fps_train", "The original Train map must resolve in the pregame view.");
+                var media = preview.Find("MediaPrediction/MediaPrediction/Viewport/Content/Item");
+                Require(media != null && media.gameObject.activeInHierarchy &&
+                    media.Find("mediaContent").GetComponent<Text>().text.Contains(league.PlayerClub.Name),
+                    "The original media panel must use the current FPS teams.");
+                var mapGrid = preview.Find("Map/maps/Scroll View/Viewport/Content");
+                foreach (var map in LegacyFpsBattlefield.AvailableMaps)
+                    Require(mapGrid.Find($"Map {map.MapId}/Map").GetComponent<Image>().sprite ==
+                        Resources.Load<Sprite>(map.TextureResourcePath), "Pregame displays every original map asset.");
                 Click(prep.Find("Btn_StartMatch").GetComponent<Button>());
                 yield return null;
 
+                var draft = View("FPS Map Draft");
+                Require(draft != null, "The original FPS map-selection panel must open before the match.");
+                var cards = draft.Find("MapSelect/Content");
+                Button PlayerBan(string name) => cards.Find($"{name}/btnBan").GetComponent<Button>();
+                deadline = Time.realtimeSinceStartup + 8;
+                while (!Enumerable.Range(0, cards.childCount).Any(index =>
+                           PlayerBan(cards.GetChild(index).name).isActiveAndEnabled) &&
+                       Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                var trainBan = PlayerBan($"Map {LegacyFpsBattlefield.DefaultMapId}");
+                var firstBan = trainBan.isActiveAndEnabled ? trainBan :
+                    Enumerable.Range(0, cards.childCount).Select(index => PlayerBan(cards.GetChild(index).name))
+                        .First(button => button.isActiveAndEnabled);
+                Click(firstBan);
+                Require(firstBan.transform.parent.Find("Ban").gameObject.activeSelf,
+                    "A manual map ban must immediately mark the real map card.");
+                Click(draft.Find("BtnPass").GetComponent<Button>());
+                Require(Enumerable.Range(0, cards.childCount).Count(index =>
+                    cards.GetChild(index).Find("Ban").gameObject.activeSelf) == 3,
+                    "Original BO1 map selection completes three unique bans and one pick.");
+                var picked = LegacyFpsBattlefield.AvailableMaps.Single(map =>
+                    cards.Find($"Map {map.MapId}/Pick").gameObject.activeSelf);
+                Require(picked.MapId != LegacyFpsBattlefield.DefaultMapId,
+                    "Train was banned so a different authored map must start.");
+                Click(draft.Find("BtnContinue").GetComponent<Button>());
+                yield return null;
+
                 var spectator = View("FPS Spectator");
-                Require(spectator != null && spectator.Find("Train").GetComponent<Image>().sprite == previewMap,
-                    "The real FPS observer must use the same source map.");
+                Require(spectator != null && spectator.Find("Battlefield").GetComponent<Image>().sprite ==
+                    Resources.Load<Sprite>(picked.TextureResourcePath), "The observer must run the selected authored map.");
                 Require(spectator.Find("GameScoreBoard/clubicon1/logo").GetComponent<Image>().sprite != null,
                     "The original FPS scoreboard must bind the active club badge.");
                 var play = spectator.Find("GameController/Btn_Play").GetComponent<Button>();
@@ -92,6 +127,16 @@ namespace ESportsClub.Editor
                     page.Find("Score1").GetComponent<Text>().text == result.PlayerRounds.ToString(),
                     "Skipping must complete the same live simulation, persist its round score and show the original result.");
                 Click(page.Find("Btn_Finish").GetComponent<Button>());
+                Require(result.MapId == picked.MapId, "The settled record must capture the selected map.");
+                Click(BoundButton(home, "continueButton"));
+                yield return null;
+                Click(Menu("GameStat"));
+                var fromMail = View("FPS Match Result");
+                Require(fromMail != null && fromMail.Find("Score2").GetComponent<Text>().text == result.OpponentRounds.ToString(),
+                    "The original 801 result link must open its exact FPS score.");
+                Click(fromMail.Find("Btn_Finish").GetComponent<Button>());
+                yield return null;
+                Click(Menu("Confirm Match Result Mail"));
                 Click(Menu("Return to Career Menu"));
                 yield return null;
                 Click(Menu("Continue Latest Career"));
@@ -100,9 +145,20 @@ namespace ESportsClub.Editor
                     InvokeRegionalCup(restored, "GetScheduledPlayerFixtures", fixture.Date);
                 var resumedFixture = fixtures.Single(item => item.Team2Id == fixture.Team2Id);
                 var resumed = restored.GetFpsMatchResult(resumedFixture);
-                Require(resumed != null && resumed.Seed == result.Seed &&
+                Require(resumed != null && resumed.Seed == result.Seed && resumed.MapId == picked.MapId &&
                     resumed.PlayerRounds == result.PlayerRounds && resumed.OpponentRounds == result.OpponentRounds,
                     "Continuing the FPS slot must restore the settled fixture and original round score.");
+                var rematch = restored.RegularFixtures.Where(item => item.Date > fixture.Date)
+                    .Select(item => item.Date.Date).Distinct()
+                    .SelectMany(date => (System.Collections.Generic.IEnumerable<LegacyOpeningLeague.PlayerFixture>)
+                        InvokeRegionalCup(restored, "GetScheduledPlayerFixtures", date))
+                    .First(item => item.Team2Id == fixture.Team2Id);
+                home = host.GetComponentInChildren<LegacyOpeningHomeView>();
+                InvokeRegionalCup(home, "ShowFpsPregame", rematch, null);
+                var history = home.transform.Find("FPS Match Preparation/content/FPS Overview/PastRecords/PastRecord/Viewport/Content");
+                Require(history.GetComponentsInChildren<Text>().Any(label => label.name == "vs" &&
+                    label.text == (resumed.WinnerTeamId == fixture.Team1Id ? "1 : 0" : "0 : 1")),
+                    "A later meeting must show the earlier settled BO1 using original series notation.");
             }
             finally
             {

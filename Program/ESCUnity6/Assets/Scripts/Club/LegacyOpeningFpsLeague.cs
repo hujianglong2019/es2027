@@ -56,6 +56,14 @@ namespace ESportsClub.Club
         public LegacyOpeningFpsMatchResult GetFpsMatchResult(PlayerFixture fixture) =>
             fixture != null && fpsPlayerResults.TryGetValue(fixture, out var result) ? result : null;
 
+        internal (string MediaKey, string DescriptionKey, bool PrefersPlayer) GetFpsMediaPrediction(PlayerFixture fixture) =>
+            config.MatchMedia.PredictFps(fixture.Date, GetMatchTeam(fixture.Team1Id), GetMatchTeam(fixture.Team2Id));
+
+        internal LegacyOpeningFpsMatchResult[] GetFpsPastMeetings(PlayerFixture fixture) => fpsPlayerResults.Values
+            .Where(result => result.Fixture.Date < fixture.Date &&
+                result.Fixture.Team1Id == fixture.Team1Id && result.Fixture.Team2Id == fixture.Team2Id)
+            .OrderByDescending(result => result.Fixture.Date).ToArray();
+
         internal int? GetFpsAiWinnerSide(LegacyRegularSchedule.Fixture fixture) =>
             fpsAiWinners.TryGetValue(fixture, out int winner) ?
                 (winner == ResolveFixtureClub(fixture.ScheduledClub1Id).Id ? 0 : 1) : null;

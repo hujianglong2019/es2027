@@ -42,12 +42,12 @@ namespace ESportsClub.Club
         internal LegacyOpeningFpsSpectatorView(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.PlayerFixture fixture,
             IReadOnlyList<LegacyOpeningLeague.LeagueMember> first, IReadOnlyList<LegacyOpeningLeague.LeagueMember> second,
-            int seed, Action<LegacyFpsMatchFrame> completed, Action close)
+            int seed, int mapId, Action<LegacyFpsMatchFrame> completed, Action close)
         {
             this.completed = completed;
             this.close = close;
             var teams = new[] { first, second };
-            simulation = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed, Starters(first), Starters(second)));
+            simulation = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId));
             root = LegacyOpeningFpsPresentation.Load("fps_spectator", parent);
             root.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             root.name = "FPS Spectator";
@@ -56,14 +56,14 @@ namespace ESportsClub.Club
             background.color = new Color32(35, 35, 35, 255);
             background.transform.SetAsFirstSibling();
 
-            var sheet = Overlay("Train", hud);
+            var sheet = Overlay("Battlefield", hud);
             map = sheet.rectTransform;
             map.anchorMin = map.anchorMax = new Vector2(.5f, .5f);
             // CSGame uses a 40-unit quad and a 23.1-unit orthographic camera at (19.5, 2.7).
             float originalScale = 1080f / (2f * 23.1f);
             map.anchoredPosition = new Vector2(-19.5f, -2.7f) * originalScale;
             map.sizeDelta = Vector2.one * (40f * originalScale);
-            sheet.sprite = Resources.Load<Sprite>("UI/fps_train");
+            sheet.sprite = Resources.Load<Sprite>(simulation.Battlefield.TextureResourcePath);
             sheet.preserveAspect = true;
             sheet.raycastTarget = false;
             map.SetSiblingIndex(1);

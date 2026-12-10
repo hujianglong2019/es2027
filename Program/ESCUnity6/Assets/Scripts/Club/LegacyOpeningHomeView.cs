@@ -82,6 +82,7 @@ namespace ESportsClub.Club
         private void OnDisable()
         {
             StopCalendar();
+            CloseFpsMapDraft();
             CloseFpsPregame();
             CloseFpsResult();
             CloseFpsSpectator();
@@ -203,7 +204,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime day)
         {
-            if (IsMobaMatchRunning || fpsSpectator != null)
+            if (IsMobaMatchRunning || fpsSpectator != null || fpsMapDraft != null)
                 return;
             CloseFpsResult();
             CloseFpsSpectator();
@@ -247,7 +248,7 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (fpsSpectator != null || fpsResult != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
                 leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
@@ -637,6 +638,7 @@ namespace ESportsClub.Club
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
+                mailbox.MatchMailFpsResultRequested += result => ShowSavedFpsResult(result);
                 mailbox.LeagueResultMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailReplayRequested += game =>
                 {
@@ -676,7 +678,7 @@ namespace ESportsClub.Club
 
         private void OpenPregame()
         {
-            if (fpsSpectator != null || fpsResult != null || advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
             CloseScouting();
             finance?.Close();
@@ -775,7 +777,7 @@ namespace ESportsClub.Club
 
         private void OpenFinance()
         {
-            if (fpsSpectator != null || fpsResult != null || advancing != null || DraftOpen || finance?.IsOpen == true)
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || finance?.IsOpen == true)
                 return;
             CloseScouting();
             CloseFacility();

@@ -1,0 +1,72 @@
+{
+  "lines": [
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA1",
+      "text": "电竞守卫报"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA2",
+      "text": "电竞联合社区"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA3",
+      "text": "电竞俱乐部报"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA4",
+      "text": "电竞每日快讯"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA5",
+      "text": "梦幻电竞"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA6",
+      "text": "电竞世界"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA7",
+      "text": "游戏英雄报"
+    },
+    {
+      "key": "STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA8",
+      "text": "游戏之星"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION1",
+      "text": "{0:S}的实力远大于{1:S}，今天将轻松获胜。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION2",
+      "text": "{0:S}的最近表现强势，而{1:S}则起伏不定。显然{0:S}才是本场比赛更被看好的一方。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION3",
+      "text": "以{0:S}的实力，即使他们不在最佳状态也能获胜。{1:S}今晚恐怕要遭遇一场惨败了。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION4",
+      "text": "{0:S}肯定不想停下最近连胜的脚步。{1:S}也许会制造一些麻烦，但这恐怕并不足以阻挡{0:S}的脚步。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION5",
+      "text": "{0:S}是更被看好的一方。我想他们今天晚上会取胜。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION6",
+      "text": "相比{1:S}，今天的比赛中{0:S}获胜的机会更大一些。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION7",
+      "text": "两队实力相差无几。我认为今天{0:S}会获胜,但比赛的过程一定很不轻松。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION8",
+      "text": "{0:S}大概会赢下今天的比赛，但{1:S}一定会给对手制造巨大的麻烦。"
+    },
+    {
+      "key": "STRINGS.UI.PREGAME.MEDIAPREDICTION.MEDIAPREDICTION9",
+      "text": "我猜{0:S}会险胜，但鉴于双方实力非常接近，不论今天比赛最终结果如何，我都不会感到奇怪。"
+    }
+  ]
+}

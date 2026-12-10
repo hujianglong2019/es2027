@@ -11,6 +11,19 @@ namespace ESportsClub.Club
 {
     internal static class LegacyOpeningFpsPresentation
     {
+        [Serializable]
+        private sealed class MediaCopy
+        {
+            public MediaLine[] lines;
+        }
+
+        [Serializable]
+        private sealed class MediaLine
+        {
+            public string key, text;
+        }
+
+        private static Dictionary<string, string> mediaCopy;
         internal static GameObject Load(string resource, Transform parent) =>
             UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"UI/Club/{resource}"), parent, false);
 
@@ -68,17 +81,79 @@ namespace ESportsClub.Club
             Label(overview, "Map/title").text = "地图";
             Label(overview, "MediaPrediction/title").text = "媒体预测";
             Label(overview, "PastRecords/pastRecords").text = "历史战绩";
-            var mapContent = (RectTransform)overview.Find("Map/maps/Scroll View/Viewport/Content");
-            var mapCard = (RectTransform)mapContent.Find("MapItem");
-            mapContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mapCard.rect.height);
-            mapCard.Find("Map").GetComponent<Image>().sprite = Resources.Load<Sprite>("UI/fps_train");
-            var mapLabel = mapCard.Find("Text");
-            if (mapLabel.TryGetComponent<Text>(out var mapText))
-                mapText.text = "Train";
-            else
-                mapLabel.GetComponent<TMP_Text>().text = "Train";
-            mapCard.gameObject.SetActive(true);
+            BindMedia(overview.Find("MediaPrediction/MediaPrediction"), league.GetFpsMediaPrediction(fixture), first.Name, second.Name);
+            BindHistory(overview.Find("PastRecords/PastRecord"), league, fixture);
+            BindMaps(overview.Find("Map/maps/Scroll View/Viewport/Content"));
             return page;
+        }
+
+        private static void BindMedia(Transform root, (string MediaKey, string DescriptionKey, bool PrefersPlayer) prediction,
+            string player, string opponent)
+        {
+            mediaCopy ??= JsonUtility.FromJson<MediaCopy>(Resources.Load<TextAsset>("UI/Club/fps_media_copy").text)
+                .lines.ToDictionary(line => line.key, line => line.text);
+            var scroll = root.GetComponent<ScrollRect>();
+            var item = (RectTransform)root.Find("Item");
+            item.SetParent(scroll.content, false);
+            PlaceScrollRow(item, 0);
+            Label(item, "media").text = mediaCopy[prediction.MediaKey];
+            string favorite = prediction.PrefersPlayer ? player : opponent;
+            string other = prediction.PrefersPlayer ? opponent : player;
+            Label(item, "mediaContent").text = string.Format(CultureInfo.InvariantCulture, mediaCopy[prediction.DescriptionKey], favorite, other);
+            item.gameObject.SetActive(true);
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, item.rect.height);
+        }
+
+        private static void BindHistory(Transform root, LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            var scroll = root.GetComponent<ScrollRect>();
+            var template = (RectTransform)root.Find("Item");
+            var meetings = league.GetFpsPastMeetings(fixture);
+            float rowHeight = template.rect.height;
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowHeight * meetings.Length);
+            for (int index = 0; index < meetings.Length; index++)
+            {
+                var result = meetings[index];
+                var meeting = result.Fixture;
+                var item = UnityEngine.Object.Instantiate(template, scroll.content, false);
+                PlaceScrollRow(item, index * rowHeight);
+                Label(item, "date").text = meeting.Date.ToString("dd/MM", CultureInfo.InvariantCulture);
+                Label(item, "cp").text = meeting.IsFriendly ? "友谊赛" : league.GetDomesticLeagueName(meeting.CompetitionId);
+                Label(item, "t1").text = league.GetMatchTeam(meeting.Team1Id).Name;
+                Label(item, "t2").text = league.GetMatchTeam(meeting.Team2Id).Name;
+                Label(item, "vs").text = result.WinnerTeamId == meeting.Team1Id ? "1 : 0" : "0 : 1";
+                item.gameObject.SetActive(true);
+            }
+        }
+
+        private static void PlaceScrollRow(RectTransform row, float offset)
+        {
+            row.anchorMin = row.anchorMax = row.pivot = Vector2.up;
+            row.anchoredPosition = new Vector2(0, -offset);
+        }
+
+        private static void BindMaps(Transform mapContent)
+        {
+            var mapCard = (RectTransform)mapContent.Find("MapItem");
+            foreach (var map in LegacyFpsBattlefield.AvailableMaps)
+            {
+                var card = UnityEngine.Object.Instantiate(mapCard, mapContent, false);
+                card.name = $"Map {map.MapId}";
+                card.Find("Map").GetComponent<Image>().sprite = Resources.Load<Sprite>(map.TextureResourcePath);
+                var mapLabel = card.Find("Text");
+                if (mapLabel.TryGetComponent<Text>(out var mapText))
+                    mapText.text = map.Name;
+                else
+                    mapLabel.GetComponent<TMP_Text>().text = map.Name;
+                card.gameObject.SetActive(true);
+            }
+
+            var grid = mapContent.GetComponent<GridLayoutGroup>();
+            int columns = Mathf.Max(1, Mathf.FloorToInt((((RectTransform)mapContent).rect.width - grid.padding.horizontal +
+                grid.spacing.x) / (grid.cellSize.x + grid.spacing.x)));
+            int rows = Mathf.CeilToInt(LegacyFpsBattlefield.AvailableMaps.Count / (float)columns);
+            ((RectTransform)mapContent).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                grid.padding.vertical + rows * grid.cellSize.y + (rows - 1) * grid.spacing.y);
         }
 
         private static string Rank(IReadOnlyList<LegacyOpeningStandings.Entry> rows, int team) =>
