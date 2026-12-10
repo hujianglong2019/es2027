@@ -27,8 +27,7 @@ namespace ESportsClub.Club
             else
             {
                 displayName = Array.Find(ResearchRules.roles, role => role.character == roleId).name;
-                var original = OriginalRoleNames[roleId];
-                art = panels[0].Find($"Pool/Buttons/{original}/{original} (1)").GetComponent<Image>().sprite;
+                art = roleIcons[roleId];
                 mastered = 0;
             }
             Label(card, "Name", displayName);

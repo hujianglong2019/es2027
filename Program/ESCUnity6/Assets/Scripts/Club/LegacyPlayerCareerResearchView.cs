@@ -12,9 +12,10 @@ namespace ESportsClub.Club
     {
         private enum Stage { Hero, Level, Type, Effect, Preview }
 
-        private readonly Transform research, result, manage, confirmation;
+        private readonly Transform research, result, manage, confirmation, chosenTargetSlot;
         private readonly Transform[] panels;
         private readonly Button[] tabs;
+        private readonly Sprite[] roleIcons;
         private readonly Button next, start, forget, select;
         private readonly ScrollRect resultScroll;
         private readonly RowList heroes, levels, attacks, effects, learned, improvements;
@@ -55,11 +56,11 @@ namespace ESportsClub.Club
             ConfigureScroll(panels[3].Find("Scroll View"), effects.Parent);
             ConfigureHeroGrid(panels[0].Find("Pool/Heros"), heroes.Parent);
             var filters = panels[0].Find("Pool/Buttons");
-            string[] roles = { "NONE", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
-            for (int index = 0; index < roles.Length; index++)
+            roleIcons = OriginalRoleNames.Select(role => filters.Find($"{role}/{role} (1)").GetComponent<Image>().sprite).ToArray();
+            for (int index = 0; index < OriginalRoleNames.Length; index++)
             {
                 int filter = index;
-                Bind(filters, roles[filter], $"Filter Player Career Research Role {filter}", null, () =>
+                Bind(filters, OriginalRoleNames[filter], $"Filter Player Career Research Role {filter}", null, () =>
                 {
                     category = filter;
                     RefreshHeroes();
@@ -68,7 +69,8 @@ namespace ESportsClub.Club
             foreach (var node in new[] { "Filter", "Sort", "Buttons/BtnFilter", "Buttons/BtnSort", "Buttons/Selected" })
                 Set(panels[0].Find("Pool"), node, false);
             Set(panels[0], "BtnDetail", false);
-            Bind(panels[0], "Selected/Slot", "Clear Player Career Research Target", null, () => ChooseTarget(0, 0));
+            chosenTargetSlot = Child(panels[0], "Selected/Slot");
+            Bind(chosenTargetSlot, "", "Clear Player Career Research Target", null, () => ChooseTarget(0, 0));
             Set(panels[1], "TextUnderstand", true);
             Label(panels[1], "TextUnderstand", "当前理解");
             Set(panels[2], "Deail", false);
@@ -235,10 +237,10 @@ namespace ESportsClub.Club
                 Champion(option.id).characters.Contains(category)))
                 AddTarget(option.id, 0);
 
-            var card = panels[0].Find("Selected/Slot/Item");
+            var card = Child(chosenTargetSlot, "Item");
             bool hasTarget = hero > 0 || character > 0;
             card.gameObject.SetActive(hasTarget);
-            Set(panels[0], "Selected/Slot/Empty", !hasTarget);
+            Set(chosenTargetSlot, "Empty", !hasTarget);
             if (hasTarget)
                 BindTarget(card.Find("Bg"), hero, character, null, null);
             heroes.Layout();
@@ -283,8 +285,8 @@ namespace ESportsClub.Club
                     RefreshNavigation();
                 });
                 button.interactable = warning.Length == 0;
-                BindTarget(row.Find("Content"), hero, character, stars, cost);
-                Set(row, "Content/Select", level == stars);
+                BindTarget(button.transform, hero, character, stars, cost);
+                Set(button.transform, "Select", level == stars);
                 Set(row, "Lock", warning.Length > 0);
                 Set(row, "Warning", warning.Length > 0);
                 Label(row, "Warning", warning);
