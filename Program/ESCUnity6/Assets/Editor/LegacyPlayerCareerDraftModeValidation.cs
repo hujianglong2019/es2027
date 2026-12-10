@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
+using ESportsClub.Simulation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -79,7 +80,10 @@ namespace ESportsClub.Editor
                 object view = Field(host, "playerCareer");
                 Click("Continue Player Career");
 
-                OpenDraft(101, "Hand");
+                const int trainedHero = 28;
+                var studied = LearnTechnique(Model(), trainedHero);
+                OpenDraft(103, "Hand");
+                UnityEngine.Random.InitState(7729);
                 Click("Skip Player Career Draft Tutorial");
                 double pause = Time.realtimeSinceStartupAsDouble + .4;
                 while (Time.realtimeSinceStartupAsDouble < pause)
@@ -128,8 +132,15 @@ namespace ESportsClub.Editor
                             .Select(skill => (int)Field(skill, "hero"))
                             .FirstOrDefault(id => id > 0 && (bool)Call(Model(), "CanLockPracticeHero", id));
                     }
+                    if (turn == 14)
+                    {
+                        Require((bool)Call(Model(), "CanLockPracticeHero", trainedHero),
+                            $"The draft must leave researched hero {trainedHero} available. Used: {string.Join(",", Decisions().Select(Hero))}.");
+                        latest = trainedHero;
+                    }
                     if (latest == 0)
-                        latest = Enumerable.Range(1, 30).Reverse().First(id => (bool)Call(Model(), "CanLockPracticeHero", id));
+                        latest = Enumerable.Range(1, 30).Reverse().First(id => id != trainedHero &&
+                            (bool)Call(Model(), "CanLockPracticeHero", id));
                     chosenByPlayer.Add((turn, latest));
                     Lock(latest);
                 }
@@ -148,6 +159,34 @@ namespace ESportsClub.Editor
                     "The original BP review must expose the locked hero's genuinely owned skills.");
                 Click("Close Player Career Draft Skills");
                 Debug.Log("Evening manual BP verified by mouse: eight blue locks, eight AI actions, uniqueness and mid-draft reload.");
+                Click("Change Player Career Draft Skill 4");
+                Click($"Select Player Career Learned Skill {studied.Index}");
+                Click("Equip Selected Player Career Skill");
+                Require((int)Field(Call(Model(), "PracticeMatchSkill", 0, 4), "index") == studied.Index,
+                    "Equipping the learned technique in the original management view must return to the BP review with it selected.");
+                string equipped = File.ReadAllText(path);
+                Call(view, "Show");
+                Click("Continue Player Career");
+                Require(equipped == File.ReadAllText(path) &&
+                    (int)Field(Call(Model(), "PracticeMatchSkill", 0, 4), "index") == studied.Index,
+                    "Reloading the completed BP must retain the exact selected learned skill.");
+                for (int page = 0; page < 2; page++)
+                {
+                    Click("Continue Player Career Preparation");
+                    yield return null;
+                }
+                Click("Start Player Career Practice Match");
+                Call(view, "AdvancePracticeMatch", 4f);
+                var practiceMatch = Field(view, "practiceMatch");
+                Require(practiceMatch != null, "The original start button must launch the native evening match.");
+                var input = (LegacyOpeningMobaMatchInput)Read(practiceMatch, "Input");
+                var starter = input.Player.Starters.Single(player => player.MemberId == 0);
+                Require(starter.HeroId == trainedHero && starter.SkillIndex == studied.Index &&
+                    starter.ActiveSkillEffectId == studied.Effect,
+                    "The actual native kickoff must use the equipped learned skill's real hero, index and effect.");
+                VerifyLearnedBoard(practiceMatch, studied.Attack, studied.Effect);
+                Debug.Log($"Evening BP research verified: hero {trainedHero}, learned slot {studied.Index}, original attack {studied.Attack}, effect {studied.Effect} reached a real chess board.");
+
 
                 Call(view, "Show");
                 File.WriteAllText(path, evening);
@@ -215,7 +254,10 @@ namespace ESportsClub.Editor
             }
             void OpenDraft(int team, string mode, Action beforeDraft = null)
             {
-                Click("Open Player Career Evening Opponents");
+                Click("Open Player Career Evening Coach");
+                Click("Player Career Coach Choice 3");
+                while (host.GetComponentsInChildren<Button>().Any(button => button.name == "Advance Player Career Coach Dialogue"))
+                    Click("Advance Player Career Coach Dialogue");
                 Click($"Select Player Career Evening Opponent {team}");
                 Click("Confirm Player Career Evening Opponent");
                 Click("Confirm Player Career Practice Lineup");
@@ -238,6 +280,55 @@ namespace ESportsClub.Editor
             Require((bool)Call(career, "RecordPracticeResult", match), "A real Gaint outcome must unlock the original subsequent story.");
             typeof(LegacyCareerEveningPracticeSimulationValidation).GetMethod("ReachEvening", Static).Invoke(null, new[] { career });
             return path;
+        }
+
+        private static (int Index, int Attack, int Effect) LearnTechnique(object career, int hero)
+        {
+            int balance = (int)Call(career, "ResearchUnderstanding", hero, 0);
+            var rules = Career.GetProperty("ResearchRules", Static).GetValue(null);
+            var effects = ((IEnumerable)Field(rules, "effects")).Cast<object>().Select(effect => (int)Field(effect, "id"));
+            var attacks = ((IEnumerable)Call(career, "ResearchAttacks", hero, 0)).Cast<object>()
+                .Select(attack => (int)Field(attack, "id"));
+            foreach (int attack in attacks)
+                foreach (int effect in effects)
+                {
+                    if (Call(career, "ResearchBlock", hero, 0, 1, attack, effect) != null)
+                        continue;
+                    Require((bool)Call(career, "TryStartResearch", hero, 0, 1, attack, effect) &&
+                        (bool)Call(career, "TryConfirmResearch") &&
+                        (int)Call(career, "ResearchUnderstanding", hero, 0) == balance - 10,
+                        "Original training understanding must pay for the real learned technique exactly once.");
+                    var learned = ((IEnumerable)Read(career, "ResearchDraftSkills")).Cast<object>().Last();
+                    return ((int)Field(learned, "index"), attack, effect);
+                }
+            throw new InvalidOperationException($"The trained hero {hero} had no valid original research recipe with earned understanding {balance}.");
+        }
+
+        private static void VerifyLearnedBoard(object match, int attack, int effect)
+        {
+            var resolve = typeof(LegacyCareerPracticeMatchValidation).GetMethod("ResolveAiBoard", Static);
+            while ((int)Read(match, "TickCount") < 1200 && Read(match, "Result") == null)
+            {
+                if (Read(match, "PendingEncounter") is not { } encounter)
+                {
+                    Call(match, "AdvanceTick");
+                    continue;
+                }
+
+                var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
+                var player = request.Blue.SingleOrDefault(participant => participant.MemberId == 0);
+                if (player != null)
+                {
+                    Require(player.Combat.AttackSkillId == attack && (uint)Field(Field(player.Combat, "Technique"), "id") == effect,
+                        "The selected researched attack and effect must reach the true career chess combatant.");
+                    return;
+                }
+                var board = Call(match, "CreatePendingBoard");
+                var outcome = resolve.Invoke(null, new[] { board });
+                Require(outcome != null && (bool)Call(match, "TryApplyChessOutcome", outcome),
+                    "The actual match must progress through earlier chess encounters.");
+            }
+            throw new InvalidOperationException("The chosen hero never reached a real chess encounter.");
         }
 
         private static void RefuseCorruptedManualSave(string path)
