@@ -41,11 +41,14 @@ namespace ESportsClub.Simulation
         {
             setup = career.PracticeChessSetup ??
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
+            ValidatePreparation(setup);
+            OpponentLevels = Array.AsReadOnly(setup.Red.Select(member => member.Level).ToArray());
             Input = new Input(null, simulationSeed, CreateSide(career, 0, setup.Blue), CreateSide(career, 1, setup.Red), 1);
             runtime = new LegacyMobaNativeRuntime(Input, this);
         }
 
         internal Input Input { get; }
+        internal IReadOnlyList<int> OpponentLevels { get; }
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
         internal int TickCount => runtime.Match.Clock.TickCount;
         internal int SpiritReserve { private get; set; }
@@ -54,6 +57,25 @@ namespace ESportsClub.Simulation
         internal Input.Position? PlayerSlot => setup.Blue.Where(member => member.MemberId == 0)
             .Select(member => (Input.Position?)member.Position).FirstOrDefault();
         internal bool OpeningComplete => runtime.Match.Events.Phase != LegacyMobaEventPhase.Early;
+
+        private static void ValidatePreparation(Setup prepared)
+        {
+            if (prepared.BestOf != 1 || prepared.OpponentId <= 0 || prepared.TeamInstruction.Count != (int)Tactic.Control + 1)
+                throw new InvalidOperationException("Practice requires a selected original opponent, BO1 and all team instructions.");
+
+            var lineup = prepared.Blue.Concat(prepared.Red).ToArray();
+            if (!ReadyLineup(prepared.Blue) || !ReadyLineup(prepared.Red) ||
+                prepared.Blue.Any(member => member.MemberId < 0) ||
+                prepared.Red.Any(member => member.RoleId <= 0 || member.MemberId != -member.RoleId) ||
+                lineup.Select(member => member.MemberId).Distinct().Count() != 10 ||
+                lineup.Select(member => member.HeroId).Distinct().Count() != 10)
+                throw new InvalidOperationException("Practice requires five drafted roles in their original positions on each side.");
+        }
+
+        private static bool ReadyLineup(IReadOnlyList<SetupMember> members) =>
+            members.Count == 5 && members.Select(member => member.Position).SequenceEqual(Enumerable.Range(0, 5)) &&
+            members.All(member => member.Level > 0 && member.HeroId > 0 && member.Ability.Count == 5 &&
+                member.Ability.All(value => value >= 0 && !float.IsInfinity(value)) && member.Duty is >= 0 and < 5);
 
         internal bool AdvanceTick() => PendingEncounter == null && runtime.Match.AdvanceTick();
 
@@ -116,7 +138,8 @@ namespace ESportsClub.Simulation
 
         internal void InitializeMentalResources(IReadOnlyList<LegacyMobaHeroActor[]> lineups)
         {
-            // All playable chapter-one role assets and Team_Frist share spirit/stress base 50 and growth 1.
+            // The chapter-one player, squad, and all four original practice teams use base 50 and growth 1.
+            // EMCareerRole.Init applies level - 1 for spirit and level for stress; InitChessMode starts at full spirit and zero stress.
             for (int side = 0; side < lineups.Count; side++)
             {
                 var members = side == 0 ? setup.Blue : setup.Red;
