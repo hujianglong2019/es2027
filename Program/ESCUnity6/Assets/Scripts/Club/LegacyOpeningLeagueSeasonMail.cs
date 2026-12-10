@@ -144,7 +144,7 @@ namespace ESportsClub.Club
             if (day < NextSeasonStartDate)
             {
                 var lowerEnd = PromotionPlayoffDate(GetPromotionLeague()).Date;
-                return (lowerEnd, day == lowerEnd ? GetPromotionExchanges(day) : Array.Empty<PromotionExchange>(),
+                return (lowerEnd, day == lowerEnd ? GetPromotionExchanges(day.AddDays(1)) : Array.Empty<PromotionExchange>(),
                     Array.Empty<PromotionExchange>(), GetPromotionPlayoff());
             }
 
