@@ -468,13 +468,15 @@
       "id": "morning3:transition",
       "action": "PracticeNextMorning",
       "next": [
-        "morning3:base"
+        "morning3:start00"
       ]
     },
     {
       "id": "morning3:base",
       "action": "OpenMap",
-      "next": []
+      "next": [
+        "morning3:start00"
+      ]
     }
   ],
   "preferenceNotes": [

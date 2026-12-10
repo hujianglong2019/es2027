@@ -73,40 +73,52 @@ namespace ESportsClub.Club
             Tick(0f);
         }
 
-        internal void ShowMorning(LegacyPlayerCareer state)
+        internal void ShowThirdDayTransition(LegacyPlayerCareer state)
         {
             Hide();
             career = state;
-            screen = Mount("next_day", "Original Player Career Next Day", root);
-            nextDay = Resources.Load<AnimationClip>(ResourcesPath + "calendar_day");
+            bool newDay = !LegacyPlayerCareer.IsThirdNoon(state.Node.id);
+            screen = Mount("next_day", newDay ? "Original Player Career Next Day" : "Original Player Career Next Time", root);
             nextTime = Resources.Load<AnimationClip>(ResourcesPath + "calendar_time");
             dayPanel = screen.transform.Find("Day").gameObject;
             timePanel = screen.transform.Find("Time").gameObject;
-            dayPanel.SetActive(true);
+            dayPanel.SetActive(newDay);
             timePanel.SetActive(false);
+            if (newDay)
+            {
+                nextDay = Resources.Load<AnimationClip>(ResourcesPath + "calendar_day");
+                BindCalendar(state.Date);
+            }
+
+            timePanel.transform.Find("Bg").GetComponent<Image>().color =
+                newDay ? new Color32(40, 95, 108, 255) : new Color32(108, 75, 40, 255);
+            ((RectTransform)timePanel.transform.Find("Content")).anchoredPosition = new Vector2(newDay ? -15 : 334, 187);
+            calendarSound = screen.AddComponent<AudioSource>();
+            calendarSound.playOnAwake = false;
+            calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
+            if (newDay)
+                PlayCalendarCue("calendar_turn");
+            TextAt(timePanel.transform, "Content/Date").text = $"{state.Date.Month}月{state.Date.Day}日";
+            TextAt(timePanel.transform, "Content/Text").text = newDay ? "上午" : "中午";
+            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(false);
+            timePanel.transform.Find("Bg/Sun").gameObject.SetActive(true);
+            Tick(0f);
+        }
+
+        private void BindCalendar(DateTime day)
+        {
             var calendar = dayPanel.transform.Find("Days");
-            TextAt(dayPanel.transform, "Month").text = $"{state.Date.Month}月";
+            TextAt(dayPanel.transform, "Month").text = $"{day.Month}月";
             const string weekdays = "日一二三四五六";
             for (int index = 0; index < calendar.childCount; index++)
             {
                 var column = (RectTransform)calendar.Find($"DayItem{index}");
-                DateTime date = state.Date.AddDays(index - 4);
+                DateTime date = day.AddDays(index - 4);
                 column.anchoredPosition = new Vector2(200 * (index - 3), 0);
                 TextAt(column, "Day").text = date.Day.ToString(CultureInfo.InvariantCulture);
                 TextAt(column, "Week").text = $"周{weekdays[(int)date.DayOfWeek]}";
                 column.Find("Icon").gameObject.SetActive(false);
             }
-            timePanel.transform.Find("Bg").GetComponent<Image>().color = new Color32(40, 95, 108, 255);
-            ((RectTransform)timePanel.transform.Find("Content")).anchoredPosition = new Vector2(-15, 187);
-            calendarSound = screen.AddComponent<AudioSource>();
-            calendarSound.playOnAwake = false;
-            calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
-            PlayCalendarCue("calendar_turn");
-            TextAt(timePanel.transform, "Content/Date").text = $"{state.Date.Month}月{state.Date.Day}日";
-            TextAt(timePanel.transform, "Content/Text").text = "上午";
-            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(false);
-            timePanel.transform.Find("Bg/Sun").gameObject.SetActive(true);
-            Tick(0f);
         }
 
         internal void Tick(float delta)
@@ -114,14 +126,15 @@ namespace ESportsClub.Club
             if (screen == null)
                 return;
             elapsed += delta;
-            if (nextDay == null)
+            if (nextTime == null)
             {
                 for (int index = 0; index < rows.Count; index++)
                     rows[index].Show(Mathf.Clamp01((elapsed - index * RevealInterval) / RevealDuration));
                 return;
             }
 
-            if (elapsed < nextDay.length)
+            float dayDuration = nextDay != null ? nextDay.length : 0f;
+            if (elapsed < dayDuration)
             {
                 nextDay.SampleAnimation(screen, elapsed);
                 return;
@@ -134,7 +147,7 @@ namespace ESportsClub.Club
                 timeStarted = true;
                 PlayCalendarCue("calendar_time_in");
             }
-            float afterDay = elapsed - nextDay.length;
+            float afterDay = elapsed - dayDuration;
             nextTime.SampleAnimation(screen, Mathf.Min(afterDay, nextTime.length));
             if (!timeOutPlayed && afterDay >= 1.5f)
             {
@@ -144,7 +157,7 @@ namespace ESportsClub.Club
             if (!morningComplete && afterDay >= nextTime.length)
             {
                 morningComplete = true;
-                progress(career.ContinuePracticeMorning);
+                progress(career.ContinueThirdDayTransition);
             }
         }
 
@@ -152,7 +165,7 @@ namespace ESportsClub.Club
         {
             if (morningComplete)
             {
-                progress(career.ContinuePracticeMorning);
+                progress(career.ContinueThirdDayTransition);
                 return true;
             }
             if (finish == null || !finish.gameObject.activeInHierarchy)

@@ -11,15 +11,14 @@ namespace ESportsClub.Club
     internal sealed class LegacyPlayerCareerTrainingView
     {
         private readonly LegacyPlayerCareer.TrainingDefinition rules = LegacyPlayerCareer.Training;
-        private readonly RectTransform plan, heroes, result, research;
-        private readonly Text stamina, selectedHero, researchLine, practice, researchStep;
-        private readonly Button selectPlan, confirmHero;
+        private readonly RectTransform plan, result, research;
+        private readonly LegacyPlayerCareerTrainingHeroes heroes;
+        private readonly Text stamina, researchLine, practice, researchStep, resultMoney, resultDate;
+        private readonly Button selectPlan, confirmResult;
         private readonly Transform resultRows, resultTemplate;
         private readonly List<GameObject> shownRows = new();
-        private readonly Dictionary<int, (RectTransform Card, Image Mark, Sprite Artwork)> heroCards = new();
         private readonly Font font;
         private LegacyPlayerCareer career;
-        private int heroChoice;
 
         internal LegacyPlayerCareerTrainingView(Transform parent, Font font, Action<Func<bool>> act, Action close)
         {
@@ -36,55 +35,7 @@ namespace ESportsClub.Club
             leavePlan.onClick.AddListener(() => close());
             leavePlan.GetComponentInChildren<Text>(true).text = "主菜单";
 
-            heroes = Rect("Player Career Training Heroes", parent, Vector2.zero, Vector2.one);
-            AddSurface(heroes);
-            Label("Player Career Hero Pool Heading", heroes, font, "选择训练英雄", 36, new Vector2(.07f, .85f), new Vector2(.8f, .94f),
-                TextAnchor.MiddleLeft);
-            var viewport = Rect("Hero Pool Viewport", heroes, new Vector2(.07f, .16f), new Vector2(.93f, .84f));
-            viewport.gameObject.AddComponent<RectMask2D>();
-            var content = Rect("Hero Pool Cards", viewport, Vector2.up, Vector2.one);
-            content.anchorMax = Vector2.one;
-            content.pivot = new Vector2(.5f, 1f);
-            content.anchorMin = Vector2.up;
-            var grid = content.gameObject.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(126, 145);
-            grid.spacing = new Vector2(12, 10);
-            grid.padding = new RectOffset(8, 8, 8, 8);
-            grid.childAlignment = TextAnchor.UpperCenter;
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 10;
-            var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll = heroes.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = viewport;
-            scroll.content = content;
-            scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            var prefab = Resources.Load<GameObject>("PlayerCareer/Training/hero_pool");
-            foreach (var hero in rules.heroes)
-            {
-                var card = (RectTransform)Object.Instantiate(prefab, content, false).transform;
-                int id = hero.id;
-                var button = card.Find("Bg").GetComponent<Button>();
-                button.gameObject.name = $"Select Player Career Training Hero {id}";
-                button.onClick.AddListener(() => Choose(id));
-                foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
-                    graphic.raycastTarget = graphic == button.targetGraphic;
-                var sprite = Resources.Load<Sprite>(hero.portrait);
-                card.Find("Icon").GetComponent<Image>().sprite = sprite;
-                TextAt(card, "Name").text = hero.name;
-                card.Find("Level").gameObject.SetActive(false);
-                var lockmark = card.Find("Lock").GetComponent<Image>();
-                lockmark.gameObject.SetActive(false);
-                heroCards.Add(hero.id, (card, lockmark, sprite));
-                card.gameObject.SetActive(true);
-            }
-            selectedHero = Label("Player Career Selected Training Hero", heroes, font, "", 23,
-                new Vector2(.33f, .056f), new Vector2(.67f, .13f));
-            AddButton("Return to Player Career Training Plan", heroes, font, "返回训练计划", new Vector2(.07f, .056f), new Vector2(.26f, .13f),
-                () => act(() => career.ReturnToTrainingPlan()));
-            confirmHero = AddButton("Confirm Player Career Training Hero", heroes, font, "开始训练", new Vector2(.74f, .056f),
-                new Vector2(.93f, .13f), () => act(() => career.ChooseTrainingHero(heroChoice)));
+            heroes = new LegacyPlayerCareerTrainingHeroes(parent, font, act);
 
             result = Load("result", parent);
             TextAt(result, "Bg/Title").text = "训练结算";
@@ -92,8 +43,14 @@ namespace ESportsClub.Club
             resultRows.Find("Money").gameObject.SetActive(false);
             resultTemplate = resultRows.Find("Player");
             resultTemplate.gameObject.SetActive(false);
-            AddButton("Confirm Player Career Training Result", result, font, "确定", new Vector2(.77f, .04f), new Vector2(.93f, .115f),
-                () => act(() => career.SettleTraining()));
+            var bar = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/receipt_bottom"), result, false).transform;
+            bar.SetAsLastSibling();
+            resultMoney = TextAt(bar, "Content/Money");
+            resultDate = TextAt(bar, "Content/Date");
+            confirmResult = bar.GetComponentInChildren<Button>(true);
+            confirmResult.gameObject.SetActive(true);
+            confirmResult.name = "Confirm Player Career Training Result";
+            confirmResult.onClick.AddListener(() => act(() => career.SettleTraining()));
 
             research = Rect("Player Career Research Tutorial", parent, Vector2.zero, Vector2.one);
             AddSurface(research);
@@ -113,7 +70,7 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             plan.gameObject.SetActive(false);
-            heroes.gameObject.SetActive(false);
+            heroes.Hide();
             result.gameObject.SetActive(false);
             research.gameObject.SetActive(false);
         }
@@ -130,13 +87,13 @@ namespace ESportsClub.Club
                     selectPlan.interactable = state.Stamina >= rules.plan.stamina;
                     break;
                 case "TrainingHero":
-                    heroes.gameObject.SetActive(true);
-                    foreach (var (id, entry) in heroCards)
-                        TextAt(entry.Card, "UnderstandCount").text = state.HeroUnderstanding(id).ToString();
-                    Choose(0);
+                    heroes.Show(state);
                     break;
                 case "TrainingResult":
                     result.gameObject.SetActive(true);
+                    resultMoney.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+                    resultDate.text = LegacyTitleGameSettings.FormatDate(state.Date) +
+                        (LegacyPlayerCareer.IsThirdDay(state.Node.id) ? "    上午" : "    中午");
                     BindResult();
                     break;
                 case "ResearchTutorial":
@@ -173,13 +130,28 @@ namespace ESportsClub.Club
             info.Find("Stress").gameObject.SetActive(false);
         }
 
-        private void Choose(int id)
+        internal bool TryConfirm()
         {
-            heroChoice = id;
-            foreach (var (key, card) in heroCards)
-                card.Mark.gameObject.SetActive(key == id);
-            confirmHero.interactable = id != 0;
-            selectedHero.text = id == 0 ? "" : Array.Find(rules.heroes, hero => hero.id == id).name;
+            if (heroes.TryConfirm())
+                return true;
+            var open = result.gameObject.activeInHierarchy ? confirmResult : plan.gameObject.activeInHierarchy ? selectPlan : null;
+            if (open == null || !open.IsInteractable())
+                return false;
+            open.onClick.Invoke();
+            return true;
+        }
+
+        internal bool TryBack()
+        {
+            if (result.gameObject.activeInHierarchy)
+            {
+                confirmResult.onClick.Invoke();
+                return true;
+            }
+            if (!heroes.IsOpen)
+                return false;
+            heroes.Back();
+            return true;
         }
 
         private void BindResult()
@@ -198,8 +170,10 @@ namespace ESportsClub.Club
                 shownRows.Add(row.gameObject);
                 var panel = row.Find("Content");
                 var text = TextAt(panel, "Level");
-                text.text = member == 0 ? career.PlayerNickname : career.ActorName(member);
-                panel.Find("Icon").gameObject.SetActive(false);
+                var player = career.PracticeMember(member);
+                text.text = $"Lv.{(member == 0 ? career.PlayerRole.level : player.level)}";
+                text.color = new Color32(255, 207, 57, 255);
+                panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
                 TextAt(panel, "EXP/ExpText").text = $"+ {rules.plan.exp}";
                 panel.Find("EXP/LevelUp").gameObject.SetActive(false);
                 panel.Find("Hero").gameObject.SetActive(member == 0);
@@ -212,7 +186,7 @@ namespace ESportsClub.Club
                 TextAt(specific, "Understand").text = $"+ {rules.plan.understand}";
                 var trained = career.TrainedHero;
                 TextAt(specific, "Hero/Name").text = trained.name;
-                specific.Find("Hero/Icon").GetComponent<Image>().sprite = heroCards[trained.id].Artwork;
+                specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(trained.portrait);
                 specific.Find("Hero/Level").gameObject.SetActive(false);
                 specific.Find("Hero/UnderstandCount").gameObject.SetActive(false);
                 specific.Find("Hero/Select").gameObject.SetActive(false);

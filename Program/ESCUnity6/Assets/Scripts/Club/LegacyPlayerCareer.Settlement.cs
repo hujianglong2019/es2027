@@ -19,7 +19,7 @@ namespace ESportsClub.Club
         internal PracticeResultProgress? CurrentPracticeResult => current.practiceResult.tick > 0 ? current.practiceResult : null;
         internal int PracticeMoneyReward => CurrentPracticeResult is { Won: true } ? 100 : 0;
         internal int PracticeUnderstandingReward => CurrentPracticeResult is { Won: true } && PracticeRewardHero != 0 ? 1 : 0;
-        internal int Money => Original.startingMoney + (IsThirdMorning(Node.id) ? PracticeMoneyReward : 0);
+        internal int Money => Original.startingMoney + (IsThirdDay(Node.id) ? PracticeMoneyReward : 0);
 
         internal int PracticeRewardHero
         {
@@ -30,7 +30,10 @@ namespace ESportsClub.Club
             }
         }
 
-        internal static bool IsThirdMorning(string node) => node.StartsWith("morning3:", StringComparison.Ordinal);
+        internal static bool IsThirdDay(string node) =>
+            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node);
+
+
 
         internal bool RecordPracticeResult(LegacyCareerPracticeMatch match)
         {
@@ -62,9 +65,9 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal bool ContinuePracticeMorning()
+        internal bool ContinueThirdDayTransition()
         {
-            if (Node.action != "PracticeNextMorning")
+            if (Node.action is not ("PracticeNextMorning" or "PracticeNextNoon"))
                 return false;
             Commit(current, Node.next[0]);
             return true;
@@ -92,7 +95,7 @@ namespace ESportsClub.Club
         private static bool ValidPracticeResult(Checkpoint save)
         {
             var result = save.practiceResult;
-            if (save.node != "practice:result" && !IsThirdMorning(save.node))
+            if (save.node != "practice:result" && !IsThirdDay(save.node))
                 return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
                     result.blueKills == 0 && result.redKills == 0;
 

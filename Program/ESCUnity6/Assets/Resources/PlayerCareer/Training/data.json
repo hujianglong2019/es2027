@@ -322,6 +322,90 @@
       "text": "战队日常训练结束了。"
     },
     {
+      "id": "morning3:start00",
+      "next": [
+        "morning3:start01"
+      ],
+      "text": "战队的日常训练要开始了。"
+    },
+    {
+      "id": "morning3:start01",
+      "next": [
+        "morning3:plan"
+      ],
+      "text": "请选择合适的训练计划和英雄。"
+    },
+    {
+      "id": "morning3:plan",
+      "next": [
+        "morning3:hero"
+      ],
+      "action": "TrainingPlan"
+    },
+    {
+      "id": "morning3:hero",
+      "next": [
+        "morning3:start02"
+      ],
+      "action": "TrainingHero"
+    },
+    {
+      "id": "morning3:start02",
+      "next": [
+        "morning3:start03"
+      ],
+      "text": "使用英雄： {training:hero} 开始了训练。"
+    },
+    {
+      "id": "morning3:start03",
+      "next": [
+        "morning3:end01"
+      ],
+      "text": "训练进行中......"
+    },
+    {
+      "id": "morning3:end01",
+      "next": [
+        "morning3:end02"
+      ],
+      "text": "经过一段时间......"
+    },
+    {
+      "id": "morning3:end02",
+      "next": [
+        "morning3:result"
+      ],
+      "text": "训练有收获了！"
+    },
+    {
+      "id": "morning3:result",
+      "next": [
+        "morning3:stamina"
+      ],
+      "action": "TrainingResult"
+    },
+    {
+      "id": "morning3:stamina",
+      "next": [
+        "morning3:end03"
+      ],
+      "text": "行动值减少{training:stamina}"
+    },
+    {
+      "id": "morning3:end03",
+      "next": [
+        "noon3:transition"
+      ],
+      "text": "战队日常训练结束了。"
+    },
+    {
+      "id": "noon3:transition",
+      "next": [
+        "noon3:start"
+      ],
+      "action": "PracticeNextNoon"
+    },
+    {
       "id": "afternoonComplete",
       "next": [
         "evening:2"

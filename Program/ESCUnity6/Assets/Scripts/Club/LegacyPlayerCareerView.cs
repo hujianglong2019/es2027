@@ -204,7 +204,7 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (settlement?.TryConfirm() != true)
+            if (settlement?.TryConfirm() != true && training?.TryConfirm() != true)
                 preparation?.ConfirmFromKeyboard();
         }
 
@@ -345,14 +345,14 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "PracticeResult" or "PracticeNextMorning")
+            if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon")
             {
                 SetPanel(null);
                 settlement ??= new LegacyPlayerCareerSettlementView(root, font, move => Progress(move));
                 if (node.action == "PracticeResult")
                     settlement.ShowResult(career);
                 else
-                    settlement.ShowMorning(career);
+                    settlement.ShowThirdDayTransition(career);
                 notice.transform.SetAsLastSibling();
                 return;
             }
@@ -365,8 +365,12 @@ namespace ESportsClub.Club
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
                 $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
-            if (career.GameExperience(0) > 0 && career.TrainedHero is { } trained)
-                profile.text += $"\n选手经验 {career.GameExperience(0)}   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
+            if (career.GameExperience(0) > 0)
+            {
+                profile.text += $"\n选手经验 {career.GameExperience(0)}";
+                if (career.LastTrainedHero is { } trained)
+                    profile.text += $"   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
+            }
             if (!string.IsNullOrEmpty(career.TeamName))
                 profile.text += "\n\n" + career.TeamName + "\n" + string.Join("\n", career.TeamMembers()
                     .Select((id, index) => $"{(index < Positions.Length ? Positions[index] : "替补")}    {(id == 0 ? career.PlayerNickname : career.ActorName(id))}"));
@@ -380,6 +384,7 @@ namespace ESportsClub.Club
                 "OpenMap" => "战队基地",
                 "Rest" => "在家休息",
                 "OpeningComplete" => "战队已经成立。",
+                "ThirdNoonFree" => "自由时间",
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 "PracticeChess" => "训练赛赛前设置已确认。",
                 _ => career.Substitute(node.text)

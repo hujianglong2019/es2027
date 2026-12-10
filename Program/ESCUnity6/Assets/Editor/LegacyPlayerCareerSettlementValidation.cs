@@ -63,7 +63,7 @@ namespace ESportsClub.Editor
                 int understanding = (int)InvokeRegionalCup(career, "HeroUnderstanding", hero);
                 int exp = (int)InvokeRegionalCup(career, "GameExperience", 0);
                 string morning = File.ReadAllText(path);
-                Require(date == new DateTime(2017, 4, 10) && morning.Contains("morning3:base") &&
+                Require(date == new DateTime(2017, 4, 10) && morning.Contains("morning3:start00") &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney && (int)ReadRegionalCup(career, "Stamina") == 90 &&
                     exp > 4 && reward == (finish.WinnerSide == 0 ? 1 : 0) &&
                     understanding == reward + (hero == 28 ? 5 : 0),
@@ -75,7 +75,65 @@ namespace ESportsClub.Editor
                     (int)InvokeRegionalCup(career, "GameExperience", 0) == exp &&
                     (int)InvokeRegionalCup(career, "HeroUnderstanding", hero) == understanding,
                     "Reloading the next morning must retain the awarded values exactly once.");
-                Debug.Log($"Original career receipt passed. Winner {finish.WinnerSide}, {finish.Reason}, {events.Count} encounters, money {expectedMoney}, XP {exp}.");
+                File.WriteAllText(path, morning.Replace("morning3:start00", "morning3:base"));
+                Reopen();
+                Click("Advance Player Career Story");
+                Click("Advance Player Career Story");
+                Click("Advance Player Career Story");
+                Click("Confirm Player Career Training Plan");
+                Require(Visible("Original Player Career Training Heroes") &&
+                    host.GetComponentsInChildren<Button>().Count(button =>
+                        button.name.StartsWith("Select Player Career Training Hero ", StringComparison.Ordinal)) == 30,
+                    "The older morning checkpoint must reach the original hero selector and its 30 heroes.");
+                Click("Return to Player Career Training Plan");
+                Click("Confirm Player Career Training Plan");
+                Reopen();
+                int before = (int)InvokeRegionalCup(career, "HeroUnderstanding", 28);
+                Click("Select Player Career Training Hero 28");
+                Click("Confirm Player Career Training Hero");
+                for (int line = 0; line < 4; line++)
+                    Click("Advance Player Career Story");
+                Require((int)ReadRegionalCup(career, "Stamina") == 50 && (int)InvokeRegionalCup(career, "GameExperience", 0) == exp &&
+                    host.GetComponentsInChildren<RectTransform>().Count(item =>
+                        item.name.StartsWith("Player Career Training Receipt ", StringComparison.Ordinal)) == 6,
+                    "The April 10 receipt must consume stamina once, preserve the previous rewards and present six payouts.");
+                string pendingTraining = File.ReadAllText(path);
+                Reopen();
+                Require(pendingTraining == File.ReadAllText(path) && (int)ReadRegionalCup(career, "Stamina") == 50,
+                    "Reloading a pending training receipt must not deduct action points again.");
+                Click("Confirm Player Career Training Result");
+                Reopen();
+                Require((int)InvokeRegionalCup(career, "GameExperience", 0) == exp + 4 &&
+                    (int)InvokeRegionalCup(career, "HeroUnderstanding", 28) == before + 5 &&
+                    !Visible("Confirm Player Career Training Result"),
+                    "Reloading the completed training must retain exactly four experience and five additional understanding.");
+                Click("Advance Player Career Story");
+                Click("Advance Player Career Story");
+                Require(Visible("Original Player Career Next Time") && !Visible("Original Player Career Next Day") &&
+                    File.ReadAllText(path).Contains("noon3:transition"), "The same day must show only the original time-of-day transition.");
+                Reopen();
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
+                Require((DateTime)ReadRegionalCup(career, "Date") == date && (int)ReadRegionalCup(career, "Stamina") == 50 &&
+                    host.GetComponentsInChildren<Text>().Any(item => item.text == "现在是自由时间，可以去做你想做的事情了。"),
+                    "Noon must resume the real coach dialogue on the same date without resetting the morning action points.");
+                Click("Advance Player Career Story");
+                Require(host.GetComponentsInChildren<Text>().Any(item => item.text.Contains("卢明想你了")),
+                    "The next original coach line must resolve the authored netbar owner's name.");
+                for (int line = 0; line < 3; line++)
+                    Click("Advance Player Career Story");
+                Reopen();
+                Require(File.ReadAllText(path).Contains("noon3:free") && (int)InvokeRegionalCup(career, "GameExperience", 0) == exp + 4,
+                    "The authored noon dialogue must end in free time and reload without reissuing morning rewards.");
+
+                void Click(string name) => Button(name).onClick.Invoke();
+                void Reopen()
+                {
+                    InvokeRegionalCup(view, "Show");
+                    Click("Continue Player Career");
+                    career = ReadRegionalCup(view, "career");
+                }
+
+                Debug.Log($"Original career receipt, April 10 training and noon dialogue passed. Winner {finish.WinnerSide}, {finish.Reason}, {events.Count} encounters, money {expectedMoney}, XP {exp}.");
             }
             finally
             {

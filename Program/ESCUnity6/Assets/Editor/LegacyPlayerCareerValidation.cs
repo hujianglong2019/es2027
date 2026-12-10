@@ -245,6 +245,8 @@ namespace ESportsClub.Editor
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 var tile = Control<Button>("Select Player Career Training Hero 28");
+                tile.GetComponentInParent<ScrollRect>().verticalNormalizedPosition = 0f;
+                Canvas.ForceUpdateCanvases();
                 var tileRect = (RectTransform)tile.transform;
                 var canvas = tile.GetComponentInParent<Canvas>();
                 var pointer = new PointerEventData(EventSystem.current)

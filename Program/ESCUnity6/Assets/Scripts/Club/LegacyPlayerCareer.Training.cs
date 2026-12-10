@@ -44,22 +44,28 @@ namespace ESportsClub.Club
 
         internal static TrainingDefinition Training => trainingDefinition ??= JsonUtility.FromJson<TrainingDefinition>(
             Resources.Load<TextAsset>("PlayerCareer/Training/data").text);
-        private static IEnumerable<StoryNode> StoryNodes => Original.story.Concat(Training.story).Concat(Practice.story);
+        private static IEnumerable<StoryNode> StoryNodes => Original.story.Concat(Training.story).Concat(Practice.story).Concat(ThirdNoonNodes);
 
         internal static bool IsAfternoon(string node) =>
             node.StartsWith("midday:", StringComparison.Ordinal) || node.StartsWith("training:", StringComparison.Ordinal) ||
-            node == "afternoonComplete";
+            node == "afternoonComplete" || IsThirdNoon(node);
 
-        internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
-        internal int Stamina => Original.startingStamina -
-            (current.training.charged && !IsThirdMorning(Node.id) ? Training.plan.stamina : 0);
+        private TrainingProgress ActiveTraining => IsThirdDay(Node.id) ? current.morningTraining : current.training;
+        internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
+        internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
+        internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? Training.plan.stamina : 0);
         internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
-        internal float AccumulatedExperience(int memberId) =>
-            (current.training.settled && TeamMembers().Contains(memberId) ? Training.plan.exp : 0) +
-            (IsThirdMorning(Node.id) ? PracticeExperienceReward(memberId) : 0f);
+        internal float AccumulatedExperience(int memberId)
+        {
+            int completed = (current.training.settled ? 1 : 0) + (current.morningTraining.settled ? 1 : 0);
+            return (TeamMembers().Contains(memberId) ? completed * Training.plan.exp : 0) +
+                (IsThirdDay(Node.id) ? PracticeExperienceReward(memberId) : 0f);
+        }
+
         internal int HeroUnderstanding(int heroId) =>
             (current.training.settled && current.training.hero == heroId ? Training.plan.understand : 0) +
-            (IsThirdMorning(Node.id) && CurrentPracticeResult.HasValue && PracticeRewardHero == heroId && heroId != 0
+            (current.morningTraining.settled && current.morningTraining.hero == heroId ? Training.plan.understand : 0) +
+            (IsThirdDay(Node.id) && CurrentPracticeResult.HasValue && heroId != 0 && PracticeRewardHero == heroId
                 ? PracticeUnderstandingReward : 0);
         internal int ResearchStep => current.researchStep;
 
@@ -68,9 +74,9 @@ namespace ESportsClub.Club
             var plan = Training.plan;
             if (Node.action != "TrainingPlan" || plan.id != planId || Stamina < plan.stamina)
                 return false;
-            var next = current;
-            next.training.plan = planId;
-            Commit(next, Node.next[0]);
+            var session = ActiveTraining;
+            session.plan = planId;
+            CommitTraining(session, Node.next[0]);
             return true;
         }
 
@@ -78,31 +84,39 @@ namespace ESportsClub.Club
         {
             if (Node.action != "TrainingHero")
                 return false;
-            var next = current;
-            next.training = default;
-            Commit(next, "training:plan");
+            CommitTraining(default, IsThirdDay(Node.id) ? "morning3:plan" : "training:plan");
             return true;
         }
 
         internal bool ChooseTrainingHero(int heroId)
         {
-            if (Node.action != "TrainingHero" || current.training.plan != Training.plan.id ||
+            var session = ActiveTraining;
+            if (Node.action != "TrainingHero" || session.plan != Training.plan.id ||
                 !Training.heroes.Any(hero => hero.id == heroId))
                 return false;
-            var next = current;
-            next.training.hero = heroId;
-            Commit(next, Node.next[0]);
+            session.hero = heroId;
+            CommitTraining(session, Node.next[0]);
             return true;
         }
 
         internal bool SettleTraining()
         {
-            if (Node.action != "TrainingResult" || !current.training.charged || current.training.settled)
+            var session = ActiveTraining;
+            if (Node.action != "TrainingResult" || !session.charged || session.settled)
                 return false;
-            var next = current;
-            next.training.settled = true;
-            Commit(next, Node.next[0]);
+            session.settled = true;
+            CommitTraining(session, Node.next[0]);
             return true;
+        }
+
+        private void CommitTraining(TrainingProgress session, string destination)
+        {
+            var next = current;
+            if (IsThirdDay(Node.id))
+                next.morningTraining = session;
+            else
+                next.training = session;
+            Commit(next, destination);
         }
 
         internal bool AdvanceResearchTutorial()
@@ -120,6 +134,9 @@ namespace ESportsClub.Club
 
         private static bool ValidTraining(Checkpoint save)
         {
+            if (!ValidMorningTraining(save.node, save.morningTraining))
+                return false;
+
             var progress = save.training;
             if (save.node is "training:hero")
                 return progress.plan == Training.plan.id && progress.hero == 0 && !progress.charged && !progress.settled && save.researchStep == 0;
@@ -130,11 +147,27 @@ namespace ESportsClub.Club
             if (save.node is "training:stamina" or "training:end03" or "midday:12" or "midday:14" or "midday:16")
                 return HasSelection() && progress.charged && progress.settled &&
                     (save.node == "midday:16" ? (uint)save.researchStep < Training.tutorial.Length : save.researchStep == 0);
-            if (IsEvening(save.node) || IsThirdMorning(save.node) || save.node is "midday:20" or "midday:22" or "midday:24" or "afternoonComplete")
+            if (IsEvening(save.node) || IsThirdDay(save.node) || save.node is "midday:20" or "midday:22" or "midday:24" or "afternoonComplete")
                 return HasSelection() && progress.charged && progress.settled && save.researchStep == Training.tutorial.Length;
             return progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled && save.researchStep == 0;
 
             bool HasSelection() => progress.plan == Training.plan.id && Training.heroes.Any(hero => hero.id == progress.hero);
+        }
+
+        private static bool ValidMorningTraining(string node, TrainingProgress progress)
+        {
+            bool plan = progress.plan == Training.plan.id;
+            bool hero = Training.heroes.Any(item => item.id == progress.hero);
+            return node switch
+            {
+                "morning3:hero" => plan && progress.hero == 0 && !progress.charged && !progress.settled,
+                "morning3:start02" or "morning3:start03" or "morning3:end01" or "morning3:end02" =>
+                    plan && hero && !progress.charged && !progress.settled,
+                "morning3:result" => plan && hero && progress.charged && !progress.settled,
+                "morning3:stamina" or "morning3:end03" => plan && hero && progress.charged && progress.settled,
+                _ when IsThirdNoon(node) => plan && hero && progress.charged && progress.settled,
+                _ => progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled
+            };
         }
     }
 }
