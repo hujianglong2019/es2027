@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -28,6 +29,7 @@ namespace ESportsClub.Editor
         private const int MaximumRewardedLevel = FfgRoleLevel + 5;
         private const float VictoryExperiencePool = 5 * 6.05f;
         private const string ViewTestKey = "ES2027.ValidateCareerQualifierView";
+        private static IEnumerator overviewTest;
         private static readonly float[][] FfgAbilities =
         {
             new[] { 6f, 8.4f, 7.2f, 6f, 8.4f },
@@ -42,7 +44,10 @@ namespace ESportsClub.Editor
             if (!SessionState.GetBool(ViewTestKey, false))
                 return;
             if (state == PlayModeStateChange.EnteredPlayMode)
-                EditorApplication.update += ValidateView;
+            {
+                overviewTest = ValidateView();
+                EditorApplication.update += StepView;
+            }
             else if (state == PlayModeStateChange.EnteredEditMode)
             {
                 SessionState.EraseBool(ViewTestKey);
@@ -59,65 +64,80 @@ namespace ESportsClub.Editor
             EditorApplication.EnterPlaymode();
         }
 
-        private static void ValidateView()
+        private static void StepView()
         {
-            EditorApplication.update -= ValidateView;
             try
             {
-                TestSlot((directory, _) =>
-                {
-                    var host = UnityEngine.Object.FindFirstObjectByType<LegacyOpeningPreview>();
-                    Call(host, "EnableCareerMenu", directory);
-                    Call(host, "OpenPlayerCareer");
-                    Button("Continue Player Career").onClick.Invoke();
-                    Require(host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("FFG")) &&
-                        !host.GetComponentsInChildren<Button>().Any(button => button.name == "Return from Player Career Practice Overview"),
-                        "The original scheduled FFG overview must show the opponent and offer no cancel.");
-                    Click("Confirm Player Career Practice Lineup");
-                    Require(!host.GetComponentsInChildren<Button>().Any(button => button.name == "Return from Player Career Draft Preferences"),
-                        "The mandatory qualifier's BP preferences must offer no cancellation.");
-                    foreach (string mode in new[] { "Hand", "CustomAuto", "FullAuto" })
-                    {
-                        Click("Set Player Career Draft " + mode);
-                        Require(!Button("Set Player Career Draft " + mode).IsInteractable(),
-                            "The original BP options must respond to actual pointer input.");
-                    }
-                    Click("Proceed to Player Career Draft Tutorial");
-                    Require(host.GetComponentsInChildren<Button>().Any(button =>
-                        button.name is "Skip Player Career Draft Tutorial" or "Advance Player Career Draft Tutorial"),
-                        "Confirming the original preferences must reach the BP screen before gameplay.");
-                    Debug.Log("April 15 FFG overview mouse validation passed: real team, no cancel, three BP modes, explicit start.");
-
-                    Button Button(string name) => host.GetComponentsInChildren<Button>().Single(button => button.name == name);
-                    void Click(string name)
-                    {
-                        Canvas.ForceUpdateCanvases();
-                        var button = Button(name);
-                        Require(button.IsInteractable(), name + " must be available.");
-                        var target = button.targetGraphic.rectTransform;
-                        var canvas = button.GetComponentInParent<Canvas>();
-                        var pointer = new PointerEventData(EventSystem.current)
-                        {
-                            button = PointerEventData.InputButton.Left,
-                            position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, target.TransformPoint(target.rect.center))
-                        };
-                        var hits = new List<RaycastResult>();
-                        EventSystem.current.RaycastAll(pointer, hits);
-                        Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
-                            "A real pointer must hit " + name + (hits.Count == 0 ? " (no raycast hit)." : "; hit " + hits[0].gameObject.name + ".") +
-                            $" Position {pointer.position} in {Screen.width}x{Screen.height}.");
-                        ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
-                    }
-                });
+                if (overviewTest.MoveNext())
+                    return;
             }
             catch (Exception error)
             {
                 Debug.LogException(error);
                 SessionState.SetBool(ViewTestKey + ".Failed", true);
             }
+            EditorApplication.update -= StepView;
+            EditorApplication.ExitPlaymode();
+        }
+
+        private static IEnumerator ValidateView()
+        {
+            string directory = NewDirectory();
+            var random = UnityEngine.Random.state;
+            try
+            {
+                WriteQualifierSlot(directory, playApril14Friendly: false);
+                var host = UnityEngine.Object.FindFirstObjectByType<LegacyOpeningPreview>();
+                Call(host, "EnableCareerMenu", directory);
+                Call(host, "OpenPlayerCareer");
+                yield return null;
+                Click("Continue Player Career");
+                yield return null;
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("FFG")) &&
+                    !host.GetComponentsInChildren<Button>().Any(button => button.name == "Return from Player Career Practice Overview"),
+                    "The original scheduled FFG overview must show the opponent and offer no cancel.");
+                Click("Confirm Player Career Practice Lineup");
+                yield return null;
+                Require(!host.GetComponentsInChildren<Button>().Any(button => button.name == "Return from Player Career Draft Preferences"),
+                    "The mandatory qualifier's BP preferences must offer no cancellation.");
+                foreach (string mode in new[] { "Hand", "CustomAuto", "FullAuto" })
+                {
+                    Click("Set Player Career Draft " + mode);
+                    yield return null;
+                    Require(!Button("Set Player Career Draft " + mode).IsInteractable(),
+                        "The original BP options must respond to actual pointer input.");
+                }
+                Click("Proceed to Player Career Draft Tutorial");
+                yield return null;
+                Require(host.GetComponentsInChildren<Button>().Any(button => button.name == "Skip Player Career Draft Tutorial"),
+                    "Confirming the original preferences must reach the BP screen before gameplay.");
+                Debug.Log("April 15 FFG overview mouse validation passed: real team, no cancel, three BP modes, explicit start.");
+
+                Button Button(string name) => host.GetComponentsInChildren<Button>().Single(button => button.name == name);
+                void Click(string name)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var button = Button(name);
+                    Require(button.IsInteractable(), name + " must be available.");
+                    var target = (RectTransform)button.transform;
+                    var canvas = button.GetComponentInParent<Canvas>();
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        button = PointerEventData.InputButton.Left,
+                        position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, target.TransformPoint(target.rect.center))
+                    };
+                    var hits = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
+                        $"A real pointer must hit {name} at {pointer.position} in {Screen.width}x{Screen.height}. " +
+                        $"Hits: {string.Join(", ", hits.Take(5).Select(hit => hit.gameObject.name))}.");
+                    ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+                }
+            }
             finally
             {
-                EditorApplication.ExitPlaymode();
+                UnityEngine.Random.state = random;
+                DeleteDirectory(directory);
             }
         }
 
@@ -257,28 +277,44 @@ namespace ESportsClub.Editor
 
         private static void TestSlot(Action<string, string> check, bool playApril14Friendly = false)
         {
-            string directory = Path.Combine(Path.GetTempPath(), "es2027-career-qualifier-" + Guid.NewGuid().ToString("N"));
+            string directory = NewDirectory();
             var random = UnityEngine.Random.state;
-            Directory.CreateDirectory(directory);
             try
             {
-                var store = Store.GetMethod("New", Static).Invoke(null, new object[] { directory });
-                string path = Path.Combine(directory, (string)Store.GetField("FileName", Instance).GetValue(store));
-                File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false));
-                var career = Load(path);
-                var gaint = OpenMatch(career, 1);
-                LegacyCareerPracticeMatchValidation.ResolveMatch(gaint);
-                Do(career, "RecordPracticeResult", gaint);
-                ReachQualifier(career, playApril14Friendly);
-                check(directory, path);
+                check(directory, WriteQualifierSlot(directory, playApril14Friendly));
             }
             finally
             {
                 UnityEngine.Random.state = random;
-                foreach (string file in Directory.GetFiles(directory))
-                    File.Delete(file);
-                Directory.Delete(directory);
+                DeleteDirectory(directory);
             }
+        }
+
+        private static string NewDirectory()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "es2027-career-qualifier-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path);
+            return path;
+        }
+
+        private static string WriteQualifierSlot(string directory, bool playApril14Friendly)
+        {
+            var store = Store.GetMethod("New", Static).Invoke(null, new object[] { directory });
+            string path = Path.Combine(directory, (string)Store.GetField("FileName", Instance).GetValue(store));
+            File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false));
+            var career = Load(path);
+            var gaint = OpenMatch(career, 1);
+            LegacyCareerPracticeMatchValidation.ResolveMatch(gaint);
+            Do(career, "RecordPracticeResult", gaint);
+            ReachQualifier(career, playApril14Friendly);
+            return path;
+        }
+
+        private static void DeleteDirectory(string directory)
+        {
+            foreach (string file in Directory.GetFiles(directory))
+                File.Delete(file);
+            Directory.Delete(directory);
         }
 
         private static object Load(string path)
