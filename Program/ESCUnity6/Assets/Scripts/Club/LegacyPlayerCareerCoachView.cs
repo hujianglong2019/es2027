@@ -117,6 +117,14 @@ namespace ESportsClub.Club
             ShowChoices(Format(invitation.invitation), LegacyPlayerCareer.OriginalCoach.appointmentChoices);
         }
 
+        internal bool TryConfirm()
+        {
+            if (!next.gameObject.activeInHierarchy)
+                return false;
+            NextLine();
+            return true;
+        }
+
         internal bool TryClose()
         {
             if (!root.gameObject.activeInHierarchy)

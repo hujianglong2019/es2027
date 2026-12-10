@@ -151,6 +151,7 @@ namespace ESportsClub.Club
             next.practiceResult = next.eveningPractice.openingResult;
             next.eveningPractice.openingPractice = default;
             next.eveningPractice.openingResult = default;
+            next.research.matchSkill = default;
             Commit(next, destination);
         }
 

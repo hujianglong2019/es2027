@@ -212,7 +212,8 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (eveningLadder?.TryConfirm() != true && eveningOpponents?.TryConfirm() != true && settlement?.TryConfirm() != true &&
+            if (eveningLadder?.TryConfirm() != true && eveningOpponents?.TryConfirm() != true && eveningCoach?.TryConfirm() != true &&
+                settlement?.TryConfirm() != true &&
                 bedroom?.TryConfirm() != true && training?.TryConfirm() != true)
                 preparation?.ConfirmFromKeyboard();
         }

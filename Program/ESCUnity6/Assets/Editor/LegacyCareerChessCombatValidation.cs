@@ -11,6 +11,7 @@ namespace ESportsClub.Editor
         {
             CheckOriginalStats();
             CheckOriginalGank();
+            CheckLearnedTechniques();
             CheckTower();
             CheckRetreat();
         }
@@ -97,6 +98,37 @@ namespace ESportsClub.Editor
                 + $"{experience} experience, {gold} gold, {board.Capture().Turn} turns.");
         }
 
+        private static void CheckLearnedTechniques()
+        {
+            var ordinary = FirstBlueAttack(0);
+            var fervor = FirstBlueAttack(40409011);
+            var delay = FirstBlueAttack(40401016);
+            Require(ordinary.Damage > 0 && Mathf.Abs(fervor.Damage - ordinary.Damage * 63f / 58f) < 0.002f,
+                "The original +5 attack technique did not change battle damage.");
+            Require(delay.TargetAction < ordinary.TargetAction && Mathf.Abs(delay.Damage - ordinary.Damage) < 0.002f,
+                "The original after-attack technique did not delay enemy action.");
+            Debug.Log($"CAREER LEARNED TECHNIQUES VALIDATED: {ordinary.Damage:F3} to {fervor.Damage:F3} damage, " +
+                $"{ordinary.TargetAction:F1} to {delay.TargetAction:F1} enemy action.");
+
+            static (float Damage, float TargetAction) FirstBlueAttack(uint effect)
+            {
+                var blue = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, effect: effect);
+                var red = Player(2, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 });
+                var board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                    LegacyCareerChessEventKind.Gank, 0, 0, new[] { blue }, new[] { red }));
+                for (int tick = 0; !board.IsComplete && tick < 3000; tick++)
+                {
+                    board.Advance(0.02f);
+                    if (board.Capture().ActivePiece == null)
+                        continue;
+                    Require(board.TryAutoTurn(), "The technique fixture could not take its turn.");
+                    if (board.LastAttack is { AttackerSide: 0 } hit)
+                        return (hit.Damage, board.Capture().Pieces[1].ActionValue);
+                }
+                throw new InvalidOperationException("The learned technique fixture never attacked.");
+            }
+        }
+
         private static void CheckTower()
         {
             var attacker = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true);
@@ -156,9 +188,10 @@ namespace ESportsClub.Editor
         }
 
         private static LegacyCareerChessParticipant Player(int member, int hero, int position, uint skill, int stars,
-            float solo, float teamfight, float awareness, float judgement, int[] duty, bool manual = false)
+            float solo, float teamfight, float awareness, float judgement, int[] duty, bool manual = false, uint effect = 0)
         {
-            LegacyCareerChessCombatStats combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, teamfight);
+            LegacyCareerChessCombatStats combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, teamfight,
+                effectId: effect);
             return new LegacyCareerChessParticipant(member, hero, position, duty, stars, 0, awareness, judgement,
                 30 + judgement / 5, combat.MoveRange, combat.MaximumHealth, manual, combat);
         }
