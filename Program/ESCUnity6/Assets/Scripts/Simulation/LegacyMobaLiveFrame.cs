@@ -13,6 +13,7 @@ namespace ESportsClub.Simulation
         private const int TacticsCooldownSeconds = 300;
         private readonly int[] instructions;
         private bool tacticsRefreshPending;
+        private double? finishTransitionAt;
 
         internal LegacyMobaPlayback(LegacyOpeningMobaMatchInput.Side player)
         {
@@ -35,6 +36,26 @@ namespace ESportsClub.Simulation
         internal float SecondsPerTick => 1f / (1 << Speed);
         internal void TogglePause() => Paused = !Paused;
         internal void CycleSpeed() => Speed = Speed % 4 + 1;
+        internal bool FinishTransitionOpen => finishTransitionAt.HasValue;
+        internal double FinishTransitionElapsed => finishTransitionAt is double started ? Time.unscaledTimeAsDouble - started : 0;
+        internal bool FinishTransitionSettled { get; private set; }
+
+        internal bool TryOpenFinishTransition()
+        {
+            if (FastForward || TacticsOpen || FinishTransitionOpen)
+                return false;
+            finishTransitionAt = Time.unscaledTimeAsDouble;
+            return true;
+        }
+
+        internal void AdvanceFinishTransition()
+        {
+            if (!FastForward && FinishTransitionOpen && FinishTransitionElapsed >= 1)
+                Finish();
+        }
+
+        internal void SettleFinishTransition() => FinishTransitionSettled = true;
+
         internal void Finish()
         {
             Paused = false;
@@ -45,7 +66,7 @@ namespace ESportsClub.Simulation
 
         internal bool TryOpenTactics(int gameSeconds)
         {
-            if (TacticsOpen || FastForward || TacticsCooldownAt(gameSeconds) > 0)
+            if (TacticsOpen || FastForward || FinishTransitionOpen || TacticsCooldownAt(gameSeconds) > 0)
                 return false;
 
             // The original cooldown is five game minutes, starting at the tick where the dialog opens.

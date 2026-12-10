@@ -103,7 +103,6 @@ namespace ESportsClub.Club
             tacticsButton = bar.Find("BTN/Btn_Tactic").GetComponent<Button>();
             cooldown = bar.Find("PauseText").GetComponent<Text>();
             var speedValue = speed.transform.Find("Text").GetComponent<Text>();
-            var finishValue = finish.transform.Find("Text").GetComponent<Text>();
 
             void RefreshPlayback()
             {
@@ -168,11 +167,12 @@ namespace ESportsClub.Club
                     closeReplay();
                     return;
                 }
+                if (!playback.TryOpenFinishTransition())
+                    return;
                 details.CloseOverlay();
-                playback.Finish();
                 pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = false;
                 tacticsButton.interactable = false;
-                finishValue.text = "正在结算";
+                LegacyOpeningMobaFinishView.Open(overlay, font, league, input, playback);
             });
             RefreshPlayback();
             RefreshTacticsButton(initial.GameSeconds);
@@ -241,7 +241,8 @@ namespace ESportsClub.Club
         private void RefreshTacticsButton(int gameSeconds)
         {
             int remaining = playback.TacticsCooldownAt(gameSeconds);
-            tacticsButton.interactable = !replayMode && !playback.TacticsOpen && !playback.FastForward && remaining == 0;
+
+            tacticsButton.interactable = !replayMode && !playback.TacticsOpen && !playback.FastForward && !playback.FinishTransitionOpen && remaining == 0;
             cooldown.text = remaining > 0 ? $"{FormatTime(remaining)}后可以再次调整" : "";
         }
 

@@ -38,10 +38,12 @@ namespace ESportsClub.Simulation
 
             while (!match.Clock.Result.HasValue)
             {
+                playback?.AdvanceFinishTransition();
                 float elapsed = 0f;
                 while (playback is { FastForward: false } && (playback.Paused || elapsed < playback.SecondsPerTick))
                 {
                     yield return null;
+                    playback.AdvanceFinishTransition();
                     if (!playback.Paused)
                         elapsed += Time.unscaledDeltaTime;
                 }
@@ -66,6 +68,13 @@ namespace ESportsClub.Simulation
                     observe?.Invoke(new LegacyMobaLiveFrame(runtime, player, opponent, timeline?.Capture()));
                 if (match.Clock.Result.HasValue)
                 {
+                    if (playback is { FinishTransitionOpen: true })
+                    {
+                        while (playback.FinishTransitionElapsed < 1.5)
+                            yield return null;
+                        playback.SettleFinishTransition();
+                        yield return null;
+                    }
                     complete(new LegacyOpeningMobaMatchRunResult(match.Clock, player, opponent, runtime.CaptureScorecard()));
                     yield break;
                 }
