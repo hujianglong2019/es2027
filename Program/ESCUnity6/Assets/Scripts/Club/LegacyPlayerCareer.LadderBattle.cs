@@ -21,9 +21,7 @@ namespace ESportsClub.Club
             var remaining = LegacyPlayerCareerDraftRules.Original.champions.Select(champion => champion.id).ToHashSet();
             int battleLevel = Roll(random, 5, 17);
             int attacker = Roll(random, 0, 2);
-            int playerLevel = PlayerRole.level;
-            for (float exp = AccumulatedExperience(0); exp >= LevelUpExp(playerLevel); playerLevel++)
-                exp -= LevelUpExp(playerLevel);
+            int playerLevel = SettledMemberLevel(0);
 
             bool gank = attempt.kind is LadderBattleKind.DefendGank or LadderBattleKind.StartGank;
             AddParticipant(0, player: true);
@@ -133,8 +131,6 @@ namespace ESportsClub.Club
                     talent, spiritLimit, spiritLimit, 0, stressLimit));
             }
         }
-
-        private static int LevelUpExp(int level) => Mathf.CeilToInt(18 * Mathf.Pow(1.1f, level - 1));
 
         private static IEnumerable<Skill> MatchingSkills(IEnumerable<Skill> skills, int hero)
         {

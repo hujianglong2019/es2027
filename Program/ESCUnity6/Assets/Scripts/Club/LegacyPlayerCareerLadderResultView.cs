@@ -77,7 +77,7 @@ namespace ESportsClub.Club
                 players.Add(row.gameObject);
                 var panel = row.Find("Content");
                 var player = career.PracticeMember(member);
-                int level = member == 0 ? career.PlayerRole.level : player.level;
+                var (level, experience) = career.LadderMemberProgress(member);
                 var playerLevel = At(panel, "Level");
                 playerLevel.text = $"Lv.{level}";
                 playerLevel.verticalOverflow = VerticalWrapMode.Overflow;
@@ -85,8 +85,7 @@ namespace ESportsClub.Club
                 playerLevel.enabled = true;
                 playerLevel.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
-                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level,
-                    career.AccumulatedExperience(member), receipt.experience);
+                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level, experience, receipt.experience);
                 At(panel, "EXP/Text").verticalOverflow = VerticalWrapMode.Overflow;
                 At(panel, "EXP/ExpText").verticalOverflow = VerticalWrapMode.Overflow;
                 panel.Find("Hero").gameObject.SetActive(member == 0 && receipt.understanding > 0);

@@ -55,6 +55,14 @@ namespace ESportsClub.Club
         internal float LadderExperience(int memberId) => TeamMembers().Contains(memberId) ? LadderHistory.Sum(result => result.experience) : 0f;
         internal int LadderUnderstanding(int heroId) => LadderHistory.Where(result => result.hero == heroId).Sum(result => result.understanding);
         internal IEnumerable<ThirdEveningReward> LadderRewards => RewardsFromFlags(current.thirdEvening.claimedGoals);
+        internal (int Level, float Experience) LadderMemberProgress(int member)
+        {
+            int level = SettledMemberLevel(member);
+            float experience = AccumulatedExperience(member);
+            for (int previous = OriginalMemberLevel(member); previous < level; previous++)
+                experience -= ExperienceForLevel(previous);
+            return (level, experience);
+        }
 
         internal string LadderStartBlock => Node.action != "ThirdEveningFree" || !current.thirdEvening.unlocked
             ? "天梯尚未开放" : Stress + LadderStressCost > Training.startingStressLimit ? "压力将超过上限"
