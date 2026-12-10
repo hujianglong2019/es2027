@@ -101,6 +101,13 @@ namespace ESportsClub.Editor
                     spectator.Find("PlayerInfoRed (4)/champion (1)").GetComponent<Image>().sprite != null,
                     "The spectator must show the actual square map with the original map artwork, towers and both drafted lineups.");
 
+                var heroHealth = heroMarkers.Find("Hero 1/HPBar");
+                Require(heroHealth.GetComponent<Image>().sprite != null &&
+                    heroHealth.Find("hp").GetComponent<Image>().sprite != null &&
+                    heroHealth.gameObject.activeInHierarchy &&
+                    !map.Find("Towers/Tower 1/HPBar").gameObject.activeSelf,
+                    "The original hero health art must render at full health, while undamaged tower bars remain hidden.");
+
                 var pause = spectator.Find(Controls + "Btn_Play").GetComponent<Button>();
                 Click(pause);
                 var timer = spectator.Find(Clock).GetComponent<Text>();

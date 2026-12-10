@@ -204,6 +204,7 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
                 throw new InvalidOperationException("Confirm the lineup before displaying the original club home.");
             StopCalendar();
+            CloseMobaReplay();
             CloseMobaResult();
             CloseBusiness();
             CloseSocialPanels();
