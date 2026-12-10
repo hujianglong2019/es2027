@@ -36,22 +36,126 @@ namespace ESportsClub.Editor
                 + $"overtime seed {overtimeSeed}, reasons {string.Join(", ", reasons)}.");
         }
 
+        public static void RunMaps()
+        {
+            var maps = new[]
+            {
+                new MapExpectation(1, "dust2", 540, 4, new Vector2Int(30, 30), new Vector2Int(8, 32), "212", "RUSH B"),
+                new MapExpectation(2, "cache", 377, 4, new Vector2Int(12, 30), new Vector2Int(13, 7), "DEFAULT 212", "DEFAULT"),
+                new MapExpectation(3, "mirage", 422, 6, new Vector2Int(20, 9), new Vector2Int(8, 28), "DEFAULT 311", "A3B2"),
+                new MapExpectation(4, "train", 420, 4, new Vector2Int(24, 20), new Vector2Int(20, 9), "A3B2", "RUSH A"),
+                new MapExpectation(5, "inferno", 361, 3, new Vector2Int(31, 12), new Vector2Int(18, 30), "A3B2", "DEFAULT")
+            };
+            Require(LegacyFpsBattlefield.AvailableMaps.Count == maps.Length, "Original map count changed.");
+
+            const int seed = 1729;
+            var digests = new HashSet<string>();
+            foreach (MapExpectation map in maps)
+            {
+                LegacyFpsMapDefinition definition = LegacyFpsBattlefield.AvailableMaps[map.Id - 1];
+                Require(definition.MapId == map.Id && definition.Name == map.Name
+                    && definition.TextureResourcePath == "UI/fps_" + map.Name, "Original map registry changed.");
+                Sprite texture = Resources.Load<Sprite>(definition.TextureResourcePath);
+                Require(texture != null && texture.rect.width == 1024 && texture.rect.height == 1024,
+                    $"Missing original {map.Name} map art.");
+
+                var input = new LegacyFpsMatchInput(seed, Roster(100), Roster(200), mapId: map.Id);
+                var opening = new LegacyFpsMatchSimulation(input);
+                ValidateOriginalMap(opening.Battlefield, map);
+                var initial = opening.Capture();
+                Require(initial.FirstTactic == map.DefenseTactic && initial.SecondTactic == map.OffenseTactic,
+                    $"Original {map.Name} default tactics were not loaded.");
+
+                var reasons = new HashSet<LegacyFpsRoundReason>();
+                string digest = Play(seed, reasons, out int first, out int second, out int overtime, input);
+                string replay = Play(seed, reasons, out int replayFirst, out int replaySecond, out int replayOvertime, input);
+                Require(digest == replay && first == replayFirst && second == replaySecond && overtime == replayOvertime,
+                    $"{map.Name} full replay diverged.");
+                Require(digests.Add(digest), $"{map.Name} played on another map's grid.");
+                if (map.Id == LegacyFpsBattlefield.DefaultMapId)
+                    Require(digest == "CA3AF9D0EE5D74FC595A94E427C4493360032ADDAF82F7A46E9B4F9F43138EB8",
+                        "Original Train compatibility trace changed.");
+                Debug.Log($"FPS MAP VALIDATED {map.Name} seed {seed}, score {first}-{second}, overtime {overtime}, "
+                    + $"replay {digest}, reasons {string.Join(", ", reasons)}.");
+            }
+
+            var dust2Tactic = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed, Roster(100), Roster(200),
+                firstDefenseTacticId: 10008, secondOffenseTacticId: 12, mapId: 1)).Capture();
+            Require(dust2Tactic.FirstTactic == "SHORT A PUSH" && dust2Tactic.SecondTactic == "default1",
+                "Dust2-specific tactic IDs were not resolved on Dust2.");
+            RequireThrowsArgument(() => new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed, Roster(100),
+                Roster(200), firstDefenseTacticId: 10008, mapId: 4)), "Train accepted a Dust2-only tactic.");
+            RequireThrowsArgument(() => new LegacyFpsMatchInput(seed, Roster(100), Roster(200), mapId: 99),
+                "An unknown map was accepted.");
+
+            Debug.Log("FPS FIVE ORIGINAL MAPS VALIDATED.");
+        }
+
+        private static void ValidateOriginalMap(LegacyFpsBattlefield grid, MapExpectation map)
+        {
+            Require(grid.MapId == map.Id && grid.Name == map.Name && grid.Width == 40 && grid.Height == 40
+                && grid.WalkableTileCount == map.TileCount, $"Original {map.Name} walkability import changed.");
+            Require(grid.GetSpawns(true).Count == map.SpawnCount && grid.GetSpawns(false).Count == map.SpawnCount
+                && grid.GetBombSites(true).Count == 1 && grid.GetBombSites(false).Count == 1
+                && grid.GetBombSites(true)[0] == map.SiteA && grid.GetBombSites(false)[0] == map.SiteB,
+                $"Original {map.Name} zones changed.");
+            foreach (bool defense in new[] { false, true })
+                foreach (Vector2Int spawn in grid.GetSpawns(defense))
+                {
+                    foreach (Vector2Int site in new[] { map.SiteA, map.SiteB })
+                    {
+                        Vector2Int[] path = grid.FindPath(spawn, site);
+                        Require(path.Length > 1 && path[path.Length - 1] == site,
+                            $"{map.Name} has no authored route from {spawn} to {site}.");
+                        foreach (Vector2Int tile in path)
+                            Require(grid.IsWalkable(tile.x, tile.y), $"{map.Name} path crossed a blocked tile.");
+                    }
+                }
+        }
+
+        private static void RequireThrowsArgument(Action call, string message)
+        {
+            try
+            {
+                call();
+            }
+            catch (ArgumentException)
+            {
+                return;
+            }
+            throw new InvalidOperationException(message);
+        }
+
+        private sealed class MapExpectation
+        {
+            internal int Id { get; }
+            internal string Name { get; }
+            internal int TileCount { get; }
+            internal int SpawnCount { get; }
+            internal Vector2Int SiteA { get; }
+            internal Vector2Int SiteB { get; }
+            internal string DefenseTactic { get; }
+            internal string OffenseTactic { get; }
+
+            internal MapExpectation(int id, string name, int tileCount, int spawnCount, Vector2Int siteA,
+                Vector2Int siteB, string defenseTactic, string offenseTactic)
+            {
+                Id = id;
+                Name = name;
+                TileCount = tileCount;
+                SpawnCount = spawnCount;
+                SiteA = siteA;
+                SiteB = siteB;
+                DefenseTactic = defenseTactic;
+                OffenseTactic = offenseTactic;
+            }
+        }
+
         private static string Play(int seed, ISet<LegacyFpsRoundReason> reasons,
             out int firstScore, out int secondScore, out int overtime, LegacyFpsMatchInput input = null)
         {
             var sim = new LegacyFpsMatchSimulation(input ?? new LegacyFpsMatchInput(seed, Roster(100), Roster(200)));
             LegacyFpsBattlefield grid = sim.Battlefield;
-            Require(grid.Name == "train" && grid.Width == 40 && grid.Height == 40 && grid.WalkableTileCount == 420,
-                "Original Train walkability import changed.");
-            Require(grid.GetSpawns(true).Count == 4 && grid.GetSpawns(false).Count == 4
-                && grid.GetBombSites(true)[0] == new Vector2Int(24, 20)
-                && grid.GetBombSites(false)[0] == new Vector2Int(20, 9), "Original Train zones changed.");
-            Vector2Int origin = grid.GetSpawns(false)[0];
-            Vector2Int site = grid.GetBombSites(true)[0];
-            Vector2Int[] path = grid.FindPath(origin, site);
-            Require(path.Length > 10 && path[path.Length - 1] == site && !grid.IsVisible(origin, site),
-                "Train path must reach A through its authored blocked grid.");
-
             var state = new StringBuilder();
             var shotsByPlayer = new int[10];
             var deathsByPlayer = new int[10];
