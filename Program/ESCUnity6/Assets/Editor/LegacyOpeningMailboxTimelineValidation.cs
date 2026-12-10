@@ -16,7 +16,7 @@ namespace ESportsClub.Editor
         private const string Session = "ESportsClub.ValidateMailboxTimeline";
         private const string Failed = Session + ".Failed";
         private const string ValidationScope = Session + ".Scope";
-        private enum Scope { Timeline, TrainingEvents, RapEvent, LeagueRound }
+        private enum Scope { Timeline, TrainingEvents, RapEvent, LeagueRound, LeagueSeason }
         private static IEnumerator validation;
 
         static LegacyOpeningMailboxTimelineValidation() => EditorApplication.playModeStateChanged += PlayModeChanged;
@@ -32,6 +32,9 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate Original League Round Mail")]
         public static void RunLeagueRound() => Begin(Scope.LeagueRound);
+
+        [MenuItem("Tools/ESports Club/Validate Original League Season Mail")]
+        public static void RunLeagueSeason() => Begin(Scope.LeagueSeason);
 
         private static void Begin(Scope scope)
         {
@@ -53,6 +56,7 @@ namespace ESportsClub.Editor
                     Scope.TrainingEvents => LegacyOpeningRegularSeasonValidation.ValidateTrainingMemberEventMail(),
                     Scope.RapEvent => LegacyOpeningRegularSeasonValidation.ValidateRapMemberEventMail(),
                     Scope.LeagueRound => LegacyOpeningRegularSeasonValidation.ValidateLeagueRoundMail(),
+                    Scope.LeagueSeason => LegacyOpeningRegularSeasonValidation.ValidateLeagueSeasonMail(),
                     _ => LegacyOpeningRegularSeasonValidation.ValidateMailboxTimeline()
                 };
                 EditorApplication.update += Step;
