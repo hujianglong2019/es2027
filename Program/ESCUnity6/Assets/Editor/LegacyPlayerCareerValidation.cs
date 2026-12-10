@@ -373,6 +373,12 @@ namespace ESportsClub.Editor
                     "The original duties panel must resume from a checkpoint written before preparation fields existed.");
                 Require(Enumerable.Range(0, 5).Select(position => Control<Dropdown>($"Player Career Duty {position}").value)
                     .SequenceEqual(new[] { 2, 1, 0, 3, 4 }), "The first practice loads the authored default duties.");
+                var originalDuty = Control<Text>("Player Career Practice Duty Assignments").transform.parent.parent;
+                var assignments = originalDuty.Find("Content").Cast<Transform>()
+                    .Select(item => item.Find("Text").GetComponent<Text>().text);
+                Require(assignments.SequenceEqual(Control<Dropdown>("Player Career Duty 0").options.Select(option => option.text)) &&
+                    Control<Dropdown>("Player Career Duty 0").transform.parent.Find("Role/Name").gameObject.activeInHierarchy,
+                    "Every original duty heading and starter name must be visible with its matching data.");
                 Control<Dropdown>("Player Career Duty 0").value = 0;
                 Control<Dropdown>("Player Career Duty 1").value = 0;
                 Require(Control<Dropdown>("Player Career Duty 1").value == 1,

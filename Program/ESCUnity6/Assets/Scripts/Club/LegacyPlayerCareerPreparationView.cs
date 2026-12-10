@@ -36,6 +36,7 @@ namespace ESportsClub.Club
         private readonly Func<Func<bool>, bool> act;
         private LegacyPlayerCareer career;
         private int talentPosition;
+        private int confirmedOnFrame = -1;
 
         internal LegacyPlayerCareerPreparationView(Transform parent, Font font, Func<Func<bool>, bool> act,
             Action close, Action reviewDraft)
@@ -79,6 +80,8 @@ namespace ESportsClub.Club
             dutyRows = Expand(duty.Find("Left/Players/Item"));
             dutyOptions = new Dropdown[dutyRows.Length];
             dutyMarkers = duty.Find("Right/Content").Cast<Transform>().Select(row => row.Find("Positions")).ToArray();
+            for (int assignment = 0; assignment < dutyMarkers.Length; assignment++)
+                TextAt(dutyMarkers[assignment].parent, "Text").text = text.duties[assignment];
             duty.Find("Right/Positions").gameObject.SetActive(false);
             for (int index = 0; index < dutyRows.Length; index++)
             {
@@ -160,13 +163,14 @@ namespace ESportsClub.Club
 
             Button Footer(string source, string name, string label)
             {
-                var template = bottom.Find(source);
-                var button = AddButton(name, frame, font, label, new Vector2(.76f, .035f), new Vector2(.94f, .088f),
-                    () => act(career.AdvancePracticePreparation));
-                var image = button.GetComponent<Image>();
-                image.sprite = template.Find("Image").GetComponent<Image>().sprite;
-                image.type = Image.Type.Sliced;
-                template.gameObject.SetActive(false);
+                var button = ButtonAt(bottom, source, name);
+                var rect = (RectTransform)button.transform;
+                rect.SetParent(frame, false);
+                rect.anchorMin = rect.anchorMax = new Vector2(.94f, .062f);
+                rect.pivot = new Vector2(1f, .5f);
+                rect.anchoredPosition = Vector2.zero;
+                TextAt(rect, "Text (1)").text = label;
+                button.onClick.AddListener(Confirm);
                 return button;
             }
 
@@ -203,6 +207,22 @@ namespace ESportsClub.Club
         }
 
         internal void Hide() => frame.gameObject.SetActive(false);
+
+        internal void ConfirmFromKeyboard()
+        {
+            if (!frame.gameObject.activeInHierarchy || frame.GetComponentsInChildren<Dropdown>()
+                .Any(dropdown => dropdown.transform.Find("Dropdown List") != null))
+                return;
+            Confirm();
+        }
+
+        private void Confirm()
+        {
+            if (confirmedOnFrame == Time.frameCount)
+                return;
+            confirmedOnFrame = Time.frameCount;
+            act(career.AdvancePracticePreparation);
+        }
 
         internal void Show(LegacyPlayerCareer current)
         {
@@ -318,6 +338,7 @@ namespace ESportsClub.Club
             var hero = LegacyPlayerCareer.Training.heroes.Single(config => config.id == pick.HeroId);
             var name = TextAt(row, "Role/Name");
             name.text = id == 0 ? career.PlayerNickname : member.nickname;
+            name.gameObject.SetActive(true);
             name.supportRichText = false;
             TextAt(row, "Role/Position/Text").text = Positions[position];
             TextAt(row, "Role/Level").text = $"Lv. {member.level}";

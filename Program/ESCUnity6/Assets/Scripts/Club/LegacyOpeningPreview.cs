@@ -110,6 +110,12 @@ namespace ESportsClub.Club
             EnableCareerMenu(Application.persistentDataPath);
         }
 
+        private void Update()
+        {
+            if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
+                playerCareer.ConfirmPreparationFromKeyboard();
+        }
+
         internal void EnableCareerMenu(string directory)
         {
             careerLibrary = new LegacyOpeningCareerLibrary(directory);

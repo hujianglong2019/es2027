@@ -195,6 +195,8 @@ namespace ESportsClub.Club
 
         internal void Hide() => root.gameObject.SetActive(false);
 
+        internal void ConfirmPreparationFromKeyboard() => preparation?.ConfirmFromKeyboard();
+
         private void StartChapter()
         {
             if (!unlocked())
