@@ -18,4 +18,5 @@ Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台
 
 - [Steam 实机](../steam-reference.md)确认原版标题和经理模式分层、云端／本地存档及载入确认。
 - Unity 入口 `LegacyLeaguePreviewValidation.RunCareerMenu` 覆盖原档和新档共存、最近有效档、选档确认与损坏档。
+- Unity 入口 `LegacyOpeningTitleValidation.Run` 已通过真实指针射线点击。覆盖原版背景、标题设置、退出确认与取消、经理模式本地档预览及确认、故事独立入口和联机锁。
 - M03／M04／X01 继续跟踪存档管理、云同步、其他开局和正式教程。
