@@ -90,7 +90,7 @@ namespace ESportsClub.Simulation
     }
 
     // Club-mode scheduling from MobaEventController. The world owns movement and battle resolution.
-    public sealed class LegacyMobaEventScheduler
+    public sealed partial class LegacyMobaEventScheduler
     {
         private const int SecondsPerTick = LegacyMobaMatchClock.SecondsPerTick;
         private const int MiddleSeconds = 900;
@@ -112,9 +112,13 @@ namespace ESportsClub.Simulation
         private bool deepLateByTime, activeFinished;
 
         public LegacyMobaEventScheduler(Random sharedRandom, ILegacyMobaEventWorld world)
+            : this(sharedRandom, world, null) { }
+
+        internal LegacyMobaEventScheduler(Random sharedRandom, ILegacyMobaEventWorld world, LegacyCareerPracticeMatch career)
         {
             random = sharedRandom ?? throw new ArgumentNullException(nameof(sharedRandom));
             this.world = world ?? throw new ArgumentNullException(nameof(world));
+            this.career = career;
             PendingEvents = pending.AsReadOnly();
             ChangePhase(LegacyMobaEventPhase.Early);
         }
@@ -174,6 +178,11 @@ namespace ESportsClub.Simulation
                 if (seconds >= MiddleSeconds || outer.HasValue)
                 {
                     ChangePhase(LegacyMobaEventPhase.Middle);
+                    if (career != null)
+                    {
+                        RefreshStrategy();
+                        return;
+                    }
                     var fight = seconds >= MiddleSeconds
                         ? CreateEvent(LegacyMobaEventType.Combat)
                         : CreateEvent(LegacyMobaEventType.Combat, 1 - outer.Value.side);
@@ -368,11 +377,17 @@ namespace ESportsClub.Simulation
                     CreateEarlyEvents();
                     break;
                 case LegacyMobaEventPhase.Middle:
-                    CreateMiddleEvents();
+                    if (career != null)
+                        CreateCareerMiddleEvent();
+                    else
+                        CreateMiddleEvents();
                     break;
                 case LegacyMobaEventPhase.Late:
                     RefreshStrategy();
-                    CreateLateEvents();
+                    if (career != null)
+                        CreateCareerLateEvent();
+                    else
+                        CreateLateEvents();
                     break;
             }
 

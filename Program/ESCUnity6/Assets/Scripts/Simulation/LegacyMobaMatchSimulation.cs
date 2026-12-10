@@ -22,6 +22,10 @@ namespace ESportsClub.Simulation
 
         public LegacyMobaMatchSimulation(LegacyOpeningMobaMatchInput input, LegacyMobaBattlefield battlefield,
             ILegacyMobaMatchRuntime runtime, LegacyMobaRandom sharedRandom, bool usesDelaysBetweenTicks)
+            : this(input, battlefield, runtime, sharedRandom, usesDelaysBetweenTicks, null) { }
+
+        internal LegacyMobaMatchSimulation(LegacyOpeningMobaMatchInput input, LegacyMobaBattlefield battlefield,
+            ILegacyMobaMatchRuntime runtime, LegacyMobaRandom sharedRandom, bool usesDelaysBetweenTicks, LegacyCareerPracticeMatch career)
         {
             Input = input ?? throw new ArgumentNullException(nameof(input));
             Battlefield = battlefield ?? throw new ArgumentNullException(nameof(battlefield));
@@ -33,7 +37,7 @@ namespace ESportsClub.Simulation
             ValidateRoster(input.Player);
             ValidateRoster(input.Opponent);
             Clock = new LegacyMobaMatchClock(usesDelaysBetweenTicks);
-            Events = new LegacyMobaEventScheduler(sharedRandom, runtime);
+            Events = new LegacyMobaEventScheduler(sharedRandom, runtime, career);
             Battlefield.TowerDestroyed += OnTowerDestroyed;
         }
 

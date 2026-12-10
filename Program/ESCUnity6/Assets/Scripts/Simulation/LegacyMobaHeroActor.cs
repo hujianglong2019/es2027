@@ -148,6 +148,17 @@ namespace ESportsClub.Simulation
         public override void ChangeSpirit(float delta) => spirit = Mathf.Min(SpiritLimit, Mathf.Max(0, spirit + delta));
         public void ChangeStress(float delta) => stress = Mathf.Min(StressLimit, Mathf.Max(0, stress + delta));
 
+        internal void ApplyCareerEncounter(LegacyCareerChessParticipantResult result)
+        {
+            RecordCareerEncounter(result);
+            AddGold(result.Gold);
+            AddExperience(result.Experience);
+            ChangeSpirit(result.SpiritChange);
+            ChangeStress(result.StressChange);
+            MaximumHealth = stats.BaseHealth;
+            CurrentHealth = Mathf.Clamp(result.Health, 0, MaximumHealth);
+        }
+
         public override void AddGold(float value) => stats.AddGold(value);
 
         public override void AddExperience(float value)

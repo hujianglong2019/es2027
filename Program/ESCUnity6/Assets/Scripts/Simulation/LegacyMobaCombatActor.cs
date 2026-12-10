@@ -70,5 +70,11 @@ namespace ESportsClub.Simulation
         public virtual float GetAttack() => Attack;
 
         public virtual float GetDps() => CurrentHealth * GetAttack();
+
+        internal void RecordEncounterDamage(float dealt, float taken)
+        {
+            DamageDealt += dealt;
+            DamageTaken += taken;
+        }
     }
 }

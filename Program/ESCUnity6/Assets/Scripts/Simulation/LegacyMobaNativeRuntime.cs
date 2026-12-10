@@ -53,7 +53,7 @@ namespace ESportsClub.Simulation
                         () => career.InitializeAttackSkill(side.Index, (int)starter.Lane, random))).ToArray()).ToArray();
             battlefield = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), heroes[0], heroes[1]);
             laneActions.BindBattlefield(battlefield);
-            Match = new LegacyMobaMatchSimulation(input, battlefield, this, random, usesDelaysBetweenTicks: false);
+            Match = new LegacyMobaMatchSimulation(input, battlefield, this, random, usesDelaysBetweenTicks: career != null, career);
         }
 
         internal LegacyMobaMatchSimulation Match { get; }

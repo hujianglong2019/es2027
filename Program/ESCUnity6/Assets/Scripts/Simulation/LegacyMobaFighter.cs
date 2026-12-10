@@ -67,6 +67,18 @@ namespace ESportsClub.Simulation
 
         public void ResetAttackChain() => ConsecutiveAttacks = 0;
 
+        internal void RecordCareerEncounter(LegacyCareerChessParticipantResult result)
+        {
+            Kills += result.Kills;
+            Assists += result.Assists;
+            if (!result.IsAlive)
+            {
+                Deaths++;
+                LeaveAmbientFight();
+            }
+            RecordEncounterDamage(result.DamageDealt, result.DamageTaken);
+        }
+
         public override float ReceiveDamage(LegacyMobaCombatActor attacker, float damage)
         {
             if (IsDead)

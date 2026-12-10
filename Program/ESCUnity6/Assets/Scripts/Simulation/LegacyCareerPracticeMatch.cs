@@ -24,9 +24,11 @@ namespace ESportsClub.Simulation
             internal int ScheduledSeconds { get; }
             internal int Tick { get; }
             internal Vector2Int Position { get; }
+            internal bool RequiresPlayerControl { get; }
+            internal bool CanRetreat => AttackingSide == 0 && Kind != LegacyCareerChessEventKind.Teamfight;
 
-            internal Encounter(LegacyCareerChessEventInput input, int scheduledSeconds, int tick, Vector2Int position) =>
-                (BoardInput, ScheduledSeconds, Tick, Position) = (input, scheduledSeconds, tick, position);
+            internal Encounter(LegacyCareerChessEventInput input, int scheduledSeconds, int tick, Vector2Int position, bool requiresPlayerControl) =>
+                (BoardInput, ScheduledSeconds, Tick, Position, RequiresPlayerControl) = (input, scheduledSeconds, tick, position, requiresPlayerControl);
         }
 
         private static readonly Lazy<OriginalRules> Rules = new(() => new OriginalRules());
@@ -47,9 +49,12 @@ namespace ESportsClub.Simulation
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
         internal int TickCount => runtime.Match.Clock.TickCount;
         internal Encounter PendingEncounter { get; private set; }
+        internal LegacyMobaMatchClock.Finish? Result => runtime.Match.Clock.Result;
+        internal Input.Position? PlayerSlot => setup.Blue.Where(member => member.MemberId == 0)
+            .Select(member => (Input.Position?)member.Position).FirstOrDefault();
         internal bool OpeningComplete => runtime.Match.Events.Phase != LegacyMobaEventPhase.Early;
 
-        internal bool AdvanceTick() => PendingEncounter == null && !OpeningComplete && runtime.Match.AdvanceTick();
+        internal bool AdvanceTick() => PendingEncounter == null && runtime.Match.AdvanceTick();
 
         internal LegacyMobaLiveFrame Capture() => new(runtime, runtime.GetTotals(0), runtime.GetTotals(1));
 
@@ -58,6 +63,36 @@ namespace ESportsClub.Simulation
             if (PendingEncounter == null)
                 throw new InvalidOperationException("The practice match has no assembled event.");
             return pendingBoard ??= runtime.CreateCareerBoard(PendingEncounter.BoardInput);
+        }
+
+        internal bool TryRetreatPendingEncounter()
+        {
+            if (PendingEncounter?.CanRetreat != true || pendingBoard != null)
+                return false;
+            ResumeAfterEncounter();
+            return true;
+        }
+
+        internal bool TryApplyChessOutcome(LegacyCareerChessOutcome outcome)
+        {
+            if (PendingEncounter == null || outcome == null || !ReferenceEquals(pendingBoard?.Outcome, outcome))
+                return false;
+            foreach (var result in outcome.Participants)
+            {
+                var player = (LegacyMobaHeroActor)Battlefield.GetPlayers(result.Side)[result.Position];
+                player.ApplyCareerEncounter(result);
+            }
+            if (outcome.Kind == LegacyCareerChessEventKind.Teamfight)
+                runtime.Match.Events.RefreshStrategy();
+            ResumeAfterEncounter();
+            return true;
+        }
+
+        private void ResumeAfterEncounter()
+        {
+            runtime.Match.Events.FinishActiveEvent();
+            PendingEncounter = null;
+            pendingBoard = null;
         }
 
         internal LegacyMobaHeroStats HeroStats(int hero, LegacyMobaHeroCatalog catalog) => new(catalog.Get(hero), level =>
@@ -81,7 +116,7 @@ namespace ESportsClub.Simulation
         internal void OpenEncounter(LegacyMobaScheduledEvent active,
             IReadOnlyList<LegacyMobaHeroActor> blue, IReadOnlyList<LegacyMobaHeroActor> red)
         {
-            if (OpeningComplete || PendingEncounter != null)
+            if (PendingEncounter != null)
                 return;
             var kind = active.Type switch
             {
@@ -99,16 +134,23 @@ namespace ESportsClub.Simulation
                     var site = new Vector2Int(actor.Position.X, actor.Position.Y);
                     return !actor.IsDead && LegacyMobaBattlefield.GridDistance(site, defending[0].Position) <= 5;
                 });
+            var events = runtime.Match.Events;
+            bool lateFight = events.DeepLate;
+            bool controlledPeriod = setup.TeamInstruction[(int)Tactic.KeyPeriod] ==
+                (events.Phase == LegacyMobaEventPhase.Early ? 0 : 1);
+            bool requiresPlayerControl = lateFight || controlledPeriod && blue.Any(actor => actor.MemberId == 0);
+            bool fullTeam = setup.TeamInstruction[(int)Tactic.Control] == 1;
             var board = new LegacyCareerChessEventInput(kind, active.AttackingSide, runtime.GetSide(defender).DefenseAttitude,
-                blue.Select(actor => ChessPlayer(actor, setup.Blue[(int)actor.Role])).ToArray(),
-                red.Select(actor => ChessPlayer(actor, setup.Red[(int)actor.Role])).ToArray(),
-                (LegacyCareerChessLane)active.Lane, defenderHasTower: tower,
+                blue.Select(actor => ChessPlayer(actor, setup.Blue[(int)actor.Role],
+                    requiresPlayerControl && (fullTeam || actor.MemberId == 0))).ToArray(),
+                red.Select(actor => ChessPlayer(actor, setup.Red[(int)actor.Role], false)).ToArray(),
+                (LegacyCareerChessLane)active.Lane, defenderHasTower: tower, isLateTeamfight: lateFight,
                 blueDefenseAttitude: runtime.GetSide(0).DefenseAttitude, redDefenseAttitude: runtime.GetSide(1).DefenseAttitude);
             PendingEncounter = new Encounter(board, active.ScheduledSeconds, TickCount,
-                Battlefield.GetLaneFront(active.AttackingSide, active.Lane));
+                Battlefield.GetLaneFront(active.AttackingSide, active.Lane), requiresPlayerControl);
         }
 
-        private LegacyCareerChessParticipant ChessPlayer(LegacyMobaHeroActor actor, SetupMember member)
+        private LegacyCareerChessParticipant ChessPlayer(LegacyMobaHeroActor actor, SetupMember member, bool isManual)
         {
             int[] duties = (int[])Rules.Value.DutyValues[member.HeroId].Clone();
             // UI duty order is strike, disturb, front, back, support and the source enum begins with None.
@@ -120,7 +162,7 @@ namespace ESportsClub.Simulation
                 actor.GetAbility(LegacyMobaHeroActor.Ability.Solo), actor.GetAbility(LegacyMobaHeroActor.Ability.Teamfight),
                 member.Level, actor.SpectatorStats.Experience);
             return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
-                actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, member.MemberId == 0, combat);
+                actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, isManual, combat);
         }
 
         private Input.Side CreateSide(LegacyPlayerCareer career, int side, IReadOnlyList<SetupMember> members)
