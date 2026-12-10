@@ -13,11 +13,12 @@ namespace ESportsClub.Club
         public int MapId { get; }
         public int PlayerRounds { get; }
         public int OpponentRounds { get; }
+        public LegacyOpeningFpsReplay Replay { get; }
         public int WinnerTeamId => PlayerRounds > OpponentRounds ? Fixture.Team1Id : Fixture.Team2Id;
 
         internal LegacyOpeningFpsMatchResult(LegacyOpeningLeague.PlayerFixture fixture, int seed,
-            int playerRounds, int opponentRounds, int mapId) =>
-            (Fixture, Seed, PlayerRounds, OpponentRounds, MapId) = (fixture, seed, playerRounds, opponentRounds, mapId);
+            int playerRounds, int opponentRounds, int mapId, LegacyOpeningFpsReplay replay) =>
+            (Fixture, Seed, PlayerRounds, OpponentRounds, MapId, Replay) = (fixture, seed, playerRounds, opponentRounds, mapId, replay);
     }
 
     public sealed partial class LegacyOpeningLeague
@@ -29,6 +30,7 @@ namespace ESportsClub.Club
         {
             public long fixtureTicks;
             public int season, match, first, second, seed, firstRounds, secondRounds, mapId;
+            public LegacyOpeningFpsReplay.Saved replay;
 
             internal SavedFpsMatch(LegacyOpeningFpsMatchResult result)
             {
@@ -37,6 +39,7 @@ namespace ESportsClub.Club
                     (fixture.Date.Ticks, fixture.SeasonId, fixture.MatchId, fixture.Team1Id, fixture.Team2Id);
                 (seed, firstRounds, secondRounds) = (result.Seed, result.PlayerRounds, result.OpponentRounds);
                 mapId = result.MapId;
+                replay = result.Replay?.CaptureCheckpoint();
             }
         }
 
@@ -69,21 +72,23 @@ namespace ESportsClub.Club
                 (winner == ResolveFixtureClub(fixture.ScheduledClub1Id).Id ? 0 : 1) : null;
 
         public bool TryRecordFpsMatch(PlayerFixture fixture, int seed, int playerRounds, int opponentRounds,
-            int mapId = OriginalFpsTrainMapId)
+            int mapId = OriginalFpsTrainMapId, LegacyOpeningFpsReplay replay = null)
         {
             RequireStage(OpeningStage.Confirmed);
             if (GameType != LegacyOpeningConfig.Game.FPS || fixture == null ||
                 !GetScheduledPlayerFixtures(fixture.Date).Contains(fixture) ||
-                !TryStoreFpsMatch(fixture, seed, playerRounds, opponentRounds, mapId))
+                !TryStoreFpsMatch(fixture, seed, playerRounds, opponentRounds, mapId, replay))
                 return false;
             MatchMail.RecordResult(fixture);
             return true;
         }
 
-        private bool TryStoreFpsMatch(PlayerFixture fixture, int seed, int playerRounds, int opponentRounds, int mapId) =>
+        private bool TryStoreFpsMatch(PlayerFixture fixture, int seed, int playerRounds, int opponentRounds, int mapId,
+            LegacyOpeningFpsReplay replay) =>
             // Original CfgFpsMap assigns IDs 1–5, including Train at 4.
             mapId is >= 1 and <= 5 && IsFinishedFpsScore(playerRounds, opponentRounds) &&
-            fpsPlayerResults.TryAdd(fixture, new LegacyOpeningFpsMatchResult(fixture, seed, playerRounds, opponentRounds, mapId));
+            (replay == null || replay.Matches(fixture, seed, mapId)) &&
+            fpsPlayerResults.TryAdd(fixture, new LegacyOpeningFpsMatchResult(fixture, seed, playerRounds, opponentRounds, mapId, replay));
 
         private static bool IsFinishedFpsScore(int first, int second)
         {
@@ -107,7 +112,8 @@ namespace ESportsClub.Club
                 int mapId = saved.mapId == 0 ? OriginalFpsTrainMapId : saved.mapId;
                 // Saves predating FPS result mail must not receive a second batch of historical letters.
                 if (fixture == null || fixture.Date.Date > day.Date || fixture.Team1Id != saved.first || fixture.Team2Id != saved.second ||
-                    !TryStoreFpsMatch(fixture, saved.seed, saved.firstRounds, saved.secondRounds, mapId))
+                    !TryStoreFpsMatch(fixture, saved.seed, saved.firstRounds, saved.secondRounds, mapId,
+                        saved.replay?.Restore(saved.seed, mapId)))
                     throw new InvalidDataException("The saved FPS result is invalid or has no matching fixture.");
             }
         }

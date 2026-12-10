@@ -23,7 +23,7 @@ namespace ESportsClub.Club
 
         internal event Action MatchMailChanged;
         internal event Action<LegacyOpeningMobaResult> MatchMailStatisticsRequested, MatchMailReplayRequested;
-        internal event Action<LegacyOpeningFpsMatchResult> MatchMailFpsResultRequested;
+        internal event Action<LegacyOpeningFpsMatchResult> MatchMailFpsResultRequested, MatchMailFpsReplayRequested;
 
         private void RefreshMatchMailGroups()
         {
@@ -216,13 +216,17 @@ namespace ESportsClub.Club
                 data.name = "GameStat";
                 bool showData = fps != null || game?.Statistics != null;
                 data.gameObject.SetActive(showData);
-                bool canReplay = game?.Replay?.CanPlay(game.FinishedTick) == true;
+                bool canReplay = fps?.Replay != null || game?.Replay?.CanPlay(game.FinishedTick) == true;
                 score.localPosition = new Vector3(!showData && !canReplay ? 150 : 0, 0, 0);
                 var video = row.Find("GameVideo").GetComponent<Button>();
                 video.gameObject.SetActive(canReplay);
-                MatchMailText(video.transform, "Text", "????");
+                if (fps != null)
+                    MatchMailText(video.transform, "Text", "比赛录像");
                 video.onClick.RemoveAllListeners();
-                video.onClick.AddListener(() => MatchMailReplayRequested?.Invoke(game));
+                if (fps != null)
+                    video.onClick.AddListener(() => MatchMailFpsReplayRequested?.Invoke(fps));
+                else
+                    video.onClick.AddListener(() => MatchMailReplayRequested?.Invoke(game));
                 MatchMailText(data.transform, "Text", "比赛数据");
                 data.onClick.RemoveAllListeners();
                 if (fps != null)
