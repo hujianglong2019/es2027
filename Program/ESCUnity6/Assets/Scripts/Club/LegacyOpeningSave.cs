@@ -526,6 +526,7 @@ namespace ESportsClub.Club
                 }
                 league.Payroll.Restore(payroll, day);
                 league.RestoreFinanceLedger(financeLedger, day);
+                league.MatchMail.Restore(matchMail, day);
                 return (league, day);
             }
         }
@@ -550,6 +551,7 @@ namespace ESportsClub.Club
                     welcomeRead = league.WelcomeMail?.IsRead == true,
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    matchMail = league.MatchMail.Capture(),
                     scouting = league.Scouting.Capture(),
                     training = league.Training.Capture(day),
                     aging = league.Aging.Capture(),

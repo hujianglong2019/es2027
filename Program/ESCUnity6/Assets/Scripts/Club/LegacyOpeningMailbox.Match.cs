@@ -23,6 +23,7 @@ namespace ESportsClub.Club
 
         internal event Action MatchMailChanged;
         internal event Action<LegacyOpeningMobaResult> MatchMailStatisticsRequested, MatchMailReplayRequested;
+        internal event Action<LegacyOpeningFpsMatchResult> MatchMailFpsResultRequested;
 
         private void RefreshMatchMailGroups()
         {
@@ -196,22 +197,27 @@ namespace ESportsClub.Club
             var body = section.Find("Mask0");
             var items = body.Find("Items");
             var games = league.GetMobaGames(fixture);
-            EnsureMatchMailRows(matchMailGameRows, items, games.Count);
+            var fps = league.GetFpsMatchResult(fixture);
+            int gameCount = fps != null ? 1 : games.Count;
+            EnsureMatchMailRows(matchMailGameRows, items, gameCount);
             var first = league.GetMatchTeam(fixture.Team1Id);
             var second = league.GetMatchTeam(fixture.Team2Id);
-            for (int index = 0; index < games.Count; index++)
+            for (int index = 0; index < gameCount; index++)
             {
-                var game = games[index];
+                var game = fps == null ? games[index] : null;
                 var row = matchMailGameRows[index];
                 var score = row.Find("GameObject");
                 MatchMailClub(score.Find("clubicon1"), first);
                 MatchMailClub(score.Find("clubicon2"), second);
-                MatchMailText(score, "Text", game.WinnerSide == 0 ? "1 - 0" : "0 - 1");
+                MatchMailText(score, "Text", fps != null
+                    ? FormattableString.Invariant($"{fps.PlayerRounds} - {fps.OpponentRounds}")
+                    : game.WinnerSide == 0 ? "1 - 0" : "0 - 1");
                 var data = row.Find("GameStat").GetComponent<Button>();
                 data.name = "GameStat";
-                data.gameObject.SetActive(game.Statistics != null);
-                bool canReplay = game.Replay?.CanPlay(game.FinishedTick) == true;
-                score.localPosition = new Vector3(game.Statistics == null && !canReplay ? 150 : 0, 0, 0);
+                bool showData = fps != null || game?.Statistics != null;
+                data.gameObject.SetActive(showData);
+                bool canReplay = game?.Replay?.CanPlay(game.FinishedTick) == true;
+                score.localPosition = new Vector3(!showData && !canReplay ? 150 : 0, 0, 0);
                 var video = row.Find("GameVideo").GetComponent<Button>();
                 video.gameObject.SetActive(canReplay);
                 MatchMailText(video.transform, "Text", "????");
@@ -219,7 +225,10 @@ namespace ESportsClub.Club
                 video.onClick.AddListener(() => MatchMailReplayRequested?.Invoke(game));
                 MatchMailText(data.transform, "Text", "比赛数据");
                 data.onClick.RemoveAllListeners();
-                data.onClick.AddListener(() => MatchMailStatisticsRequested?.Invoke(game));
+                if (fps != null)
+                    data.onClick.AddListener(() => MatchMailFpsResultRequested?.Invoke(fps));
+                else
+                    data.onClick.AddListener(() => MatchMailStatisticsRequested?.Invoke(game));
             }
 
             matchMailResultExpanded = true;
@@ -228,9 +237,9 @@ namespace ESportsClub.Club
             toggle.onClick.AddListener(() =>
             {
                 matchMailResultExpanded = !matchMailResultExpanded;
-                ResizeMatchMailResult(body, toggle.transform, games.Count);
+                ResizeMatchMailResult(body, toggle.transform, gameCount);
             });
-            ResizeMatchMailResult(body, toggle.transform, games.Count);
+            ResizeMatchMailResult(body, toggle.transform, gameCount);
         }
 
         private void ResizeMatchMailResult(Transform body, Transform arrow, int games)
