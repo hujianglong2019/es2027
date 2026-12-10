@@ -44,6 +44,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerEveningLadderView eveningLadder;
         private LegacyPlayerCareerEveningOpponentView eveningOpponents;
         private LegacyPlayerCareerCoachView eveningCoach;
+        private LegacyPlayerCareerCoachRosterView coachRoster;
         private LegacyPlayerCareerResearchView research;
         private Action<Action> loadProfile;
         private int page, logoIndex;
@@ -482,11 +483,26 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
-                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, null, RenderStory);
+                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, OpenCoachRoster, RenderStory);
             if (career.CoachAppointmentAvailable)
                 eveningCoach.ShowAppointment(career);
             else
                 eveningCoach.Show(career);
+            notice.transform.SetAsLastSibling();
+        }
+
+        private void OpenCoachRoster()
+        {
+            SetPanel(null);
+            coachRoster ??= new LegacyPlayerCareerCoachRosterView(root, font, ResumeCoachPreparation);
+            coachRoster.Show();
+            notice.transform.SetAsLastSibling();
+        }
+
+        private void ResumeCoachPreparation()
+        {
+            SetPanel(null);
+            eveningCoach.ResumeAfterRoster(career);
             notice.transform.SetAsLastSibling();
         }
 
@@ -532,6 +548,7 @@ namespace ESportsClub.Club
             eveningLadder?.Hide();
             eveningOpponents?.Hide();
             eveningCoach?.Hide();
+            coachRoster?.Hide();
             research?.Hide();
             if (!keepBedroom)
                 bedroom?.Hide();

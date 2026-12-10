@@ -20,7 +20,7 @@
 - 4 月 10 日上午接续基地日常训练。原开档只解锁 `TrainPlan_10001`，使用原 `UICareerHeroSelect` 与 `UICareerHeroSelectPanel` 选择 30 名可用英雄中的一名。查看待确认回执消耗 40 行动力，确认给六名队员各 4 经验，并给选中的英雄增加 5 专用理解。两次训练独立存档，重复训练同一英雄会累加。
 - 确认上午训练后播放原同日换时段动画。中午由赵峰说四句原台词，包含卢明姓名插值，最后进入自由时间。原日程该时段没有随对白自动发奖的动作。
 - 中午自由时间可进入选手宿舍。卧室沿用原场景底图、声音和床／门的点击范围。点击床后可取消，确认休息按原规则降低 20 压力，最低降到 0。原数值回执后进入 4 月 10 日晚间，保留当日行动力，读档不会重复扣减压力。
-- 晚间从「自由时间 → 前往战队基地 → 赵峰」进入教练活动。教练保留交谈、赛前准备、天梯、战队训练赛、开发英雄技巧和离开。原短信预约按场景、时段、关系等级和关系值触发，可接受或拒绝，同等级响应随档保存。普通新档的 4 月 8–14 日剧情没有触发这些关系等级的动作。
+- 晚间从「自由时间 → 前往战队基地 → 赵峰」进入教练活动。教练保留交谈、赛前准备、天梯、战队训练赛、开发英雄技巧和离开。赛前准备打开原 `UICareerTeamMember`，显示早期日程对应的 Team_B002（CrazyPink）五名选手、英雄池和天赋。原短信预约按场景、时段、关系等级和关系值触发，可接受或拒绝，同等级响应随档保存。普通新档的 4 月 8–14 日剧情没有触发这些关系等级的动作。
 - 友谊赛每天一次。原教练对白进入对手选择时占用当日资格，原 `Times` 栏显示正在使用的这次资格 `1/3`。可挑选 Lttle M、R.O.S.E、Bank Gaming，退回改选或读档都复用同一次预约，确认赛果后进入原疲惫台词与日期翻页。
 - 4 月 11 日走原 `ScheduleDay_DailyTrain_106`，指定队员获得剧情 20 经验，继续训练保留正常经验与理解。4 月 12–14 日走原 `CommonTrain`。每天重置一次友谊赛和行动力，保留压力、研究与已结算战果。
 - 晚间 BP 支持全自动、自定义自动与手动。采用原 6 禁 10 选次序，手动锁定蓝方选择，红方按原自动规则。自定义按已输入的优先序选择并跳过冲突项。锁定逐手存档，完成后进入原职责、天赋、战术、加载和实际 BO1。
@@ -48,7 +48,7 @@
 - `ESportsClub.Editor.LegacyPlayerCareerLadderValidation.Run` 验证原英雄与操控选择的鼠标命中、真实自动败场、写档暂时受阻后的同一结果、重复确认，以及本人手操棋盘重载的相同出生位置。
 - 从选队界面实际开打 R.O.S.E 后重载赛果。另用 `ESportsClub.Editor.LegacyCareerEveningPracticeSimulationValidation.Run` 跑完三队实际拆基地结果。Lttle M 首胜入账 100，R.O.S.E 和 Bank Gaming 实败无首胜，第一次胜利后再开赛保留压力。
 - `ESportsClub.Editor.LegacyPlayerCareerCalendarValidation.Run` 覆盖原教练预约、预留后换队和读档、两天真实友谊赛、4 月 11 日原训练奖励。`LegacyPlayerCareerEveningPracticeValidation.Run` 与 `RunMixed` 覆盖跨日三队战果、首胜和复胜奖励、天梯压力水位。
-- `ESportsClub.Editor.LegacyPlayerCareerDraftModeValidation.Run` 在晚间实际手动锁定蓝方八次并重载，验证自定义优先序与冲突回退，以及实际合成的技巧从原管理窗装备并进入棋盘。`LegacyPlayerCareerResearchValidation.Run` 实点五步研发、预览费用、结果读档、赛前装备、取消遗忘和确认遗忘。通用技巧专项覆盖入口和锁定条件。
+- `ESportsClub.Editor.LegacyPlayerCareerDraftModeValidation.Run` 在晚间实际手动锁定蓝方八次并重载，验证自定义优先序与冲突回退，以及实际合成的技巧从原管理窗装备并进入棋盘。`LegacyPlayerCareerResearchValidation.Run` 实点五步研发、预览费用、结果读档、赛前装备、取消遗忘和确认遗忘。通用技巧专项覆盖入口和锁定条件，并用原 2500 分和首胜奖励验证通用合成扣账。
 
 ## 待迁移
 

@@ -179,6 +179,15 @@ namespace ESportsClub.Editor
                     (int)ReadRegionalCup(career, "Stamina") == 50 && Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 15f) &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
                     "Evening reopens with unchanged stamina, the once-applied rest and no unearned cash.");
+                OpenCoachActivity(1, 3);
+                Require(host.GetComponentsInChildren<Text>().Any(label =>
+                    label.name == "Player Career Coach Scout Club" && label.text == "CrazyPink"),
+                    "The original early scout must show Team B002 in the roster prefab.");
+                InvokeRegionalCup(view, "ExitPracticeMatch");
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.name == "Player Career Coach Dialogue Line" &&
+                    label.text.StartsWith("了解了吧", StringComparison.Ordinal)),
+                    "Closing the roster must return to the remaining authored scout dialogue.");
+                Click("Advance Player Career Coach Dialogue");
                 OpenCoachActivity(2, 1);
                 Require(host.GetComponentsInChildren<Text>().Any(label => label.name == "LadderScore" && label.text == "2000") &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("2250")) &&
