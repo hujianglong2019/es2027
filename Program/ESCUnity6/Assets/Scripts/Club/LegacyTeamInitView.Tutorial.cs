@@ -39,6 +39,19 @@ namespace ESportsClub.Club
                 new Step("星级评分是对基本属性高低的综合评价", playerDetail.TutorialAbilitySummary));
         }
 
+        internal void ShowManagerStaffTutorial()
+        {
+            if (tutorialChanged == null || tutorial != null || !league.ManagerTutorial.ShouldShow(Sequence.Staff))
+                return;
+            tutorial = LegacyManagerTutorialOverlay.Show(transform, tutorialFont, league, "Manager Staff Tutorial", null,
+                () => FinishTutorial(Sequence.Staff),
+                new Step("为了让俱乐部健康成长，专业的职员队伍是必不可少的。"),
+                new Step("教练能够给选手提供各种不同的特训计划和团建活动。随着俱乐部的成长，我们能够招聘的教练也会增多。",
+                    (RectTransform)coach.transform),
+                new Step("分析师能够在世界范围内搜寻潜在的选手，是我们俱乐部未来主力选手的重要来源。",
+                    (RectTransform)observer.transform));
+        }
+
         private void FinishTutorial(Sequence sequence)
         {
             tutorial = null;

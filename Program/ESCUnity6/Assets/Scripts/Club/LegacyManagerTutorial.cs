@@ -10,7 +10,7 @@ namespace ESportsClub.Club
 
     internal sealed class LegacyManagerTutorial
     {
-        internal enum Sequence { Home, Calendar, Roster, Player, Sponsor }
+        internal enum Sequence { Home, Calendar, Roster, Player, Sponsor, Staff, Scouting }
 
         [Serializable]
         internal sealed class Saved
@@ -21,6 +21,8 @@ namespace ESportsClub.Club
             public bool roster;
             public bool player;
             public bool sponsor;
+            public bool staff;
+            public bool scouting;
         }
 
         private Saved state = new();
@@ -36,6 +38,8 @@ namespace ESportsClub.Club
             Sequence.Roster => !state.roster,
             Sequence.Player => !state.player,
             Sequence.Sponsor => !state.sponsor,
+            Sequence.Staff => !state.staff,
+            Sequence.Scouting => !state.scouting,
             _ => false
         });
 
@@ -48,6 +52,8 @@ namespace ESportsClub.Club
                 case Sequence.Roster: state.roster = true; break;
                 case Sequence.Player: state.player = true; break;
                 case Sequence.Sponsor: state.sponsor = true; break;
+                case Sequence.Staff: state.staff = true; break;
+                case Sequence.Scouting: state.scouting = true; break;
             }
         }
 
@@ -59,7 +65,8 @@ namespace ESportsClub.Club
         private static Saved Copy(Saved value) => new()
         {
             enabled = value.enabled, home = value.home, calendar = value.calendar,
-            roster = value.roster, player = value.player, sponsor = value.sponsor
+            roster = value.roster, player = value.player, sponsor = value.sponsor,
+            staff = value.staff, scouting = value.scouting
         };
     }
 }

@@ -19,6 +19,7 @@ namespace ESportsClub.Club
                 managerTutorial.Cancel();
             managerTutorial = null;
             schedule?.CancelTutorial();
+            scouting?.CancelTutorial();
             if (roster != null)
                 roster.CancelManagerTutorial();
             CheckpointChanged?.Invoke(currentDate);
@@ -39,6 +40,13 @@ namespace ESportsClub.Club
                 new Step("啊!!!差点忘了说了,明天是赞助商发送新赞助合同的日子，我们可要仔细挑选了。"),
                 new Step("点击该按钮意味着您已经完成了当天所有工作，并准备好进入下一天了。", continueRect),
                 new Step("如果您已经准备好了，即可点击按钮。当然，您也可以先去看看并了解俱乐部其它相关的信息。", continueRect));
+        }
+
+        private void OpenManagerStaff()
+        {
+            OpenRoster();
+            if (roster != null && roster.gameObject.activeInHierarchy)
+                roster.ShowManagerStaffTutorial();
         }
 
         private void FinishManagerTutorial(Sequence sequence)

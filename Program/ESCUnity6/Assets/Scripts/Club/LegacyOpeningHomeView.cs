@@ -167,7 +167,7 @@ namespace ESportsClub.Club
                         break;
                     case "staff":
                         staffNav = button;
-                        open = OpenRoster;
+                        open = OpenManagerStaff;
                         break;
                     case "construction":
                         constructionNav = button;

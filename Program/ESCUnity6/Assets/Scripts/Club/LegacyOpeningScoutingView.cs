@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using Step = ESportsClub.Club.LegacyManagerTutorialOverlay.Step;
+using Sequence = ESportsClub.Club.LegacyManagerTutorial.Sequence;
 
 namespace ESportsClub.Club
 {
@@ -18,6 +20,7 @@ namespace ESportsClub.Club
         private readonly Action onChanged;
         private readonly Text observer, candidate, knowledge, status, capacity;
         private readonly Button assign, cancel;
+        private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.LeagueTeam[] opponents;
         private DateTime date;
@@ -64,9 +67,36 @@ namespace ESportsClub.Club
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             SelectTeam(teamIndex, memberIndex);
+            ShowTutorial();
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            CancelTutorial();
+            root.gameObject.SetActive(false);
+        }
+
+        private void ShowTutorial()
+        {
+            if (tutorial != null || !league.ManagerTutorial.ShouldShow(Sequence.Scouting))
+                return;
+            tutorial = LegacyManagerTutorialOverlay.Show(root, font, league, "Manager Scouting Tutorial", null, () =>
+            {
+                tutorial = null;
+                league.ManagerTutorial.Finish(Sequence.Scouting);
+                onChanged();
+            },
+                new Step("通常需要对选手进行进一步的考察来获得更多信息。", (RectTransform)knowledge.transform),
+                new Step("在左侧选择要考察的俱乐部和选手，再点击这里安排考察。", (RectTransform)assign.transform),
+                new Step("这里可以查看任务的剩余天数和已完成的考察报告。", tasks));
+        }
+
+        internal void CancelTutorial()
+        {
+            if (tutorial != null)
+                tutorial.Cancel();
+            tutorial = null;
+        }
 
         private void SelectTeam(int index, int member)
         {
