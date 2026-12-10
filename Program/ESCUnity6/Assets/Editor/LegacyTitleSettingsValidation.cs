@@ -34,6 +34,34 @@ namespace ESportsClub.Editor
             EditorApplication.isPlaying = true;
         }
 
+        public static void RunLabels()
+        {
+            ValidateOriginalLabels();
+            Debug.Log("TITLE SETTINGS CHINESE LABELS VERIFIED all original localized labels.");
+        }
+
+        private static void ValidateOriginalLabels()
+        {
+            GameObject prefab = Resources.Load<GameObject>("UI/Club/title_settings");
+            Require(prefab != null, "Missing original title settings prefab.");
+            string[] labels = prefab.GetComponentsInChildren<Text>(true).Select(label => label.text).ToArray();
+            string[] original =
+            {
+                "\u58f0\u97f3", "\u81ea\u52a8\u4fdd\u5b58", "\u8d27\u5e01", "\u6e38\u620f",
+                "\u56fe\u50cf\u8d28\u91cf", "\u8bed\u8a00", "\u4e3b\u97f3\u91cf", "\u97f3\u4e50",
+                "\u5173", "\u5f00", "\u5206\u8fa8\u7387", "\u540e\u53f0\u8fd0\u884c", "\u97f3\u6548",
+                "\u65f6\u95f4\u683c\u5f0f", "\u8bbe\u7f6e", "\u65b0\u624b\u5f15\u5bfc", "\u7248\u672c ",
+                "\u89c6\u9891", "\u7a97\u53e3\u6a21\u5f0f", "\u53d6\u6d88", "\u786e\u5b9a"
+            };
+
+            foreach (string expected in original)
+                Require(labels.Contains(expected), $"An original title settings label was lost: {expected}.");
+
+            Require(labels.Count(label => label == "\u5173") == 2 && labels.Count(label => label == "\u5f00") == 2
+                && !labels.Any(label => label.Contains("??") || label.Contains("\ufffd")),
+                "Original settings labels contained corrupted encoding or lost a toggle label.");
+        }
+
         private static void PlayModeChanged(PlayModeStateChange state)
         {
             if (!SessionState.GetBool(RunKey, false))
@@ -74,6 +102,7 @@ namespace ESportsClub.Editor
 
         private static IEnumerator Validate()
         {
+            ValidateOriginalLabels();
             Require(Application.productName == TestProduct, "Preferences must use the isolated validation product.");
             PlayerPrefs.DeleteKey(PrefKey);
             var canvas = new GameObject("Title Settings Test", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
