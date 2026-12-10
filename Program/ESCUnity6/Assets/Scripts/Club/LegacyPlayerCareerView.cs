@@ -38,6 +38,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerPracticeView practice;
         private LegacyPlayerCareerDraftView draft;
         private LegacyPlayerCareerPreparationView preparation;
+        private Action<Action> loadProfile;
         private int page, logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
@@ -201,12 +202,17 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard() => preparation?.ConfirmFromKeyboard();
 
+        internal void SetProfileLoading(Action<Action> loading) => loadProfile = loading;
+
         private void StartChapter()
         {
             if (!unlocked())
                 return;
-            career = new LegacyPlayerCareer(LegacyPlayerCareerStore.New(directory));
-            RenderStory();
+            WithProfileLoading(() =>
+            {
+                career = new LegacyPlayerCareer(LegacyPlayerCareerStore.New(directory));
+                RenderStory();
+            });
         }
 
         private void ShowSlots()
@@ -228,6 +234,19 @@ namespace ESportsClub.Club
         }
 
         private void OpenSlot(LegacyPlayerCareerStore.Entry entry)
+        {
+            WithProfileLoading(() => RestoreSlot(entry));
+        }
+
+        private void WithProfileLoading(Action open)
+        {
+            if (loadProfile == null)
+                open();
+            else
+                loadProfile(open);
+        }
+
+        private void RestoreSlot(LegacyPlayerCareerStore.Entry entry)
         {
             try
             {

@@ -61,7 +61,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
-        internal bool HasOpenPanel => FpsPanelOpen || (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
+        internal bool HasOpenPanel => clubPause?.activeInHierarchy == true || FpsPanelOpen || (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||

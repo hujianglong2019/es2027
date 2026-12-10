@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -37,6 +38,8 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerView playerCareer;
         private LegacyOpeningMobaMatchRunner matchRunner;
         private bool hasMatchRunnerOverride;
+        private bool useOriginalEntry, loadingProfile;
+        private GameObject titleSettings;
 
         public void SetMobaMatchRunner(LegacyOpeningMobaMatchRunner runner)
         {
@@ -70,7 +73,7 @@ namespace ESportsClub.Club
             teamInit.Confirmed += EnterClubHome;
             teamInit.EditPlayer += OpenPlayerEditor;
             teamInit.EditStaff += OpenStaffEditor;
-            settings.Confirmed += EnableTeamInput;
+            settings.Confirmed += ConfirmClubSettings;
             playerEdit.Closed += ClosePlayerEditor;
             staffEdit.Closed += CloseStaffEditor;
             reopen.onClick.AddListener(ReopenForm);
@@ -78,6 +81,8 @@ namespace ESportsClub.Club
 
         private void OnDestroy()
         {
+            if (useOriginalEntry)
+                LegacyTitleSettingsView.SetTitleAudioActive(false);
             if (facility != null && league != null)
                 league.Construction.LevelsChanged -= RefreshFacilityRooms;
             form.Confirmed -= OpenLeagueSelection;
@@ -95,7 +100,7 @@ namespace ESportsClub.Club
                 teamInit.EditStaff -= OpenStaffEditor;
             }
             if (settings != null)
-                settings.Confirmed -= EnableTeamInput;
+                settings.Confirmed -= ConfirmClubSettings;
             if (playerEdit != null)
                 playerEdit.Closed -= ClosePlayerEditor;
             if (staffEdit != null)
@@ -107,7 +112,21 @@ namespace ESportsClub.Club
         {
             if (Application.isEditor)
                 return; // Editor validation starts with a fresh opening and tests checkpoints in its own directory.
-            EnableCareerMenu(Application.persistentDataPath);
+            BeginOriginalEntry(Application.persistentDataPath);
+        }
+
+        private void BeginOriginalEntry(string directory)
+        {
+            useOriginalEntry = true;
+            LegacyTitleSettingsView.ApplyStored();
+            form.gameObject.SetActive(false);
+            menu.SetActive(false);
+            status.transform.parent.gameObject.SetActive(false);
+            LegacyStartupSequence.Show(transform, () =>
+            {
+                EnableCareerMenu(directory);
+                careerMenu.ShowTitle();
+            });
         }
 
         private void Update()
@@ -122,13 +141,31 @@ namespace ESportsClub.Club
         internal void EnableCareerMenu(string directory)
         {
             careerLibrary = new LegacyOpeningCareerLibrary(directory);
-            careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer, OpenPlayerCareer);
+            careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer, OpenPlayerCareer,
+                OpenTitleSettings, () => playerCareer.LatestTitleSave(),
+                () => OpenFromStoryTitle(playerCareer.ContinueFromTitle),
+                () => OpenFromStoryTitle(playerCareer.LoadFromTitle));
             playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
+            if (useOriginalEntry)
+                playerCareer.SetProfileLoading(open => StartCoroutine(LoadPlayerProfile(open)));
             CloseForm();
+        }
+
+        private void OpenTitleSettings()
+        {
+            if (titleSettings == null)
+                titleSettings = LegacyTitleSettingsView.Show(transform, status.font, () => titleSettings = null);
+        }
+
+        private void OpenFromStoryTitle(Action open)
+        {
+            OpenPlayerCareer();
+            open();
         }
 
         private void OpenPlayerCareer()
         {
+            SetTitleAudio(false);
             careerMenu.Hide();
             playerCareer.Show();
         }
@@ -147,13 +184,24 @@ namespace ESportsClub.Club
 
         private void LoadCareer(string fileName)
         {
+            if (useOriginalEntry)
+                StartCoroutine(LoadManager(progress => RestoreCareer(fileName, progress)));
+            else
+                RestoreCareer(fileName, null);
+        }
+
+        private bool RestoreCareer(string fileName, Action<float> progress)
+        {
             try
             {
                 var store = careerLibrary.Open(fileName);
                 var checkpoint = store.Load() ?? throw new InvalidDataException("Career slot no longer exists.");
+                progress?.Invoke(.3f);
                 var resumed = checkpoint.Restore();
+                progress?.Invoke(.7f);
                 var draft = LegacyOpeningMobaDraft.RestoreCompleted(resumed.League, resumed.Day, checkpoint.draft);
                 league = resumed.League;
+                SetTitleAudio(false);
                 form.gameObject.SetActive(false);
                 careerMenu.Hide();
                 OpenHome(resumed.Day);
@@ -164,6 +212,7 @@ namespace ESportsClub.Club
                         home.ParkDraft();
                 }
                 save = store;
+                return true;
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
                 InvalidOperationException or ArgumentException)
@@ -171,7 +220,56 @@ namespace ESportsClub.Club
                 Debug.LogWarning($"Career slot could not be resumed: {error.Message}");
                 ReleaseHome();
                 ShowCareerMenu("无法读取该存档。可以选择其他存档。");
+                return false;
             }
+        }
+
+        private IEnumerator LoadManager(Func<Action<float>, bool> work)
+        {
+            if (loadingProfile)
+                yield break;
+            loadingProfile = true;
+            var overlay = LegacyOpeningScheduleView.Rect("Manager Profile Loading Layer", transform, Vector2.zero, Vector2.one);
+            var finished = false;
+            var loading = LegacyLoginLoading.Show(overlay, status.font, () => finished = true);
+            try
+            {
+                yield return null;
+                if (!work(loading.ReportProgress))
+                    yield break;
+                overlay.SetAsLastSibling();
+                loading.Complete();
+                while (!finished)
+                    yield return null;
+            }
+            finally
+            {
+                if (!finished)
+                    loading.Cancel();
+                Destroy(overlay.gameObject);
+                loadingProfile = false;
+            }
+        }
+
+        private IEnumerator LoadPlayerProfile(Action open)
+        {
+            if (loadingProfile)
+                yield break;
+            loadingProfile = true;
+            try
+            {
+                yield return LegacyPlayerCareerLoadPanel.Show(transform, open);
+            }
+            finally
+            {
+                loadingProfile = false;
+            }
+        }
+
+        private void SetTitleAudio(bool active)
+        {
+            if (useOriginalEntry)
+                LegacyTitleSettingsView.SetTitleAudioActive(active);
         }
 
         private void OnApplicationQuit()
@@ -213,12 +311,24 @@ namespace ESportsClub.Club
                 return;
             }
 
+            if (useOriginalEntry)
+                StartCoroutine(LoadManager(progress => InitializeLeague(request, progress)));
+            else
+                InitializeLeague(request, null);
+        }
+
+        private bool InitializeLeague(LegacyCreateClubForm.Request request, Action<float> progress)
+        {
+            SetTitleAudio(false);
             var config = LegacyOpeningConfig.Load(request.Nation, (Game)request.GameType, 2, Finance.Normal);
+            progress?.Invoke(.45f);
             var club = new LegacyOpeningLeague.ClubIdentity(request.Name, request.Nickname,
                 request.BadgeFigure, request.Nation, request.Region);
             league = new LegacyOpeningLeague(config, club, Guid.NewGuid().GetHashCode(), Guid.NewGuid().GetHashCode());
+            progress?.Invoke(.85f);
             form.gameObject.SetActive(false);
             ShowLeagueSelection();
+            return true;
         }
 
         private void ShowLeagueSelection()
@@ -245,7 +355,13 @@ namespace ESportsClub.Club
             ShowLeagueSelection();
         }
 
-        private void EnableTeamInput() => teamInit.SetInputEnabled(true);
+        private void ConfirmClubSettings()
+        {
+            if (home == null)
+                teamInit.SetInputEnabled(true);
+            else
+                TrySaveCheckpoint(home.CurrentDate);
+        }
 
         private void EnterClubHome()
         {
@@ -271,7 +387,10 @@ namespace ESportsClub.Club
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;
             home.CheckpointChanged += SaveCheckpoint;
-            if (careerMenu != null)
+            if (useOriginalEntry)
+                home.BindOriginalPause(() => TrySaveCheckpoint(home.CurrentDate), ReturnToCareerMenu, OpenTitleSettings,
+                    () => settings.Show(league.Settings));
+            else if (careerMenu != null)
                 home.AddCareerMenuButton(ReturnToCareerMenu);
         }
 
@@ -370,6 +489,7 @@ namespace ESportsClub.Club
 
         private void ShowCareerMenu(string message = "")
         {
+            SetTitleAudio(true);
             menu.SetActive(false);
             status.transform.parent.gameObject.SetActive(false);
             try

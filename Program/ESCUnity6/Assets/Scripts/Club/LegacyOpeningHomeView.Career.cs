@@ -1,15 +1,55 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 
 namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningHomeView
     {
+        private GameObject clubPause;
+
         internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && fpsMapDraft == null && !DraftOpen;
 
         internal void AddCareerMenuButton(Action leave) =>
             AddButton("Return to Career Menu", transform, funds.font, "主菜单",
                 new Vector2(0.895f, 0.93f), new Vector2(0.98f, 0.983f), () => leave());
+
+        internal void BindOriginalPause(Func<bool> save, Action leave, Action settings, Action mailSettings)
+        {
+            var entry = System.Array.Find(GetComponentsInChildren<Button>(true), button => button.name == "Btn_Pause");
+            if (entry == null)
+                throw new InvalidOperationException("The original club HUD requires Btn_Pause.");
+            entry.name = "Open Club Pause Menu";
+            entry.gameObject.SetActive(true);
+            entry.interactable = true;
+            entry.onClick.AddListener(() =>
+            {
+                if (!CanLeaveCareer)
+                    return;
+                if (clubPause != null)
+                {
+                    clubPause.SetActive(true);
+                    clubPause.transform.SetAsLastSibling();
+                    return;
+                }
+                clubPause = Instantiate(Resources.Load<GameObject>("UI/Club/club_pause"), transform, false);
+                clubPause.name = "Original Club Pause";
+                var panel = clubPause.transform.Find("Panel");
+                Button Original(string name) => panel.Find(name).GetComponent<Button>();
+                void Close() => clubPause.SetActive(false);
+                Original("Resume").onClick.AddListener(Close);
+                Original("Save Game").onClick.AddListener(() => { if (save()) Close(); });
+                Original("Save Game  As").interactable = false;
+                Original("Load Game").interactable = false;
+                Original("ExitTutrial").gameObject.SetActive(false);
+                Original("Setting").onClick.AddListener(settings.Invoke);
+                Original("GameSetting").onClick.AddListener(mailSettings.Invoke);
+                var exit = Original("ExitToMenu");
+                exit.name = "Return to Career Menu";
+                exit.onClick.AddListener(leave.Invoke);
+                Original("Exit").onClick.AddListener(Application.Quit);
+            });
+        }
     }
 }
