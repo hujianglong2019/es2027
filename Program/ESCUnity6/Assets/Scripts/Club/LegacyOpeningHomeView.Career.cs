@@ -24,12 +24,14 @@ namespace ESportsClub.Club
             entry.name = "Open Club Pause Menu";
             entry.gameObject.SetActive(true);
             entry.interactable = true;
+            Button tutorialExit = null;
             entry.onClick.AddListener(() =>
             {
                 if (!CanLeaveCareer)
                     return;
                 if (clubPause != null)
                 {
+                    tutorialExit.gameObject.SetActive(CanExitManagerTutorial);
                     clubPause.SetActive(true);
                     clubPause.transform.SetAsLastSibling();
                     return;
@@ -43,7 +45,13 @@ namespace ESportsClub.Club
                 Original("Save Game").onClick.AddListener(() => { if (save()) Close(); });
                 Original("Save Game  As").onClick.AddListener(saveAs.Invoke);
                 Original("Load Game").onClick.AddListener(load.Invoke);
-                Original("ExitTutrial").gameObject.SetActive(false);
+                tutorialExit = Original("ExitTutrial");
+                tutorialExit.gameObject.SetActive(CanExitManagerTutorial);
+                tutorialExit.onClick.AddListener(() =>
+                {
+                    ExitManagerTutorial();
+                    Close();
+                });
                 Original("Setting").onClick.AddListener(settings.Invoke);
                 Original("GameSetting").onClick.AddListener(mailSettings.Invoke);
                 var exit = Original("ExitToMenu");
