@@ -11,7 +11,6 @@ namespace ESportsClub.Club
         private const string PrefabPath = "UI/Club/title_settings";
         private const string SettingsKey = "ESC2027.TitleSettings";
         private const string AudioPath = "UI/Club/TitleAudio/";
-        private const string Unavailable = "尚未迁移";
 
         // The original UISetting prefab references. Mail settings use their independent prefab.
         [SerializeField] private Button _btnGame, _btnVideo, _btnAudio, _btnCancel, _btnOK;
@@ -28,6 +27,10 @@ namespace ESportsClub.Club
         private Action onClose;
         private Settings initial;
         private Settings draft;
+        private LegacyCurrency currency;
+        private LegacyDateOrder dateOrder;
+        private LegacyAutoSaveFrequency autoSaveFrequency;
+        private bool tutorialEnabled;
         private bool initialized;
         private bool completed;
 
@@ -85,18 +88,22 @@ namespace ESportsClub.Club
             _btnAudio.onClick.AddListener(() => SelectPage(_audio, _btnAudio));
 
             DisableDropdown(_languageConfig, "简体中文");
-            DisableDropdown(_currencyConfig, Unavailable);
-            DisableDropdown(_autoSavesConfig, Unavailable);
-            DisableDropdown(_timeFormatConfig, Unavailable);
+            currency = LegacyTitleGameSettings.Currency;
+            dateOrder = LegacyTitleGameSettings.DateOrder;
+            autoSaveFrequency = LegacyTitleGameSettings.AutoSaveFrequency;
+            tutorialEnabled = LegacyTitleGameSettings.TutorialEnabled;
+            ConfigureDropdown(_currencyConfig, (int)currency, index => currency = (LegacyCurrency)index,
+                "美元", "人民币", "欧元", "英镑");
+            ConfigureDropdown(_autoSavesConfig, (int)autoSaveFrequency, index => autoSaveFrequency = (LegacyAutoSaveFrequency)index,
+                "每一天", "每一周", "每两周", "每一个月",
+                "每一年", "从不自动保存");
+            ConfigureDropdown(_timeFormatConfig, (int)dateOrder, index => dateOrder = (LegacyDateOrder)index,
+                "日/月/年", "月/日/年", "年/月/日");
 
-            _tutorial.interactable = false;
-            foreach (Toggle toggle in _tutorials)
-            {
-                toggle.interactable = false;
-                Text label = toggle.GetComponentInChildren<Text>(true);
-                if (label != null)
-                    label.text = Unavailable;
-            }
+            SetTutorialToggles(tutorialEnabled);
+            _tutorial.onValueChanged.AddListener(ChangeTutorial);
+            _tutorials[0].onValueChanged.AddListener(on => { if (on) ChangeTutorial(false); });
+            _tutorials[1].onValueChanged.AddListener(on => { if (on) ChangeTutorial(true); });
 
             SetBackgroundToggles(draft.RunInBackground);
             _runInBackgrounds[0].onValueChanged.AddListener(on => { if (on) ChangeBackground(false); });
@@ -151,6 +158,20 @@ namespace ESportsClub.Club
                 PlayClick();
         }
 
+        private void SetTutorialToggles(bool value)
+        {
+            _tutorial.SetIsOnWithoutNotify(value);
+            _tutorials[0].SetIsOnWithoutNotify(!value);
+            _tutorials[1].SetIsOnWithoutNotify(value);
+        }
+
+        private void ChangeTutorial(bool value)
+        {
+            tutorialEnabled = value;
+            SetTutorialToggles(value);
+            PlayClick();
+        }
+
         private void SetBackgroundToggles(bool value)
         {
             _runInBackgrounds[0].SetIsOnWithoutNotify(!value);
@@ -180,6 +201,17 @@ namespace ESportsClub.Club
                 labels.Add($"{size.x} × {size.y}");
             Fill(_resolutionConfig, labels);
             _resolutionConfig.SetValueWithoutNotify(resolutions.IndexOf(current));
+        }
+
+        private static void ConfigureDropdown(Dropdown control, int selected, Action<int> onChange, params string[] labels)
+        {
+            Fill(control, new List<string>(labels));
+            control.SetValueWithoutNotify(selected);
+            control.onValueChanged.AddListener(index =>
+            {
+                onChange(index);
+                PlayClick();
+            });
         }
 
         private static void DisableDropdown(Dropdown control, string label)
@@ -214,6 +246,7 @@ namespace ESportsClub.Club
         private void Confirm()
         {
             draft.Apply();
+            LegacyTitleGameSettings.Store(currency, dateOrder, autoSaveFrequency, tutorialEnabled);
             PlayerPrefs.SetString(SettingsKey, JsonUtility.ToJson(draft));
             PlayerPrefs.Save();
             Close();

@@ -56,6 +56,7 @@ namespace ESportsClub.Club
         private Text continueLabel;
         private string continueText;
         internal event Action<DateTime> CheckpointChanged;
+        internal event Action<DateTime, DateTime> CalendarDayAdvanced;
         public bool IsMobaMatchRunning => matchRun != null;
         internal DateTime CurrentDate => currentDate;
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
@@ -77,7 +78,10 @@ namespace ESportsClub.Club
             financeButton.onClick.AddListener(() => { CloseSocialPanels(); OpenFinance(); });
             dateButton.interactable = true;
             dateButton.onClick.AddListener(() => { CloseSocialPanels(); OpenSchedule(); });
+            LegacyTitleGameSettings.PresentationChanged += RefreshGlobalPresentation;
         }
+
+        private void OnDestroy() => LegacyTitleGameSettings.PresentationChanged -= RefreshGlobalPresentation;
 
         private void OnDisable()
         {
@@ -295,7 +299,8 @@ namespace ESportsClub.Club
             while (currentDate < matchDay)
             {
                 yield return delay;
-                SetDate(currentDate.AddDays(1));
+                DateTime previousDay = currentDate;
+                SetDate(previousDay.AddDays(1));
                 bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
                 if (!isFps)
                     league.CupRegistration.ProcessDay(currentDate);
@@ -327,6 +332,7 @@ namespace ESportsClub.Club
                 }
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
+                CalendarDayAdvanced?.Invoke(previousDay, currentDate);
                 if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
                     break;
             }
@@ -584,7 +590,7 @@ namespace ESportsClub.Club
         private void SetDate(DateTime day)
         {
             currentDate = day.Date;
-            date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            date.text = LegacyTitleGameSettings.FormatDate(currentDate);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
             string calendarEndCaption = league.GameType == LegacyOpeningConfig.Game.FPS ? "查看联赛积分榜" :
                 currentDate <= league.NextSeasonStartDate ? "查看下季参赛" :
@@ -600,9 +606,17 @@ namespace ESportsClub.Club
             return remainingMonths >= 12 ? green : remainingMonths >= 6 ? yellow : red;
         }
 
+        private void RefreshGlobalPresentation()
+        {
+            if (league == null)
+                return;
+            date.text = LegacyTitleGameSettings.FormatDate(currentDate);
+            RefreshBalance();
+        }
+
         private void RefreshBalance()
         {
-            funds.text = FormattableString.Invariant($"${league.Balance:N0}");
+            funds.text = LegacyTitleGameSettings.FormatMoney(league.Balance);
             credit.text = league.Communication.AvailableCredit.ToString(CultureInfo.InvariantCulture);
             cupPoints.text = league.CupPoints.ToString(CultureInfo.InvariantCulture);
             funds.color = FundsColor(league);
