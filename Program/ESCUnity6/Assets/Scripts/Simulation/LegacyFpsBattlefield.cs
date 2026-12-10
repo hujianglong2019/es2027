@@ -33,6 +33,8 @@ namespace ESportsClub.Simulation
 
         private readonly LegacyFpsMapDefinition definition;
         private readonly AStarUtils navigation;
+        private readonly IReadOnlyList<LegacyFpsTacticOption> defenseOptions;
+        private readonly IReadOnlyList<LegacyFpsTacticOption> offenseOptions;
         private readonly MapData data;
         private readonly List<Vector2Int>[] zones = new List<Vector2Int>[5];
 
@@ -63,6 +65,8 @@ namespace ESportsClub.Simulation
             if (data.name != definition.Name)
                 throw new InvalidOperationException($"FPS map ID {mapId} does not match grid {data.name}.");
             navigation = new AStarUtils(Width, Height);
+            defenseOptions = BuildTacticOptions(data.defense, true);
+            offenseOptions = BuildTacticOptions(data.offense, false);
 
             var passable = new bool[Width, Height];
             for (int index = 0; index < zones.Length; index++)
@@ -163,15 +167,31 @@ namespace ESportsClub.Simulation
             return closest;
         }
 
+        internal IReadOnlyList<LegacyFpsTacticOption> GetTacticOptions(bool defense) =>
+            defense ? defenseOptions : offenseOptions;
+
         internal Tactic GetTactic(bool defense, int? tacticId)
         {
-            Tactic[] tactics = defense ? data.defense : data.offense;
             if (!tacticId.HasValue)
-                return tactics[0];
-            foreach (Tactic tactic in tactics)
-                if (tactic.id == tacticId.Value)
+                return (defense ? data.defense : data.offense)[0];
+            return FindTactic(defense, tacticId.Value)
+                ?? throw new ArgumentException($"Unknown original {Name} tactic {tacticId.Value} for the selected side.", nameof(tacticId));
+        }
+
+        internal Tactic FindTactic(bool defense, int tacticId)
+        {
+            foreach (Tactic tactic in defense ? data.defense : data.offense)
+                if (tactic.id == tacticId)
                     return tactic;
-            throw new ArgumentException($"Unknown original {Name} tactic {tacticId.Value} for the selected side.", nameof(tacticId));
+            return null;
+        }
+
+        private static IReadOnlyList<LegacyFpsTacticOption> BuildTacticOptions(Tactic[] tactics, bool defense)
+        {
+            var result = new LegacyFpsTacticOption[tactics.Length];
+            for (int index = 0; index < result.Length; index++)
+                result[index] = new LegacyFpsTacticOption(tactics[index].id, tactics[index].name, defense);
+            return Array.AsReadOnly(result);
         }
 
         [Serializable]

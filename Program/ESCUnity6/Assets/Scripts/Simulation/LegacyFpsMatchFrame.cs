@@ -72,7 +72,7 @@ namespace ESportsClub.Simulation
     }
 
     public enum LegacyFpsRoundReason { Elimination, TimeExpired, BombExploded, BombDefused }
-    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded }
+    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied }
 
     public sealed class LegacyFpsPlayerFrame
     {
@@ -145,9 +145,10 @@ namespace ESportsClub.Simulation
         public int Y { get; }
         public int TargetSide { get; }
         public int TargetSlot { get; }
+        public LegacyFpsTacticCommand Plan { get; }
 
         internal LegacyFpsMatchEvent(LegacyFpsMatchEventKind kind, int side, int slot, int x, int y,
-            int targetSide = -1, int targetSlot = -1)
+            int targetSide = -1, int targetSlot = -1, LegacyFpsTacticCommand plan = null)
         {
             Kind = kind;
             Side = side;
@@ -156,6 +157,7 @@ namespace ESportsClub.Simulation
             Y = y;
             TargetSide = targetSide;
             TargetSlot = targetSlot;
+            Plan = plan;
         }
     }
 

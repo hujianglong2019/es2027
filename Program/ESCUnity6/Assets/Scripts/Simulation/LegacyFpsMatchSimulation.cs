@@ -5,7 +5,7 @@ using Random = System.Random;
 
 namespace ESportsClub.Simulation
 {
-    public sealed class LegacyFpsMatchSimulation
+    public sealed partial class LegacyFpsMatchSimulation
     {
         public const int RegulationRounds = 30;
         public const int OvertimeRounds = 6;
@@ -16,10 +16,9 @@ namespace ESportsClub.Simulation
 
         private static readonly int[] LossRewards = { 1400, 1900, 2400, 2900, 3400 };
         private static readonly float[] BodyMultipliers = { 1.25f, 1f, 1f, 0.75f, 0.5f, 0.5f };
-        // CfgWeapon rows used by the Train entry. Buy orders are limited to service rifles, their side's
-        // starting pistol, armor and defuse kits until the original full auto-buy model is connected.
-        private static readonly Weapon Usp = new Weapon("USP", 35, 353, 0.505f, 0.91f, 0);
-        private static readonly Weapon Glock = new Weapon("Glock18", 28, 400, 0.47f, 0.90f, 0);
+        // The original CfgWeapon rows used by the starting loadout and existing automatic buy behavior.
+        private static readonly Weapon Usp = new Weapon("USP", 35, 353, 0.505f, 0.91f, 200);
+        private static readonly Weapon Glock = new Weapon("Glock18", 28, 400, 0.47f, 0.90f, 200);
         private static readonly Weapon M4A1 = new Weapon("M4A1", 33, 600, 0.70f, 0.97f, 3100);
         private static readonly Weapon Ak47 = new Weapon("AK47", 36, 600, 0.775f, 0.98f, 2700);
 
@@ -66,6 +65,7 @@ namespace ESportsClub.Simulation
             Battlefield = new LegacyFpsBattlefield(input.MapId);
             random = new Random(input.Seed);
             Rounds = rounds.AsReadOnly();
+            TacticCommands = tacticCommands.AsReadOnly();
             tactics[0, 0] = Battlefield.GetTactic(true, input.FirstDefenseTacticId);
             tactics[0, 1] = Battlefield.GetTactic(false, input.FirstOffenseTacticId);
             tactics[1, 0] = Battlefield.GetTactic(true, input.SecondDefenseTacticId);
@@ -86,6 +86,7 @@ namespace ESportsClub.Simulation
             if (winner.HasValue)
                 return;
 
+            ElapsedTicks++;
             events.Clear();
             if (roundEnded)
                 AdvanceRound();
@@ -129,10 +130,9 @@ namespace ESportsClub.Simulation
 
         private LegacyFpsPlayerFrame CapturePlayer(Player player)
         {
-            Weapon pistol = player.Side == defenseSide ? Usp : Glock;
             bool hasArmor = player.IsAlive && player.Armor > 0;
             bool hasKit = player.IsAlive && player.DefuseKit;
-            int equipment = player.IsAlive ? 200 + player.Weapon.Price : 0;
+            int equipment = player.IsAlive ? player.Secondary.Price + player.Weapon.Price : 0;
             if (hasArmor)
                 equipment += player.Helmet ? 1000 : 650;
             if (hasKit)
@@ -141,7 +141,7 @@ namespace ESportsClub.Simulation
             return new LegacyFpsPlayerFrame(player.Side, player.Slot, player.Starter, player.Position.x, player.Position.y,
                 Mathf.CeilToInt(player.Health), player.Money, player.Kills, player.Deaths, player.Assists,
                 player.IsAlive && player.Weapon.Price > 0 ? player.Weapon.Name : "",
-                player.IsAlive ? pistol.Name : "", hasArmor ? Mathf.CeilToInt(player.Armor) : 0,
+                player.IsAlive ? player.Secondary.Name : "", hasArmor ? Mathf.CeilToInt(player.Armor) : 0,
                 hasArmor && player.Helmet, hasKit, player.RoundSpend, player.TotalSpend, equipment, player.Shots, player.Hits,
                 player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player));
         }
@@ -194,7 +194,8 @@ namespace ESportsClub.Simulation
             {
                 bool defense = side == defenseSide;
                 IReadOnlyList<Vector2Int> spawns = Battlefield.GetSpawns(defense);
-                LegacyFpsBattlefield.Tactic tactic = tactics[side, defense ? 0 : 1];
+                LegacyFpsTacticCommand plan = ApplyRoundPlan(side);
+                LegacyFpsBattlefield.Tactic tactic = ResolveTactic(side, defense, plan?.TacticId);
                 tacticNames[side] = tactic.name;
                 foreach (Player player in teams[side])
                 {
@@ -216,11 +217,12 @@ namespace ESportsClub.Simulation
                     player.Target = null;
                     player.LastTarget = null;
                     player.ShotStreak = 0;
+                    player.NextShotTick = 0;
                     player.RoundKills = 0;
                     player.Moving = false;
                     Array.Clear(player.AttackerDamage, 0, player.AttackerDamage.Length);
                     int cashBeforeBuy = player.Money;
-                    BuyEquipment(player, defense, resetEconomy);
+                    BuyRoundEquipment(player, defense, resetEconomy, plan?.BuyMode ?? LegacyFpsBuyMode.Auto);
                     player.RoundSpend = cashBeforeBuy - player.Money;
                     player.TotalSpend += player.RoundSpend;
                 }
@@ -414,8 +416,11 @@ namespace ESportsClub.Simulation
 
         private void Fire(Player attacker, Player target)
         {
-            if (!Battlefield.IsVisible(attacker.Position, target.Position))
+            if (roundTick < attacker.NextShotTick || !Battlefield.IsVisible(attacker.Position, target.Position))
                 return;
+
+            Weapon weapon = attacker.Weapon.Price > 0 ? attacker.Weapon : attacker.Secondary;
+            attacker.NextShotTick = roundTick + weapon.AttackTicks;
             Log(LegacyFpsMatchEventKind.Shot, attacker, attacker.Position, target);
             attacker.Shots++;
             attacker.ShotStreak = attacker.LastTarget == target ? attacker.ShotStreak + 1 : 1;
@@ -439,7 +444,6 @@ namespace ESportsClub.Simulation
                 attacker.Headshots++;
             int bodyIndex = headshot ? -1 : Roll(0, BodyMultipliers.Length);
             float bodyMultiplier = headshot ? 4f : BodyMultipliers[bodyIndex];
-            Weapon weapon = attacker.Weapon;
             int bullets = Roll(1, weapon.FireRate / 200 + 1);
             float distance = Vector2Int.Distance(attacker.Position, target.Position);
             float damage = weapon.Damage * Mathf.Pow(weapon.RangeModifier, distance / 12.7f) * bullets * bodyMultiplier;
@@ -464,7 +468,7 @@ namespace ESportsClub.Simulation
             attacker.RoundKills++;
             if (headshot)
                 attacker.HeadshotKills++;
-            Award(attacker, 300);
+            Award(attacker, weapon.KillReward);
             int assistSlot = -1;
             float assistDamage = 40f;
             for (int slot = 0; slot < target.AttackerDamage.Length; slot++)
@@ -559,7 +563,8 @@ namespace ESportsClub.Simulation
 
         private static void ResetLoadout(Player player, bool defense)
         {
-            player.Weapon = defense ? Usp : Glock;
+            player.Weapon = default;
+            player.Secondary = defense ? Usp : Glock;
             player.Armor = 0;
             player.Helmet = false;
             player.DefuseKit = false;
@@ -630,10 +635,12 @@ namespace ESportsClub.Simulation
             internal int WaitTicks;
             internal int PathIndex;
             internal int ShotStreak;
+            internal int NextShotTick;
             internal bool Helmet;
             internal bool DefuseKit;
             internal bool Moving;
             internal Weapon Weapon;
+            internal Weapon Secondary;
             internal Vector2Int Position;
             internal Vector2Int Destination;
             internal Vector2Int[] Path;
@@ -658,8 +665,11 @@ namespace ESportsClub.Simulation
             internal readonly float ArmorRatio;
             internal readonly float RangeModifier;
             internal readonly int Price;
+            internal readonly int KillReward;
+            internal readonly int AttackTicks;
 
-            internal Weapon(string name, int damage, int fireRate, float armorRatio, float rangeModifier, int price)
+            internal Weapon(string name, int damage, int fireRate, float armorRatio, float rangeModifier, int price,
+                int killReward = 300, int attackTicks = 1)
             {
                 Name = name;
                 Damage = damage;
@@ -667,6 +677,8 @@ namespace ESportsClub.Simulation
                 ArmorRatio = armorRatio;
                 RangeModifier = rangeModifier;
                 Price = price;
+                KillReward = killReward;
+                AttackTicks = attackTicks;
             }
         }
     }
