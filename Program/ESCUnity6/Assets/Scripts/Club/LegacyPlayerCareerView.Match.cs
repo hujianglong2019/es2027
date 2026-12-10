@@ -159,7 +159,8 @@ namespace ESportsClub.Club
         internal void ExitPracticeMatch()
         {
             if (eveningLadder?.TryClose() != true && eveningOpponents?.TryBack() != true &&
-                research?.TryBack() != true && coachRoster?.TryBack() != true && eveningCoach?.TryClose() != true &&
+                qualifierPoints?.TryBack() != true && research?.TryBack() != true &&
+                coachRoster?.TryBack() != true && eveningCoach?.TryClose() != true &&
                 settlement?.TryConfirm() != true && bedroom?.TryBack() != true &&
                 training?.TryBack() != true && (practiceLoading != null || practiceMatch != null))
                 Show();

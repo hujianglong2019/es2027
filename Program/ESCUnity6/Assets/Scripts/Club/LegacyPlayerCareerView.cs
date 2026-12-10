@@ -48,6 +48,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerCoachRosterView coachRoster;
         private LegacyPlayerCareerResearchView research;
         private LegacyPlayerCareerQualifierView qualifierStory;
+        private LegacyPlayerCareerQualifierPointView qualifierPoints;
         private Action<Action> loadProfile;
         private int page, logoIndex;
 
@@ -216,7 +217,8 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (qualifierStory?.TryConfirm() != true && research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
+            if (qualifierPoints?.TryConfirm() != true && qualifierStory?.TryConfirm() != true &&
+                research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
                 eveningOpponents?.TryConfirm() != true && eveningCoach?.TryConfirm() != true &&
                 settlement?.TryConfirm() != true &&
                 bedroom?.TryConfirm() != true && training?.TryConfirm() != true)
@@ -392,6 +394,16 @@ namespace ESportsClub.Club
                     settlement.ShowResult(career);
                 else
                     settlement.ShowThirdDayTransition(career);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
+
+            if (node.action == "QualifierAllocatePoints")
+            {
+                SetPanel(null);
+                qualifierPoints ??= new LegacyPlayerCareerQualifierPointView(root, font,
+                    allocation => Progress(() => career.TryFinishQualifierAllocation(allocation)));
+                qualifierPoints.Show(career);
                 notice.transform.SetAsLastSibling();
                 return;
             }
@@ -582,6 +594,7 @@ namespace ESportsClub.Club
             coachRoster?.Hide();
             research?.Hide();
             qualifierStory?.Hide();
+            qualifierPoints?.Hide();
             if (!keepBedroom)
                 bedroom?.Hide();
         }
