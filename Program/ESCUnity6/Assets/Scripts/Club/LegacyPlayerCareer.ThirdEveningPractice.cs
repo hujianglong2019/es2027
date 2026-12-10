@@ -113,6 +113,10 @@ namespace ESportsClub.Club
             return false;
         }
 
+        internal IEnumerable<ThirdEveningReward> EarnedEveningPracticeSkillLevels => EveningOpponents
+            .Where(team => HasDefeatedEveningTeam(team.id)).SelectMany(team => team.rewards)
+            .Where(reward => reward.kind == ThirdEveningRewardKind.UnlockSkillLevel);
+
         internal IReadOnlyList<ThirdEveningReward> PendingPracticeFirstWinRewards =>
             IsEveningPractice && CurrentPracticeResult is { Won: true } && !HasDefeatedEveningTeam(current.practice.opponent)
                 ? EveningOpponents.Single(team => team.id == current.practice.opponent).rewards : Array.Empty<ThirdEveningReward>();
@@ -154,7 +158,7 @@ namespace ESportsClub.Club
         });
 
         internal int SettledPracticeUnderstanding(int hero) =>
-            hero == 0 ? 0 : (OpeningPracticeResult.Won && RewardHero(OpeningPracticeLineup) == hero ? 1 : 0) +
+            hero == 0 ? 0 : (OpeningPracticeResult.tick > 0 && OpeningPracticeResult.Won && RewardHero(OpeningPracticeLineup) == hero ? 1 : 0) +
                 EveningPracticeReceipts.Count(receipt => receipt.result.Won && receipt.hero == hero);
 
         private int RewardHero(PracticeProgress state)
