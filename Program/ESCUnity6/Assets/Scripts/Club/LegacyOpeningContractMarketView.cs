@@ -109,7 +109,7 @@ namespace ESportsClub.Club
             {
                 float top = 1f - i++ / (float)PageSize;
                 string source = renewing
-                    ? $" · {league.ContractAt(row.Player, date).EndDate:MM-dd} 到期"
+                    ? $" · {LegacyTitleGameSettings.FormatShortDate(league.ContractAt(row.Player, date).EndDate)} 到期"
                     : $" · {row.Listing.Seller.Name} · {market.CupPointsFor(row.Listing, date)} 分";
                 var button = Button("Contract Candidate", entries, row.Player.Draft.PlayerIdentity.Nickname + source,
                     () => Select(row.Player, row.Listing), 0, top - 0.092f, 1, top);
