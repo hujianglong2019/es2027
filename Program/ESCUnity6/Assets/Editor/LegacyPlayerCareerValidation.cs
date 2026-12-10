@@ -22,6 +22,52 @@ namespace ESportsClub.Editor
 
         static LegacyPlayerCareerValidation() => EditorApplication.playModeStateChanged += PlayModeChanged;
 
+        // Captured by calling both UICareerStartMatchBP AutoSelect methods in Steam build 3483620.
+        [MenuItem("Tools/ESports Club/Validate Standalone Player Career Draft Parity")]
+        public static void RunDraftParity()
+        {
+            ValidateDraftParity();
+            if (Application.isBatchMode)
+                EditorApplication.Exit(0);
+        }
+
+        internal static void ValidateDraftParity()
+        {
+            const string path = "Assets/Editor/LegacyPlayerCareerOriginalDraft.csv";
+            var reference = AssetDatabase.LoadAssetAtPath<TextAsset>(path).text;
+            var rules = typeof(LegacyOpeningPreview).Assembly.GetType("ESportsClub.Club.LegacyPlayerCareerDraftRules", true);
+            var play = rules.GetMethod("Play", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            var lineup = new[] { 17, 20, 18, 21, 19, 0 };
+            int cases = 0;
+            foreach (string line in reference.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] fields = line.Split(',');
+                int role = int.Parse(fields[0]), slot = int.Parse(fields[1]), seed = int.Parse(fields[2]);
+                var members = (int[])lineup.Clone();
+                (members[slot], members[5]) = (members[5], members[slot]);
+                var moves = (IEnumerable)play.Invoke(null, new object[] { seed, members, role, 16 });
+                string[] actual = moves.Cast<object>().Select(move =>
+                {
+                    const System.Reflection.BindingFlags flags =
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+                    var type = move.GetType();
+                    int hero = (int)type.GetProperty("HeroId", flags).GetValue(move);
+                    if ((bool)type.GetProperty("IsBan", flags).GetValue(move))
+                        return hero.ToString();
+                    var skill = type.GetProperty("Skill", flags).GetValue(move);
+                    int index = skill == null ? 0 : (int)skill.GetType().GetField("index").GetValue(skill);
+                    return $"{hero}:{index}";
+                }).ToArray();
+                if (!actual.SequenceEqual(fields.Skip(3)))
+                    throw new InvalidOperationException($"Career draft differs for role {role}, slot {slot}, seed {seed}: " +
+                        $"actual {string.Join(",", actual)}; original {string.Join(",", fields.Skip(3))}.");
+                cases++;
+            }
+            if (cases != 150)
+                throw new InvalidOperationException($"Expected 150 original draft cases, found {cases}.");
+            Debug.Log($"Standalone player career draft matched the original Steam runtime for {cases} cases.");
+        }
+
         [MenuItem("Tools/ESports Club/Validate Standalone Player Career")]
         public static void Run()
         {
