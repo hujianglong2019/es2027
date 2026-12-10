@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -119,6 +119,8 @@ namespace ESportsClub.Editor
         public static void RunMatchMail() => EnterValidation(Scope.MatchMail);
 
         public static void RunFpsPresentation() => EnterValidation(Scope.FpsPresentation);
+
+        public static void RunFpsMatchMail() => EnterValidation(Scope.FpsMatchMail);
 
         private static void EnterValidation(Scope scope)
         {
@@ -220,6 +222,7 @@ namespace ESportsClub.Editor
                         Scope.MobaSpectator => LegacyMobaSpectatorValidation.Run(),
                         Scope.MatchMail => LegacyOpeningRegularSeasonValidation.ValidateMatchMail(),
                         Scope.FpsPresentation => LegacyOpeningRegularSeasonValidation.ValidateFpsPresentation(),
+                        Scope.FpsMatchMail => LegacyOpeningRegularSeasonValidation.ValidateFpsMatchMail(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }
@@ -253,6 +256,7 @@ namespace ESportsClub.Editor
                     Scope.Career2024 => "2024 continued career Play Mode validation passed.",
                     Scope.MobaResearch => "MOBA research Play Mode validation passed.",
                     Scope.FpsPresentation => "Original FPS pregame, spectator, settlement and resume Play Mode validation passed.",
+                    Scope.FpsMatchMail => "Original FPS match mail Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }
