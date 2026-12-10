@@ -212,7 +212,7 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (eveningLadder?.TryClose() != true && eveningOpponents?.TryConfirm() != true && settlement?.TryConfirm() != true &&
+            if (eveningLadder?.TryConfirm() != true && eveningOpponents?.TryConfirm() != true && settlement?.TryConfirm() != true &&
                 bedroom?.TryConfirm() != true && training?.TryConfirm() != true)
                 preparation?.ConfirmFromKeyboard();
         }
@@ -295,6 +295,11 @@ namespace ESportsClub.Club
         {
             notice.text = "";
             var node = career.Node;
+            if (career.HasPendingLadder)
+            {
+                OpenEveningLadder();
+                return;
+            }
             if (node.action == "OpenUICreatePlayer")
             {
                 SetPanel(playerForm);
@@ -382,7 +387,7 @@ namespace ESportsClub.Club
             var role = career.PlayerRole;
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
-                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
+                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {career.LadderScore}";
             if (career.GameExperience(0) > 0)
             {
                 profile.text += $"\n选手经验 {career.GameExperience(0)}";
@@ -466,6 +471,7 @@ namespace ESportsClub.Club
             SetPanel(null);
             eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, RenderStory);
             eveningLadder.Show(career);
+            notice.transform.SetAsLastSibling();
         }
 
         private void OpenEveningOpponents()

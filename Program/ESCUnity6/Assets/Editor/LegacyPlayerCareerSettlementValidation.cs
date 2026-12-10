@@ -184,8 +184,8 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("2250")) &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("奥术覆体")),
                     "The original ladder page must show its first real target and its authored reward.");
-                InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
-                Require(!Visible("Original Player Career Evening Ladder"), "Enter must activate the visible ladder return shortcut.");
+                InvokeRegionalCup(view, "ExitPracticeMatch");
+                Require(!Visible("Original Player Career Evening Ladder"), "Escape must return from the ladder goals.");
                 Click("Open Player Career Evening Opponents");
                 Require(new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
@@ -245,6 +245,47 @@ namespace ESportsClub.Editor
                     (bool)InvokeRegionalCup(career, "HasDefeatedEveningTeam", 102) == eveningWon,
                     "The match must settle its real cash and permanent first-win flag exactly once.");
                 Debug.Log($"Original evening R.O.S.E BO1 settled. Won {eveningWon}, {eveningEvents.Count} native encounters.");
+
+                File.WriteAllText(path, evening);
+                Reopen();
+                int ladderUnderstanding = (int)InvokeRegionalCup(career, "HeroUnderstanding", 28);
+                Click("Open Player Career Ladder Goals");
+                InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
+                Click("Select Player Career Ladder Hero 28");
+                Click("Confirm Player Career Ladder Hero");
+                string offer = File.ReadAllText(path);
+                Reopen();
+                Require(Visible("Original Player Career Ladder Encounter Offer") && offer == File.ReadAllText(path) &&
+                    (int)ReadRegionalCup(career, "Stamina") == 50,
+                    "A saved match offer must restore the same control choice without charging early.");
+                yield return null;
+                PointerClick("Player Career Ladder Control Automatic");
+                deadline = Time.realtimeSinceStartupAsDouble + 20;
+                while (!Visible("Original Player Career Ladder Result") && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require(Visible("Original Player Career Ladder Result") && (int)ReadRegionalCup(career, "Stamina") == 40 &&
+                    Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 25f) &&
+                    (int)ReadRegionalCup(career, "Money") == expectedMoney,
+                    "The actual automatic board must spend exactly ten stamina and add ten stress, with no cash.");
+                var pointsLabel = host.GetComponentsInChildren<Text>().Single(label => label.name == "Player Career Ladder Result Points");
+                int points = int.Parse(pointsLabel.text, System.Globalization.CultureInfo.InvariantCulture);
+                string ladderReceipt = File.ReadAllText(path);
+                Reopen();
+                Require(Visible("Original Player Career Ladder Result") && ladderReceipt == File.ReadAllText(path),
+                    "The result checkpoint must resume the receipt with no replay or second charge.");
+                InvokeRegionalCup(view, "ExitPracticeMatch");
+                Require((int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
+                    (int)InvokeRegionalCup(career, "HeroUnderstanding", 28) == ladderUnderstanding + (points > 0 ? 1 : 0),
+                    "Confirming the receipt must apply exactly the actual point change and hero understanding.");
+                Click("Close Player Career Ladder Goals");
+                Click("Open Player Career Evening Opponents");
+                Click("Confirm Player Career Evening Opponent");
+                Reopen();
+                Require(Visible("Confirm Player Career Practice Lineup") && (int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
+                    Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 25f),
+                    "A friendly lineup must resume after completed ladder training with the recorded score and pressure.");
+                Click("Return from Player Career Practice Overview");
+                Debug.Log($"Original career ladder via evening menu settled {points:+0;-0} and then restored a friendly lineup.");
 
                 void PointerClick(string name, string part = null)
                 {

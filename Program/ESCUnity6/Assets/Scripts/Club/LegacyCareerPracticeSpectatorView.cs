@@ -63,7 +63,15 @@ namespace ESportsClub.Club
                     var member = starting[player];
                     var data = career.PracticeMember(member.MemberId);
                     portraits[player] = Resources.Load<Sprite>(championList[member.HeroId].portrait);
-                    row.Find("txt_name").gameObject.SetActive(true);
+                    var playerName = row.Find("txt_name").GetComponent<Text>();
+                    playerName.gameObject.SetActive(true);
+                    playerName.supportRichText = false;
+                    playerName.verticalOverflow = VerticalWrapMode.Overflow;
+                    if (side == 1)
+                    {
+                        playerName.rectTransform.anchoredPosition += Vector2.right * 153f;
+                        playerName.alignment = TextAnchor.MiddleLeft;
+                    }
                     row.Find("Statuts").gameObject.SetActive(false);
                     var playerIcon = row.Find("Icon").GetComponent<Image>();
                     playerIcon.sprite = Resources.Load<Sprite>(data.portrait);
