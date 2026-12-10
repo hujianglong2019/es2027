@@ -58,7 +58,8 @@ namespace ESportsClub.Club
                         int slot = index;
                         skillButtons[slot] = Bind(row.Find("SelectSkill"), $"Change Player Career Draft Skill {slot}",
                             () => OpenSkillPicker(slot));
-                        skillButtons[slot].GetComponentInChildren<Text>(true).text = "选择技巧";
+                        Label("Draft Skill Action", skillButtons[slot].transform, font, "选择技巧", 18,
+                            new Vector2(.72f, 0), Vector2.one);
                     }
                     picks[side, index] = row;
                 }
