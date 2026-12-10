@@ -703,6 +703,8 @@ namespace ESportsClub.Editor
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSponsorGet, false);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupSponsorRemind, false);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.MatchPreAnalyze, false);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.MatchResult, false);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Event, false);
             // Career smoke tests keep original invitations without pausing for their response.
             league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.Communication_Trade, true);

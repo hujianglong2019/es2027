@@ -1,0 +1,104 @@
+using System;
+using System.Collections;
+using System.Linq;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Editor
+{
+    internal static partial class LegacyOpeningRegularSeasonValidation
+    {
+        internal static IEnumerator ValidateMatchMail()
+        {
+            var league = CreateLeague();
+            league.Settings.SetEmailEnabled(Email.MatchPreAnalyze, true);
+            league.Settings.SetEmailEnabled(Email.MatchResult, true);
+            var matchDay = new DateTime(2017, 2, 3);
+            var delivery = matchDay.AddDays(-1);
+            InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "AdvanceThrough", new DateTime(2017, 1, 21));
+            Require(!RegionalCupItems(InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "Visible", delivery)).Any(),
+                "The first friendly must not create a league pre-match letter.");
+
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                Button ButtonNamed(string name) => home.GetComponentsInChildren<Button>().Single(button => button.name == name);
+                var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
+                void Show(DateTime date)
+                {
+                    InvokeRegionalCup(home, "Show", league, date);
+                    home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+                }
+                object Notice(Email type, DateTime day) => RegionalCupItems(
+                    InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "Visible", day))
+                    .Single(letter => (Email)ReadRegionalCup(letter, "type") == type);
+
+                Show(delivery.AddDays(-1));
+                var step = ContinueSummer2019Calendar(home, advance, delivery);
+                while (step.MoveNext())
+                    yield return step.Current;
+                var pre = Notice(Email.MatchPreAnalyze, delivery);
+                var fixture = LookupSpring2020Fixture(league, matchDay);
+                var opponent = league.Teams.Single(team => team.Id == fixture.Team2Id);
+                var paper = home.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Content_PreGameAnelyze");
+                Require((DateTime)ReadRegionalCup(pre, "Day") == delivery && (bool)ReadRegionalCup(pre, "Pending") &&
+                    paper.Find("NextTeam/value").GetComponent<Text>().text == $"下一场比赛 {opponent.Name}" &&
+                    Enumerable.Range(0, 5).All(slot => paper.Find("DetailMember/bg").GetChild(slot).Find("head")
+                        .GetComponent<Image>().sprite != null) && ButtonNamed("Confirm Match Analysis Mail").IsInteractable() &&
+                    !home.TryShowMatchDay(matchDay, _ => false),
+                    "The day before the first league round must show the original analysis, actual opponent and five portraits, and pause until confirmation.");
+
+                (league, _) = Reload(league, delivery);
+                Show(delivery);
+                ButtonNamed("Confirm Match Analysis Mail").onClick.Invoke();
+                Require(!(bool)ReadRegionalCup(Notice(Email.MatchPreAnalyze, delivery), "Pending"),
+                    "The restored analysis must confirm only its own fixture.");
+                step = ContinueSummer2019Calendar(home, advance, matchDay);
+                while (step.MoveNext())
+                    yield return step.Current;
+                fixture = LookupSpring2020Fixture(league, matchDay);
+                StartNativeMatch(home, 1729);
+                double deadline = Time.realtimeSinceStartupAsDouble + 30;
+                while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                var result = league.GetMobaResult(fixture);
+                Require(result?.Statistics != null, "The real February match must have saved ten-player statistics.");
+                ButtonNamed("Close MOBA Result").onClick.Invoke();
+                advance.onClick.Invoke();
+                var letter = Notice(Email.MatchResult, matchDay);
+                string score = result.WinnerSide == 0 ? "1 - 0" : "0 - 1";
+                Require((DateTime)ReadRegionalCup(letter, "Day") == matchDay && (bool)ReadRegionalCup(letter, "Pending") &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.text == score) &&
+                    ButtonNamed("Confirm Match Result Mail").IsInteractable(),
+                    "The native final must deliver a separate same-day letter with the true score.");
+                ButtonNamed("GameStat").onClick.Invoke();
+                Require(home.GetComponentsInChildren<RectTransform>().Any(rect => rect.name == "MOBA Result"),
+                    "The original match row statistics action must open the saved native scorecard.");
+                ButtonNamed("Close MOBA Result").onClick.Invoke();
+
+                (league, _) = Reload(league, matchDay);
+                league.Settings.SetEmailAutoConfirmed(Email.MatchResult, true);
+                (league, _) = Reload(league, matchDay);
+                Show(matchDay);
+                deadline = Time.realtimeSinceStartupAsDouble + 4;
+                while (ButtonNamed("Confirm Match Result Mail").IsInteractable() && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require(!(bool)ReadRegionalCup(Notice(Email.MatchResult, matchDay), "Pending") &&
+                    !(bool)ReadRegionalCup(Notice(Email.MatchPreAnalyze, matchDay), "Pending"),
+                    "The original automatic result reply and the earlier manual analysis response must both survive restore.");
+                InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "RecordResult", LookupSpring2020Fixture(league, matchDay));
+                Notice(Email.MatchResult, matchDay);
+                Debug.Log("Original match mail passed: day-before analysis, native result and statistics, required replies, deduplication and checkpoint.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+    }
+}
