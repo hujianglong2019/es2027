@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace ESportsClub.Club
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Offer = { "", "遭遇了一场Gank!", "对敌方实施了一次Gank!", "局部战斗爆发了!", "团战爆发了!" };
         private static readonly string[] Controls = { "指挥全队", "专注自身", "敷衍一下" };
-        private readonly GameObject root, picker, dialogue, running;
+        private readonly GameObject root, picker, dialogue, running, saveRetry;
         private readonly Transform content, rewardItems, template;
         private readonly RectTransform choices;
         private readonly Text goal, score, condition, speech, automatic;
@@ -26,6 +27,7 @@ namespace ESportsClub.Club
         private LegacyCareerChessView chess;
         private LegacyPlayerCareer career;
         private LegacyCareerChessBoard board;
+        private Action retrySave;
         private bool autoplay;
 
         internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose)
@@ -90,6 +92,13 @@ namespace ESportsClub.Club
             automatic = Label("Playing Player Career Ladder Automatically", modal, font, "天梯训练进行中……",
                 32, new Vector2(.1f, .40f), new Vector2(.9f, .60f), TextAnchor.MiddleCenter);
             modal.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(_ => UpdateBattle(), null, null, null);
+            var retry = Rect("Player Career Ladder Save Error", host, Vector2.zero, Vector2.one);
+            saveRetry = retry.gameObject;
+            saveRetry.AddComponent<Image>().color = new Color(0, 0, 0, .8f);
+            Label("Player Career Ladder Save Message", retry, font, "无法保存天梯结算，请重试",
+                32, new Vector2(.1f, .53f), new Vector2(.9f, .65f), TextAnchor.MiddleCenter);
+            LegacyOpeningBusinessView.AddButton("Retry Player Career Ladder Save", retry, font, "重试",
+                new Vector2(.4f, .38f), new Vector2(.6f, .48f), () => retrySave?.Invoke());
             Hide();
         }
 
@@ -150,8 +159,12 @@ namespace ESportsClub.Club
         {
             if (!host.gameObject.activeInHierarchy)
                 return false;
+            if (saveRetry.activeInHierarchy)
+                return true;
             if (heroes.IsOpen)
                 ShowGoals();
+            else if (result?.IsOpen == true)
+                ConfirmResult();
             else if (close.gameObject.activeInHierarchy)
                 close.onClick.Invoke();
             return true;
@@ -181,6 +194,8 @@ namespace ESportsClub.Club
             picker.SetActive(false);
             dialogue.SetActive(false);
             running.SetActive(false);
+            saveRetry.SetActive(false);
+            retrySave = null;
             result?.Hide();
             chess?.Hide();
         }
@@ -236,19 +251,44 @@ namespace ESportsClub.Club
 
         private void CompleteBoard()
         {
-            if (career.TryRecordLadderResult(board) && career.PendingLadderResult is { } receipt)
-                ShowResult(receipt);
+            try
+            {
+                if (career.TryRecordLadderResult(board) && career.PendingLadderResult is { } receipt)
+                    ShowResult(receipt);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                running.SetActive(false);
+                chess?.Hide();
+                OfferSaveRetry(CompleteBoard);
+            }
         }
 
         private void ShowResult(LegacyPlayerCareer.LadderReceipt receipt)
         {
             ResetPanels();
-            result ??= new LegacyPlayerCareerLadderResultView(host, font, () =>
+            result ??= new LegacyPlayerCareerLadderResultView(host, font, ConfirmResult);
+            result.Show(career, receipt);
+        }
+
+        private void ConfirmResult()
+        {
+            try
             {
                 if (career.TryConfirmLadderResult())
                     ShowGoals();
-            });
-            result.Show(career, receipt);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                OfferSaveRetry(ConfirmResult);
+            }
+        }
+
+        private void OfferSaveRetry(Action action)
+        {
+            retrySave = action;
+            saveRetry.transform.SetAsLastSibling();
+            saveRetry.SetActive(true);
         }
 
         private Text TextAt(string path) => content.Find(path).GetComponent<Text>();

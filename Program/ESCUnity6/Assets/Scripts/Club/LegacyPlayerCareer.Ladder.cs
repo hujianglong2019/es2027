@@ -43,6 +43,7 @@ namespace ESportsClub.Club
         private static readonly int[] LadderEnemyMaxLevels = { 3, 10, 20, 30, 40, 50 };
         private LegacyCareerChessBoard ladderBoard;
         private LegacyMobaRandom ladderRandom;
+        private LadderReceipt? ladderReceipt;
 
         internal LadderAttempt ActiveLadderAttempt => current.ladder.attempt;
         internal bool HasPendingLadder => ActiveLadderAttempt.hero != 0;
@@ -98,19 +99,24 @@ namespace ESportsClub.Club
                 board.Outcome is not { } outcome)
                 return false;
             var next = current;
-            int points = outcome.WinnerSide == 0 ? Roll(ladderRandom, 15, 20) : Roll(ladderRandom, -5, -10);
-            var reached = next.thirdEvening;
-            SettleThirdEveningLadderGoals(ref reached, Math.Max(0, LadderScore + points));
-            next.ladder.result = new LadderReceipt
+            if (!ladderReceipt.HasValue)
             {
-                hero = ActiveLadderAttempt.hero,
-                winnerSide = outcome.WinnerSide,
-                points = points,
-                experience = outcome.WinnerSide == 0 ? 1 : 0,
-                understanding = outcome.WinnerSide == 0 ? 1 : 0,
-                goalFlags = reached.claimedGoals & ~next.thirdEvening.claimedGoals
-            };
+                int points = outcome.WinnerSide == 0 ? Roll(ladderRandom, 15, 20) : Roll(ladderRandom, -5, -10);
+                var reached = next.thirdEvening;
+                SettleThirdEveningLadderGoals(ref reached, Math.Max(0, LadderScore + points));
+                ladderReceipt = new LadderReceipt
+                {
+                    hero = ActiveLadderAttempt.hero,
+                    winnerSide = outcome.WinnerSide,
+                    points = points,
+                    experience = outcome.WinnerSide == 0 ? 1 : 0,
+                    understanding = outcome.WinnerSide == 0 ? 1 : 0,
+                    goalFlags = reached.claimedGoals & ~next.thirdEvening.claimedGoals
+                };
+            }
+            next.ladder.result = ladderReceipt.Value;
             Commit(next, Node.id);
+            ladderReceipt = null;
             return true;
         }
 

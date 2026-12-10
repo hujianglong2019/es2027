@@ -25,9 +25,11 @@ namespace ESportsClub.Club
             var scores = rows.Find("Score/Content");
             score = At(scores, "Score");
             score.name = "Player Career Ladder Result Score";
+            score.verticalOverflow = VerticalWrapMode.Overflow;
             delta = At(scores, "Scorechange");
             delta.name = "Player Career Ladder Result Points";
             delta.supportRichText = false;
+            delta.verticalOverflow = VerticalWrapMode.Overflow;
             foreach (var title in scores.GetComponentsInChildren<Text>(true))
                 if (title != score && title != delta)
                     title.text = "天梯积分";
@@ -46,6 +48,8 @@ namespace ESportsClub.Club
             button.onClick.AddListener(confirmed.Invoke);
             Hide();
         }
+
+        internal bool IsOpen => root.activeInHierarchy;
 
         internal void Show(LegacyPlayerCareer career, LegacyPlayerCareer.LadderReceipt receipt)
         {
@@ -74,10 +78,17 @@ namespace ESportsClub.Club
                 var panel = row.Find("Content");
                 var player = career.PracticeMember(member);
                 int level = member == 0 ? career.PlayerRole.level : player.level;
-                At(panel, "Level").text = $"Lv.{level}";
+                var playerLevel = At(panel, "Level");
+                playerLevel.text = $"Lv.{level}";
+                playerLevel.verticalOverflow = VerticalWrapMode.Overflow;
+                playerLevel.gameObject.SetActive(true);
+                playerLevel.enabled = true;
+                playerLevel.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
                 LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level,
                     career.AccumulatedExperience(member), receipt.experience);
+                At(panel, "EXP/Text").verticalOverflow = VerticalWrapMode.Overflow;
+                At(panel, "EXP/ExpText").verticalOverflow = VerticalWrapMode.Overflow;
                 panel.Find("Hero").gameObject.SetActive(member == 0 && receipt.understanding > 0);
                 panel.Find("Hero/Common").gameObject.SetActive(false);
                 var specific = panel.Find("Hero/Specific");
@@ -85,6 +96,7 @@ namespace ESportsClub.Club
                 if (member != 0)
                     continue;
                 var hero = LegacyPlayerCareer.Training.heroes.Single(candidate => candidate.id == receipt.hero);
+                At(specific, "Text").text = "英雄理解";
                 At(specific, "Understand").text = $"+ {receipt.understanding}";
                 At(specific, "Hero/Name").text = hero.name;
                 specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
