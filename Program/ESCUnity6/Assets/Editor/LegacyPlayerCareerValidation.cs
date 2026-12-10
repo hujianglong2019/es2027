@@ -130,10 +130,11 @@ namespace ESportsClub.Editor
                     Require(control.IsInteractable(), $"Player career action {name} must be available.");
                     control.onClick.Invoke();
                 }
-                void PointerClick(string name)
+                void PointerClick(string name) => Pointer<Button>(name);
+                void Pointer<T>(string name) where T : Selectable
                 {
                     Canvas.ForceUpdateCanvases();
-                    var control = Control<Button>(name);
+                    var control = Control<T>(name);
                     var rect = (RectTransform)control.transform;
                     var input = new PointerEventData(EventSystem.current)
                     {
@@ -143,7 +144,7 @@ namespace ESportsClub.Editor
                     };
                     var hits = new System.Collections.Generic.List<RaycastResult>();
                     EventSystem.current.RaycastAll(input, hits);
-                    Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
+                    Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<T>() == control,
                         $"The original {name} must receive pointer input. Top hit: {hits.FirstOrDefault().gameObject?.name}.");
                     ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, input, ExecuteEvents.pointerClickHandler);
                 }
@@ -362,19 +363,98 @@ namespace ESportsClub.Editor
                     completed.Skip(6).Select(WithoutHero).SequenceEqual(pickOrder) &&
                     completed.Select(item => int.Parse(item.Split(':')[3])).Distinct().Count() == 16,
                     "First practice must produce six legal bans and ten unique picks in original order.");
-                Require(Control<Text>("Player Career Practice Duty Assignments").text.Contains("Get") &&
-                    Control<RectTransform>("Player Career Draft 1 Pick 4").Find("Hero/Hero/Icon")
-                        .GetComponent<Image>().sprite != null,
-                    "Resolved heroes must appear on the original board before the original duties prompt.");
-                string completedCheckpoint = File.ReadAllText(playerFile);
+                string completedCheckpoint = Regex.Replace(File.ReadAllText(playerFile),
+                    ",\"(?:setupUnlocked|talent|talentChanged|duties|tactics|customLanes)\":(?:null|0|false|\\[\\])", "");
+                File.WriteAllText(playerFile, completedCheckpoint);
                 ReopenStory();
                 Require(completedCheckpoint.Contains("\"node\":\"practice:duty\"") &&
-                    Control<Text>("Player Career Practice Duty Assignments").text.Contains("Get") &&
-                    Decisions().SequenceEqual(completed) && File.ReadAllText(playerFile) == completedCheckpoint &&
-                    Stamina() == 50 && Experience(0) == 4 && Understanding(28) == 5 &&
-                    File.ReadAllText(clubFile) == clubData,
-                    "The completed BP and duties tutorial must resume without awarding an unplayed practice match.");
-                Debug.Log("Standalone player career Play Mode passed: creation, training, Gaint lineup, original 6 bans/10 picks, round-by-round resume and duties tutorial.");
+                    Control<Text>("Player Career Practice Duty Assignments").text.Contains("\u804c\u8d23") &&
+                    Decisions().SequenceEqual(completed) && File.ReadAllText(playerFile) == completedCheckpoint,
+                    "The original duties panel must resume from a checkpoint written before preparation fields existed.");
+                Require(Enumerable.Range(0, 5).Select(position => Control<Dropdown>($"Player Career Duty {position}").value)
+                    .SequenceEqual(new[] { 2, 1, 0, 3, 4 }), "The first practice loads the authored default duties.");
+                Control<Dropdown>("Player Career Duty 0").value = 0;
+                Control<Dropdown>("Player Career Duty 1").value = 0;
+                Require(Control<Dropdown>("Player Career Duty 1").value == 1,
+                    "The original rear assault duty must have at most two players.");
+                ReopenStory();
+                Require(Control<Dropdown>("Player Career Duty 0").value == 0 &&
+                    File.ReadAllText(playerFile).Contains("\"duties\":[0,1,0,3,4]"),
+                    "The accepted duty changes must survive reopening the slot.");
+                yield return null;
+                PointerClick("Player Career Preparation Tab BP");
+                Require(Control<RectTransform>("Player Career Draft 1 Pick 4").Find("Hero/Hero/Icon").GetComponent<Image>().sprite != null,
+                    "A completed draft must be reviewable from the original preparation tabs.");
+                yield return null;
+                PointerClick("Return to Player Career Preparation");
+                yield return null;
+                PointerClick("Continue Player Career Preparation");
+                Require(Control<Text>("Player Career Preparation Tutorial Dialogue").text.Contains("\u5929\u8d4b"),
+                    "The original talent tutorial must follow the duties tutorial.");
+                var offered = Control<Button>("Select Player Career Talent");
+                Require(offered.transform.Find("Skill/Icon").GetComponent<Image>().sprite != null &&
+                    offered.transform.Find("Skill/Cost").GetComponent<Text>().text.StartsWith("\u7cbe\u795e"),
+                    "The authored talent must show its original icon and spirit cost.");
+                bool eligible = offered.IsInteractable();
+                if (eligible)
+                {
+                    yield return null;
+                    PointerClick("Remove Player Career Talent");
+                    ReopenStory();
+                    Require((int)InvokeRegionalCup(CurrentCareer(), "PracticeSelectedTalent", 0, 4) == 0,
+                        "Removing a talent from the player slot must survive reopening.");
+                    yield return null;
+                    PointerClick("Select Player Career Talent");
+                    Require((int)InvokeRegionalCup(CurrentCareer(), "PracticeSelectedTalent", 0, 4) == 5004,
+                        "A compatible original talent must be selectable again.");
+                }
+                else
+                    Require(offered.transform.Find("Disabled").gameObject.activeInHierarchy,
+                        "The original hero-class requirement must disable an incompatible talent.");
+                yield return null;
+                PointerClick("Player Career Talent Player 0");
+                Require(!host.GetComponentsInChildren<Button>().Any(button => button.name == "Select Player Career Talent"),
+                    "Career mode permits editing only the personally controlled player's talent.");
+                PointerClick("Continue Player Career Preparation");
+                Require(Control<Toggle>("Player Career Tactic Control 1").isOn &&
+                    Control<Dropdown>("Player Career Tactic MidRoam").value == 2,
+                    "The original tutorial defaults to controlling the whole team and choosing roams based on the match.");
+                yield return null;
+                Pointer<Toggle>("Player Career Tactic Control 0");
+                Pointer<Toggle>("Player Career Tactic KeyPeriod 1");
+                Control<Dropdown>("Player Career Tactic MidRoam").value = 0;
+                Control<Dropdown>("Player Career Tactic Defense").value = 2;
+                Pointer<Toggle>("Player Career Tactic CustomLane 1");
+                yield return null;
+                Pointer<Toggle>("Player Career Custom Lane 2 0");
+                Pointer<Toggle>("Player Career Custom Lane 1 2");
+                ReopenStory();
+                Require(Control<Toggle>("Player Career Tactic Control 0").isOn &&
+                    Control<Toggle>("Player Career Tactic KeyPeriod 1").isOn &&
+                    Control<Toggle>("Player Career Custom Lane 2 0").isOn &&
+                    !Control<Toggle>("Player Career Custom Lane 1 2").isOn &&
+                    Control<Dropdown>("Player Career Tactic MidRoam").value == 0 &&
+                    Control<Dropdown>("Player Career Tactic Defense").value == 2,
+                    "The serialized tactics and custom-lane toggles must round-trip on the authentic panel.");
+                yield return null;
+                PointerClick("Start Player Career Practice Match");
+                var setup = ReadRegionalCup(CurrentCareer(), "PracticeChessSetup");
+                var blue = RegionalCupItems(ReadRegionalCup(setup, "Blue")).ToArray();
+                var red = RegionalCupItems(ReadRegionalCup(setup, "Red")).ToArray();
+                var plan = RegionalCupItems(ReadRegionalCup(setup, "TeamInstruction")).Cast<int>().ToArray();
+                Require((int)ReadRegionalCup(setup, "OpponentId") == 100 && blue.Length == 5 && red.Length == 5 &&
+                    (int)ReadRegionalCup(blue[0], "Duty") == 0 && (int)ReadRegionalCup(blue[4], "TalentId") == (eligible ? 5004 : 0) &&
+                    (int)ReadRegionalCup(red[0], "Duty") == 0 &&
+                    plan.SequenceEqual(new[] { 0, 1, 0, 0, 0, 1, 25664, 2, 1, 0 }),
+                    "Entering the practice must hand off the locked original roles, heroes, talents and raw tactical instruction.");
+                var readyCheckpoint = File.ReadAllText(playerFile);
+                ReopenStory();
+                Require(readyCheckpoint.Contains("\"node\":\"practice:chess\"") &&
+                    ReadRegionalCup(CurrentCareer(), "PracticeChessSetup") != null &&
+                    File.ReadAllText(playerFile) == readyCheckpoint && Stamina() == 50 && Experience(0) == 4 &&
+                    Understanding(28) == 5 && File.ReadAllText(clubFile) == clubData,
+                    "The prepared handoff must resume without awarding an unplayed practice match.");
+                Debug.Log("Standalone player career Play Mode passed: creation, training, original draft, editable duties/talents/tactics and persisted practice handoff.");
 
                 string WithoutHero(string item) => item.Substring(0, item.LastIndexOf(':'));
             }

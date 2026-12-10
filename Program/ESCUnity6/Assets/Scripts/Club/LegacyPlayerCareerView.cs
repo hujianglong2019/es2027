@@ -332,6 +332,7 @@ namespace ESportsClub.Club
                 "Rest" => "在家休息",
                 "OpeningComplete" => "战队已经成立。",
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
+                "PracticeChess" => "训练赛赛前设置已确认。",
                 _ => career.Substitute(node.text)
             };
             advanceCaption.text = node.action switch

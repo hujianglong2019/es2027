@@ -102,12 +102,16 @@ namespace ESportsClub.Club
                     RenderTalents();
                 });
             }
-            talentPoint = talents.Find("Center/Points/Item").GetChild(0).gameObject;
+            var point = talents.Find("Center/Points/Item");
+            point.gameObject.SetActive(true);
+            talentPoint = point.GetChild(0).gameObject;
+            talents.Find("Center/Slots/Slot").gameObject.SetActive(true);
             selectedTalent = ButtonAt(talents, "Center/Slots/Slot/Skill", "Remove Player Career Talent").transform;
             emptyTalent = talents.Find("Center/Slots/Slot/Empty");
             selectedTalent.GetComponent<Button>().onClick.AddListener(() => act(() => career.SetPracticeTalent(talentPosition, 0)));
             talentRight = talents.Find("Right");
             talentItem = ButtonAt(talentRight, "Scroll View/Viewport/Content/Item", "Select Player Career Talent").transform;
+            talentItem.gameObject.SetActive(true);
             talentItem.GetComponent<Button>().onClick.AddListener(() =>
             {
                 int offered = career.PracticeOwnedTalents(0, talentPosition).Single().id;
