@@ -1,0 +1,243 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Editor
+{
+    [InitializeOnLoad]
+    public static class LegacyManagerPauseSaveValidation
+    {
+        private const string Running = "ESportsClub.ManagerPauseSaveValidation";
+        private const string Failed = Running + ".Failed";
+        private static IEnumerator validation;
+
+        static LegacyManagerPauseSaveValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+
+        [MenuItem("Tools/ESports Club/Validate Manager Pause Save Slots")]
+        public static void Run()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/LegacyOpeningLeaguePreview.unity");
+            SessionState.SetBool(Running, true);
+            SessionState.SetBool(Failed, false);
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void OnPlayModeChanged(PlayModeStateChange change)
+        {
+            if (!SessionState.GetBool(Running, false))
+                return;
+            if (change == PlayModeStateChange.EnteredPlayMode)
+            {
+                validation = LegacyOpeningRegularSeasonValidation.ValidateManagerPauseSaves();
+                EditorApplication.update += Tick;
+            }
+            else if (change == PlayModeStateChange.EnteredEditMode)
+            {
+                bool failed = SessionState.GetBool(Failed, false);
+                SessionState.EraseBool(Running);
+                SessionState.EraseBool(Failed);
+                if (Application.isBatchMode)
+                    EditorApplication.Exit(failed ? 1 : 0);
+            }
+        }
+
+        private static void Tick()
+        {
+            try
+            {
+                if (validation.MoveNext())
+                    return;
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                SessionState.SetBool(Failed, true);
+            }
+            EditorApplication.update -= Tick;
+            EditorApplication.isPlaying = false;
+        }
+    }
+
+    internal static partial class LegacyOpeningRegularSeasonValidation
+    {
+        internal static IEnumerator ValidateManagerPauseSaves()
+        {
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            string directory = Path.Combine(Path.GetTempPath(), "es2027-pause-saves-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string originalPath = Path.Combine(directory, "legacy-opening.json");
+                string priorName = $"legacy-opening.{Guid.NewGuid():N}.json";
+                string priorPath = Path.Combine(directory, priorName);
+                string strangerPath = Path.Combine(directory, "legacy-opening.notes.json");
+                var league = CreateLeague();
+                var checkpoint = InvokeRegionalCup(league, "CaptureCheckpoint", league.OpeningDate);
+                var clubName = checkpoint.GetType().GetField("clubName");
+                var days = checkpoint.GetType().GetField("days");
+                string originalClub = (string)clubName.GetValue(checkpoint);
+                string originalData = JsonUtility.ToJson(checkpoint);
+                File.WriteAllText(originalPath, originalData);
+                clubName.SetValue(checkpoint, "Prior Club");
+                string priorData = JsonUtility.ToJson(checkpoint);
+                File.WriteAllText(priorPath, priorData);
+                clubName.SetValue(checkpoint, "Cannot Restore");
+                days.SetValue(checkpoint, (int)days.GetValue(checkpoint) + 1);
+                checkpoint.GetType().GetField("lineup").SetValue(checkpoint, new[] { int.MaxValue });
+                string brokenPath = Path.Combine(directory, $"legacy-opening.{Guid.NewGuid():N}.json");
+                string brokenData = JsonUtility.ToJson(checkpoint);
+                File.WriteAllText(brokenPath, brokenData);
+                File.WriteAllText(strangerPath, "unrelated");
+
+                typeof(LegacyOpeningPreview).GetField("useOriginalEntry", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(host, true);
+                InvokeRegionalCup(host, "EnableCareerMenu", directory);
+                Require((bool)InvokeRegionalCup(host, "RestoreCareer", "legacy-opening.json", null, false),
+                    "A real original-format local checkpoint must restore before the pause test.");
+
+                yield return null;
+                DismissWelcomeIfOpen();
+                Click("Open Club Pause Menu");
+                yield return null;
+                Click("Save Game  As");
+                yield return null;
+                var input = host.GetComponentsInChildren<InputField>().Single(field => field.name == "Manager Save Name");
+                input.text = "PlayMode Branch";
+                Click("Save Manager Career As");
+                yield return null;
+                string branchPath = Directory.GetFiles(directory, "legacy-opening.*.json")
+                    .Single(path => Path.GetFileName(path) != priorName && path != strangerPath && path != brokenPath);
+                string branchData = File.ReadAllText(branchPath);
+                Require(branchData.Contains("\"saveName\":\"PlayMode Branch\"", StringComparison.Ordinal) &&
+                    branchData.Contains("\"clubName\":\"" + originalClub + "\"", StringComparison.Ordinal) &&
+                    File.ReadAllText(originalPath) == originalData,
+                    "Save As must publish a named full checkpoint under a new manager slot without rewriting the input slot.");
+
+                Click("Save Manager Career As");
+                yield return null;
+                Require(host.GetComponentsInChildren<Transform>().Any(item => item.name == "Manager Save Confirmation"),
+                    "Overwriting the selected file must require its own confirmation.");
+                Click("Cancel Manager Save Confirmation");
+                yield return null;
+                Require(File.ReadAllText(branchPath) == branchData, "Canceling replacement must leave the target bytes alone.");
+
+                var priorRow = RowFor("Prior Club");
+                Click(priorRow.name);
+                yield return null;
+                Click("Save Manager Career As");
+                yield return null;
+                Require(File.ReadAllText(priorPath) == priorData, "Selecting overwrite must not write before confirming.");
+                Click("Confirm Manager Save Operation");
+                yield return null;
+                Require(File.ReadAllText(priorPath).Contains("\"clubName\":\"" + originalClub + "\"", StringComparison.Ordinal) &&
+                    File.ReadAllText(priorPath).Contains("\"saveName\":\"Prior Club\"", StringComparison.Ordinal),
+                    "Overwrite must replace only the selected file with the current full checkpoint under the selected display name.");
+
+                Click("Close Manager Save Panel");
+                yield return null;
+                Click("Load Game");
+                yield return null;
+                Click(RowFor("Cannot Restore").name);
+                yield return null;
+                Click("Load Manager Career");
+                yield return null;
+                Click("Confirm Manager Save Operation");
+                double deadline = EditorApplication.timeSinceStartup + 15;
+                while ((bool)ReadRegionalCup(host, "loadingProfile") && EditorApplication.timeSinceStartup < deadline)
+                    yield return null;
+                Require((string)ReadRegionalCup(ReadRegionalCup(host, "save"), "FileName") == priorName &&
+                    host.GetComponentsInChildren<Button>().Any(item => item.name == "Close Manager Save Panel"),
+                    "A broken checkpoint must leave the live club and original load panel in place.");
+
+                Click(RowFor(originalClub).name);
+                yield return null;
+                Click("Load Manager Career");
+                yield return null;
+                Click("Cancel Manager Save Confirmation");
+                yield return null;
+                Require((string)ReadRegionalCup(ReadRegionalCup(host, "save"), "FileName") == priorName,
+                    "Canceling restore must keep the same active manager slot.");
+                Click("Load Manager Career");
+                yield return null;
+                Click("Confirm Manager Save Operation");
+                deadline = EditorApplication.timeSinceStartup + 15;
+                while ((bool)ReadRegionalCup(host, "loadingProfile") && EditorApplication.timeSinceStartup < deadline)
+                    yield return null;
+                Require((string)ReadRegionalCup(ReadRegionalCup(host, "save"), "FileName") == "legacy-opening.json" &&
+                    host.GetComponentsInChildren<LegacyOpeningHomeView>().Length == 1 &&
+                    File.ReadAllText(originalPath) == originalData,
+                    "Confirmed in-place loading must swap the Home and restore the selected slot intact.");
+
+                yield return null;
+                DismissWelcomeIfOpen();
+                Click("Open Club Pause Menu");
+                yield return null;
+                Click("Load Game");
+                yield return null;
+                Click(RowFor(originalClub).name);
+                Require(!Button("Delete Manager Save").IsInteractable(), "The active recovery slot must be protected.");
+                Click(RowFor("PlayMode Branch").name);
+                yield return null;
+                Click("Delete Manager Save");
+                yield return null;
+                Click("Cancel Manager Save Confirmation");
+                yield return null;
+                Require(File.Exists(branchPath), "Canceling deletion must retain the selected file.");
+                Click("Delete Manager Save");
+                yield return null;
+                Click("Confirm Manager Save Operation");
+                yield return null;
+                Require(!File.Exists(branchPath) && File.ReadAllText(originalPath) == originalData &&
+                    File.ReadAllText(strangerPath) == "unrelated" && File.ReadAllText(brokenPath) == brokenData,
+                    "Deleting an inactive manager slot must not touch its neighbors or the live club.");
+                Debug.Log("Original manager pause PlayMode verified named Save As, guarded overwrite and delete, cancel, failed load, live club replacement, and untouched neighboring files.");
+            }
+            finally
+            {
+                InvokeRegionalCup(host, "ReleaseHome");
+                Object.DestroyImmediate(host.gameObject);
+                Directory.Delete(directory, recursive: true);
+            }
+
+            Button Button(string name) => host.GetComponentsInChildren<Button>().Single(item => item.name == name);
+
+            Button RowFor(string name) => host.GetComponentsInChildren<Button>()
+                .First(item => item.name.StartsWith("Manager Save Slot ", StringComparison.Ordinal) &&
+                    !item.name.StartsWith("Manager Save Slot Delete", StringComparison.Ordinal) &&
+                    item.GetComponentInChildren<Text>().text.StartsWith(name, StringComparison.Ordinal));
+
+            void DismissWelcomeIfOpen()
+            {
+                var close = host.GetComponentsInChildren<Button>().FirstOrDefault(item => item.name == "Close Mailbox");
+                if (close != null)
+                    close.onClick.Invoke();
+            }
+
+            void Click(string name)
+            {
+                var button = Button(name);
+                Require(button.IsInteractable(), $"{name} must be interactable.");
+                Canvas.ForceUpdateCanvases();
+                var rect = (RectTransform)button.transform;
+                var canvas = button.GetComponentInParent<Canvas>();
+                var location = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, rect.TransformPoint(rect.rect.center));
+                var data = new PointerEventData(EventSystem.current) { position = location, button = PointerEventData.InputButton.Left };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(data, hits);
+                Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
+                    $"{name} must receive pointer input. Top hit is {hits.FirstOrDefault().gameObject?.name}.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, ExecuteEvents.pointerClickHandler);
+            }
+        }
+    }
+}

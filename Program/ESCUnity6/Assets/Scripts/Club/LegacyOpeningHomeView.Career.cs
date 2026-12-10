@@ -15,7 +15,8 @@ namespace ESportsClub.Club
             AddButton("Return to Career Menu", transform, funds.font, "主菜单",
                 new Vector2(0.895f, 0.93f), new Vector2(0.98f, 0.983f), () => leave());
 
-        internal void BindOriginalPause(Func<bool> save, Action leave, Action settings, Action mailSettings)
+        internal void BindOriginalPause(Func<bool> save, Action saveAs, Action load,
+            Action leave, Action settings, Action mailSettings)
         {
             var entry = System.Array.Find(GetComponentsInChildren<Button>(true), button => button.name == "Btn_Pause");
             if (entry == null)
@@ -40,8 +41,8 @@ namespace ESportsClub.Club
                 void Close() => clubPause.SetActive(false);
                 Original("Resume").onClick.AddListener(Close);
                 Original("Save Game").onClick.AddListener(() => { if (save()) Close(); });
-                Original("Save Game  As").interactable = false;
-                Original("Load Game").interactable = false;
+                Original("Save Game  As").onClick.AddListener(saveAs.Invoke);
+                Original("Load Game").onClick.AddListener(load.Invoke);
                 Original("ExitTutrial").gameObject.SetActive(false);
                 Original("Setting").onClick.AddListener(settings.Invoke);
                 Original("GameSetting").onClick.AddListener(mailSettings.Invoke);

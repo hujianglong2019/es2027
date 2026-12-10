@@ -15,6 +15,12 @@ namespace ESportsClub.Club
         {
             internal string FileName { get; }
             internal string Club { get; }
+            private string displayName;
+            internal string DisplayName
+            {
+                get => string.IsNullOrWhiteSpace(displayName) ? Club : displayName;
+                set => displayName = value;
+            }
             internal DateTime? Day { get; }
             internal DateTime ModifiedAtUtc { get; }
             internal bool Available => Day.HasValue;
@@ -36,6 +42,21 @@ namespace ESportsClub.Club
                 throw new ArgumentException("Unknown career slot.", nameof(fileName));
             return new LegacyOpeningSave(directory, fileName);
         }
+
+        internal void Delete(Entry entry) => Open(entry.FileName).Delete(entry.ModifiedAtUtc);
+
+        internal void OpenDirectory()
+        {
+            Directory.CreateDirectory(directory);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = Path.GetFullPath(directory),
+                UseShellExecute = true
+            });
+        }
+
+        internal static string CleanDisplayName(string value) => new string(value.Where(character =>
+            !char.IsControl(character) && ":*\\/\"<>|?".IndexOf(character) < 0).ToArray()).Trim();
 
         internal IReadOnlyList<Entry> Entries()
         {
@@ -59,7 +80,8 @@ namespace ESportsClub.Club
                     !string.IsNullOrWhiteSpace(checkpoint.clubName))
                 {
                     club = checkpoint.clubName;
-                    return new Entry(name, club, LegacyOpeningConfig.StartDate.AddDays(checkpoint.days), modified);
+                    return new Entry(name, club, LegacyOpeningConfig.StartDate.AddDays(checkpoint.days), modified)
+                        { DisplayName = checkpoint.saveName };
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)

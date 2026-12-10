@@ -151,7 +151,7 @@ namespace ESportsClub.Club
         internal sealed class Checkpoint
         {
             public int version = 1;
-            public string clubName, manager, badge, nation, region;
+            public string clubName, manager, badge, nation, region, saveName;
             public int leagueId, gameSeed, unitySeed, days;
             public string game;
             public int financeLevel;
@@ -641,7 +641,8 @@ namespace ESportsClub.Club
         }
 
         private readonly string path;
-        private string previous;
+        private string previous, displayName;
+        internal string FileName { get; }
 
         internal LegacyOpeningSave(string directory) : this(directory, LegacyOpeningCareerLibrary.OriginalFile) { }
 
@@ -649,23 +650,40 @@ namespace ESportsClub.Club
         {
             if (Path.GetFileName(fileName) != fileName)
                 throw new ArgumentException("A career slot must be a local filename.", nameof(fileName));
+            FileName = fileName;
             path = Path.Combine(directory, fileName);
         }
 
         internal Checkpoint Load()
         {
             previous = ReadFile();
-            return previous == null ? null : JsonUtility.FromJson<Checkpoint>(previous)
+            var data = previous == null ? null : JsonUtility.FromJson<Checkpoint>(previous)
                 ?? throw new InvalidDataException("Opening checkpoint is empty.");
+            displayName = data?.saveName;
+            return data;
         }
 
-        internal void Write(Checkpoint data)
+        internal void PrepareOverwrite() => previous = ReadFile();
+
+        internal void Delete(DateTime expectedModifiedAtUtc)
+        {
+            using var writeLock = Lock();
+            EnsureUnchanged(expectedModifiedAtUtc);
+            File.Delete(path);
+        }
+
+        internal void Write(Checkpoint data) => WriteNamed(data, null);
+
+        internal void WriteNamed(Checkpoint data, string name, DateTime? expectedModifiedAtUtc = null)
         {
             string directory = Path.GetDirectoryName(path);
             Directory.CreateDirectory(directory);
-            using var writeLock = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            using var writeLock = Lock();
+            if (expectedModifiedAtUtc is DateTime expected)
+                EnsureUnchanged(expected);
             if (ReadFile() != previous)
                 throw new IOException("The opening checkpoint has changed in another game instance.");
+            data.saveName = name ?? displayName;
             string next = JsonUtility.ToJson(data);
             if (next == previous)
                 return;
@@ -679,12 +697,21 @@ namespace ESportsClub.Club
                 else
                     File.Replace(temporary, path, null);
                 previous = next;
+                displayName = data.saveName;
             }
             finally
             {
                 if (File.Exists(temporary))
                     File.Delete(temporary);
             }
+        }
+
+        private FileStream Lock() => File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+
+        private void EnsureUnchanged(DateTime expectedModifiedAtUtc)
+        {
+            if (!File.Exists(path) || File.GetLastWriteTimeUtc(path) != expectedModifiedAtUtc)
+                throw new IOException("The selected checkpoint has changed since it was listed.");
         }
 
         private string ReadFile()

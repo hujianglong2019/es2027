@@ -25,6 +25,9 @@ namespace ESportsClub.Club
         private readonly Func<string> latestPlayerCareer;
         private IReadOnlyList<Entry> entries = Array.Empty<Entry>();
         private Page page = Page.Manager;
+        private Func<IReadOnlyList<Entry>> refreshEntries;
+        private Func<Entry, bool> deleteEntry;
+        private UnityAction browseDirectory;
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
             UnityAction<string> open, UnityAction playerCareer, UnityAction showSettings = null,
@@ -96,8 +99,15 @@ namespace ESportsClub.Club
             var latest = entries.FirstOrDefault(item => item.Available);
             resume.interactable = latest != null;
             load.interactable = entries.Count != 0;
-            UpdateSubtitle(resume, latest == null ? "" : $"{latest.Club}    {latest.Day:yyyy-MM-dd}");
+            UpdateSubtitle(resume, latest == null ? "" : $"{latest.DisplayName}    {latest.Day:yyyy-MM-dd}");
             Select(page, false);
+        }
+
+        internal void BindFileManagement(Func<IReadOnlyList<Entry>> refresh, Func<Entry, bool> delete, UnityAction browse)
+        {
+            refreshEntries = refresh;
+            deleteEntry = delete;
+            browseDirectory = browse;
         }
 
         internal Transform Root => root.transform;
@@ -112,8 +122,26 @@ namespace ESportsClub.Club
                 open(latest.FileName);
         }
 
-        private void ShowSlots() => savePanel.Show(entries.Select(entry => new LegacyOpeningTitleSaves.Slot(
-            entry.Club, entry.Day, entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null)).ToArray());
+        private void ShowSlots()
+        {
+            var slots = RefreshSlots();
+            savePanel.Show(slots, refreshEntries == null ? null : RefreshSlots, browseDirectory);
+        }
+
+        private IReadOnlyList<LegacyOpeningTitleSaves.Slot> RefreshSlots()
+        {
+            if (refreshEntries != null)
+            {
+                entries = refreshEntries();
+                var latest = entries.FirstOrDefault(item => item.Available);
+                resume.interactable = latest != null;
+                load.interactable = entries.Count != 0;
+                UpdateSubtitle(resume, latest == null ? "" : $"{latest.DisplayName}    {latest.Day:yyyy-MM-dd}");
+            }
+            return entries.Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName, entry.Day,
+                entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null,
+                deleteEntry == null ? null : () => deleteEntry(entry))).ToArray();
+        }
 
         private void Select(Page next, bool animate = true)
         {
@@ -134,7 +162,9 @@ namespace ESportsClub.Club
         private static void UpdateSubtitle(Button button, string value)
         {
             var subtitle = button.transform.Find("Newgame1 (1)");
-            subtitle.GetComponent<Text>().text = value ?? "";
+            var label = subtitle.GetComponent<Text>();
+            label.supportRichText = false;
+            label.text = value ?? "";
             subtitle.gameObject.SetActive(!string.IsNullOrEmpty(value));
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -34,6 +35,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFacility facility;
         private LegacyOpeningSave save;
         private LegacyOpeningCareerLibrary careerLibrary;
+        private LegacyOpeningTitleSaves managerSaveDialog;
         private LegacyOpeningCareerMenu careerMenu;
         private LegacyPlayerCareerView playerCareer;
         private LegacyOpeningMobaMatchRunner matchRunner;
@@ -145,6 +147,7 @@ namespace ESportsClub.Club
                 OpenTitleSettings, () => playerCareer.LatestTitleSave(),
                 () => OpenFromStoryTitle(playerCareer.ContinueFromTitle),
                 () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle));
+            careerMenu.BindFileManagement(ReadCareerEntries, DeleteCareerSlot, BrowseCareerDirectory);
             playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
             if (useOriginalEntry)
                 playerCareer.SetProfileLoading(open => StartCoroutine(LoadPlayerProfile(open)));
@@ -186,7 +189,7 @@ namespace ESportsClub.Club
                 RestoreCareer(fileName, null);
         }
 
-        private bool RestoreCareer(string fileName, Action<float> progress)
+        private bool RestoreCareer(string fileName, Action<float> progress, bool fromPause = false)
         {
             try
             {
@@ -196,6 +199,7 @@ namespace ESportsClub.Club
                 var resumed = checkpoint.Restore();
                 progress?.Invoke(.7f);
                 var draft = LegacyOpeningMobaDraft.RestoreCompleted(resumed.League, resumed.Day, checkpoint.draft);
+                ReleaseHome();
                 league = resumed.League;
                 SetTitleAudio(false);
                 form.gameObject.SetActive(false);
@@ -214,6 +218,11 @@ namespace ESportsClub.Club
                 InvalidOperationException or ArgumentException)
             {
                 Debug.LogWarning($"Career slot could not be resumed: {error.Message}");
+                if (fromPause && home != null)
+                {
+                    ShowStatus("无法读取该存档。");
+                    return false;
+                }
                 ReleaseHome();
                 ShowCareerMenu("无法读取该存档。可以选择其他存档。");
                 return false;
@@ -285,10 +294,7 @@ namespace ESportsClub.Club
                 return false;
             try
             {
-                var checkpoint = league.CaptureCheckpoint(day);
-                checkpoint.draft = home.CaptureCompletedDraft();
-                checkpoint.draftAtHome = home.DraftAtHome;
-                save.Write(checkpoint);
+                save.Write(CaptureCurrentCareer(day));
                 return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -297,6 +303,107 @@ namespace ESportsClub.Club
                 ShowStatus("生涯存档写入失败，请检查目录权限和其他游戏实例。");
                 return false;
             }
+        }
+
+        private LegacyOpeningSave.Checkpoint CaptureCurrentCareer(DateTime day)
+        {
+            var checkpoint = league.CaptureCheckpoint(day);
+            checkpoint.draft = home.CaptureCompletedDraft();
+            checkpoint.draftAtHome = home.DraftAtHome;
+            return checkpoint;
+        }
+
+        private void ShowManagerSaveDialog(bool saving)
+        {
+            if (home == null || !home.CanLeaveCareer || loadingProfile)
+                return;
+            managerSaveDialog ??= new LegacyOpeningTitleSaves(transform, status.font, "Manager Local Save Panel",
+                "Manager Save Slot", "Load Manager Career", "Close Manager Save Panel");
+            managerSaveDialog.Show(ReadManagerSlots(), ReadManagerSlots, BrowseCareerDirectory, confirmLoad: true,
+                newSlot: saving ? name => SaveManagerSlot(null, name) : null, suggestedName: DefaultSaveName());
+        }
+
+        private string DefaultSaveName() => $"{DateTime.Now:yyyy-MM-dd} {league.PlayerClub.Name}";
+
+        private IReadOnlyList<LegacyOpeningTitleSaves.Slot> ReadManagerSlots() =>
+            ReadCareerEntries().Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName,
+                entry.Day, entry.ModifiedAtUtc, entry.Available ? () => LoadManagerSlot(entry) : null,
+                save?.FileName != entry.FileName ? () => DeleteCareerSlot(entry) : null,
+                () => SaveManagerSlot(entry, entry.DisplayName))).ToArray();
+
+        private IReadOnlyList<LegacyOpeningCareerLibrary.Entry> ReadCareerEntries()
+        {
+            try
+            {
+                return careerLibrary.Entries();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                ReportCareerFileError(error, "无法读取本地存档目录。");
+                return Array.Empty<LegacyOpeningCareerLibrary.Entry>();
+            }
+        }
+
+        private bool SaveManagerSlot(LegacyOpeningCareerLibrary.Entry entry, string name)
+        {
+            if (home == null || !home.CanLeaveCareer || loadingProfile)
+                return false;
+            try
+            {
+                var target = entry == null ? careerLibrary.NewSlot() :
+                    save?.FileName == entry.FileName ? save : careerLibrary.Open(entry.FileName);
+                if (entry != null && target != save)
+                    target.PrepareOverwrite();
+                target.WriteNamed(CaptureCurrentCareer(home.CurrentDate),
+                    string.IsNullOrWhiteSpace(name) ? DefaultSaveName() : name, entry?.ModifiedAtUtc);
+                save = target;
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return ReportCareerFileError(error, "无法保存。请刷新列表后重试。");
+            }
+        }
+
+        private void LoadManagerSlot(LegacyOpeningCareerLibrary.Entry entry)
+        {
+            if (home == null || !home.CanLeaveCareer || loadingProfile)
+                return;
+            StartCoroutine(LoadManager(progress => RestoreCareer(entry.FileName, progress, fromPause: true)));
+        }
+
+        private bool DeleteCareerSlot(LegacyOpeningCareerLibrary.Entry entry)
+        {
+            if (save?.FileName == entry.FileName)
+                return false;
+            try
+            {
+                careerLibrary.Delete(entry);
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return ReportCareerFileError(error, "无法删除该存档。");
+            }
+        }
+
+        private void BrowseCareerDirectory()
+        {
+            try
+            {
+                careerLibrary.OpenDirectory();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                ReportCareerFileError(error, "无法打开存档目录。");
+            }
+        }
+
+        private bool ReportCareerFileError(Exception error, string message)
+        {
+            Debug.LogWarning($"Manager save file operation failed: {error.Message}");
+            ShowStatus(message);
+            return false;
         }
 
         private void OpenLeagueSelection(LegacyCreateClubForm.Request request)
@@ -384,8 +491,9 @@ namespace ESportsClub.Club
             league.Construction.LevelsChanged += RefreshFacilityRooms;
             home.CheckpointChanged += SaveCheckpoint;
             if (useOriginalEntry)
-                home.BindOriginalPause(() => TrySaveCheckpoint(home.CurrentDate), ReturnToCareerMenu, OpenTitleSettings,
-                    () => settings.Show(league.Settings));
+                home.BindOriginalPause(() => TrySaveCheckpoint(home.CurrentDate),
+                    () => ShowManagerSaveDialog(true), () => ShowManagerSaveDialog(false),
+                    ReturnToCareerMenu, OpenTitleSettings, () => settings.Show(league.Settings));
             else if (careerMenu != null)
                 home.AddCareerMenuButton(ReturnToCareerMenu);
         }
@@ -402,6 +510,7 @@ namespace ESportsClub.Club
 
         private void ReleaseHome()
         {
+            managerSaveDialog?.Hide();
             if (facility != null && league != null)
             {
                 league.Construction.LevelsChanged -= RefreshFacilityRooms;
