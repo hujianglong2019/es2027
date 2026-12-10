@@ -128,7 +128,7 @@ namespace ESportsClub.Club
             bool started = career.PracticeDraftStarted;
             var opponent = career.ActivePracticeOpponent;
             backCaption.text = career.IsEveningPractice ? "返回" : "主菜单";
-            backCaption.GetComponentInParent<Button>().gameObject.SetActive(!career.IsQualifierMatch);
+            backCaption.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
             phase.text = $"第1场  BO{opponent.bestOf}   {career.TeamName} vs {opponent.name}";
             tutorial.text = started || career.IsFollowUpMatch ? "" : string.Join("\n", source.tutorial.Take(2));
             tutorialPanel.gameObject.SetActive(!started && !career.IsFollowUpMatch);

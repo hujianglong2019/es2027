@@ -173,8 +173,8 @@ namespace ESportsClub.Club
         {
             career = currentCareer;
             overviewBack.text = preferencesBack.text = career.IsEveningPractice ? "返回" : "主菜单";
-            overviewBack.GetComponentInParent<Button>().gameObject.SetActive(!career.IsQualifierMatch);
-            preferencesBack.GetComponentInParent<Button>().gameObject.SetActive(!career.IsQualifierMatch);
+            overviewBack.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
+            preferencesBack.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
             Hide();
             switch (career.Node.action)
             {
