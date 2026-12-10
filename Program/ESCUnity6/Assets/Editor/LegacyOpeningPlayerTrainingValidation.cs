@@ -97,8 +97,11 @@ namespace ESportsClub.Editor
                 Click("Previous Training Report Member");
                 advance.onClick.Invoke();
                 Require((DateTime)ReadRegionalCup(home, "CurrentDate") == completion &&
-                    CareerButton(home, "Acknowledge Training Report") != null,
+                    (bool)ReadRegionalCup(league, "MandatoryClubMailPending"),
                     "Continue must keep the date at a pending training report.");
+                OpenTrainingLetter();
+                Require(CareerButton(home, "Acknowledge Training Report") != null,
+                    "The report still needs a response when reopened after Continue.");
 
                 var completed = initial.Select(member => Current(league, member.Id)).ToArray();
                 (league, _) = Reload(league, completion);
