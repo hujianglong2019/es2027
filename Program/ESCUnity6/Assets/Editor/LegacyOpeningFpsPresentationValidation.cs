@@ -121,6 +121,21 @@ namespace ESportsClub.Editor
                     "The original spectator presents both five-slot player panels.");
                 Click(secondRow.GetComponent<Button>());
                 Require(secondRow.Find("selected").gameObject.activeSelf, "A roster selection highlights its original row.");
+                var tacticButton = spectator.Find("Btn_Setting").GetComponent<Button>();
+                Click(tacticButton);
+                var tactics = spectator.Find("FPS Round Tactics");
+                Require(tactics != null && !play.IsInteractable(), "The original tactics panel must pause spectator controls.");
+                var choiceList = tactics.Find("My_Tactic/Scroll View/Viewport/Content");
+                var choice = choiceList.GetComponentsInChildren<Button>().First(button =>
+                    button.name.StartsWith("Tactic ", StringComparison.Ordinal) &&
+                    !button.transform.Find("select").gameObject.activeSelf);
+                Click(choice);
+                int chosenTactic = int.Parse(choice.name.Substring("Tactic ".Length));
+                string chosenName = choice.transform.Find("Text").GetComponent<Text>().text;
+                Click(tactics.Find("BuyTendency_Setting/ECO").GetComponent<Button>());
+                Click(tactics.Find("Btn_Finish").GetComponent<Button>());
+                Require(!tactics.gameObject.activeSelf && play.IsInteractable(),
+                    "Confirming must return to the previously paused match.");
                 Click(spectator.Find("Btn_Finish").GetComponent<Button>());
                 Require(spectator.Find("UIFinishMatch") != null, "The original finish panel must show the quick simulation.");
                 deadline = Time.realtimeSinceStartup + 15;
@@ -131,9 +146,36 @@ namespace ESportsClub.Editor
                 Require(page != null && result != null && result.PlayerRounds != result.OpponentRounds &&
                     page.Find("Score1").GetComponent<Text>().text == result.PlayerRounds.ToString(),
                     "Skipping must complete the same live simulation, persist its round score and show the original result.");
+                var instruction = result.Replay?.Commands.Single();
+                Require(result.MapId == picked.MapId && instruction?.TacticId == chosenTactic &&
+                    instruction.BuyMode == LegacyFpsBuyMode.Eco, "The result must archive the map and the actual tactic and buy order.");
+                Click(page.Find("Watch FPS Replay").GetComponent<Button>());
+                var replay = View("FPS Replay");
+                Require(replay != null && !page.gameObject.activeSelf && !replay.Find("Btn_Setting").gameObject.activeSelf,
+                    "Replay must reuse the selected map HUD and expose only playback controls.");
+                Click(replay.Find("GameController/Btn_NextRound").GetComponent<Button>());
+                LegacyFpsMatchFrame ReplayFrame() =>
+                    (LegacyFpsMatchFrame)InvokeRegionalCup(ReadRegionalCup(home, "fpsSpectator"), "CaptureFrame");
+                deadline = Time.realtimeSinceStartup + 5;
+                while (ReplayFrame().Round < instruction.Round && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Require(ReplayFrame().Round == instruction.Round && ReplayFrame().FirstTactic == chosenName,
+                    "Seeking to the next round must reproduce the recorded tactic.");
+                Click(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
+                Require(ReplayFrame().Round == 1, "Previous round must restart the earlier round without a live match.");
+                Click(replay.Find("Btn_Finish").GetComponent<Button>());
+                Require(page.gameObject.activeSelf && ReferenceEquals(result, league.GetFpsMatchResult(fixture)),
+                    "Exiting the replay must return to the same result without another settlement.");
                 Click(page.Find("Btn_Finish").GetComponent<Button>());
-                Require(result.MapId == picked.MapId, "The settled record must capture the selected map.");
                 Click(BoundButton(home, "continueButton"));
+                yield return null;
+                Click(Menu("GameVideo"));
+                var fromVideo = View("FPS Replay");
+                Require(fromVideo != null, "The original 801 video button must open the archived FPS replay.");
+                Click(fromVideo.Find("Btn_Finish").GetComponent<Button>());
+                var fromVideoResult = host.GetComponentsInChildren<Button>().Single(button =>
+                    button.name == "Btn_Finish" && button.transform.parent.name == "FPS Match Result");
+                Click(fromVideoResult);
                 yield return null;
                 Click(Menu("GameStat"));
                 var fromMail = View("FPS Match Result");
@@ -151,7 +193,9 @@ namespace ESportsClub.Editor
                 var resumedFixture = fixtures.Single(item => item.Team2Id == fixture.Team2Id);
                 var resumed = restored.GetFpsMatchResult(resumedFixture);
                 Require(resumed != null && resumed.Seed == result.Seed && resumed.MapId == picked.MapId &&
-                    resumed.PlayerRounds == result.PlayerRounds && resumed.OpponentRounds == result.OpponentRounds,
+                    resumed.PlayerRounds == result.PlayerRounds && resumed.OpponentRounds == result.OpponentRounds &&
+                    resumed.Replay?.FinishedTick == result.Replay.FinishedTick &&
+                    resumed.Replay.Commands.Single().TacticId == chosenTactic,
                     "Continuing the FPS slot must restore the settled fixture and original round score.");
                 var rematch = restored.RegularFixtures.Where(item => item.Date > fixture.Date)
                     .Select(item => item.Date.Date).Distinct()

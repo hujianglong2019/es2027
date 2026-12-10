@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
+using System.IO;
 using ESportsClub.Simulation;
 using TMPro;
 using UnityEngine;
@@ -18,6 +19,9 @@ namespace ESportsClub.Club
         private static readonly Color Attack = new Color32(145, 48, 68, 255);
 
         private readonly LegacyFpsMatchSimulation simulation;
+        private readonly LegacyFpsMatchInput input;
+        private readonly LegacyOpeningFpsMatchResult archive;
+        private LegacyOpeningFpsReplayPlayback playback;
         private readonly GameObject root;
         private readonly Text[] scores = new Text[2], sides = new Text[2];
         private readonly Graphic[] teamHeaders = new Graphic[2];
@@ -26,7 +30,7 @@ namespace ESportsClub.Club
         private readonly Text mainClock, playbackClock, speedLabel, roundMessage;
         private readonly Image bombOnScoreboard, bombOnMap;
         private readonly RectTransform map;
-        private readonly Button play, speed, finish;
+        private readonly Button play, speed, finish, tacticButton, previousRound, nextRound;
         private readonly ScrollRect scroll;
         private readonly TMP_Text logger;
         private readonly Queue<string> messages = new();
@@ -36,21 +40,32 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaFinishView finishTransition;
         private LegacyFpsMatchFrame settled;
         private float elapsed, finishElapsed;
-        private int rate = 1, selectedSide = -1, selectedSlot = -1, lastReportedRound;
-        private bool paused, skipping;
+        private int rate = 1, selectedSide = -1, selectedSlot = -1, lastReportedRound, seekRound;
+        private bool paused, skipping, replayFailed;
+        private LegacyOpeningFpsRoundTacticsView tacticsPanel;
+
+        private bool IsReplay => archive != null;
+        private LegacyFpsBattlefield Battlefield => IsReplay ? playback.Battlefield : simulation.Battlefield;
+        private LegacyFpsMatchFrame CaptureFrame() => IsReplay ? playback.Capture() : simulation.Capture();
 
         internal LegacyOpeningFpsSpectatorView(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.PlayerFixture fixture,
             IReadOnlyList<LegacyOpeningLeague.LeagueMember> first, IReadOnlyList<LegacyOpeningLeague.LeagueMember> second,
-            int seed, int mapId, Action<LegacyFpsMatchFrame> completed, Action close)
+            int seed, int mapId, Action<LegacyFpsMatchFrame> completed, Action close,
+            LegacyOpeningFpsMatchResult archive = null)
         {
             this.completed = completed;
             this.close = close;
-            var teams = new[] { first, second };
-            simulation = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId));
+            this.archive = archive;
+            input = IsReplay ? archive.Replay.Input :
+                new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId);
+            if (IsReplay)
+                playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
+            else
+                simulation = new LegacyFpsMatchSimulation(input);
             root = LegacyOpeningFpsPresentation.Load("fps_spectator", parent);
             root.AddComponent<CanvasGroup>().ignoreParentGroups = true;
-            root.name = "FPS Spectator";
+            root.name = IsReplay ? "FPS Replay" : "FPS Spectator";
             var hud = root.transform;
             var background = Overlay("Scene Background", hud);
             background.color = new Color32(35, 35, 35, 255);
@@ -63,7 +78,7 @@ namespace ESportsClub.Club
             float originalScale = 1080f / (2f * 23.1f);
             map.anchoredPosition = new Vector2(-19.5f, -2.7f) * originalScale;
             map.sizeDelta = Vector2.one * (40f * originalScale);
-            sheet.sprite = Resources.Load<Sprite>(simulation.Battlefield.TextureResourcePath);
+            sheet.sprite = Resources.Load<Sprite>(Battlefield.TextureResourcePath);
             sheet.preserveAspect = true;
             sheet.raycastTarget = false;
             map.SetSiblingIndex(1);
@@ -77,19 +92,24 @@ namespace ESportsClub.Club
                 .Where(item => item.name == "TeamSwitch")
                 .OrderByDescending(item => ((RectTransform)item).anchoredPosition.y).ToArray();
 
+            var firstTeam = IsReplay ? null : league.GetMatchTeam(fixture.Team1Id);
+            var secondTeam = IsReplay ? null : league.GetMatchTeam(fixture.Team2Id);
+            var liveTeams = new[] { firstTeam, secondTeam };
+            var liveMembers = new[] { first, second };
             for (int side = 0; side < 2; side++)
             {
                 int teamSide = side;
                 int teamNumber = side + 1;
-                var team = league.GetMatchTeam(side == 0 ? fixture.Team1Id : fixture.Team2Id);
-                teamNames[side] = team.Name;
-                LegacyOpeningFpsPresentation.Badge(score, $"clubicon{teamNumber}", team, league, named: false);
-                LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}").text = team.Name;
+                var snapshot = IsReplay ? (side == 0 ? archive.Replay.FirstTeam : archive.Replay.SecondTeam) : null;
+                teamNames[side] = IsReplay ? snapshot.Name : liveTeams[side].Name;
+                string figure = IsReplay ? snapshot.BadgeFigure : liveTeams[side].BadgeFigure;
+                score.Find($"clubicon{teamNumber}").GetComponent<LegacyClubBadgeView>().ShowFigure(figure, league.IdentityEditConfig.Colors);
+                LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}").text = teamNames[side];
                 scores[side] = LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}Score");
                 sides[side] = LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}Side");
                 var teamHeader = headerBars[side].Find($"Bth_Team{teamNumber}").GetComponent<Button>();
                 teamHeaders[side] = teamHeader.targetGraphic;
-                LegacyOpeningFpsPresentation.Label(teamHeader.transform, "Text").text = team.Name;
+                LegacyOpeningFpsPresentation.Label(teamHeader.transform, "Text").text = teamNames[side];
 
                 var template = (RectTransform)hud.Find(side == 0 ? "PlayerInfo" : "PlayerInfo2");
                 template.gameObject.SetActive(false);
@@ -99,8 +119,19 @@ namespace ESportsClub.Club
                     var row = UnityEngine.Object.Instantiate(template, hud, false);
                     row.name = $"Player {teamNumber}-{slot + 1}";
                     row.anchoredPosition = template.anchoredPosition - Vector2.up * (slot * (template.rect.height + 5));
-                    rows[side, slot] = new RosterRow(row, teams[side][slot],
-                        () => SelectPlayer(teamSide, playerSlot));
+                    if (IsReplay)
+                    {
+                        var portrait = snapshot.Portraits[slot];
+                        var starter = (side == 0 ? input.First : input.Second)[slot];
+                        rows[side, slot] = new RosterRow(row, starter.Nickname, portrait.Figure, portrait.CustomFigure,
+                            () => SelectPlayer(teamSide, playerSlot));
+                    }
+                    else
+                    {
+                        var person = liveMembers[side][slot].Draft.PlayerIdentity;
+                        rows[side, slot] = new RosterRow(row, person.Nickname, person.Figure, person.CustomFigure,
+                            () => SelectPlayer(teamSide, playerSlot));
+                    }
                     row.gameObject.SetActive(true);
                     markers[side, slot] = Token(row.name, map, new Vector2(25, 25));
                     var number = new GameObject("Number", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
@@ -128,32 +159,75 @@ namespace ESportsClub.Club
             logger.richText = false;
             play.onClick.AddListener(() =>
             {
-                paused = !paused;
-                play.image.sprite = FpsSprite(paused ? "btn_play" : "btn_pause");
+                if (IsReplay && CaptureFrame().WinnerSide.HasValue)
+                    SeekReplay(1, rewind: true, resume: true);
+                else
+                    SetPaused(!paused);
             });
             speed.onClick.AddListener(() =>
             {
                 rate = rate % 4 + 1;
                 speedLabel.text = $"X{rate}";
             });
-            finish.onClick.AddListener(() =>
+            tacticButton = hud.Find("Btn_Setting").GetComponent<Button>();
+            tacticButton.gameObject.SetActive(!IsReplay);
+            if (IsReplay)
             {
-                if (skipping)
-                    return;
-                skipping = true;
-                finishTransition = LegacyOpeningMobaFinishView.OpenFps(hud, mainClock.font, league, fixture, first, second, seed);
-                finishTransition.ShowFpsProgress(0, simulation.Capture());
-                play.interactable = speed.interactable = finish.interactable = false;
-            });
-            Render(simulation.Capture());
+                previousRound = controller.Find("Btn_LastRound").GetComponent<Button>();
+                nextRound = controller.Find("Btn_NextRound").GetComponent<Button>();
+                previousRound.gameObject.SetActive(true);
+                nextRound.gameObject.SetActive(true);
+                var previous = (RectTransform)previousRound.transform;
+                previous.anchoredPosition = new Vector2(-42, previous.anchoredPosition.y);
+                previousRound.onClick.AddListener(() => SeekReplay(Math.Max(1, CaptureFrame().Round - 1), rewind: true));
+                nextRound.onClick.AddListener(() => SeekReplay(CaptureFrame().Round + 1, rewind: false));
+                LegacyOpeningFpsPresentation.Label(finish.transform, "txt_timer").text = "退出回放";
+                finish.onClick.AddListener(() => close());
+            }
+            else
+            {
+                LegacyOpeningFpsPresentation.Label(tacticButton.transform, "Text").text = "战术暂停";
+                tacticButton.onClick.AddListener(() =>
+                {
+                    if (tacticsPanel != null || skipping || !simulation.CanSetNextRoundPlan)
+                        return;
+                    tacticsPanel = new LegacyOpeningFpsRoundTacticsView(hud, league, firstTeam, secondTeam, simulation, () =>
+                    {
+                        tacticsPanel = null;
+                        play.interactable = speed.interactable = finish.interactable = true;
+                        tacticButton.interactable = simulation.CanSetNextRoundPlan;
+                    });
+                    play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
+                });
+                finish.onClick.AddListener(() =>
+                {
+                    if (skipping || tacticsPanel != null)
+                        return;
+                    skipping = true;
+                    finishTransition = LegacyOpeningMobaFinishView.OpenFps(hud, mainClock.font, league, fixture, first, second, seed);
+                    finishTransition.ShowFpsProgress(0, simulation.Capture());
+                    play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
+                });
+            }
+            Render(CaptureFrame());
         }
 
         private static LegacyFpsStarter[] Starters(IReadOnlyList<LegacyOpeningLeague.LeagueMember> members) =>
             members.Select(member => new LegacyFpsStarter(member.Id, member.Draft.PlayerIdentity.Nickname,
                 member.Draft.Abilities)).ToArray();
 
+        internal LegacyOpeningFpsReplay CaptureReplay(LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second) =>
+            LegacyOpeningFpsReplay.Capture(input, first, second, simulation.TacticCommands, simulation.ElapsedTicks);
+
         internal void Advance(float delta)
         {
+            if (tacticsPanel != null || replayFailed)
+                return;
+            if (IsReplay && seekRound != 0)
+            {
+                AdvanceReplaySeek();
+                return;
+            }
             if (paused && !skipping)
                 return;
             if (skipping)
@@ -177,22 +251,23 @@ namespace ESportsClub.Club
             bool logChanged = false;
             for (int i = 0; i < ticks; i++)
             {
-                simulation.AdvanceTick();
-                frame = simulation.Capture();
+                if (!Step())
+                    return;
+                frame = CaptureFrame();
                 logChanged |= Record(frame);
                 if (frame.WinnerSide.HasValue)
                     break;
             }
             if (logChanged)
-            {
-                logger.text = string.Join("\n", messages);
-                logger.ForceMeshUpdate();
-                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, logger.preferredHeight);
-                scroll.verticalNormalizedPosition = 0;
-            }
+                RefreshLogger();
             Render(frame);
             if (!frame.WinnerSide.HasValue)
                 return;
+            if (IsReplay)
+            {
+                SetPaused(true);
+                return;
+            }
             if (skipping)
             {
                 settled = frame;
@@ -201,6 +276,86 @@ namespace ESportsClub.Club
                     return;
             }
             Finish(frame);
+        }
+
+        private bool Step()
+        {
+            if (!IsReplay)
+            {
+                simulation.AdvanceTick();
+                return true;
+            }
+            try
+            {
+                playback.AdvanceTick();
+                return true;
+            }
+            catch (InvalidDataException exception)
+            {
+                replayFailed = true;
+                SetPaused(true);
+                previousRound.interactable = nextRound.interactable = play.interactable = speed.interactable = false;
+                roundMessage.transform.parent.gameObject.SetActive(true);
+                roundMessage.text = "录像与当前模拟版本不一致";
+                Debug.LogWarning(exception.Message);
+                return false;
+            }
+        }
+
+        private void SetPaused(bool value)
+        {
+            paused = value;
+            play.image.sprite = FpsSprite(paused ? "btn_play" : "btn_pause");
+        }
+
+        private void SeekReplay(int target, bool rewind, bool resume = false)
+        {
+            if (seekRound != 0 || replayFailed)
+                return;
+            if (rewind)
+            {
+                playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
+                messages.Clear();
+                lastReportedRound = 0;
+                RefreshLogger();
+            }
+            elapsed = 0;
+            SetPaused(!resume);
+            if (CaptureFrame().Round >= target)
+            {
+                Render(CaptureFrame());
+                return;
+            }
+            seekRound = target;
+            nextRound.interactable = previousRound.interactable = play.interactable = false;
+        }
+
+        private void AdvanceReplaySeek()
+        {
+            LegacyFpsMatchFrame frame = CaptureFrame();
+            for (int tick = 0; tick < 256 && frame.Round < seekRound && !frame.WinnerSide.HasValue; tick++)
+            {
+                if (!Step())
+                    return;
+                frame = CaptureFrame();
+                Record(frame);
+            }
+            Render(frame);
+            RefreshLogger();
+            if (frame.Round >= seekRound || frame.WinnerSide.HasValue)
+            {
+                seekRound = 0;
+                play.interactable = previousRound.interactable = true;
+                nextRound.interactable = !frame.WinnerSide.HasValue;
+            }
+        }
+
+        private void RefreshLogger()
+        {
+            logger.text = string.Join("\n", messages);
+            logger.ForceMeshUpdate();
+            scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, logger.preferredHeight);
+            scroll.verticalNormalizedPosition = 0;
         }
 
         private void Finish(LegacyFpsMatchFrame frame)
@@ -228,6 +383,8 @@ namespace ESportsClub.Club
                     Log(frame.Round, "炸弹已拆除");
                 else if (entry.Kind == LegacyFpsMatchEventKind.BombExploded)
                     Log(frame.Round, "炸弹已爆炸");
+                else if (entry.Kind == LegacyFpsMatchEventKind.TacticApplied)
+                    Log(frame.Round, $"{teamNames[entry.Side]} 采用战术 { (entry.Side == 0 ? frame.FirstTactic : frame.SecondTactic)}");
             }
             bool roundEnded = frame.LastRound is { } settled && settled.Round != lastReportedRound;
             if (roundEnded)
@@ -250,7 +407,16 @@ namespace ESportsClub.Club
         {
             int seconds = frame.BombPlanted ? frame.TicksRemaining * 40 / 80 : frame.TicksRemaining * 115 / 230;
             mainClock.text = $"{seconds / 60:00}'{seconds % 60:00}''";
-            playbackClock.text = $"{seconds / 60:00}:{seconds % 60:00}";
+            playbackClock.text = IsReplay
+                ? $"{frame.Round}局 {seconds / 60:00}:{seconds % 60:00}"
+                : $"{seconds / 60:00}:{seconds % 60:00}";
+            if (IsReplay)
+            {
+                if (seekRound == 0 && !replayFailed)
+                    nextRound.interactable = !frame.WinnerSide.HasValue;
+            }
+            else
+                tacticButton.interactable = !skipping && tacticsPanel == null && simulation.CanSetNextRoundPlan;
             scores[0].text = frame.FirstScore.ToString();
             scores[1].text = frame.SecondScore.ToString();
             roundMessage.transform.parent.gameObject.SetActive(frame.LastRound?.Round == frame.Round);
@@ -279,8 +445,8 @@ namespace ESportsClub.Club
         }
 
         private void Position(Image marker, int x, int y) => marker.rectTransform.anchoredPosition =
-            new Vector2((x / (float)simulation.Battlefield.Width - .5f) * map.rect.width,
-                (y / (float)simulation.Battlefield.Height - .5f) * map.rect.height);
+            new Vector2((x / (float)Battlefield.Width - .5f) * map.rect.width,
+                (y / (float)Battlefield.Height - .5f) * map.rect.height);
 
         private void SelectPlayer(int side, int slot)
         {
@@ -290,7 +456,7 @@ namespace ESportsClub.Club
             for (int team = 0; team < 2; team++)
                 for (int i = 0; i < TeamSize; i++)
                     rows[team, i].Select(team == selectedSide && i == selectedSlot);
-            Render(simulation.Capture());
+            Render(CaptureFrame());
         }
 
         internal void Dispose()
@@ -334,11 +500,10 @@ namespace ESportsClub.Club
             private readonly Image[] accents;
             private readonly Image wallet, primaryWeapon, secondaryWeapon, protection, kit;
 
-            internal RosterRow(RectTransform root, LegacyOpeningLeague.LeagueMember member, Action select)
+            internal RosterRow(RectTransform root, string nickname, string figure, string customFigure, Action select)
             {
-                var person = member.Draft.PlayerIdentity;
-                root.Find("head").GetComponent<LegacyRosterFaceView>().Show(person.Figure, person.CustomFigure);
-                LegacyOpeningFpsPresentation.Label(root, "txt_name").text = person.Nickname;
+                root.Find("head").GetComponent<LegacyRosterFaceView>().Show(figure, customFigure);
+                LegacyOpeningFpsPresentation.Label(root, "txt_name").text = nickname;
                 health = (RectTransform)root.Find("hp/img_hp");
                 dead = root.Find("Dead").gameObject;
                 selected = root.Find("selected").gameObject;

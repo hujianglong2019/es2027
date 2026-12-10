@@ -639,6 +639,7 @@ namespace ESportsClub.Club
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.MatchMailFpsResultRequested += result => ShowSavedFpsResult(result);
+                mailbox.MatchMailFpsReplayRequested += OpenFpsReplay;
                 mailbox.LeagueResultMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailReplayRequested += game =>
                 {

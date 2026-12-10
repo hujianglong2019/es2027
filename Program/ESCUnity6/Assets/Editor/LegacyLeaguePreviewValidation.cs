@@ -255,7 +255,7 @@ namespace ESportsClub.Editor
                     Scope.CareerMenu => "Career menu and local save slots Play Mode validation passed.",
                     Scope.Career2024 => "2024 continued career Play Mode validation passed.",
                     Scope.MobaResearch => "MOBA research Play Mode validation passed.",
-                    Scope.FpsPresentation => "Original FPS pregame, spectator, settlement and resume Play Mode validation passed.",
+                    Scope.FpsPresentation => "Original FPS pregame, tactical pause, settlement, mailbox and replay Play Mode validation passed.",
                     Scope.FpsMatchMail => "Original FPS match mail Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });

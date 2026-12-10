@@ -32,11 +32,17 @@ namespace ESportsClub.Club
         internal static void Badge(Transform parent, string path, LegacyOpeningLeague.LeagueTeam team,
             LegacyOpeningLeague league, bool named = true)
         {
+            Badge(parent, path, team.Name, team.BadgeFigure, league, named);
+        }
+
+        private static void Badge(Transform parent, string path, string name, string figure,
+            LegacyOpeningLeague league, bool named)
+        {
             var badge = parent.Find(path).GetComponent<LegacyClubBadgeView>();
             if (named)
-                badge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                badge.ShowNamedBadge(name, figure, league.IdentityEditConfig.Colors);
             else
-                badge.ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
+                badge.ShowFigure(figure, league.IdentityEditConfig.Colors);
         }
 
         internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
@@ -193,7 +199,7 @@ namespace ESportsClub.Club
         }
 
         internal static GameObject ShowResult(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningFpsMatchResult result, LegacyFpsMatchFrame frame, Action finish)
+            LegacyOpeningFpsMatchResult result, LegacyFpsMatchFrame frame, Action finish, Action replay = null)
         {
             var fixture = result.Fixture;
             var page = Load("fps_result", parent);
@@ -210,9 +216,12 @@ namespace ESportsClub.Club
             {
                 int number = side + 1;
                 var team = league.GetMatchTeam(side == 0 ? fixture.Team1Id : fixture.Team2Id);
-                Label(teams, $"txt_team{number}").text = team.Name;
-                Badge(teams, $"clubicon{number}", team, league, named: false);
-                Badge(statistics, $"clubicon{number}", team, league);
+                var snapshot = side == 0 ? result.Replay?.FirstTeam : result.Replay?.SecondTeam;
+                string name = snapshot?.Name ?? team.Name;
+                string figure = snapshot?.BadgeFigure ?? team.BadgeFigure;
+                Label(teams, $"txt_team{number}").text = name;
+                Badge(teams, $"clubicon{number}", name, figure, league, named: false);
+                Badge(statistics, $"clubicon{number}", name, figure, league, named: true);
                 var column = statistics.Find($"team{number}");
                 column.gameObject.SetActive(frame != null);
                 foreach (var item in column.GetComponentsInChildren<Text>(true))
@@ -239,7 +248,17 @@ namespace ESportsClub.Club
                 ResultStat(row, "HeadShot", Percent(player.HeadshotKills, player.Kills), player == headshotLeader);
                 ResultStat(row, "Rating", player.Rating.ToString("0.00", CultureInfo.InvariantCulture), player == ratingLeader);
             }
-            root.Find("Btn_Finish").GetComponent<Button>().onClick.AddListener(() => finish());
+            var finishButton = root.Find("Btn_Finish").GetComponent<Button>();
+            if (replay != null)
+            {
+                var video = UnityEngine.Object.Instantiate(finishButton, root, false);
+                video.name = "Watch FPS Replay";
+                var rect = (RectTransform)video.transform;
+                rect.anchoredPosition -= new Vector2(rect.rect.width + 12, 0);
+                Label(video.transform, "txt_timer").text = "观看回放";
+                video.onClick.AddListener(() => replay());
+            }
+            finishButton.onClick.AddListener(() => finish());
             return page;
         }
 
