@@ -42,6 +42,7 @@ namespace ESportsClub.Club
             int seed = unchecked((int)fixture.Date.Ticks ^ fixture.Team1Id * 397 ^ fixture.Team2Id ^ fixture.MatchId);
             fpsMapDraft = new LegacyOpeningFpsMapDraft(transform.parent, league, fixture, seed,
                 mapId => StartFpsMatch(fixture, seed, mapId));
+            fpsPregame.SetActive(false);
             LockFpsHome();
         }
 

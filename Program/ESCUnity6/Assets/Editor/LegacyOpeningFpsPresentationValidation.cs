@@ -76,6 +76,9 @@ namespace ESportsClub.Editor
 
                 var draft = View("FPS Map Draft");
                 Require(draft != null, "The original FPS map-selection panel must open before the match.");
+                Require(!prep.gameObject.activeSelf && draft.Find("Members1").GetComponentsInChildren<Text>()
+                    .Count(text => text.name == "name" && text.text.Length != 0) == 5,
+                    "The map draft must show its own original player names without overlapping pregame text.");
                 var cards = draft.Find("MapSelect/Content");
                 Button PlayerBan(string name) => cards.Find($"{name}/btnBan").GetComponent<Button>();
                 deadline = Time.realtimeSinceStartup + 8;

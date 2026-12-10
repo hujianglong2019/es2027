@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ESportsClub.Simulation;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -187,12 +186,10 @@ namespace ESportsClub.Club
                 var member = members[i].Draft;
                 var head = item.Find("Head");
                 head.GetComponent<LegacyRosterFaceView>().Show(member.PlayerIdentity.Figure, member.PlayerIdentity.CustomFigure);
-                var name = head.Find("name");
-                if (name.TryGetComponent<TMP_Text>(out var label))
-                    label.text = member.PlayerIdentity.Nickname;
-                var legacyLabel = name.GetComponent<Text>();
-                if (legacyLabel != null)
-                    legacyLabel.enabled = false;
+                var label = head.GetComponentsInChildren<Text>(true)
+                    .Single(text => text.name == "name" && text.gameObject.activeSelf);
+                label.text = member.PlayerIdentity.Nickname;
+                label.supportRichText = false;
                 LegacyOpeningFpsPresentation.Label(head, "Position").text = RoleLabel(member.Positions[0]);
                 head.Find("overall")?.gameObject.SetActive(false);
                 if (item.TryGetComponent<Button>(out var button))
