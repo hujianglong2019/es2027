@@ -1,0 +1,66 @@
+{
+  "playerSpirit": 50.0,
+  "playerStressLimit": 90.0,
+  "members": [
+    {
+      "id": 17,
+      "addAbilityPerLevel": [
+        0.4,
+        0.8,
+        0.6,
+        0.8,
+        0.4
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0
+    },
+    {
+      "id": 20,
+      "addAbilityPerLevel": [
+        0.8,
+        0.4,
+        0.4,
+        0.6,
+        0.8
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0
+    },
+    {
+      "id": 18,
+      "addAbilityPerLevel": [
+        0.8,
+        0.4,
+        0.6,
+        0.8,
+        0.4
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0
+    },
+    {
+      "id": 21,
+      "addAbilityPerLevel": [
+        0.8,
+        0.4,
+        0.6,
+        0.8,
+        0.4
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0
+    },
+    {
+      "id": 19,
+      "addAbilityPerLevel": [
+        0.4,
+        0.4,
+        0.6,
+        0.8,
+        0.8
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0
+    }
+  ]
+}
