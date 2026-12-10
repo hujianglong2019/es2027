@@ -178,6 +178,8 @@ namespace ESportsClub.Club
         }
 
         private static readonly string[] MobaSlots = { "Top", "Jungle", "Mid", "Adc", "Support" };
+        internal static readonly string[] FpsSlots = { "EntryFragger", "Support", "Lurker", "IGL", "Sniper" };
+        private IReadOnlyList<string> RoleSlots => config.GameType == LegacyOpeningConfig.Game.FPS ? FpsSlots : MobaSlots;
         private readonly LegacyOpeningConfig config;
         private readonly LegacyStarterRules rules;
         private readonly Random gameRandom;
@@ -187,7 +189,7 @@ namespace ESportsClub.Club
         {
             this.config = config ?? throw new ArgumentNullException(nameof(config));
             rules = config.StarterRules ?? throw new NotSupportedException(
-                "Starter generation currently supports the original China MOBA level 2 opening only.");
+                "Starter generation requires a migrated league configuration.");
             gameRandom = new Random(gameSeed);
             UnityRandom.State previous = UnityRandom.state;
             UnityRandom.InitState(unitySeed);
@@ -205,17 +207,17 @@ namespace ESportsClub.Club
         {
             if (current == null)
                 throw new ArgumentNullException(nameof(current));
-            if (current.Count != MobaSlots.Length || current.Any(starter => starter == null))
+            if (current.Count != RoleSlots.Count || current.Any(starter => starter == null))
                 throw new ArgumentException("The original opening reroll requires five existing starters.", nameof(current));
             return WithUnityRandom(() =>
             {
-                var next = new Starter[MobaSlots.Length];
+                var next = new Starter[RoleSlots.Count];
                 var scheme = Pick(gameRandom, rules.Schemes);
                 foreach (var pool in scheme)
                 {
                     var available = pool.Where(t => next[RoleSlot(t)] == null).ToArray();
                     if (available.Length == 0)
-                        throw new InvalidDataException("A starter reroll pool has no template for an unfilled MOBA role.");
+                        throw new InvalidDataException("A starter reroll pool has no template for an unfilled role.");
                     LegacyStarterRules.Template template = Pick(gameRandom, available);
                     int slot = RoleSlot(template);
                     next[slot] = Draw(template, current[slot].PlayerIdentity);
@@ -418,10 +420,11 @@ namespace ESportsClub.Club
             }
         }
 
-        private static int RoleSlot(LegacyStarterRules.Template template)
+        private int RoleSlot(LegacyStarterRules.Template template)
         {
-            int slot = Array.IndexOf(MobaSlots, template.Positions[0].Roles[0]);
-            return slot >= 0 ? slot : throw new InvalidDataException($"Template {template.Id} has no MOBA starter role.");
+            string[] positions = config.GameType == LegacyOpeningConfig.Game.FPS ? FpsSlots : MobaSlots;
+            int slot = Array.IndexOf(positions, template.Positions[0].Roles[0]);
+            return slot >= 0 ? slot : throw new InvalidDataException($"Template {template.Id} has no starting role for {config.GameType}.");
         }
 
         internal static int Next(Random random, int min, int max) => min == max ? min : min + random.Next() % (max - min);

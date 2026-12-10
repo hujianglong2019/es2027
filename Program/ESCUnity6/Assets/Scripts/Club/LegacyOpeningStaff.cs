@@ -191,8 +191,9 @@ namespace ESportsClub.Club
                 using var functions = Table(scope, "CfgStaffFunctionRandom", "CfgStaff.lua");
                 coaches = ReadPool("coach", "Coach", 5);
                 observers = ReadPool("observer", "Observer", 2);
-                coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
-                    coaches.SelectMany(coach => coach.Skills), coaches.SelectMany(coach => coach.Functions));
+                if (config.GameType == Game.MOBA)
+                    coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
+                        coaches.SelectMany(coach => coach.Skills), coaches.SelectMany(coach => coach.Functions));
                 scoutingCompetitions = ReadScoutingCompetitions(competitions, config.GameType,
                     observers.SelectMany(observer => observer.Functions).ToHashSet());
 

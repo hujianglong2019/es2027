@@ -76,6 +76,26 @@ namespace ESportsClub.Club
                 records[loser] = losingRecord;
             }
 
+            int settledFps = 0, settledFpsAi = 0;
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                foreach (var (fixture, winner) in fpsAiWinners)
+                    if (fixture.SeasonId == seasonId && fixture.Date.Date <= date)
+                    {
+                        int first = ResolveFixtureClub(fixture.ScheduledClub1Id).Id;
+                        int second = ResolveFixtureClub(fixture.ScheduledClub2Id).Id;
+                        RecordWin(winner, winner == first ? second : first);
+                        settledFpsAi++;
+                    }
+                foreach (var (fixture, result) in fpsPlayerResults)
+                    if (fixture.RegularFixture is { } regular && regular.SeasonId == seasonId && fixture.Date.Date <= date)
+                    {
+                        int winner = result.WinnerTeamId;
+                        RecordWin(winner, winner == fixture.Team1Id ? fixture.Team2Id : fixture.Team1Id);
+                        settledFps++;
+                    }
+            }
+
             foreach (var result in settled)
                 RecordWin(result.WinnerTeamId, result.WinnerSide == 0 ? result.Fixture.Team2Id : result.Fixture.Team1Id);
             foreach (var result in settledAi)
@@ -99,7 +119,8 @@ namespace ESportsClub.Club
             }
             var rows = order.Select((team, index) => new LegacyOpeningStandings.Entry(index + 1, team, team.Id == playerId,
                 records[team.Id])).ToArray();
-            return new LegacyOpeningStandings(date, seasonId, due.Length, settled.Length + settledAi.Length, dueAi, settledAi.Length, rows);
+            int aiCount = settledAi.Length + settledFpsAi;
+            return new LegacyOpeningStandings(date, seasonId, due.Length, settled.Length + settledFps + aiCount, dueAi, aiCount, rows);
         }
     }
 }

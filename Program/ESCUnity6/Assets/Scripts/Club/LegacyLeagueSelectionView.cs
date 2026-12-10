@@ -55,7 +55,18 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, Color[] colors)
         {
-            league = state ?? throw new ArgumentNullException(nameof(state));
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+            if (cards != null && league.GameType != state.GameType)
+            {
+                foreach (var card in cards)
+                {
+                    card.gameObject.SetActive(false);
+                    Destroy(card.gameObject);
+                }
+                cards = null;
+            }
+            league = state;
             badgePalette = colors ?? throw new ArgumentNullException(nameof(colors));
             if (cards == null)
                 CreateCards();
@@ -117,7 +128,8 @@ namespace ESportsClub.Club
 
             bool supported = option.Id == league.SupportedLeagueId;
             next.interactable = supported && Confirmed != null;
-            heroInfo.SetActive(supported);
+            bool showHeroes = supported && league.GameType == LegacyOpeningConfig.Game.MOBA;
+            heroInfo.SetActive(showHeroes);
             for (int i = 0; i < clubBadges.Length; i++)
             {
                 bool show = supported && i < 11 && i < league.Teams.Count;
@@ -128,7 +140,7 @@ namespace ESportsClub.Club
                     clubBadges[i].ShowNamedBadge(team.Name, team.BadgeFigure, badgePalette);
                 }
             }
-            if (supported)
+            if (showHeroes)
             {
                 var chart = league.GetLeagueSkillChart(option.Id, maxWidth);
                 for (int i = 0; i < roleWidths.Length; i++)

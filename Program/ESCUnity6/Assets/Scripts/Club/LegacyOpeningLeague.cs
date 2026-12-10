@@ -236,6 +236,8 @@ namespace ESportsClub.Club
             Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;
+        public LegacyOpeningConfig.Game GameType => config.GameType;
+        internal LegacyOpeningConfig.Finance FinanceLevel => config.FinanceLevel;
         internal LegacyOpeningScouting Scouting => scouting ??= new LegacyOpeningScouting(this, config.Scouting, gameSeed);
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
         internal float RatingMagnification => config.Contracts.RatingMagnification;
@@ -552,6 +554,8 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (GetLeagueOrFriendlyFixture(day.Date) is { } leagueFixture)
                 yield return leagueFixture;
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                yield break;
             foreach (var fixture in GetOpeningCupFixtures(day.Date).Concat(GetWorldCupPlayerFixtures(day.Date))
                 .OrderBy(match => match.SeasonId).ThenBy(match => match.MatchId))
                 yield return fixture;
@@ -565,6 +569,8 @@ namespace ESportsClub.Club
         {
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                return null;
             if (day >= FirstCareerSeasonStartDate)
                 return GetCareerSeasonPlayerFixture(day);
             if (day >= Summer2023StartDate)
@@ -695,7 +701,8 @@ namespace ESportsClub.Club
         }
 
         private PlayerFixture FindUnfinishedPlayerFixture(DateTime day, Predicate<PlayerFixture> isFinished) =>
-            GetScheduledPlayerFixtures(day).FirstOrDefault(match => !matchResults.ContainsKey(match) && !isFinished(match));
+            GetScheduledPlayerFixtures(day).FirstOrDefault(match => !matchResults.ContainsKey(match) &&
+                !fpsPlayerResults.ContainsKey(match) && !isFinished(match));
 
         private IReadOnlyDictionary<DateTime, PlayerFixture> IndexPlayerFixtures(
             IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, int playerSlotClubId, IReadOnlyList<FriendlyFixture> friendlies)
@@ -781,7 +788,7 @@ namespace ESportsClub.Club
         }
 
         private LegacyOpeningMobaTactics CreateMobaTactics(LegacyOpeningConfig.ClubSlot slot, int rosterSize) =>
-            new(config.MobaTactics[slot.TeamTemplateId], rosterSize, DevelopmentRules);
+            GameType == LegacyOpeningConfig.Game.FPS ? null : new(config.MobaTactics[slot.TeamTemplateId], rosterSize, DevelopmentRules);
 
         private void RequireStage(OpeningStage expected)
         {

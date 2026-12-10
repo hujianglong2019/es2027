@@ -34,7 +34,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningRecruitment.OfferRules FreeAgentOffers { get; }
         internal float RatingMagnification { get; }
 
-        internal LegacyOpeningContracts(IReadOnlyList<int> starts, int[] ends, LuaTable common, LuaTable memberScope)
+        internal LegacyOpeningContracts(IReadOnlyList<int> starts, int[] ends, LuaTable common, LuaTable memberScope, LegacyOpeningConfig.Game game)
         {
             this.starts = starts;
             this.ends = ends;
@@ -43,7 +43,7 @@ namespace ESportsClub.Club
                 ends[^1] > 365 || ends.Where((end, i) => end < starts[i] ||
                     (i + 1 < starts.Count && end >= starts[i + 1])).Any())
                 throw new InvalidDataException("Invalid legacy season calendar for opening contracts.");
-            const string ratingKey = "ratingMagnificationMOBA";
+            string ratingKey = "ratingMagnification" + game;
             using var rating = Table(common, ratingKey, "CfgCommon");
             RatingMagnification = (float)Number(rating, "value", ratingKey);
             using var parameters = Table(memberScope, "CfgContractParam", "CfgTeamMember.lua");

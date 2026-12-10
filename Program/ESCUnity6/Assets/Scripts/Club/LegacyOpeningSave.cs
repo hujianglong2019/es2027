@@ -153,6 +153,9 @@ namespace ESportsClub.Club
             public int version = 1;
             public string clubName, manager, badge, nation, region;
             public int leagueId, gameSeed, unitySeed, days;
+            public string game;
+            public int financeLevel;
+            public LegacyOpeningLeague.SavedFpsMatch[] fpsResults;
             public LegacyOpeningLeague.OpeningCup.Saved openingCup;
             public LegacyOpeningLeague.OpeningCup.Saved[] openingCups;
             public SetupStep[] setup;
@@ -201,7 +204,10 @@ namespace ESportsClub.Club
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
-                if (version != 1 || nation != "CHN" || leagueId != 231 ||
+                if (game == nameof(Game.FPS))
+                    return RestoreFps();
+                if ((!string.IsNullOrEmpty(game) && game != nameof(Game.MOBA)) ||
+                    version != 1 || nation != "CHN" || leagueId != 231 ||
                     setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
                     lineup?.Length != LegacyOpeningMobaTactics.StarterCount ||
@@ -210,35 +216,7 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Unsupported or incomplete opening checkpoint.");
 
                 var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, Finance.Normal);
-                var identity = new LegacyOpeningLeague.ClubIdentity(clubName, manager, badge, nation, region);
-                var league = new LegacyOpeningLeague(config, identity, gameSeed, unitySeed);
-                foreach (var step in setup)
-                {
-                    switch (step.operation)
-                    {
-                        case Operation.Select: league.SelectLeague(leagueId); break;
-                        case Operation.Back: league.BackToLeagueSelection(); break;
-                        case Operation.Reroll: league.Reroll(); break;
-                        case Operation.Coach: league.RerollCoach(); break;
-                        case Operation.Observer: league.RerollObserver(); break;
-                        case Operation.EditPlayers when step.players != null:
-                            league.ApplyPlayerEdits(step.players.Select(edit => edit.Restore()).ToArray());
-                            break;
-                        case Operation.EditStaff when step.staff != null:
-                            league.ApplyStaffEdits(step.staff.Select(edit => edit.Restore()).ToArray());
-                            break;
-                        default: throw new InvalidDataException("Unknown roster setup operation.");
-                    }
-                }
-                foreach (Email type in Enum.GetValues(typeof(Email)))
-                {
-                    league.Settings.SetEmailEnabled(type, !blocked.Contains(type));
-                    league.Settings.SetEmailAutoConfirmed(type, automatic.Contains(type));
-                }
-                league.ConfirmTeam();
-                if (welcomeRead)
-                    league.WelcomeMail?.MarkRead();
-
+                var league = RestoreClubSetup(config);
                 league.SetMobaBanPickMode(draftMode);
                 var calendarEnd = league.LastCareerCalendarDate;
                 if (days > (calendarEnd - league.OpeningDate).Days)
@@ -484,6 +462,67 @@ namespace ESportsClub.Club
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 return (league, day);
             }
+
+            private LegacyOpeningLeague RestoreClubSetup(LegacyOpeningConfig config)
+            {
+                var identity = new LegacyOpeningLeague.ClubIdentity(clubName, manager, badge, nation, region);
+                var league = new LegacyOpeningLeague(config, identity, gameSeed, unitySeed);
+                foreach (var step in setup)
+                {
+                    switch (step.operation)
+                    {
+                        case Operation.Select: league.SelectLeague(leagueId); break;
+                        case Operation.Back: league.BackToLeagueSelection(); break;
+                        case Operation.Reroll: league.Reroll(); break;
+                        case Operation.Coach: league.RerollCoach(); break;
+                        case Operation.Observer: league.RerollObserver(); break;
+                        case Operation.EditPlayers when step.players != null:
+                            league.ApplyPlayerEdits(step.players.Select(edit => edit.Restore()).ToArray());
+                            break;
+                        case Operation.EditStaff when step.staff != null:
+                            league.ApplyStaffEdits(step.staff.Select(edit => edit.Restore()).ToArray());
+                            break;
+                        default: throw new InvalidDataException("Unknown roster setup operation.");
+                    }
+                }
+                foreach (Email type in Enum.GetValues(typeof(Email)))
+                {
+                    league.Settings.SetEmailEnabled(type, !blocked.Contains(type));
+                    league.Settings.SetEmailAutoConfirmed(type, automatic.Contains(type));
+                }
+                league.ConfirmTeam();
+                if (welcomeRead)
+                    league.WelcomeMail?.MarkRead();
+
+                return league;
+            }
+
+            private (LegacyOpeningLeague League, DateTime Day) RestoreFps()
+            {
+                if (version != 1 || nation != "CHN" || leagueId != 31 || setup == null || setup.Length > 100000 ||
+                    blocked == null || automatic == null || lineup?.Length != 5 || days < 0 || days > 365 ||
+                    !Enum.IsDefined(typeof(Finance), financeLevel))
+                    throw new InvalidDataException("Unsupported or incomplete FPS checkpoint.");
+                var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
+                var day = league.OpeningDate.AddDays(days);
+                if (day > league.GetCalendarEndDate(day))
+                    throw new InvalidDataException("The saved FPS opening date is outside its schedule.");
+
+                league.RestoreAiAging(aiAgingStartsOnTicks, day);
+                league.RestoreFpsMatches(fpsResults, day);
+                league.RestoreStartingLineup(lineup);
+                league.BeginFinanceReplay();
+                league.RestoreLeagueSponsors(leagueSponsors, day);
+                if (construction is { Length: > 0 })
+                {
+                    league.Construction.Restore(construction, day);
+                    if (league.Construction.LastCompleted is { } completed && completed.CompletionDay.Ticks == readConstructionReportTicks)
+                        completed.ReportRead = true;
+                }
+                league.Payroll.Restore(payroll, day);
+                league.RestoreFinanceLedger(financeLedger, day);
+                return (league, day);
+            }
         }
 
         internal static Checkpoint Capture(LegacyOpeningLeague league, DateTime day,
@@ -492,6 +531,30 @@ namespace ESportsClub.Club
             var identity = league.PlayerClub;
             var team = league.PlayerTeam;
             var emailTypes = Enum.GetValues(typeof(Email)).Cast<Email>().ToArray();
+            if (league.GameType == Game.FPS)
+            {
+                return new Checkpoint
+                {
+                    game = nameof(Game.FPS), financeLevel = (int)league.FinanceLevel,
+                    clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
+                    nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
+                    gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
+                    setup = setup.ToArray(),
+                    blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
+                    automatic = emailTypes.Where(league.Settings.IsEmailAutoConfirmed).ToArray(),
+                    welcomeRead = league.WelcomeMail?.IsRead == true,
+                    lineup = team.Members.Select(member => member.Id).ToArray(),
+                    fpsResults = league.CaptureFpsMatches(day),
+                    aiAgingStartsOnTicks = league.CaptureAiAgingStart(),
+                    construction = league.Construction.Capture(),
+                    readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } fpsCompletion
+                        ? fpsCompletion.CompletionDay.Ticks : 0,
+                    payroll = league.Payroll.Capture(),
+                    leagueSponsors = league.CaptureLeagueSponsors(),
+                    financeLedger = league.FinanceLedger.Capture()
+                };
+            }
+
             return new Checkpoint
             {
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,

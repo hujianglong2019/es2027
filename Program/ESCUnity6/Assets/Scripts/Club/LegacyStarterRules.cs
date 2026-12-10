@@ -70,7 +70,7 @@ namespace ESportsClub.Club
             {
                 if (!templates.TryGetValue(id, out Template template))
                 {
-                    template = ReadTemplate(id, members, positions, abilities, abilityKeys, growth, development);
+                    template = ReadTemplate(id, members, positions, abilities, abilityKeys, growth, development, config.GameType);
                     templates.Add(id, template);
                 }
                 return template;
@@ -116,9 +116,12 @@ namespace ESportsClub.Club
                     if (row.Get<string>("game") == "MOBA" && row.Get<int>("leagueLevel") == 0 && row.Get<float>("weight") > 0f)
                         specialTemplates.Add(row.Get<int>("dataRandomId"));
             });
-            if (specialTemplates.Count != 1)
-                throw new InvalidDataException("Expected one original MOBA special free-agent template.");
-            FreeAgent = LoadTemplate(specialTemplates[0]);
+            if (config.GameType == Game.MOBA)
+            {
+                if (specialTemplates.Count != 1)
+                    throw new InvalidDataException("Expected one original MOBA special free-agent template.");
+                FreeAgent = LoadTemplate(specialTemplates[0]);
+            }
 
             var freeDivisions = new[] { "WC", "EU", "NA" };
             var freeNations = freeDivisions.Select(_ => new List<FreeAgentNation>()).ToArray();
@@ -129,7 +132,7 @@ namespace ESportsClub.Club
             {
                 using (row)
                 {
-                    string division = row.Get<string>("divisionMoba");
+                    string division = row.Get<string>(config.GameType == Game.FPS ? "divisionFps" : "divisionMoba");
                     string[] entries = row.Get<string>("region")?.Split(',');
                     int free = Array.IndexOf(freeDivisions, division);
                     if (entries == null || entries.Length == 0 || entries.Any(string.IsNullOrWhiteSpace))
@@ -148,7 +151,7 @@ namespace ESportsClub.Club
                         playerRegions = entries;
                 }
             });
-            if (freeNations.Any(div => div.Count == 0))
+            if (config.GameType == Game.MOBA && freeNations.Any(div => div.Count == 0))
                 throw new InvalidDataException("An original MOBA free-agent division has no countries.");
             FreeAgentDivisions = freeNations.Select(div => div.ToArray()).ToArray();
             PlayerRegions = playerRegions ?? throw new InvalidDataException($"No regions for '{config.Nation}'.");
@@ -159,7 +162,7 @@ namespace ESportsClub.Club
 
         private static Template ReadTemplate(int id, LuaTable members, LuaTable positions, LuaTable abilities,
             Dictionary<int, string> abilityKeys, LegacyStarterGrowthRules.Catalog growth,
-            LegacyStarterDevelopmentRules.Catalog development)
+            LegacyStarterDevelopmentRules.Catalog development, Game game)
         {
             string context = $"CfgTeamMemberRandom[{id}]";
             using var member = Table(members, id, "CfgTeamMemberRandom");
@@ -204,7 +207,7 @@ namespace ESportsClub.Club
                 BodyEndurance = Band(band, "bodyEndurance", bandContext),
                 MentalEndurance = Band(band, "mentalEndurance", bandContext),
                 Growth = growth.Read(member, context),
-                Development = development.Read(member, context, choices.Length)
+                Development = development.Read(member, context, choices.Length, game == Game.FPS)
             };
         }
 

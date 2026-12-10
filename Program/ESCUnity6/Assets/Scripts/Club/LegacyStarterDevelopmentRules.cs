@@ -15,7 +15,7 @@ namespace ESportsClub.Club
         private readonly SkillPool[][] skillPools;
         private readonly int[] styleMin, styleMax, skillLimit;
 
-        private LegacyStarterDevelopmentRules(Catalog catalog, LuaTable row, string context, int positionCount)
+        private LegacyStarterDevelopmentRules(Catalog catalog, LuaTable row, string context, int positionCount, bool useFpsDevelopment)
         {
             this.catalog = catalog;
             stylePools = Integers(row, "style", context).Select(catalog.Styles).ToArray();
@@ -26,7 +26,9 @@ namespace ESportsClub.Club
                 styleMax.Max() > stylePools.Min(pool => pool.Length)))
                 throw new InvalidDataException($"{context} has invalid style counts.");
 
-            skillLimit = Range(row, "skillLimit", context);
+            // The original FPS starter templates leave the MOBA hero-skill capacity empty.
+            int[] limits = Integers(row, "skillLimit", context);
+            skillLimit = useFpsDevelopment && limits.Length == 0 ? new int[2] : Range(row, "skillLimit", context);
             skillPools = Strings(row, "initialSkillPool", context).Select(catalog.SkillPools).ToArray();
             if (skillPools.Length != 0 && skillPools.Length != positionCount)
                 throw new InvalidDataException($"{context} has a different number of skill and position pools.");
@@ -271,8 +273,8 @@ namespace ESportsClub.Club
                 return counteredBy.TryGetValue(id, out var counters) ? counters.AsReadOnly() : Array.Empty<int>();
             }
 
-            public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount) =>
-                new(this, row, context, positionCount);
+            public LegacyStarterDevelopmentRules Read(LuaTable row, string context, int positionCount, bool useFpsDevelopment) =>
+                new(this, row, context, positionCount, useFpsDevelopment);
 
             internal static bool AppliesTo(HeroSkill skill, Champion hero) =>
                 skill.HeroId == 0 ? Array.IndexOf(hero.Roles, skill.Character) >= 0 : skill.HeroId == hero.Id;

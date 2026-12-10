@@ -205,7 +205,7 @@ namespace ESportsClub.Club
             string leagueType = gameCode + "LEAGUE";
             var ids = new List<int>();
             var options = new List<LeagueOption>();
-            bool supportedOpening = nation == "CHN" && game == Game.MOBA && level == 2;
+            bool supportedOpening = nation == "CHN" && level == 2;
             leagues.ForEach<int, LuaTable>((id, row) =>
             {
                 using (row)
@@ -288,23 +288,27 @@ namespace ESportsClub.Club
                 var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);
                 using var champions = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMOBASimChampions.lua"));
                 var development = new LegacyStarterDevelopmentRules.Catalog(memberScope, champions);
-                config.MobaMatchRules = new LegacyOpeningMobaMatchInput.Rules(common, memberScope);
-                config.MobaTactics = slots.Select(slot => slot.TeamTemplateId).Distinct().ToDictionary(id => id, id =>
+                if (game == Game.MOBA)
                 {
-                    using var team = Table(teams, id, "CfgTeamRandom");
-                    return new LegacyOpeningMobaTactics.Template(team, $"CfgTeamRandom[{id}]", development);
-                });
+                    config.MobaMatchRules = new LegacyOpeningMobaMatchInput.Rules(common, memberScope);
+                    config.MobaTactics = slots.Select(slot => slot.TeamTemplateId).Distinct().ToDictionary(id => id, id =>
+                    {
+                        using var team = Table(teams, id, "CfgTeamRandom");
+                        return new LegacyOpeningMobaTactics.Template(team, $"CfgTeamRandom[{id}]", development);
+                    });
+                }
                 using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
                 config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
                     abilityKeys, growth, development, memberScope, names, requirePlayerRerollSchemes: supportedOpening);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
-                    common, memberScope);
+                    common, memberScope, game);
                 if (!supportedOpening)
                     return config;
                 using var transfer = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgTransferSetting.lua"));
                 config.ContractMarketRules = new LegacyOpeningContractMarket.Rules(transfer, claims);
                 config.CupRewards = new LegacyOpeningCupRewards.Catalog(competitionScope);
-                config.OpeningCups = LegacyOpeningCupDefinition.Load(competitionScope);
+                config.OpeningCups = game == Game.MOBA ? LegacyOpeningCupDefinition.Load(competitionScope) :
+                    new Dictionary<int, LegacyOpeningCupDefinition>();
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
                 using var training = LoadTable(lua, "CfgTraining");
                 config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, leagues, training, growth);

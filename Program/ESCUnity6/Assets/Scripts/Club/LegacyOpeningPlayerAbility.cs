@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         {
             var draft = member.Draft;
             if (draft.Abilities.Count != values.Length)
-                throw new InvalidOperationException("The selected player does not have the original MOBA ability count.");
+                throw new InvalidOperationException("The selected player does not have the original five ability values.");
 
             experience.Show(member.Experience, draft.Growth.ExperienceMax);
             for (int i = 0; i < values.Length; i++)
@@ -27,7 +27,10 @@ namespace ESportsClub.Club
             polygon.Show(draft.Abilities);
             float magnification = league.RatingMagnification;
             rating.Show(draft.GetPotentialRating(magnification), draft.GetOverallRating(magnification));
-            heroPool.Show(draft.Development, league.DevelopmentRules);
+            bool hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
+            heroPool.gameObject.SetActive(hasHeroes);
+            if (hasHeroes)
+                heroPool.Show(draft.Development, league.DevelopmentRules);
         }
     }
 }

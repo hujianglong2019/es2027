@@ -116,6 +116,8 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                return RegularFixtures;
             if (ResolveCareerSeason(day) is { } career)
                 return career.ActiveFixtures;
             var summer2023 = GetSummer2023ActiveFixtures(day);
@@ -160,6 +162,8 @@ namespace ESportsClub.Club
 
         internal DateTime GetCalendarEndDate(DateTime day)
         {
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                return RegularSeasonEndDate;
             if (ResolveCareerSeason(day) is { } career)
                 return CareerSeasonExchanges(career, day) == null ? career.RegularEnd :
                     career.NextStart <= LastCareerCalendarDate ? career.NextStart : LastCareerCalendarDate;

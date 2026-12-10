@@ -89,6 +89,8 @@ namespace ESportsClub.Club
             start.gameObject.SetActive(!readOnly);
             playerDetail.SetEditVisible(!readOnly);
             staffDetail.SetEditVisible(!readOnly);
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+                competition = league.LeagueOptions[0].Abbreviation;
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, badgePalette);
             staffDetail.SetClub(league.PlayerClub, badgePalette);
             ShowMembers();
@@ -162,6 +164,16 @@ namespace ESportsClub.Club
 
         private string PositionLabel(string position)
         {
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+                return position switch
+                {
+                    "EntryFragger" => "???",
+                    "Support" => "??",
+                    "Lurker" => "???",
+                    "IGL" => "??",
+                    "Sniper" => "???",
+                    _ => position
+                };
             int index = Array.IndexOf(positionKeys, position);
             if (index < 0)
                 throw new InvalidOperationException($"Missing original opening label for MOBA position '{position}'.");

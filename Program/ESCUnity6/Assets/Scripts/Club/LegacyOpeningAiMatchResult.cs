@@ -111,6 +111,8 @@ namespace ESportsClub.Club
         public int AdvanceAiMatchesThrough(DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                return AdvanceFpsAiMatchesThrough(day);
             int counted = AdvanceAiMatchesThrough(RegularFixtures, day);
             var active = GetActiveRegularFixtures(day);
             foreach (var schedule in GetSummerWorldSchedules(day).Concat(GetSpring2018WorldSchedules(day))

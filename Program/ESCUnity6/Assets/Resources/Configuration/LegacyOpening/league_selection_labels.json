@@ -39,6 +39,18 @@
     {
       "key": "STRINGS.UI.LEAGUESELECT.TIP_SIMPLE",
       "text": "适合新手玩家"
+    },
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME1",
+      "text": "???????FPS"
+    },
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME5",
+      "text": "??????FPS"
+    },
+    {
+      "key": "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME9",
+      "text": "??????FPS"
     }
   ]
 }
