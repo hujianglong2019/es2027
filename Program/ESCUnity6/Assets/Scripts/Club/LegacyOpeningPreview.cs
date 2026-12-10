@@ -144,7 +144,7 @@ namespace ESportsClub.Club
             careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer, OpenPlayerCareer,
                 OpenTitleSettings, () => playerCareer.LatestTitleSave(),
                 () => OpenFromStoryTitle(playerCareer.ContinueFromTitle),
-                () => OpenFromStoryTitle(playerCareer.LoadFromTitle));
+                () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle));
             playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
             if (useOriginalEntry)
                 playerCareer.SetProfileLoading(open => StartCoroutine(LoadPlayerProfile(open)));
@@ -159,16 +159,12 @@ namespace ESportsClub.Club
 
         private void OpenFromStoryTitle(Action open)
         {
-            OpenPlayerCareer();
+            SetTitleAudio(false);
+            careerMenu.Hide();
             open();
         }
 
-        private void OpenPlayerCareer()
-        {
-            SetTitleAudio(false);
-            careerMenu.Hide();
-            playerCareer.Show();
-        }
+        private void OpenPlayerCareer() => OpenFromStoryTitle(playerCareer.Show);
 
         private bool PlayerCareerUnlocked()
         {
