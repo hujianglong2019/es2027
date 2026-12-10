@@ -1841,7 +1841,7 @@ MonoBehaviour:
       m_Calls: []
     m_TypeName: UnityEngine.UI.MaskableGraphic+CullStateChangedEvent, UnityEngine.UI,
       Version=1.0.0.0, Culture=neutral, PublicKeyToken=null
-  m_Sprite: {fileID: 21300000, guid: 74b573ab5f84e964397c89830645be9d, type: 3}
+  m_Sprite: {fileID: 21300000, guid: c137cd0cc0a6fa24bad0e65d188f470c, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
