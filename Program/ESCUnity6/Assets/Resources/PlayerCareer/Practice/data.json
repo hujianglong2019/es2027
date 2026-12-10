@@ -425,6 +425,13 @@
     {
       "id": "practice:tutorial",
       "action": "PracticeTutorial",
+      "next": [
+        "practice:duty"
+      ]
+    },
+    {
+      "id": "practice:duty",
+      "action": "PracticeDuty",
       "next": []
     }
   ],

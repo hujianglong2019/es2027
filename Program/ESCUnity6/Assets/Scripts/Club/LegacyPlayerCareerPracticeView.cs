@@ -15,12 +15,12 @@ namespace ESportsClub.Club
     {
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助", "替补" };
         private readonly LegacyPlayerCareer.PracticeDefinition rules = LegacyPlayerCareer.Practice;
-        private readonly RectTransform opponent, overview, preferences, tutorial, swapPanel, heroPicker;
+        private readonly RectTransform opponent, overview, preferences, swapPanel, heroPicker;
         private readonly Transform[] starters, rivals, preferenceRows, banSlots;
         private readonly Button[] replacementChoices, draftModes, pickButtons;
         private readonly Text[] replacementLabels;
         private readonly Button bansButton;
-        private readonly Text reserve, preferenceCopy, tutorialPhase, priority, pickerTitle;
+        private readonly Text reserve, preferenceCopy, priority, pickerTitle;
         private readonly Transform preferenceCover;
         private readonly Dictionary<int, Sprite> portraits, heroArt;
         private readonly List<int> pendingHeroes = new();
@@ -163,24 +163,12 @@ namespace ESportsClub.Club
             AddButton("Cancel Player Career Hero Priorities", heroPicker, font, "返回", new Vector2(.53f, .038f), new Vector2(.72f, .13f),
                 () => heroPicker.gameObject.SetActive(false));
 
-            tutorial = Rect("Original Player Career Practice Tutorial Entry", parent, Vector2.zero, Vector2.one);
-            Surface(tutorial);
-            Label("Player Career Draft Tutorial Title", tutorial, font, "训练赛赛前教学", 38,
-                new Vector2(.08f, .78f), new Vector2(.92f, .88f), TextAnchor.MiddleLeft);
-            tutorialPhase = Label("Player Career First Draft Phase", tutorial, font, "", 26,
-                new Vector2(.08f, .58f), new Vector2(.92f, .73f), TextAnchor.MiddleLeft);
-            Label("Player Career Draft Tutorial Dialogue", tutorial, font, rules.tutorial[0], 23,
-                new Vector2(.08f, .49f), new Vector2(.92f, .58f), TextAnchor.MiddleLeft);
-            Label("Player Career Practice Board Status", tutorial, font, "赛前进度已保存。棋盘对局与赛后结算待迁移。", 26,
-                new Vector2(.08f, .35f), new Vector2(.92f, .49f), TextAnchor.MiddleLeft);
-            AddButton("Return from Player Career Practice Tutorial", tutorial, font, "主菜单", new Vector2(.76f, .075f),
-                new Vector2(.92f, .15f), () => close());
             Hide();
         }
 
         internal void Hide()
         {
-            foreach (var panel in new[] { opponent, overview, preferences, tutorial })
+            foreach (var panel in new[] { opponent, overview, preferences })
                 panel.gameObject.SetActive(false);
         }
 
@@ -201,11 +189,7 @@ namespace ESportsClub.Club
                     RefreshPreferences();
                     preferences.gameObject.SetActive(true);
                     break;
-                case "PracticeTutorial":
-                    tutorialPhase.text = $"第1场  BO{rules.bestOf}   {career.TeamName}   vs   {rules.name}\n" +
-                        $"禁用方式：{(career.EffectivePracticeDraftMode == DraftMode.Hand ? "手动" : "自动")}   首轮：蓝方禁用";
-                    tutorial.gameObject.SetActive(true);
-                    break;
+
             }
         }
 

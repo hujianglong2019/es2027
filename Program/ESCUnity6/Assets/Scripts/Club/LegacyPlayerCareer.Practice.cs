@@ -32,7 +32,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct PracticeProgress
         {
-            public int opponent;
+            public int opponent, draftSeed, draftTurn;
             public int[] lineup, bans;
             public DraftMode mode;
             public HeroPreferences[] picks;
@@ -136,12 +136,14 @@ namespace ESportsClub.Club
         private static bool ValidPractice(Checkpoint save)
         {
             var state = save.practice;
-            if (save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial"))
+            if (save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial" or "practice:duty"))
                 return state.opponent == 0 && (state.lineup?.Length ?? 0) == 0 && (state.bans?.Length ?? 0) == 0 &&
-                    (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto;
+                    (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto &&
+                    state.draftSeed == 0 && state.draftTurn == 0;
             if (state.opponent != Practice.id || state.lineup == null ||
                 !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
-                !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()))
+                !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
+                !ValidPracticeDraft(save.node, state))
                 return false;
             if (save.node == "practice:lineup")
                 return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
@@ -149,6 +151,14 @@ namespace ESportsClub.Club
             return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
                 picks.All(entry => state.lineup.Take(5).Contains(entry.member) && ValidHeroes(entry.heroes));
         }
+
+        private static bool ValidPracticeDraft(string node, PracticeProgress state) => node switch
+        {
+            "practice:tutorial" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
+                (state.draftTurn == 0 || state.draftSeed > 0),
+            "practice:duty" => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
+            _ => state.draftSeed == 0 && state.draftTurn == 0
+        };
 
         private static bool ValidHeroes(IReadOnlyList<int> heroes) => heroes != null && heroes.Count <= 6 &&
             heroes.Distinct().Count() == heroes.Count && heroes.All(id => Training.heroes.Any(hero => hero.id == id));

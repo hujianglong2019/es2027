@@ -36,6 +36,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareer career;
         private LegacyPlayerCareerTrainingView training;
         private LegacyPlayerCareerPracticeView practice;
+        private LegacyPlayerCareerDraftView draft;
         private int page, logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
@@ -233,16 +234,19 @@ namespace ESportsClub.Club
             }
         }
 
-        private void Progress(Func<bool> move)
+        private bool Progress(Func<bool> move)
         {
             try
             {
-                if (move())
-                    RenderStory();
+                if (!move())
+                    return false;
+                RenderStory();
+                return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 notice.text = "选手生涯保存失败，请检查存档目录或其他正在运行的游戏。";
+                return false;
             }
         }
 
@@ -271,17 +275,26 @@ namespace ESportsClub.Club
             if (node.action is "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial")
             {
                 SetPanel(null);
-                training ??= new LegacyPlayerCareerTrainingView(root, font, Progress, Show);
+                training ??= new LegacyPlayerCareerTrainingView(root, font, move => Progress(move), Show);
                 notice.transform.SetAsLastSibling();
                 training.Show(career);
                 return;
             }
-            if (node.action is "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial")
+            if (node.action is "PracticeOpponent" or "PracticeLineup" or "PracticePreferences")
             {
                 SetPanel(null);
-                practice ??= new LegacyPlayerCareerPracticeView(root, font, Progress, Show);
+                practice ??= new LegacyPlayerCareerPracticeView(root, font, move => Progress(move), Show);
                 notice.transform.SetAsLastSibling();
                 practice.Show(career);
+                return;
+            }
+
+            if (node.action is "PracticeTutorial" or "PracticeDuty")
+            {
+                SetPanel(null);
+                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, Show);
+                notice.transform.SetAsLastSibling();
+                draft.Show(career);
                 return;
             }
 
@@ -354,6 +367,7 @@ namespace ESportsClub.Club
             saves.gameObject.SetActive(panel == saves);
             training?.Hide();
             practice?.Hide();
+            draft?.Hide();
         }
 
         private static RectTransform Load(string name, Transform parent) =>

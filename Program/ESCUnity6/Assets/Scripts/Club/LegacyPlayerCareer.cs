@@ -143,7 +143,7 @@ namespace ESportsClub.Club
             var node = Node;
             if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam" or
                 "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial" or
-                "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial")
+                "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial" or "PracticeDuty")
                 return false;
             Commit(current, node.next[choice]);
             return true;
