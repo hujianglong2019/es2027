@@ -63,6 +63,7 @@ namespace ESportsClub.Club
             public PracticeProgress practice;
             public PracticeResultProgress practiceResult;
             public ThirdEveningProgress thirdEvening;
+            public EveningPracticeProgress eveningPractice;
         }
 
         private static Definition definition;
@@ -87,7 +88,7 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareer(LegacyPlayerCareerStore store, Checkpoint? continuation = null)
         {
             this.store = store;
-            story = StoryNodes.ToDictionary(node => node.id);
+            story = AllStoryNodes.ToDictionary(node => node.id);
             actors = Original.npcs.ToDictionary(npc => npc.id);
             current = continuation ?? new Checkpoint { version = 1, chapter = Original.id, node = Original.startNode };
             if (continuation.HasValue && !CanResume(current))
@@ -102,10 +103,11 @@ namespace ESportsClub.Club
         internal static bool CanResume(Checkpoint save)
         {
             if (save.version != 1 || save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
-                (uint)save.position >= Original.roles.Length || !StoryNodes.Any(node => node.id == save.node && node.Visible) ||
+                (uint)save.position >= Original.roles.Length || !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
-                !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, save.node == "evening3:free"))
+                !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, EveningUnlockedAt(save.node)) ||
+                !ValidEveningPractice(save))
                 return false;
             bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) || IsThirdDay(save.node) ||
                 save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";

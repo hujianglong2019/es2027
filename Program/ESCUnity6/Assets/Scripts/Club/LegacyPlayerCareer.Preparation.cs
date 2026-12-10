@@ -16,16 +16,16 @@ namespace ESportsClub.Club
         internal sealed class CareerPracticeChessSetup
         {
             internal int Seed { get; }
-            internal int OpponentId => Practice.id;
-            internal int BestOf => Practice.bestOf;
+            internal int OpponentId { get; }
+            internal int BestOf { get; }
             internal IReadOnlyList<PracticeChessMember> Blue { get; }
             internal IReadOnlyList<PracticeChessMember> Red { get; }
             internal IReadOnlyList<int> TeamInstruction { get; }
 
             internal CareerPracticeChessSetup(int seed, PracticeChessMember[] blue, PracticeChessMember[] red,
-                IReadOnlyList<int> instructions) =>
-                (Seed, Blue, Red, TeamInstruction) =
-                    (seed, Array.AsReadOnly(blue), Array.AsReadOnly(red), instructions);
+                IReadOnlyList<int> instructions, int opponentId, int bestOf) =>
+                (Seed, Blue, Red, TeamInstruction, OpponentId, BestOf) =
+                    (seed, Array.AsReadOnly(blue), Array.AsReadOnly(red), instructions, opponentId, bestOf);
         }
 
         internal sealed class PracticeChessMember
@@ -142,7 +142,8 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.setupUnlocked = PracticeSetupUnlocked;
-            Commit(next, stage switch { 1 => "practice:duty", 2 => "practice:talents", _ => "practice:tactics" });
+            string prefix = IsEveningPractice ? "evening3:" : "practice:";
+            Commit(next, prefix + (stage switch { 1 => "duty", 2 => "talents", _ => "tactics" }));
             return true;
         }
 
@@ -154,9 +155,18 @@ namespace ESportsClub.Club
             var next = current;
             next.practice.setupUnlocked = Math.Min(LastSetupStage, Math.Max(PracticeSetupUnlocked, stage + 1));
             if (stage == LastSetupStage)
-                next.practice.simulationSeed = UnityEngine.Random.Range(1, int.MaxValue);
+                next.practice.simulationSeed = NewPracticeSimulationSeed();
             Commit(next, Node.next[0]);
             return true;
+        }
+
+        private int NewPracticeSimulationSeed()
+        {
+            int seed;
+            do
+                seed = UnityEngine.Random.Range(1, int.MaxValue);
+            while (IsEveningPractice && EveningPracticeReceipts.Any(receipt => receipt.seed == seed));
+            return seed;
         }
 
         internal int PreparePracticeSimulationSeed()
@@ -167,7 +177,7 @@ namespace ESportsClub.Club
             if (current.practice.simulationSeed == 0)
             {
                 var next = current;
-                next.practice.simulationSeed = UnityEngine.Random.Range(1, int.MaxValue);
+                next.practice.simulationSeed = NewPracticeSimulationSeed();
                 Commit(next, Node.id);
             }
             return current.practice.simulationSeed;
@@ -180,7 +190,9 @@ namespace ESportsClub.Club
                 if (Node.action != "PracticeChess")
                     return null;
                 var picks = PracticeDraftDecisions.Where(pick => !pick.IsBan).ToArray();
-                return new CareerPracticeChessSetup(current.practice.draftSeed, Team(0), Team(1), PracticeTactics);
+                var opponent = ActivePracticeOpponent;
+                return new CareerPracticeChessSetup(current.practice.draftSeed, Team(0), Team(1), PracticeTactics,
+                    opponent.id, opponent.bestOf);
 
                 PracticeChessMember[] Team(int side) => picks.Where(pick => pick.Side == side).OrderBy(pick => pick.Slot).Select(pick =>
                 {
@@ -188,18 +200,19 @@ namespace ESportsClub.Club
                     var member = PracticeMember(memberId);
                     return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick,
                         side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot),
-                        memberId == 0 ? PlayerRole.level : member.level, memberId == 0 ? PlayerRole.baseAbility : member.ability);
+                        side == 0 && IsEveningPractice ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level,
+                        memberId == 0 ? PlayerRole.baseAbility : member.ability);
                 }).ToArray();
             }
         }
 
-        private int MemberIdFor(int side, int position) => side == 0 ? current.practice.lineup[position] : Practice.opponents[position].id;
+        private int MemberIdFor(int side, int position) => side == 0 ? current.practice.lineup[position] : ActivePracticeOpponent.opponents[position].id;
 
         private LegacyPlayerCareerDraftRules.SourceRole RoleFor(int side, int position)
         {
             int member = MemberIdFor(side, position);
             int role = member == 0 ? PlayerRole.id : PracticeMember(member).role;
-            return LegacyPlayerCareerDraftRules.Original.roles.Single(config => config.id == role);
+            return LegacyPlayerCareerDraftRules.GetRole(role);
         }
 
         private static bool MeetsHeroRequirement(LegacyPlayerCareerDraftRules.Talent talent, int hero)
@@ -210,11 +223,11 @@ namespace ESportsClub.Club
 
         private static int SetupStage(string node) => node switch
         {
-            "practice:duty" => FirstSetupStage,
-            "practice:talents" => 2,
-            "practice:tactics" => LastSetupStage,
-            "practice:chess" or "practice:result" => ChessStage,
-            _ when IsThirdDay(node) => ChessStage,
+            "practice:duty" or "evening3:duty" => FirstSetupStage,
+            "practice:talents" or "evening3:talents" => 2,
+            "practice:tactics" or "evening3:tactics" => LastSetupStage,
+            "practice:chess" or "practice:result" or "evening3:chess" or "evening3:result" => ChessStage,
+            _ when IsThirdDay(node) && !IsEveningPracticeNode(node) => ChessStage,
             _ => 0
         };
 
@@ -249,8 +262,8 @@ namespace ESportsClub.Club
             if (state.talent == 0)
                 return true;
             int role = Original.roles[save.position].id;
-            int hero = LegacyPlayerCareerDraftRules.Play(state.draftSeed, state.lineup, role, state.draftTurn)
-                .Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
+            int hero = LegacyPlayerCareerDraftRules.PlayAgainst(state.draftSeed, state.lineup, role, state.draftTurn,
+                PracticeOpponentFor(state.opponent)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
             return LegacyPlayerCareerDraftRules.Original.roles.Single(config => config.id == role).talents
                 .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));
         }

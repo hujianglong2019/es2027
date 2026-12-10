@@ -19,10 +19,10 @@ namespace ESportsClub.Club
 
         private const float BedroomStressRelief = 20f;
 
-        internal float Stress => IsThirdDay(Node.id) ?
-            Mathf.Max(0f, current.practiceResult.playerStress -
-                (Node.id is "noon3:rest-stress" or "noon3:rest-time" || IsThirdEvening(Node.id) ? BedroomStressRelief : 0f))
-            : 0f;
+        internal float Stress => !IsThirdDay(Node.id) ? 0f : EveningPracticeReceipts.Count > 0
+            ? EveningPracticeReceipts[^1].result.playerStress
+            : Mathf.Max(0f, OpeningPracticeResult.playerStress -
+                (Node.id is "noon3:rest-stress" or "noon3:rest-time" || IsThirdEvening(Node.id) ? BedroomStressRelief : 0f));
 
         internal bool UseRoomExit()
         {

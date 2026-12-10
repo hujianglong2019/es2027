@@ -74,18 +74,25 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/Practice/draft").text);
         internal static int TurnCount => LegacyPlayerCareer.Practice.banSides.Length + LegacyPlayerCareer.Practice.pickOrder.Length;
 
-        internal static IReadOnlyList<Decision> Play(int seed, IReadOnlyList<int> lineup, int playerRoleId, int turns)
+        private static Dictionary<int, SourceRole> roleCatalog;
+        internal static SourceRole GetRole(int id) => (roleCatalog ??= Original.roles.Concat(
+            JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Practice/evening_draft").text).roles)
+            .ToDictionary(role => role.id))[id];
+
+        internal static IReadOnlyList<Decision> Play(int seed, IReadOnlyList<int> lineup, int playerRoleId, int turns) =>
+            PlayAgainst(seed, lineup, playerRoleId, turns, LegacyPlayerCareer.Practice);
+
+        internal static IReadOnlyList<Decision> PlayAgainst(int seed, IReadOnlyList<int> lineup, int playerRoleId,
+            int turns, LegacyPlayerCareer.PracticeDefinition source)
         {
             var decisions = new List<Decision>(turns);
             if (turns == 0)
                 return decisions;
 
-            var source = LegacyPlayerCareer.Practice;
-            var roleIds = Original.roles.ToDictionary(role => role.id);
             var roles = new[]
             {
-                lineup.Take(5).Select(member => roleIds[member == 0 ? playerRoleId : source.squad.Single(p => p.id == member).role]).ToArray(),
-                source.opponents.Select(member => roleIds[member.role]).ToArray()
+                lineup.Take(5).Select(member => GetRole(member == 0 ? playerRoleId : source.squad.Single(p => p.id == member).role)).ToArray(),
+                source.opponents.Select(member => GetRole(member.role)).ToArray()
             };
             var pools = roles.Select(team => team.Select(HeroPool).ToArray()).ToArray();
             var protectedHeroes = pools.Select(team => team.SelectMany(members =>
@@ -99,8 +106,10 @@ namespace ESportsClub.Club
                 if (turn < source.banSides.Length)
                 {
                     int side = source.banSides[turn];
+                    int teamTail = side == 0 ? 0 : source.id % 10;
                     var opponent = OriginalSort(pools[1 - side].SelectMany(pool => pool)
-                        .GroupBy(candidate => (candidate.Hero.id, candidate.Level)).Select(group => group.First()), ComparePool);
+                        .GroupBy(candidate => (candidate.Hero.id, candidate.Level)).Select(group => group.First()),
+                        (first, second) => ComparePool(first, second, teamTail));
                     int offset = 0;
                     while (offset < 5 && (float)random.NextDouble() > (offset < 3 ? .75f : .60f))
                         offset++;
@@ -146,8 +155,8 @@ namespace ESportsClub.Club
         }).ToArray();
 
         private static int CompareLevels(Candidate first, Candidate second) => second.Level.CompareTo(first.Level);
-        private static int ComparePool(Candidate first, Candidate second) =>
-            first.Level == second.Level ? second.Tail.CompareTo(first.Tail) : CompareLevels(first, second);
+        private static int ComparePool(Candidate first, Candidate second, int teamTail) => first.Level == second.Level ?
+            ((second.Tail + teamTail) % 10).CompareTo((first.Tail + teamTail) % 10) : CompareLevels(first, second);
 
         // Steam build 3483620's Mono List.Sort(Comparison<T>) partitions at the midpoint.
         // The old order determines the protected heroes on ties and the first talent-suited pick.
@@ -185,15 +194,21 @@ namespace ESportsClub.Club
     {
         private IReadOnlyList<LegacyPlayerCareerDraftRules.Decision> draftDecisions =
             Array.Empty<LegacyPlayerCareerDraftRules.Decision>();
+        private int cachedDraftSeed, cachedDraftOpponent;
         internal bool PracticeDraftStarted => current.practice.draftSeed > 0;
         internal int PracticeDraftTurn => current.practice.draftTurn;
         internal IReadOnlyList<LegacyPlayerCareerDraftRules.Decision> PracticeDraftDecisions
         {
             get
             {
-                if (draftDecisions.Count != PracticeDraftTurn)
-                    draftDecisions = LegacyPlayerCareerDraftRules.Play(
-                        current.practice.draftSeed, current.practice.lineup, PlayerRole.id, PracticeDraftTurn);
+                if (draftDecisions.Count != PracticeDraftTurn || cachedDraftSeed != current.practice.draftSeed ||
+                    cachedDraftOpponent != current.practice.opponent)
+                {
+                    cachedDraftSeed = current.practice.draftSeed;
+                    cachedDraftOpponent = current.practice.opponent;
+                    draftDecisions = LegacyPlayerCareerDraftRules.PlayAgainst(cachedDraftSeed, current.practice.lineup,
+                        PlayerRole.id, PracticeDraftTurn, ActivePracticeOpponent);
+                }
                 return draftDecisions;
             }
         }

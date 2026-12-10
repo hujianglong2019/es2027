@@ -1,0 +1,778 @@
+{
+  "roles": [
+    {
+      "id": 1001001,
+      "talents": [
+        {
+          "id": 2001,
+          "name": "迟缓碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1001002,
+      "talents": [
+        {
+          "id": 29001,
+          "name": "急幽咽碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1001003,
+      "talents": [
+        {
+          "id": 1001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 3,
+          "id": 101,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 2
+        }
+      ]
+    },
+    {
+      "id": 1001004,
+      "talents": [
+        {
+          "id": 49001,
+          "name": "倾斜刺痛",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 25,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        }
+      ]
+    },
+    {
+      "id": 1001005,
+      "talents": [
+        {
+          "id": 59001,
+          "name": "持续的嘲笑",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 18,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 4
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        }
+      ]
+    },
+    {
+      "id": 1002001,
+      "talents": [
+        {
+          "id": 29002,
+          "name": "乱幽咽碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1002002,
+      "talents": [
+        {
+          "id": 2001,
+          "name": "迟缓碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1002003,
+      "talents": [
+        {
+          "id": 19001,
+          "name": "怒目冲击",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 15,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        }
+      ]
+    },
+    {
+      "id": 1002004,
+      "talents": [
+        {
+          "id": 4001,
+          "name": "丑小鸭的刺痛",
+          "characters": [
+            2
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 23,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        }
+      ]
+    },
+    {
+      "id": 1002005,
+      "talents": [
+        {
+          "id": 59001,
+          "name": "持续的嘲笑",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 17,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 4
+        },
+        {
+          "index": 3,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 4
+        }
+      ]
+    },
+    {
+      "id": 1003001,
+      "talents": [
+        {
+          "id": 29003,
+          "name": "灼热烦扰",
+          "characters": [
+            2
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 13,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1003002,
+      "talents": [
+        {
+          "id": 29001,
+          "name": "急幽咽碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1003003,
+      "talents": [
+        {
+          "id": 1001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 15,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 2
+        }
+      ]
+    },
+    {
+      "id": 1003004,
+      "talents": [
+        {
+          "id": 4001,
+          "name": "丑小鸭的刺痛",
+          "characters": [
+            2
+          ]
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 25,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 3
+        }
+      ]
+    },
+    {
+      "id": 1003005,
+      "talents": [
+        {
+          "id": 59001,
+          "name": "持续的嘲笑",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 18,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 4
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 4
+        }
+      ]
+    }
+  ]
+}

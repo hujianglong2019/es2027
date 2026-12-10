@@ -59,14 +59,13 @@ namespace ESportsClub.Club
         {
             int completed = (current.training.settled ? 1 : 0) + (current.morningTraining.settled ? 1 : 0);
             return (TeamMembers().Contains(memberId) ? completed * Training.plan.exp : 0) +
-                (IsThirdDay(Node.id) ? PracticeExperienceReward(memberId) : 0f);
+                (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) : 0f);
         }
 
         internal int HeroUnderstanding(int heroId) =>
             (current.training.settled && current.training.hero == heroId ? Training.plan.understand : 0) +
             (current.morningTraining.settled && current.morningTraining.hero == heroId ? Training.plan.understand : 0) +
-            (IsThirdDay(Node.id) && CurrentPracticeResult.HasValue && heroId != 0 && PracticeRewardHero == heroId
-                ? PracticeUnderstandingReward : 0);
+            (IsThirdDay(Node.id) ? SettledPracticeUnderstanding(heroId) : 0);
         internal int ResearchStep => current.researchStep;
 
         internal bool ChooseTrainingPlan(int planId)

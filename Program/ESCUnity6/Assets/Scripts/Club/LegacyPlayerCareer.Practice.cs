@@ -55,15 +55,17 @@ namespace ESportsClub.Club
             node.StartsWith("evening:", StringComparison.Ordinal) || node.StartsWith("practice:", StringComparison.Ordinal) || IsThirdEvening(node);
 
         internal PracticePlayer PracticeMember(int id) =>
-            (id < 0 ? Practice.opponents : Practice.squad).Single(item => item.id == id);
+            (id < 0 ? ActivePracticeOpponent.opponents : Practice.squad).Single(item => item.id == id);
         internal DraftMode PreferredDraftMode => current.practice.mode;
-        internal DraftMode EffectivePracticeDraftMode => Node.action == "PracticeTutorial" ? DraftMode.Hand : PreferredDraftMode;
+        internal DraftMode EffectivePracticeDraftMode => Node.id == "practice:tutorial" ? DraftMode.Hand : PreferredDraftMode;
         internal IReadOnlyList<int> PracticeBans => Array.AsReadOnly(current.practice.bans ?? Array.Empty<int>());
         internal IReadOnlyList<int> PracticePicks(int memberId) =>
             Array.AsReadOnly(current.practice.picks?.FirstOrDefault(entry => entry.member == memberId).heroes ?? Array.Empty<int>());
 
         internal bool SelectPracticeOpponent(int id)
         {
+            if (CanChooseEveningPracticeOpponent)
+                return BeginEveningPractice(id);
             if (Node.action != "PracticeOpponent" || id != Practice.id || current.practice.opponent != 0)
                 return false;
             var next = current;
@@ -140,16 +142,20 @@ namespace ESportsClub.Club
             var state = save.practice;
             if (!ValidPracticeResult(save))
                 return false;
-            if (SetupStage(save.node) == 0 && save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial"))
+            if (SetupStage(save.node) == 0 && save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial" or
+                "evening3:lineup" or "evening3:preferences" or "evening3:draft"))
                 return state.opponent == 0 && (state.lineup?.Length ?? 0) == 0 && (state.bans?.Length ?? 0) == 0 &&
                     (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto &&
                     state.draftSeed == 0 && state.draftTurn == 0 && ValidPracticePreparation(save);
-            if (state.opponent != Practice.id || state.lineup == null ||
+            bool evening = IsEveningPracticeNode(save.node);
+            bool opponentSelected = evening ? ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == state.opponent) :
+                state.opponent == Practice.id;
+            if (!opponentSelected || state.lineup == null ||
                 !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
                 !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
                 !ValidPracticeDraft(save.node, state) || !ValidPracticePreparation(save))
                 return false;
-            if (save.node == "practice:lineup")
+            if (save.node is "practice:lineup" or "evening3:lineup")
                 return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
             var picks = state.picks ?? Array.Empty<HeroPreferences>();
             return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
@@ -158,7 +164,7 @@ namespace ESportsClub.Club
 
         private static bool ValidPracticeDraft(string node, PracticeProgress state) => node switch
         {
-            "practice:tutorial" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
+            "practice:tutorial" or "evening3:draft" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
                 (state.draftTurn == 0 || state.draftSeed > 0),
             _ when SetupStage(node) != 0 => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
             _ => state.draftSeed == 0 && state.draftTurn == 0

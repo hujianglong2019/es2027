@@ -20,7 +20,9 @@ namespace ESportsClub.Club
         internal PracticeResultProgress? CurrentPracticeResult => current.practiceResult.tick > 0 ? current.practiceResult : null;
         internal int PracticeMoneyReward => CurrentPracticeResult is { Won: true } ? 100 : 0;
         internal int PracticeUnderstandingReward => CurrentPracticeResult is { Won: true } && PracticeRewardHero != 0 ? 1 : 0;
-        internal int Money => Original.startingMoney + (IsThirdDay(Node.id) ? PracticeMoneyReward : 0);
+        internal int Money => Original.startingMoney + (IsThirdDay(Node.id)
+            ? (OpeningPracticeResult.Won && OpeningPracticeResult.tick > 0 ? 100 : 0) +
+                EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 : 0);
 
         internal int PracticeRewardHero
         {
@@ -38,8 +40,9 @@ namespace ESportsClub.Club
         {
             if (Node.action != "PracticeChess" || CurrentPracticeResult.HasValue ||
                 match?.Result is not { } finish || match.Input.Seed != current.practice.simulationSeed ||
-                match.Input.Opponent.TeamId != Practice.id ||
-                !match.Input.Player.Starters.Select(player => player.MemberId).SequenceEqual(TeamMembers().Take(5)))
+                match.Input.Opponent.TeamId != ActivePracticeOpponent.id ||
+                !match.Input.Player.Starters.Select(player => player.MemberId).SequenceEqual(TeamMembers().Take(5)) ||
+                !match.Input.Opponent.Starters.Select(player => player.MemberId).SequenceEqual(ActivePracticeOpponent.opponents.Select(member => member.id)))
                 return false;
 
             var frame = match.Capture();
@@ -63,6 +66,8 @@ namespace ESportsClub.Club
         {
             if (Node.action != "PracticeResult" || !CurrentPracticeResult.HasValue)
                 return false;
+            if (IsEveningPractice)
+                return ConfirmEveningPracticeResult();
             Commit(current, Node.next[0]);
             return true;
         }
@@ -75,36 +80,64 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal float PracticeExperienceReward(int member)
+        internal float PracticeExperienceReward(int member) => CurrentPracticeResult is { } result
+            ? PracticeExperienceFor(ActivePracticeOpponent, result.Won, current.practice, member,
+                IsEveningPractice ? SettledMemberLevel : OriginalMemberLevel) : 0f;
+
+        internal float SettledPracticeExperience(int member) => OpeningPracticeExperience(member) + EveningPracticeExperience(member);
+
+        private float OpeningPracticeExperience(int member) => OpeningPracticeResult.tick != 0
+            ? PracticeExperienceFor(Practice, OpeningPracticeResult.Won, OpeningPracticeLineup, member, OriginalMemberLevel) : 0f;
+
+        private int OriginalMemberLevel(int id) => id == 0 ? PlayerRole.level : PracticeMember(id).level;
+
+        internal int SettledMemberLevel(int member)
         {
-            if (CurrentPracticeResult is not { } result)
-                return 0f;
-            var starters = TeamMembers().Take(5);
-            if (!starters.Contains(member))
-                return 0f;
-            // UICareerMatchResult divides the opponents' output among eligible starters.
-            float maximumLevel = Practice.opponents.Average(opponent => (float)opponent.level) + 5f;
-            int Level(int id) => id == 0 ? PlayerRole.level : PracticeMember(id).level;
-            if (Level(member) > maximumLevel)
-                return 0f;
-            float perOpponent = result.Won ? 5f : 2f;
-            return Practice.opponents.Sum(opponent => perOpponent * Mathf.Pow(1.1f, opponent.level - 1)) /
-                starters.Count(id => Level(id) <= maximumLevel);
+            int level = OriginalMemberLevel(member);
+            int training = (current.training.settled ? Training.plan.exp : 0) +
+                (current.morningTraining.settled ? Training.plan.exp : 0);
+            float experience = training + SettledPracticeExperience(member);
+            while (experience >= ExperienceForLevel(level))
+            {
+                experience -= ExperienceForLevel(level);
+                level++;
+            }
+            return level;
         }
+
+        private static float PracticeExperienceFor(PracticeDefinition opponent, bool won, PracticeProgress practice,
+            int member, Func<int, int> level)
+        {
+            var starters = practice.lineup.Take(5);
+            float maximumLevel = opponent.opponents.Average(enemy => (float)enemy.level) + 5f;
+            if (!starters.Contains(member) || level(member) > maximumLevel)
+                return 0f;
+            return PracticeExperiencePool(opponent, won) / starters.Count(id => level(id) <= maximumLevel);
+        }
+
+        private static float PracticeExperiencePool(PracticeDefinition opponent, bool won) =>
+            opponent.opponents.Sum(member => (won ? 5f : 2f) * Mathf.Pow(1.1f, member.level - 1));
 
         internal static float ExperienceForLevel(int level) => Mathf.CeilToInt(18f * Mathf.Pow(1.1f, level - 1));
 
         private static bool ValidPracticeResult(Checkpoint save)
         {
             var result = save.practiceResult;
-            if (save.node != "practice:result" && !IsThirdDay(save.node))
+            bool evening = IsEveningPracticeNode(save.node);
+            bool needsResult = evening ? save.node == "evening3:result" : save.node == "practice:result" || IsThirdDay(save.node);
+            if (!needsResult)
                 return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
                     result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
 
+            return ValidFinishedPractice(result, save.practice.simulationSeed, evening ? float.MaxValue : Training.startingStressLimit);
+        }
+
+        private static bool ValidFinishedPractice(PracticeResultProgress result, int seed, float stressLimit)
+        {
             const int lastTick = 7200 / LegacyMobaMatchClock.SecondsPerTick;
-            if (save.practice.simulationSeed <= 0 || result.tick <= LegacyMobaMatchClock.StartingTick ||
+            if (seed <= 0 || result.tick <= LegacyMobaMatchClock.StartingTick ||
                 result.tick > lastTick || (uint)result.winnerSide >= 2 || result.blueKills < 0 || result.redKills < 0 ||
-                !(result.playerStress >= 0f && result.playerStress <= Training.startingStressLimit))
+                !(result.playerStress >= 0f && result.playerStress <= stressLimit))
                 return false;
             return result.reason switch
             {
