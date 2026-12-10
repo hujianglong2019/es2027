@@ -7,6 +7,7 @@ using ESportsClub.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
 
 namespace ESportsClub.Editor
@@ -25,6 +26,23 @@ namespace ESportsClub.Editor
                     Require(button != null && button.isActiveAndEnabled && button.IsInteractable(),
                         $"FPS validation cannot click {button?.name ?? "missing button"}.");
                     button.onClick.Invoke();
+                }
+
+                void PointerClick(Button control)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var rect = (RectTransform)control.transform;
+                    var canvas = control.GetComponentInParent<Canvas>();
+                    var data = new PointerEventData(EventSystem.current)
+                    {
+                        button = PointerEventData.InputButton.Left,
+                        position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, rect.TransformPoint(rect.rect.center))
+                    };
+                    var hits = new System.Collections.Generic.List<RaycastResult>();
+                    EventSystem.current.RaycastAll(data, hits);
+                    Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
+                        $"Original FPS pointer target {control.name} at {data.position} in {Screen.width}x{Screen.height}, bounds {rect.rect}, parent {((RectTransform)rect.parent).rect}. Hits: {string.Join(", ", hits.Take(5).Select(hit => hit.gameObject.name))}.");
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, ExecuteEvents.pointerClickHandler);
                 }
 
                 Transform View(string name) => host.transform.Find(name);
@@ -122,18 +140,19 @@ namespace ESportsClub.Editor
                 Click(secondRow.GetComponent<Button>());
                 Require(secondRow.Find("selected").gameObject.activeSelf, "A roster selection highlights its original row.");
                 var tacticButton = spectator.Find("Btn_Setting").GetComponent<Button>();
-                Click(tacticButton);
+                PointerClick(tacticButton);
+                yield return null;
                 var tactics = spectator.Find("FPS Round Tactics");
                 Require(tactics != null && !play.IsInteractable(), "The original tactics panel must pause spectator controls.");
                 var choiceList = tactics.Find("My_Tactic/Scroll View/Viewport/Content");
                 var choice = choiceList.GetComponentsInChildren<Button>().First(button =>
                     button.name.StartsWith("Tactic ", StringComparison.Ordinal) &&
                     !button.transform.Find("select").gameObject.activeSelf);
-                Click(choice);
+                PointerClick(choice);
                 int chosenTactic = int.Parse(choice.name.Substring("Tactic ".Length));
                 string chosenName = choice.transform.Find("Text").GetComponent<Text>().text;
-                Click(tactics.Find("BuyTendency_Setting/ECO").GetComponent<Button>());
-                Click(tactics.Find("Btn_Finish").GetComponent<Button>());
+                PointerClick(tactics.Find("BuyTendency_Setting/ECO").GetComponent<Button>());
+                PointerClick(tactics.Find("Btn_Finish").GetComponent<Button>());
                 Require(!tactics.gameObject.activeSelf && play.IsInteractable(),
                     "Confirming must return to the previously paused match.");
                 Click(spectator.Find("Btn_Finish").GetComponent<Button>());
@@ -149,11 +168,12 @@ namespace ESportsClub.Editor
                 var instruction = result.Replay?.Commands.Single();
                 Require(result.MapId == picked.MapId && instruction?.TacticId == chosenTactic &&
                     instruction.BuyMode == LegacyFpsBuyMode.Eco, "The result must archive the map and the actual tactic and buy order.");
-                Click(page.Find("Watch FPS Replay").GetComponent<Button>());
+                PointerClick(page.Find("Watch FPS Replay").GetComponent<Button>());
+                yield return null;
                 var replay = View("FPS Replay");
                 Require(replay != null && !page.gameObject.activeSelf && !replay.Find("Btn_Setting").gameObject.activeSelf,
                     "Replay must reuse the selected map HUD and expose only playback controls.");
-                Click(replay.Find("GameController/Btn_NextRound").GetComponent<Button>());
+                PointerClick(replay.Find("GameController/Btn_NextRound").GetComponent<Button>());
                 LegacyFpsMatchFrame ReplayFrame() =>
                     (LegacyFpsMatchFrame)InvokeRegionalCup(ReadRegionalCup(home, "fpsSpectator"), "CaptureFrame");
                 deadline = Time.realtimeSinceStartup + 5;
@@ -161,7 +181,7 @@ namespace ESportsClub.Editor
                     yield return null;
                 Require(ReplayFrame().Round == instruction.Round && ReplayFrame().FirstTactic == chosenName,
                     "Seeking to the next round must reproduce the recorded tactic.");
-                Click(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
+                PointerClick(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
                 Require(ReplayFrame().Round == 1, "Previous round must restart the earlier round without a live match.");
                 Click(replay.Find("Btn_Finish").GetComponent<Button>());
                 Require(page.gameObject.activeSelf && ReferenceEquals(result, league.GetFpsMatchResult(fixture)),
