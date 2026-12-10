@@ -50,15 +50,15 @@ namespace ESportsClub.Editor
                 int openingMoney = (int)Property(career, "Money");
                 float openingExperience = Call<float>(career, "AccumulatedExperience", 0);
                 Require(!Call<bool>(career, "SelectPracticeOpponent", 104), "Unregistered opposition must remain unavailable.");
-                Require(Call<bool>(career, "SelectPracticeOpponent", 101) &&
-                    Call<bool>(Reopen(), "CancelEveningPractice") && !(bool)Property(Reopen(), "IsEveningPractice"),
-                    "The late pregame must be cancellable after reload, with the original Gaint practice restored.");
 
                 if (mixed)
                 {
                     career = Reopen();
                     FinishLadder(ref career);
                 }
+                Require(Call<bool>(career, "SelectPracticeOpponent", 101) &&
+                    Call<bool>(Reopen(), "CancelEveningPractice") && !(bool)Property(Reopen(), "IsEveningPractice"),
+                    "The late pregame must be cancellable after reload, with the original Gaint practice restored.");
                 bool verifiedFirstWin = false, verifiedRepeatWin = false;
                 int games = 0;
                 foreach (int opponent in new[] { 101, 102, 103, 101, 101 })
