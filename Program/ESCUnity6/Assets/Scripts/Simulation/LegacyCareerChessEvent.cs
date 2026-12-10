@@ -75,6 +75,8 @@ namespace ESportsClub.Simulation
 
     public sealed class LegacyCareerChessEventInput
     {
+        public const int RandomDefenderAttitude = -1;
+
         public LegacyCareerChessEventKind Kind { get; }
         public int AttackingSide { get; }
         public LegacyCareerChessLane Lane { get; }
@@ -92,7 +94,7 @@ namespace ESportsClub.Simulation
             bool isLateTeamfight = false, float blueDefenseAttitude = 0, float redDefenseAttitude = 0)
         {
             if ((uint)kind > (uint)LegacyCareerChessEventKind.Teamfight || (uint)attackingSide >= 2
-                || (uint)defenderAttitude >= 3 || (uint)lane > (uint)LegacyCareerChessLane.Bottom
+                || defenderAttitude is < RandomDefenderAttitude or >= 3 || (uint)lane > (uint)LegacyCareerChessLane.Bottom
                 || float.IsNaN(blueDefenseAttitude) || float.IsInfinity(blueDefenseAttitude)
                 || float.IsNaN(redDefenseAttitude) || float.IsInfinity(redDefenseAttitude))
                 throw new ArgumentException("Invalid original chess event.");

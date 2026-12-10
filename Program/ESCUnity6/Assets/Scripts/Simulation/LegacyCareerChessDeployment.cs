@@ -50,10 +50,16 @@ namespace ESportsClub.Simulation
                     FlipFormation(red);
                 }
             }
-            else if (input.AttackingSide == 0)
-                DeployAmbush(input.Blue, input.Red, input.AttackingSide, input.DefenderAttitude, out blue, out red);
             else
-                DeployAmbush(input.Red, input.Blue, input.AttackingSide, input.DefenderAttitude, out red, out blue);
+            {
+                // Ladder's defending attitude is drawn after selecting the obstacle map.
+                int attitude = input.DefenderAttitude == LegacyCareerChessEventInput.RandomDefenderAttitude
+                    ? LegacyCareerChessTerrain.Roll(random, 0, 3) : input.DefenderAttitude;
+                if (input.AttackingSide == 0)
+                    DeployAmbush(input.Blue, input.Red, input.AttackingSide, attitude, out blue, out red);
+                else
+                    DeployAmbush(input.Red, input.Blue, input.AttackingSide, attitude, out red, out blue);
+            }
 
             Slots = new Slot[blue.Length + red.Length];
             blue.CopyTo(Slots, 0);
