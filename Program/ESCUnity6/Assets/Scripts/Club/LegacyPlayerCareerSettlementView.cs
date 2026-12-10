@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyPlayerCareerSettlementView
+    {
+        private const string ResourcesPath = "PlayerCareer/Practice/";
+        private const float RevealInterval = .5f;
+        private const float RevealDuration = 1f;
+        private const float ExperienceWidth = 476f;
+
+        private readonly RectTransform root;
+        private readonly Font font;
+        private readonly Action<Func<bool>> progress;
+        private readonly List<ReceiptRow> rows = new();
+        private GameObject screen;
+        private LegacyPlayerCareer career;
+        private Button finish;
+        private AnimationClip nextDay, nextTime;
+        private GameObject dayPanel, timePanel;
+        private float elapsed;
+        private bool morningComplete;
+
+        internal LegacyPlayerCareerSettlementView(RectTransform root, Font font, Action<Func<bool>> progress) =>
+            (this.root, this.font, this.progress) = (root, font, progress);
+
+        internal void ShowResult(LegacyPlayerCareer state)
+        {
+            Hide();
+            career = state;
+            screen = Mount("match_result", "Original Player Career Match Result", root);
+            var items = (RectTransform)screen.transform.Find("Content/Viewport/Content");
+            var template = (RectTransform)items.Find("Player");
+            template.gameObject.SetActive(false);
+            items.Find("Rewards").gameObject.SetActive(false);
+
+            float y = 0f;
+            var money = (RectTransform)items.Find("Money");
+            money.gameObject.SetActive(state.PracticeMoneyReward > 0);
+            if (money.gameObject.activeSelf)
+            {
+                TextAt(money, "Content/Count").text = state.PracticeMoneyReward.ToString(CultureInfo.InvariantCulture);
+                Place(money, ref y);
+                Reveal(money);
+            }
+
+            foreach (int memberId in state.TeamMembers().Take(5))
+            {
+                var row = Object.Instantiate(template, items, false);
+                row.name = $"Player Career Match Reward {memberId}";
+                row.gameObject.SetActive(true);
+                Place(row, ref y);
+                BindPlayer(row.Find("Content"), memberId);
+                Reveal(row);
+            }
+
+            items.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, y);
+            items.anchoredPosition = Vector2.zero;
+            var bar = Mount("receipt_bottom", "Original Player Career Result Controls", screen.transform);
+            TextAt(bar.transform, "Content/Money").text = state.Money.ToString("N0", CultureInfo.InvariantCulture);
+            TextAt(bar.transform, "Content/Date").text = state.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + "    晚上";
+            finish = bar.GetComponentInChildren<Button>(true);
+            finish.name = "Confirm Player Career Match Result";
+            finish.gameObject.SetActive(true);
+            finish.onClick.AddListener(Confirm);
+            Tick(0f);
+        }
+
+        internal void ShowMorning(LegacyPlayerCareer state)
+        {
+            Hide();
+            career = state;
+            screen = Mount("next_day", "Original Player Career Next Day", root);
+            nextDay = Resources.Load<AnimationClip>(ResourcesPath + "calendar_day");
+            nextTime = Resources.Load<AnimationClip>(ResourcesPath + "calendar_time");
+            dayPanel = screen.transform.Find("Day").gameObject;
+            timePanel = screen.transform.Find("Time").gameObject;
+            dayPanel.SetActive(true);
+            timePanel.SetActive(false);
+            var calendar = dayPanel.transform.Find("Days");
+            TextAt(dayPanel.transform, "Month").text = $"{state.Date.Month}月";
+            const string weekdays = "日一二三四五六";
+            for (int index = 0; index < calendar.childCount; index++)
+            {
+                var column = (RectTransform)calendar.Find($"DayItem{index}");
+                DateTime date = state.Date.AddDays(index - 4);
+                column.anchoredPosition = new Vector2(200 * (index - 3), 0);
+                TextAt(column, "Day").text = date.Day.ToString(CultureInfo.InvariantCulture);
+                TextAt(column, "Week").text = $"星期{weekdays[(int)date.DayOfWeek]}";
+                column.Find("Icon").gameObject.SetActive(false);
+            }
+            TextAt(timePanel.transform, "Content/Date").text = state.Date.ToString("MM/dd", CultureInfo.InvariantCulture);
+            TextAt(timePanel.transform, "Content/Text").text = "上午";
+            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(false);
+            timePanel.transform.Find("Bg/Sun").gameObject.SetActive(true);
+            Tick(0f);
+        }
+
+        internal void Tick(float delta)
+        {
+            if (screen == null)
+                return;
+            elapsed += delta;
+            if (nextDay == null)
+            {
+                for (int index = 0; index < rows.Count; index++)
+                    rows[index].Show(Mathf.Clamp01((elapsed - index * RevealInterval) / RevealDuration));
+                return;
+            }
+
+            if (elapsed < nextDay.length)
+            {
+                nextDay.SampleAnimation(screen, elapsed);
+                return;
+            }
+
+            dayPanel.SetActive(false);
+            timePanel.SetActive(true);
+            float afterDay = elapsed - nextDay.length;
+            nextTime.SampleAnimation(screen, Mathf.Min(afterDay, nextTime.length));
+            if (!morningComplete && afterDay >= nextTime.length)
+            {
+                morningComplete = true;
+                progress(career.ContinuePracticeMorning);
+            }
+        }
+
+        internal bool TryConfirm()
+        {
+            if (morningComplete)
+            {
+                progress(career.ContinuePracticeMorning);
+                return true;
+            }
+            if (finish == null || !finish.gameObject.activeInHierarchy)
+                return false;
+            Confirm();
+            return true;
+        }
+
+        internal void Hide()
+        {
+            if (screen != null)
+            {
+                screen.SetActive(false);
+                Object.Destroy(screen);
+            }
+            screen = null;
+            finish = null;
+            nextDay = nextTime = null;
+            dayPanel = timePanel = null;
+            elapsed = 0f;
+            morningComplete = false;
+            rows.Clear();
+        }
+
+        private void Confirm() => progress(career.ConfirmPracticeResult);
+
+        private void BindPlayer(Transform player, int memberId)
+        {
+            var info = career.PracticeMember(memberId);
+            int level = memberId == 0 ? career.PlayerRole.level : info.level;
+            string name = memberId == 0 ? career.PlayerNickname : info.nickname;
+            TextAt(player, "Level").text = $"{name}    Lv.{level}";
+            player.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(info.portrait);
+
+            var experience = player.Find("EXP");
+            int baseExperience = career.GameExperience(memberId);
+            int reward = Mathf.FloorToInt(career.PracticeExperienceReward(memberId));
+            float goal = LegacyPlayerCareer.ExperienceForLevel(level);
+            TextAt(experience, "Text").text = "选手经验";
+            TextAt(experience, "ExpText").text = $"+{reward}";
+            var baseBar = (RectTransform)experience.Find("ProgressBg/Base");
+            var rewardBar = (RectTransform)experience.Find("ProgressBg/Add");
+            baseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Clamp01(baseExperience / goal) * ExperienceWidth);
+            rewardBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Clamp01((baseExperience + reward) / goal) * ExperienceWidth);
+            experience.Find("LevelUp").gameObject.SetActive(baseExperience + reward >= goal);
+
+            var heroes = player.Find("Hero");
+            var specific = heroes.Find("Specific");
+            heroes.gameObject.SetActive(memberId == 0 && career.PracticeUnderstandingReward > 0);
+            heroes.Find("Common").gameObject.SetActive(false);
+            if (!heroes.gameObject.activeSelf)
+                return;
+            specific.gameObject.SetActive(true);
+            TextAt(specific, "Text").text = "专用英雄理解";
+            TextAt(specific, "Understand").text = $"+{career.PracticeUnderstandingReward}";
+            var hero = LegacyPlayerCareer.Training.heroes.Single(item => item.id == career.PracticeRewardHero);
+            TextAt(specific, "Hero/Name").text = hero.name;
+            TextAt(specific, "Hero/UnderstandCount").text = career.HeroUnderstanding(hero.id).ToString(CultureInfo.InvariantCulture);
+            specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
+            specific.Find("Hero/Level").gameObject.SetActive(false);
+            specific.Find("Hero/Select").gameObject.SetActive(false);
+        }
+
+        private GameObject Mount(string path, string name, Transform parent)
+        {
+            var item = Object.Instantiate(Resources.Load<GameObject>(ResourcesPath + path), parent, false);
+            item.name = name;
+            item.SetActive(true);
+            item.transform.SetAsLastSibling();
+            foreach (var label in item.GetComponentsInChildren<Text>(true))
+                label.font = font;
+            return item;
+        }
+
+        private static Text TextAt(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
+
+        private static void Place(RectTransform item, ref float y)
+        {
+            item.anchorMin = item.anchorMax = new Vector2(.5f, 1f);
+            item.pivot = new Vector2(.5f, 1f);
+            item.anchoredPosition = new Vector2(0, -y);
+            y += item.sizeDelta.y;
+        }
+
+        private void Reveal(RectTransform item)
+        {
+            if (!item.TryGetComponent<CanvasGroup>(out var canvas))
+                canvas = item.gameObject.AddComponent<CanvasGroup>();
+            rows.Add(new ReceiptRow(canvas, (RectTransform)item.Find("Content")));
+        }
+
+        private readonly struct ReceiptRow
+        {
+            private readonly CanvasGroup group;
+            private readonly RectTransform content;
+            private readonly Vector2 original;
+
+            internal ReceiptRow(CanvasGroup group, RectTransform content) =>
+                (this.group, this.content, original) = (group, content, content.anchoredPosition);
+
+            internal void Show(float fraction)
+            {
+                float ease = 1f - (1f - fraction) * (1f - fraction);
+                group.alpha = ease;
+                content.anchoredPosition = original + Vector2.left * (200f * (1f - ease));
+            }
+        }
+    }
+}

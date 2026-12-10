@@ -138,6 +138,8 @@ namespace ESportsClub.Club
         private static bool ValidPractice(Checkpoint save)
         {
             var state = save.practice;
+            if (!ValidPracticeResult(save))
+                return false;
             if (SetupStage(save.node) == 0 && save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial"))
                 return state.opponent == 0 && (state.lineup?.Length ?? 0) == 0 && (state.bans?.Length ?? 0) == 0 &&
                     (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto &&
@@ -158,7 +160,7 @@ namespace ESportsClub.Club
         {
             "practice:tutorial" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
                 (state.draftTurn == 0 || state.draftSeed > 0),
-            "practice:duty" or "practice:talents" or "practice:tactics" or "practice:chess" => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
+            _ when SetupStage(node) != 0 => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
             _ => state.draftSeed == 0 && state.draftTurn == 0
         };
 

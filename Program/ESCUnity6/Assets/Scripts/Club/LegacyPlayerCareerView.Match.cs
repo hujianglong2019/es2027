@@ -33,7 +33,10 @@ namespace ESportsClub.Club
 
         internal void AdvancePracticeMatch(float delta)
         {
-            if (!root.gameObject.activeInHierarchy || practiceMatchStopped)
+            if (!root.gameObject.activeInHierarchy)
+                return;
+            settlement?.Tick(delta);
+            if (practiceMatchStopped)
                 return;
             if (practiceLoading != null)
             {
@@ -84,11 +87,24 @@ namespace ESportsClub.Club
                 if (!advanced)
                 {
                     practiceMatchStopped = true;
-                    if (practiceMatch.Result is { } result)
-                        practiceSpectator.ShowActivity(result.WinnerSide == 0
-                            ? $"{career.TeamName} 获胜" : $"{LegacyPlayerCareer.Practice.name} 获胜");
+                    if (practiceMatch.Result.HasValue)
+                        FinishPracticeMatch();
                     break;
                 }
+            }
+        }
+
+        private void FinishPracticeMatch()
+        {
+            try
+            {
+                if (career.RecordPracticeResult(practiceMatch))
+                    RenderStory();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                practiceSpectator.ShowActivity("训练赛结果保存失败，请检查存档目录后重试。");
+                practiceSpectator.SetResultRetry(FinishPracticeMatch);
             }
         }
 

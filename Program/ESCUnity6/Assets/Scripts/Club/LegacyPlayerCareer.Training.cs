@@ -51,9 +51,16 @@ namespace ESportsClub.Club
             node == "afternoonComplete";
 
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
-        internal int Stamina => Original.startingStamina - (current.training.charged ? Training.plan.stamina : 0);
-        internal int GameExperience(int memberId) => current.training.settled && TeamMembers().Contains(memberId) ? Training.plan.exp : 0;
-        internal int HeroUnderstanding(int heroId) => current.training.settled && current.training.hero == heroId ? Training.plan.understand : 0;
+        internal int Stamina => Original.startingStamina -
+            (current.training.charged && !IsThirdMorning(Node.id) ? Training.plan.stamina : 0);
+        internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
+        internal float AccumulatedExperience(int memberId) =>
+            (current.training.settled && TeamMembers().Contains(memberId) ? Training.plan.exp : 0) +
+            (IsThirdMorning(Node.id) ? PracticeExperienceReward(memberId) : 0f);
+        internal int HeroUnderstanding(int heroId) =>
+            (current.training.settled && current.training.hero == heroId ? Training.plan.understand : 0) +
+            (IsThirdMorning(Node.id) && CurrentPracticeResult.HasValue && PracticeRewardHero == heroId && heroId != 0
+                ? PracticeUnderstandingReward : 0);
         internal int ResearchStep => current.researchStep;
 
         internal bool ChooseTrainingPlan(int planId)
@@ -123,7 +130,7 @@ namespace ESportsClub.Club
             if (save.node is "training:stamina" or "training:end03" or "midday:12" or "midday:14" or "midday:16")
                 return HasSelection() && progress.charged && progress.settled &&
                     (save.node == "midday:16" ? (uint)save.researchStep < Training.tutorial.Length : save.researchStep == 0);
-            if (IsEvening(save.node) || save.node is "midday:20" or "midday:22" or "midday:24" or "afternoonComplete")
+            if (IsEvening(save.node) || IsThirdMorning(save.node) || save.node is "midday:20" or "midday:22" or "midday:24" or "afternoonComplete")
                 return HasSelection() && progress.charged && progress.settled && save.researchStep == Training.tutorial.Length;
             return progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled && save.researchStep == 0;
 

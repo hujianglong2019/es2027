@@ -88,6 +88,27 @@ namespace ESportsClub.Editor
         {
             var match = CreatePractice(0, playerBenched);
             var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
+            var (events, playerMoves, playerAttacks) = ResolveMatch(match);
+            var result = Read(match, "Result");
+            Require(result is LegacyMobaMatchClock.Finish && events.Any(e => e.Kind == LegacyCareerChessEventKind.Gank) &&
+                events.Any(e => e.Kind == LegacyCareerChessEventKind.Teamfight && e.Tick >= 300 && !e.DeepLate) &&
+                events.Any(e => e.DeepLate),
+                "The continued original career maps and battles must naturally reach a terminal result.");
+            var finish = (LegacyMobaMatchClock.Finish)result;
+            Require(finish.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed &&
+                field.GetTower(1 - finish.WinnerSide, LegacyMobaTowerType.Nexus).IsDead && !(bool)Invoke(match, "AdvanceTick"),
+                "The seeded practice must finish and stop ticking on actual opposing nexus destruction.");
+            Require(playerBenched ? playerMoves == 0 && playerAttacks == 0 : playerMoves > 0 && playerAttacks > 0,
+                "The starting-player run must move and attack with the actual player piece.");
+            Debug.Log($"Gaint practice finished at tick {field.TickCount}, {finish.Reason}, winner side {finish.WinnerSide}. " +
+                $"Player moves {playerMoves}, attacks {playerAttacks}. " +
+                $"Events {string.Join(", ", events.Select(e => $"{e.Kind}@{e.Tick}{(e.DeepLate ? " deep late" : "")}"))}.");
+        }
+
+        internal static (List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)> Events, int Moves, int Attacks)
+            ResolveMatch(object match)
+        {
+            var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
             var events = new List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)>();
             int playerMoves = 0, playerAttacks = 0;
             while (Read(match, "Result") == null && field.TickCount < 2400)
@@ -108,20 +129,7 @@ namespace ESportsClub.Editor
                     $"Practice must resolve the board's actual outcome at tick {field.TickCount}.");
                 events.Add((outcome.Kind, field.TickCount, request.IsLateTeamfight));
             }
-            var result = Read(match, "Result");
-            Require(result is LegacyMobaMatchClock.Finish && events.Any(e => e.Kind == LegacyCareerChessEventKind.Gank) &&
-                events.Any(e => e.Kind == LegacyCareerChessEventKind.Teamfight && e.Tick >= 300 && !e.DeepLate) &&
-                events.Any(e => e.DeepLate),
-                "The continued original career maps and battles must naturally reach a terminal result.");
-            var finish = (LegacyMobaMatchClock.Finish)result;
-            Require(finish.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed &&
-                field.GetTower(1 - finish.WinnerSide, LegacyMobaTowerType.Nexus).IsDead && !(bool)Invoke(match, "AdvanceTick"),
-                "The seeded practice must finish and stop ticking on actual opposing nexus destruction.");
-            Require(playerBenched ? playerMoves == 0 && playerAttacks == 0 : playerMoves > 0 && playerAttacks > 0,
-                "The starting-player run must move and attack with the actual player piece.");
-            Debug.Log($"Gaint practice finished at tick {field.TickCount}, {finish.Reason}, winner side {finish.WinnerSide}. " +
-                $"Player moves {playerMoves}, attacks {playerAttacks}. " +
-                $"Events {string.Join(", ", events.Select(e => $"{e.Kind}@{e.Tick}{(e.DeepLate ? " deep late" : "")}"))}.");
+            return (events, playerMoves, playerAttacks);
         }
 
         private static LegacyCareerChessOutcome ResolveAiBoard(LegacyCareerChessBoard board)
@@ -184,17 +192,22 @@ namespace ESportsClub.Editor
             var assembly = typeof(LegacyOpeningLeague).Assembly;
             var careerType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
             var saveType = careerType.GetNestedType("Checkpoint", BindingFlags.NonPublic);
-            string json = "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"practice:chess\"," +
-                "\"name\":\"Career\",\"nickname\":\"Live\",\"team\":\"Practice\",\"logo\":\"teamlogo_1\"," +
-                "\"training\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true},\"researchStep\":20," +
-                "\"practice\":{\"opponent\":100,\"lineup\":[17,20,18,21," + (playerBenched ? "19,0" : "0,19") +
-                "],\"draftSeed\":1729,\"draftTurn\":16,\"setupUnlocked\":3,\"tactics\":[0,3,0,0,0,0,0,0,1," +
-                (playerBenched ? "0" : "1") + "]}}";
+            string json = PracticeFixture(simulationSeed, playerBenched);
             var saved = JsonUtility.FromJson(json, saveType);
             var constructor = careerType.GetConstructors(Instance).Single();
             var career = constructor.Invoke(new[] { null, saved });
             return Activator.CreateInstance(assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true),
                 Instance, null, new object[] { career, simulationSeed }, null);
+        }
+
+        internal static string PracticeFixture(int simulationSeed, bool playerBenched)
+        {
+            return "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"practice:chess\"," +
+                "\"name\":\"Career\",\"nickname\":\"Live\",\"team\":\"Practice\",\"logo\":\"teamlogo_1\"," +
+                "\"training\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true},\"researchStep\":20," +
+                "\"practice\":{\"opponent\":100,\"lineup\":[17,20,18,21," + (playerBenched ? "19,0" : "0,19") +
+                "],\"draftSeed\":1729,\"draftTurn\":16,\"setupUnlocked\":3,\"tactics\":[0,3,0,0,0,0,0,0,1," +
+                (playerBenched ? "0" : "1") + "],\"simulationSeed\":" + simulationSeed + "}}";
         }
 
         private static object Read(object target, string property) =>

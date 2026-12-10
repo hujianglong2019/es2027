@@ -19,7 +19,7 @@ namespace ESportsClub.Club
         private readonly Score[] scores = new Score[2];
         private readonly PlayerRow[] rows = new PlayerRow[10];
         private readonly BattlefieldMap map;
-        private readonly Button pause;
+        private readonly Button pause, back;
         private readonly Sprite playIcon, pauseIcon, encounterIcon;
 
         internal bool Paused { get; private set; }
@@ -93,7 +93,7 @@ namespace ESportsClub.Club
             var toolbar = bar.Find("BTN");
             foreach (string button in new[] { "Btn_Finish", "Btn_Statistic", "Btn_Economic", "Btn_Tactic" })
                 toolbar.Find(button).gameObject.SetActive(false);
-            var back = bar.Find("Btn_Back").GetComponent<Button>();
+            back = bar.Find("Btn_Back").GetComponent<Button>();
             back.gameObject.SetActive(true);
             back.transform.Find("Text").GetComponent<Text>().text = "返回生涯";
             back.onClick.AddListener(close.Invoke);
@@ -132,6 +132,13 @@ namespace ESportsClub.Club
         }
 
         internal void ShowActivity(string text) => notice.text = text;
+
+        internal void SetResultRetry(Action retry)
+        {
+            back.transform.Find("Text").GetComponent<Text>().text = "重试保存";
+            back.onClick.RemoveAllListeners();
+            back.onClick.AddListener(retry.Invoke);
+        }
 
         internal void MarkEncounter(Vector2Int? position)
         {

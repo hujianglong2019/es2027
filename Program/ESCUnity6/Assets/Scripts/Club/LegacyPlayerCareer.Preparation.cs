@@ -213,7 +213,8 @@ namespace ESportsClub.Club
             "practice:duty" => FirstSetupStage,
             "practice:talents" => 2,
             "practice:tactics" => LastSetupStage,
-            "practice:chess" => ChessStage,
+            "practice:chess" or "practice:result" => ChessStage,
+            _ when IsThirdMorning(node) => ChessStage,
             _ => 0
         };
 

@@ -453,6 +453,27 @@
     {
       "id": "practice:chess",
       "action": "PracticeChess",
+      "next": [
+        "practice:result"
+      ]
+    },
+    {
+      "id": "practice:result",
+      "action": "PracticeResult",
+      "next": [
+        "morning3:transition"
+      ]
+    },
+    {
+      "id": "morning3:transition",
+      "action": "PracticeNextMorning",
+      "next": [
+        "morning3:base"
+      ]
+    },
+    {
+      "id": "morning3:base",
+      "action": "OpenMap",
       "next": []
     }
   ],

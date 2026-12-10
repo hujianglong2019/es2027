@@ -38,6 +38,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerPracticeView practice;
         private LegacyPlayerCareerDraftView draft;
         private LegacyPlayerCareerPreparationView preparation;
+        private LegacyPlayerCareerSettlementView settlement;
         private Action<Action> loadProfile;
         private int page, logoIndex;
 
@@ -201,7 +202,11 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(false);
         }
 
-        internal void ConfirmPreparationFromKeyboard() => preparation?.ConfirmFromKeyboard();
+        internal void ConfirmPreparationFromKeyboard()
+        {
+            if (settlement?.TryConfirm() != true)
+                preparation?.ConfirmFromKeyboard();
+        }
 
         internal void SetProfileLoading(Action<Action> loading) => loadProfile = loading;
 
@@ -340,6 +345,18 @@ namespace ESportsClub.Club
                 return;
             }
 
+            if (node.action is "PracticeResult" or "PracticeNextMorning")
+            {
+                SetPanel(null);
+                settlement ??= new LegacyPlayerCareerSettlementView(root, font, move => Progress(move));
+                if (node.action == "PracticeResult")
+                    settlement.ShowResult(career);
+                else
+                    settlement.ShowMorning(career);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
+
             SetPanel(story);
             string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ? "  晚上" :
                 LegacyPlayerCareer.IsAfternoon(node.id) ? "  中午" : "  上午";
@@ -347,7 +364,7 @@ namespace ESportsClub.Club
             var role = career.PlayerRole;
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
-                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {rules.startingMoney}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
+                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
             if (career.GameExperience(0) > 0 && career.TrainedHero is { } trained)
                 profile.text += $"\n选手经验 {career.GameExperience(0)}   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
             if (!string.IsNullOrEmpty(career.TeamName))
@@ -420,6 +437,7 @@ namespace ESportsClub.Club
             practice?.Hide();
             draft?.Hide();
             preparation?.Hide();
+            settlement?.Hide();
         }
 
         private static RectTransform Load(string name, Transform parent) =>
