@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using ESportsClub.Club;
@@ -24,8 +25,11 @@ namespace ESportsClub.Editor
             league.Settings.SetEmailEnabled(Email.LeagueSponsorGet, false);
             league.Settings.SetEmailEnabled(Email.MatchResult, true);
             league.Settings.SetEmailAutoConfirmed(Email.MatchResult, false);
+            league.Settings.SetEmailEnabled(Email.MatchPreAnalyze, true);
+            league.Settings.SetEmailAutoConfirmed(Email.MatchPreAnalyze, false);
 
             var days = league.FriendlyFixtures.Select(fixture => fixture.Date.Date).Append(new DateTime(2017, 2, 3)).ToArray();
+            InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "AdvanceThrough", days[0].AddDays(-1));
             var friendly = PlayFpsMailFixture(league, days[0], 20272);
             Require(friendly.Fixture.IsFriendly && friendly.MapId == 4 && FpsMailCount(league, days[0].AddDays(-1)) == 0 &&
                 FpsMailCount(league, days[0]) == 1 && (bool)ReadRegionalCup(league, "MandatoryClubMailPending"),
@@ -75,9 +79,25 @@ namespace ESportsClub.Editor
 
                 league.Settings.SetEmailEnabled(Email.MatchResult, true);
                 league.Settings.SetEmailAutoConfirmed(Email.MatchResult, true);
+                var analysisDay = days[2].AddDays(-1);
+                var upcoming = league.GetDuePlayerFixture(days[2], _ => false);
+                InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "AdvanceThrough", analysisDay);
+                (league, _) = Reload(league, analysisDay);
+                Show(league, analysisDay);
+                var preview = home.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Content_PreGameAnelyze");
+                string title = preview.Find("NextTeam/value").GetComponent<Text>().text;
+                Require(title == $"下一场比赛 {league.Teams.Single(team => team.Id == upcoming.Team2Id).Name}" &&
+                    Enumerable.Range(0, 5).All(slot => preview.Find("DetailMember/bg").GetChild(slot).Find("head").GetComponent<Image>().sprite != null) &&
+                    preview.Find("KeyPlayer/bg/UICompetitionKDA/Kill/Value").GetComponent<Text>().text == "0.0" &&
+                    ButtonNamed("Confirm Match Analysis Mail").IsInteractable(),
+                    "The original 800 must open exactly one day before league play with the actual opponent, five portraits and no prior league kills.");
+                ((Button)ReadRegionalCup(home, "continueButton")).onClick.Invoke();
+                Require((DateTime)ReadRegionalCup(home, "currentDate") == analysisDay,
+                    "The original FPS analysis must pause progression before the fixture until its confirmation.");
+                ButtonNamed("Confirm Match Analysis Mail").onClick.Invoke();
                 league.AdvanceAiMatchesThrough(days[2]);
-                var official = PlayFpsMailFixture(league, days[2], 20274);
-                Require(!official.Fixture.IsFriendly && FpsMailCount(league, days[2]) == 2,
+                var official = PlayFpsMailFixture(league, days[2], 20274, archiveStatistics: true);
+                Require(!official.Fixture.IsFriendly && FpsMailCount(league, days[2]) == 3,
                     "After re-enabling 801 the actual first league match must produce its own separate letter.");
                 Show(league, days[2]);
                 yield return null;
@@ -85,9 +105,31 @@ namespace ESportsClub.Editor
                 Require(!(bool)ReadRegionalCup(FpsLetter(league, days[2]), "Pending"),
                     "The original automatic response must confirm the FPS league result after opening it.");
                 (league, _) = Reload(league, days[2]);
-                Require(FpsMailCount(league, days[2]) == 2 && !(bool)ReadRegionalCup(FpsLetter(league, days[2]), "Pending"),
-                    "The automatic reply and both distinct results must survive the later checkpoint.");
-                Debug.Log("Original FPS 801 passed: native friendly and league results, archived score click, mandatory and automatic confirmation, disabled settings, and old Train save.");
+                Require(FpsMailCount(league, days[2]) == 3 && !(bool)ReadRegionalCup(FpsLetter(league, days[2]), "Pending") &&
+                    !(bool)ReadRegionalCup(FpsLetter(league, analysisDay), "Pending"),
+                    "Both replies and their separate analysis and result letters must survive the later checkpoint.");
+                var statistics = FpsArchivedResult(league, days[2]).Statistics;
+                Require(statistics.FirstTeam.Name == club.Name && statistics.FirstTeam.BadgeFigure == club.BadgeFigure &&
+                    statistics.Players.Select(FpsMailPlayerKey).SequenceEqual(official.Statistics.Players.Select(FpsMailPlayerKey)) &&
+                    FpsArchivedResult(league, days[0]).Statistics == null,
+                    "The checkpoint must restore all ten native statistic rows and preserve the earlier score-only fixture.");
+                Show(league, days[2]);
+                InvokeRegionalCup(home, "OpenEmail");
+                ButtonNamed("GameStat").onClick.Invoke();
+                page = host.transform.Find("FPS Match Result");
+                var player = statistics.Players[0];
+                var statisticsRow = page.Find("Common/Statistics/team1/player1");
+                Require(statisticsRow.gameObject.activeInHierarchy && statisticsRow.Find("k").GetComponent<Text>().text == player.Kills.ToString() &&
+                    statisticsRow.Find("Rating").GetComponent<Text>().text == player.Rating.ToString("0.00", CultureInfo.InvariantCulture),
+                    "The 801 data button must reopen actual round statistics from the checkpoint without playing the match again.");
+                page.Find("Btn_Finish").GetComponent<Button>().onClick.Invoke();
+                ValidateFpsAnalysisAi(league, days[2], 17729);
+                var formerOpponent = statistics.Players.First(item => item.Side == 1);
+                var sameOpponentKda = ((int, int, int))InvokeRegionalCup(league, "GetFpsMailSeasonKda",
+                    FpsArchivedResult(league, days[2]).Fixture, formerOpponent.MemberId, days[2]);
+                Require(sameOpponentKda == (formerOpponent.Kills / 2, formerOpponent.Deaths / 2, formerOpponent.Assists / 2),
+                    "When the opposing starter played our club, the season forecast must use that actual archived result.");
+                Debug.Log("Original FPS 800/801 passed: linked native scorecard, series-day forecast and confirmation, original AI K/D/A, persisted replies, and old score-only Train save.");
             }
             finally
             {
@@ -95,7 +137,8 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static LegacyOpeningFpsMatchResult PlayFpsMailFixture(LegacyOpeningLeague league, DateTime day, int seed)
+        private static LegacyOpeningFpsMatchResult PlayFpsMailFixture(LegacyOpeningLeague league, DateTime day, int seed,
+            bool archiveStatistics = false)
         {
             var fixture = league.GetDuePlayerFixture(day, _ => false);
             Require(fixture != null, $"An original FPS fixture must be due on {day:yyyy-MM-dd}.");
@@ -110,11 +153,44 @@ namespace ESportsClub.Editor
                 if (simulation.Rounds.Count > (frame.LastRound?.Round ?? 0))
                     frame = simulation.Capture();
             }
+            var first = league.Teams.Single(team => team.Id == fixture.Team1Id);
+            var second = league.Teams.Single(team => team.Id == fixture.Team2Id);
+            var statistics = archiveStatistics ? LegacyOpeningFpsScorecard.Capture(frame, first, second) : null;
             Require(frame.WinnerSide.HasValue && !league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, 6) &&
-                league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore) &&
+                league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, statistics: statistics) &&
                 !league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore),
                 "The native final may settle the correct FPS fixture only once, on an original map.");
+            if (statistics != null)
+                foreach (var pair in frame.Players.Zip(statistics.Players, (live, saved) => (live, saved)))
+                    Require((pair.live.Kills, pair.live.Deaths, pair.live.Assists, pair.live.Shots, pair.live.Hits,
+                        pair.live.Headshots, pair.live.HeadshotKills, pair.live.TotalSpend, pair.live.Damage, pair.live.Rating) ==
+                        (pair.saved.Kills, pair.saved.Deaths, pair.saved.Assists, pair.saved.Shots, pair.saved.Hits,
+                        pair.saved.Headshots, pair.saved.HeadshotKills, pair.saved.TotalSpend, pair.saved.Damage, pair.saved.Rating),
+                        "The scorecard must retain each 801 stat directly from the actual final frame.");
             return league.GetFpsMatchResult(fixture);
+        }
+
+        private static (int, int, string, string, string, int, int, int, int, int, int, int, int, float, float)
+            FpsMailPlayerKey(LegacyOpeningFpsScorecard.Player player) =>
+            (player.MemberId, player.Slot, player.Nickname, player.Figure, player.CustomFigure, player.Kills, player.Deaths, player.Assists,
+                player.Shots, player.Hits, player.Headshots, player.HeadshotKills, player.TotalSpend, player.Damage, player.Rating);
+
+        private static void ValidateFpsAnalysisAi(LegacyOpeningLeague league, DateTime settled, int gameSeed)
+        {
+            var next = league.GetNextPlayerFixture(settled, _ => false);
+            var opposition = league.Teams.Single(team => team.Id == next.Team2Id);
+            var aiFixture = league.GetAiFixturesOn(settled).Single(fixture => fixture.ScheduledClub1Id == opposition.OriginalSlotClubId ||
+                fixture.ScheduledClub2Id == opposition.OriginalSlotClubId);
+            var sourceRandom = new LegacyMobaRandom(unchecked((gameSeed * 397 ^ aiFixture.SeasonId ^ (aiFixture.MatchId + 1)) & int.MaxValue));
+            sourceRandom.Next();
+            sourceRandom.Next();
+            if (aiFixture.ScheduledClub2Id == opposition.OriginalSlotClubId)
+                for (int i = 0; i < 3; i++)
+                    sourceRandom.Next();
+            var expected = ((10 + sourceRandom.Next() % 30) / 2, sourceRandom.Next() % 30 / 2, sourceRandom.Next() % 20 / 2);
+            var restored = ((int, int, int))InvokeRegionalCup(league, "GetFpsMailSeasonKda", next, opposition.Members[0].Id, settled);
+            Require(expected == restored && restored.Item1 > 0,
+                $"The next opponent's AI K/D/A must replay original FPS bounds, draw order and season divisor after reload. {expected} vs {restored}.");
         }
 
         private static LegacyOpeningFpsMatchResult FpsArchivedResult(LegacyOpeningLeague league, DateTime day) =>
