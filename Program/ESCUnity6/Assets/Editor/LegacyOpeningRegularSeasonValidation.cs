@@ -138,6 +138,27 @@ namespace ESportsClub.Editor
                 yield return springPlayoffs.Current;
         }
 
+        internal static IEnumerator ValidatePromotedSummer2017()
+        {
+            var spring = CreateLeague();
+            SettleControlledRegularSeason(spring, false);
+            var (league, day) = Reload(spring, spring.NextSeasonStartDate, withoutTopLeague: true);
+            Require(league.GetEnrolledLeagueId(day) == 221, "The spring champion must start summer in division 221.");
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
+                var summer = ValidateSummerSeason(home, advance, league, day);
+                while (summer.MoveNext())
+                    yield return summer.Current;
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
         private static IEnumerator ValidateSummerSeason(LegacyOpeningHomeView home, Button advance, LegacyOpeningLeague league, DateTime nextDay)
         {
             int leagueId = league.GetEnrolledLeagueId(nextDay);
@@ -278,19 +299,29 @@ namespace ESportsClub.Editor
             var finalMatchDay = schedule[^1].Date.Date;
             var close = finalMatchDay.AddDays(1);
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, finalMatchDay });
-            advance.onClick.Invoke();
-            deadline = Time.realtimeSinceStartupAsDouble + 8;
-            while ((DateTime)date.GetValue(home) != close && Time.realtimeSinceStartupAsDouble < deadline)
-                yield return null;
+            var healthMail = CareerButton(home, "Acknowledge Player Health Mail");
+            bool pendingHealthMail = healthMail?.IsInteractable() == true;
+            if (pendingHealthMail)
+            {
+                advance.onClick.Invoke();
+                Require((DateTime)date.GetValue(home) == finalMatchDay &&
+                    CareerButton(home, "Acknowledge Player Health Mail")?.IsInteractable() == true,
+                    "The season must stay on its last match date until the required health mail receives a response.");
+            }
+            var finishCalendar = ContinueSummer2019Calendar(home, advance, close);
+            while (finishCalendar.MoveNext())
+                yield return finishCalendar.Current;
             var (finalReload, finalDate) = Reload(restored, close);
             var finalTable = finalReload.GetStandings(finalDate);
             var followingFixture = finalReload.GetNextPlayerFixture(finalDate, _ => false);
-            Require((DateTime)date.GetValue(home) == close && finalDate == close && finalTable.SettledMatches == 132 &&
-                finalTable.SettledAiMatches == 110 && finalTable.Rows.All(row => row.Played == 22) &&
-                finalTable.Rows.SequenceEqual(restored.GetStandings(close).Rows) &&
-                (followingFixture == null || (followingFixture.IsPromotionPlayoff || followingFixture.IsRelegationPlayoff) &&
-                    followingFixture.Date == new DateTime(2017, 11, 28, 11, 0, 0)),
-                "The summer calendar must close with all 132 fixtures persisted and keep the actual final standings.");
+            Require(finalDate == close && finalTable.SettledMatches == 132 && finalTable.SettledAiMatches == 110 &&
+                finalTable.Rows.All(row => row.Played == 22) && finalTable.Rows.SequenceEqual(restored.GetStandings(close).Rows),
+                $"The summer checkpoint for {close:yyyy-MM-dd} must preserve all 132 results and the final standings.");
+            Require(followingFixture == null || (followingFixture.IsPromotionPlayoff || followingFixture.IsRelegationPlayoff) &&
+                followingFixture.Date == new DateTime(2017, 11, 28, 11, 0, 0),
+                "The ordinary summer schedule must end before the original November 28 playoffs.");
+            if (pendingHealthMail)
+                Debug.Log($"Summer division {leagueId} passed the required health mail gate and closed on {close:yyyy-MM-dd}.");
             foreach (int other in otherDivisions)
             {
                 var companion = finalReload.GetSummerStandings(other, finalDate);
