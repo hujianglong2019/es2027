@@ -33,12 +33,17 @@ namespace ESportsClub.Club
             detail.gameObject.name = "Player Career Evening Opponent Member";
             detail.supportRichText = false;
             detail.gameObject.SetActive(true);
-            TextAt(root.transform, "Bg/Title").text = "\u53cb\u8c0a\u8d5b\u5bf9\u624b";
-            LegacyOpeningCareerMenu.Bind(root.transform, "BtnConfirm", "Close Player Career Evening Opponents", () =>
+            detail.rectTransform.anchoredPosition += Vector2.up * 56f;
+            var title = TextAt(root.transform, "Bg/Title");
+            title.text = "\u53cb\u8c0a\u8d5b\u5bf9\u624b";
+            title.verticalOverflow = VerticalWrapMode.Overflow;
+            var back = LegacyOpeningCareerMenu.Bind(root.transform, "BtnConfirm", "Close Player Career Evening Opponents", () =>
             {
                 Hide();
                 close();
-            }).GetComponentInChildren<Text>(true).text = "\u8fd4\u56de";
+            });
+            back.transform.Find("Image").gameObject.SetActive(false);
+            back.GetComponentInChildren<Text>(true).text = "\u8fd4\u56de";
             portrait = Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
             Hide();
         }
