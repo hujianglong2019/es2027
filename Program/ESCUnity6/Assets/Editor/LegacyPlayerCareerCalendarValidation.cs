@@ -103,7 +103,11 @@ namespace ESportsClub.Editor
                 object panel = Activator.CreateInstance(panelType, Members, null, new object[]
                 {
                     canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
-                    (Action)(() => { }), (Action)(() => openedPractice++), (Action)(() => openedResearch++),
+                    (Action)(() => { }), (Action)(() =>
+                    {
+                        Require(Pass("TryOpenEveningPracticeOpponents"), "The coach entry must reserve today's authored opportunity.");
+                        openedPractice++;
+                    }), (Action)(() => openedResearch++),
                     (Action)(() => { }), (Action)(() => { })
                 }, null);
                 Require(Read<bool>(career, "CoachAppointmentAvailable"), "Source minimum level and 100 relation must offer the authored coach appointment.");
@@ -124,8 +128,13 @@ namespace ESportsClub.Editor
                 yield return null;
                 Click("Advance Player Career Coach Dialogue");
                 Click("Advance Player Career Coach Dialogue");
-                Require(openedPractice == 1 && Read<int>(career, "DailyPracticeRemaining") == 1,
+                Require(openedPractice == 1 && Read<int>(career, "DailyPracticeRemaining") == 0,
                     "The original coach dialogue must hand off one authored practice allowance.");
+                career = Reload();
+                Require(!Pass("TryOpenEveningPracticeOpponents") && Pass("SelectPracticeOpponent", 101) && Pass("CancelEveningPractice"),
+                    "Reopening a reserved selector and cancelling the pregame must retain the same booking.");
+                career = Reload();
+                Require(Read<int>(career, "DailyPracticeRemaining") == 0, "Backing out to the opponent picker must not restore another booking.");
                 int firstWinner = Play(101);
                 career = Reload();
                 Require(Read<int>(career, "DailyPracticeRemaining") == 0 && Read<int>(career, "CompletedEveningPracticeCount") == 1 &&
