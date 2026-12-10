@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -155,7 +156,71 @@ namespace ESportsClub.Editor
             while (EditorApplication.timeSinceStartup < wait) yield return null;
             Click("Back To Career Title");
             Require(root.Find("Main").gameObject.activeSelf, "The modes back button must restore the original title layer.");
-            Debug.Log("Original title PlayMode passed. Verified Steam artwork, title, settings, exit and cancel, manager save preview and confirmation, independent story navigation, and locked network mode.");
+            wait = EditorApplication.timeSinceStartup + .55;
+            while (EditorApplication.timeSinceStartup < wait) yield return null;
+            Click("Enter Career Game");
+            wait = EditorApplication.timeSinceStartup + .55;
+            while (EditorApplication.timeSinceStartup < wait) yield return null;
+            Click("Open Career Story Mode");
+            wait = EditorApplication.timeSinceStartup + .55;
+            while (EditorApplication.timeSinceStartup < wait) yield return null;
+
+            string directory = Path.Combine(Path.GetTempPath(), "es2027-title-story-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var viewType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareerView", true);
+                var view = viewType.GetConstructors(instance).Single().Invoke(new object[] { host.transform, font,
+                    directory, (Func<bool>)(() => true), (Action)(() => { }) });
+                string slot = Path.Combine(directory, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
+                const string checkpoint = "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"invite:40\"," +
+                    "\"name\":\"Lin\",\"nickname\":\"Pilot\"}";
+                File.WriteAllText(slot, checkpoint);
+                var load = viewType.GetMethod("LoadFromTitle", instance);
+                var hide = menuType.GetMethod("Hide", instance);
+                Action<Action> restore = continuation =>
+                {
+                    hide.Invoke(menu, Array.Empty<object>());
+                    continuation();
+                };
+                void ShowStorySaves() => load.Invoke(view, new object[] { root, restore });
+
+                ShowStorySaves();
+                yield return null;
+                Require(root.gameObject.activeInHierarchy && root.Find("ChallengeMode").gameObject.activeSelf,
+                    "The authentic story cards must keep the original mode layer behind them.");
+                var first = Button("Player Career Title Save Slot 0");
+                Require(first.IsInteractable() && first.targetGraphic is Image { sprite: not null } &&
+                    first.transform.Find("Panel/Text (3)").GetComponent<Text>().text == "Pilot" &&
+                    first.transform.Find("Panel/Text").GetComponent<Text>().text == "04/08" &&
+                    first.transform.Find("select").gameObject.activeSelf &&
+                    !Button("Player Career Title Save Slot 1").IsInteractable(),
+                    "The first original card must show the actual player, date, highlight and empty disabled neighbor.");
+                Click("Cancel Player Career Title Load");
+                yield return null;
+                Require(root.Find("ChallengeMode").gameObject.activeInHierarchy, "Cancel must return directly to story mode.");
+                ShowStorySaves();
+                yield return null;
+                Click("Confirm Player Career Title Load");
+                yield return null;
+                Require(root.gameObject.activeInHierarchy, "The story must wait for the original confirmation.");
+                Click("Cancel Player Career Save Confirmation");
+                yield return null;
+                Click("Player Career Title Save Slot 0");
+                yield return null;
+                Click("Load Selected Player Career");
+                yield return null;
+                Require(!root.gameObject.activeInHierarchy && host.GetComponentsInChildren<Text>()
+                    .Any(label => label.name == "Player Career Date" && label.text.StartsWith("2017/04/08", StringComparison.Ordinal)) &&
+                    File.ReadAllText(slot) == checkpoint,
+                    "Confirmation must restore the authored chapter checkpoint without changing its file.");
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+
+            Debug.Log("Original title PlayMode passed. Verified Steam artwork, title, settings, exit and cancel, manager save preview and confirmation, independent story navigation, restoration of an authentic card checkpoint, and locked network mode.");
 
             object CreateSlot(string file, string name, DateTime? day, DateTime modified) =>
                 libraryType.GetConstructors(instance).Single().Invoke(new object[] { file, name, day, modified });
