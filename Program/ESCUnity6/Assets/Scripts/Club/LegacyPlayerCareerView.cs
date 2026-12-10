@@ -324,7 +324,7 @@ namespace ESportsClub.Club
             if (node.action is "PracticeOpponent" or "PracticeLineup" or "PracticePreferences")
             {
                 SetPanel(null);
-                practice ??= new LegacyPlayerCareerPracticeView(root, font, move => Progress(move), Show);
+                practice ??= new LegacyPlayerCareerPracticeView(root, font, move => Progress(move), LeavePracticePreparation);
                 notice.transform.SetAsLastSibling();
                 practice.Show(career);
                 return;
@@ -333,7 +333,7 @@ namespace ESportsClub.Club
             if (node.action == "PracticeTutorial")
             {
                 SetPanel(null);
-                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, Show, RenderStory);
+                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory);
                 notice.transform.SetAsLastSibling();
                 draft.Show(career);
                 return;
@@ -342,7 +342,7 @@ namespace ESportsClub.Club
             if (node.action is "PracticeDuty" or "PracticeTalents" or "PracticeTactics")
             {
                 SetPanel(null);
-                preparation ??= new LegacyPlayerCareerPreparationView(root, font, Progress, Show, ReviewPracticeDraft);
+                preparation ??= new LegacyPlayerCareerPreparationView(root, font, Progress, LeavePracticePreparation, ReviewPracticeDraft);
                 notice.transform.SetAsLastSibling();
                 preparation.Show(career);
                 return;
@@ -443,10 +443,21 @@ namespace ESportsClub.Club
                 logoImages[current].gameObject.SetActive(index == current);
         }
 
+        private void LeavePracticePreparation()
+        {
+            if (!career.IsEveningPractice)
+            {
+                Show();
+                return;
+            }
+            if (Progress(career.CancelEveningPractice))
+                OpenEveningOpponents();
+        }
+
         private void ReviewPracticeDraft()
         {
             SetPanel(null);
-            draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, Show, RenderStory);
+            draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory);
             draft.Show(career, review: true);
         }
 

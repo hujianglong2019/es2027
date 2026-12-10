@@ -22,7 +22,7 @@ namespace ESportsClub.Club
 
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private readonly RectTransform frame, duty, talents, tactics;
-        private readonly Text tutorial;
+        private readonly Text tutorial, backCaption;
         private readonly Button[] tabs;
         private readonly Button next, start;
         private readonly Transform[] dutyRows, talentRows, dutyMarkers;
@@ -67,8 +67,9 @@ namespace ESportsClub.Club
             bottom.SetAsLastSibling();
             next = Footer("BtnNext", "Continue Player Career Preparation", "下一步");
             start = Footer("BtnStart", "Start Player Career Practice Match", "开始比赛");
-            AddButton("Return from Player Career Preparation", frame, font, "主菜单",
-                new Vector2(.11f, .035f), new Vector2(.24f, .088f), () => close());
+            var back = AddButton("Return from Player Career Preparation", frame, font, "主菜单",
+                new Vector2(.11f, .035f), new Vector2(.24f, .088f), close.Invoke);
+            backCaption = back.GetComponentInChildren<Text>();
 
             tutorial = Label("Player Career Preparation Tutorial Dialogue", frame, font, "", 21,
                 new Vector2(.26f, .023f), new Vector2(.75f, .1f));
@@ -240,6 +241,7 @@ namespace ESportsClub.Club
             next.gameObject.SetActive(stage < 3);
             start.gameObject.SetActive(stage == 3);
             tutorial.gameObject.SetActive(!career.IsEveningPractice);
+            backCaption.text = career.IsEveningPractice ? "返回" : "主菜单";
 
             var steps = LegacyPlayerCareerDraftRules.Original.tutorial;
             switch (stage)

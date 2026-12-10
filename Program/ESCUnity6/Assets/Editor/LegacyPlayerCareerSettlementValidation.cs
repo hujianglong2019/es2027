@@ -191,6 +191,12 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
                     "The original opponent selection prefab must list all three unlocked teams.");
                 yield return null;
+                PointerClick("Confirm Player Career Evening Opponent", "Image");
+                Click("Return from Player Career Practice Overview");
+                Require(File.ReadAllText(path).Contains("evening3:free") && Visible("Confirm Player Career Evening Opponent") &&
+                    (int)ReadRegionalCup(career, "Money") == expectedMoney,
+                    "Returning before kickoff must restore the evening selection without paying or charging.");
+                yield return null;
                 PointerClick("Select Player Career Evening Opponent 102", "Name");
                 PointerClick("Confirm Player Career Evening Opponent", "Image");
                 Require(host.GetComponentsInChildren<Text>().Any(item => item.text == "Red Rose") &&

@@ -19,7 +19,7 @@ namespace ESportsClub.Club
         private readonly Transform[] clubs;
         private readonly Dictionary<int, Sprite> heroArt;
         private readonly Dictionary<int, string> heroNames;
-        private readonly Text phase, tip, tutorial, skipCaption;
+        private readonly Text phase, tip, tutorial, skipCaption, backCaption;
         private readonly Image tutorialPanel;
         private readonly Button skip, reviewBack;
         private readonly LegacyPlayerCareerDraftPlayback playback;
@@ -85,8 +85,8 @@ namespace ESportsClub.Club
             buttonImage.type = Image.Type.Sliced;
             skipCaption = skip.GetComponentInChildren<Text>(true);
             originalSkip.gameObject.SetActive(false);
-            AddButton("Return from Player Career Practice Tutorial", board, font, "主菜单", new Vector2(.11f, .035f),
-                new Vector2(.24f, .088f), () => close());
+            backCaption = AddButton("Return from Player Career Practice Tutorial", board, font, "主菜单", new Vector2(.11f, .035f),
+                new Vector2(.24f, .088f), close.Invoke).GetComponentInChildren<Text>();
             reviewBack = AddButton("Return to Player Career Preparation", board, font, "??",
                 new Vector2(.76f, .035f), new Vector2(.94f, .088f), () => returnToPreparation());
             playback = board.gameObject.AddComponent<LegacyPlayerCareerDraftPlayback>();
@@ -102,6 +102,7 @@ namespace ESportsClub.Club
             bool complete = review;
             bool started = career.PracticeDraftStarted;
             var opponent = career.ActivePracticeOpponent;
+            backCaption.text = career.IsEveningPractice ? "返回" : "主菜单";
             phase.text = $"第1场  BO{opponent.bestOf}   {career.TeamName} vs {opponent.name}";
             tutorial.text = started || career.IsEveningPractice ? "" : string.Join("\n", source.tutorial.Take(2));
             tutorialPanel.gameObject.SetActive(!started && !career.IsEveningPractice);

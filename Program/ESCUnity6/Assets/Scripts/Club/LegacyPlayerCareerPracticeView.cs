@@ -20,7 +20,7 @@ namespace ESportsClub.Club
         private readonly Button[] replacementChoices, draftModes, pickButtons;
         private readonly Text[] replacementLabels;
         private readonly Button bansButton;
-        private readonly Text reserve, preferenceCopy, priority, pickerTitle;
+        private readonly Text reserve, preferenceCopy, priority, pickerTitle, overviewBack, preferencesBack;
         private readonly Transform preferenceCover;
         private readonly Dictionary<int, Sprite> portraits, heroArt;
         private readonly List<int> pendingHeroes = new();
@@ -79,8 +79,8 @@ namespace ESportsClub.Club
                 new Vector2(.34f, .113f), TextAnchor.MiddleLeft);
             AddButton("Confirm Player Career Practice Lineup", overview, font, "继续", new Vector2(.78f, .043f),
                 new Vector2(.94f, .113f), () => act(() => career.ConfirmPracticeLineup()));
-            AddButton("Return from Player Career Practice Overview", overview, font, "主菜单", new Vector2(.65f, .043f),
-                new Vector2(.76f, .113f), () => close());
+            overviewBack = AddButton("Return from Player Career Practice Overview", overview, font, "主菜单", new Vector2(.65f, .043f),
+                new Vector2(.76f, .113f), close.Invoke).GetComponentInChildren<Text>();
             swapPanel = Rect("Player Career Practice Lineup Swap", overview, new Vector2(.31f, .20f), new Vector2(.69f, .80f));
             Surface(swapPanel);
             Label("Swap Career Player Heading", swapPanel, font, "交换队员位置", 30, new Vector2(.08f, .88f), new Vector2(.92f, .98f));
@@ -126,8 +126,8 @@ namespace ESportsClub.Club
             }
             AddButton("Proceed to Player Career Draft Tutorial", preferences, font, "下一步", new Vector2(.78f, .043f),
                 new Vector2(.94f, .113f), () => act(() => career.EnterPracticeTutorial()));
-            AddButton("Return from Player Career Draft Preferences", preferences, font, "主菜单", new Vector2(.65f, .043f),
-                new Vector2(.76f, .113f), () => close());
+            preferencesBack = AddButton("Return from Player Career Draft Preferences", preferences, font, "主菜单", new Vector2(.65f, .043f),
+                new Vector2(.76f, .113f), close.Invoke).GetComponentInChildren<Text>();
 
             heroPicker = Rect("Player Career Practice Hero Priorities", preferences, new Vector2(.065f, .05f), new Vector2(.935f, .95f));
             Surface(heroPicker);
@@ -172,6 +172,7 @@ namespace ESportsClub.Club
         internal void Show(LegacyPlayerCareer currentCareer)
         {
             career = currentCareer;
+            overviewBack.text = preferencesBack.text = career.IsEveningPractice ? "返回" : "主菜单";
             Hide();
             switch (career.Node.action)
             {
