@@ -400,6 +400,8 @@ namespace ESportsClub.Club
                 return;
             ReleaseHome();
             ShowCareerMenu();
+            if (useOriginalEntry)
+                careerMenu.ShowTitle();
         }
 
         private void ReleaseHome()

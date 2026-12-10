@@ -65,7 +65,10 @@ namespace ESportsClub.Editor
                 yield return null;
                 Click("Return to Career Menu");
                 yield return null;
-
+                Require(FindButton("Enter Career Game") != null,
+                    "Leaving the club from the pause menu must return to the title.");
+                Click("Enter Career Game");
+                Click("Open Career Manager Mode");
                 Click("New Career");
                 var form = host.GetComponentInChildren<LegacyCreateClubForm>();
                 ((TMP_InputField)ReadRegionalCup(form, "_name")).text = "Classic Frontend";

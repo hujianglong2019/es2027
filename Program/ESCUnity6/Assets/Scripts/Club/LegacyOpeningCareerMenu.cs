@@ -185,7 +185,11 @@ namespace ESportsClub.Club
             button.onClick.RemoveAllListeners();
             button.interactable = action != null;
             if (action != null)
-                button.onClick.AddListener(action);
+                button.onClick.AddListener(() =>
+                {
+                    LegacyTitleSettingsView.PlayClick();
+                    action();
+                });
             if (button.targetGraphic != null)
                 button.targetGraphic.raycastTarget = true;
             return button;

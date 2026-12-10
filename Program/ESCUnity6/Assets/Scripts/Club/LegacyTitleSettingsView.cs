@@ -297,7 +297,7 @@ namespace ESportsClub.Club
             ownedListener.enabled = true;
         }
 
-        private static void PlayClick()
+        internal static void PlayClick()
         {
             if (titleSound != null && titleSound.clip != null && titleSound.volume > 0 && AudioListener.volume > 0)
                 titleSound.PlayOneShot(titleSound.clip);
