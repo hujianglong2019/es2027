@@ -1,0 +1,3610 @@
+{
+  "capacity": 5,
+  "roles": [
+    {
+      "character": 1,
+      "name": "战士",
+      "types": [
+        1
+      ]
+    },
+    {
+      "character": 2,
+      "name": "法师",
+      "types": [
+        2,
+        3
+      ]
+    },
+    {
+      "character": 3,
+      "name": "刺客",
+      "types": [
+        2
+      ]
+    },
+    {
+      "character": 4,
+      "name": "坦克",
+      "types": [
+        1
+      ]
+    },
+    {
+      "character": 5,
+      "name": "射手",
+      "types": [
+        3
+      ]
+    },
+    {
+      "character": 6,
+      "name": "辅助",
+      "types": [
+        4
+      ]
+    }
+  ],
+  "attacks": [
+    {
+      "id": 901,
+      "type": 5,
+      "tag": 0,
+      "name": "普通技巧",
+      "description": "普通攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/901",
+      "abilityCode": 0,
+      "target": 1,
+      "range": 0
+    },
+    {
+      "id": 101,
+      "type": 2,
+      "tag": 1,
+      "name": "爆发物攻",
+      "description": "爆发物理攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/101",
+      "abilityCode": 101,
+      "target": 1,
+      "range": 0
+    },
+    {
+      "id": 102,
+      "type": 2,
+      "tag": 2,
+      "name": "爆发魔攻",
+      "description": "爆发法术攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/102",
+      "abilityCode": 102,
+      "target": 1,
+      "range": 0
+    },
+    {
+      "id": 301,
+      "type": 1,
+      "tag": 1,
+      "name": "近身物防",
+      "description": "近身物理攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/301",
+      "abilityCode": 301,
+      "target": 1,
+      "range": 0
+    },
+    {
+      "id": 302,
+      "type": 1,
+      "tag": 2,
+      "name": "近身魔防",
+      "description": "近身法术攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/302",
+      "abilityCode": 302,
+      "target": 1,
+      "range": 0
+    },
+    {
+      "id": 401,
+      "type": 4,
+      "tag": 1,
+      "name": "支援物攻",
+      "description": "支援物理攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/401",
+      "abilityCode": 401,
+      "target": 0,
+      "range": 0
+    },
+    {
+      "id": 402,
+      "type": 4,
+      "tag": 2,
+      "name": "支援魔攻",
+      "description": "支援法术攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/402",
+      "abilityCode": 402,
+      "target": 0,
+      "range": 0
+    },
+    {
+      "id": 201,
+      "type": 3,
+      "tag": 1,
+      "name": "远程物攻",
+      "description": "远程物理攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/201",
+      "abilityCode": 201,
+      "target": 1,
+      "range": 0
+    },
+    {
+      "id": 202,
+      "type": 3,
+      "tag": 2,
+      "name": "远程魔攻",
+      "description": "远程法术攻击",
+      "icon": "PlayerCareer/Research/AttackIcons/202",
+      "abilityCode": 202,
+      "target": 1,
+      "range": 0
+    }
+  ],
+  "effects": [
+    {
+      "id": 40409011,
+      "name": "战意勃发",
+      "description": "模拟中：改变自身英雄属性物攻 +5，改变自身英雄属性魔攻 +5",
+      "types": [],
+      "initial": true,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 1,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 5,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 2,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 5,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409012,
+      "name": "战意高昂",
+      "description": "模拟中：按比例改变自身英雄属性物攻，按比例改变自身英雄属性魔攻",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 1,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 1,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 10,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 2,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 2,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 10,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409013,
+      "name": "钢铁之肤",
+      "description": "模拟中：改变自身英雄属性物防 +2，改变自身英雄属性魔防 +2",
+      "types": [],
+      "initial": true,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 2,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 4,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 2,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409014,
+      "name": "奥术覆体",
+      "description": "模拟中：按比例改变自身英雄属性物防，按比例改变自身英雄属性魔防",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 3,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 4,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 4,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409015,
+      "name": "透视之眼",
+      "description": "模拟中：改变自身英雄属性物穿，改变自身英雄属性法穿",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 5,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 6,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409501,
+      "name": "光洁如新",
+      "description": "模拟中：改变自身英雄属性物攻 +10，改变自身英雄属性魔攻 +10",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 1,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 10,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 2,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 10,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409502,
+      "name": "战神祝福",
+      "description": "模拟中：按比例改变自身英雄属性物攻，按比例改变自身英雄属性魔攻",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 1,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 1,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 5,
+              "percent": 15,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 2,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 2,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 5,
+              "percent": 15,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409503,
+      "name": "钢铁神盾",
+      "description": "模拟中：改变自身英雄属性物防 +4，改变自身英雄属性魔防 +4",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 4,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 4,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 4,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409504,
+      "name": "奥术神盾",
+      "description": "模拟中：按比例改变自身英雄属性物防，按比例改变自身英雄属性魔防",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 3,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 15,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 30,
+          "damageType": 0,
+          "championAbility": 4,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 4,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 15,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40409505,
+      "name": "弹道穿击",
+      "description": "模拟中：改变自身英雄属性物穿，改变自身英雄属性法穿",
+      "types": [],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 3,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 5,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 15,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 10,
+          "damageType": 0,
+          "championAbility": 6,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 2,
+              "percent": 15,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402011,
+      "name": "敌意吸收",
+      "description": "攻击后，范围内角色数不大于2：限制自身行动值 +50",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 13,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1.5,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 2,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 21,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 50,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402012,
+      "name": "二象性状",
+      "description": "模拟中：进入爆发状态",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 0,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 56,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 1.35,
+          "outBurstCoef": 0.75,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402013,
+      "name": "虚弱吸收",
+      "description": "攻击后，目标生命比例不大于50%：限制自身行动值 +50",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 20,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 50,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 21,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 50,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402014,
+      "name": "双刃充能",
+      "description": "攻击前，目标生命比例不大于50%：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 3,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 20,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 50,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402015,
+      "name": "摄魂术",
+      "description": "攻击后，击杀目标后：限制自身行动值 +50",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 17,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 21,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 50,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402016,
+      "name": "魇袭",
+      "description": "攻击前，目标行动值不大于60：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 3,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 15,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 60,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40402017,
+      "name": "射程清算",
+      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "types": [
+        2
+      ],
+      "initial": false,
+      "timing": 3,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 18,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 3,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401012,
+      "name": "嗜血奇术",
+      "description": "攻击后，自身生命比例不大于50%：改变目标行动值 -40",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 12,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 50,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": -40,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401013,
+      "name": "强制弹压",
+      "description": "攻击后，自身生命比例不小于75%：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 12,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 75,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 1,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 1,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": -25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 2,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 2,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": -25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401014,
+      "name": "嗜血奇术",
+      "description": "攻击后，自身生命比例不大于50%：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 12,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 50,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 3,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 3,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 4,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 4,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401015,
+      "name": "国王指令",
+      "description": "攻击后，范围内角色数不小于3：改变目标行动值 -40",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 13,
+      "playerAbility": 4,
+      "playerType": 2,
+      "playerCountRange": 1.5,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 3,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": -40,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401016,
+      "name": "将军指令",
+      "description": "攻击后，范围内角色数不大于2：改变目标行动值 -40",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 13,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1.5,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 2,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": -40,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401017,
+      "name": "超·点燃",
+      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 3,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 18,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 2,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40401011,
+      "name": "生命之藤",
+      "description": "攻击后，自身生命比例不小于75%：改变目标行动值 -40",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 12,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 75,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": -40,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404011,
+      "name": "压力光环",
+      "description": "攻击后，范围内角色数不大于2：改变目标行动值 -40",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 13,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1.5,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 2,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": -40,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404012,
+      "name": "授剑仪式",
+      "description": "攻击后：转移自身选手能力至友方",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 2,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 57,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 1,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 50,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404013,
+      "name": "作战联络",
+      "description": "攻击后：转移自身选手能力至友方",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 2,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 57,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 2,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 50,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404014,
+      "name": "双刃充能",
+      "description": "攻击后：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 1,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 1,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": -30,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 2,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 2,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": -30,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404015,
+      "name": "摄魂术",
+      "description": "攻击后：临时按比例改变目标英雄属性生命，临时按比例改变目标英雄属性生命",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 3,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 3,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": -30,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 32,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 4,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 4,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": -30,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404016,
+      "name": "魇袭",
+      "description": "攻击后，目标生命比例不小于60%：改变目标行动值 +50",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 2,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 20,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 60,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 50,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40404017,
+      "name": "射程清算",
+      "description": "攻击后：改变目标行动值 +30",
+      "types": [
+        4
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 2,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 0,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 14,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 30,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403011,
+      "name": "休憩",
+      "description": "攻击后，范围内角色数不大于0：限制自身行动值 +35",
+      "types": [
+        3
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 13,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 5,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 21,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 35,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403012,
+      "name": "瞄准时间",
+      "description": "攻击后，与目标距离不小于2：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "types": [
+        3
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 19,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 2,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 1,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 2,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 10,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403013,
+      "name": "鹰眼",
+      "description": "攻击后，自身生命比例不小于50%：临时改变自身英雄属性物穿",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 12,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 50,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 12,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 5,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 5,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403014,
+      "name": "再次行动",
+      "description": "攻击后，与目标距离不小于2：限制自身行动值 +35",
+      "types": [
+        1
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 19,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 4,
+      "conditionValue": 2,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 21,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 0,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 0,
+              "opposite": 0,
+              "value": 35,
+              "percent": 0.1,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403015,
+      "name": "魔素重集",
+      "description": "攻击后，符合目标技巧类型：临时按比例改变自身英雄属性生命",
+      "types": [
+        3
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 18,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 2,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 7,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403016,
+      "name": "充装弹",
+      "description": "攻击后，符合目标技巧类型：临时按比例改变自身英雄属性生命",
+      "types": [
+        3
+      ],
+      "initial": false,
+      "timing": 2,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 18,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 1,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 1,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 7,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    },
+    {
+      "id": 40403017,
+      "name": "破甲奇术",
+      "description": "攻击前，符合目标技巧类型：临时按比例改变自身英雄属性生命，临时按比例改变自身英雄属性生命",
+      "types": [
+        3
+      ],
+      "initial": false,
+      "timing": 3,
+      "range": 0,
+      "cross": 0,
+      "target": 1,
+      "targetCount": 0,
+      "area": 0,
+      "condition": 18,
+      "playerAbility": 4,
+      "playerType": 1,
+      "playerCountRange": 1,
+      "abilityDiffPlayer": 4,
+      "abilityDiffEnemy": 4,
+      "targetSkillType": 1,
+      "conditionCompare": 2,
+      "conditionValue": 0,
+      "success": [
+        {
+          "type": 0,
+          "opposite": 0,
+          "value": 1,
+          "percent": 0.1,
+          "ability": 5,
+          "character": 1,
+          "targetAbility": 5,
+          "targetCharacter": 1,
+          "championAbility": 0,
+          "targetChampionAbility": 0
+        }
+      ],
+      "changes": [
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 1,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        },
+        {
+          "type": 31,
+          "damageType": 0,
+          "championAbility": 3,
+          "targetChampionAbility": 0,
+          "championAbilityTemp": 0,
+          "targetChampionAbilityTemp": 0,
+          "championAbilityPercent": 0,
+          "championAbilityAfterAction": 0,
+          "burstCD": 3,
+          "inBurstCoef": 3,
+          "outBurstCoef": 0.3,
+          "transferAbility": 0,
+          "targetAbility": 0,
+          "targetAbilityPercent": 0,
+          "selfChampionAbilityPercentTemp": 2,
+          "targetChampionAbilityPercentTemp": 0,
+          "entry": 0,
+          "values": [
+            {
+              "type": 1,
+              "opposite": 0,
+              "value": 1,
+              "percent": 25,
+              "ability": 5,
+              "character": 1,
+              "targetAbility": 5,
+              "targetCharacter": 1,
+              "championAbility": 0,
+              "targetChampionAbility": 0
+            }
+          ],
+          "entryTime": []
+        }
+      ]
+    }
+  ]
+}
