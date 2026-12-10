@@ -536,7 +536,8 @@ namespace ESportsClub.Club
         private void StartNextMobaGame()
         {
             CloseMobaResult();
-            TryShowMatchDay(currentDate, isFixtureFinished);
+            if (!TryShowMatchDay(currentDate, isFixtureFinished) && league.MandatoryClubMailPending)
+                OpenEmail();
         }
 
         private void CloseMobaResult()

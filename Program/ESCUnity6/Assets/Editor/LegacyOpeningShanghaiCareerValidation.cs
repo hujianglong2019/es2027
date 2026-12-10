@@ -64,6 +64,14 @@ namespace ESportsClub.Editor
             var next = Find(home, "Close MOBA Result");
             Require(next.GetComponentInChildren<Text>().text == "下一场", "The live scorecard should continue to the next fixture.");
             next.onClick.Invoke();
+            Require(home.GetComponentInChildren<LegacyOpeningMailbox>() != null &&
+                home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null &&
+                !home.TryShowMatchDay(FirstGroupDay, _ => false),
+                "Next fixture must direct the player to the mandatory result letter before opening another pregame.");
+            Click(home, "Confirm Match Result Mail");
+            Require(typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Internal).GetValue(home) is DateTime current &&
+                current == FirstGroupDay, "Responding to the result letter must keep the original match date.");
+            Click(home, "Btn_Next");
             BeginPregame(home);
 
             var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
@@ -134,7 +142,9 @@ namespace ESportsClub.Editor
 
         private static void BeginPregame(LegacyOpeningHomeView home)
         {
-            var start = Field<Button>(home.GetComponentInChildren<LegacyOpeningMobaOverview>(), "startMatch");
+            var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            Require(pregame != null, "The scheduled match must open its pregame view.");
+            var start = Field<Button>(pregame, "startMatch");
             for (int stage = 0; stage < 3; stage++)
                 start.onClick.Invoke();
         }
