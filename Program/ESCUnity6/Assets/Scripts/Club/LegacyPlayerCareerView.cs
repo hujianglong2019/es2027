@@ -88,7 +88,7 @@ namespace ESportsClub.Club
             var image = paper.gameObject.AddComponent<Image>();
             image.sprite = Resources.Load<Sprite>("PlayerCareer/bg_11");
             speaker = Label("Player Career Speaker", paper, font, "", 26, new Vector2(.049f, .72f), new Vector2(.88f, .93f), TextAnchor.MiddleLeft);
-            dialogue = Label("Player Career Line", paper, font, "", 28, new Vector2(.05f, .32f), new Vector2(.941f, .75f), TextAnchor.MiddleLeft);
+            dialogue = Label("Player Career Line", paper, font, "", 28, new Vector2(.13f, .32f), new Vector2(.941f, .75f), TextAnchor.MiddleLeft);
             speaker.color = dialogue.color = new Color(.11f, .10f, .08f);
             speaker.supportRichText = dialogue.supportRichText = profile.supportRichText = false;
             advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),

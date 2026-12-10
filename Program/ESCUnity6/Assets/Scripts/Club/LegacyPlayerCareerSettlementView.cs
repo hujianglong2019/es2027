@@ -207,18 +207,8 @@ namespace ESportsClub.Club
             TextAt(player, "Level").text = $"Lv.{level}";
             player.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(info.portrait);
 
-            var experience = player.Find("EXP");
-            int baseExperience = career.GameExperience(memberId);
-            int reward = Mathf.FloorToInt(career.PracticeExperienceReward(memberId));
-            float goal = LegacyPlayerCareer.ExperienceForLevel(level);
-            TextAt(experience, "Text").text = "EXP";
-            TextAt(experience, "ExpText").text = $"+{reward}";
-            var baseBar = (RectTransform)experience.Find("ProgressBg/Base");
-            var rewardBar = (RectTransform)experience.Find("ProgressBg/Add");
-            baseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Clamp01(baseExperience / goal) * ExperienceWidth);
-            rewardBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                Mathf.Clamp01((baseExperience + reward) / goal) * ExperienceWidth);
-            experience.Find("LevelUp").gameObject.SetActive(baseExperience + reward >= goal);
+            BindExperience(player.Find("EXP"), level, career.AccumulatedExperience(memberId),
+                career.PracticeExperienceReward(memberId));
 
             var heroes = player.Find("Hero");
             var specific = heroes.Find("Specific");
@@ -235,6 +225,21 @@ namespace ESportsClub.Club
             specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
             specific.Find("Hero/Level").gameObject.SetActive(false);
             specific.Find("Hero/Select").gameObject.SetActive(false);
+        }
+
+        internal static void BindExperience(Transform experience, int level, float current, float reward)
+        {
+            float goal = LegacyPlayerCareer.ExperienceForLevel(level);
+            var caption = TextAt(experience, "Text");
+            caption.gameObject.SetActive(true);
+            caption.text = "EXP";
+            TextAt(experience, "ExpText").text = $"+{Mathf.FloorToInt(reward)}";
+            var baseBar = (RectTransform)experience.Find("ProgressBg/Base");
+            var rewardBar = (RectTransform)experience.Find("ProgressBg/Add");
+            baseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Clamp01(current / goal) * ExperienceWidth);
+            rewardBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Clamp01((current + reward) / goal) * ExperienceWidth);
+            experience.Find("LevelUp").gameObject.SetActive(current + reward >= goal);
         }
 
         private GameObject Mount(string path, string name, Transform parent)

@@ -169,11 +169,13 @@ namespace ESportsClub.Club
                 var panel = row.Find("Content");
                 var text = TextAt(panel, "Level");
                 var player = career.PracticeMember(member);
-                text.text = $"Lv.{(member == 0 ? career.PlayerRole.level : player.level)}";
+                int level = member == 0 ? career.PlayerRole.level : player.level;
+                text.gameObject.SetActive(true);
+                text.text = $"Lv.{level}";
                 text.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
-                TextAt(panel, "EXP/ExpText").text = $"+ {rules.plan.exp}";
-                panel.Find("EXP/LevelUp").gameObject.SetActive(false);
+                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level,
+                    career.AccumulatedExperience(member), rules.plan.exp);
                 panel.Find("Hero").gameObject.SetActive(member == 0);
                 panel.Find("Hero/Common").gameObject.SetActive(false);
                 panel.Find("Hero/Hero").gameObject.SetActive(false);
