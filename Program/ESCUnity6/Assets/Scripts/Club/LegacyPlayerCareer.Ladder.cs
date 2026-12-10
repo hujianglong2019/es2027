@@ -146,7 +146,9 @@ namespace ESportsClub.Club
             var history = ladder.history ?? Array.Empty<LadderReceipt>();
             if (ladder.attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt)) && history.Length == 0)
                 return true;
-            if (save.node != "evening3:free" || !save.thirdEvening.unlocked || history.Length > Original.startingStamina / LadderStaminaCost)
+            int trainingStamina = save.morningTraining.charged ? Training.plan.stamina : 0;
+            if (!EveningUnlockedAt(save.node) || !save.thirdEvening.unlocked ||
+                history.Length > (Original.startingStamina - trainingStamina) / LadderStaminaCost)
                 return false;
             var phase = save.thirdEvening;
             phase.claimedGoals = 0;
@@ -159,12 +161,11 @@ namespace ESportsClub.Club
             var attempt = ladder.attempt;
             if (attempt.hero == 0)
                 return attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt));
-            if (!Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
+            if (save.node != "evening3:free" || !Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
                 attempt.kind != BattleKind(attempt.seed) || attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
-            float beforeStress = Mathf.Max(0f, save.practiceResult.playerStress - BedroomStressRelief) + history.Length * LadderStressCost;
-            int beforeStamina = Original.startingStamina - (save.morningTraining.charged ? Training.plan.stamina : 0)
-                - history.Length * LadderStaminaCost;
+            float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;
+            int beforeStamina = Original.startingStamina - trainingStamina - history.Length * LadderStaminaCost;
             if (beforeStress + LadderStressCost > Training.startingStressLimit || beforeStamina < LadderStaminaCost)
                 return false;
             return ladder.result.hero == 0 ? ladder.result.Equals(default(LadderReceipt)) : attempt.control != LadderControl.None &&

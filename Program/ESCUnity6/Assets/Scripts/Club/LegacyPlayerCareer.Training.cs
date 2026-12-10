@@ -53,19 +53,19 @@ namespace ESportsClub.Club
         private TrainingProgress ActiveTraining => IsThirdDay(Node.id) ? current.morningTraining : current.training;
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
-        internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? Training.plan.stamina : 0);
+        internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? Training.plan.stamina : 0) - LadderSpentStamina;
         internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
         internal float AccumulatedExperience(int memberId)
         {
             int completed = (current.training.settled ? 1 : 0) + (current.morningTraining.settled ? 1 : 0);
             return (TeamMembers().Contains(memberId) ? completed * Training.plan.exp : 0) +
-                (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) : 0f);
+                (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) + LadderExperience(memberId) : 0f);
         }
 
         internal int HeroUnderstanding(int heroId) =>
             (current.training.settled && current.training.hero == heroId ? Training.plan.understand : 0) +
             (current.morningTraining.settled && current.morningTraining.hero == heroId ? Training.plan.understand : 0) +
-            (IsThirdDay(Node.id) ? SettledPracticeUnderstanding(heroId) : 0);
+            (IsThirdDay(Node.id) ? SettledPracticeUnderstanding(heroId) + LadderUnderstanding(heroId) : 0);
         internal int ResearchStep => current.researchStep;
 
         internal bool ChooseTrainingPlan(int planId)

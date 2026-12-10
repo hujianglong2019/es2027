@@ -47,7 +47,7 @@ namespace ESportsClub.Club
 
             var frame = match.Capture();
             float stress = match.PlayerSlot is { } slot && match.Battlefield.GetPlayers(0)[(int)slot] is LegacyMobaHeroActor player
-                ? player.Stress : 0f;
+                ? player.Stress : IsEveningPractice ? Stress : 0f;
             var next = current;
             next.practiceResult = new PracticeResultProgress
             {
@@ -94,9 +94,7 @@ namespace ESportsClub.Club
         internal int SettledMemberLevel(int member)
         {
             int level = OriginalMemberLevel(member);
-            int training = (current.training.settled ? Training.plan.exp : 0) +
-                (current.morningTraining.settled ? Training.plan.exp : 0);
-            float experience = training + SettledPracticeExperience(member);
+            float experience = AccumulatedExperience(member);
             while (experience >= ExperienceForLevel(level))
             {
                 experience -= ExperienceForLevel(level);

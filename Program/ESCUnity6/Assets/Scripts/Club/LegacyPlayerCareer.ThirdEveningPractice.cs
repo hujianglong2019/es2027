@@ -18,7 +18,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct EveningPracticeReceipt
         {
-            public int opponent, seed, hero;
+            public int opponent, seed, hero, priorLadderGames;
             public PracticeResultProgress result;
             public int[] starters;
             public float[] experience;
@@ -48,7 +48,7 @@ namespace ESportsClub.Club
 
         private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
-        internal bool CanChooseEveningPracticeOpponent => Node.id == "evening3:free";
+        internal bool CanChooseEveningPracticeOpponent => Node.id == "evening3:free" && !HasPendingLadder;
         internal int CompletedEveningPracticeCount => current.eveningPractice.receipts?.Length ?? 0;
         internal PracticeDefinition ActivePracticeOpponent => PracticeOpponentFor(current.practice.opponent);
         private IReadOnlyList<EveningPracticeReceipt> EveningPracticeReceipts => current.eveningPractice.receipts ??
@@ -131,7 +131,7 @@ namespace ESportsClub.Club
             {
                 opponent = next.practice.opponent, seed = next.practice.simulationSeed,
                 hero = PracticeRewardHero, starters = starters, result = next.practiceResult,
-                experience = starters.Select(PracticeExperienceReward).ToArray()
+                experience = starters.Select(PracticeExperienceReward).ToArray(), priorLadderGames = LadderHistory.Count
             };
             next.eveningPractice.receipts = EveningPracticeReceipts.Append(receipt).ToArray();
             SettleThirdEveningFirstWin(ref next.thirdEvening, receipt.opponent, receipt.result.Won);
@@ -194,8 +194,13 @@ namespace ESportsClub.Club
             var rewardState = UnlockThirdEvening(default);
             var distinctSeeds = new HashSet<int>();
             var allowed = Original.roster.Append(0).ToHashSet();
+            int previousLadderGames = 0;
             foreach (var receipt in receipts)
             {
+                if (receipt.priorLadderGames < previousLadderGames ||
+                    receipt.priorLadderGames > (save.ladder.history?.Length ?? 0))
+                    return false;
+                previousLadderGames = receipt.priorLadderGames;
                 if (!ThirdEvening.practiceTeams.Any(team => team.id == receipt.opponent) ||
                     receipt.seed <= 0 || !distinctSeeds.Add(receipt.seed) ||
                     receipt.starters == null || receipt.starters.Length != 5 ||

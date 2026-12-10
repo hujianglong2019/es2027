@@ -19,10 +19,20 @@ namespace ESportsClub.Club
 
         private const float BedroomStressRelief = 20f;
 
-        internal float Stress => !IsThirdDay(Node.id) ? 0f : EveningPracticeReceipts.Count > 0
-            ? EveningPracticeReceipts[^1].result.playerStress
+        internal float Stress => !IsThirdDay(Node.id) ? 0f : IsThirdEvening(Node.id)
+            ? ThirdEveningBaseStress(current) + LadderAccumulatedStress
             : Mathf.Max(0f, OpeningPracticeResult.playerStress -
-                (Node.id is "noon3:rest-stress" or "noon3:rest-time" || IsThirdEvening(Node.id) ? BedroomStressRelief : 0f));
+                (Node.id is "noon3:rest-stress" or "noon3:rest-time" ? BedroomStressRelief : 0f));
+
+        private static float ThirdEveningBaseStress(Checkpoint save)
+        {
+            // The battle started with all preceding ladder stress. Its actual ending stress
+            // replaces that portion; only later ladder settlements add new stress.
+            if (save.eveningPractice.receipts is { Length: > 0 } receipts)
+                return receipts[^1].result.playerStress - receipts[^1].priorLadderGames * LadderStressCost;
+            var opening = IsEveningPracticeNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
+            return Mathf.Max(0f, opening.playerStress - BedroomStressRelief);
+        }
 
         internal bool UseRoomExit()
         {

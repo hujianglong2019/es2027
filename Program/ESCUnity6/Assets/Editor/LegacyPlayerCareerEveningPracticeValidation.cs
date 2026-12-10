@@ -19,7 +19,10 @@ namespace ESportsClub.Editor
         private static readonly Type Store = Career.Assembly.GetType("ESportsClub.Club.LegacyPlayerCareerStore", true);
         private static readonly Type Match = Career.Assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true);
 
-        public static void Run()
+        public static void Run() => Run(false);
+        public static void RunMixed() => Run(true);
+
+        private static void Run(bool mixed)
         {
             string directory = Path.Combine(Path.GetTempPath(), "es2027-evening-practice-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -51,6 +54,11 @@ namespace ESportsClub.Editor
                     Call<bool>(Reopen(), "CancelEveningPractice") && !(bool)Property(Reopen(), "IsEveningPractice"),
                     "The late pregame must be cancellable after reload, with the original Gaint practice restored.");
 
+                if (mixed)
+                {
+                    career = Reopen();
+                    FinishLadder(ref career);
+                }
                 bool verifiedFirstWin = false, verifiedRepeatWin = false;
                 int games = 0;
                 foreach (int opponent in new[] { 101, 102, 103 }.Concat(Enumerable.Repeat(101, 16)))
@@ -79,7 +87,9 @@ namespace ESportsClub.Editor
                         "The active opponent and exact original five stable IDs must survive reload.");
                     int before = (int)Property(career, "Money");
                     float beforeExp = Call<float>(career, "AccumulatedExperience", 0);
+                    int stamina = (int)Property(career, "Stamina");
                     var finish = Play(career, opponent);
+                    float finalStress = (float)Field(Property(career, "CurrentPracticeResult"), "playerStress");
                     bool won = finish.WinnerSide == 0;
                     float experience = Call<float>(career, "PracticeExperienceReward", 0);
                     Require(Mathf.Approximately(experience, (won ? 5f : 2f) * 1.21f),
@@ -104,19 +114,35 @@ namespace ESportsClub.Editor
                         Call<int>(career, "HeroUnderstanding", rewardHero) == understanding + (won ? 1 : 0) &&
                         Call<bool>(career, "HasDefeatedEveningTeam", opponent) == (won || previouslyDefeated),
                         "The completed temporary slot must retain cash, XP, specific understanding, first-win state, and Gaint exactly once.");
+                    if (mixed)
+                        Require((int)Property(career, "LadderSpentStamina") == 10 &&
+                            (int)Property(career, "Stamina") == stamina && Mathf.Approximately((float)Property(career, "Stress"), finalStress),
+                            "The practice result must retain the already-played ladder stamina and its exact match pressure without reapplying ladder stress.");
                     verifiedFirstWin |= won && !previouslyDefeated;
                     verifiedRepeatWin |= won && previouslyDefeated;
                     Require(Items(Property(career, "EarnedEveningPracticeSkillLevels")).Length ==
                         new[] { 101, 102, 103 }.Count(id => Call<bool>(career, "HasDefeatedEveningTeam", id)) * 2,
                         "First wins must unlock each of the authored common mastery levels exactly once.");
                     Debug.Log($"April 10 practice team {opponent}, winner side {finish.WinnerSide}, first-win rewards {rewards.Length}.");
-                    if (games >= 3 && verifiedRepeatWin)
+                    if (mixed || games >= 3 && verifiedRepeatWin)
                         break;
                 }
-                Require(verifiedFirstWin && verifiedRepeatWin && (int)Property(career, "Money") > openingMoney &&
-                    Call<float>(career, "AccumulatedExperience", 0) > openingExperience,
-                    "The real match test must verify a first-win payout and a subsequent win without duplicate prizes.");
-                Debug.Log("April 10 evening practice: all three original lineups, real live wins and losses, draft and receipt reload, cash/XP/first win, and the original opening save passed.");
+                if (!mixed)
+                    Require(verifiedFirstWin && verifiedRepeatWin && (int)Property(career, "Money") > openingMoney &&
+                        Call<float>(career, "AccumulatedExperience", 0) > openingExperience,
+                        "The real match test must verify a first-win payout and a subsequent win without duplicate prizes.");
+                if (mixed)
+                {
+                    object blocker = Property(career, "LadderStartBlock");
+                    if (blocker == null)
+                        FinishLadder(ref career);
+                    else
+                        Require((float)Property(career, "Stress") + 10f > 51f &&
+                            !Call<bool>(career, "TrySelectLadderHero", 28, 183), "Only the real pressure limit may stop the next ladder.");
+                    Debug.Log("April 10 mixed ladder and practice: real boards, pending source costs, mid-draft reload, practice pressure, and persistent ladder history passed.");
+                }
+                if (!mixed)
+                    Debug.Log("April 10 evening practice: all three original lineups, real live wins and losses, draft and receipt reload, cash/XP/first win, and the original opening save passed.");
             }
             finally
             {
@@ -131,6 +157,35 @@ namespace ESportsClub.Editor
                 EditorApplication.Exit(0);
 
             object Reopen() => Career.GetConstructors(Members).Single().Invoke(new[] { store, Call<object>(store, "Load") });
+
+            void FinishLadder(ref object current)
+            {
+                float stress = (float)Property(current, "Stress");
+                float exp = Call<float>(current, "AccumulatedExperience", 0);
+                int stamina = (int)Property(current, "Stamina");
+                int understanding = Call<int>(current, "HeroUnderstanding", 28);
+                Require(Call<bool>(current, "TrySelectLadderHero", 28, 183) &&
+                    !Call<bool>(current, "SelectPracticeOpponent", 101),
+                    "Preparing a real ladder board must prevent opening a second match simultaneously.");
+                current = Reopen();
+                object automatic = Enum.Parse(Career.GetNestedType("LadderControl", BindingFlags.NonPublic), "Automatic");
+                object board = Call<object>(current, "TryStartLadderBoard", automatic);
+                Require(board is LegacyCareerChessBoard, "A legal ladder attempt must create the original combat board.");
+                var outcome = typeof(LegacyCareerPracticeMatchValidation).GetMethod("ResolveAiBoard", Statics).Invoke(null, new[] { board });
+                Require(outcome != null && Call<bool>(current, "TryRecordLadderResult", board), "The actual ladder board must finish.");
+                current = Reopen();
+                var result = Property(current, "PendingLadderResult");
+                Require((int)Property(current, "Stamina") == stamina - 10 &&
+                    Mathf.Approximately((float)Property(current, "Stress"), stress + 10f) &&
+                    Call<float>(current, "AccumulatedExperience", 0) == exp &&
+                    Call<bool>(current, "TryConfirmLadderResult"), "Ladder costs must appear exactly once before reward confirmation.");
+                current = Reopen();
+                Require((int)Property(current, "Stamina") == stamina - 10 &&
+                    Mathf.Approximately((float)Property(current, "Stress"), stress + 10f) &&
+                    Mathf.Approximately(Call<float>(current, "AccumulatedExperience", 0), exp + (float)Field(result, "experience")) &&
+                    Call<int>(current, "HeroUnderstanding", 28) == understanding + (int)Field(result, "understanding"),
+                    "Confirmed ladder progression must survive the same temporary career slot.");
+            }
         }
 
         private static LegacyMobaMatchClock.Finish Play(object career, int opponent)
