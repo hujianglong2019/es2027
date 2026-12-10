@@ -52,7 +52,8 @@ namespace ESportsClub.Editor
             Check((DateTime)Read(home, "CurrentDate") == FebruaryMail && HasPending(league) &&
                 !home.TryShowMatchDay(new DateTime(2017, 2, 3), _ => false),
                 "Normal calendar advancement pauses on February 1 before sending the player to the next fixture.");
-            Check(ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text.Contains("02/14–02/16"),
+            string fixtureDates = PlayerPrefs.GetInt("timeformat") is 1 or 2 ? "02/14–02/16" : "14/02–16/02";
+            Check(ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text.Contains(fixtureDates),
                 "The invitation shows the unchanged original dates.");
             Invoke(registration, "ProcessDay", FebruaryMail);
             Check(((IEnumerable)Invoke(registration, "Visible", FebruaryMail)).Cast<object>().Count() == 1,

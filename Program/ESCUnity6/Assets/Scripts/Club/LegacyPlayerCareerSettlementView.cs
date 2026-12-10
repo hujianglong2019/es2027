@@ -65,7 +65,7 @@ namespace ESportsClub.Club
             items.anchoredPosition = Vector2.zero;
             var bar = Mount("receipt_bottom", "Original Player Career Result Controls", screen.transform);
             TextAt(bar.transform, "Content/Money").text = state.Money.ToString("N0", CultureInfo.InvariantCulture);
-            TextAt(bar.transform, "Content/Date").text = state.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + "    晚上";
+            TextAt(bar.transform, "Content/Date").text = LegacyTitleGameSettings.FormatDate(state.Date) + "    晚上";
             finish = bar.GetComponentInChildren<Button>(true);
             finish.name = "Confirm Player Career Match Result";
             finish.gameObject.SetActive(true);
@@ -102,7 +102,7 @@ namespace ESportsClub.Club
             calendarSound.playOnAwake = false;
             calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
             PlayCalendarCue("calendar_turn");
-            TextAt(timePanel.transform, "Content/Date").text = state.Date.ToString("MM/dd", CultureInfo.InvariantCulture);
+            TextAt(timePanel.transform, "Content/Date").text = $"{state.Date.Month}月{state.Date.Day}日";
             TextAt(timePanel.transform, "Content/Text").text = "上午";
             timePanel.transform.Find("Bg/Moon").gameObject.SetActive(false);
             timePanel.transform.Find("Bg/Sun").gameObject.SetActive(true);
