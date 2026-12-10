@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using ESportsClub.Club;
+using ESportsClub.Simulation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -157,7 +158,7 @@ namespace ESportsClub.Editor
 
             var saved = Invoke(league, "CaptureCheckpoint", league.OpeningDate);
             string json = JsonUtility.ToJson(saved);
-            Require(json.Contains("\"managerTutorial\":{\"enabled\":true,\"home\":true,\"calendar\":true,\"roster\":true,\"player\":true,\"sponsor\":false}"),
+            Require(json.Contains("\"managerTutorial\":{\"enabled\":true,\"home\":true,\"calendar\":true,\"roster\":true,\"player\":true,\"sponsor\":false"),
                 "The actual manager checkpoint must carry approval and all four completion flags.");
             VerifyReopen(json, saved.GetType(), false);
             VerifyReopen(json.Replace(",\"roster\":true,\"player\":true", string.Empty), saved.GetType(), false);
@@ -222,7 +223,23 @@ namespace ESportsClub.Editor
             Click(input, ButtonNamed(mail.transform, "Confirm League Sponsor Mail"));
             yield return null;
             Require(league.Balance > funds, "Actual contract selection and confirmation must still settle the opening sponsor.");
-            Debug.Log("Manager tutorial Play Mode passed: original welcome, real roster and player ability tab, live calendar, opening sponsor offer, save and skip compatibility.");
+            home.gameObject.SetActive(false);
+            var scoutLeague = CreateLeague();
+            var scoutGuide = scoutLeague.GetType().GetProperty("ManagerTutorial", Flags).GetValue(scoutLeague);
+            Invoke(scoutGuide, "SetEnabled", true);
+            var sequence = scoutGuide.GetType().GetNestedType("Sequence", BindingFlags.NonPublic);
+            foreach (string completed in new[] { "Home", "Roster", "Player", "Sponsor" })
+                Invoke(scoutGuide, "Finish", Enum.Parse(sequence, completed));
+            var scoutHome = Object.Instantiate(prefab, canvas.transform, false);
+            scoutHome.Show(scoutLeague);
+            var welcome = scoutHome.GetComponentInChildren<LegacyOpeningMailbox>();
+            ((Button)typeof(LegacyOpeningMailbox).GetField("close", Flags).GetValue(welcome)).onClick.Invoke();
+            yield return null;
+            var scoutNextDay = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Flags).GetValue(scoutHome);
+            var scouting = VerifyScouting(input, scoutHome, scoutLeague, scoutNextDay);
+            while (scouting.MoveNext())
+                yield return scouting.Current;
+            Debug.Log("Manager tutorial Play Mode passed: original welcome, roster and staff, live calendar, opening sponsor, real scouting assignment and report, save and skip compatibility.");
 
             void VerifyReopen(string document, Type type, bool expectGuide)
             {
@@ -241,6 +258,132 @@ namespace ESportsClub.Editor
                 }
                 Object.DestroyImmediate(reopened.gameObject);
             }
+        }
+
+        private static IEnumerator VerifyScouting(EventSystem input, LegacyOpeningHomeView home, LegacyOpeningLeague league, Button nextDay)
+        {
+            Button Nav(string name) => home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                .Single(nav => nav.name == name).GetComponentInChildren<Button>();
+
+            Click(input, Nav("staff"));
+            yield return null;
+            var roster = home.GetComponentInChildren<LegacyTeamInitView>();
+            var staffGuide = roster.transform.Find("Manager Staff Tutorial");
+            Require(staffGuide != null, "The official staff navigation must open the original staff briefing.");
+            for (int page = 0; page < 3; page++)
+            {
+                Click(input, ButtonNamed(staffGuide, "Manager Tutorial Advance"));
+                yield return null;
+            }
+            var back = (Button)typeof(LegacyTeamInitView).GetField("back", Flags).GetValue(roster);
+            Click(input, back);
+            yield return null;
+            Click(input, Nav("staff"));
+            yield return null;
+            Require(roster.transform.Find("Manager Staff Tutorial") == null, "The staff briefing must appear only once.");
+            Click(input, back);
+            yield return null;
+
+            Click(input, Nav("scouting"));
+            yield return null;
+            var panel = home.transform.Find("Club Scouting");
+            var guide = panel.Find("Manager Scouting Tutorial");
+            Require(guide != null && guide.GetComponentsInChildren<Text>().Any(label => label.text.Contains("获得更多信息")),
+                "The actual scouting navigation must show its investigation guidance.");
+            for (int page = 0; page < 3; page++)
+            {
+                Click(input, ButtonNamed(guide, "Manager Tutorial Advance"));
+                yield return null;
+            }
+
+            var model = typeof(LegacyOpeningLeague).GetProperty("Scouting", Flags).GetValue(league);
+            DateTime started = (DateTime)typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Flags).GetValue(home);
+            Require(started == league.OpeningDate && (int)Invoke(model, "ActiveCount", started) == 0,
+                "Reviewing help must neither advance the opening date nor assign a player automatically.");
+            var candidates = panel.GetComponentsInChildren<Button>().Where(button => button.name == "Rival Player").ToArray();
+            Click(input, candidates[1]);
+            yield return null;
+            Click(input, ButtonNamed(panel, "Start Investigation"));
+            yield return null;
+            Require((int)Invoke(model, "ActiveCount", started) == 1 &&
+                panel.GetComponentsInChildren<Button>().Any(button => button.name == "Active Investigation"),
+                "Using the actual investigation button must schedule the selected player and show the live assignment.");
+            var assignment = ((Array)Invoke(model, "Capture")).GetValue(0);
+            int target = (int)assignment.GetType().GetField("memberId", Flags).GetValue(assignment);
+            var before = Invoke(model, "GetReport", target, started);
+
+            var saved = Invoke(league, "CaptureCheckpoint", started);
+            string json = JsonUtility.ToJson(saved);
+            Require(json.Contains("\"staff\":true,\"scouting\":true"),
+                "The manager checkpoint must store separate staff and scouting completion flags.");
+            var resumed = ((LegacyOpeningLeague League, DateTime Day))Invoke(JsonUtility.FromJson(json, saved.GetType()), "Restore");
+            var resumedModel = typeof(LegacyOpeningLeague).GetProperty("Scouting", Flags).GetValue(resumed.League);
+            Require((int)Invoke(resumedModel, "ActiveCount", resumed.Day) == 1,
+                "The actual active scouting assignment must restore with the checkpoint.");
+
+            int duration = (int)model.GetType().GetProperty("Duration", Flags).GetValue(model);
+            Click(input, ButtonNamed(panel, "Close Scouting"));
+            yield return null;
+            Click(input, nextDay);
+            float deadline = Time.realtimeSinceStartup + 30;
+            var advance = typeof(LegacyOpeningHomeView).GetField("advancing", Flags);
+            var date = typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Flags);
+            DateTime due = started.AddDays(duration);
+            while ((advance.GetValue(home) != null || (DateTime)date.GetValue(home) < due) && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                if (advance.GetValue(home) == null && (DateTime)date.GetValue(home) < due)
+                {
+                    var pending = home.GetComponentsInChildren<Button>().FirstOrDefault(button => button.IsInteractable() &&
+                        button.name is "Acknowledge Winter Transfer" or "Skip Cup Registration" or "Confirm Cup Sponsor Mail" or
+                            "Confirm League Sponsor Mail" or "Acknowledge Player Health Mail" or "Acknowledge Social Mail" or
+                            "Confirm Match Analysis Mail" or "Confirm Match Result Mail");
+                    if (pending != null)
+                        pending.onClick.Invoke();
+                    else
+                    {
+                        DateTime currentDay = (DateTime)date.GetValue(home);
+                        if (league.GetDuePlayerFixture(currentDay, _ => false) is { } fixture &&
+                            league.GetMobaResult(fixture) == null)
+                            SettleDueFriendly(league, currentDay);
+                        nextDay.onClick.Invoke();
+                    }
+                }
+            }
+            DateTime day = (DateTime)date.GetValue(home);
+            Require(day >= due && (int)Invoke(model, "ActiveCount", day) == 0,
+                $"Real calendar advancement must settle the investigation due {due:yyyy-MM-dd}. Current day {day:yyyy-MM-dd}. " +
+                    $"Available mail actions: {string.Join(", ", home.GetComponentsInChildren<Button>().Where(button => button.IsInteractable() && button.name.Contains("Mail")).Select(button => button.name))}.");
+            var after = Invoke(model, "GetReport", target, day);
+            var current = before.GetType().GetField("Current", Flags);
+            var potential = before.GetType().GetField("Potential", Flags);
+            Require((float)current.GetValue(after) > (float)current.GetValue(before) ||
+                (float)potential.GetValue(after) > (float)potential.GetValue(before),
+                "The completed report must increase actual knowledge of the selected player.");
+            Click(input, Nav("scouting"));
+            yield return null;
+            Require(panel.Find("Manager Scouting Tutorial") == null &&
+                panel.GetComponentsInChildren<Button>().Any(button => button.name == "Completed Investigation") &&
+                panel.GetComponentsInChildren<Text>().Any(label => label.text == "已完成 1 次考察"),
+                "Reopening the original task surface must show the completed report without restarting guidance.");
+        }
+
+        private static void SettleDueFriendly(LegacyOpeningLeague league, DateTime day)
+        {
+            const int seed = 3947;
+            var draft = league.CreateDueMobaDraft(day, _ => false);
+            Require(draft.Fixture.IsFriendly, "The investigation should span the actual opening friendly.");
+            draft.PassRemainingTurns();
+            var random = new System.Random(seed);
+            while (!draft.IsComplete)
+                draft.AdvanceAutomatic(random);
+            var input = draft.CreateMatchInput(seed);
+            LegacyOpeningMobaMatchRunResult? completed = null;
+            var match = LegacyMobaNativeRunner.Run(input, result => completed = result);
+            while (match.MoveNext()) { }
+            Require(completed is { } finish && finish.Clock.Result.HasValue &&
+                league.TryRecordMobaResult(input, finish.Clock, finish.Player, finish.Opponent, finish.Statistics),
+                "The authentic opening friendly must finish before the calendar may pass it.");
         }
 
         private static LegacyOpeningLeague CreateLeague()
