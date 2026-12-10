@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyPlayerCareerView
+    internal sealed partial class LegacyPlayerCareerView
     {
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Abilities = { "单杀", "团战", "发育", "意识", "判断" };
@@ -193,7 +193,11 @@ namespace ESportsClub.Club
             openSaves.interactable = entries.Count != 0;
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        internal void Hide()
+        {
+            ClosePracticeMatch();
+            root.gameObject.SetActive(false);
+        }
 
         internal void ConfirmPreparationFromKeyboard() => preparation?.ConfirmFromKeyboard();
 
@@ -310,6 +314,12 @@ namespace ESportsClub.Club
                 return;
             }
 
+            if (node.action == "PracticeChess")
+            {
+                OpenPracticeMatch();
+                return;
+            }
+
             SetPanel(story);
             string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ? "  晚上" :
                 LegacyPlayerCareer.IsAfternoon(node.id) ? "  中午" : "  上午";
@@ -380,6 +390,7 @@ namespace ESportsClub.Club
 
         private void SetPanel(RectTransform panel)
         {
+            ClosePracticeMatch();
             chapter.gameObject.SetActive(panel == chapter);
             story.gameObject.SetActive(panel == story);
             playerForm.gameObject.SetActive(panel == playerForm);

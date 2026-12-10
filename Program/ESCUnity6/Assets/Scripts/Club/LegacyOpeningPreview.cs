@@ -112,8 +112,11 @@ namespace ESportsClub.Club
 
         private void Update()
         {
+            playerCareer?.AdvancePracticeMatch(Time.unscaledDeltaTime);
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
                 playerCareer.ConfirmPreparationFromKeyboard();
+            if (playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
+                playerCareer.ExitPracticeMatch();
         }
 
         internal void EnableCareerMenu(string directory)

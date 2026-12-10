@@ -12,14 +12,20 @@
 - 可交换己方上场选手与替补，并保存全自动、自定义自动、手动三种 BP 预设。自定义自动可填写最多六项禁用优先级及每位首发的选用优先级。首场赛前教学按原规则覆盖为手动并从蓝方禁用开始。
 - 首场点击「跳过」使用原版自动策略执行双方 6 次禁用与 10 次选用。英雄熟练度、保护己方英雄、天赋适配与所选技巧均读取原生涯数据。
 - 禁选后依次进入原职责、天赋和战术面板。可调整五名首发的职责，突袭敌方后排最多两人。天赋受已选英雄定位约束，玩家可调整本人已有天赋。战术沿用原设置的对线期／中后期重点、全队／个人控制、游走和线上态度、自定义分路及防御策略。
-- 原赛前页可点击按钮或按 Enter 继续。「开始比赛」锁定双方首发、英雄、技能、天赋、职责与战术，供地图对局及棋盘事件使用。赛前操作不发放比赛奖励。
+- 原赛前页可点击按钮或按 Enter 继续。「开始比赛」锁定双方首发、英雄、技能、天赋、职责与战术，使用原 `UICareerLoadingMatch` 的队旗、提示和三秒加载。
+- 地图沿用原生涯 HUD 的记分牌与双方首发栏，在原比赛时间 01:00 开始。前期走位、兵线和战斗集结由模拟推进。原战斗事件集结完成后地图停步，沿用原 `UIMobaSimBattleNew` 确认参战名单。棋盘的普通攻击和防御塔结算可回写到本场地图，之后恢复步进。详见 [独立选手生涯棋盘](player-career-chess.md)。
 
-选手档使用独立的 `legacy-player-career.*.json`。禁选逐手保存，职责、天赋、战术和当前页面也随修改保存。旧档可从原禁选完成的职责教学位置继续。
+选手档使用独立的 `legacy-player-career.*.json`。禁选逐手保存，职责、天赋、战术和当前页面也随修改保存。首次开赛额外保存独立的模拟种子。中途返回生涯后读取同一存档会从已确认阵容与战术重新开赛。原停在开赛前的旧档首次读取时补记模拟种子。
 
 ## 原版依据和验收入口
 
 - `ModScheduleManager`、`ModPlayerManager`、`ModChampionManager`、`ScheduleDay_StoryStart_000/001` 与原章节／登记表 Prefab。
 - `EMCareerActionManager.TakeAction(Train)`、`UICareerTrainPlanSelect`、`UICareerHeroSelectPanel`、`UICareerTrainResult`、`UICareerResearch` 的首次教程。
 - `EMCareerActionManager.TakeAction(PracticeMatch)`、`Team_Frist`、`UICareerPractice`、`UICareerPreMatchOverView`、`UICareerPreMatchBP` 和 `UICareerStartMatch`、`UICareerStartMatchBP`、`UICareerStartMatchDuty`、`UICareerStartMatchSkill`、`UICareerStartMatchTactic`。
-- Unity Play Mode 方法 `ESportsClub.Editor.LegacyPlayerCareerValidation.Run` 覆盖菜单、身份登记、组队、首训与重载、晚间对手、换人、BP 优先级和首场原版自动禁选、途中重载、职责上限、原天赋限制、战术分路和开赛交接。
+- Unity Play Mode 方法 `ESportsClub.Editor.LegacyPlayerCareerValidation.Run` 覆盖开档、首训、禁选、备战及读档。实测在 02:30 冻结地图进入真实中路抓人，棋盘普攻产生结算，从原返回按钮回到同一场地图。
+- `ESportsClub.Editor.LegacyCareerPracticeMatchValidation.Run` 验证 01:15 首轮兵线、实际集结和战斗结果回写，重复提交同一棋盘结果不会二次发放局内数值。
 - Unity 验收方法 `ESportsClub.Editor.LegacyPlayerCareerValidation.RunDraftParity` 对照 Steam Build 3483620 在原 `AutoSelectBan_OpHero` 与 `AutoSelectPick_SelfHero` 出具的 150 组禁选与技巧索引。样本包含 5 种注册位置、5 个首发席位与替补、5 个随机种子。
+
+## 待迁移
+
+- 已接入中期、后期战斗事件调度及基地被拆／时间上限判定。本轮实况验收覆盖前期；中后期和两类终局还需做完整实况对照。原整场结算面板、赛后对话及跨日奖励尚未接入。

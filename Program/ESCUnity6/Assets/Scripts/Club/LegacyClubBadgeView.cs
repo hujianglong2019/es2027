@@ -46,6 +46,18 @@ namespace ESportsClub.Club
             ShowFigure(figure, palette);
         }
 
+        internal void ShowFlatBadge(string clubName, Sprite sprite)
+        {
+            _kuang.gameObject.SetActive(false);
+            _di2.gameObject.SetActive(false);
+            _logo.gameObject.SetActive(false);
+            _di.gameObject.SetActive(true);
+            _di.color = Color.white;
+            _di.sprite = sprite;
+            if (_textMeshName != null || _name != null)
+                ShowName(clubName);
+        }
+
         internal void ShowFigure(string figure, Color[] palette)
         {
             string[] parts = figure.Split('_');

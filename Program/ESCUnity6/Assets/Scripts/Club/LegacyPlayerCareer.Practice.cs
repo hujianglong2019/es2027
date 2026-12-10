@@ -32,7 +32,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct PracticeProgress
         {
-            public int opponent, draftSeed, draftTurn, setupUnlocked, talent;
+            public int opponent, draftSeed, draftTurn, setupUnlocked, talent, simulationSeed;
             public bool talentChanged;
             public int[] duties, tactics, customLanes;
             public int[] lineup, bans;

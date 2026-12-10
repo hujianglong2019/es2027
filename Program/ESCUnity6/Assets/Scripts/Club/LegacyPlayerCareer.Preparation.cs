@@ -153,8 +153,24 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.setupUnlocked = Math.Min(LastSetupStage, Math.Max(PracticeSetupUnlocked, stage + 1));
+            if (stage == LastSetupStage)
+                next.practice.simulationSeed = UnityEngine.Random.Range(1, int.MaxValue);
             Commit(next, Node.next[0]);
             return true;
+        }
+
+        internal int PreparePracticeSimulationSeed()
+        {
+            if (Node.action != "PracticeChess")
+                throw new InvalidOperationException("The original practice preparation has not been confirmed.");
+            // Checkpoints from earlier versions stop after preparation and have no separate match seed.
+            if (current.practice.simulationSeed == 0)
+            {
+                var next = current;
+                next.practice.simulationSeed = UnityEngine.Random.Range(1, int.MaxValue);
+                Commit(next, Node.id);
+            }
+            return current.practice.simulationSeed;
         }
 
         internal CareerPracticeChessSetup PracticeChessSetup
@@ -205,6 +221,8 @@ namespace ESportsClub.Club
         {
             var state = save.practice;
             int stage = SetupStage(save.node);
+            if (state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
+                return false;
             if (stage == 0)
                 return (state.duties?.Length ?? 0) == 0 && (state.tactics?.Length ?? 0) == 0 &&
                     (state.customLanes?.Length ?? 0) == 0 && state.talent == 0 && !state.talentChanged && state.setupUnlocked == 0;

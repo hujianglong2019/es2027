@@ -279,7 +279,7 @@ namespace ESportsClub.Club
             return mobaSprites[name];
         }
 
-        private static string FormatTime(int seconds) => FormattableString.Invariant($"{seconds / 60:00}:{seconds % 60:00}");
+        internal static string FormatTime(int seconds) => FormattableString.Invariant($"{seconds / 60:00}:{seconds % 60:00}");
         private static string LaneName(LegacyMobaLane lane) => lane switch
         {
             LegacyMobaLane.TopLane => "上路",
@@ -295,7 +295,7 @@ namespace ESportsClub.Club
             _ => "团战"
         };
 
-        private sealed class Score
+        internal sealed class Score
         {
             private readonly Text kills, towers, dragons;
 
@@ -314,7 +314,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private sealed class PlayerRow
+        internal sealed class PlayerRow
         {
             private readonly GameObject selected, dead;
             private readonly Transform health;
@@ -335,7 +335,8 @@ namespace ESportsClub.Club
                 dead = row.Find("dead").gameObject;
                 deadWait = dead.transform.Find("Text").GetComponent<Text>();
                 selected = row.Find("selected").gameObject;
-                var button = row.gameObject.AddComponent<Button>();
+                if (!row.TryGetComponent<Button>(out var button))
+                    button = row.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(() => select());
             }
@@ -355,7 +356,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private sealed class BattlefieldMap
+        internal sealed class BattlefieldMap
         {
             private static readonly string[] CampNames = { "baron", "Canyon", "dragon" };
             private readonly RectTransform chart, waveLayer;
@@ -366,6 +367,7 @@ namespace ESportsClub.Club
             private readonly List<Image> waves = new();
             private readonly Dictionary<Vector2Int, int> occupants = new();
             private readonly Dictionary<Vector2Int, int> placed = new();
+            private Image encounterMarker;
             private int selectedPlayer;
 
             internal BattlefieldMap(Transform parent, LegacyMobaLiveFrame initial, Sprite[] portraits, Image selectionArt)
@@ -431,6 +433,19 @@ namespace ESportsClub.Club
             {
                 selectedPlayer = player;
                 UpdateSelection();
+            }
+
+            internal void MarkEncounter(Vector2Int? tile, Sprite sprite)
+            {
+                if (tile == null)
+                {
+                    encounterMarker?.gameObject.SetActive(false);
+                    return;
+                }
+                encounterMarker ??= MakeMarker("Current Encounter", chart);
+                encounterMarker.sprite = sprite;
+                encounterMarker.gameObject.SetActive(true);
+                Place(encounterMarker.rectTransform, tile.Value, 1.8f);
             }
 
             internal void Show(LegacyMobaLiveFrame frame)

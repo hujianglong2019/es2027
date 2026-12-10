@@ -1,0 +1,162 @@
+using System;
+using System.IO;
+using ESportsClub.Simulation;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareerView
+    {
+        private LegacyCareerPracticeLoadingView practiceLoading;
+        private LegacyCareerPracticeSpectatorView practiceSpectator;
+        private LegacyCareerPracticeEncounterView practiceEncounter;
+        private LegacyCareerPracticeMatch practiceMatch;
+        private LegacyCareerChessView practiceChess;
+        private LegacyCareerChessBoard practiceBoard;
+        private bool practiceMatchStopped;
+        private float practiceTickTime, practiceEncounterTime;
+
+        private void OpenPracticeMatch()
+        {
+            SetPanel(null);
+            try
+            {
+                career.PreparePracticeSimulationSeed();
+                practiceLoading = new LegacyCareerPracticeLoadingView(root, career);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Show();
+                notice.text = "无法保存训练赛开赛存档。";
+            }
+        }
+
+        internal void AdvancePracticeMatch(float delta)
+        {
+            if (!root.gameObject.activeInHierarchy || practiceMatchStopped)
+                return;
+            if (practiceLoading != null)
+            {
+                if (!practiceLoading.Advance(delta))
+                    return;
+                practiceLoading.Dispose();
+                practiceLoading = null;
+                practiceMatch = new LegacyCareerPracticeMatch(career, career.PreparePracticeSimulationSeed());
+                practiceSpectator = new LegacyCareerPracticeSpectatorView(root, font, career, practiceMatch.Capture(),
+                    ExitPracticeMatch);
+                return;
+            }
+            if (practiceEncounter != null)
+            {
+                practiceEncounter.Advance(delta);
+                return;
+            }
+            if (practiceMatch == null || practiceBoard != null)
+                return;
+            if (practiceMatch.PendingEncounter is { } pending)
+            {
+                practiceEncounterTime += delta;
+                if (practiceEncounterTime >= 1f)
+                {
+                    practiceEncounter = new LegacyCareerPracticeEncounterView(root, career, pending.BoardInput,
+                        practiceMatch.Capture(), OpenPracticeEncounter, RetreatFromPracticeEncounter);
+                    practiceSpectator.MarkEncounter(null);
+                }
+                return;
+            }
+            if (practiceSpectator.Paused)
+                return;
+
+            practiceTickTime += delta;
+            float interval = 1f / (1 << practiceSpectator.Speed);
+            for (int tick = 0; tick < 8 && practiceTickTime >= interval; tick++)
+            {
+                practiceTickTime -= interval;
+                bool advanced = practiceMatch.AdvanceTick();
+                practiceSpectator.Show(practiceMatch.Capture());
+                if (practiceMatch.PendingEncounter is { } encounter)
+                {
+                    practiceEncounterTime = practiceTickTime = 0f;
+                    practiceSpectator.SetInputEnabled(false);
+                    practiceSpectator.MarkEncounter(encounter.Position);
+                    break;
+                }
+                if (!advanced)
+                {
+                    practiceMatchStopped = true;
+                    if (practiceMatch.Result is { } result)
+                        practiceSpectator.ShowActivity(result.WinnerSide == 0
+                            ? $"{career.TeamName} 获胜" : $"{LegacyPlayerCareer.Practice.name} 获胜");
+                    break;
+                }
+            }
+        }
+
+        private void OpenPracticeEncounter()
+        {
+            practiceEncounter?.Dispose();
+            practiceEncounter = null;
+            try
+            {
+                practiceBoard = practiceMatch.CreatePendingBoard();
+                practiceChess ??= new LegacyCareerChessView(root, font, ReturnFromPracticeEncounter);
+                practiceChess.Show(practiceBoard, career.TeamName, LegacyPlayerCareer.Practice.name,
+                    (_, member) => member == 0 ? career.PlayerNickname : career.PracticeMember(member).nickname);
+                practiceSpectator.SetInputEnabled(false);
+            }
+            catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+            {
+                practiceMatchStopped = true;
+                practiceSpectator.SetInputEnabled(true);
+                practiceSpectator.ShowActivity("此战斗事件需要尚未迁移的棋盘规则。");
+                Debug.LogWarning(error.Message);
+            }
+        }
+
+        private void RetreatFromPracticeEncounter()
+        {
+            if (!practiceMatch.TryRetreatPendingEncounter())
+                return;
+            practiceEncounter?.Dispose();
+            practiceEncounter = null;
+            ResumePracticeMap();
+        }
+
+        private void ReturnFromPracticeEncounter()
+        {
+            if (practiceBoard?.Outcome == null || !practiceMatch.TryApplyChessOutcome(practiceBoard.Outcome))
+                return;
+            practiceChess.Hide();
+            practiceBoard = null;
+            ResumePracticeMap();
+        }
+
+        private void ResumePracticeMap()
+        {
+            practiceSpectator.SetInputEnabled(true);
+            practiceSpectator.MarkEncounter(null);
+            practiceSpectator.Show(practiceMatch.Capture());
+        }
+
+        internal void ExitPracticeMatch()
+        {
+            if (practiceLoading != null || practiceMatch != null)
+                Show();
+        }
+
+        private void ClosePracticeMatch()
+        {
+            practiceLoading?.Dispose();
+            practiceLoading = null;
+            practiceEncounter?.Dispose();
+            practiceEncounter = null;
+            practiceChess?.Hide();
+            practiceBoard = null;
+            practiceSpectator?.Dispose();
+            practiceSpectator = null;
+            practiceMatch = null;
+            practiceMatchStopped = false;
+            practiceTickTime = practiceEncounterTime = 0f;
+        }
+    }
+}

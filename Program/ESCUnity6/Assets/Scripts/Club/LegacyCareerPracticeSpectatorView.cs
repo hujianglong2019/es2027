@@ -1,0 +1,152 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningMobaSpectatorView;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyCareerPracticeSpectatorView : IDisposable
+    {
+        private static readonly string[] Positions = { "上单", "打野", "中单", "ADC", "辅助" };
+        private readonly GameObject root;
+        private readonly CanvasGroup interaction;
+        private readonly Text clock, notice, speedText;
+        private readonly Text[] money = new Text[2];
+        private readonly Score[] scores = new Score[2];
+        private readonly PlayerRow[] rows = new PlayerRow[10];
+        private readonly BattlefieldMap map;
+        private readonly Button pause;
+        private readonly Sprite playIcon, pauseIcon, encounterIcon;
+
+        internal bool Paused { get; private set; }
+        internal int Speed { get; private set; } = 1;
+
+        internal LegacyCareerPracticeSpectatorView(Transform parent, Font font, LegacyPlayerCareer career,
+            LegacyMobaLiveFrame initial, Action close)
+        {
+            root = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_spectator"),
+                parent, false);
+            root.name = "Original Player Career Match Spectator";
+            root.transform.SetAsLastSibling();
+            if (!root.TryGetComponent(out interaction))
+                interaction = root.AddComponent<CanvasGroup>();
+            var panel = (RectTransform)root.transform;
+            var backdrop = Rect("Battlefield Background", panel, Vector2.zero, Vector2.one);
+            backdrop.gameObject.AddComponent<Image>().color = new Color32(35, 35, 35, 255);
+            backdrop.SetAsFirstSibling();
+            var scoreboard = panel.Find("GameScoreBoard");
+            LegacyCareerPracticeLoadingView.BindClub(scoreboard.Find("clubicon1"), career.TeamName, "PlayerCareer/" + career.Logo);
+            LegacyCareerPracticeLoadingView.BindClub(scoreboard.Find("clubicon2"),
+                LegacyPlayerCareer.Practice.name, LegacyPlayerCareer.Practice.logo);
+            var stat = scoreboard.Find("stat");
+            clock = stat.Find("Time").GetComponent<Text>();
+            encounterIcon = Array.Find(stat.Find("kill").GetComponentsInChildren<Image>(), icon => icon.sprite != null)?.sprite;
+            var setup = career.PracticeChessSetup;
+            var portraits = new Sprite[10];
+            var starting = setup.Blue.Concat(setup.Red).ToArray();
+            var championList = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id);
+            var localPlayer = Array.FindIndex(starting, member => member.MemberId == 0);
+            for (int side = 0; side < 2; side++)
+            {
+                int number = side + 1;
+                scores[side] = new Score(stat, number);
+                money[side] = stat.Find($"money{number}/Text").GetComponent<Text>();
+                var team = panel.Find($"PlayerInfo{number}");
+                for (int slot = 0; slot < 5; slot++)
+                {
+                    int player = side * 5 + slot;
+                    var row = team.Find(slot == 0 ? $"Player{number}Info" : $"Player{number}Info ({slot})");
+                    var member = starting[player];
+                    var data = career.PracticeMember(member.MemberId);
+                    portraits[player] = Resources.Load<Sprite>(championList[member.HeroId].portrait);
+                    row.Find("txt_name").gameObject.SetActive(true);
+                    row.Find("Statuts").gameObject.SetActive(false);
+                    var playerIcon = row.Find("Icon").GetComponent<Image>();
+                    playerIcon.sprite = Resources.Load<Sprite>(data.portrait);
+                    playerIcon.gameObject.SetActive(playerIcon.sprite != null);
+                    rows[player] = new PlayerRow(row, "champion", member.MemberId == 0 ? career.PlayerNickname : data.nickname,
+                        Positions[slot], portraits[player], () => SelectPlayer(player));
+                }
+            }
+            var mapArea = Rect("Map Area", panel, new Vector2(.28f, .10f), new Vector2(.72f, .83f));
+            mapArea.SetSiblingIndex(1);
+            var selection = Resources.Load<GameObject>("UI/Club/moba_spectator").transform
+                .Find("Map Selection Art").GetComponent<Image>();
+            map = new BattlefieldMap(mapArea, initial, portraits, selection);
+            notice = Label("Career Match Activity", panel, font, "", 23, new Vector2(.24f, .08f), new Vector2(.76f, .12f));
+            notice.raycastTarget = false;
+
+            var controls = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_controls"), panel, false);
+            var bar = controls.transform.Find("bg");
+            pause = bar.Find("Btn_Play").GetComponent<Button>();
+            var speedButton = bar.Find("Btn_PlaySpeed").GetComponent<Button>();
+            speedText = speedButton.transform.Find("Text").GetComponent<Text>();
+            var playbackSprites = Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name);
+            pauseIcon = playbackSprites["btn_pause"];
+            playIcon = playbackSprites["btn_play"];
+            pause.onClick.AddListener(() => { Paused = !Paused; RefreshControls(); });
+            speedButton.onClick.AddListener(() => { Speed = Speed % 4 + 1; RefreshControls(); });
+            var toolbar = bar.Find("BTN");
+            foreach (string button in new[] { "Btn_Finish", "Btn_Statistic", "Btn_Economic", "Btn_Tactic" })
+                toolbar.Find(button).gameObject.SetActive(false);
+            var back = bar.Find("Btn_Back").GetComponent<Button>();
+            back.gameObject.SetActive(true);
+            back.transform.Find("Text").GetComponent<Text>().text = "返回生涯";
+            back.onClick.AddListener(close.Invoke);
+            var playRect = (RectTransform)pause.transform;
+            var speedRect = (RectTransform)speedButton.transform;
+            playRect.anchoredPosition -= new Vector2(150f, 0);
+            speedRect.anchoredPosition -= new Vector2(150f, 0);
+            RefreshControls();
+            Show(initial);
+            SelectPlayer(Math.Max(0, localPlayer));
+        }
+
+        private void RefreshControls()
+        {
+            pause.image.sprite = Paused ? playIcon : pauseIcon;
+            speedText.text = $"X{Speed}";
+        }
+
+        private void SelectPlayer(int index)
+        {
+            for (int i = 0; i < rows.Length; i++)
+                rows[i].Selected(i == index);
+            map.Select(index);
+        }
+
+        internal void Show(LegacyMobaLiveFrame frame)
+        {
+            clock.text = FormatTime(frame.GameSeconds);
+            scores[0].Show(frame.Blue);
+            scores[1].Show(frame.Red);
+            money[0].text = FormatGold(frame.BlueGold);
+            money[1].text = FormatGold(frame.RedGold);
+            for (int i = 0; i < rows.Length; i++)
+                rows[i].Show(frame.Players[i]);
+            map.Show(frame);
+        }
+
+        internal void ShowActivity(string text) => notice.text = text;
+
+        internal void MarkEncounter(Vector2Int? position)
+        {
+            if (encounterIcon != null)
+                map.MarkEncounter(position, encounterIcon);
+        }
+
+        internal void SetInputEnabled(bool value) => interaction.interactable = interaction.blocksRaycasts = value;
+
+        private static string FormatGold(float gold) => (gold / 1000f).ToString("0.0", CultureInfo.InvariantCulture) + "k";
+
+        public void Dispose()
+        {
+            root.SetActive(false);
+            UnityEngine.Object.Destroy(root);
+        }
+    }
+}

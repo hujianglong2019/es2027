@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using ESportsClub.Club;
+using ESportsClub.Simulation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -334,7 +335,10 @@ namespace ESportsClub.Editor
                     File.ReadAllText(clubFile) == clubData,
                     "The original first tutorial must open in Hand mode and resume without simulating or awarding a match.");
                 yield return null;
+                var originalRandom = UnityEngine.Random.state;
+                UnityEngine.Random.InitState(20170409);
                 PointerClick("Skip Player Career Draft Tutorial");
+                UnityEngine.Random.state = originalRandom;
                 var draftTimeout = EditorApplication.timeSinceStartup + 10;
                 int Turn() => (int)ReadRegionalCup(CurrentCareer(), "PracticeDraftTurn");
                 string[] Decisions() => RegionalCupItems(ReadRegionalCup(CurrentCareer(), "PracticeDraftDecisions"))
@@ -443,7 +447,10 @@ namespace ESportsClub.Editor
                     Control<Dropdown>("Player Career Tactic Defense").value == 2,
                     "The serialized tactics and custom-lane toggles must round-trip on the authentic panel.");
                 yield return null;
+                originalRandom = UnityEngine.Random.state;
+                UnityEngine.Random.InitState(1729);
                 PointerClick("Start Player Career Practice Match");
+                UnityEngine.Random.state = originalRandom;
                 var setup = ReadRegionalCup(CurrentCareer(), "PracticeChessSetup");
                 var blue = RegionalCupItems(ReadRegionalCup(setup, "Blue")).ToArray();
                 var red = RegionalCupItems(ReadRegionalCup(setup, "Red")).ToArray();
@@ -460,7 +467,79 @@ namespace ESportsClub.Editor
                     File.ReadAllText(playerFile) == readyCheckpoint && Stamina() == 50 && Experience(0) == 4 &&
                     Understanding(28) == 5 && File.ReadAllText(clubFile) == clubData,
                     "The prepared handoff must resume without awarding an unplayed practice match.");
-                Debug.Log("Standalone player career Play Mode passed: creation, training, original draft, editable duties/talents/tactics and persisted practice handoff.");
+                var careerView = ReadRegionalCup(host, "playerCareer");
+                var loading = Control<RectTransform>("Original Player Career Match Loading");
+                Require(loading.GetComponent<CanvasGroup>() != null &&
+                    loading.Find("GameBoard/txt_hintInfo").GetComponent<Text>().text.StartsWith("技巧与提示"),
+                    "Starting a confirmed practice must use the original loading screen and tips.");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", 2f);
+                Require(loading.gameObject.activeSelf && loading.GetComponent<CanvasGroup>().alpha == 1f,
+                    "The original loading screen must fade in and hold for three seconds.");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", 1.1f);
+                var spectator = Control<RectTransform>("Original Player Career Match Spectator");
+                var clock = spectator.Find("GameScoreBoard/stat/Time").GetComponent<Text>();
+                Require(!loading.gameObject.activeSelf &&
+                    spectator.Find("Map Area/Battlefield/Heroes").childCount == 10 && clock.text == "01:00",
+                    "The original career HUD must open on the live map with ten starters at the original starting minute.");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", .5f);
+                Require(clock.text != "01:00", "The visible clock must advance only with live simulation ticks.");
+                var replaySeed = (int)InvokeRegionalCup(CurrentCareer(), "PreparePracticeSimulationSeed");
+                Require(replaySeed > 0 && readyCheckpoint.Contains($"\"simulationSeed\":{replaySeed}"),
+                    "The practice simulation seed must be written independently of the draft seed.");
+                var practiceStart = ReadRegionalCup(careerView, "practiceMatch");
+                var startTick = (int)ReadRegionalCup(practiceStart, "TickCount");
+                InvokeRegionalCup(careerView, "ExitPracticeMatch");
+                Require(!spectator.gameObject.activeSelf, "Returning from live practice must release the old spectator.");
+                ReopenStory();
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", 3.1f);
+                Require((int)InvokeRegionalCup(CurrentCareer(), "PreparePracticeSimulationSeed") == replaySeed &&
+                    (int)ReadRegionalCup(ReadRegionalCup(careerView, "practiceMatch"), "TickCount") < startTick &&
+                    File.ReadAllText(playerFile) == readyCheckpoint,
+                    "Continuing after a stopped match must restart the same prepared match without awarding progress.");
+                practiceStart = ReadRegionalCup(careerView, "practiceMatch");
+                for (int i = 0; i < 60 && ReadRegionalCup(practiceStart, "PendingEncounter") == null; i++)
+                    InvokeRegionalCup(careerView, "AdvancePracticeMatch", 4f);
+                Require(ReadRegionalCup(practiceStart, "PendingEncounter") != null,
+                    $"The authored starting roster must reach a real combat event in the early map (seed {replaySeed}).");
+                int encounterTick = (int)ReadRegionalCup(practiceStart, "TickCount");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", 1.1f);
+                var encounter = Control<RectTransform>("Original Player Career Encounter");
+                var eventInput = (LegacyCareerChessEventInput)ReadRegionalCup(
+                    ReadRegionalCup(practiceStart, "PendingEncounter"), "BoardInput");
+                Require(encounter.Find("Blue").Cast<Transform>().Count(item => item.gameObject.activeSelf) == eventInput.Blue.Count &&
+                    encounter.Find("Red").Cast<Transform>().Count(item => item.gameObject.activeSelf) == eventInput.Red.Count,
+                    "The original battle prompt must use the real event participants instead of the entire draft.");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", .85f);
+                yield return null;
+                var buttons = encounter.Find("Buttons");
+                var attack = eventInput.AttackingSide == 0 && eventInput.Kind != LegacyCareerChessEventKind.Teamfight
+                    ? buttons.Find("BtnAttack") : buttons.Find("BtnConfirm");
+                PointerClick(attack.name);
+                var board = (LegacyCareerChessBoard)ReadRegionalCup(careerView, "practiceBoard");
+                Require(board != null && board.CanFight && eventInput.Blue.All(actor => !actor.IsManual),
+                    "This mid-game-focus setup must enter a playable early fight in automatic mode.");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", 4f);
+                Require((int)ReadRegionalCup(practiceStart, "TickCount") == encounterTick,
+                    "The real map must remain frozen while the event board is open.");
+                var chessView = ReadRegionalCup(careerView, "practiceChess");
+                Func<bool> simulateAction = () =>
+                {
+                    board.Advance(.25f);
+                    return board.TryAutoTurn() || board.IsComplete;
+                };
+                for (int i = 0; i < 2000 && board.Outcome == null; i++)
+                    InvokeRegionalCup(chessView, "Run", simulateAction);
+                Require(board.Outcome != null && board.Outcome.Participants.Any(actor => actor.DamageDealt > 0f),
+                    "The real event must earn a chess outcome from actual damage.");
+                yield return null;
+                PointerClick("Finish Player Career Chess Encounter");
+                Require(ReadRegionalCup(practiceStart, "PendingEncounter") == null &&
+                    File.ReadAllText(playerFile) == readyCheckpoint,
+                    "Accepting the board result must resume the map without completing the entire practice checkpoint.");
+                InvokeRegionalCup(careerView, "AdvancePracticeMatch", .5f);
+                Require((int)ReadRegionalCup(practiceStart, "TickCount") > encounterTick,
+                    "The same map must advance after writing back the actual board outcome.");
+                Debug.Log($"Standalone career Play Mode passed: original preparation and loading, live map event at tick {encounterTick}, chess and return to practice.");
 
                 string WithoutHero(string item) => item.Substring(0, item.LastIndexOf(':'));
             }
