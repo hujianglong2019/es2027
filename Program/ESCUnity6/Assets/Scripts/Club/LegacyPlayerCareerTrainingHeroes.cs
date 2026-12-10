@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -15,7 +14,6 @@ namespace ESportsClub.Club
         private readonly Dropdown filter, sort;
         private readonly Button confirm, back;
         private readonly Transform slot, empty, selected, categoryMarker;
-        private readonly Text selectionName;
         private readonly Dictionary<int, Transform> cards = new();
         private readonly Dictionary<int, int[]> categories;
         private readonly Dictionary<int, Transform> categoryButtons = new();
@@ -35,10 +33,10 @@ namespace ESportsClub.Club
             var buttons = root.Find("Buttons");
             buttons.Find("BtnDetail").gameObject.SetActive(false);
             confirm = Bind(buttons.Find("BtnConfirm"), "Confirm Player Career Training Hero", () => act(() => career.ChooseTrainingHero(chosen)));
-            confirm.GetComponentInChildren<Text>(true).text = "开始训练";
+            confirm.GetComponentInChildren<Text>(true).text = "确定";
             back = Bind(buttons.Find("BtnBackToTrainPlan"), "Return to Player Career Training Plan", () => act(() => career.ReturnToTrainingPlan()));
             back.gameObject.SetActive(true);
-            back.GetComponentInChildren<Text>(true).text = "返回训练计划";
+            back.GetComponentInChildren<Text>(true).text = "返回";
 
             var pool = panel.Find("Pool");
             scroll = pool.Find("Heros").GetComponent<ScrollRect>();
@@ -95,7 +93,6 @@ namespace ESportsClub.Club
             selected = Object.Instantiate(template, originalSelected, false);
             var rect = (RectTransform)selected;
             rect.anchoredPosition = Vector2.zero;
-            selectionName = selected.Find("Name").GetComponent<Text>();
             Bind(selected.Find("Bg"), "Remove Player Career Training Hero", () => Choose(0));
             Hide();
         }
@@ -168,11 +165,11 @@ namespace ESportsClub.Club
             selected.gameObject.SetActive(filled);
             empty.gameObject.SetActive(!filled);
             confirm.interactable = filled;
+            confirm.gameObject.SetActive(filled);
             if (!filled)
                 return;
             var data = LegacyPlayerCareer.Training.heroes.Single(hero => hero.id == id);
             ApplyArt(selected, data);
-            selectionName.text = data.name;
             selected.Find("Level").GetComponent<Text>().text = SkillLevel(id).ToString();
             selected.Find("UnderstandCount").GetComponent<Text>().text = career.HeroUnderstanding(id).ToString();
             selected.Find("Lock").gameObject.SetActive(false);
@@ -182,7 +179,7 @@ namespace ESportsClub.Club
         {
             card.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
             card.Find("Name").GetComponent<Text>().text = hero.name;
-            var button = card.Find("Bg").GetComponent<Button>();
+            var button = card.GetComponentInChildren<Button>(true);
             foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = graphic == button.targetGraphic;
         }

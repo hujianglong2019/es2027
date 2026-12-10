@@ -225,7 +225,7 @@ namespace ESportsClub.Editor
                 int Understanding(int hero) => (int)InvokeRegionalCup(CurrentCareer(), "HeroUnderstanding", hero);
                 int Stamina() => (int)ReadRegionalCup(CurrentCareer(), "Stamina");
 
-                string oldSlot = Regex.Replace(final, ",\"training\":\\{[^}]+\\},\"researchStep\":0,\"practice\":\\{[^}]+\\}", "");
+                string oldSlot = Regex.Replace(final, ",\"(?:training|morningTraining|practice|practiceResult)\":\\{[^}]+\\}|,\"researchStep\":0", "");
                 Require(!oldSlot.Contains("\"training\"") && !oldSlot.Contains("\"practice\""),
                     "The career validation must exercise the old v1 JSON shape.");
                 File.WriteAllText(playerFile, oldSlot);

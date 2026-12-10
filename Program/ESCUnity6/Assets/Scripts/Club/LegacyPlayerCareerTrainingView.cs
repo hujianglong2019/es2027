@@ -17,12 +17,10 @@ namespace ESportsClub.Club
         private readonly Button selectPlan, confirmResult;
         private readonly Transform resultRows, resultTemplate;
         private readonly List<GameObject> shownRows = new();
-        private readonly Font font;
         private LegacyPlayerCareer career;
 
         internal LegacyPlayerCareerTrainingView(Transform parent, Font font, Action<Func<bool>> act, Action close)
         {
-            this.font = font;
             plan = Load("plan", parent);
             BindPlan();
             stamina = TextAt(plan, "Left/StaminaText/StaminaCurrent");

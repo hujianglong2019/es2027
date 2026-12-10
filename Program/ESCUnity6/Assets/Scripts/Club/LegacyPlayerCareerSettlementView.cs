@@ -193,7 +193,11 @@ namespace ESportsClub.Club
 
         private void Confirm() => progress(career.ConfirmPracticeResult);
 
-        private void PlayCalendarCue(string cue) => calendarSound.PlayOneShot(Resources.Load<AudioClip>(ResourcesPath + cue));
+        private void PlayCalendarCue(string cue)
+        {
+            if (Array.Exists(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None), listener => listener.isActiveAndEnabled))
+                calendarSound.PlayOneShot(Resources.Load<AudioClip>(ResourcesPath + cue));
+        }
 
         private void BindPlayer(Transform player, int memberId)
         {
