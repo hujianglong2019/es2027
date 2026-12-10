@@ -190,6 +190,7 @@ namespace ESportsClub.Club
             public LegacyOpeningTraining.Saved training;
             public LegacyOpeningMemberEvents.Saved memberEvents;
             public LegacyOpeningMatchMail.Notice[] matchMail;
+            public LegacyOpeningLeagueResultMail.Saved leagueResultMail;
             public LegacyOpeningAging.Saved aging;
             public LegacyOpeningInjuries.Saved injuries;
             public LegacyOpeningTeamRelations.Saved teamRelations;
@@ -480,6 +481,7 @@ namespace ESportsClub.Club
                 league.AdvanceWorldCupRewardsThrough(day);
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.MatchMail.Restore(matchMail, day);
+                league.LeagueResultMail.Restore(leagueResultMail, day);
                 return (league, day);
             }
         }
@@ -513,6 +515,7 @@ namespace ESportsClub.Club
                 training = league.Training.Capture(day),
                 memberEvents = league.MemberEvents.Capture(),
                 matchMail = league.MatchMail.Capture(),
+                leagueResultMail = league.LeagueResultMail.Capture(),
                 aging = league.Aging.Capture(),
                 injuries = league.Injuries.Capture(),
                 teamRelations = league.TeamRelations.Capture(),

@@ -286,6 +286,7 @@ namespace ESportsClub.Club
                 SetDate(currentDate.AddDays(1));
                 league.CupRegistration.ProcessDay(currentDate);
                 league.AdvanceAiMatchesThrough(currentDate);
+                league.AdvanceLeagueResultMail(currentDate);
                 league.AdvancePromotionThrough(currentDate);
                 league.AdvanceWinterPromotionThrough(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
@@ -612,6 +613,7 @@ namespace ESportsClub.Club
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
+                mailbox.LeagueResultMailChanged += OnClubMailSettlement;
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;

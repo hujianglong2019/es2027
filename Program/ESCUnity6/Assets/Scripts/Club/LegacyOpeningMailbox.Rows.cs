@@ -124,6 +124,8 @@ namespace ESportsClub.Club
             sharedMailFrame.gameObject.SetActive(!welcome);
             if (shownMemberEvent == null || memberEventGroups[shownMemberEvent.Id] != source)
                 HideMemberEvent();
+            if (shownLeagueResult == null || leagueResultGroups[shownLeagueResult.Id] != source)
+                HideLeagueResultMail();
             UseCommonBody(payrollLetter);
             UseCommonBody(registrationPanel);
             UseCommonBody(cupRewardPanel);
@@ -173,6 +175,8 @@ namespace ESportsClub.Club
                 Add(group, award.Day, CupCompetitionCategory, () => !award.IsClaimed);
             foreach (var (mail, group) in registrationGroups)
                 Add(group, mail.Day, CupCompetitionCategory, () => !mail.IsConfirmed);
+            foreach (var report in visibleLeagueResults)
+                Add(leagueResultGroups[report.Id], report.Day, CupCompetitionCategory);
             foreach (var notice in league.LeagueSponsorNotices(currentDate))
             {
                 if (sponsorGroups.TryGetValue(notice.Key, out var group))
