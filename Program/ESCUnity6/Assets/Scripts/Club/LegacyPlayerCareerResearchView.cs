@@ -368,7 +368,7 @@ namespace ESportsClub.Club
             Label(panel, "Content/Desc", action.description);
             Label(panel, "Content/Effect/Bg/Name", bonus.name);
             Label(panel, "Content/EffectDesc", bonus.description);
-            BindSkill(panel.Find("Skill"), attack, effect, level, action.name);
+            BindSkill(panel.Find("Skill"), attack, effect, level, hero, character, action.name);
         }
 
         private void StartResearch()
@@ -386,7 +386,7 @@ namespace ESportsClub.Club
             Activate(result);
             Label(result, "Top/Title", "技巧研发完成");
             BindTarget(resultScroll.content.Find("Top/Hero"), receipt.hero, receipt.character, receipt.level, null);
-            BindSkill(resultScroll.content.Find("Top/Skill"), receipt.attack, receipt.effect, receipt.level, null);
+            BindSkill(resultScroll.content.Find("Top/Skill"), receipt.attack, receipt.effect, receipt.level, receipt.hero, receipt.character, null);
             improvements.Clear();
             var changes = career.ResearchImprovements();
             foreach (var (id, before, after) in changes)
@@ -430,7 +430,7 @@ namespace ESportsClub.Club
             {
                 var row = learned.Add();
                 var card = row.Find("Skill");
-                BindSkill(card.Find("Bg"), skill.id, skill.effect, skill.level, skill.name);
+                BindSkill(card.Find("Bg"), skill.id, skill.effect, skill.level, skill.hero, skill.character, skill.name);
                 var button = Bind(row, "", $"Select Player Career Learned Skill {skill.index}", null, () =>
                 {
                     selected = skill.index;
@@ -466,9 +466,7 @@ namespace ESportsClub.Club
         {
             confirmation.SetAsLastSibling();
             confirmation.gameObject.SetActive(true);
-            var panel = (RectTransform)confirmation;
-            if (panel.GetComponent<CanvasGroup>() is { } group)
-                group.blocksRaycasts = true;
+
             manage.gameObject.SetActive(false);
         }
 

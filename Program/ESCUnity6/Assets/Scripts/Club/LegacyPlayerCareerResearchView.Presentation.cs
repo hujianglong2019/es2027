@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -28,7 +29,7 @@ namespace ESportsClub.Club
             {
                 displayName = Array.Find(ResearchRules.roles, role => role.character == roleId).name;
                 art = roleIcons[roleId];
-                mastered = 0;
+                mastered = career.ResearchDraftSkills.FirstOrDefault(skill => skill.hero == 0 && skill.character == roleId)?.level ?? 0;
             }
             Label(card, "Name", displayName);
             Label(card, levelPath, $"{stars ?? mastered} ★");
@@ -41,7 +42,7 @@ namespace ESportsClub.Club
             Set(card, "Hint", false);
         }
 
-        private static void BindSkill(Transform card, int attack, int effect, int stars, string fallback)
+        private void BindSkill(Transform card, int attack, int effect, int stars, int heroId, int character, string fallback)
         {
             var type = Array.Find(ResearchRules.attacks, item => item.id == attack);
             var bonus = Array.Find(ResearchRules.effects, item => item.id == effect);
@@ -50,7 +51,16 @@ namespace ESportsClub.Club
             Label(card, "Level", $"{stars} ★");
             Set(card, "Effect", false);
             Set(card, "Hint", false);
-            Icon(card, "Icon", type?.icon);
+            Icon(card, "Type", type?.icon);
+            if (heroId > 0)
+                Icon(card, "Icon", Array.Find(Training.heroes, hero => hero.id == heroId)?.portrait);
+            else
+            {
+                var icon = Child(card, "Icon").GetComponent<Image>();
+                icon.sprite = roleIcons[character];
+                icon.enabled = icon.sprite != null;
+                icon.raycastTarget = false;
+            }
         }
 
         private static LegacyPlayerCareerDraftRules.Champion Champion(int id) =>
@@ -117,6 +127,14 @@ namespace ESportsClub.Club
             });
             if (button.targetGraphic != null)
                 button.targetGraphic.raycastTarget = true;
+            var hitArea = button.GetComponent<Graphic>();
+            if (hitArea == null)
+            {
+                hitArea = button.gameObject.AddComponent<Image>();
+                hitArea.color = Color.clear;
+                hitArea.canvasRenderer.cullTransparentMesh = false;
+            }
+            hitArea.raycastTarget = true;
             if (label != null && button.GetComponentInChildren<Text>(true) is { } caption)
             {
                 caption.text = label;
