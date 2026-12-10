@@ -5,7 +5,7 @@ using Random = System.Random;
 
 namespace ESportsClub.Simulation
 {
-    public sealed class LegacyCareerChessBoard
+    public sealed partial class LegacyCareerChessBoard
     {
         private const float MaximumAction = 100;
         private const float MinimumAction = -25;
@@ -14,6 +14,7 @@ namespace ESportsClub.Simulation
             { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
 
         private readonly LegacyCareerChessEventInput input;
+        private readonly Random random;
         private readonly LegacyCareerChessTerrain terrain;
         private readonly string formation;
         private readonly List<Actor> actors;
@@ -26,6 +27,7 @@ namespace ESportsClub.Simulation
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
             this.input = input ?? throw new ArgumentNullException(nameof(input));
+            this.random = random;
 
             LegacyCareerChessCatalog config = LegacyCareerChessCatalog.Load();
             terrain = new LegacyCareerChessTerrain(config.maps[LegacyCareerChessTerrain.Roll(random, 0, config.maps.Length)],
@@ -35,6 +37,7 @@ namespace ESportsClub.Simulation
             actors = new List<Actor>(input.Blue.Count + input.Red.Count);
             AddParticipants(input.Blue, 0, deployment.Slots, random);
             AddParticipants(input.Red, 1, deployment.Slots, random);
+            CanFight = !input.DefenderHasTower && actors.TrueForAll(actor => actor.Participant.Combat != null);
             if (input.Kind == LegacyCareerChessEventKind.Gank)
                 SetGankInitiative(random);
         }
@@ -46,10 +49,10 @@ namespace ESportsClub.Simulation
             {
                 Actor actor = actors[index];
                 pieces[index] = new LegacyCareerChessPiece(actor.Participant, actor.Side, actor.Location,
-                    actor.Action, actor.MoveRemaining, actor.TurnsTaken);
+                    actor.Action, actor.MoveRemaining, actor.TurnsTaken, actor.Health, actor.MaximumHealth, actor.Level);
             }
             return new LegacyCareerChessFrame(terrain.Name, formation, terrain.Width, terrain.Height, input.Kind,
-                input.AttackingSide, turns, activeIndex, pieces, terrain.Tiles);
+                input.AttackingSide, turns, activeIndex, pieces, terrain.Tiles, Outcome?.WinnerSide);
         }
 
         // Original Process walks the supplied player order and suspends the same pass while a piece acts.
@@ -57,13 +60,15 @@ namespace ESportsClub.Simulation
         {
             if (float.IsNaN(deltaSeconds) || float.IsInfinity(deltaSeconds) || deltaSeconds < 0)
                 throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
-            if (activeIndex >= 0)
+            if (activeIndex >= 0 || IsComplete)
                 return false;
 
             while (actorCursor < actors.Count)
             {
                 int index = actorCursor++;
                 Actor actor = actors[index];
+                if (!actor.IsAlive)
+                    continue;
                 actor.Action += actor.Participant.ActionSpeed * deltaSeconds * ActionClockSpeed;
                 if (actor.Action < MaximumAction)
                     continue;
@@ -105,16 +110,18 @@ namespace ESportsClub.Simulation
             Actor actor = actors[activeIndex];
             actor.Location = destination;
             actor.MoveRemaining = actor.Participant.IsManual ? 0 : actor.MoveRemaining - (path.Length - 1);
+            CheckForOutcome();
             return true;
         }
 
+        public bool CanUndoMove => activeIndex >= 0 && !IsComplete && actors[activeIndex].Participant.IsManual
+            && actors[activeIndex].Location != actors[activeIndex].TurnOrigin;
+
         public bool TryUndoMove()
         {
-            if (activeIndex < 0)
+            if (!CanUndoMove)
                 return false;
             Actor actor = actors[activeIndex];
-            if (!actor.Participant.IsManual || actor.Location == actor.TurnOrigin)
-                return false;
             actor.Location = actor.TurnOrigin;
             actor.MoveRemaining = actor.Participant.MoveRange;
             return true;
@@ -122,11 +129,17 @@ namespace ESportsClub.Simulation
 
         public bool EndTurn()
         {
-            if (activeIndex < 0)
+            if (activeIndex < 0 || IsComplete)
                 return false;
 
+            FinishTurn(actors[activeIndex].Participant.Judgement / 5);
+            CheckForOutcome();
+            return true;
+        }
+
+        private void FinishTurn(float reset)
+        {
             Actor actor = actors[activeIndex];
-            float reset = actor.Participant.Judgement / 5;
             if (actor.ResetTurns > 0)
             {
                 reset = actor.ResetValue;
@@ -136,7 +149,6 @@ namespace ESportsClub.Simulation
             actor.MoveRemaining = 0;
             actor.TurnsTaken++;
             activeIndex = -1;
-            return true;
         }
 
         private void AddParticipants(IReadOnlyList<LegacyCareerChessParticipant> team, int side,
@@ -240,7 +252,7 @@ namespace ESportsClub.Simulation
         private Actor Occupant(Vector2Int cell)
         {
             foreach (Actor actor in actors)
-                if (actor.Location == cell)
+                if (actor.IsAlive && actor.Location == cell)
                     return actor;
             return null;
         }
@@ -259,6 +271,17 @@ namespace ESportsClub.Simulation
             internal Vector2Int Location;
             internal Vector2Int TurnOrigin;
             internal float Action;
+            internal int Level;
+            internal float Health;
+            internal float MaximumHealth;
+            internal int Kills;
+            internal int Assists;
+            internal float DamageDealt;
+            internal float DamageTaken;
+            internal float GainedExperience;
+            internal float Gold;
+            internal readonly HashSet<Actor> Attackers = new HashSet<Actor>();
+            internal bool IsAlive => Health > 0;
             internal int MoveRemaining;
             internal int TurnsTaken;
             internal int ResetTurns;
@@ -271,6 +294,9 @@ namespace ESportsClub.Simulation
                 Side = side;
                 Location = position;
                 Action = action;
+                Level = participant.Combat?.HeroLevel ?? 0;
+                MaximumHealth = participant.Combat?.MaximumHealth ?? participant.Health;
+                Health = Mathf.Min(participant.Health, MaximumHealth);
                 if (resetBuff.Length > 0)
                 {
                     ResetTurns = resetBuff.Length;

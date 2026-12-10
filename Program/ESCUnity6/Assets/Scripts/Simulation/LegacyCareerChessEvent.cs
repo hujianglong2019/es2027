@@ -24,16 +24,17 @@ namespace ESportsClub.Simulation
         public int MoveRange { get; }
         public float Health { get; }
         public bool IsManual { get; }
+        public LegacyCareerChessCombatStats Combat { get; }
 
         // Position is the original top, jungle, mid, ADC, support order. Duty values include the assigned +100.
         public LegacyCareerChessParticipant(int memberId, int heroId, int position, IReadOnlyList<int> dutyValues,
             int skillStars, int kills, float consciousness, float judgement, float actionSpeed, int moveRange,
-            float health, bool isManual)
+            float health, bool isManual, LegacyCareerChessCombatStats combat = null)
         {
             if ((uint)position >= 5 || dutyValues == null || dutyValues.Count != 6 || heroId <= 0
                 || skillStars < 0 || kills < 0 || moveRange < 0
                 || !Finite(consciousness) || !Finite(judgement) || !Finite(actionSpeed) || actionSpeed <= 0
-                || !Finite(health) || health <= 0)
+                || !Finite(health) || health <= 0 || (combat != null && (combat.HeroId != heroId || skillStars > 5)))
                 throw new ArgumentException("A chess participant requires a living event actor and the original positions and stats.");
 
             MemberId = memberId;
@@ -51,6 +52,7 @@ namespace ESportsClub.Simulation
             MoveRange = moveRange;
             Health = health;
             IsManual = isManual;
+            Combat = combat;
         }
 
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -116,9 +118,13 @@ namespace ESportsClub.Simulation
         public float ActionValue { get; }
         public int MovesRemaining { get; }
         public int TurnsTaken { get; }
+        public float Health { get; }
+        public float MaximumHealth { get; }
+        public bool IsAlive => Health > 0;
+        public int HeroLevel { get; }
 
         internal LegacyCareerChessPiece(LegacyCareerChessParticipant participant, int side, Vector2Int location,
-            float actionValue, int movesRemaining, int turnsTaken)
+            float actionValue, int movesRemaining, int turnsTaken, float health, float maximumHealth, int heroLevel)
         {
             Participant = participant;
             Side = side;
@@ -126,6 +132,9 @@ namespace ESportsClub.Simulation
             ActionValue = actionValue;
             MovesRemaining = movesRemaining;
             TurnsTaken = turnsTaken;
+            Health = health;
+            MaximumHealth = maximumHealth;
+            HeroLevel = heroLevel;
         }
     }
 
@@ -139,13 +148,14 @@ namespace ESportsClub.Simulation
         public int AttackingSide { get; }
         public int Turn { get; }
         public int ActiveIndex { get; }
+        public int? WinnerSide { get; }
         public LegacyCareerChessPiece ActivePiece => ActiveIndex >= 0 ? Pieces[ActiveIndex] : null;
         public IReadOnlyList<LegacyCareerChessPiece> Pieces { get; }
         public IReadOnlyList<LegacyCareerChessTile> Tiles { get; }
 
         internal LegacyCareerChessFrame(string map, string formation, int width, int height,
             LegacyCareerChessEventKind kind, int attackingSide, int turn, int activeIndex, LegacyCareerChessPiece[] pieces,
-            IReadOnlyList<LegacyCareerChessTile> tiles)
+            IReadOnlyList<LegacyCareerChessTile> tiles, int? winnerSide)
         {
             Map = map;
             Formation = formation;
@@ -157,6 +167,7 @@ namespace ESportsClub.Simulation
             ActiveIndex = activeIndex;
             Pieces = Array.AsReadOnly(pieces);
             Tiles = tiles;
+            WinnerSide = winnerSide;
         }
     }
 }
