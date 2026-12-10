@@ -100,7 +100,7 @@ namespace ESportsClub.Club
 
         internal void Close() => root.SetActive(false);
 
-        private static string Dollars(long amount) => FormattableString.Invariant($"${amount:N0}");
+        private static string Dollars(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
 
         private static (Text label, Text value) Row(RectTransform parent, Font font, string label, float y)
         {

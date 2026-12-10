@@ -70,8 +70,8 @@ namespace ESportsClub.Club
             var available = sponsors.OffersOn(day);
             status.text = active.Offer == null ? "待签约 · 签约时领取首期赞助款"
                 : day <= active.Ends
-                    ? FormattableString.Invariant($"{active.Offer.Name} · 合约至 {active.Ends:yyyy/MM/dd}")
-                    : FormattableString.Invariant($"{active.Offer.Name} · 合约已于 {active.Ends:yyyy/MM/dd} 到期");
+                    ? FormattableString.Invariant($"{active.Offer.Name} · 合约至 {LegacyTitleGameSettings.FormatDate(active.Ends)}")
+                    : FormattableString.Invariant($"{active.Offer.Name} · 合约已于 {LegacyTitleGameSettings.FormatDate(active.Ends)} 到期");
             for (int i = 0; i < contracts.Length; i++)
             {
                 bool visible = i < available.Count;
@@ -80,7 +80,7 @@ namespace ESportsClub.Club
                 {
                     var offer = available[i];
                     contracts[i].GetComponentInChildren<Text>().text = FormattableString.Invariant(
-                        $"签约 {offer.Name} · {offer.Months} 个月 · ${sponsors.SigningAmount(offer):N0}");
+                        $"签约 {offer.Name} · {offer.Months} 个月 · {LegacyTitleGameSettings.FormatMoney(sponsors.SigningAmount(offer))}");
                 }
             }
 
@@ -101,7 +101,7 @@ namespace ESportsClub.Club
             };
             var date = new DateTime(payment.dayTicks);
             settlement.text = FormattableString.Invariant(
-                $"{(pending ? "待领取" : "已到账")} · {kind} · ${sponsors.Amount(payment):N0}  {date:MM/dd}");
+                $"{(pending ? "待领取" : "已到账")} · {kind} · {LegacyTitleGameSettings.FormatMoney(sponsors.Amount(payment))}  {LegacyTitleGameSettings.FormatShortDate(date)}");
         }
 
         private void Sign(int index)

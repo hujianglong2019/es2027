@@ -168,7 +168,7 @@ namespace ESportsClub.Club
             {
                 sponsorHeading.text = notice.Subject;
                 sponsorDetail.text = FormattableString.Invariant(
-                    $"{league.LeagueSponsors.PaymentContract(receipt).Name}\n{new DateTime(receipt.dayTicks):yyyy/MM/dd}  {Money(league.LeagueSponsors.Amount(receipt))}  ·  {(receipt.paid ? "已到账" : "待领取")}");
+                    $"{league.LeagueSponsors.PaymentContract(receipt).Name}\n{LegacyTitleGameSettings.FormatDate(new DateTime(receipt.dayTicks))}  {Money(league.LeagueSponsors.Amount(receipt))}  ·  {(receipt.paid ? "已到账" : "待领取")}");
             }
             else
                 ShowLeagueSponsorChoices(notice);

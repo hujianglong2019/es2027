@@ -77,7 +77,7 @@ namespace ESportsClub.Editor
             var table = schedule.Find("League Standings");
             var coverage = table.Find("Standings Coverage").GetComponent<Text>();
             string expected = FormattableString.Invariant(
-                $"截至 {standings.ThroughDate:MM/dd}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
+                $"截至 {standings.ThroughDate:dd/MM}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
             Canvas.ForceUpdateCanvases();
             Require(table.gameObject.activeInHierarchy && !calendar.gameObject.activeSelf &&
                 coverage.text == expected && Renders(coverage),

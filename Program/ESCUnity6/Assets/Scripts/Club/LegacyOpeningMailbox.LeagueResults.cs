@@ -203,7 +203,7 @@ namespace ESportsClub.Club
                 string description = RoundResultDescriptions[score.commentary];
                 string recap = description == null ? $"{first.Name} {score.blue} : {score.red} {second.Name}" :
                     string.Format(CultureInfo.InvariantCulture, description, first.Name, second.Name);
-                summary.AppendLine().Append(FormattableString.Invariant($"{score.Date:yyyy/MM/dd HH:mm}  {recap}"));
+                summary.AppendLine().Append(FormattableString.Invariant($"{LegacyTitleGameSettings.FormatDate(score.Date, true)}  {recap}"));
             }
             MailResultLabel(content, "Text").text = summary.ToString();
         }

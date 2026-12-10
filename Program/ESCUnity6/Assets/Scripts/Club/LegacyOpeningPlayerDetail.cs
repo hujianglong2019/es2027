@@ -95,14 +95,14 @@ namespace ESportsClub.Club
 
             var contract = league.ContractAt(member, date);
             salaryAndExpiration.text = string.Format(CultureInfo.InvariantCulture, salaryFormat,
-                Dollars(contract.MonthlySalary), contract.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
             playerValue.text = valueLabel + " " + Dollars(contract.PlayerValue);
             if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
             {
                 if (league.ContractMarket.PendingContract(member, date) is { } pending)
-                    salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {pending.StartDate:dd/MM/yyyy} 生效 · {Dollars(pending.MonthlySalary)}/月");
+                    salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {LegacyTitleGameSettings.FormatDate(pending.StartDate)} 生效 · {Dollars(pending.MonthlySalary)}/月");
                 else
-                    salaryAndExpiration.text += FormattableString.Invariant($"\n{contract.RenewalWindowStart:dd/MM/yyyy} 起可协商续约");
+                    salaryAndExpiration.text += FormattableString.Invariant($"\n{LegacyTitleGameSettings.FormatDate(contract.RenewalWindowStart)} 起可协商续约");
             }
             expiringSoon.SetActive(date.Date >= contract.RenewalWindowStart.Date);
             status.Show(member.Draft, league.TeamMoraleAdjustment(member.Id));
@@ -120,6 +120,6 @@ namespace ESportsClub.Club
             scroll.verticalNormalizedPosition = 1;
         }
 
-        private static string Dollars(long amount) => "$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+        private static string Dollars(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
     }
 }

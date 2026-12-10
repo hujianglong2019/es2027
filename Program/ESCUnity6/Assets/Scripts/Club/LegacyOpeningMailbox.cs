@@ -20,7 +20,7 @@ namespace ESportsClub.Club
                 var second = league.Teams.Single(team => team.Id == fixture.Team2Id);
                 team1.ShowNamedBadge(first.Name, first.BadgeFigure, palette);
                 team2.ShowNamedBadge(second.Name, second.BadgeFigure, palette);
-                date.text = fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+                date.text = LegacyTitleGameSettings.FormatDate(fixture.Date);
             }
         }
 
@@ -222,8 +222,8 @@ namespace ESportsClub.Club
             var quote = report.Quote;
             string room = LegacyOpeningFacilityCatalog.Name(quote.RoomId);
             facilityReceipt.text = FacilitySubject(report) + "\n\n" + room + $" · {quote.Level} 级\n" +
-                "完工日期：" + report.CompletionDay.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) + "\n" +
-                FormattableString.Invariant($"建设费用：${quote.Terms.Price:N0}\n每月维护费：${quote.Terms.MonthlyFee:N0}");
+                "完工日期：" + LegacyTitleGameSettings.FormatDate(report.CompletionDay) + "\n" +
+                FormattableString.Invariant($"建设费用：{LegacyTitleGameSettings.FormatMoney(quote.Terms.Price)}\n每月维护费：{LegacyTitleGameSettings.FormatMoney(quote.Terms.MonthlyFee)}");
             bool changed = !report.ReportRead;
             report.ReportRead = true;
             facilityGroup.SetExpanded(true);

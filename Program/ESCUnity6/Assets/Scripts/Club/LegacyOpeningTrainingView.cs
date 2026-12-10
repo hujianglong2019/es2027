@@ -155,7 +155,7 @@ namespace ESportsClub.Club
             planDetails.text = FormattableString.Invariant(
                 $"{displayed.Days} 天  ·  {displayed.EnduranceCost} 体力  ·  {displayed.ExperienceCost} 经验\n{positions}  ·  {displayed.MinAge}–{displayed.MaxAge} 岁");
             progress.text = active == null ? "" : FormattableString.Invariant(
-                $"{active.Started:MM/dd}–{active.EndsOn:MM/dd}  ·  {(active.WithCoach ? "教练指导" : "自主训练")}");
+                $"{LegacyTitleGameSettings.FormatShortDate(active.Started)}–{LegacyTitleGameSettings.FormatShortDate(active.EndsOn)}  ·  {(active.WithCoach ? "教练指导" : "自主训练")}");
             string reason = active != null ? "" : league.Training.StartBlock(member.Id, selected.Id, withCoach, day);
             restriction.text = reason;
             guide.gameObject.SetActive(active == null);

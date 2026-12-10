@@ -147,7 +147,7 @@ namespace ESportsClub.Club
                 string reason = !selected ? league.CupRegistration.BlockSelection(mail, option, currentDate) : "";
                 string state = option.Cup.Entered ? "已报名" : mail.IsConfirmed ? "未报名" :
                     selected ? "已选择" : reason.Length != 0 ? reason : "选择";
-                string name = FormattableString.Invariant($"{option.Cup.Name}  {option.Cup.FirstDay:MM/dd}–{option.Cup.LastDay:MM/dd}  ·  {state}");
+                string name = FormattableString.Invariant($"{option.Cup.Name}  {LegacyTitleGameSettings.FormatShortDate(option.Cup.FirstDay)}–{LegacyTitleGameSettings.FormatShortDate(option.Cup.LastDay)}  ·  {state}");
                 float rowHeight = 1f / Math.Max(mail.Options.Count, 5);
                 float top = 1f - i * rowHeight;
                 string objectName = "Toggle Cup Registration " + option.Id.ToString(CultureInfo.InvariantCulture);

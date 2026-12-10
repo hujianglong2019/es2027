@@ -324,7 +324,7 @@ namespace ESportsClub.Club
             string member = showMember && item.MemberId > 0 ? $"{MemberName(item.MemberId)} · " : "";
             return item.Kind switch
             {
-                ResourceKind.Money => FormattableString.Invariant($"资金 ${item.Amount:N0}"),
+                ResourceKind.Money => FormattableString.Invariant($"资金 {LegacyTitleGameSettings.FormatMoney(Convert.ToInt64(item.Amount))}"),
                 ResourceKind.Experience => $"{member}{item.Amount:0.##} 经验",
                 ResourceKind.HeroUnderstanding => $"{member}{TargetName(item.HeroId)} · {item.Amount:0.##} 理解",
                 ResourceKind.Credit => $"{item.Amount:0} 信用币",

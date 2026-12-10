@@ -48,7 +48,7 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningStandings standings, LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete)
         {
             coverage.text = FormattableString.Invariant(
-                $"截至 {standings.ThroughDate:MM/dd}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
+                $"截至 {LegacyTitleGameSettings.FormatShortDate(standings.ThroughDate)}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
             seasonResult.gameObject.SetActive(result.HasValue || summerComplete);
             if (summerComplete)
                 seasonResult.text = FormattableString.Invariant($"常规赛结束   本队第 {standings.Rows.Single(row => row.IsPlayer).Rank} 名");

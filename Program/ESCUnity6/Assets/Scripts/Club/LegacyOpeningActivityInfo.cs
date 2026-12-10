@@ -21,7 +21,7 @@ namespace ESportsClub.Club
                 ? FormattableString.Invariant($"{activity.MinMembers}")
                 : FormattableString.Invariant($"{activity.MinMembers}-{activity.MaxMembers}");
             duration.text = days;
-            cost.text = FormattableString.Invariant($"${activity.Cost:N0}");
+            cost.text = LegacyTitleGameSettings.FormatMoney(activity.Cost);
             effect.Show(activity.Effect / 5f);
             risk.Show(activity.Risk / 5f);
         }

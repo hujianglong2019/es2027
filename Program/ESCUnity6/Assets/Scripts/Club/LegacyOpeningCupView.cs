@@ -87,7 +87,7 @@ namespace ESportsClub.Club
             previous.interactable = selection > 0;
             next.interactable = selection + 1 < cups.Length;
             title.text = cup.Name;
-            dates.text = FormattableString.Invariant($"{cup.Year} 年   报名 {cup.RegistrationOpen:MM/dd}–{cup.FirstDay.AddDays(-1):MM/dd}   比赛 {cup.FirstDay:MM/dd}–{cup.LastDay:MM/dd}");
+            dates.text = FormattableString.Invariant($"{cup.Year} 年   报名 {LegacyTitleGameSettings.FormatShortDate(cup.RegistrationOpen)}–{LegacyTitleGameSettings.FormatShortDate(cup.FirstDay.AddDays(-1))}   比赛 {LegacyTitleGameSettings.FormatShortDate(cup.FirstDay)}–{LegacyTitleGameSettings.FormatShortDate(cup.LastDay)}");
             register.gameObject.SetActive(cup.CanRegister(today));
             registrationStatus.text = cup.FinalRank() is int rank ? $"最终名次  第 {rank} 名" :
                 cup.Entered ? "已报名" : today < cup.RegistrationOpen ? "报名尚未开始" :
@@ -135,12 +135,12 @@ namespace ESportsClub.Club
                         score = match.First.Id == player.Team1Id ? $"{blue} - {red}" : $"{red} - {blue}";
                     }
                     row.text = FormattableString.Invariant(
-                        $"{match.Fixture.Date:MM/dd HH:mm}    {cup.RoundName(match.Fixture.RoundIndex)}  BO{match.Fixture.MatchType}    {match.First.Name}   {score}   {match.Second.Name}");
+                        $"{LegacyTitleGameSettings.FormatShortDate(match.Fixture.Date, true)}    {cup.RoundName(match.Fixture.RoundIndex)}  BO{match.Fixture.MatchType}    {match.First.Name}   {score}   {match.Second.Name}");
                 }
                 else if (count == 0 && index < previewCount)
                 {
                     row.text = FormattableString.Invariant(
-                        $"{cup.RoundDate(index):MM/dd HH:mm}    {cup.RoundName(index)}  BO{cup.SeriesFormat(index)}");
+                        $"{LegacyTitleGameSettings.FormatShortDate(cup.RoundDate(index), true)}    {cup.RoundName(index)}  BO{cup.SeriesFormat(index)}");
                 }
             }
         }

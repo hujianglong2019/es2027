@@ -133,7 +133,7 @@ namespace ESportsClub.Club
                 var meeting = result.Fixture;
                 var item = UnityEngine.Object.Instantiate(template, scroll.content, false);
                 PlaceScrollRow(item, index * rowHeight);
-                Label(item, "date").text = meeting.Date.ToString("dd/MM", CultureInfo.InvariantCulture);
+                Label(item, "date").text = LegacyTitleGameSettings.FormatShortDate(meeting.Date);
                 Label(item, "cp").text = meeting.IsFriendly ? "友谊赛" : league.GetDomesticLeagueName(meeting.CompetitionId);
                 Label(item, "t1").text = league.GetMatchTeam(meeting.Team1Id).Name;
                 Label(item, "t2").text = league.GetMatchTeam(meeting.Team2Id).Name;

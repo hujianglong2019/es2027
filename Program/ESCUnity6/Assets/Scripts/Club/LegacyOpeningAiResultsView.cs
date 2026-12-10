@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -29,7 +28,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague league, DateTime day)
         {
-            date.text = day.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+            date.text = LegacyTitleGameSettings.FormatDate(day);
             var fixtures = league.GetAiFixturesOn(day).ToArray();
             for (int i = 0; i < fixtures.Length; i++)
             {

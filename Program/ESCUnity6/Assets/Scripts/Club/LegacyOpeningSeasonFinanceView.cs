@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -131,7 +130,7 @@ namespace ESportsClub.Club
             var report = Report();
             string split = report.Start.Month == 1 ? "春季" : "夏季";
             string leagueName = league.LeagueOptions.FirstOrDefault(option => option.Id == league.GetEnrolledLeagueId(report.Start))?.Abbreviation;
-            period.text = FormattableString.Invariant($"{report.Start:yyyy} {split} · {leagueName} · {report.Start:MM/dd}–{report.Through:MM/dd}");
+            period.text = FormattableString.Invariant($"{report.Start:yyyy} {split} · {leagueName} · {LegacyTitleGameSettings.FormatShortDate(report.Start)}–{LegacyTitleGameSettings.FormatShortDate(report.Through)}");
             priorPeriod.interactable = periodIndex > 0;
             nextPeriod.interactable = periodIndex + 1 < periods.Length;
             opening.text = Cash(report.Opening);
@@ -173,7 +172,7 @@ namespace ESportsClub.Club
                 if (entry >= entries.Length)
                     continue;
                 var cash = entries[entry];
-                row[0].text = cash.Day.ToString("MM/dd", CultureInfo.InvariantCulture);
+                row[0].text = LegacyTitleGameSettings.FormatShortDate(cash.Day);
                 row[1].text = LegacyOpeningFinanceLedger.Category(cash.kind);
                 row[2].text = cash.title;
                 row[3].text = Cash(cash.amount, true);
@@ -214,10 +213,7 @@ namespace ESportsClub.Club
             return panel;
         }
 
-        private static string Cash(long amount, bool signed = false)
-        {
-            string sign = amount < 0 ? "−" : amount > 0 && signed ? "+" : "";
-            return sign + "$" + Math.Abs((decimal)amount).ToString("N0", CultureInfo.InvariantCulture);
-        }
+        private static string Cash(long amount, bool signed = false) =>
+            LegacyTitleGameSettings.FormatMoney(amount, signed);
     }
 }

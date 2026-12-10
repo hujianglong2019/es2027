@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -178,7 +177,7 @@ namespace ESportsClub.Club
             changed();
         }
 
-        private static string Dollars(long amount) => amount.ToString("$#,0;-$#,0;$0", CultureInfo.InvariantCulture);
+        private static string Dollars(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
 
         private static int RoleIndex(LegacyStarterRoster.Starter player) => player.Positions[0] switch
         {

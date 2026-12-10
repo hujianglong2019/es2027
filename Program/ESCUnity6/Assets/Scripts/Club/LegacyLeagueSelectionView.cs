@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -124,7 +123,7 @@ namespace ESportsClub.Club
                 cards[i].SetSelected(i == index);
             title.text = labels[option.NameKey];
             description.text = labels[option.RuleKey];
-            championPrize.text = "$" + option.ChampionPrize.ToString("N0", CultureInfo.InvariantCulture);
+            championPrize.text = LegacyTitleGameSettings.FormatMoney(option.ChampionPrize);
 
             bool supported = option.Id == league.SupportedLeagueId;
             next.interactable = supported && Confirmed != null;
@@ -150,7 +149,7 @@ namespace ESportsClub.Club
         }
 
         private static string SeasonLabel(LegacyOpeningConfig.LeagueOption option) => FormattableString.Invariant(
-            $"{option.SeasonStart.Year} , S1     {option.SeasonStart:dd/MM/yyyy} - {option.SeasonEnd:dd/MM/yyyy}");
+            $"{option.SeasonStart.Year} , S1     {LegacyTitleGameSettings.FormatDate(option.SeasonStart)} - {LegacyTitleGameSettings.FormatDate(option.SeasonEnd)}");
 
         private static void SetWidth(RectTransform rect, float width) =>
             rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);

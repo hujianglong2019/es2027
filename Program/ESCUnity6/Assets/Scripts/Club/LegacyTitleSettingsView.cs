@@ -96,7 +96,7 @@ namespace ESportsClub.Club
                 "美元", "人民币", "欧元", "英镑");
             ConfigureDropdown(_autoSavesConfig, (int)autoSaveFrequency, index => autoSaveFrequency = (LegacyAutoSaveFrequency)index,
                 "每一天", "每一周", "每两周", "每一个月",
-                "每一年", "从不自动保存");
+                "每一年", "不自动保存");
             ConfigureDropdown(_timeFormatConfig, (int)dateOrder, index => dateOrder = (LegacyDateOrder)index,
                 "日/月/年", "月/日/年", "年/月/日");
 

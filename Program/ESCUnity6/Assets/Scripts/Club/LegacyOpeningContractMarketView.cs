@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
@@ -95,7 +94,7 @@ namespace ESportsClub.Club
             var market = league.ContractMarket;
             heading.text = renewing ? "俱乐部合同 · 续约" :
                 market.WindowCloses(date) is { } closing
-                    ? FormattableString.Invariant($"转会中心 · 挂牌转会  {closing:yyyy/MM/dd} 截止")
+                    ? FormattableString.Invariant($"转会中心 · 挂牌转会  {LegacyTitleGameSettings.FormatDate(closing)} 截止")
                     : "转会中心 · 挂牌转会";
             var rows = renewing
                 ? league.AllPlayerMembers.Select(player => (Player: player, Listing: (Listing)null)).ToArray()
@@ -219,7 +218,7 @@ namespace ESportsClub.Club
             changed();
         }
 
-        private static string Money(long amount) => "$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+        private static string Money(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
 
         private Button Button(string name, Transform parent, string title, Action click, float x, float y, float right, float top)
         {

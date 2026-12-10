@@ -157,7 +157,7 @@ namespace ESportsClub.Club
         {
             roster = league.AllPlayerMembers.ToArray();
             activities = model.Activities;
-            date.text = FormattableString.Invariant($"{day:yyyy/MM/dd}");
+            date.text = FormattableString.Invariant($"{LegacyTitleGameSettings.FormatDate(day)}");
             SetRow(relationsTab, "选手关系", page == Page.Relations);
             SetRow(arrangeTab, "安排团建", page == Page.Arrange);
             int activeCount = model.ActivePlans.Count;
@@ -257,9 +257,9 @@ namespace ESportsClub.Club
             string scope = selected.Scope.Count == RelationNames.Length ? "不限" :
                 string.Join("、", selected.Scope.Select(RelationName));
             string size = selected.MinMembers == selected.MaxMembers ? $"{selected.MinMembers}" : $"{selected.MinMembers}–{selected.MaxMembers}";
-            string listedCost = "$" + FormattableString.Invariant($"{selected.Cost:N0}");
+            string listedCost = LegacyTitleGameSettings.FormatMoney(selected.Cost);
             activityTerms.text = FormattableString.Invariant(
-                $"{TypeName(selected.Type)}  ·  {size} 人  ·  关系：{scope}\n{day:MM/dd} 至 {day.AddDays(selected.Days):MM/dd}（{selected.Days} 天）\n标价 {listedCost}  ·  本次支出 $0\n效果 {selected.Effect:0.#}/5  ·  风险 {selected.Risk:0.#}/5");
+                $"{TypeName(selected.Type)}  ·  {size} 人  ·  关系：{scope}\n{LegacyTitleGameSettings.FormatShortDate(day)} 至 {LegacyTitleGameSettings.FormatShortDate(day.AddDays(selected.Days))}（{selected.Days} 天）\n标价 {listedCost}  ·  本次支出 {LegacyTitleGameSettings.FormatMoney(0)}\n效果 {selected.Effect:0.#}/5  ·  风险 {selected.Risk:0.#}/5");
             activitySelection.text = chooseOrganizer
                 ? "先选组织者，再选其他参与者"
                 : $"已选 {selectedMembers.Count} 人  ·  再点组织者可重选";
@@ -283,7 +283,7 @@ namespace ESportsClub.Club
                 string guests = string.Join("、", plan.MemberIds.Skip(1).Select(MemberName));
                 string group = guests.Length > 0 ? "  ·  参与者 " + guests : "";
                 row.text = FormattableString.Invariant(
-                    $"{ActivityName(plan.Activity)}  ·  {plan.Started:MM/dd}–{plan.EndsOn:MM/dd}  ·  剩余 {Math.Max(0, (plan.EndsOn - day).Days)} 天\n组织者 {organizer}{group}");
+                    $"{ActivityName(plan.Activity)}  ·  {LegacyTitleGameSettings.FormatShortDate(plan.Started)}–{LegacyTitleGameSettings.FormatShortDate(plan.EndsOn)}  ·  剩余 {Math.Max(0, (plan.EndsOn - day).Days)} 天\n组织者 {organizer}{group}");
             }
         }
 

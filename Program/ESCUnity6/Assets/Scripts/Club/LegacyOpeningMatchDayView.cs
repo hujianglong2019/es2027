@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague league, IReadOnlyList<Fixture> fixtures)
         {
-            date.text = fixtures[0].Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+            date.text = LegacyTitleGameSettings.FormatDate(fixtures[0].Date);
             float height = Mathf.Min(0.14f, 0.78f / fixtures.Count);
             for (int i = 0; i < fixtures.Count; i++)
             {

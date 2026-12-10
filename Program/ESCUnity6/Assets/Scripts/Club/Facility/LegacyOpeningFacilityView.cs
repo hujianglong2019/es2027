@@ -152,7 +152,7 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private static string Currency(long amount) => "$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+        private static string Currency(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
         private static string Date(DateTime date) => date.ToString("M 月 d 日", CultureInfo.InvariantCulture);
         private static string FormatEffect(LegacyOpeningFacilityCatalog.TrainingEffect effect) =>
             $"{effect.Chance:0%} 概率追加 {effect.Growth:0%} 的训练增长";

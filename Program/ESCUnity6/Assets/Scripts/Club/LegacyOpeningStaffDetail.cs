@@ -97,9 +97,9 @@ namespace ESportsClub.Club
             view.flag.sprite = flag;
             view.flag.gameObject.SetActive(foundFlag);
 
-            view.value.text = valueLabel + FormattableString.Invariant($" ${staff.Value:N0}");
+            view.value.text = valueLabel + FormattableString.Invariant($" {LegacyTitleGameSettings.FormatMoney(staff.Value)}");
             view.salary.text = string.Format(CultureInfo.InvariantCulture, salaryFormat,
-                FormattableString.Invariant($"${appointment.MonthlySalary:N0}"), appointment.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                LegacyTitleGameSettings.FormatMoney(appointment.MonthlySalary), LegacyTitleGameSettings.FormatDate(appointment.EndDate));
             view.expiringSoon.SetActive((appointment.EndDate - date).Days <= 90);
 
             float rating = staff.Abilities.Average();

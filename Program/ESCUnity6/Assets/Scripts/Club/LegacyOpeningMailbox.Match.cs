@@ -187,7 +187,7 @@ namespace ESportsClub.Club
                 MatchMailText(row, "Text", league.GetMatchTeam(match.Team1Id).Name);
                 MatchMailText(row, "vs", $"{score.Blue} - {score.Red}");
                 MatchMailText(row, "Text (2)", league.GetMatchTeam(match.Team2Id).Name);
-                MatchMailText(row, "leagueIcon/phase", FormattableString.Invariant($"{match.Date:MM/dd}  联赛"));
+                MatchMailText(row, "leagueIcon/phase", FormattableString.Invariant($"{LegacyTitleGameSettings.FormatShortDate(match.Date)}  联赛"));
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(matchMailAnalysis);
             ResizeMatchMailScroll(matchMailAnalysis.rect.height);

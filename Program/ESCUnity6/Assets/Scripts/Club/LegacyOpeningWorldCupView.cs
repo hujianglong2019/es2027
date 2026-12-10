@@ -145,14 +145,14 @@ namespace ESportsClub.Club
                     continue;
                 if (fixtures.Count == 0)
                 {
-                    knockoutMatches[i].text = FormattableString.Invariant($"{definition.KnockoutDates[i]:MM/dd HH:mm}   ·   等待晋级队伍");
+                    knockoutMatches[i].text = FormattableString.Invariant($"{LegacyTitleGameSettings.FormatShortDate(definition.KnockoutDates[i], true)}   ·   等待晋级队伍");
                     continue;
                 }
 
                 var match = fixtures[i];
                 string result = GetMatchScore(match, scores.GetValueOrDefault(match.Id));
                 knockoutMatches[i].text = FormattableString.Invariant(
-                    $"{match.Date:MM/dd HH:mm}   {teams[match.FirstTeamId].Name}   {result}   {teams[match.SecondTeamId].Name}");
+                    $"{LegacyTitleGameSettings.FormatShortDate(match.Date, true)}   {teams[match.FirstTeamId].Name}   {result}   {teams[match.SecondTeamId].Name}");
             }
         }
 

@@ -187,6 +187,6 @@ namespace ESportsClub.Club
             return label;
         }
 
-        private static string Money(long amount) => "$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+        private static string Money(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
     }
 }

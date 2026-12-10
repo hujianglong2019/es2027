@@ -296,11 +296,11 @@ namespace ESportsClub.Club
                 {
                     var option = league.LeagueOptions.Single(option => option.Id == membership.LeagueId);
                     string division = option.Level == 3 ? "甲级联赛" : "乙级联赛";
-                    nextSeason = FormattableString.Invariant($"下季 {membership.StartsOn:MM/dd} 参赛 {division}");
+                    nextSeason = FormattableString.Invariant($"下季 {LegacyTitleGameSettings.FormatShortDate(membership.StartsOn)} 参赛 {division}");
                 }
                 else if (closing?.Qualification == LegacyOpeningLeague.PromotionQualification.Playoff &&
                     league.GetPromotionPlayoff() is { } playoff)
-                    nextSeason = FormattableString.Invariant($"附加赛 {playoff.Date:MM/dd} {league.GetMatchTeam(playoff.Team2Id).Name}");
+                    nextSeason = FormattableString.Invariant($"附加赛 {LegacyTitleGameSettings.FormatShortDate(playoff.Date)} {league.GetMatchTeam(playoff.Team2Id).Name}");
                 bool summerComplete = summer && tableDay >= league.GetSummerSeasonEndDate(tableDay) &&
                     table.SettledMatches == league.GetNextSeasonFixtures(tableDay).Count;
                 if (summerComplete)
@@ -308,11 +308,11 @@ namespace ESportsClub.Club
                     if (league.GetWinterMembership(today) is { } winter)
                     {
                         string division = league.GetDomesticLeagueName(winter.LeagueId);
-                        nextSeason = FormattableString.Invariant($"下季 {winter.StartsOn:yyyy/MM/dd} 参赛 {division}");
+                        nextSeason = FormattableString.Invariant($"下季 {LegacyTitleGameSettings.FormatDate(winter.StartsOn)} 参赛 {division}");
                     }
                     else if (league.GetWinterPlayoff() is { } winterPlayoff)
                         nextSeason = FormattableString.Invariant(
-                            $"{winterPlayoff.PlayoffName} {winterPlayoff.Date:MM/dd} {league.GetMatchTeam(winterPlayoff.Team2Id).Name}");
+                            $"{winterPlayoff.PlayoffName} {LegacyTitleGameSettings.FormatShortDate(winterPlayoff.Date)} {league.GetMatchTeam(winterPlayoff.Team2Id).Name}");
                 }
                 bool spring2018Complete = spring2018 && tableDay >= league.GetSpring2018EndDate(tableDay) &&
                     table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
@@ -320,7 +320,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSummer2018Membership(today) is { } summerEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
                     else if (league.GetSpring2018Playoff() is { } springPlayoff)
                         nextSeason = PlayoffCaption(springPlayoff);
                 }
@@ -331,7 +331,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSpring2019Membership(today) is { } springEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
                     else if (league.GetSummer2018Playoff() is { } summerPlayoff)
                         nextSeason = PlayoffCaption(summerPlayoff);
                 }
@@ -342,7 +342,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSummer2019Membership(today) is { } summerEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
                     else if (league.GetSpring2019Playoff() is { } springPlayoff)
                         nextSeason = PlayoffCaption(springPlayoff);
                 }
@@ -353,7 +353,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSpring2020Membership(today) is { } springEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
                     else if (league.GetSummer2019Playoff() is { } summer2019Playoff)
                         nextSeason = PlayoffCaption(summer2019Playoff);
                 }
@@ -364,7 +364,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSummer2020Membership(today) is { } summerEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
                     else if (league.GetSpring2020Playoff() is { } spring2020Playoff)
                         nextSeason = PlayoffCaption(spring2020Playoff);
                 }
@@ -375,7 +375,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSpring2021Membership(today) is { } springEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
                     else if (league.GetSummer2020Playoff() is { } summer2020Playoff)
                         nextSeason = PlayoffCaption(summer2020Playoff);
                 }
@@ -385,7 +385,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSummer2021Membership(today) is { } summerEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
                     else if (league.GetSpring2021Playoff() is { } spring2021Playoff)
                         nextSeason = PlayoffCaption(spring2021Playoff);
                 }
@@ -396,7 +396,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSpring2022Membership(today) is { } springEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
                     else if (league.GetSummer2021Playoff() is { } summer2021Playoff)
                         nextSeason = PlayoffCaption(summer2021Playoff);
                 }
@@ -407,7 +407,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSummer2022Membership(today) is { } summerEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
                     else if (league.GetSpring2022Playoff() is { } spring2022Playoff)
                         nextSeason = PlayoffCaption(spring2022Playoff);
                 }
@@ -418,7 +418,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSpring2023Membership(today) is { } springEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {springEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
                     else if (league.GetSummer2022Playoff() is { } summer2022Playoff)
                         nextSeason = PlayoffCaption(summer2022Playoff);
                 }
@@ -429,7 +429,7 @@ namespace ESportsClub.Club
                 {
                     if (league.GetSummer2023Membership(today) is { } summerEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {summerEntry.StartsOn:MM/dd} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
                     else if (league.GetSpring2023Playoff() is { } spring2023Playoff)
                         nextSeason = PlayoffCaption(spring2023Playoff);
                 }
@@ -443,7 +443,7 @@ namespace ESportsClub.Club
                     DateTime qualificationDay = summer2023Complete && today < league.FirstCareerSeasonStartDate ? today : tableDay;
                     if (league.GetFollowingCareerMembership(qualificationDay) is { } nextEntry)
                         nextSeason = FormattableString.Invariant(
-                            $"下季 {nextEntry.StartsOn:yyyy/MM/dd} 参赛 {league.GetDomesticLeagueName(nextEntry.LeagueId)}");
+                            $"下季 {LegacyTitleGameSettings.FormatDate(nextEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(nextEntry.LeagueId)}");
                     else if ((summer2023Complete ? league.GetSummer2023Playoff() : league.GetCareerSeasonPlayoff(tableDay)) is { } playoff)
                         nextSeason = PlayoffCaption(playoff);
                 }
@@ -464,7 +464,7 @@ namespace ESportsClub.Club
             var result = league.GetMobaResult(fixture);
             string outcome = result == null ? string.Empty : result.WinnerTeamId == league.PlayerTeam.Id ? " · 胜" : " · 负";
             return FormattableString.Invariant(
-                $"{fixture.PlayoffName} {fixture.Date:MM/dd} {league.GetMatchTeam(fixture.Team2Id).Name}{outcome}");
+                $"{fixture.PlayoffName} {LegacyTitleGameSettings.FormatShortDate(fixture.Date)} {league.GetMatchTeam(fixture.Team2Id).Name}{outcome}");
         }
 
         private void SetCalendarVisible(bool visible)

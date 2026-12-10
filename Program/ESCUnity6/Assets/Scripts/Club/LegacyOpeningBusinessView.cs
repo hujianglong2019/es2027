@@ -92,7 +92,7 @@ namespace ESportsClub.Club
                     var terms = sponsors.Terms(contract.Offer, fixture);
                     bool selected = sponsors.Selected(fixture) == i;
                     string detail = terms.Rank > 0 && terms.Cash > 0
-                        ? FormattableString.Invariant($"前 {terms.Rank} 名  ${terms.Cash:N0}") : "本赛事无赞助奖金";
+                        ? FormattableString.Invariant($"前 {terms.Rank} 名  {LegacyTitleGameSettings.FormatMoney(terms.Cash)}") : "本赛事无赞助奖金";
                     select[i].GetComponentInChildren<Text>().text = $"{(selected ? "已选" : "选择")} · {detail}";
                     select[i].interactable = sponsors.CanSelect(fixture);
                 }

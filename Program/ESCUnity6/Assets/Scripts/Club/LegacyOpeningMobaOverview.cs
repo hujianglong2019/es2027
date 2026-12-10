@@ -267,7 +267,7 @@ namespace ESportsClub.Club
             format.text = FormattableString.Invariant($"BO{fixture.BestOf}");
             int nextGame = state.GetNextMobaGameNumber(fixture);
             gameCount.text = ApplyFormat(gameCountFormat, FormattableString.Invariant($"{nextGame}/{fixture.BestOf}"));
-            date.text = fixture.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+            date.text = LegacyTitleGameSettings.FormatDate(fixture.Date);
             int hour = fixture.Date.Hour;
             kickoff.text = hour < 12 ? FormattableString.Invariant($"AM {hour}:00") :
                 FormattableString.Invariant($"PM {hour - 12}:00");

@@ -82,7 +82,7 @@ namespace ESportsClub.Club
                 CreateWinterTransferPanel();
             showingWinterTransfer = notice;
             DateTime closes = league.ContractMarket.WindowCloses(notice.OpensOn).Value;
-            winterTransferDates.text = FormattableString.Invariant($"挂牌转会开放日期\n{notice.OpensOn:yyyy/MM/dd} – {closes:yyyy/MM/dd}");
+            winterTransferDates.text = FormattableString.Invariant($"挂牌转会开放日期\n{LegacyTitleGameSettings.FormatDate(notice.OpensOn)} – {LegacyTitleGameSettings.FormatDate(closes)}");
             UpdateWinterTransferPanel();
         }
 
