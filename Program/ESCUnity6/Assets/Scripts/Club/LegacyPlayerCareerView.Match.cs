@@ -117,7 +117,7 @@ namespace ESportsClub.Club
             {
                 practiceBoard = practiceMatch.CreatePendingBoard();
                 practiceChess ??= new LegacyCareerChessView(root, font, ReturnFromPracticeEncounter);
-                practiceChess.Show(practiceBoard, career.TeamName, LegacyPlayerCareer.Practice.name,
+                practiceChess.Show(practiceBoard, career.TeamName, career.ActivePracticeOpponent.name,
                     (_, member) => member == 0 ? career.PlayerNickname : career.PracticeMember(member).nickname);
                 practiceSpectator.SetInputEnabled(false);
             }
@@ -157,7 +157,8 @@ namespace ESportsClub.Club
 
         internal void ExitPracticeMatch()
         {
-            if (settlement?.TryConfirm() != true && bedroom?.TryBack() != true && training?.TryBack() != true && (practiceLoading != null || practiceMatch != null))
+            if (eveningOpponents?.TryBack() != true && settlement?.TryConfirm() != true && bedroom?.TryBack() != true &&
+                training?.TryBack() != true && (practiceLoading != null || practiceMatch != null))
                 Show();
         }
 

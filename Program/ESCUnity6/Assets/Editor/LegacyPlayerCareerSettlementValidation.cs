@@ -148,6 +148,7 @@ namespace ESportsClub.Editor
                     Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 35f) &&
                     (DateTime)ReadRegionalCup(career, "Date") == date && (int)ReadRegionalCup(career, "Stamina") == 50,
                     "Cancel must return to the room without changing pressure, date or stamina.");
+                yield return null;
                 PointerClick("Use Original Player Career Bed");
                 yield return null;
                 PointerClick("Player Career Rest Choice 0");
@@ -189,12 +190,60 @@ namespace ESportsClub.Editor
                 Require(new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
                     "The original opponent selection prefab must list all three unlocked teams.");
-                Click("Close Player Career Evening Opponents");
+                yield return null;
+                PointerClick("Select Player Career Evening Opponent 102", "Name");
+                PointerClick("Confirm Player Career Evening Opponent", "Image");
+                Require(host.GetComponentsInChildren<Text>().Any(item => item.text == "Red Rose") &&
+                    File.ReadAllText(path).Contains("evening3:lineup"),
+                    "A live confirmation must save R.O.S.E as the opponent and expose its first starter in the original overview.");
+                Reopen();
+                Click("Confirm Player Career Practice Lineup");
+                Click("Proceed to Player Career Draft Tutorial");
+                if (!(bool)ReadRegionalCup(career, "PracticeDraftStarted"))
+                    Click("Skip Player Career Draft Tutorial");
+                deadline = Time.realtimeSinceStartupAsDouble + 12;
+                while (!Visible("Original Player Career Match Preparation") && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require(Visible("Original Player Career Match Preparation"),
+                    "The evening BO1 must finish a real draft and reach the original preparation.");
+                Click("Continue Player Career Preparation");
+                yield return null;
+                Click("Continue Player Career Preparation");
+                yield return null;
+                Click("Start Player Career Practice Match");
+                Require(Visible("Original Player Career Match Loading"), "The chosen original opponent must enter the native loading screen.");
+                Reopen();
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 4f);
+                match = ReadRegionalCup(view, "practiceMatch");
+                var input = ReadRegionalCup(match, "Input");
+                var opponent = ReadRegionalCup(input, "Opponent");
+                Require((int)ReadRegionalCup(opponent, "TeamId") == 102 &&
+                    host.GetComponentsInChildren<Text>().Any(item => item.text == "Red Rose"),
+                    "A ready-to-play checkpoint must restore the chosen side and its actual live lineup.");
+                var (eveningEvents, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+                Require(eveningEvents.Count > 0 && ReadRegionalCup(match, "Result") is LegacyMobaMatchClock.Finish,
+                    "The real R.O.S.E match must reach a terminal result through native encounters.");
+                bool eveningWon = ((LegacyMobaMatchClock.Finish)ReadRegionalCup(match, "Result")).WinnerSide == 0;
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
+                string eveningReceipt = File.ReadAllText(path);
+                Require(Visible("Original Player Career Match Result") && eveningReceipt.Contains("evening3:result") &&
+                    Visible("Rewards") == eveningWon,
+                    "The original receipt must expose the authored team reward only on the first victory.");
+                Reopen();
+                Require(eveningReceipt == File.ReadAllText(path), "The evening terminal receipt must resume without replay or duplicate payment.");
+                Click("Confirm Player Career Match Result");
+                string eveningSettled = File.ReadAllText(path);
+                Reopen();
+                Require(eveningSettled == File.ReadAllText(path) &&
+                    (int)ReadRegionalCup(career, "Money") == expectedMoney + (eveningWon ? 100 : 0) &&
+                    (bool)InvokeRegionalCup(career, "HasDefeatedEveningTeam", 102) == eveningWon,
+                    "The match must settle its real cash and permanent first-win flag exactly once.");
+                Debug.Log($"Original evening R.O.S.E BO1 settled. Won {eveningWon}, {eveningEvents.Count} native encounters.");
 
-                void PointerClick(string name)
+                void PointerClick(string name, string part = null)
                 {
                     var control = Button(name);
-                    var rect = (RectTransform)control.transform;
+                    var rect = (RectTransform)(part == null ? control.transform : control.transform.Find(part));
                     Canvas.ForceUpdateCanvases();
                     var canvas = control.GetComponentInParent<Canvas>();
                     var pointer = new PointerEventData(EventSystem.current)

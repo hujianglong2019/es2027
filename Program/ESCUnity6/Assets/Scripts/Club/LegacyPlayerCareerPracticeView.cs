@@ -62,8 +62,6 @@ namespace ESportsClub.Club
             TextAt(overview, "Middle/VS/Score2").text = "0";
             TextAt(overview, "Middle/VS/Changci").text = "第1场";
             TextAt(overview, "Middle/VS/BO").text = $"BO{rules.bestOf}";
-            TextAt(overview, "Middle/Team2/Team/Text").text = rules.name;
-            overview.Find("Middle/Team2/Team").GetComponent<Image>().sprite = Resources.Load<Sprite>(rules.logo);
             starters = Expand(overview.Find("Middle/Team1/Members/Member"), 5);
             rivals = Expand(overview.Find("Middle/Team2/Members/Member"), 5);
             for (int index = 0; index < starters.Length; index++)
@@ -76,7 +74,6 @@ namespace ESportsClub.Club
                 change.onClick.AddListener(() => OpenSwap(slot));
                 starters[index].GetComponent<Button>().onClick.AddListener(() => OpenSwap(slot));
                 rivals[index].GetComponent<Button>().interactable = false;
-                RenderMember(rivals[index], rules.opponents[index], rules.opponents[index].nickname);
             }
             reserve = Label("Player Career Practice Reserve", overview, font, "", 23, new Vector2(.06f, .049f),
                 new Vector2(.34f, .113f), TextAnchor.MiddleLeft);
@@ -199,9 +196,16 @@ namespace ESportsClub.Club
             TextAt(overview, "Middle/VS/Date").text = career.Date.ToString("yyyy/MM/dd");
             TextAt(overview, "Middle/Team1/Team/Text").text = career.TeamName;
             overview.Find("Middle/Team1/Team").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/" + career.Logo);
+            var opponentTeam = career.ActivePracticeOpponent;
+            TextAt(overview, "Middle/Team2/Team/Text").text = opponentTeam.name;
+            overview.Find("Middle/Team2/Team").GetComponent<Image>().sprite = Resources.Load<Sprite>(opponentTeam.logo);
             var lineup = career.TeamMembers();
             for (int i = 0; i < starters.Length; i++)
+            {
                 RenderMember(starters[i], career.PracticeMember(lineup[i]), Name(lineup[i]));
+                var rival = opponentTeam.opponents[i];
+                RenderMember(rivals[i], rival, rival.nickname);
+            }
             reserve.text = $"替补：{Name(lineup[^1])}";
         }
 
@@ -223,8 +227,8 @@ namespace ESportsClub.Club
             var mode = career.PreferredDraftMode;
             preferenceCopy.text = rules.preferenceNotes[(int)mode];
             for (int i = 0; i < draftModes.Length; i++)
-                draftModes[i].interactable = i != (int)mode;
-            bool custom = mode == DraftMode.CustomAuto;
+                draftModes[i].interactable = !career.IsEveningPractice && i != (int)mode;
+            bool custom = !career.IsEveningPractice && mode == DraftMode.CustomAuto;
             preferenceCover.gameObject.SetActive(!custom);
             bansButton.interactable = custom;
             RenderPriorityIcons(banSlots, career.PracticeBans);
@@ -273,10 +277,13 @@ namespace ESportsClub.Club
 
         private void RenderMember(Transform card, Player member, string name)
         {
-            card.Find("Role").GetComponent<Image>().sprite = portraits[member.id];
+            if (!portraits.TryGetValue(member.id, out var portrait))
+                portraits[member.id] = portrait = Resources.Load<Sprite>(member.portrait);
+            card.Find("Role").GetComponent<Image>().sprite = portrait;
             TextAt(card, "Name").text = name;
             TextAt(card, "Name").supportRichText = false;
-            TextAt(card, "Level").text = $"Lv. {member.level}";
+            int level = career.IsEveningPractice && member.id >= 0 ? career.SettledMemberLevel(member.id) : member.level;
+            TextAt(card, "Level").text = $"Lv. {level}";
             int position = member.id == 0 ? career.PlayerRole.position : member.position;
             TextAt(card, "Position/Text").text = Positions[position];
         }

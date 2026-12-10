@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         private readonly RectTransform board;
         private readonly Transform[,] bans = new Transform[2, 3], picks = new Transform[2, 5];
         private readonly Transform[] clubs;
-        private readonly Dictionary<int, Sprite> players, heroArt;
+        private readonly Dictionary<int, Sprite> heroArt;
         private readonly Dictionary<int, string> heroNames;
         private readonly Text phase, tip, tutorial, skipCaption;
         private readonly Image tutorialPanel;
@@ -29,8 +29,6 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerDraftView(Transform parent, Font font, Func<Func<bool>, bool> act, Action close, Action returnToPreparation)
         {
             this.act = act;
-            var practice = LegacyPlayerCareer.Practice;
-            players = practice.squad.Concat(practice.opponents).ToDictionary(p => p.id, p => Resources.Load<Sprite>(p.portrait));
             heroArt = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id, hero => Resources.Load<Sprite>(hero.portrait));
             heroNames = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id, hero => hero.name);
             board = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/draft_board"), parent, false).transform;
@@ -103,29 +101,31 @@ namespace ESportsClub.Club
             var source = LegacyPlayerCareerDraftRules.Original;
             bool complete = review;
             bool started = career.PracticeDraftStarted;
-            phase.text = $"第1场  BO{LegacyPlayerCareer.Practice.bestOf}   {career.TeamName} vs {LegacyPlayerCareer.Practice.name}";
-            tutorial.text = started ? "" : string.Join("\n", source.tutorial.Take(2));
-            tutorialPanel.gameObject.SetActive(!started);
+            var opponent = career.ActivePracticeOpponent;
+            phase.text = $"第1场  BO{opponent.bestOf}   {career.TeamName} vs {opponent.name}";
+            tutorial.text = started || career.IsEveningPractice ? "" : string.Join("\n", source.tutorial.Take(2));
+            tutorialPanel.gameObject.SetActive(!started && !career.IsEveningPractice);
             tutorial.rectTransform.anchorMin = new Vector2(.08f, .12f);
             tutorial.rectTransform.anchorMax = new Vector2(.92f, .88f);
             reviewBack.gameObject.SetActive(review);
-            skipCaption.text = "跳过";
+            skipCaption.text = career.IsEveningPractice ? "开始禁选" : "跳过";
             skip.gameObject.SetActive(!complete && !started);
 
             RenderClub(0, career.TeamName, "PlayerCareer/" + career.Logo);
-            RenderClub(1, LegacyPlayerCareer.Practice.name, LegacyPlayerCareer.Practice.logo);
+            RenderClub(1, opponent.name, opponent.logo);
             for (int side = 0; side < 2; side++)
             {
-                var lineup = side == 0 ? career.TeamMembers() : LegacyPlayerCareer.Practice.opponents.Select(member => member.id).ToArray();
+                var lineup = side == 0 ? career.TeamMembers() : opponent.opponents.Select(member => member.id).ToArray();
                 for (int slot = 0; slot < 5; slot++)
                 {
                     int id = lineup[slot];
                     var member = career.PracticeMember(id);
                     var row = picks[side, slot];
-                    row.Find("Role/Icon").GetComponent<Image>().sprite = players[member.id];
+                    row.Find("Role/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(member.portrait);
                     TextAt(row, "Role/Name").text = Name(id);
                     TextAt(row, "Role/Name").supportRichText = false;
-                    TextAt(row, "Role/Level").text = $"Lv. {member.level}";
+                    int level = career.IsEveningPractice && id >= 0 ? career.SettledMemberLevel(id) : member.level;
+                    TextAt(row, "Role/Level").text = $"Lv. {level}";
                     TextAt(row, "Role/Position/Text").text = Positions[slot];
                     row.Find("Hero/Empty").gameObject.SetActive(true);
                     Hide(row, "Hero/Hero", "Skill");

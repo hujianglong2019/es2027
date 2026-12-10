@@ -39,7 +39,6 @@ namespace ESportsClub.Club
             var items = (RectTransform)screen.transform.Find("Content/Viewport/Content");
             var template = (RectTransform)items.Find("Player");
             template.gameObject.SetActive(false);
-            items.Find("Rewards").gameObject.SetActive(false);
 
             float y = 0f;
             var money = (RectTransform)items.Find("Money");
@@ -49,6 +48,18 @@ namespace ESportsClub.Club
                 TextAt(money, "Content/Count").text = state.PracticeMoneyReward.ToString(CultureInfo.InvariantCulture);
                 Place(money, ref y);
                 Reveal(money);
+            }
+
+            var firstWin = state.PendingPracticeFirstWinRewards;
+            var reward = (RectTransform)items.Find("Rewards");
+            reward.gameObject.SetActive(firstWin.Count > 0);
+            if (firstWin.Count > 0)
+            {
+                var rewardText = TextAt(reward, "Content/Text");
+                rewardText.text = string.Join("\n", firstWin.Select(LegacyPlayerCareerEveningOpponentView.DescribeReward));
+                rewardText.verticalOverflow = VerticalWrapMode.Overflow;
+                Place(reward, ref y);
+                Reveal(reward);
             }
 
             foreach (int memberId in state.TeamMembers().Take(5))
@@ -207,7 +218,8 @@ namespace ESportsClub.Club
         private void BindPlayer(Transform player, int memberId)
         {
             var info = career.PracticeMember(memberId);
-            int level = memberId == 0 ? career.PlayerRole.level : info.level;
+            int level = career.IsEveningPractice ? career.SettledMemberLevel(memberId) :
+                memberId == 0 ? career.PlayerRole.level : info.level;
             TextAt(player, "Level").color = new Color32(255, 207, 57, 255);
             TextAt(player, "Level").text = $"Lv.{level}";
             player.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(info.portrait);

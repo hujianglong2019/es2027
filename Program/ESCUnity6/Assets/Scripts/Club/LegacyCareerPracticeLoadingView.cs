@@ -23,13 +23,14 @@ namespace ESportsClub.Club
             canvas.alpha = 0;
             var board = root.transform.Find("GameBoard");
             BindClub(board.Find("img_team1Bg/clubicon1"), career.TeamName, "PlayerCareer/" + career.Logo);
-            BindClub(board.Find("img_team2Bg/clubicon2"), LegacyPlayerCareer.Practice.name, LegacyPlayerCareer.Practice.logo);
+            var opponent = career.ActivePracticeOpponent;
+            BindClub(board.Find("img_team2Bg/clubicon2"), opponent.name, opponent.logo);
             foreach (var label in board.GetComponentsInChildren<Text>(true))
             {
                 if (label.name == "txt_team1")
                     label.text = career.TeamName;
                 else if (label.name == "txt_team2")
-                    label.text = LegacyPlayerCareer.Practice.name;
+                    label.text = opponent.name;
             }
             string[] tips = Resources.Load<TextAsset>("PlayerCareer/Practice/match_loading_tips").text
                 .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);

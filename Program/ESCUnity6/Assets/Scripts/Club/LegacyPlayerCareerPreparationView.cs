@@ -239,6 +239,7 @@ namespace ESportsClub.Club
                 tabs[index].interactable = index != stage && index <= career.PracticeSetupUnlocked;
             next.gameObject.SetActive(stage < 3);
             start.gameObject.SetActive(stage == 3);
+            tutorial.gameObject.SetActive(!career.IsEveningPractice);
 
             var steps = LegacyPlayerCareerDraftRules.Original.tutorial;
             switch (stage)
@@ -341,7 +342,8 @@ namespace ESportsClub.Club
             name.gameObject.SetActive(true);
             name.supportRichText = false;
             TextAt(row, "Role/Position/Text").text = Positions[position];
-            TextAt(row, "Role/Level").text = $"Lv. {member.level}";
+            int level = career.IsEveningPractice && id >= 0 ? career.SettledMemberLevel(id) : member.level;
+            TextAt(row, "Role/Level").text = $"Lv. {level}";
             ImageAt(row, "Role/Icon").sprite = Resources.Load<Sprite>(member.portrait);
             row.Find("Role/Spirit").gameObject.SetActive(false);
             row.Find("Role/Stress").gameObject.SetActive(false);

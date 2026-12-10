@@ -40,8 +40,8 @@ namespace ESportsClub.Club
             backdrop.SetAsFirstSibling();
             var scoreboard = panel.Find("GameScoreBoard");
             LegacyCareerPracticeLoadingView.BindClub(scoreboard.Find("clubicon1"), career.TeamName, "PlayerCareer/" + career.Logo);
-            LegacyCareerPracticeLoadingView.BindClub(scoreboard.Find("clubicon2"),
-                LegacyPlayerCareer.Practice.name, LegacyPlayerCareer.Practice.logo);
+            var opponent = career.ActivePracticeOpponent;
+            LegacyCareerPracticeLoadingView.BindClub(scoreboard.Find("clubicon2"), opponent.name, opponent.logo);
             var stat = scoreboard.Find("stat");
             clock = stat.Find("Time").GetComponent<Text>();
             encounterIcon = Array.Find(stat.Find("kill").GetComponentsInChildren<Image>(), icon => icon.sprite != null)?.sprite;

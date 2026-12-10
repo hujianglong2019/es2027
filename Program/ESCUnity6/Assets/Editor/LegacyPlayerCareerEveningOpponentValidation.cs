@@ -79,10 +79,14 @@ namespace ESportsClub.Editor
             progress = career.GetMethod("UnlockThirdEvening", statics).Invoke(null, new[] { progress });
             var teams = career.GetMethod("ThirdEveningPracticeTeams", statics).Invoke(null, new[] { progress });
             var font = ((Text)host.GetType().GetField("status", instance).GetValue(host)).font;
-            int closed = 0;
-            var view = viewType.GetConstructors(instance).Single().Invoke(new object[] { host.transform, font, (Action)(() => closed++) });
+            int closed = 0, selectedTeam = 0;
+            var defeated = new HashSet<int>();
+            var view = viewType.GetConstructors(instance).Single().Invoke(new object[]
+            {
+                host.transform, font, (Action<int>)(team => selectedTeam = team), (Action)(() => closed++)
+            });
             ((Component)host.GetType().GetField("form", instance).GetValue(host)).gameObject.SetActive(false);
-            viewType.GetMethod("Show", instance).Invoke(view, new[] { teams });
+            viewType.GetMethod("Show", instance).Invoke(view, new object[] { teams, (Func<int, bool>)defeated.Contains });
             yield return null;
             yield return null;
 
@@ -97,7 +101,7 @@ namespace ESportsClub.Editor
                 "Every roster slot must use the authentic shared original portrait.");
             Require(rows.All(row => row.transform.Find("Reward/RewardText").GetComponent<Text>().text.Split('\n').Length == 2 &&
                     !row.transform.Find("Reward/Text/Get").gameObject.activeSelf),
-                "The read-only list must show the real first-win rewards without marking any as claimed.");
+                "The opponent list must show the real first-win rewards without marking any as claimed.");
 
             var detail = root.Find("Player Career Evening Opponent Member").GetComponent<Text>();
             Require(detail.text.Contains("Urk"), "The default selection must show the first original roster.");
@@ -110,14 +114,23 @@ namespace ESportsClub.Editor
             Require(detail.text.Contains("Bank Gaming") && detail.text.Contains("IceBall") && detail.text.Contains("Lv. 3") &&
                 rows[2].transform.Find("Selected").gameObject.activeSelf,
                 "Clicking a member must show its actual saved roster identity.");
+            var confirm = root.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Player Career Evening Opponent");
+            Click(confirm, confirm.transform.Find("Image"));
+            Require(selectedTeam == 103, "The original confirmation control must dispatch the selected opponent.");
+            defeated.Add(103);
+            viewType.GetMethod("Show", instance).Invoke(view, new object[] { teams, (Func<int, bool>)defeated.Contains });
+            yield return null;
+            Require(rows[2].transform.Find("Reward/Text/Get").gameObject.activeSelf &&
+                !rows[0].transform.Find("Reward/Text/Get").gameObject.activeSelf,
+                "The original acquired badge must mark only the recorded first-win reward.");
             string screenshot = Environment.GetEnvironmentVariable("ES2027_CAREER_OPPONENT_QA_IMAGE");
             if (!string.IsNullOrEmpty(screenshot) && !File.Exists(screenshot))
                 CaptureOpponentPreview(root.GetComponentInParent<Canvas>(), screenshot);
             var close = root.GetComponentsInChildren<Button>().Single(button => button.name == "Close Player Career Evening Opponents");
             Click(close, close.transform);
             Require(closed == 1 && !root.gameObject.activeSelf,
-                "The original return control must leave the read-only panel without dispatching a match.");
-            Debug.Log("Original evening opponent PlayMode passed. Three original cards, fifteen authentic portraits, first-win rewards, pointer selection, and return verified.");
+                "Returning must close the opponent panel without dispatching another match.");
+            Debug.Log("Original evening opponent PlayMode passed. Three original cards, fifteen authentic portraits, first-win rewards, pointer selection, match confirmation, and return verified.");
         }
 
 

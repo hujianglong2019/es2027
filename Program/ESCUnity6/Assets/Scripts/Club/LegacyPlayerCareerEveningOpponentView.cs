@@ -16,12 +16,13 @@ namespace ESportsClub.Club
         private readonly ScrollRect scroll;
         private readonly Transform template;
         private readonly Text detail;
+        private readonly Button confirm, back;
         private readonly Sprite portrait;
         private readonly List<Transform> rows = new();
         private IReadOnlyList<Team> teams = Array.Empty<Team>();
         private int selected;
 
-        internal LegacyPlayerCareerEveningOpponentView(Transform parent, Font font, Action close)
+        internal LegacyPlayerCareerEveningOpponentView(Transform parent, Font font, Action<int> start, Action close)
         {
             root = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/opponent", parent,
                 "Original Player Career Evening Opponents", font);
@@ -35,20 +36,30 @@ namespace ESportsClub.Club
             detail.gameObject.SetActive(true);
             detail.rectTransform.anchoredPosition += Vector2.up * 56f;
             var title = TextAt(root.transform, "Bg/Title");
-            title.text = "\u53cb\u8c0a\u8d5b\u5bf9\u624b";
+            title.text = "友谊赛对手选择";
             title.verticalOverflow = VerticalWrapMode.Overflow;
-            var back = LegacyOpeningCareerMenu.Bind(root.transform, "BtnConfirm", "Close Player Career Evening Opponents", () =>
+            var originalConfirm = root.transform.Find("BtnConfirm");
+            var backClone = (RectTransform)Object.Instantiate(originalConfirm, root.transform, false);
+            backClone.name = "BtnBack";
+            backClone.anchoredPosition += Vector2.left * 270f;
+            back = LegacyOpeningCareerMenu.Bind(root.transform, "BtnBack", "Close Player Career Evening Opponents", () =>
             {
                 Hide();
                 close();
             });
             back.transform.Find("Image").gameObject.SetActive(false);
-            back.GetComponentInChildren<Text>(true).text = "\u8fd4\u56de";
+            back.GetComponentInChildren<Text>(true).text = "返回";
+            confirm = LegacyOpeningCareerMenu.Bind(root.transform, "BtnConfirm", "Confirm Player Career Evening Opponent", () =>
+            {
+                if (selected >= 0 && selected < teams.Count)
+                    start(teams[selected].id);
+            });
+            confirm.GetComponentInChildren<Text>(true).text = "确定";
             portrait = Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
             Hide();
         }
 
-        internal void Show(IReadOnlyList<Team> availableTeams)
+        internal void Show(IReadOnlyList<Team> availableTeams, Func<int, bool> hasDefeated)
         {
             teams = availableTeams;
             root.transform.SetAsLastSibling();
@@ -57,12 +68,13 @@ namespace ESportsClub.Club
             {
                 if (index == rows.Count)
                     AddRow(index, teams[index].members.Length);
-                SetTeam(rows[index], teams[index]);
+                SetTeam(rows[index], teams[index], hasDefeated(teams[index].id));
             }
             for (int index = teams.Count; index < rows.Count; index++)
                 rows[index].gameObject.SetActive(false);
             selected = -1;
             detail.text = "";
+            confirm.interactable = teams.Count > 0;
             if (teams.Count > 0)
                 Select(0, 0);
             LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
@@ -72,6 +84,22 @@ namespace ESportsClub.Club
 
         internal void Hide() => root.SetActive(false);
 
+        internal bool TryConfirm()
+        {
+            if (!root.activeInHierarchy || !confirm.interactable)
+                return false;
+            confirm.onClick.Invoke();
+            return true;
+        }
+
+        internal bool TryBack()
+        {
+            if (!root.activeInHierarchy)
+                return false;
+            back.onClick.Invoke();
+            return true;
+        }
+
         private void AddRow(int index, int memberCount)
         {
             var row = Object.Instantiate(template, scroll.content, false);
@@ -80,7 +108,6 @@ namespace ESportsClub.Club
             rowButton.onClick.AddListener(() => Select(index, 0));
             var highlight = row.Find("Selected").GetComponent<Image>();
             highlight.raycastTarget = false;
-            row.Find("Reward/Text/Get").gameObject.SetActive(false);
             var roster = row.Find("Members");
             var first = roster.Find("Member");
             for (int memberIndex = 0; memberIndex < memberCount; memberIndex++)
@@ -96,14 +123,14 @@ namespace ESportsClub.Club
             rows.Add(row);
         }
 
-        private static void SetTeam(Transform row, Team team)
+        private static void SetTeam(Transform row, Team team, bool defeated)
         {
             row.name = $"Select Player Career Evening Opponent {team.id}";
             TextAt(row, "Name").text = team.name;
             row.Find("Selected").gameObject.SetActive(false);
             row.Find("Reward").gameObject.SetActive(team.rewards.Length != 0);
-            TextAt(row, "Reward/RewardText").text = string.Join("\n", team.rewards.Select(reward =>
-                $"\u89e3\u9501 {reward.name}\u00b7\u666e\u901a\u804c\u4e1a \u901a\u7528\u6280\u5de7"));
+            row.Find("Reward/Text/Get").gameObject.SetActive(defeated);
+            TextAt(row, "Reward/RewardText").text = string.Join("\n", team.rewards.Select(DescribeReward));
             var roster = row.Find("Members");
             for (int slot = 0; slot < team.members.Length; slot++)
             {
@@ -115,6 +142,9 @@ namespace ESportsClub.Club
             }
             row.gameObject.SetActive(true);
         }
+
+        internal static string DescribeReward(LegacyPlayerCareer.ThirdEveningReward reward) =>
+            $"解锁 {reward.name}·普通职业 通用技巧";
 
         private void Select(int index, int slot)
         {

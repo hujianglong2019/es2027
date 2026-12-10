@@ -98,7 +98,7 @@ namespace ESportsClub.Club
             advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),
                 () => Progress(() => career.Advance()));
             advanceCaption = advance.GetComponentInChildren<Text>();
-            eveningLadderButton = AddButton("Open Player Career Ladder Goals", paper, font, "天梯目标",
+            eveningLadderButton = AddButton("Open Player Career Ladder Goals", paper, font, "天梯训练",
                 new Vector2(.15f, .064f), new Vector2(.35f, .28f), OpenEveningLadder);
             eveningOpponentButton = AddButton("Open Player Career Evening Opponents", paper, font, "训练赛对手",
                 new Vector2(.38f, .064f), new Vector2(.62f, .28f), OpenEveningOpponents);
@@ -212,7 +212,7 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (eveningLadder?.TryClose() != true && settlement?.TryConfirm() != true &&
+            if (eveningLadder?.TryClose() != true && eveningOpponents?.TryConfirm() != true && settlement?.TryConfirm() != true &&
                 bedroom?.TryConfirm() != true && training?.TryConfirm() != true)
                 preparation?.ConfirmFromKeyboard();
         }
@@ -460,8 +460,10 @@ namespace ESportsClub.Club
         private void OpenEveningOpponents()
         {
             SetPanel(null);
-            eveningOpponents ??= new LegacyPlayerCareerEveningOpponentView(root, font, RenderStory);
-            eveningOpponents.Show(career.EveningOpponents);
+            eveningOpponents ??= new LegacyPlayerCareerEveningOpponentView(root, font,
+                id => Progress(() => career.SelectPracticeOpponent(id)), RenderStory);
+            eveningOpponents.Show(career.EveningOpponents, career.HasDefeatedEveningTeam);
+            notice.transform.SetAsLastSibling();
         }
 
         private void SetPanel(RectTransform panel, bool keepBedroom = false)
