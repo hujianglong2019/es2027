@@ -360,7 +360,8 @@ namespace ESportsClub.Club
             private static readonly string[] CampNames = { "baron", "Canyon", "dragon" };
             private readonly RectTransform chart, waveLayer;
             private readonly int columns, rows;
-            private readonly Image[] players, towers, inhibitors, monsters;
+            private readonly Image[] players, towers, inhibitors, monsters, heroPortraits, fallenHeroes;
+            private readonly MapHealth[] heroHealth, towerHealth, monsterHealth;
             private readonly RectTransform selected;
             private readonly List<Image> waves = new();
             private readonly Dictionary<Vector2Int, int> occupants = new();
@@ -391,7 +392,9 @@ namespace ESportsClub.Club
                     crystal.transform.SetAsFirstSibling();
                     inhibitors[i] = crystal;
                 }
+                towerHealth = towers.Select(marker => new MapHealth(marker.transform)).ToArray();
                 monsters = CreateMarkers("Camps", "Camp", initial.Monsters.Count);
+                monsterHealth = monsters.Select(marker => new MapHealth(marker.transform)).ToArray();
                 for (int i = 0; i < monsters.Length; i++)
                 {
                     var type = LegacyMobaBalance.Monsters[i % LegacyMobaBalance.Monsters.Count].Type;
@@ -406,6 +409,9 @@ namespace ESportsClub.Club
                 selectedImage.sprite = selectionArt.sprite;
                 selectedImage.color = selectionArt.color;
                 players = CreateMarkers("Heroes", "Hero", portraits.Length);
+                heroPortraits = new Image[players.Length];
+                fallenHeroes = new Image[players.Length];
+                heroHealth = new MapHealth[players.Length];
                 for (int i = 0; i < players.Length; i++)
                 {
                     int side = i / LegacyOpeningMobaTactics.StarterCount;
@@ -414,6 +420,10 @@ namespace ESportsClub.Club
                     portrait.sprite = portraits[i];
                     portrait.preserveAspect = true;
                     portrait.raycastTarget = false;
+                    heroPortraits[i] = portrait;
+                    fallenHeroes[i] = MakeMarker("Fallen Hero", players[i].transform);
+                    fallenHeroes[i].sprite = MobaSprite("dead");
+                    heroHealth[i] = new MapHealth(players[i].transform);
                 }
             }
 
@@ -433,11 +443,16 @@ namespace ESportsClub.Club
                     int side = tower.Side + 1;
                     towers[i].sprite = MobaSprite(nexus ? $"base{side}" : $"tower{side}{(tower.Health <= 0 ? "dead" : "")}");
                     Place(towers[i].rectTransform, tower.Position, nexus ? 1.10f : 0.83f);
+                    towerHealth[i].Show(tower.Health, always: false);
                     if (inhibitors[i] != null)
                         inhibitors[i].gameObject.SetActive(tower.Health > 0);
                 }
                 for (int i = 0; i < monsters.Length; i++)
-                    UpdateMarker(monsters[i], frame.Monsters[i], i % LegacyMobaBalance.Monsters.Count < CampNames.Length ? 0.78f : 0.46f);
+                {
+                    var monster = frame.Monsters[i];
+                    UpdateMarker(monsters[i], monster, i % LegacyMobaBalance.Monsters.Count < CampNames.Length ? 0.78f : 0.46f);
+                    monsterHealth[i].Show(monster.Health, always: false);
+                }
                 for (int i = 0; i < frame.Waves.Count; i++)
                 {
                     if (i == waves.Count)
@@ -459,9 +474,15 @@ namespace ESportsClub.Club
                 {
                     var hero = frame.Players[i];
                     bool alive = hero.Health > 0f;
-                    players[i].gameObject.SetActive(alive);
+                    players[i].enabled = alive;
+                    heroPortraits[i].enabled = alive;
+                    fallenHeroes[i].enabled = !alive;
+                    heroHealth[i].Show(hero.Health, always: true);
                     if (!alive)
+                    {
+                        Place(players[i].rectTransform, hero.Position, 0.84f);
                         continue;
+                    }
                     int count = occupants[hero.Position];
                     int index = placed.GetValueOrDefault(hero.Position);
                     placed[hero.Position] = index + 1;
@@ -483,9 +504,35 @@ namespace ESportsClub.Club
             private void UpdateSelection()
             {
                 var active = players[selectedPlayer];
-                selected.gameObject.SetActive(active.gameObject.activeSelf);
+                selected.gameObject.SetActive(active.enabled);
                 selected.anchorMin = active.rectTransform.anchorMin;
                 selected.anchorMax = active.rectTransform.anchorMax;
+            }
+
+            private sealed class MapHealth
+            {
+                private static Sprite healthSprite, frameSprite;
+                private readonly Image frame, health;
+
+                internal MapHealth(Transform unit)
+                {
+                    healthSprite ??= Resources.Load<Sprite>("UI/moba_live_health");
+                    frameSprite ??= Resources.Load<Sprite>("UI/moba_live_health_frame");
+                    frame = Rect("HPBar", unit, -0.06f, 1.06f, 0.86f, 1.16f).gameObject.AddComponent<Image>();
+                    frame.raycastTarget = false;
+                    health = Rect("hp", frame.transform, 0.10f, 0.90f, 0.24f, 0.76f).gameObject.AddComponent<Image>();
+                    health.sprite = healthSprite;
+                    health.type = Image.Type.Filled;
+                    health.fillMethod = Image.FillMethod.Horizontal;
+                    health.raycastTarget = false;
+                    frame.sprite = frameSprite;
+                }
+
+                internal void Show(float fraction, bool always)
+                {
+                    frame.gameObject.SetActive(fraction > 0 && (always || fraction < 1));
+                    health.fillAmount = fraction;
+                }
             }
 
             private void UpdateMarker(Image image, Marker marker, float size, Vector2 offset = default)
