@@ -9,26 +9,26 @@
       "id": -9001001,
       "role": 9001001,
       "position": 0,
-      "level": 1,
+      "level": 3,
       "name": "JokerA",
       "nickname": "JokerA",
       "portrait": "PlayerCareer/Training/blackRoleHead",
       "ability": [
-        5.0,
-        7.0,
         6.0,
-        5.0,
-        7.0
+        8.399999618530273,
+        7.199999809265137,
+        6.0,
+        8.399999618530273
       ],
       "addAbilityPerLevel": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
+        0.5,
+        0.699999988079071,
+        0.6000000238418579,
+        0.5,
+        0.699999988079071
       ],
       "spirit": 50.0,
-      "stressLimit": 51.0,
+      "stressLimit": 90.0,
       "skills": [
         {
           "hero": 5,
@@ -54,32 +54,39 @@
           "character": 1,
           "isCommon": false
         }
+      ],
+      "baseAbility": [
+        5.0,
+        7.0,
+        6.0,
+        5.0,
+        7.0
       ]
     },
     {
       "id": -9001002,
       "role": 9001002,
       "position": 1,
-      "level": 1,
+      "level": 3,
       "name": "Me.W",
       "nickname": "Me.W",
       "portrait": "PlayerCareer/Training/blackRoleHead",
       "ability": [
-        7.0,
-        5.0,
-        5.0,
-        7.0,
-        6.0
+        8.399999618530273,
+        6.0,
+        6.0,
+        8.399999618530273,
+        7.199999809265137
       ],
       "addAbilityPerLevel": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
+        0.699999988079071,
+        0.5,
+        0.5,
+        0.699999988079071,
+        0.6000000238418579
       ],
       "spirit": 50.0,
-      "stressLimit": 51.0,
+      "stressLimit": 90.0,
       "skills": [
         {
           "hero": 2,
@@ -105,32 +112,39 @@
           "character": 1,
           "isCommon": false
         }
+      ],
+      "baseAbility": [
+        7.0,
+        5.0,
+        5.0,
+        7.0,
+        6.0
       ]
     },
     {
       "id": -9001003,
       "role": 9001003,
       "position": 2,
-      "level": 1,
+      "level": 3,
       "name": "Ase",
       "nickname": "Ase",
       "portrait": "PlayerCareer/Training/blackRoleHead",
       "ability": [
-        7.0,
-        5.0,
+        8.399999618530273,
         6.0,
-        5.0,
-        7.0
+        7.199999809265137,
+        6.0,
+        8.399999618530273
       ],
       "addAbilityPerLevel": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
+        0.699999988079071,
+        0.5,
+        0.6000000238418579,
+        0.5,
+        0.699999988079071
       ],
       "spirit": 50.0,
-      "stressLimit": 51.0,
+      "stressLimit": 90.0,
       "skills": [
         {
           "hero": 11,
@@ -156,32 +170,39 @@
           "character": 1,
           "isCommon": false
         }
+      ],
+      "baseAbility": [
+        7.0,
+        5.0,
+        6.0,
+        5.0,
+        7.0
       ]
     },
     {
       "id": -9001004,
       "role": 9001004,
       "position": 3,
-      "level": 1,
+      "level": 3,
       "name": "Couch",
       "nickname": "Couch",
       "portrait": "PlayerCareer/Training/blackRoleHead",
       "ability": [
-        5.0,
-        7.0,
-        7.0,
-        5.0,
-        6.0
+        6.0,
+        8.399999618530273,
+        8.399999618530273,
+        6.0,
+        7.199999809265137
       ],
       "addAbilityPerLevel": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
+        0.5,
+        0.699999988079071,
+        0.699999988079071,
+        0.5,
+        0.6000000238418579
       ],
       "spirit": 50.0,
-      "stressLimit": 51.0,
+      "stressLimit": 90.0,
       "skills": [
         {
           "hero": 23,
@@ -207,32 +228,39 @@
           "character": 1,
           "isCommon": false
         }
+      ],
+      "baseAbility": [
+        5.0,
+        7.0,
+        7.0,
+        5.0,
+        6.0
       ]
     },
     {
       "id": -9001005,
       "role": 9001005,
       "position": 4,
-      "level": 1,
+      "level": 3,
       "name": "Oho",
       "nickname": "Oho",
       "portrait": "PlayerCareer/Training/blackRoleHead",
       "ability": [
-        5.0,
-        5.0,
         6.0,
-        7.0,
-        7.0
+        6.0,
+        7.199999809265137,
+        8.399999618530273,
+        8.399999618530273
       ],
       "addAbilityPerLevel": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
+        0.5,
+        0.5,
+        0.6000000238418579,
+        0.699999988079071,
+        0.699999988079071
       ],
       "spirit": 50.0,
-      "stressLimit": 51.0,
+      "stressLimit": 90.0,
       "skills": [
         {
           "hero": 10,
@@ -258,6 +286,13 @@
           "character": 1,
           "isCommon": false
         }
+      ],
+      "baseAbility": [
+        5.0,
+        5.0,
+        6.0,
+        7.0,
+        7.0
       ]
     }
   ]
