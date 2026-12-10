@@ -77,7 +77,7 @@ namespace ESportsClub.Club
                 foreach (Text label in GetComponentsInChildren<Text>(true))
                     label.font = font;
             if (_verson != null)
-                _verson.text = "版本 " + Application.version;
+                _verson.text = Application.version;
 
             SelectPage(_game, _btnGame);
             _btnGame.onClick.AddListener(() => SelectPage(_game, _btnGame));

@@ -119,7 +119,9 @@ namespace ESportsClub.Club
             card.gameObject.SetActive(data.HasValue);
             row.transform.Find("No").gameObject.SetActive(!data.HasValue);
             row.transform.Find("select").gameObject.SetActive(false);
-            row.transform.Find("Number/Text").GetComponent<Text>().text = $"NO.{index + 1}";
+            var number = row.transform.Find("Number/Text").GetComponent<Text>();
+            number.horizontalOverflow = HorizontalWrapMode.Overflow;
+            number.text = $"NO.{index + 1}";
             row.interactable = data.HasValue;
             row.gameObject.SetActive(true);
             if (data is not { } save)
