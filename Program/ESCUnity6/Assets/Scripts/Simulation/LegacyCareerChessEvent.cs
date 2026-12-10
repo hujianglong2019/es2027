@@ -25,16 +25,25 @@ namespace ESportsClub.Simulation
         public float Health { get; }
         public bool IsManual { get; }
         public LegacyCareerChessCombatStats Combat { get; }
+        public uint TalentId { get; }
+        public float Spirit { get; }
+        public float SpiritLimit { get; }
+        public float Stress { get; }
+        public float StressLimit { get; }
+        public float SpiritReserve { get; }
 
         // Position is the original top, jungle, mid, ADC, support order. Duty values include the assigned +100.
         public LegacyCareerChessParticipant(int memberId, int heroId, int position, IReadOnlyList<int> dutyValues,
             int skillStars, int kills, float consciousness, float judgement, float actionSpeed, int moveRange,
-            float health, bool isManual, LegacyCareerChessCombatStats combat = null)
+            float health, bool isManual, LegacyCareerChessCombatStats combat = null, uint talentId = 0,
+            float spirit = 100, float spiritLimit = 100, float stress = 0, float stressLimit = 100, float spiritReserve = 0)
         {
             if ((uint)position >= 5 || dutyValues == null || dutyValues.Count != 6 || heroId <= 0
                 || skillStars < 0 || kills < 0 || moveRange < 0
                 || !Finite(consciousness) || !Finite(judgement) || !Finite(actionSpeed) || actionSpeed <= 0
-                || !Finite(health) || health <= 0 || (combat != null && (combat.HeroId != heroId || skillStars > 5)))
+                || !Finite(health) || health <= 0 || (combat != null && (combat.HeroId != heroId || skillStars > 5))
+                || !Finite(spirit) || !Finite(spiritLimit) || spiritLimit <= 0 || !Finite(spiritReserve) || spiritReserve < 0
+                || !Finite(stress) || !Finite(stressLimit) || stressLimit <= 0)
                 throw new ArgumentException("A chess participant requires a living event actor and the original positions and stats.");
 
             MemberId = memberId;
@@ -53,6 +62,12 @@ namespace ESportsClub.Simulation
             Health = health;
             IsManual = isManual;
             Combat = combat;
+            TalentId = talentId;
+            SpiritLimit = spiritLimit;
+            StressLimit = stressLimit;
+            Spirit = Mathf.Clamp(spirit, 0, spiritLimit);
+            Stress = Mathf.Clamp(stress, 0, stressLimit);
+            SpiritReserve = spiritReserve;
         }
 
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -122,9 +137,14 @@ namespace ESportsClub.Simulation
         public float MaximumHealth { get; }
         public bool IsAlive => Health > 0;
         public int HeroLevel { get; }
+        public float Spirit { get; }
+        public float SpiritLimit => Participant.SpiritLimit;
+        public float Stress { get; }
+        public float StressLimit => Participant.StressLimit;
 
         internal LegacyCareerChessPiece(LegacyCareerChessParticipant participant, int side, Vector2Int location,
-            float actionValue, int movesRemaining, int turnsTaken, float health, float maximumHealth, int heroLevel)
+            float actionValue, int movesRemaining, int turnsTaken, float health, float maximumHealth, int heroLevel,
+            float spirit, float stress)
         {
             Participant = participant;
             Side = side;
@@ -135,6 +155,8 @@ namespace ESportsClub.Simulation
             Health = health;
             MaximumHealth = maximumHealth;
             HeroLevel = heroLevel;
+            Spirit = spirit;
+            Stress = stress;
         }
     }
 

@@ -49,7 +49,8 @@ namespace ESportsClub.Simulation
             {
                 Actor actor = actors[index];
                 pieces[index] = new LegacyCareerChessPiece(actor.Participant, actor.Side, actor.Location,
-                    actor.Action, actor.MoveRemaining, actor.TurnsTaken, actor.Health, actor.MaximumHealth, actor.Level);
+                    actor.Action, actor.MoveRemaining, actor.TurnsTaken, actor.Health, actor.MaximumHealth, actor.Level,
+                    actor.Spirit, actor.Stress);
             }
             return new LegacyCareerChessFrame(terrain.Name, formation, terrain.Width, terrain.Height, input.Kind,
                 input.AttackingSide, turns, activeIndex, pieces, terrain.Tiles, Outcome?.WinnerSide);
@@ -280,6 +281,9 @@ namespace ESportsClub.Simulation
             internal int Level;
             internal float Health;
             internal float MaximumHealth;
+            internal float Spirit;
+            internal float Stress;
+            internal int SkillSpiritSpent;
             internal int Kills;
             internal int Assists;
             internal float DamageDealt;
@@ -305,6 +309,8 @@ namespace ESportsClub.Simulation
                 Level = participant.Combat?.HeroLevel ?? 0;
                 MaximumHealth = participant.Combat?.MaximumHealth ?? participant.Health;
                 Health = Mathf.Min(participant.Health, MaximumHealth);
+                Spirit = participant.Spirit;
+                Stress = participant.Stress;
                 if (resetBuff.Length > 0)
                 {
                     ResetTurns = resetBuff.Length;

@@ -52,10 +52,12 @@ namespace ESportsClub.Simulation
         public float Gold { get; }
         public int SpiritChange { get; }
         public int StressChange { get; }
+        public float Spirit { get; }
+        public float Stress { get; }
 
         internal LegacyCareerChessParticipantResult(int side, LegacyCareerChessParticipant player, int heroLevel,
             float health, float maximumHealth, int kills, int assists, float damageDealt, float damageTaken,
-            float experience, float gold, int spiritChange, int stressChange)
+            float experience, float gold, int spiritChange, int stressChange, float spirit, float stress)
         {
             Side = side;
             Position = player.Position;
@@ -72,6 +74,8 @@ namespace ESportsClub.Simulation
             Gold = gold;
             SpiritChange = spiritChange;
             StressChange = stressChange;
+            Spirit = spirit;
+            Stress = stress;
         }
     }
 
@@ -333,7 +337,9 @@ namespace ESportsClub.Simulation
 
                 results[index] = new LegacyCareerChessParticipantResult(actor.Side, actor.Participant, actor.Level,
                     actor.Health, actor.MaximumHealth, actor.Kills, actor.Assists, actor.DamageDealt, actor.DamageTaken,
-                    actor.GainedExperience, actor.Gold, spirit, stress);
+                    actor.GainedExperience, actor.Gold, spirit - actor.SkillSpiritSpent, stress,
+                    Mathf.Clamp(actor.Spirit + spirit, 0, actor.Participant.SpiritLimit),
+                    Mathf.Clamp(actor.Stress + stress, 0, actor.Participant.StressLimit));
             }
 
             activeIndex = -1;
