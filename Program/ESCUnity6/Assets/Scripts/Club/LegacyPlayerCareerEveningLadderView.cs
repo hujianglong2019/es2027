@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,10 +11,12 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerEveningLadderView
     {
+        private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Offer = { "", "遭遇了一场Gank!", "对敌方实施了一次Gank!", "局部战斗爆发了!", "团战爆发了!" };
         private static readonly string[] Controls = { "指挥全队", "专注自身", "敷衍一下" };
         private readonly GameObject root, picker, dialogue, running;
         private readonly Transform content, rewardItems, template;
+        private readonly RectTransform choices;
         private readonly Text goal, score, condition, speech, automatic;
         private readonly Button start, close;
         private readonly RectTransform host;
@@ -44,7 +47,7 @@ namespace ESportsClub.Club
             start = root.transform.Find("BtnConfirm").GetComponent<Button>();
             close = Object.Instantiate(start, start.transform.parent, false);
             var closeRect = (RectTransform)close.transform;
-            closeRect.anchoredPosition += Vector2.left * (closeRect.rect.width + 26f);
+            closeRect.anchoredPosition += Vector2.left * Mathf.Max(270f, closeRect.rect.width + 26f);
             close.name = "Close Player Career Ladder Goals";
             close.gameObject.SetActive(true);
             close.GetComponentInChildren<Text>(true).text = "返回";
@@ -64,18 +67,19 @@ namespace ESportsClub.Club
             subtitles.Find("Portrait").gameObject.SetActive(false);
             subtitles.Find("WaitInput").gameObject.SetActive(false);
             speech = subtitles.Find("Speech").GetComponent<Text>();
-            var options = dialogue.transform.Find("DialogueOptionsGroup/Options");
-            var original = options.Find("Option");
+            choices = (RectTransform)dialogue.transform.Find("DialogueOptionsGroup/Options");
+            var original = choices.Find("Option");
+            var options = new[] { original, Object.Instantiate(original, choices, false), Object.Instantiate(original, choices, false) };
             var buttons = new Button[Controls.Length];
             for (int index = 0; index < buttons.Length; index++)
             {
                 var mode = (LegacyPlayerCareer.LadderControl)(index + 1);
-                var option = index == buttons.Length - 1 ? original : Object.Instantiate(original, options, false);
+                var option = options[index];
+                option.SetSiblingIndex(index);
                 var button = option.GetComponent<Button>();
                 option.name = $"Player Career Ladder Control {mode}";
                 option.GetComponentInChildren<Text>(true).text = Controls[index];
                 option.gameObject.SetActive(true);
-                option.Find("select").gameObject.SetActive(false);
                 button.onClick.AddListener(() => StartBoard(mode));
                 buttons[index] = button;
             }
@@ -153,6 +157,17 @@ namespace ESportsClub.Club
             return true;
         }
 
+        internal bool TryConfirm()
+        {
+            if (!host.gameObject.activeInHierarchy)
+                return false;
+            if (start.gameObject.activeInHierarchy && start.IsInteractable())
+                start.onClick.Invoke();
+            else if (heroes.IsOpen)
+                heroes.TryConfirm();
+            return true;
+        }
+
         internal void Hide()
         {
             ResetPanels();
@@ -190,6 +205,7 @@ namespace ESportsClub.Club
             ResetPanels();
             dialogue.SetActive(true);
             speech.text = "天梯训练进行中……\n" + Offer[(int)career.ActiveLadderAttempt.kind];
+            LayoutRebuilder.ForceRebuildLayoutImmediate(choices);
         }
 
         private void StartBoard(LegacyPlayerCareer.LadderControl control)
@@ -204,7 +220,9 @@ namespace ESportsClub.Club
             if (autoplay)
                 return;
             chess ??= new LegacyCareerChessView(host, font, CompleteBoard);
-            chess.Show(board, "蓝方", "红方", (_, id) => id == 0 ? career.PlayerNickname : "?", CompleteBoard);
+            var pieces = board.Capture().Pieces;
+            chess.Show(board, "蓝方", "红方", (side, id) => id == 0 ? career.PlayerNickname :
+                Positions[pieces.First(piece => piece.Side == side && piece.Participant.MemberId == id).Participant.Position], CompleteBoard);
         }
 
         private void UpdateBattle()
