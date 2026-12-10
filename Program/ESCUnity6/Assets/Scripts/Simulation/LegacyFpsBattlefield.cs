@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ESportsClub.Simulation
+{
+    public sealed class LegacyFpsBattlefield
+    {
+        private const string TrainPath = "Configuration/LegacyFps/train";
+        private readonly AStarUtils navigation;
+        private readonly MapData data;
+        private readonly List<Vector2Int>[] zones = new List<Vector2Int>[5];
+
+        public string Name => data.name;
+        public int Width => data.width;
+        public int Height => data.height;
+        public int WalkableTileCount { get; }
+
+        // Converted structurally from Assets/StreamingAssets/FpsMapDataFile/train.data.
+        // The omitted cells in CSMap are blocked. Zones and tactic slot indices are original.
+        internal LegacyFpsBattlefield()
+        {
+            TextAsset asset = Resources.Load<TextAsset>(TrainPath);
+            if (asset == null)
+                throw new InvalidOperationException($"Missing original FPS grid at {TrainPath}.");
+            data = JsonUtility.FromJson<MapData>(asset.text);
+            navigation = new AStarUtils(Width, Height);
+
+            var passable = new bool[Width, Height];
+            for (int index = 0; index < zones.Length; index++)
+                zones[index] = new List<Vector2Int>();
+
+            foreach (Tile tile in data.tiles)
+            {
+                if (tile.path == 0)
+                    continue;
+                passable[tile.x, tile.y] = true;
+                zones[tile.zone].Add(new Vector2Int(tile.x, tile.y));
+                WalkableTileCount++;
+            }
+
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
+                    navigation.GetNode(x, y).AddUnit(new AStarUnit { isPassable = passable[x, y] });
+        }
+
+        public bool IsWalkable(int x, int y) =>
+            x >= 0 && x < Width && y >= 0 && y < Height && navigation.GetNode(x, y).walkable;
+
+        public IReadOnlyList<Vector2Int> GetSpawns(bool defense) =>
+            zones[defense ? 3 : 4].AsReadOnly();
+
+        public IReadOnlyList<Vector2Int> GetBombSites(bool siteA) =>
+            zones[siteA ? 1 : 2].AsReadOnly();
+
+        public Vector2Int[] FindPath(Vector2Int origin, Vector2Int destination)
+        {
+            if (!IsWalkable(origin.x, origin.y) || !IsWalkable(destination.x, destination.y))
+                return Array.Empty<Vector2Int>();
+            if (origin == destination)
+                return Array.Empty<Vector2Int>();
+
+            IList<AStarNode> nodes = navigation.FindPath(navigation.GetNode(origin.x, origin.y),
+                navigation.GetNode(destination.x, destination.y));
+            if (nodes == null)
+                return Array.Empty<Vector2Int>();
+
+            var route = new List<Vector2Int>(nodes.Count);
+            for (int index = nodes.Count - 1; index >= 0; index--)
+            {
+                var cell = new Vector2Int(nodes[index].nodeX, nodes[index].nodeY);
+                if (cell != origin)
+                    route.Add(cell);
+            }
+            return route.ToArray();
+        }
+
+        // CSMap.supercover_line. Cross products keep axis-aligned lines and tied grid corners exact.
+        public bool IsVisible(Vector2Int start, Vector2Int end)
+        {
+            int dx = end.x - start.x;
+            int dy = end.y - start.y;
+            int width = Math.Abs(dx);
+            int height = Math.Abs(dy);
+            int xStep = Math.Sign(dx);
+            int yStep = Math.Sign(dy);
+
+            for (int x = 0, y = 0; x < width || y < height;)
+            {
+                if (!IsWalkable(start.x, start.y))
+                    return false;
+
+                int horizontal = (2 * x + 1) * height;
+                int vertical = (2 * y + 1) * width;
+                if (horizontal <= vertical)
+                {
+                    start.x += xStep;
+                    x++;
+                }
+                if (vertical <= horizontal)
+                {
+                    start.y += yStep;
+                    y++;
+                }
+            }
+
+            return IsWalkable(end.x, end.y);
+        }
+
+        internal Vector2Int NearestBombSite(Vector2Int position)
+        {
+            Vector2Int closest = zones[1][0];
+            int distance = (closest - position).sqrMagnitude;
+            for (int index = 1; index <= 2; index++)
+            {
+                foreach (Vector2Int site in zones[index])
+                {
+                    int candidate = (site - position).sqrMagnitude;
+                    if (candidate >= distance)
+                        continue;
+                    closest = site;
+                    distance = candidate;
+                }
+            }
+            return closest;
+        }
+
+        internal Tactic GetTactic(bool defense, int? tacticId)
+        {
+            Tactic[] tactics = defense ? data.defense : data.offense;
+            if (!tacticId.HasValue)
+                return tactics[0];
+            foreach (Tactic tactic in tactics)
+                if (tactic.id == tacticId.Value)
+                    return tactic;
+            throw new ArgumentException($"Unknown original Train tactic {tacticId.Value}.");
+        }
+
+        [Serializable]
+        private sealed class MapData
+        {
+            public string name = "";
+            public int width = 0;
+            public int height = 0;
+            public Tile[] tiles = Array.Empty<Tile>();
+            public Tactic[] defense = Array.Empty<Tactic>();
+            public Tactic[] offense = Array.Empty<Tactic>();
+        }
+
+        [Serializable]
+        private sealed class Tile
+        {
+            public int x = 0;
+            public int y = 0;
+            public int path = 0;
+            public int zone = 0;
+        }
+
+        [Serializable]
+        internal sealed class Tactic
+        {
+            public int id = 0;
+            public string name = "";
+            public int tempo = 0;
+            public TacticPlayer[] players = Array.Empty<TacticPlayer>();
+        }
+
+        [Serializable]
+        internal sealed class TacticPlayer
+        {
+            public int slot = 0;
+            public Order[] orders = Array.Empty<Order>();
+        }
+
+        [Serializable]
+        internal sealed class Order
+        {
+            public int kind = 0;
+            public int x = 0;
+            public int y = 0;
+            public int wait = 0;
+
+            public Vector2Int Position => new Vector2Int(x, y);
+        }
+    }
+}

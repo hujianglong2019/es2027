@@ -1,0 +1,537 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Random = System.Random;
+
+namespace ESportsClub.Simulation
+{
+    public sealed class LegacyFpsMatchSimulation
+    {
+        public const int RegulationRounds = 30;
+        public const int OvertimeRounds = 6;
+        public const int RoundDurationTicks = 230;
+        public const int BombDurationTicks = 80;
+        public const int MaxMoney = 16000;
+        public const int MaxHealth = 100;
+
+        private static readonly int[] LossRewards = { 1400, 1900, 2400, 2900, 3400 };
+        private static readonly float[] BodyMultipliers = { 1.25f, 1f, 1f, 0.75f, 0.5f, 0.5f };
+        // CfgWeapon rows used by the Train entry. Buy orders are limited to service rifles, their side's
+        // starting pistol, armor and defuse kits until the original full auto-buy model is connected.
+        private static readonly Weapon Usp = new Weapon(35, 353, 0.505f, 0.91f, 0);
+        private static readonly Weapon Glock = new Weapon(28, 400, 0.47f, 0.90f, 0);
+        private static readonly Weapon M4A1 = new Weapon(33, 600, 0.70f, 0.97f, 3100);
+        private static readonly Weapon Ak47 = new Weapon(36, 600, 0.775f, 0.98f, 2700);
+
+        private readonly Random random;
+        private readonly Player[][] teams = { new Player[5], new Player[5] };
+        private readonly Player[] reactionOrder = new Player[10];
+        private readonly string[] tacticNames = new string[2];
+        private readonly LegacyFpsBattlefield.Tactic[,] tactics = new LegacyFpsBattlefield.Tactic[2, 2];
+        private readonly int[] score = new int[2];
+        private readonly int[] stageScore = new int[2];
+        private readonly int[] lossStreak = new int[2];
+        private readonly List<LegacyFpsRoundResult> rounds = new List<LegacyFpsRoundResult>();
+        private readonly List<LegacyFpsMatchEvent> events = new List<LegacyFpsMatchEvent>(16);
+
+        private int stageRound;
+        private int overtime;
+        private int defenseSide;
+        private int roundTick;
+        private int roundTime;
+        private int bombTime;
+        private bool roundEnded;
+        private bool bombPlanted;
+        private bool bombDefused;
+        private Vector2Int bombPosition;
+        private Vector2Int plantTarget;
+        private Player carrier;
+        private Player defuser;
+        private int plantProgress;
+        private int defuseProgress;
+        private int? winner;
+
+        public LegacyFpsBattlefield Battlefield { get; }
+        public IReadOnlyList<LegacyFpsRoundResult> Rounds { get; }
+        private int OffenseSide => 1 - defenseSide;
+        private int StageLength => overtime == 0 ? RegulationRounds : OvertimeRounds;
+
+        public LegacyFpsMatchSimulation(LegacyFpsMatchInput input)
+        {
+            if (input == null)
+                throw new ArgumentNullException(nameof(input));
+
+            Battlefield = new LegacyFpsBattlefield();
+            random = new Random(input.Seed);
+            Rounds = rounds.AsReadOnly();
+            tactics[0, 0] = Battlefield.GetTactic(true, input.FirstDefenseTacticId);
+            tactics[0, 1] = Battlefield.GetTactic(false, input.FirstOffenseTacticId);
+            tactics[1, 0] = Battlefield.GetTactic(true, input.SecondDefenseTacticId);
+            tactics[1, 1] = Battlefield.GetTactic(false, input.SecondOffenseTacticId);
+
+            for (int slot = 0; slot < 5; slot++)
+            {
+                teams[0][slot] = new Player(input.First[slot], 0, slot);
+                teams[1][slot] = new Player(input.Second[slot], 1, slot);
+                reactionOrder[slot] = teams[0][slot];
+                reactionOrder[5 + slot] = teams[1][slot];
+            }
+            StartRound(true);
+        }
+
+        public void AdvanceTick()
+        {
+            if (winner.HasValue)
+                return;
+
+            events.Clear();
+            if (roundEnded)
+                AdvanceRound();
+
+            roundTick++;
+            if (bombPlanted)
+                bombTime--;
+            else
+                roundTime--;
+
+            if (ResolveRound())
+                return;
+
+            UpdateCarrier();
+
+            // CSGame advances behavior for every eligible player before advancing combat.
+            Array.Sort(reactionOrder, CompareReactions);
+            foreach (Player player in reactionOrder)
+                if (player.IsAlive)
+                    AdvancePlayer(player);
+            foreach (Player player in reactionOrder)
+                if (player.IsAlive && player.Target != null && player.Target.IsAlive)
+                    Fire(player, player.Target);
+        }
+
+        public LegacyFpsMatchFrame Capture()
+        {
+            var players = new LegacyFpsPlayerFrame[10];
+            for (int side = 0; side < teams.Length; side++)
+                foreach (Player player in teams[side])
+                    players[5 * side + player.Slot] = new LegacyFpsPlayerFrame(side, player.Slot, player.Starter,
+                        player.Position.x, player.Position.y, Mathf.CeilToInt(player.Health),
+                        player.Money, player.Kills, player.Deaths, player.Assists);
+
+            return new LegacyFpsMatchFrame(rounds.Count + (roundEnded ? 0 : 1), roundTick,
+                bombPlanted ? bombTime : roundTime, score[0], score[1], overtime, defenseSide == 0,
+                bombPlanted, bombPosition.x, bombPosition.y, winner, rounds.Count == 0 ? null : rounds[rounds.Count - 1],
+                players, events.ToArray(), tacticNames[0], tacticNames[1]);
+        }
+
+        private void AdvanceRound()
+        {
+            // CSGame.OverTimeGameInit retains the current sides, resetting the stage scores and economy.
+            bool newStage = stageRound == StageLength;
+            bool changeSides = !newStage && stageRound == StageLength / 2;
+            if (newStage)
+            {
+                overtime++;
+                stageRound = 0;
+                Array.Clear(stageScore, 0, stageScore.Length);
+                Array.Clear(lossStreak, 0, lossStreak.Length);
+            }
+            if (changeSides)
+                defenseSide = OffenseSide;
+            StartRound(newStage || changeSides);
+        }
+
+        private void StartRound(bool resetEconomy)
+        {
+            roundTick = 0;
+            roundTime = RoundDurationTicks;
+            bombTime = BombDurationTicks;
+            roundEnded = false;
+            bombPlanted = false;
+            bombDefused = false;
+            bombPosition = new Vector2Int(-1, -1);
+            plantProgress = 0;
+            defuseProgress = 0;
+            carrier = null;
+            defuser = null;
+            stageRound++;
+
+            for (int side = 0; side < 2; side++)
+            {
+                bool defense = side == defenseSide;
+                IReadOnlyList<Vector2Int> spawns = Battlefield.GetSpawns(defense);
+                LegacyFpsBattlefield.Tactic tactic = tactics[side, defense ? 0 : 1];
+                tacticNames[side] = tactic.name;
+                foreach (Player player in teams[side])
+                {
+                    if (resetEconomy)
+                    {
+                        player.Money = 800;
+                        player.Health = 0;
+                    }
+                    if (!player.IsAlive)
+                        ResetLoadout(player, defense);
+                    player.Health = MaxHealth;
+                    player.Position = spawns[Roll(0, spawns.Count)];
+                    player.Orders = tactic.players[player.Slot].orders;
+                    player.OrderIndex = 0;
+                    player.WaitTicks = 0;
+                    player.Path = Array.Empty<Vector2Int>();
+                    player.Destination = player.Position;
+                    player.PathIndex = 0;
+                    player.Target = null;
+                    player.LastTarget = null;
+                    player.ShotStreak = 0;
+                    player.Moving = false;
+                    Array.Clear(player.AttackerDamage, 0, player.AttackerDamage.Length);
+                    BuyEquipment(player, defense, resetEconomy);
+                }
+            }
+        }
+
+        private void UpdateCarrier()
+        {
+            if (bombPlanted || (carrier != null && carrier.IsAlive))
+                return;
+
+            // CSTeam.Tick walks all five players when reassigning; the last living slot is retained.
+            foreach (Player player in teams[OffenseSide])
+                if (player.IsAlive)
+                    carrier = player;
+            if (carrier != null && carrier.IsAlive)
+                plantTarget = Battlefield.NearestBombSite(carrier.Position);
+            plantProgress = 0;
+        }
+
+        private void AdvancePlayer(Player player)
+        {
+            player.Moving = false;
+            player.Target = FindVisibleEnemy(player);
+            if (player.Target != null)
+            {
+                if (player == carrier)
+                    plantProgress = 0;
+                if (player == defuser)
+                {
+                    defuser = null;
+                    defuseProgress = 0;
+                }
+                return;
+            }
+            player.LastTarget = null;
+            player.ShotStreak = 0;
+
+            if (bombPlanted && player.Side == defenseSide)
+            {
+                if (player.Position != bombPosition)
+                {
+                    MoveTo(player, bombPosition);
+                    return;
+                }
+
+                if (defuser == null || !defuser.IsAlive)
+                {
+                    defuser = player;
+                    defuseProgress = 0;
+                }
+                if (player == defuser && ++defuseProgress > (player.DefuseKit ? 5 : 10))
+                {
+                    bombDefused = true;
+                    Award(player, 300);
+                    Log(LegacyFpsMatchEventKind.BombDefused, player, bombPosition);
+                }
+                return;
+            }
+
+            if (FollowTactic(player) || bombPlanted || player.Side == defenseSide)
+                return;
+
+            if (player.Position != plantTarget)
+            {
+                MoveTo(player, plantTarget);
+                return;
+            }
+            if (player == carrier && ++plantProgress > 3)
+            {
+                bombPlanted = true;
+                bombPosition = player.Position;
+                Award(player, 300);
+                Log(LegacyFpsMatchEventKind.BombPlanted, player, bombPosition);
+            }
+        }
+
+        private bool FollowTactic(Player player)
+        {
+            if (player.WaitTicks > 0)
+            {
+                player.WaitTicks--;
+                return true;
+            }
+
+            while (player.OrderIndex < player.Orders.Length)
+            {
+                LegacyFpsBattlefield.Order order = player.Orders[player.OrderIndex];
+                if (order.kind == 0 && player.Position != order.Position && MoveTo(player, order.Position))
+                    return true;
+
+                player.OrderIndex++;
+                if (order.wait > 0)
+                {
+                    player.WaitTicks = order.wait;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private bool MoveTo(Player player, Vector2Int destination)
+        {
+            if (player.Destination != destination)
+            {
+                player.Path = Battlefield.FindPath(player.Position, destination);
+                player.PathIndex = 0;
+                player.Destination = destination;
+            }
+
+            if (player.PathIndex >= player.Path.Length)
+                return false;
+
+            player.Position = player.Path[player.PathIndex++];
+            player.Moving = true;
+            return true;
+        }
+
+        private Player FindVisibleEnemy(Player player)
+        {
+            Player closest = null;
+            int minimum = int.MaxValue;
+            foreach (Player enemy in teams[1 - player.Side])
+            {
+                int distance = (player.Position - enemy.Position).sqrMagnitude;
+                if (!enemy.IsAlive || distance >= minimum || !Battlefield.IsVisible(player.Position, enemy.Position))
+                    continue;
+                closest = enemy;
+                minimum = distance;
+            }
+            return closest;
+        }
+
+        private static int CompareReactions(Player left, Player right)
+        {
+            float leftSpeed = left.Starter.Abilities[3] * (left.Moving ? 1f : 1.2f);
+            float rightSpeed = right.Starter.Abilities[3] * (right.Moving ? 1f : 1.2f);
+            int speed = rightSpeed.CompareTo(leftSpeed);
+            return speed != 0 ? speed : (left.Side * 5 + left.Slot).CompareTo(right.Side * 5 + right.Slot);
+        }
+
+        private void Fire(Player attacker, Player target)
+        {
+            if (!Battlefield.IsVisible(attacker.Position, target.Position))
+                return;
+            Log(LegacyFpsMatchEventKind.Shot, attacker, attacker.Position, target);
+            attacker.ShotStreak = attacker.LastTarget == target ? attacker.ShotStreak + 1 : 1;
+            attacker.LastTarget = target;
+
+            float aim = attacker.Starter.Abilities[0];
+            int gap = stageScore[target.Side] - stageScore[attacker.Side];
+            if (Roll(3, 7) < gap)
+                aim += (float)random.NextDouble() * aim * gap / 15f;
+
+            float dodge = target.Starter.Abilities[1];
+            if (Mathf.Max(33f, aim - dodge * 0.9f) <= Roll(0, 100))
+                return;
+
+            float critical = Mathf.Clamp(attacker.Starter.Abilities[0] - dodge, 20f, 75f);
+            if (attacker.ShotStreak > 1)
+                critical /= 5f;
+            bool headshot = critical > Roll(0, 100);
+            int bodyIndex = headshot ? -1 : Roll(0, BodyMultipliers.Length);
+            float bodyMultiplier = headshot ? 4f : BodyMultipliers[bodyIndex];
+            Weapon weapon = attacker.Weapon;
+            int bullets = Roll(1, weapon.FireRate / 200 + 1);
+            float distance = Vector2Int.Distance(attacker.Position, target.Position);
+            float damage = weapon.Damage * Mathf.Pow(weapon.RangeModifier, distance / 12.7f) * bullets * bodyMultiplier;
+            if (target.Armor > 0 && (headshot ? target.Helmet : bodyIndex == 0 || bodyIndex == 1 || bodyIndex == 2 || bodyIndex == 4))
+            {
+                float penetration = weapon.ArmorRatio * (headshot ? 0.5f : 1f);
+                target.Armor = Mathf.Max(0, target.Armor - damage * (1f - penetration) * 0.5f);
+                damage *= penetration;
+            }
+
+            float dealt = Mathf.Min(target.Health, damage);
+            target.Health -= dealt;
+            target.AttackerDamage[attacker.Slot] += dealt;
+            if (target.IsAlive)
+                return;
+
+            target.Deaths++;
+            attacker.Kills++;
+            Award(attacker, 300);
+            int assistSlot = -1;
+            float assistDamage = 40f;
+            for (int slot = 0; slot < target.AttackerDamage.Length; slot++)
+            {
+                if (slot == attacker.Slot || target.AttackerDamage[slot] <= assistDamage)
+                    continue;
+                assistDamage = target.AttackerDamage[slot];
+                assistSlot = slot;
+            }
+            if (assistSlot >= 0)
+                teams[attacker.Side][assistSlot].Assists++;
+            Log(LegacyFpsMatchEventKind.Kill, attacker, target.Position, target);
+        }
+
+        private bool ResolveRound()
+        {
+            if (roundTime <= 0 && !bombPlanted)
+                EndRound(defenseSide, LegacyFpsRoundReason.TimeExpired);
+            else if (bombDefused)
+                EndRound(defenseSide, LegacyFpsRoundReason.BombDefused);
+            else if (bombPlanted && bombTime <= 0)
+            {
+                Log(LegacyFpsMatchEventKind.BombExploded, carrier, bombPosition);
+                EndRound(OffenseSide, LegacyFpsRoundReason.BombExploded);
+            }
+            else if (!bombPlanted && AllDead(OffenseSide))
+                EndRound(defenseSide, LegacyFpsRoundReason.Elimination);
+            else if (AllDead(defenseSide))
+                EndRound(OffenseSide, LegacyFpsRoundReason.Elimination);
+            return roundEnded;
+        }
+
+        private bool AllDead(int side)
+        {
+            foreach (Player player in teams[side])
+                if (player.IsAlive)
+                    return false;
+            return true;
+        }
+
+        private void EndRound(int winningSide, LegacyFpsRoundReason reason)
+        {
+            bool objectiveWin = reason == LegacyFpsRoundReason.BombDefused || reason == LegacyFpsRoundReason.BombExploded;
+            int losingSide = 1 - winningSide;
+            int lossReward = LossRewards[Math.Min(lossStreak[losingSide], LossRewards.Length - 1)];
+
+            foreach (Player player in teams[winningSide])
+                Award(player, objectiveWin ? 3500 : 3250);
+            foreach (Player player in teams[losingSide])
+            {
+                if (losingSide == OffenseSide && player.IsAlive && !bombDefused)
+                    continue;
+                Award(player, lossReward + (losingSide == OffenseSide && bombDefused ? 800 : 0));
+            }
+
+            lossStreak[winningSide] = 0;
+            lossStreak[losingSide]++;
+            stageScore[winningSide]++;
+            score[winningSide]++;
+            roundEnded = true;
+            rounds.Add(new LegacyFpsRoundResult(rounds.Count + 1, winningSide, score[0], score[1], overtime,
+                defenseSide == 0, reason));
+            if (stageScore[winningSide] > StageLength / 2)
+                winner = winningSide;
+        }
+
+        private static void ResetLoadout(Player player, bool defense)
+        {
+            player.Weapon = defense ? Usp : Glock;
+            player.Armor = 0;
+            player.Helmet = false;
+            player.DefuseKit = false;
+        }
+
+        private static void BuyEquipment(Player player, bool defense, bool resetEconomy)
+        {
+            if (resetEconomy)
+                return;
+            Weapon rifle = defense ? M4A1 : Ak47;
+            if (player.Weapon.Price == 0 && player.Money >= rifle.Price)
+            {
+                player.Weapon = rifle;
+                player.Money -= rifle.Price;
+            }
+
+            if (player.Armor < 50 && player.Money >= 1000)
+            {
+                player.Money -= 1000;
+                player.Armor = 100;
+                player.Helmet = true;
+            }
+            else if (player.Armor < 50 && player.Money >= 650)
+            {
+                player.Money -= 650;
+                player.Armor = 100;
+                player.Helmet = false;
+            }
+
+            if (defense && !player.DefuseKit && player.Money >= 400)
+            {
+                player.Money -= 400;
+                player.DefuseKit = true;
+            }
+        }
+
+        private void Log(LegacyFpsMatchEventKind kind, Player player, Vector2Int position, Player target = null) =>
+            events.Add(new LegacyFpsMatchEvent(kind, player.Side, player.Slot, position.x, position.y,
+                target?.Side ?? -1, target?.Slot ?? -1));
+
+        private static void Award(Player player, int amount) => player.Money = Math.Min(MaxMoney, player.Money + amount);
+
+        private int Roll(int lower, int upper) => lower == upper ? lower : lower + random.Next() % (upper - lower);
+
+        private sealed class Player
+        {
+            internal readonly LegacyFpsStarter Starter;
+            internal readonly int Side;
+            internal readonly int Slot;
+            internal readonly float[] AttackerDamage = new float[5];
+            internal float Health;
+            internal float Armor;
+            internal int Money;
+            internal int Kills;
+            internal int Deaths;
+            internal int Assists;
+            internal int OrderIndex;
+            internal int WaitTicks;
+            internal int PathIndex;
+            internal int ShotStreak;
+            internal bool Helmet;
+            internal bool DefuseKit;
+            internal bool Moving;
+            internal Weapon Weapon;
+            internal Vector2Int Position;
+            internal Vector2Int Destination;
+            internal Vector2Int[] Path;
+            internal LegacyFpsBattlefield.Order[] Orders;
+            internal Player LastTarget;
+            internal Player Target;
+            internal bool IsAlive => Health > 0;
+
+            internal Player(LegacyFpsStarter starter, int side, int slot)
+            {
+                Starter = starter;
+                Side = side;
+                Slot = slot;
+            }
+        }
+
+        private readonly struct Weapon
+        {
+            internal readonly int Damage;
+            internal readonly int FireRate;
+            internal readonly float ArmorRatio;
+            internal readonly float RangeModifier;
+            internal readonly int Price;
+
+            internal Weapon(int damage, int fireRate, float armorRatio, float rangeModifier, int price)
+            {
+                Damage = damage;
+                FireRate = fireRate;
+                ArmorRatio = armorRatio;
+                RangeModifier = rangeModifier;
+                Price = price;
+            }
+        }
+    }
+}
