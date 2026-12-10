@@ -62,10 +62,33 @@ namespace ESportsClub.Club
                 (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) + LadderExperience(memberId) : 0f);
         }
 
-        internal int HeroUnderstanding(int heroId) =>
-            (current.training.settled && current.training.hero == heroId ? Training.plan.understand : 0) +
-            (current.morningTraining.settled && current.morningTraining.hero == heroId ? Training.plan.understand : 0) +
-            (IsThirdDay(Node.id) ? SettledPracticeUnderstanding(heroId) + LadderUnderstanding(heroId) : 0);
+        internal int HeroUnderstanding(int heroId) => GrossHeroUnderstanding(current, heroId) - SpecificResearchSpent(heroId);
+
+        private static int GrossHeroUnderstanding(Checkpoint save, int heroId)
+        {
+            if (heroId <= 0)
+                return 0;
+            int understanding = (save.training.settled && save.training.hero == heroId ? Training.plan.understand : 0) +
+                (save.morningTraining.settled && save.morningTraining.hero == heroId ? Training.plan.understand : 0);
+            if (!IsThirdDay(save.node))
+                return understanding;
+
+            bool playingEvening = IsEveningPracticeNode(save.node);
+            var opening = playingEvening ? save.eveningPractice.openingPractice : save.practice;
+            var openingResult = playingEvening ? save.eveningPractice.openingResult : save.practiceResult;
+            int playerSeat = Array.IndexOf(opening.lineup, 0);
+            if (openingResult.tick > 0 && openingResult.Won && playerSeat is >= 0 and < 5)
+            {
+                var selected = LegacyPlayerCareerDraftRules.PlayAgainst(opening.draftSeed, opening.lineup,
+                    Original.roles[save.position].id, opening.draftTurn, Practice).Single(pick =>
+                    !pick.IsBan && pick.Side == 0 && pick.Slot == playerSeat);
+                if (selected.HeroId == heroId)
+                    understanding++;
+            }
+
+            return understanding + (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won && receipt.hero == heroId) ?? 0)
+                + (save.ladder.history?.Where(receipt => receipt.hero == heroId).Sum(receipt => receipt.understanding) ?? 0);
+        }
         internal int ResearchStep => current.researchStep;
 
         internal bool ChooseTrainingPlan(int planId)
