@@ -1,0 +1,243 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Editor
+{
+    [InitializeOnLoad]
+    public static class LegacyPlayerCareerCalendarValidation
+    {
+        private const string Key = "ESportsClub.PlayerCareerCalendar";
+        private const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        private static IEnumerator validation;
+
+        static LegacyPlayerCareerCalendarValidation() => EditorApplication.playModeStateChanged += OnModeChanged;
+
+        [MenuItem("Tools/ESports Club/Validate Original Career Calendar")]
+        public static void Run()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/LegacyOpeningLeaguePreview.unity");
+            SessionState.SetBool(Key, true);
+            SessionState.SetBool(Key + ".Failed", false);
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void OnModeChanged(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(Key, false))
+                return;
+            if (state == PlayModeStateChange.EnteredPlayMode)
+            {
+                validation = Validate();
+                EditorApplication.update += Step;
+            }
+            else if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                bool failed = SessionState.GetBool(Key + ".Failed", false);
+                SessionState.EraseBool(Key);
+                SessionState.EraseBool(Key + ".Failed");
+                if (Application.isBatchMode)
+                    EditorApplication.Exit(failed ? 1 : 0);
+            }
+        }
+
+        private static void Step()
+        {
+            try
+            {
+                if (validation.MoveNext())
+                    return;
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                SessionState.SetBool(Key + ".Failed", true);
+            }
+            EditorApplication.update -= Step;
+            EditorApplication.isPlaying = false;
+        }
+
+        private static IEnumerator Validate()
+        {
+            var assembly = typeof(LegacyOpeningPreview).Assembly;
+            var type = assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
+            var storeType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareerStore", true);
+            var matchType = assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true);
+            var panelType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareerCoachView", true);
+            string directory = Path.Combine(Path.GetTempPath(), "es2027-career-calendar-check-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            string name = "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json";
+            string path = Path.Combine(directory, name);
+            var random = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(1729);
+            var testCanvas = new GameObject("Career Calendar Play Mode Test Surface",
+                typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            try
+            {
+                // These are the prerequisites of the authored NPC branch. From this checkpoint onward
+                // every receipt is generated through the live match, and no standings/rewards are seeded.
+                string day = LegacyCareerPracticeMatchValidation.PracticeFixture(1, false).Replace("practice:chess", "evening3:free");
+                day = day[..^1] + ",\"practiceResult\":{\"tick\":800,\"winnerSide\":0,\"reason\":0,\"playerStress\":25}," +
+                    "\"morningTraining\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true}," +
+                    "\"thirdEvening\":{\"unlocked\":true},\"calendar\":{\"coach\":{\"relationLevel\":1,\"relationValue\":100}}}";
+                File.WriteAllText(path, day);
+                object career = Reload();
+                int openedPractice = 0, openedResearch = 0;
+                var canvas = testCanvas.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 32760;
+                var scale = testCanvas.GetComponent<CanvasScaler>();
+                scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scale.referenceResolution = new Vector2(1920, 1080);
+                object panel = Activator.CreateInstance(panelType, Members, null, new object[]
+                {
+                    canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                    (Action)(() => { }), (Action)(() => openedPractice++), (Action)(() => openedResearch++),
+                    (Action)(() => { }), (Action)(() => { })
+                }, null);
+                Require(Read<bool>(career, "CoachAppointmentAvailable"), "Source minimum level and 100 relation must offer the authored coach appointment.");
+                Invoke(panel, "ShowAppointment", career);
+                yield return null;
+                Require(Shown("Original Player Career Coach Appointment"), "The original coach appointment prefab must be visible.");
+                Click("Player Career Coach Choice 0");
+                career = Reload();
+                Require(!Read<bool>(career, "CoachAppointmentAvailable") && Shown("Original Player Career Coach Scene"),
+                    "Accepting the appointment must lead to the coach and consume that level's notification across reload.");
+                Invoke(panel, "Show", career);
+                yield return null;
+                Click("Player Career Coach Choice 4");
+                Require(openedResearch == 1, "The authored learn technique choice must invoke the active research route.");
+                Invoke(panel, "Show", career);
+                yield return null;
+                Click("Player Career Coach Choice 3");
+                yield return null;
+                Click("Advance Player Career Coach Dialogue");
+                Click("Advance Player Career Coach Dialogue");
+                Require(openedPractice == 1 && Read<int>(career, "DailyPracticeRemaining") == 1,
+                    "The original coach dialogue must hand off one authored practice allowance.");
+                int firstWinner = Play(101);
+                career = Reload();
+                Require(Read<int>(career, "DailyPracticeRemaining") == 0 && Read<int>(career, "CompletedEveningPracticeCount") == 1 &&
+                    !Pass("SelectPracticeOpponent", 102), "The completed genuine result must use up the current day's opportunity.");
+                float stress = Read<float>(career, "Stress");
+                Require(Pass("TryAdvanceEveningCalendar"), "The authored exhausted-practice line must advance to the next day.");
+                career = Reload();
+                Require(Read<DateTime>(career, "Date") == new DateTime(2017, 4, 11) && Read<int>(career, "Stamina") == 90 &&
+                    Mathf.Approximately(Read<float>(career, "Stress"), stress) && Read<int>(career, "DailyPracticeRemaining") == 1,
+                    "Midnight must save the schedule date, restore stamina, preserve stress and reset today's practice count.");
+                Require(Pass("TryContinueCareerCalendarTransition"), "April 11 must start its authored morning.");
+                float previousExperience = (float)Invoke(career, "AccumulatedExperience", 0);
+                int priorUnderstanding = (int)Invoke(career, "HeroUnderstanding", 1);
+                for (int line = 0; line < 24 && CurrentAction() != "TrainingPlan"; line++)
+                    Require(Pass("Advance", 0), "The original morning practice conversation must advance.");
+                Require(Pass("ChooseTrainingPlan", 10001) && Pass("ChooseTrainingHero", 1), "April 11 must use the original plan and hero chooser.");
+                for (int line = 0; line < 24 && CurrentAction() != "TrainingResult"; line++)
+                    Require(Pass("Advance", 0), "The authored morning choice and award must advance.");
+                career = Reload();
+                float expectedExperience = previousExperience + 20;
+                float earnedExperience = (float)Invoke(career, "AccumulatedExperience", 0);
+                int trainingStamina = Read<int>(career, "Stamina");
+                Require(trainingStamina == 50 && Mathf.Approximately(earnedExperience, expectedExperience),
+                    $"The original training choice grants 20 XP and charges 40 action points. XP {earnedExperience:R}/{expectedExperience:R}, stamina {trainingStamina}/50.");
+                Require(Pass("SettleTraining"), "The normal training receipt must settle.");
+                career = Reload();
+                Require(Mathf.Approximately((float)Invoke(career, "AccumulatedExperience", 0), previousExperience + 24) &&
+                    (int)Invoke(career, "HeroUnderstanding", 1) == priorUnderstanding + 5,
+                    "Training XP and understanding must persist separately from the April 10 receipts.");
+                while (CurrentAction() != "CareerCalendarTransition")
+                    Require(Pass("Advance", 0), "April 11 must present the original morning ending.");
+                Require(Pass("TryContinueCareerCalendarTransition") && Pass("Advance", 0) &&
+                    Pass("TryContinueCareerCalendarTransition"), "The original midday and evening slots must progress.");
+                career = Reload();
+                Require(Read<bool>(career, "CanVisitEveningCoach") && !Read<bool>(career, "CoachAppointmentAvailable"),
+                    "The following evening must restore the coach, keeping the same relationship level's response.");
+                int secondWinner = Play(102);
+                career = Reload();
+                Require(Read<int>(career, "CompletedEveningPracticeCount") == 2 && Read<int>(career, "DailyPracticeRemaining") == 0 &&
+                    Read<DateTime>(career, "Date") == new DateTime(2017, 4, 11),
+                    "Each day must retain its own legitimate result after reloading the second evening.");
+                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}), real morning rewards and daily reset verified.");
+
+                object Reload()
+                {
+                    var store = Activator.CreateInstance(storeType, Members, null, new object[] { directory, name }, null);
+                    return Activator.CreateInstance(type, Members, null, new[] { store, Invoke(store, "Load") }, null);
+                }
+                string CurrentAction() => Read<string>(Read<object>(career, "Node"), "action");
+                bool Pass(string method, params object[] args) => (bool)Invoke(career, method, args);
+                bool Shown(string item) => canvas.GetComponentsInChildren<RectTransform>().Any(node => node.name == item);
+                int Play(int opponent)
+                {
+                    Require(Pass("SelectPracticeOpponent", opponent) && Pass("ConfirmPracticeLineup") &&
+                        Pass("EnterPracticeTutorial") && Pass("BeginPracticeDraft", 1729),
+                        "Today's real authored opponent and normal pregame must open.");
+                    for (int turn = 0; turn < 16; turn++)
+                        Require(Pass("AdvancePracticeDraft"), "Each automatic draft decision must reach the same committed state.");
+                    for (int step = 0; step < 3; step++)
+                        Require(Pass("AdvancePracticePreparation"), "The real pregame must accept its selected lineup and heroes.");
+                    career = Reload();
+                    int seed = (int)Invoke(career, "PreparePracticeSimulationSeed");
+                    var match = Activator.CreateInstance(matchType, Members, null, new[] { career, (object)seed }, null);
+                    var (events, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+                    var finish = Read<LegacyMobaMatchClock.Finish>(match, "Result");
+                    var input = Read<LegacyOpeningMobaMatchInput>(match, "Input");
+                    Require(input.Opponent.TeamId == opponent && events.Count > 0 && Pass("RecordPracticeResult", match),
+                        "Actual native combat must reach a terminal result for today's chosen opponent.");
+                    career = Reload();
+                    Require(Pass("ConfirmPracticeResult") && !Pass("ConfirmPracticeResult"),
+                        "Today's receipt must settle exactly once after a pending reload.");
+                    return finish.WinnerSide;
+                }
+                void Click(string name)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var button = canvas.GetComponentsInChildren<Button>().Single(item => item.name == name);
+                    Require(button.IsInteractable(), name + " must be available.");
+                    var rectangle = button.targetGraphic.rectTransform;
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        button = PointerEventData.InputButton.Left,
+                        position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, rectangle.TransformPoint(rectangle.rect.center))
+                    };
+                    var hits = new List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
+                        "A real raycast must reach " + name + "; hit " + (hits.Count == 0 ? "nothing" : hits[0].gameObject.name) +
+                        $" at {pointer.position} of {Screen.width}x{Screen.height}.");
+                    ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+                }
+            }
+            finally
+            {
+                Object.Destroy(testCanvas);
+                UnityEngine.Random.state = random;
+                foreach (string file in Directory.GetFiles(directory))
+                    File.Delete(file);
+                Directory.Delete(directory);
+            }
+        }
+
+        private static object Invoke(object target, string method, params object[] args) =>
+            target.GetType().GetMethods(Members).Single(item => item.Name == method && item.GetParameters().Length == args.Length).Invoke(target, args);
+
+        private static T Read<T>(object target, string name) => (T)(target.GetType().GetProperty(name, Members) is { } property
+            ? property.GetValue(target) : target.GetType().GetField(name, Members).GetValue(target));
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
+        }
+    }
+}
