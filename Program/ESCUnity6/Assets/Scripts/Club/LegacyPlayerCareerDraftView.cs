@@ -53,14 +53,6 @@ namespace ESportsClub.Club
                     row.gameObject.SetActive(true);
                     row.name = $"Player Career Draft {side} Pick {index}";
                     Hide(row, "Hero/Select", "Hero/Hero/Hint", "Skill/Effect", "Skill/Icon", "Skill/Hint", "Exchange", "SelectSkill");
-                    if (side == 0)
-                    {
-                        int slot = index;
-                        skillButtons[slot] = Bind(row.Find("SelectSkill"), $"Change Player Career Draft Skill {slot}",
-                            () => OpenSkillPicker(slot));
-                        Label("Draft Skill Action", skillButtons[slot].transform, font, "选择技巧", 18,
-                            new Vector2(.72f, 0), Vector2.one);
-                    }
                     picks[side, index] = row;
                 }
                 var banList = board.Find(side == 0 ? "BanPanel/BanBlue" : "BanPanel/BanRed");
@@ -74,6 +66,14 @@ namespace ESportsClub.Club
                     Hide(slot, "tip", "select", "Hero/Icon/select", "Hero/Icon/Hint");
                     bans[side, index] = slot;
                 }
+            }
+            for (int index = 0; index < skillButtons.Length; index++)
+            {
+                int slot = index;
+                skillButtons[slot] = Bind(picks[0, slot].Find("SelectSkill"), $"Change Player Career Draft Skill {slot}",
+                    () => OpenSkillPicker(slot));
+                Label("Draft Skill Action", skillButtons[slot].transform, font, "选择技巧", 18,
+                    new Vector2(.72f, 0), Vector2.one);
             }
             Hide(board, "BanPanel/Controller", "Bottom/BtnCollocationView", "Bottom/BtnHeroView", "Bottom/BtnStart");
             manualChoice = Bind(board.Find("Bottom/BtnDetail"), "Open Player Career Manual Draft Heroes", OpenManualPicker);
