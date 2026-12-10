@@ -38,7 +38,8 @@ namespace ESportsClub.Club
             detail.gameObject.name = "Player Career Evening Opponent Member";
             detail.supportRichText = false;
             detail.gameObject.SetActive(true);
-            detail.rectTransform.anchoredPosition += Vector2.up * 56f;
+            PlaceFooter(times, .38f, .70f, TextAnchor.MiddleCenter);
+            PlaceFooter(detail, .057f, .38f, TextAnchor.MiddleLeft);
             var title = TextAt(root.transform, "Bg/Title");
             title.text = "友谊赛对手选择";
             title.verticalOverflow = VerticalWrapMode.Overflow;
@@ -164,6 +165,18 @@ namespace ESportsClub.Club
             Member member = team.members[slot];
             detail.text = $"{team.name}    {member.nickname}    {Positions[member.position]}    Lv. {member.level}";
             rows[selected].Find("Selected").gameObject.SetActive(true);
+        }
+
+        private static void PlaceFooter(Text label, float left, float right, TextAnchor alignment)
+        {
+            var rect = label.rectTransform;
+            rect.anchorMin = new Vector2(left, 0);
+            rect.anchorMax = new Vector2(right, 0);
+            rect.anchoredPosition = new Vector2(0, 48);
+            rect.sizeDelta = new Vector2(0, 38);
+            label.alignment = alignment;
+            label.color = Color.white;
+            label.raycastTarget = false;
         }
 
         private static Text TextAt(Transform parent, string path) => parent.Find(path).GetComponent<Text>();

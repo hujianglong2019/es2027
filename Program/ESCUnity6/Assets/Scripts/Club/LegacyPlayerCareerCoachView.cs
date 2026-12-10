@@ -117,6 +117,12 @@ namespace ESportsClub.Club
             ShowChoices(Format(invitation.invitation), LegacyPlayerCareer.OriginalCoach.appointmentChoices);
         }
 
+        internal void ResumeAfterRoster(LegacyPlayerCareer state)
+        {
+            Show(state);
+            StartLines(new[] { LegacyPlayerCareer.OriginalCoach.prepare[^1] }, Finish);
+        }
+
         internal bool TryConfirm()
         {
             if (!next.gameObject.activeInHierarchy)
@@ -192,7 +198,7 @@ namespace ESportsClub.Club
             switch (index)
             {
                 case 0: StartLines(script.chat, Finish); break;
-                case 1: StartLines(script.prepare, () => SwitchTo(openRoster)); break;
+                case 1: StartLines(script.prepare[..^1], () => SwitchTo(openRoster)); break;
                 case 2: StartLines(script.ladder, () => SwitchTo(openLadder)); break;
                 case 3 when career.DailyPracticeRemaining > 0: StartLines(script.friendly, () => SwitchTo(openPractice)); break;
                 case 4: SwitchTo(openResearch); break;

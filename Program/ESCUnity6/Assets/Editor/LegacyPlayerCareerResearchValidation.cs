@@ -191,7 +191,8 @@ namespace ESportsClub.Editor
                 yield return null;
                 Require(closed == 2, "The source management screen should return to its parent.");
 
-                Debug.Log("Original career technique research passed: common/specific source restrictions, all five original screens, earned understanding, receipt restore, real pregame equipment and confirmed forget.");
+                VerifyCommonSynthesis(career, starting);
+                Debug.Log("Original career technique research passed: common/specific source restrictions, all five original screens, earned understanding, receipt restore, real pregame equipment, confirmed forget and common synthesis with source rewards.");
             }
             finally
             {
@@ -220,6 +221,31 @@ namespace ESportsClub.Editor
                     $"Original button {name} could not be clicked at {input.position} ({string.Join(", ", hits.Take(5).Select(hit => hit.gameObject.name))}; interactable={control.IsInteractable()}; target culled={control.targetGraphic?.canvasRenderer.cull}).");
                 ExecuteEvents.Execute(control.gameObject, input, ExecuteEvents.pointerClickHandler);
             }
+        }
+
+        private static void VerifyCommonSynthesis(object career, int starting)
+        {
+            // The later ladder goal is outside the currently playable dates. Apply the actual reward
+            // functions to exercise the common synthesis transaction in an isolated checkpoint.
+            const int mage = 2;
+            var saved = Field(career, "current");
+            object[] goal = { Field(saved, "thirdEvening"), 2500 };
+            Career.GetMethod("SettleThirdEveningLadderGoals", Static).Invoke(null, goal);
+            object[] firstWin = { goal[0], 101, true };
+            Career.GetMethod("SettleThirdEveningFirstWin", Static).Invoke(null, firstWin);
+            Set(saved, "thirdEvening", firstWin[0]);
+            Set(career, "current", saved);
+
+            var attack = ((IEnumerable)Call<object>(career, "ResearchAttacks", 0, mage)).Cast<object>().First();
+            int attackId = (int)Field(attack, "id");
+            Require(Call<int>(career, "ResearchUnderstanding", 0, mage) == 30 &&
+                Call<bool>(career, "ResearchLevelUnlocked", 0, mage, 1) &&
+                !Call<bool>(career, "ResearchLevelUnlocked", 0, mage, 2) &&
+                Call<bool>(career, "TryStartResearch", 0, mage, 1, attackId, 40409011) &&
+                Call<bool>(career, "TryConfirmResearch") &&
+                Call<int>(career, "ResearchUnderstanding", 0, mage) == 20 &&
+                Count(Property(career, "ResearchDraftSkills")) == starting + 1,
+                "Source ladder and first-win rewards must enable and charge one common skill synthesis.");
         }
 
         private static object BeginEvening(object store, string path, out int hero)
