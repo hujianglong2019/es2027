@@ -82,6 +82,7 @@ namespace ESportsClub.Club
             {
                 int slot = memberIndex;
                 var member = memberIndex == 0 ? first : Object.Instantiate(first, roster, false);
+                member.gameObject.SetActive(true);
                 var button = member.GetComponent<Button>();
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(() => Select(index, slot));
