@@ -17,6 +17,8 @@ namespace ESportsClub.Club
 
         internal static LegacyStartupSequence Show(Transform parent, Action onFinished, bool? weGame = null)
         {
+            if (!Array.Exists(FindObjectsByType<AudioListener>(FindObjectsSortMode.None), listener => listener.isActiveAndEnabled))
+                parent.gameObject.AddComponent<AudioListener>();
             var cover = new GameObject("Original Startup", typeof(RectTransform), typeof(Image),
                 typeof(AudioSource), typeof(LegacyStartupSequence));
             var rect = (RectTransform)cover.transform;

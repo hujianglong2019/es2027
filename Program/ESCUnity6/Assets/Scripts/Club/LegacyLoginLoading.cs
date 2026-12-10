@@ -72,6 +72,7 @@ namespace ESportsClub.Club
             float fullWidth = panel.rect.width;
             if (fullWidth <= 0)
                 return;
+            bool alreadyFull = value.text == "100%";
             float width = Mathf.MoveTowards(process.rect.width, target * fullWidth, 600 * frameTime);
             process.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
             value.text = Mathf.FloorToInt(100 * width / fullWidth + 0.0001f) + "%";
@@ -79,7 +80,7 @@ namespace ESportsClub.Club
             if (completing)
             {
                 completionTime += frameTime;
-                if (completionTime >= 2 && width >= fullWidth)
+                if (completionTime >= 2 && width >= fullWidth && alreadyFull)
                     Close(invoke: true);
             }
         }
