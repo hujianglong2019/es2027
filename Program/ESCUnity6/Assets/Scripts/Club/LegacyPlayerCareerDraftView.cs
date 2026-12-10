@@ -20,6 +20,7 @@ namespace ESportsClub.Club
         private readonly Dictionary<int, Sprite> players, heroArt;
         private readonly Dictionary<int, string> heroNames;
         private readonly Text phase, tip, tutorial, duty, skipCaption;
+        private readonly Image tutorialPanel;
         private readonly Button skip;
         private readonly LegacyPlayerCareerDraftPlayback playback;
         private readonly Func<Func<bool>, bool> act;
@@ -68,16 +69,21 @@ namespace ESportsClub.Club
             phase = Label("Player Career First Draft Phase", board, font, "", 24, new Vector2(.28f, .91f),
                 new Vector2(.72f, .96f));
             tip = TextAt(board, "Tips");
-            tutorial = Label("Player Career Draft Tutorial Dialogue", board, font, "", 30, new Vector2(.32f, .34f),
-                new Vector2(.53f, .65f));
+            var tutorialSurface = Rect("Player Career Draft Tutorial", board, new Vector2(.38f, .28f),
+                new Vector2(.62f, .69f));
+            tutorialPanel = tutorialSurface.gameObject.AddComponent<Image>();
+            tutorialPanel.color = new Color32(17, 25, 40, 249);
+            tutorialPanel.raycastTarget = false;
+            tutorial = Label("Player Career Draft Tutorial Dialogue", tutorialSurface, font, "", 22, new Vector2(.08f, .53f),
+                new Vector2(.92f, .94f));
             tutorial.resizeTextForBestFit = true;
-            tutorial.resizeTextMinSize = 20;
-            tutorial.resizeTextMaxSize = 28;
-            duty = Label("Player Career Practice Duty Assignments", board, font, "", 23, new Vector2(.33f, .25f),
-                new Vector2(.53f, .43f));
+            tutorial.resizeTextMinSize = 16;
+            tutorial.resizeTextMaxSize = 23;
+            duty = Label("Player Career Practice Duty Assignments", tutorialSurface, font, "", 22, new Vector2(.08f, .08f),
+                new Vector2(.92f, .53f));
 
             var originalSkip = board.Find("Bottom/BtnStep");
-            skip = AddButton("Skip Player Career Draft Tutorial", board, font, "??",
+            skip = AddButton("Skip Player Career Draft Tutorial", board, font, "跳过",
                 new Vector2(.76f, .035f), new Vector2(.94f, .088f), Skip);
             var buttonImage = skip.GetComponent<Image>();
             buttonImage.sprite = originalSkip.Find("Image").GetComponent<Image>().sprite;
@@ -101,10 +107,13 @@ namespace ESportsClub.Club
             phase.text = $"第1场  BO{LegacyPlayerCareer.Practice.bestOf}   {career.TeamName} vs {LegacyPlayerCareer.Practice.name}";
             tutorial.text = complete ? string.Join("\n", source.tutorial.Skip(2).Take(2)) :
                 started ? "" : string.Join("\n", source.tutorial.Take(2));
+            tutorialPanel.gameObject.SetActive(complete || !started);
+            tutorial.rectTransform.anchorMin = new Vector2(.08f, complete ? .53f : .12f);
+            tutorial.rectTransform.anchorMax = new Vector2(.92f, complete ? .94f : .88f);
             duty.gameObject.SetActive(complete);
             if (complete)
                 duty.text = string.Join("\n", career.TeamMembers().Take(5).Select((id, slot) => $"{Name(id)}    {Duties[source.slotDuties[slot]]}"));
-            skipCaption.text = "??";
+            skipCaption.text = "跳过";
             skip.gameObject.SetActive(!complete && !started);
 
             RenderClub(0, career.TeamName, "PlayerCareer/" + career.Logo);
@@ -168,7 +177,7 @@ namespace ESportsClub.Club
         {
             if (act(() => career.AdvancePracticeDraft()))
                 return;
-            skipCaption.text = "????";
+            skipCaption.text = "重试";
             skip.gameObject.SetActive(true);
         }
 
