@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ESportsClub.Simulation
+{
+    public enum LegacyCareerChessEventKind { Duel, Gank, Teamfight }
+    public enum LegacyCareerChessLane { Top, Middle, Bottom }
+
+    [Flags]
+    public enum LegacyCareerChessTile { Ground = 0, Obstacle = 1, Border = 2, Tower = 4 }
+
+    public sealed class LegacyCareerChessParticipant
+    {
+        public int MemberId { get; }
+        public int HeroId { get; }
+        public int Position { get; }
+        public IReadOnlyList<int> DutyValues { get; }
+        public int SkillStars { get; }
+        public int Kills { get; }
+        public float Consciousness { get; }
+        public float Judgement { get; }
+        public float ActionSpeed { get; }
+        public int MoveRange { get; }
+        public float Health { get; }
+        public bool IsManual { get; }
+
+        // Position is the original top, jungle, mid, ADC, support order. Duty values include the assigned +100.
+        public LegacyCareerChessParticipant(int memberId, int heroId, int position, IReadOnlyList<int> dutyValues,
+            int skillStars, int kills, float consciousness, float judgement, float actionSpeed, int moveRange,
+            float health, bool isManual)
+        {
+            if ((uint)position >= 5 || dutyValues == null || dutyValues.Count != 6 || heroId <= 0
+                || skillStars < 0 || kills < 0 || moveRange < 0
+                || !Finite(consciousness) || !Finite(judgement) || !Finite(actionSpeed) || actionSpeed <= 0
+                || !Finite(health) || health <= 0)
+                throw new ArgumentException("A chess participant requires a living event actor and the original positions and stats.");
+
+            MemberId = memberId;
+            HeroId = heroId;
+            Position = position;
+            var duties = new int[dutyValues.Count];
+            for (int index = 0; index < duties.Length; index++)
+                duties[index] = dutyValues[index];
+            DutyValues = Array.AsReadOnly(duties);
+            SkillStars = skillStars;
+            Kills = kills;
+            Consciousness = consciousness;
+            Judgement = judgement;
+            ActionSpeed = actionSpeed;
+            MoveRange = moveRange;
+            Health = health;
+            IsManual = isManual;
+        }
+
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    public sealed class LegacyCareerChessEventInput
+    {
+        public LegacyCareerChessEventKind Kind { get; }
+        public int AttackingSide { get; }
+        public LegacyCareerChessLane Lane { get; }
+        public int DefenderAttitude { get; }
+        public bool DefenderHasTower { get; }
+        public bool IsLateTeamfight { get; }
+        public float BlueDefenseAttitude { get; }
+        public float RedDefenseAttitude { get; }
+        public IReadOnlyList<LegacyCareerChessParticipant> Blue { get; }
+        public IReadOnlyList<LegacyCareerChessParticipant> Red { get; }
+
+        public LegacyCareerChessEventInput(LegacyCareerChessEventKind kind, int attackingSide, int defenderAttitude,
+            IReadOnlyList<LegacyCareerChessParticipant> blue, IReadOnlyList<LegacyCareerChessParticipant> red,
+            LegacyCareerChessLane lane = LegacyCareerChessLane.Middle, bool defenderHasTower = false,
+            bool isLateTeamfight = false, float blueDefenseAttitude = 0, float redDefenseAttitude = 0)
+        {
+            if ((uint)kind > (uint)LegacyCareerChessEventKind.Teamfight || (uint)attackingSide >= 2
+                || (uint)defenderAttitude >= 3 || (uint)lane > (uint)LegacyCareerChessLane.Bottom
+                || float.IsNaN(blueDefenseAttitude) || float.IsInfinity(blueDefenseAttitude)
+                || float.IsNaN(redDefenseAttitude) || float.IsInfinity(redDefenseAttitude))
+                throw new ArgumentException("Invalid original chess event.");
+            Kind = kind;
+            AttackingSide = attackingSide;
+            Lane = lane;
+            DefenderAttitude = defenderAttitude;
+            DefenderHasTower = kind != LegacyCareerChessEventKind.Teamfight && defenderHasTower;
+            IsLateTeamfight = kind == LegacyCareerChessEventKind.Teamfight && isLateTeamfight;
+            BlueDefenseAttitude = blueDefenseAttitude;
+            RedDefenseAttitude = redDefenseAttitude;
+            Blue = CopyTeam(blue);
+            Red = CopyTeam(red);
+        }
+
+        private static IReadOnlyList<LegacyCareerChessParticipant> CopyTeam(IReadOnlyList<LegacyCareerChessParticipant> team)
+        {
+            if (team == null || team.Count == 0 || team.Count > 5)
+                throw new ArgumentException("An original chess event has one to five participants per side.", nameof(team));
+            var positions = new HashSet<int>();
+            var participants = new LegacyCareerChessParticipant[team.Count];
+            for (int index = 0; index < participants.Length; index++)
+            {
+                LegacyCareerChessParticipant player = team[index];
+                if (player == null || !positions.Add(player.Position))
+                    throw new ArgumentException("Chess participants must occupy distinct lineup positions.", nameof(team));
+                participants[index] = player;
+            }
+            return Array.AsReadOnly(participants);
+        }
+    }
+
+    public sealed class LegacyCareerChessPiece
+    {
+        public LegacyCareerChessParticipant Participant { get; }
+        public int Side { get; }
+        public Vector2Int Location { get; }
+        public float ActionValue { get; }
+        public int MovesRemaining { get; }
+        public int TurnsTaken { get; }
+
+        internal LegacyCareerChessPiece(LegacyCareerChessParticipant participant, int side, Vector2Int location,
+            float actionValue, int movesRemaining, int turnsTaken)
+        {
+            Participant = participant;
+            Side = side;
+            Location = location;
+            ActionValue = actionValue;
+            MovesRemaining = movesRemaining;
+            TurnsTaken = turnsTaken;
+        }
+    }
+
+    public sealed class LegacyCareerChessFrame
+    {
+        public string Map { get; }
+        public string Formation { get; }
+        public int Width { get; }
+        public int Height { get; }
+        public LegacyCareerChessEventKind Kind { get; }
+        public int AttackingSide { get; }
+        public int Turn { get; }
+        public int ActiveIndex { get; }
+        public LegacyCareerChessPiece ActivePiece => ActiveIndex >= 0 ? Pieces[ActiveIndex] : null;
+        public IReadOnlyList<LegacyCareerChessPiece> Pieces { get; }
+        public IReadOnlyList<LegacyCareerChessTile> Tiles { get; }
+
+        internal LegacyCareerChessFrame(string map, string formation, int width, int height,
+            LegacyCareerChessEventKind kind, int attackingSide, int turn, int activeIndex, LegacyCareerChessPiece[] pieces,
+            IReadOnlyList<LegacyCareerChessTile> tiles)
+        {
+            Map = map;
+            Formation = formation;
+            Width = width;
+            Height = height;
+            Kind = kind;
+            AttackingSide = attackingSide;
+            Turn = turn;
+            ActiveIndex = activeIndex;
+            Pieces = Array.AsReadOnly(pieces);
+            Tiles = tiles;
+        }
+    }
+}

@@ -1,0 +1,734 @@
+{
+  "maps": [
+    {
+      "name": "CfgChampionObstacle01",
+      "width": 12,
+      "height": 7,
+      "canFlip": true,
+      "shapes": [
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 6,
+              "y": 6
+            },
+            {
+              "x": 6,
+              "y": 5
+            },
+            {
+              "x": 5,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 6,
+              "y": 2
+            },
+            {
+              "x": 6,
+              "y": 1
+            },
+            {
+              "x": 6,
+              "y": 0
+            },
+            {
+              "x": 5,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 2,
+              "y": 6
+            },
+            {
+              "x": 1,
+              "y": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CfgChampionObstacle02",
+      "width": 12,
+      "height": 7,
+      "canFlip": true,
+      "shapes": [
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 0,
+              "y": 6
+            },
+            {
+              "x": 1,
+              "y": 6
+            },
+            {
+              "x": 2,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 5,
+              "y": 6
+            },
+            {
+              "x": 6,
+              "y": 6
+            },
+            {
+              "x": 7,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 11,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 5,
+              "y": 1
+            },
+            {
+              "x": 6,
+              "y": 1
+            },
+            {
+              "x": 7,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 11,
+              "y": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CfgChampionObstacle03",
+      "width": 12,
+      "height": 7,
+      "canFlip": true,
+      "shapes": [
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 8,
+              "y": 0
+            },
+            {
+              "x": 8,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 3,
+              "y": 5
+            },
+            {
+              "x": 3,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "random": false,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 8,
+              "y": 5
+            },
+            {
+              "x": 8,
+              "y": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "CfgChampionObstacle_R01",
+      "width": 12,
+      "height": 7,
+      "canFlip": true,
+      "shapes": [
+        {
+          "random": true,
+          "border": false,
+          "minimum": 0,
+          "maximum": 0,
+          "positions": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "random": true,
+          "border": false,
+          "minimum": 3,
+          "maximum": 6,
+          "positions": [
+            {
+              "x": 5,
+              "y": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "formations": [
+    {
+      "name": "Advantage1",
+      "state": 1,
+      "first": [
+        {
+          "duty": 1,
+          "x": 5,
+          "y": 6,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 5,
+          "y": 4,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 5,
+          "y": 2,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 3,
+          "y": 3,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 1,
+          "y": 3,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        }
+      ],
+      "second": [
+        {
+          "duty": 2,
+          "x": 6,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 1,
+          "x": 7,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 6,
+          "y": 0,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 3,
+          "y": 0,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 8,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        }
+      ]
+    },
+    {
+      "name": "Balance1",
+      "state": 0,
+      "first": [
+        {
+          "duty": 1,
+          "x": 2,
+          "y": 2,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 2,
+          "y": 4,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 1,
+          "y": 1,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 6,
+          "y": 6,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 9,
+          "y": 2,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        }
+      ],
+      "second": [
+        {
+          "duty": 1,
+          "x": 5,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 6,
+          "y": 2,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 7,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 1,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 10,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        }
+      ]
+    },
+    {
+      "name": "Balance2",
+      "state": 0,
+      "first": [
+        {
+          "duty": 5,
+          "x": 2,
+          "y": 1,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 3,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 1,
+          "x": 4,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 8,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 9,
+          "y": 1,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        }
+      ],
+      "second": [
+        {
+          "duty": 3,
+          "x": 1,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 3,
+          "y": 0,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 1,
+          "x": 6,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 7,
+          "y": 6,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 7,
+          "y": 1,
+          "minimum": 0,
+          "maximum": 60,
+          "bonuses": []
+        }
+      ]
+    },
+    {
+      "name": "BigAdvantage1",
+      "state": 2,
+      "first": [
+        {
+          "duty": 1,
+          "x": 7,
+          "y": 3,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 5,
+          "y": 2,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 6,
+          "y": 1,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 3,
+          "y": 4,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 2,
+          "y": 6,
+          "minimum": 70,
+          "maximum": 90,
+          "bonuses": []
+        }
+      ],
+      "second": [
+        {
+          "duty": 2,
+          "x": 6,
+          "y": 2,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 1,
+          "x": 7,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 5,
+          "y": 6,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 3,
+          "y": 0,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 8,
+          "y": 2,
+          "minimum": 0,
+          "maximum": 20,
+          "bonuses": []
+        }
+      ]
+    },
+    {
+      "name": "SmallAdvantage1",
+      "state": 3,
+      "first": [
+        {
+          "duty": 4,
+          "x": 6,
+          "y": 3,
+          "minimum": 95,
+          "maximum": 95,
+          "bonuses": [
+            75.0
+          ]
+        },
+        {
+          "duty": 3,
+          "x": 9,
+          "y": 4,
+          "minimum": 75,
+          "maximum": 80,
+          "bonuses": [
+            55.0
+          ]
+        },
+        {
+          "duty": 2,
+          "x": 4,
+          "y": 4,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        },
+        {
+          "duty": 1,
+          "x": 5,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 2,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        }
+      ],
+      "second": [
+        {
+          "duty": 1,
+          "x": 7,
+          "y": 5,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        },
+        {
+          "duty": 3,
+          "x": 3,
+          "y": 1,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        },
+        {
+          "duty": 4,
+          "x": 5,
+          "y": 1,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        },
+        {
+          "duty": 2,
+          "x": 7,
+          "y": 3,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        },
+        {
+          "duty": 5,
+          "x": 8,
+          "y": 2,
+          "minimum": 0,
+          "maximum": 35,
+          "bonuses": []
+        }
+      ]
+    }
+  ]
+}
