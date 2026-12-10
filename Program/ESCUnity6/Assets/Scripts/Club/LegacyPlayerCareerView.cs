@@ -18,6 +18,7 @@ namespace ESportsClub.Club
         private readonly string directory;
         private readonly Font font;
         private readonly Func<bool> unlocked;
+        private readonly Action returnToMenu;
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
         private readonly Button eveningCoachButton;
@@ -46,6 +47,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerCoachView eveningCoach;
         private LegacyPlayerCareerCoachRosterView coachRoster;
         private LegacyPlayerCareerResearchView research;
+        private LegacyPlayerCareerQualifierView qualifierStory;
         private Action<Action> loadProfile;
         private int page, logoIndex;
 
@@ -54,6 +56,7 @@ namespace ESportsClub.Club
             this.directory = directory;
             this.font = font;
             this.unlocked = unlocked;
+            this.returnToMenu = returnToMenu;
             root = Rect("Standalone Player Career", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f);
             logos = LegacyPlayerCareer.Original.logoNames.ToDictionary(key => key,
@@ -213,7 +216,7 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
+            if (qualifierStory?.TryConfirm() != true && research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
                 eveningOpponents?.TryConfirm() != true && eveningCoach?.TryConfirm() != true &&
                 settlement?.TryConfirm() != true &&
                 bedroom?.TryConfirm() != true && training?.TryConfirm() != true)
@@ -393,6 +396,15 @@ namespace ESportsClub.Club
                 return;
             }
 
+            if (career.IsQualifierNarrative)
+            {
+                SetPanel(null);
+                qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
+                qualifierStory.Show(career);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
+
             SetPanel(story);
             string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ||
                 LegacyPlayerCareer.IsThirdEvening(node.id) || LegacyPlayerCareer.IsCalendarEvening(node.id) ? "  晚上" :
@@ -409,7 +421,8 @@ namespace ESportsClub.Club
                     profile.text += $"   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
             }
             if (!string.IsNullOrEmpty(career.TeamName))
-                profile.text += "\n\n" + career.TeamName + "\n" + string.Join("\n", career.TeamMembers()
+                profile.text += "\n\n" + career.TeamName + (career.QualifiedForPreliminaries ? $" · {career.QualifierTitle}" : "") +
+                    "\n" + string.Join("\n", career.TeamMembers()
                     .Select((id, index) => $"{(index < Positions.Length ? Positions[index] : "替补")}    {(id == 0 ? career.PlayerNickname : career.ActorName(id))}"));
             speaker.text = node.actor == 0 ? "" : career.ActorName(node.actor);
             foreach (var button in choices)
@@ -465,6 +478,8 @@ namespace ESportsClub.Club
 
         private void LeavePracticePreparation()
         {
+            if (career.IsQualifierMatch)
+                return;
             if (!career.IsEveningPractice)
             {
                 Show();
@@ -478,6 +493,21 @@ namespace ESportsClub.Club
             SetPanel(null);
             draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory);
             draft.Show(career, review: true);
+        }
+
+        private void AdvanceQualifier(int choice)
+        {
+            if (career.Node.action != "QualifierEndingOptions")
+            {
+                Progress(() => career.Advance(choice));
+                return;
+            }
+            switch (choice)
+            {
+                case 0: WithProfileLoading(() => Progress(career.TryRetryQualifier)); break;
+                case 1: StartChapter(); break;
+                case 2: Hide(); returnToMenu(); break;
+            }
         }
 
         private void OpenEveningCoach()
@@ -551,6 +581,7 @@ namespace ESportsClub.Club
             eveningCoach?.Hide();
             coachRoster?.Hide();
             research?.Hide();
+            qualifierStory?.Hide();
             if (!keepBedroom)
                 bedroom?.Hide();
         }

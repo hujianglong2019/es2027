@@ -75,9 +75,9 @@ namespace ESportsClub.Club
             if (!IsThirdDay(save.node))
                 return understanding;
 
-            bool playingEvening = IsEveningPracticeNode(save.node);
-            var opening = playingEvening ? save.eveningPractice.openingPractice : save.practice;
-            var openingResult = playingEvening ? save.eveningPractice.openingResult : save.practiceResult;
+            bool playingFollowUp = IsFollowUpMatchNode(save.node);
+            var opening = playingFollowUp ? save.eveningPractice.openingPractice : save.practice;
+            var openingResult = playingFollowUp ? save.eveningPractice.openingResult : save.practiceResult;
             int playerSeat = Array.IndexOf(opening.lineup, 0);
             if (openingResult.tick > 0 && openingResult.Won && playerSeat is >= 0 and < 5)
             {
@@ -88,7 +88,7 @@ namespace ESportsClub.Club
                     understanding++;
             }
 
-            return understanding + CalendarTrainingUnderstanding(save, heroId) + (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won && receipt.hero == heroId) ?? 0)
+            return understanding + CalendarTrainingUnderstanding(save, heroId) + QualifierUnderstanding(save, heroId) + (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won && receipt.hero == heroId) ?? 0)
                 + (save.ladder.history?.Where(receipt => receipt.hero == heroId).Sum(receipt => receipt.understanding) ?? 0);
         }
         internal int ResearchStep => current.researchStep;
@@ -194,7 +194,7 @@ namespace ESportsClub.Club
                     plan && hero && !progress.charged && !progress.settled,
                 "morning3:result" => plan && hero && progress.charged && !progress.settled,
                 "morning3:stamina" or "morning3:end03" => plan && hero && progress.charged && progress.settled,
-                _ when IsThirdNoon(node) || IsThirdEvening(node) || IsCareerCalendarNode(node) => plan && hero && progress.charged && progress.settled,
+                _ when IsThirdNoon(node) || IsThirdEvening(node) || IsCareerCalendarNode(node) || IsQualifierStory(node) => plan && hero && progress.charged && progress.settled,
                 _ => progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled
             };
         }

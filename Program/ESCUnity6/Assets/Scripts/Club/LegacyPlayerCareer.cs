@@ -67,6 +67,7 @@ namespace ESportsClub.Club
             public LadderProgress ladder;
             public ResearchProgress research;
             public CareerCalendarProgress calendar;
+            public QualifierProgress qualifier;
         }
 
         private static Definition definition;
@@ -92,7 +93,7 @@ namespace ESportsClub.Club
         {
             this.store = store;
             story = AllStoryNodes.ToDictionary(node => node.id);
-            actors = Original.npcs.ToDictionary(npc => npc.id);
+            actors = Original.npcs.Concat(OriginalQualifierStory.actors ?? Array.Empty<Actor>()).ToDictionary(npc => npc.id);
             current = continuation ?? new Checkpoint { version = 1, chapter = Original.id, node = Original.startNode };
             if (continuation.HasValue && !CanResume(current))
                 throw new InvalidDataException("Invalid player career checkpoint.");
@@ -110,7 +111,7 @@ namespace ESportsClub.Club
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
                 !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, EveningUnlockedAt(save.node)) ||
-                !ValidEveningPractice(save) || !ValidCareerCalendar(save) || !ValidLadder(save) || !ValidResearch(save))
+                !ValidEveningPractice(save) || !ValidCareerCalendar(save) || !ValidQualifier(save) || !ValidLadder(save) || !ValidResearch(save))
                 return false;
             bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) || IsThirdDay(save.node) ||
                 save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
@@ -153,6 +154,8 @@ namespace ESportsClub.Club
             var node = Node;
             if (choice == 0)
             {
+                if (node.action == "QualifierNextDay")
+                    return TryAdvanceQualifierNextDay();
                 if (node.action == "CalendarTrainingAward")
                     return TryAdvanceCalendarTrainingAward();
                 if (node.action is "ThirdEveningFree" or "CalendarFriendlyClose")
@@ -161,8 +164,13 @@ namespace ESportsClub.Club
             if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam" or
                 "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial" or
                 "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial" or "PracticeDuty" or "PracticeTalents" or "PracticeTactics" or "PracticeChess" or
-                "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening")
+                "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening" or
+                "CareerCalendarTransition" or "QualifierEndingOptions")
                 return false;
+            if (node.next[choice] == QualifierLineup)
+                return BeginQualifier();
+            if (node.next[choice] == "qualifier:win:next")
+                return TryAdvanceQualifierNextDay();
             Commit(current, node.next[choice]);
             return true;
         }

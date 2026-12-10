@@ -144,17 +144,15 @@ namespace ESportsClub.Simulation
 
         internal void InitializeMentalResources(IReadOnlyList<LegacyMobaHeroActor[]> lineups)
         {
-            // The chapter-one player, squad, and all four original practice teams use base 50 and growth 1.
-            // EMCareerRole.Init applies level - 1 for spirit and level for stress. The live map copies the player's existing stress.
+            // The match receives the limits computed by the career role data and the player's carried stress.
             for (int side = 0; side < lineups.Count; side++)
             {
                 var members = side == 0 ? setup.Blue : setup.Red;
                 for (int slot = 0; slot < members.Count; slot++)
                 {
                     var hero = lineups[side][slot];
-                    int level = members[slot].Level;
-                    hero.SpiritLimit = 50 + (level - 1);
-                    hero.StressLimit = 50 + level;
+                    hero.SpiritLimit = members[slot].SpiritLimit;
+                    hero.StressLimit = members[slot].StressLimit;
                     hero.ChangeSpirit(hero.SpiritLimit);
                     if (members[slot].MemberId == 0)
                         hero.ChangeStress(playerStressAtStart);

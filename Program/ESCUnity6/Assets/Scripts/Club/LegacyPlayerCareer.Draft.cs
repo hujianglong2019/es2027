@@ -80,6 +80,7 @@ namespace ESportsClub.Club
         private static Dictionary<int, SourceRole> roleCatalog;
         internal static SourceRole GetRole(int id) => (roleCatalog ??= Original.roles.Concat(
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Practice/evening_draft").text).roles)
+            .Concat(JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/draft_roles").text).roles)
             .ToDictionary(role => role.id))[id];
 
         internal static IReadOnlyList<Decision> Play(int seed, IReadOnlyList<int> lineup, int playerRoleId, int turns) =>
@@ -258,7 +259,7 @@ namespace ESportsClub.Club
 
         private static IReadOnlyList<LegacyPlayerCareerDraftRules.DraftSkill> DraftResearch(Checkpoint save)
         {
-            if (!IsEveningPracticeNode(save.node) ||
+            if (!IsFollowUpMatchNode(save.node) ||
                 save.research.history is not { Length: > 0 } && save.research.forgottenStartingSkills is not { Length: > 0 })
                 return null;
 
@@ -278,7 +279,7 @@ namespace ESportsClub.Club
                     cachedDraftSeed = current.practice.draftSeed;
                     cachedDraftOpponent = current.practice.opponent;
                     cachedSkillLocks = current.practice.skillLocks;
-                    draftDecisions = IsEveningPractice && current.practice.draftRules != 0
+                    draftDecisions = IsFollowUpMatch && current.practice.draftRules != 0
                         ? LegacyPlayerCareerDraftRules.PlayConfigured(PlayerRole.id, ActivePracticeOpponent, current.practice, DraftResearch(current))
                         : LegacyPlayerCareerDraftRules.PlayAgainst(cachedDraftSeed, current.practice.lineup,
                             PlayerRole.id, PracticeDraftTurn, ActivePracticeOpponent);
@@ -295,7 +296,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.draftSeed = seed;
-            next.practice.draftRules = IsEveningPractice ? 1 : 0;
+            next.practice.draftRules = IsFollowUpMatch ? 1 : 0;
             Commit(next, Node.id);
             return true;
         }
@@ -311,7 +312,7 @@ namespace ESportsClub.Club
         private bool HasPracticeDraftTurn => Node.action == "PracticeTutorial" && PracticeDraftStarted &&
             PracticeDraftTurn < LegacyPlayerCareerDraftRules.TurnCount;
 
-        internal bool PracticeDraftNeedsInput => HasPracticeDraftTurn && IsEveningPractice && current.practice.draftRules != 0 &&
+        internal bool PracticeDraftNeedsInput => HasPracticeDraftTurn && IsFollowUpMatch && current.practice.draftRules != 0 &&
             PreferredDraftMode == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(ActivePracticeOpponent, PracticeDraftTurn).Side == 0;
 
         internal bool CanLockPracticeHero(int heroId) => PracticeDraftNeedsInput &&
@@ -334,7 +335,7 @@ namespace ESportsClub.Club
             Commit(next, next.practice.draftTurn == LegacyPlayerCareerDraftRules.TurnCount ? Node.next[0] : Node.id);
         }
 
-        internal bool CanChoosePracticeDraftSkills => IsEveningPractice && current.practice.draftRules != 0 &&
+        internal bool CanChoosePracticeDraftSkills => IsFollowUpMatch && current.practice.draftRules != 0 &&
             PracticeDraftTurn == LegacyPlayerCareerDraftRules.TurnCount && Node.action is "PracticeDuty" or "PracticeTalents" or "PracticeTactics";
 
         internal IReadOnlyList<LegacyPlayerCareerDraftRules.DraftSkill> PracticeDraftSkills(int slot)
@@ -347,7 +348,7 @@ namespace ESportsClub.Club
         internal int PracticeHeroMastery(int side, int slot)
         {
             var pick = PracticePick(side, slot);
-            if (!IsEveningPractice || current.practice.draftRules == 0)
+            if (!IsFollowUpMatch || current.practice.draftRules == 0)
                 return pick.Skill?.level ?? 0;
             return SkillsForDraftedRole(side, slot, pick.HeroId).Select(skill => skill.level).DefaultIfEmpty().Max();
         }

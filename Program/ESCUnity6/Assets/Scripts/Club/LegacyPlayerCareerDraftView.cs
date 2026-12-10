@@ -128,13 +128,14 @@ namespace ESportsClub.Club
             bool started = career.PracticeDraftStarted;
             var opponent = career.ActivePracticeOpponent;
             backCaption.text = career.IsEveningPractice ? "返回" : "主菜单";
+            backCaption.GetComponentInParent<Button>().gameObject.SetActive(!career.IsQualifierMatch);
             phase.text = $"第1场  BO{opponent.bestOf}   {career.TeamName} vs {opponent.name}";
-            tutorial.text = started || career.IsEveningPractice ? "" : string.Join("\n", source.tutorial.Take(2));
-            tutorialPanel.gameObject.SetActive(!started && !career.IsEveningPractice);
+            tutorial.text = started || career.IsFollowUpMatch ? "" : string.Join("\n", source.tutorial.Take(2));
+            tutorialPanel.gameObject.SetActive(!started && !career.IsFollowUpMatch);
             tutorial.rectTransform.anchorMin = new Vector2(.08f, .12f);
             tutorial.rectTransform.anchorMax = new Vector2(.92f, .88f);
             reviewBack.gameObject.SetActive(review);
-            skipCaption.text = career.IsEveningPractice ? "开始禁选" : "跳过";
+            skipCaption.text = career.IsFollowUpMatch ? "开始禁选" : "跳过";
             skip.gameObject.SetActive(!complete && !started);
 
             RenderClub(0, career.TeamName, "PlayerCareer/" + career.Logo);
@@ -150,7 +151,7 @@ namespace ESportsClub.Club
                     row.Find("Role/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(member.portrait);
                     TextAt(row, "Role/Name").text = Name(id);
                     TextAt(row, "Role/Name").supportRichText = false;
-                    int level = career.IsEveningPractice && id >= 0 ? career.SettledMemberLevel(id) : member.level;
+                    int level = career.IsFollowUpMatch && id >= 0 ? career.SettledMemberLevel(id) : member.level;
                     TextAt(row, "Role/Level").text = $"Lv. {level}";
                     TextAt(row, "Role/Position/Text").text = Positions[slot];
                     row.Find("Hero/Empty").gameObject.SetActive(true);
@@ -210,14 +211,14 @@ namespace ESportsClub.Club
 
         private bool CanSelectMatchSkill(int slot)
         {
-            if (career.IsEveningPractice && career.TeamMembers()[slot] == 0)
+            if (career.IsFollowUpMatch && career.TeamMembers()[slot] == 0)
                 return career.CompatibleResearchSkills(career.PracticePick(0, slot).HeroId).Any();
             return career.PracticeDraftSkills(slot).Count > 0;
         }
 
         private void OpenSkillPicker(int slot)
         {
-            if (career.IsEveningPractice && career.TeamMembers()[slot] == 0)
+            if (career.IsFollowUpMatch && career.TeamMembers()[slot] == 0)
             {
                 playerSkillPicker ??= new LegacyPlayerCareerResearchView(board, font, () => Show(career, review: true));
                 playerSkillPicker.ShowSelect(career, career.PracticePick(0, slot).HeroId);

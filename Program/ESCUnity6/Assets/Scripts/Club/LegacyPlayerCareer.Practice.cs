@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         internal sealed class PracticeDefinition
         {
             public int id, bestOf, maxDaily, todayAvailable;
-            public string name, logo;
+            public string name, logo, title;
             public PracticePlayer[] opponents, squad;
             public StoryNode[] story;
             public string[] preferenceNotes, tutorial;
@@ -26,6 +26,7 @@ namespace ESportsClub.Club
             public int id, role, position, level;
             public string name, nickname, portrait;
             public float[] ability;
+            public float spirit, stressLimit;
             public Skill[] skills;
         }
 
@@ -150,24 +151,30 @@ namespace ESportsClub.Club
             var state = save.practice;
             if (!ValidPracticeResult(save) || !ValidDraftLocks(save))
                 return false;
-            if (SetupStage(save.node) == 0 && save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial" or
-                "evening3:lineup" or "evening3:preferences" or "evening3:draft"))
+            if (SetupStage(save.node) == 0 && !IsFollowUpMatchNode(save.node) &&
+                save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial"))
                 return state.opponent == 0 && (state.lineup?.Length ?? 0) == 0 && (state.bans?.Length ?? 0) == 0 &&
                     (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto &&
                     state.draftSeed == 0 && state.draftTurn == 0 && ValidPracticePreparation(save);
-            bool evening = IsEveningPracticeNode(save.node);
-            bool opponentSelected = evening ? ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == state.opponent) :
-                state.opponent == Practice.id;
-            if (!opponentSelected || state.lineup == null ||
+            if (!ValidMatchOpponent(save) || state.lineup == null ||
                 !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
                 !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
                 !ValidPracticeDraft(save.node, state) || !ValidPracticePreparation(save))
                 return false;
-            if (save.node is "practice:lineup" or "evening3:lineup")
+            if (save.node is "practice:lineup" or "evening3:lineup" or QualifierLineup)
                 return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
             var picks = state.picks ?? Array.Empty<HeroPreferences>();
             return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
                 picks.All(entry => state.lineup.Take(5).Contains(entry.member) && ValidHeroes(entry.heroes));
+        }
+
+        private static bool ValidMatchOpponent(Checkpoint save)
+        {
+            if (IsQualifierMatchNode(save.node))
+                return save.practice.opponent == QualifierOpponentId;
+            if (IsEveningPracticeNode(save.node))
+                return ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == save.practice.opponent);
+            return save.practice.opponent == Practice.id;
         }
 
         private static bool ValidDraftLocks(Checkpoint save)
@@ -177,9 +184,9 @@ namespace ESportsClub.Club
             var skills = state.skillLocks ?? Array.Empty<PracticeSkillLock>();
             if (state.draftRules == 0)
                 return heroes.Length == 0 && skills.Length == 0;
-            if (state.draftRules != 1 || !IsEveningPracticeNode(save.node) || state.draftSeed <= 0 ||
+            if (state.draftRules != 1 || !IsFollowUpMatchNode(save.node) || state.draftSeed <= 0 ||
                 (uint)state.draftTurn > LegacyPlayerCareerDraftRules.TurnCount ||
-                !ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == state.opponent) ||
+                !ValidMatchOpponent(save) ||
                 (uint)save.position >= Original.roles.Length || state.lineup == null ||
                 !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
                 !Enum.IsDefined(typeof(DraftMode), state.mode) ||
@@ -209,7 +216,7 @@ namespace ESportsClub.Club
 
         private static bool ValidPracticeDraft(string node, PracticeProgress state) => node switch
         {
-            "practice:tutorial" or "evening3:draft" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
+            "practice:tutorial" or "evening3:draft" or "qualifier:draft" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
                 (state.draftTurn == 0 || state.draftSeed > 0),
             _ when SetupStage(node) != 0 => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
             _ => state.draftSeed == 0 && state.draftTurn == 0

@@ -173,6 +173,8 @@ namespace ESportsClub.Club
         {
             career = currentCareer;
             overviewBack.text = preferencesBack.text = career.IsEveningPractice ? "返回" : "主菜单";
+            overviewBack.GetComponentInParent<Button>().gameObject.SetActive(!career.IsQualifierMatch);
+            preferencesBack.GetComponentInParent<Button>().gameObject.SetActive(!career.IsQualifierMatch);
             Hide();
             switch (career.Node.action)
             {
@@ -283,7 +285,7 @@ namespace ESportsClub.Club
             card.Find("Role").GetComponent<Image>().sprite = portrait;
             TextAt(card, "Name").text = name;
             TextAt(card, "Name").supportRichText = false;
-            int level = career.IsEveningPractice && member.id >= 0 ? career.SettledMemberLevel(member.id) : member.level;
+            int level = career.IsFollowUpMatch && member.id >= 0 ? career.SettledMemberLevel(member.id) : member.level;
             TextAt(card, "Level").text = $"Lv. {level}";
             int position = member.id == 0 ? career.PlayerRole.position : member.position;
             TextAt(card, "Position/Text").text = Positions[position];

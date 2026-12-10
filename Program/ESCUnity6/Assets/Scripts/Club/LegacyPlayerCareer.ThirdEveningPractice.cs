@@ -36,17 +36,17 @@ namespace ESportsClub.Club
             PracticeNode("result", "PracticeResult", "free")
         };
 
-        private static StoryNode PracticeNode(string stage, string action, string next) => new()
+        private static StoryNode PracticeNode(string stage, string action, string next, string prefix = "evening3:") => new()
         {
-            id = "evening3:" + stage, action = action, next = new[] { "evening3:" + next }
+            id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
 
-        private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) || IsCareerCalendarNode(node);
+        private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) || IsCareerCalendarNode(node) || IsQualifierStory(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
         internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
             CanVisitEveningCoach && DailyPracticeRemaining > 0;
@@ -60,6 +60,8 @@ namespace ESportsClub.Club
         {
             if (id == 0 || id == Practice.id)
                 return Practice;
+            if (id == QualifierOpponentId)
+                return QualifierOpponent;
             eveningPracticeDefinitions ??= ThirdEvening.practiceTeams.ToDictionary(team => team.id, team => new PracticeDefinition
             {
                 id = team.id, bestOf = 1, name = team.name, logo = Practice.logo, squad = Practice.squad,
@@ -82,8 +84,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.calendar.friendlyReserved = true;
-            next.eveningPractice.openingPractice = next.practice;
-            next.eveningPractice.openingResult = next.practiceResult;
+            SaveOpeningMatch(ref next);
             next.practice = new PracticeProgress { opponent = opponent, lineup = EveningPracticeLineup() };
             next.practiceResult = default;
             Commit(next, "evening3:lineup");
@@ -104,7 +105,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.calendar.friendlyReserved = true;
-            ReturnToEvening(next, FriendlyOpponentNode);
+            RestoreOpeningMatch(next, FriendlyOpponentNode);
             return true;
         }
 
@@ -141,11 +142,17 @@ namespace ESportsClub.Club
             next.eveningPractice.receipts = EveningPracticeReceipts.Append(receipt).ToArray();
             SettleThirdEveningFirstWin(ref next.thirdEvening, receipt.opponent, receipt.result.Won);
             next.calendar.friendlyReserved = false;
-            ReturnToEvening(next, FriendlyCloseNode);
+            RestoreOpeningMatch(next, FriendlyCloseNode);
             return true;
         }
 
-        private void ReturnToEvening(Checkpoint next, string destination)
+        private static void SaveOpeningMatch(ref Checkpoint next)
+        {
+            next.eveningPractice.openingPractice = next.practice;
+            next.eveningPractice.openingResult = next.practiceResult;
+        }
+
+        private void RestoreOpeningMatch(Checkpoint next, string destination)
         {
             next.practice = next.eveningPractice.openingPractice;
             next.practiceResult = next.eveningPractice.openingResult;
@@ -155,8 +162,8 @@ namespace ESportsClub.Club
             Commit(next, destination);
         }
 
-        private PracticeResultProgress OpeningPracticeResult => IsEveningPractice ? current.eveningPractice.openingResult : current.practiceResult;
-        private PracticeProgress OpeningPracticeLineup => IsEveningPractice ? current.eveningPractice.openingPractice : current.practice;
+        private PracticeResultProgress OpeningPracticeResult => IsFollowUpMatch ? current.eveningPractice.openingResult : current.practiceResult;
+        private PracticeProgress OpeningPracticeLineup => IsFollowUpMatch ? current.eveningPractice.openingPractice : current.practice;
 
         internal float EveningPracticeExperience(int member) => EveningPracticeReceipts.Sum(receipt =>
         {
@@ -182,7 +189,7 @@ namespace ESportsClub.Club
             var openingState = save.eveningPractice.openingPractice;
             var openingResult = save.eveningPractice.openingResult;
             var receipts = save.eveningPractice.receipts ?? Array.Empty<EveningPracticeReceipt>();
-            bool playing = IsEveningPracticeNode(save.node);
+            bool playing = IsFollowUpMatchNode(save.node);
             if (!EveningUnlockedAt(save.node))
                 return openingState.opponent == 0 && openingResult.tick == 0 && receipts.Length == 0;
             if (playing)
@@ -191,9 +198,9 @@ namespace ESportsClub.Club
                 opening.node = "practice:result";
                 opening.practice = openingState;
                 opening.practiceResult = openingResult;
-                if (!ValidPractice(opening) || !ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == save.practice.opponent) ||
-                    save.calendar.dayOffset > 0 && receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset) ||
-                    receipts.Any(receipt => receipt.seed == save.practice.simulationSeed))
+                if (!ValidPractice(opening) || receipts.Any(receipt => receipt.seed == save.practice.simulationSeed) ||
+                    IsEveningPracticeNode(save.node) && save.calendar.dayOffset > 0 &&
+                    receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset))
                     return false;
             }
             else if (openingState.opponent != 0 || openingResult.tick != 0)
@@ -208,7 +215,7 @@ namespace ESportsClub.Club
             {
                 if (receipt.priorLadderGames < previousLadderGames ||
                     receipt.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
-                    receipt.dayOffset < 0 || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
+                    receipt.dayOffset < 0 || receipt.dayOffset == QualifierDayOffset || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
                     receipt.dayOffset > 0 && receipt.dayOffset == previousDay)
                     return false;
                 previousLadderGames = receipt.priorLadderGames;

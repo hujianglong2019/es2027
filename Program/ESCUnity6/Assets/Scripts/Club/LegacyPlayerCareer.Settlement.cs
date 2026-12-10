@@ -18,11 +18,12 @@ namespace ESportsClub.Club
         }
 
         internal PracticeResultProgress? CurrentPracticeResult => current.practiceResult.tick > 0 ? current.practiceResult : null;
-        internal int PracticeMoneyReward => CurrentPracticeResult is { Won: true } ? 100 : 0;
+        internal int PracticeMoneyReward => CurrentPracticeResult is { Won: true } ? (IsQualifierMatch ? QualifierMoney : 100) : 0;
         internal int PracticeUnderstandingReward => CurrentPracticeResult is { Won: true } && PracticeRewardHero != 0 ? 1 : 0;
         internal int Money => Original.startingMoney + (IsThirdDay(Node.id)
             ? (OpeningPracticeResult.Won && OpeningPracticeResult.tick > 0 ? 100 : 0) +
-                EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 : 0);
+                EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 +
+                (QualifiedForPreliminaries ? QualifierMoney : 0) : 0);
 
         internal int PracticeRewardHero
         {
@@ -34,7 +35,8 @@ namespace ESportsClub.Club
         }
 
         internal static bool IsThirdDay(string node) =>
-            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node) || IsCareerCalendarNode(node);
+            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node) ||
+            IsCareerCalendarNode(node) || IsQualifierStory(node);
 
         internal bool RecordPracticeResult(LegacyCareerPracticeMatch match)
         {
@@ -47,7 +49,7 @@ namespace ESportsClub.Club
 
             var frame = match.Capture();
             float stress = match.PlayerSlot is { } slot && match.Battlefield.GetPlayers(0)[(int)slot] is LegacyMobaHeroActor player
-                ? player.Stress : IsEveningPractice ? Stress : 0f;
+                ? player.Stress : IsFollowUpMatch ? Stress : 0f;
             var next = current;
             next.practiceResult = new PracticeResultProgress
             {
@@ -58,7 +60,10 @@ namespace ESportsClub.Club
                 redKills = frame.Red.Kills,
                 playerStress = stress
             };
-            Commit(next, Node.next[0]);
+            if (IsQualifierMatch && !next.practiceResult.Won)
+                ArchiveQualifier(next);
+            else
+                Commit(next, Node.next[0]);
             return true;
         }
 
@@ -68,6 +73,11 @@ namespace ESportsClub.Club
                 return false;
             if (IsEveningPractice)
                 return ConfirmEveningPracticeResult();
+            if (IsQualifierMatch)
+            {
+                ArchiveQualifier(current);
+                return true;
+            }
             Commit(current, Node.next[0]);
             return true;
         }
@@ -84,9 +94,9 @@ namespace ESportsClub.Club
 
         internal float PracticeExperienceReward(int member) => CurrentPracticeResult is { } result
             ? PracticeExperienceFor(ActivePracticeOpponent, result.Won, current.practice, member,
-                IsEveningPractice ? SettledMemberLevel : OriginalMemberLevel) : 0f;
+                IsFollowUpMatch ? SettledMemberLevel : OriginalMemberLevel) : 0f;
 
-        internal float SettledPracticeExperience(int member) => OpeningPracticeExperience(member) + EveningPracticeExperience(member);
+        internal float SettledPracticeExperience(int member) => OpeningPracticeExperience(member) + EveningPracticeExperience(member) + QualifierExperience(member);
 
         private float OpeningPracticeExperience(int member) => OpeningPracticeResult.tick != 0
             ? PracticeExperienceFor(Practice, OpeningPracticeResult.Won, OpeningPracticeLineup, member, OriginalMemberLevel) : 0f;
@@ -123,13 +133,15 @@ namespace ESportsClub.Club
         private static bool ValidPracticeResult(Checkpoint save)
         {
             var result = save.practiceResult;
-            bool evening = IsEveningPracticeNode(save.node);
-            bool needsResult = evening ? save.node == "evening3:result" : save.node == "practice:result" || IsThirdDay(save.node);
+            bool followUp = IsFollowUpMatchNode(save.node);
+            bool needsResult = followUp ? save.node is "evening3:result" or "qualifier:result"
+                : save.node == "practice:result" || IsThirdDay(save.node);
             if (!needsResult)
                 return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
                     result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
 
-            return ValidFinishedPractice(result, save.practice.simulationSeed, evening ? float.MaxValue : Training.startingStressLimit);
+            return (save.node != "qualifier:result" || result.Won) &&
+                ValidFinishedPractice(result, save.practice.simulationSeed, followUp ? float.MaxValue : Training.startingStressLimit);
         }
 
         private static bool ValidFinishedPractice(PracticeResultProgress result, int seed, float stressLimit)

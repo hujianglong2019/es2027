@@ -20,7 +20,7 @@ namespace ESportsClub.Club
         {
             var pick = PracticePick(side, slot);
             var selected = current.research.matchSkill;
-            if (IsEveningPractice && MemberIdFor(side, slot) == 0 && selected.draftSeed == current.practice.draftSeed &&
+            if (IsFollowUpMatch && MemberIdFor(side, slot) == 0 && selected.draftSeed == current.practice.draftSeed &&
                 selected.opponent == current.practice.opponent && selected.hero == pick.HeroId && selected.index > 0)
                 return GetResearchMatchSkill(pick.HeroId);
             return pick.Skill;

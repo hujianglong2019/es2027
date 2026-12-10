@@ -42,14 +42,19 @@ namespace ESportsClub.Club
             internal int TalentId { get; }
             internal int Level { get; }
             internal IReadOnlyList<float> Ability { get; }
+            internal float SpiritLimit { get; }
+            internal float StressLimit { get; }
 
             internal PracticeChessMember(int memberId, int roleId, int position, int hero,
-                LegacyPlayerCareerDraftRules.DraftSkill skill, uint learnedEffect, int duty, int talent, int level, float[] ability)
+                LegacyPlayerCareerDraftRules.DraftSkill skill, uint learnedEffect, int duty, int talent, int level, float[] ability,
+                float spiritLimit, float stressLimit)
             {
                 (MemberId, RoleId, Position, HeroId, Duty, TalentId, Level, Ability) =
                     (memberId, roleId, position, hero, duty, talent, level, Array.AsReadOnly(ability));
                 (SkillIndex, SkillId, SkillEffectId, LearnedEffectId) =
                     (skill?.index ?? 0, skill?.id ?? 0, skill?.effect ?? 0, learnedEffect);
+                SpiritLimit = spiritLimit > 0 ? spiritLimit : 49 + level;
+                StressLimit = stressLimit > 0 ? stressLimit : 50 + level;
             }
         }
 
@@ -144,7 +149,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.setupUnlocked = PracticeSetupUnlocked;
-            string prefix = IsEveningPractice ? "evening3:" : "practice:";
+            string prefix = IsQualifierMatch ? QualifierPrefix : IsEveningPractice ? "evening3:" : "practice:";
             Commit(next, prefix + (stage switch { 1 => "duty", 2 => "talents", _ => "tactics" }));
             return true;
         }
@@ -167,7 +172,7 @@ namespace ESportsClub.Club
             int seed;
             do
                 seed = UnityEngine.Random.Range(1, int.MaxValue);
-            while (IsEveningPractice && EveningPracticeReceipts.Any(receipt => receipt.seed == seed));
+            while (IsFollowUpMatch && (seed == current.qualifier.seed || EveningPracticeReceipts.Any(receipt => receipt.seed == seed)));
             return seed;
         }
 
@@ -204,8 +209,8 @@ namespace ESportsClub.Club
                     uint learnedEffect = memberId == 0 && skill != null && IsLearnedTechnique(skill.index) ? (uint)skill.effect : 0;
                     return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick.HeroId, skill, learnedEffect,
                         side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot),
-                        side == 0 && IsEveningPractice ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level,
-                        memberId == 0 ? PlayerRole.baseAbility : member.ability);
+                        side == 0 && IsFollowUpMatch ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level,
+                        memberId == 0 ? PlayerRole.baseAbility : member.ability, member.spirit, member.stressLimit);
                 }).ToArray();
             }
         }
@@ -227,11 +232,12 @@ namespace ESportsClub.Club
 
         private static int SetupStage(string node) => node switch
         {
-            "practice:duty" or "evening3:duty" => FirstSetupStage,
-            "practice:talents" or "evening3:talents" => 2,
-            "practice:tactics" or "evening3:tactics" => LastSetupStage,
-            "practice:chess" or "practice:result" or "evening3:chess" or "evening3:result" => ChessStage,
-            _ when IsThirdDay(node) && !IsEveningPracticeNode(node) => ChessStage,
+            "practice:duty" or "evening3:duty" or "qualifier:duty" => FirstSetupStage,
+            "practice:talents" or "evening3:talents" or "qualifier:talents" => 2,
+            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" => LastSetupStage,
+            "practice:chess" or "practice:result" or "evening3:chess" or "evening3:result" or
+                "qualifier:chess" or "qualifier:result" => ChessStage,
+            _ when IsThirdDay(node) && !IsFollowUpMatchNode(node) => ChessStage,
             _ => 0
         };
 

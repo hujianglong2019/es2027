@@ -76,7 +76,7 @@ namespace ESportsClub.Club
             items.anchoredPosition = Vector2.zero;
             var bar = Mount("receipt_bottom", "Original Player Career Result Controls", screen.transform);
             TextAt(bar.transform, "Content/Money").text = state.Money.ToString("N0", CultureInfo.InvariantCulture);
-            TextAt(bar.transform, "Content/Date").text = LegacyTitleGameSettings.FormatDate(state.Date) + "    晚上";
+            TextAt(bar.transform, "Content/Date").text = LegacyTitleGameSettings.FormatDate(state.Date) + (state.IsQualifierMatch ? "    上午" : "    晚上");
             finish = bar.GetComponentInChildren<Button>(true);
             finish.name = "Confirm Player Career Match Result";
             finish.gameObject.SetActive(true);
@@ -218,7 +218,7 @@ namespace ESportsClub.Club
         private void BindPlayer(Transform player, int memberId)
         {
             var info = career.PracticeMember(memberId);
-            int level = career.IsEveningPractice ? career.SettledMemberLevel(memberId) :
+            int level = career.IsFollowUpMatch ? career.SettledMemberLevel(memberId) :
                 memberId == 0 ? career.PlayerRole.level : info.level;
             TextAt(player, "Level").color = new Color32(255, 207, 57, 255);
             TextAt(player, "Level").text = $"Lv.{level}";
