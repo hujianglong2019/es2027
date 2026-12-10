@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Object = UnityEngine.Object;
 
@@ -48,6 +47,7 @@ namespace ESportsClub.Club
             var input = Rect("Advance Player Career Coach Dialogue", root, Vector2.zero, Vector2.one);
             var hit = input.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
+            hit.canvasRenderer.cullTransparentMesh = false;
             next = input.gameObject.AddComponent<Button>();
             next.targetGraphic = hit;
             next.onClick.AddListener(NextLine);
