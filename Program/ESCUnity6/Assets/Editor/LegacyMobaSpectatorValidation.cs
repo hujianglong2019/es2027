@@ -311,7 +311,9 @@ namespace ESportsClub.Editor
             var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Fields).Invoke(saved, null);
             typeof(LegacyOpeningHomeView).GetMethod("Show", Fields, null,
                 new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null).Invoke(home, new object[] { restored, date });
-            Require(home.ShowMobaResult(restored.GetMobaResult(result.Fixture)), "A restored result must open its replay entry.");
+            var fixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod("FindScheduledPlayerFixture", Fields)
+                .Invoke(restored, new object[] { date, result.Fixture.SeasonId, result.Fixture.MatchId });
+            Require(home.ShowMobaResult(restored.GetMobaResult(fixture)), "A restored result must open its replay entry.");
             var resultPage = home.transform.Find("MOBA Result/Result Panel");
             var watch = resultPage.Find("Watch MOBA Replay").GetComponent<Button>();
             Require(watch.gameObject.activeInHierarchy, "The optional replay payload must survive the career checkpoint.");
@@ -341,7 +343,7 @@ namespace ESportsClub.Editor
                 "Rewinding to the beginning must rewind the clock and remove future log entries.");
             Click(overlay.Find(Controls + "Btn_Finish").GetComponent<Button>());
             Require(ActiveSpectator(home) == null && resultPage.gameObject.activeInHierarchy &&
-                restored.GetMobaGames(result.Fixture).Count == 1,
+                restored.GetMobaGames(fixture).Count == 1,
                 "Leaving a replay returns to the scorecard without settling the game again.");
             Debug.Log("Original replay progress passed checkpoint restore, exact final score, rewind, and exit without settlement.");
         }
