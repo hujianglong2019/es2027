@@ -138,10 +138,9 @@ namespace ESportsClub.Editor
             }
 
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, lastDay });
-            advance.onClick.Invoke();
-            deadline = Time.realtimeSinceStartupAsDouble + 8;
-            while (CurrentDate() != close && Time.realtimeSinceStartupAsDouble < deadline)
-                yield return null;
+            var finishCalendar = ContinueToSeasonSettlement(home, advance, close);
+            while (finishCalendar.MoveNext())
+                yield return finishCalendar.Current;
             var (finalReload, finalDay) = Reload(restored, close);
             var nextFixture = finalReload.GetNextPlayerFixture(close, _ => false);
             Require(CurrentDate() == close && finalDay == close &&
@@ -168,6 +167,28 @@ namespace ESportsClub.Editor
                 "The final calendar must present the settled 2018 spring standings.");
             panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
             Debug.Log("2018 spring passed: actual winter signups, January payroll, 22 native player BO1s, 374 AI fixtures, May 29 close and three-season reload.");
+        }
+
+        internal static IEnumerator ValidatePromotedSpring2018()
+        {
+            var spring = CreateLeague();
+            SettleControlledSeason(spring, spring.RegularFixtures, 12);
+            var (summer, july) = Reload(spring, spring.NextSeasonStartDate);
+            SettleControlledSeason(summer, summer.GetNextSeasonFixtures(july), 1);
+            var (league, day) = Reload(summer, summer.WinterSeasonStartDate);
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
+            try
+            {
+                var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
+                var season = ValidateSpring2018(home, advance, league, day);
+                while (season.MoveNext())
+                    yield return season.Current;
+            }
+            finally
+            {
+                Object.DestroyImmediate(home.gameObject);
+            }
         }
 
         internal static IEnumerator ValidatePromotedTopSpring2018()

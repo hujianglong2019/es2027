@@ -299,16 +299,7 @@ namespace ESportsClub.Editor
             var finalMatchDay = schedule[^1].Date.Date;
             var close = finalMatchDay.AddDays(1);
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, finalMatchDay });
-            var healthMail = CareerButton(home, "Acknowledge Player Health Mail");
-            bool pendingHealthMail = healthMail?.IsInteractable() == true;
-            if (pendingHealthMail)
-            {
-                advance.onClick.Invoke();
-                Require((DateTime)date.GetValue(home) == finalMatchDay &&
-                    CareerButton(home, "Acknowledge Player Health Mail")?.IsInteractable() == true,
-                    "The season must stay on its last match date until the required health mail receives a response.");
-            }
-            var finishCalendar = ContinueSummer2019Calendar(home, advance, close);
+            var finishCalendar = ContinueToSeasonSettlement(home, advance, close);
             while (finishCalendar.MoveNext())
                 yield return finishCalendar.Current;
             var (finalReload, finalDate) = Reload(restored, close);
@@ -320,8 +311,6 @@ namespace ESportsClub.Editor
             Require(followingFixture == null || (followingFixture.IsPromotionPlayoff || followingFixture.IsRelegationPlayoff) &&
                 followingFixture.Date == new DateTime(2017, 11, 28, 11, 0, 0),
                 "The ordinary summer schedule must end before the original November 28 playoffs.");
-            if (pendingHealthMail)
-                Debug.Log($"Summer division {leagueId} passed the required health mail gate and closed on {close:yyyy-MM-dd}.");
             foreach (int other in otherDivisions)
             {
                 var companion = finalReload.GetSummerStandings(other, finalDate);
@@ -335,6 +324,27 @@ namespace ESportsClub.Editor
             }
             Debug.Log($"Domestic summer world passed with active {leagueId}: 264 other-division AI results and both final tables persisted.");
             Debug.Log($"Summer division {leagueId} passed: July payroll, August 3 native player and five AI matches, 22 native BO1s and 110 AI fixtures, November 26 close and two-season reload.");
+        }
+
+        private static IEnumerator ContinueToSeasonSettlement(LegacyOpeningHomeView home, Button advance, DateTime close)
+        {
+            var lastMatchDay = close.AddDays(-1);
+            var currentDate = typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Internal);
+            bool pendingHealthMail = CareerButton(home, "Acknowledge Player Health Mail")?.IsInteractable() == true;
+            if (pendingHealthMail)
+            {
+                advance.onClick.Invoke();
+                Require((DateTime)currentDate.GetValue(home) == lastMatchDay &&
+                    CareerButton(home, "Acknowledge Player Health Mail")?.IsInteractable() == true,
+                    "The season must stay on its last match date until the required health mail receives a response.");
+                Debug.Log($"The original health mail stopped season closure on {lastMatchDay:yyyy-MM-dd}.");
+            }
+
+            var finishCalendar = ContinueSummer2019Calendar(home, advance, close);
+            while (finishCalendar.MoveNext())
+                yield return finishCalendar.Current;
+            if (pendingHealthMail)
+                Debug.Log($"The season reached {close:yyyy-MM-dd} after the required health mail was acknowledged.");
         }
 
         private static void StartNativeMatch(LegacyOpeningHomeView home, int seed)
