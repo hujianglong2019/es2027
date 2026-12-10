@@ -1,0 +1,531 @@
+{
+  "story": [
+    {
+      "id": "qualifier:morning",
+      "actor": 16,
+      "text": "比赛马上就要开始了。怎么样，准备好了吗？",
+      "next": [
+        "qualifier:morning:8"
+      ]
+    },
+    {
+      "id": "qualifier:morning:8",
+      "actor": 21,
+      "text": "还好吧……应该不会影响发挥。",
+      "next": [
+        "qualifier:morning:10"
+      ]
+    },
+    {
+      "id": "qualifier:morning:10",
+      "actor": 17,
+      "text": "额……",
+      "next": [
+        "qualifier:morning:12"
+      ]
+    },
+    {
+      "id": "qualifier:morning:12",
+      "actor": 19,
+      "text": "哦，FFFFire你也会紧张吗？昨天看起来还信心满满的。",
+      "next": [
+        "qualifier:morning:14"
+      ]
+    },
+    {
+      "id": "qualifier:morning:14",
+      "actor": 20,
+      "text": "第一次打正式比赛吧？很正常，以后就习惯了。",
+      "next": [
+        "qualifier:morning:16"
+      ]
+    },
+    {
+      "id": "qualifier:morning:16",
+      "actor": 17,
+      "text": "胡说，谁紧张了？我只是早饭吃多了撑到了而已！",
+      "next": [
+        "qualifier:morning:18"
+      ]
+    },
+    {
+      "id": "qualifier:morning:18",
+      "actor": 18,
+      "text": "哦，FFFFire你不用多想，你只要稳住上路就好，敌人我会解决的！",
+      "next": [
+        "qualifier:morning:20"
+      ]
+    },
+    {
+      "id": "qualifier:morning:20",
+      "actor": 17,
+      "text": "开玩笑，我要打的他们落花流水！",
+      "next": [
+        "qualifier:morning:22"
+      ]
+    },
+    {
+      "id": "qualifier:morning:22",
+      "actor": 16,
+      "text": "很不错，大家的心态都还不错，比赛前有点紧张感才好。",
+      "next": [
+        "qualifier:morning:24"
+      ]
+    },
+    {
+      "id": "qualifier:morning:24",
+      "actor": 16,
+      "text": "上吧，赢下这场比赛，不要让我们成为史上最短命战队啊。",
+      "next": [
+        "qualifier:lineup"
+      ]
+    },
+    {
+      "id": "qualifier:win",
+      "actor": 17,
+      "text": "哇~~~~~~赢了耶！哇~~~~~",
+      "next": [
+        "qualifier:win:4"
+      ]
+    },
+    {
+      "id": "qualifier:win:4",
+      "actor": 18,
+      "text": "嘿，你也太夸张了。",
+      "next": [
+        "qualifier:win:6"
+      ]
+    },
+    {
+      "id": "qualifier:win:6",
+      "actor": 17,
+      "text": "哈哈哈，当然高兴啊，这是我成为职业选手第一次胜利啊~",
+      "next": [
+        "qualifier:win:8"
+      ]
+    },
+    {
+      "id": "qualifier:win:8",
+      "actor": 16,
+      "text": "我们去吃顿好的庆祝一下，今天老板请客！",
+      "next": [
+        "qualifier:win:10"
+      ]
+    },
+    {
+      "id": "qualifier:win:10",
+      "actor": 19,
+      "text": "走走，快，一说到吃的我就饿了！",
+      "next": [
+        "qualifier:win:12"
+      ]
+    },
+    {
+      "id": "qualifier:win:12",
+      "actor": 0,
+      "text": "众人离开了场馆",
+      "next": [
+        "qualifier:win:noon"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon",
+      "action": "CareerCalendarTransition",
+      "next": []
+    },
+    {
+      "id": "qualifier:win:noon:story",
+      "actor": 19,
+      "text": "哇，好吃，这边烧烤的手艺真地道。",
+      "next": [
+        "qualifier:win:noon:8"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:8",
+      "actor": 19,
+      "text": "再给我来个串烤鸡翅！",
+      "next": [
+        "qualifier:win:noon:10"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:10",
+      "actor": 16,
+      "text": "这家店可是最有名的一家烧烤店，我打职业的时候就经常来光顾了。",
+      "next": [
+        "qualifier:win:noon:12"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:12",
+      "actor": 16,
+      "text": "你们今天表现的很不错。",
+      "next": [
+        "qualifier:win:noon:14"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:14",
+      "actor": 16,
+      "text": "当时我在场下，看到你们那个漂亮的团战，我就知道，你们一定会拿下这场比赛！",
+      "next": [
+        "qualifier:win:noon:16"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:16",
+      "actor": 20,
+      "text": "都是大家发挥的好。",
+      "next": [
+        "qualifier:win:noon:18"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:18",
+      "actor": 21,
+      "text": "恩,我当时也觉得应该可以赢了。",
+      "next": [
+        "qualifier:win:noon:20"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:20",
+      "actor": 17,
+      "text": "Anword你太没自信了，比赛还没开始，我就有赢的预感了。",
+      "next": [
+        "qualifier:win:noon:22"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:22",
+      "actor": 17,
+      "text": "哈哈哈，这时候来口烤豆腐，最合适了！",
+      "next": [
+        "qualifier:win:noon:24"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:24",
+      "actor": 17,
+      "text": "哇~~~~好烫、好烫、",
+      "next": [
+        "qualifier:win:noon:26"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:26",
+      "actor": 17,
+      "text": "呼呼~呼~呼~呼~~~~",
+      "next": [
+        "qualifier:win:noon:28"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:28",
+      "actor": 18,
+      "text": "说大话遭报应了吧。",
+      "next": [
+        "qualifier:win:noon:30"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:30",
+      "actor": 18,
+      "text": "嘿，比赛前你可是僵硬的话都不会说了~",
+      "next": [
+        "qualifier:win:noon:32"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:32",
+      "actor": 18,
+      "text": "嘿，当时是有点向个木头人啊。",
+      "next": [
+        "qualifier:win:noon:34"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:34",
+      "actor": 17,
+      "text": "都说了我当时只是早饭吃太多了，我哪里会紧张，绝对没可能的~",
+      "next": [
+        "qualifier:win:noon:36"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:36",
+      "actor": 21,
+      "text": "啊……FFFFire,你串上的豆腐要掉了。",
+      "next": [
+        "qualifier:win:noon:38"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:38",
+      "actor": 17,
+      "text": "哇~~~~烫！烫！烫！烫！烫！！！！",
+      "next": [
+        "qualifier:win:noon:40"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:40",
+      "actor": 0,
+      "text": "大家一边吃一边庆祝比赛的胜利。",
+      "next": [
+        "qualifier:win:noon:42"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:42",
+      "actor": 16,
+      "text": "天色渐暗……",
+      "next": [
+        "qualifier:win:noon:44"
+      ]
+    },
+    {
+      "id": "qualifier:win:noon:44",
+      "actor": 0,
+      "text": "大家吃饱后回到了基地训练室。",
+      "next": [
+        "qualifier:win:base:story"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:story",
+      "actor": 25,
+      "text": "你们来啦，介绍一下，这个是本市的MOBA官方赛事经理，{npc:12:name}经理。",
+      "next": [
+        "qualifier:win:base:8"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:8",
+      "actor": 25,
+      "text": "我们战队的筹备，他也帮了不少忙。",
+      "next": [
+        "qualifier:win:base:10"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:10",
+      "actor": 12,
+      "text": "你们好，我今天在赛场看到了你们的比赛，表现的相当出色啊。",
+      "next": [
+        "qualifier:win:base:12"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:12",
+      "actor": 12,
+      "text": "不愧是{npc:16:name}教练带的队伍。",
+      "next": [
+        "qualifier:win:base:14"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:14",
+      "actor": 16,
+      "text": "全靠他们自己，今天每个人都发挥的不错。",
+      "next": [
+        "qualifier:win:base:16"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:16",
+      "actor": 16,
+      "text": "我们战队新建不久，今后还需要你多多照顾。",
+      "next": [
+        "qualifier:win:base:18"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:18",
+      "actor": 12,
+      "text": "和比赛相关的，只要能帮上忙，尽管找我。",
+      "next": [
+        "qualifier:win:base:20"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:20",
+      "actor": 12,
+      "text": "我今天还有一些工作，就先走一步了。",
+      "next": [
+        "qualifier:win:base:22"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:22",
+      "actor": 12,
+      "text": "你们有事直接联系我。",
+      "next": [
+        "qualifier:win:base:24"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:24",
+      "actor": 0,
+      "text": "moba经理离开了。",
+      "next": [
+        "qualifier:win:base:26"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:26",
+      "actor": 20,
+      "text": "哦，看来我们的表现已经引起一些关注了。",
+      "next": [
+        "qualifier:win:base:28"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:28",
+      "actor": 17,
+      "text": "是吧，我就觉得我们今天表现很出色！",
+      "next": [
+        "qualifier:win:base:30"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:30",
+      "actor": 25,
+      "text": "确实很出色，新组建的战队能够击败稳定的职业队伍是不容易的。",
+      "next": [
+        "qualifier:win:base:32"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:32",
+      "actor": 25,
+      "text": "我们战队的未来很值得期待！",
+      "next": [
+        "qualifier:win:base:34"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:34",
+      "actor": 25,
+      "text": "今天你们也累了，早点休息吧。",
+      "next": [
+        "qualifier:win:base:36"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:36",
+      "actor": 25,
+      "text": "有事联系我。",
+      "next": [
+        "qualifier:win:base:38"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:38",
+      "actor": 0,
+      "text": "{npc:25:name}离开了。",
+      "next": [
+        "qualifier:win:base:40"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:40",
+      "actor": 16,
+      "text": "今天大家都累了，洗漱一下早点休息吧。",
+      "next": [
+        "qualifier:win:base:42"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:42",
+      "actor": 16,
+      "text": "你们的房间在楼上，今天好好休息，明天我们就要开始正式训练了。",
+      "next": [
+        "qualifier:win:base:44"
+      ]
+    },
+    {
+      "id": "qualifier:win:base:44",
+      "actor": 0,
+      "text": "今天你已经很累了，洗漱之后直接就上床睡觉了。",
+      "next": [
+        "qualifier:win:next"
+      ]
+    },
+    {
+      "id": "qualifier:win:next",
+      "action": "QualifierNextDay",
+      "next": []
+    },
+    {
+      "id": "qualifier:loss",
+      "actor": 25,
+      "text": "资格赛的对手这么的弱，你们都能输！",
+      "next": [
+        "qualifier:loss:4"
+      ]
+    },
+    {
+      "id": "qualifier:loss:4",
+      "actor": 25,
+      "text": "这样我真的没法和投资人说了",
+      "next": [
+        "qualifier:loss:6"
+      ]
+    },
+    {
+      "id": "qualifier:loss:6",
+      "actor": 25,
+      "text": "我们还是就此解散吧",
+      "next": [
+        "qualifier:loss:game-over"
+      ]
+    },
+    {
+      "id": "qualifier:loss:game-over",
+      "actor": 0,
+      "text": "游戏结束",
+      "next": [
+        "qualifier:loss:options"
+      ]
+    },
+    {
+      "id": "qualifier:loss:options",
+      "action": "QualifierEndingOptions",
+      "next": [
+        "qualifier:loss:options",
+        "qualifier:loss:options",
+        "qualifier:loss:options"
+      ],
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ]
+    },
+    {
+      "id": "qualifier:next-morning",
+      "actor": 0,
+      "text": "今天是周末休息日，不安排训练。",
+      "next": [
+        "qualifier:next-morning:4"
+      ]
+    },
+    {
+      "id": "qualifier:next-morning:4",
+      "actor": 0,
+      "text": "去四处走走放松一下吧。",
+      "next": [
+        "calendar:noon:transition"
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": 12,
+      "name": "罗涵",
+      "nickname": "罗涵"
+    }
+  ]
+}
