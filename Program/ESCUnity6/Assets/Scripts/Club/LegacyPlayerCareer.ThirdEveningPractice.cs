@@ -165,11 +165,14 @@ namespace ESportsClub.Club
         private PracticeResultProgress OpeningPracticeResult => IsFollowUpMatch ? current.eveningPractice.openingResult : current.practiceResult;
         private PracticeProgress OpeningPracticeLineup => IsFollowUpMatch ? current.eveningPractice.openingPractice : current.practice;
 
-        internal float EveningPracticeExperience(int member) => EveningPracticeReceipts.Sum(receipt =>
+        private static float EveningPracticeExperience(Checkpoint save, int member) =>
+            save.eveningPractice.receipts?.Sum(receipt => ExperienceFor(receipt, member)) ?? 0f;
+
+        private static float ExperienceFor(EveningPracticeReceipt receipt, int member)
         {
             int index = Array.IndexOf(receipt.starters, member);
             return index < 0 ? 0f : receipt.experience[index];
-        });
+        }
 
         internal int SettledPracticeUnderstanding(int hero) =>
             hero == 0 ? 0 : (OpeningPracticeResult.tick > 0 && OpeningPracticeResult.Won && RewardHero(OpeningPracticeLineup) == hero ? 1 : 0) +

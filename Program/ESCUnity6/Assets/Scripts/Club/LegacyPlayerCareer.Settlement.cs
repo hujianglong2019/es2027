@@ -96,17 +96,25 @@ namespace ESportsClub.Club
             ? PracticeExperienceFor(ActivePracticeOpponent, result.Won, current.practice, member,
                 IsFollowUpMatch ? SettledMemberLevel : OriginalMemberLevel) : 0f;
 
-        internal float SettledPracticeExperience(int member) => OpeningPracticeExperience(member) + EveningPracticeExperience(member) + QualifierExperience(member);
-
-        private float OpeningPracticeExperience(int member) => OpeningPracticeResult.tick != 0
-            ? PracticeExperienceFor(Practice, OpeningPracticeResult.Won, OpeningPracticeLineup, member, OriginalMemberLevel) : 0f;
-
-        private int OriginalMemberLevel(int id) => id == 0 ? PlayerRole.level : PracticeMember(id).level;
-
-        internal int SettledMemberLevel(int member)
+        private static float SettledPracticeExperience(Checkpoint save, int member)
         {
-            int level = OriginalMemberLevel(member);
-            float experience = AccumulatedExperience(member);
+            bool followUp = IsFollowUpMatchNode(save.node);
+            var opening = followUp ? save.eveningPractice.openingPractice : save.practice;
+            var firstResult = followUp ? save.eveningPractice.openingResult : save.practiceResult;
+            float openingXp = firstResult.tick != 0
+                ? PracticeExperienceFor(Practice, firstResult.Won, opening, member, id => OriginalMemberLevel(save, id)) : 0f;
+            return openingXp + EveningPracticeExperience(save, member) + QualifierExperience(save.qualifier, member);
+        }
+
+        private static int OriginalMemberLevel(Checkpoint save, int id) =>
+            id == 0 ? Original.roles[save.position].level : Practice.squad.Single(member => member.id == id).level;
+
+        private int OriginalMemberLevel(int id) => OriginalMemberLevel(current, id);
+
+        internal int SettledMemberLevel(int member) => LevelAfterExperience(OriginalMemberLevel(member), AccumulatedExperience(member));
+
+        private static int LevelAfterExperience(int level, float experience)
+        {
             while (experience >= ExperienceForLevel(level))
             {
                 experience -= ExperienceForLevel(level);

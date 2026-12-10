@@ -11,17 +11,20 @@ namespace ESportsClub.Club
         private const int QualifierDayOffset = 5;
         private const int QualifierWeekendOffset = 6;
         private const int QualifierMoney = 500;
+        private const int AbilityPointsPerLevel = 3;
         private const string QualifierPrefix = "qualifier:";
         private const string QualifierLineup = "qualifier:lineup";
         private const string QualifierMorning = "qualifier:morning";
         private const string QualifierWin = "qualifier:win";
         private const string QualifierLoss = "qualifier:loss";
+        private const string QualifierLevelUp = "qualifier:win:level-up";
+        private const string QualifierAllocation = "qualifier:win:allocate";
 
         [Serializable]
         internal struct QualifierProgress
         {
             public int seed, hero, priorLadderGames;
-            public int[] starters;
+            public int[] starters, allocatedAbility;
             public float[] experience;
             public PracticeResultProgress result;
         }
@@ -36,7 +39,8 @@ namespace ESportsClub.Club
         private static QualifierStoryDefinition qualifierStory;
         private static QualifierStoryDefinition OriginalQualifierStory => qualifierStory ??=
             JsonUtility.FromJson<QualifierStoryDefinition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/story").text);
-        private static IEnumerable<StoryNode> QualifierNodes => OriginalQualifierStory.story.Concat(QualifierMatchNodes);
+        private static IEnumerable<StoryNode> QualifierNodes => OriginalQualifierStory.story.Concat(QualifierMatchNodes)
+            .Concat(QualifierAwardNodes);
 
         private static PracticeDefinition qualifierOpponent;
         private static PracticeDefinition QualifierOpponent
@@ -65,6 +69,12 @@ namespace ESportsClub.Club
             PracticeNode("tactics", "PracticeTactics", "chess", QualifierPrefix),
             PracticeNode("chess", "PracticeChess", "result", QualifierPrefix),
             PracticeNode("result", "PracticeResult", "win", QualifierPrefix)
+        };
+
+        private static readonly StoryNode[] QualifierAwardNodes =
+        {
+            new() { id = QualifierLevelUp, text = "等级上升了。", next = new[] { QualifierAllocation } },
+            new() { id = QualifierAllocation, action = "QualifierAllocatePoints", next = new[] { QualifierWin } }
         };
 
         private static bool IsQualifierStory(string node) => node.StartsWith(QualifierPrefix, StringComparison.Ordinal);
@@ -100,7 +110,10 @@ namespace ESportsClub.Club
                 starters = starters, priorLadderGames = LadderHistory.Count,
                 experience = result.Won ? starters.Select(PracticeExperienceReward).ToArray() : new float[starters.Length]
             };
-            RestoreOpeningMatch(next, result.Won ? QualifierWin : QualifierLoss);
+            string destination = QualifierLoss;
+            if (result.Won)
+                destination = HasQualifierLevelUp(next) ? QualifierLevelUp : QualifierWin;
+            RestoreOpeningMatch(next, destination);
         }
 
         internal bool TryRetryQualifier()
@@ -113,13 +126,46 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private float QualifierExperience(int member)
+        private static float QualifierExperience(QualifierProgress qualifier, int member)
         {
-            if (!QualifiedForPreliminaries)
+            if (qualifier.seed == 0 || !qualifier.result.Won)
                 return 0;
-            int index = Array.IndexOf(current.qualifier.starters, member);
-            return index < 0 ? 0 : current.qualifier.experience[index];
+            int index = Array.IndexOf(qualifier.starters, member);
+            return index < 0 ? 0 : qualifier.experience[index];
         }
+
+        private static bool HasQualifierLevelUp(Checkpoint save)
+        {
+            int startingLevel = OriginalMemberLevel(save, 0);
+            float matchExperience = QualifierExperience(save.qualifier, 0);
+            float afterLaterLadder = save.ladder.history?.Skip(save.qualifier.priorLadderGames).Sum(receipt => receipt.experience) ?? 0;
+            float afterLaterFriendlies = save.eveningPractice.receipts?.Where(receipt => receipt.dayOffset > QualifierDayOffset)
+                .Sum(receipt => ExperienceFor(receipt, 0)) ?? 0;
+            float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies;
+            return LevelAfterExperience(startingLevel, afterMatch) > LevelAfterExperience(startingLevel, afterMatch - matchExperience);
+        }
+
+        internal float CareerBattleAbility(int index) =>
+            PlayerRole.baseAbility[index] + (current.qualifier.allocatedAbility is { Length: 5 } increases ? increases[index] : 0);
+
+        internal int AvailableAbilityPoints =>
+            (SettledMemberLevel(0) - OriginalMemberLevel(0)) * AbilityPointsPerLevel -
+            (current.qualifier.allocatedAbility?.Sum() ?? 0);
+
+        internal bool TryFinishQualifierAllocation(int[] increases)
+        {
+            if (Node.id != QualifierAllocation || !ValidAbilityIncreases(increases, current.position) ||
+                increases.Sum() > AvailableAbilityPoints)
+                return false;
+            var next = current;
+            next.qualifier.allocatedAbility = (int[])increases.Clone();
+            Commit(next, QualifierWin);
+            return true;
+        }
+
+        private static bool ValidAbilityIncreases(int[] increases, int role) =>
+            increases is { Length: 5 } && increases.Select((value, index) => (value, index))
+                .All(item => item.value >= 0 && item.value <= 100 - (int)Original.roles[role].baseAbility[item.index]);
 
         private static int QualifierUnderstanding(Checkpoint save, int hero) =>
             save.qualifier.seed != 0 && save.qualifier.result.Won && save.qualifier.hero == hero ? 1 : 0;
@@ -132,6 +178,7 @@ namespace ESportsClub.Club
             if (!wonStage && !lostStage)
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
                     (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
+                    (match.allocatedAbility?.Length ?? 0) == 0 &&
                     match.result.Equals(default(PracticeResultProgress));
             if (match.result.Won != wonStage || !ValidFinishedPractice(match.result, match.seed, float.MaxValue) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
@@ -141,11 +188,21 @@ namespace ESportsClub.Club
                 save.eveningPractice.receipts?.Any(receipt => receipt.seed == match.seed) == true)
                 return false;
             if (lostStage)
-                return match.experience.All(value => value == 0f);
+                return match.experience.All(value => value == 0f) && (match.allocatedAbility?.Length ?? 0) == 0;
             var awards = match.experience.Where(value => value > 0).ToArray();
-            return match.experience.All(value => value >= 0 && value <= float.MaxValue) &&
-                (awards.Length == 0 || awards.All(value =>
-                    Mathf.Approximately(value, PracticeExperiencePool(QualifierOpponent, true) / awards.Length)));
+            if (!match.experience.All(value => value >= 0 && value <= float.MaxValue) ||
+                (awards.Length != 0 && !awards.All(value =>
+                    Mathf.Approximately(value, PracticeExperiencePool(QualifierOpponent, true) / awards.Length))))
+                return false;
+
+            bool allocating = save.node is QualifierLevelUp or QualifierAllocation;
+            bool leveled = HasQualifierLevelUp(save);
+            if (allocating || !leveled)
+                return (match.allocatedAbility?.Length ?? 0) == 0 && (!allocating || leveled);
+
+            int initialLevel = OriginalMemberLevel(save, 0);
+            int earned = (LevelAfterExperience(initialLevel, AccumulatedExperience(save, 0)) - initialLevel) * AbilityPointsPerLevel;
+            return ValidAbilityIncreases(match.allocatedAbility, save.position) && match.allocatedAbility.Sum() <= earned;
         }
     }
 }

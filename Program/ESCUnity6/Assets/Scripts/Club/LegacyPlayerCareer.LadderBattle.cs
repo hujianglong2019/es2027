@@ -66,7 +66,7 @@ namespace ESportsClub.Club
                     hero = attempt.hero;
                     roleLevel = playerLevel;
                     configuredLevel = PlayerRole.level;
-                    ability = PlayerRole.baseAbility;
+                    ability = Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray();
                     growth = PlayerRole.addAbilityPerLevel;
                     skills = PlayerRole.skills;
                     talents = PlayerRole.talents;

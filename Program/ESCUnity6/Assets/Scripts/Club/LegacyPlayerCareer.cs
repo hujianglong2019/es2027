@@ -165,7 +165,7 @@ namespace ESportsClub.Club
                 "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial" or
                 "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial" or "PracticeDuty" or "PracticeTalents" or "PracticeTactics" or "PracticeChess" or
                 "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening" or
-                "CareerCalendarTransition" or "QualifierEndingOptions")
+                "CareerCalendarTransition" or "QualifierEndingOptions" or "QualifierAllocatePoints")
                 return false;
             if (node.next[choice] == QualifierLineup)
                 return BeginQualifier();

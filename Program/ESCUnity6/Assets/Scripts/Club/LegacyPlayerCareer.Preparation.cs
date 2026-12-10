@@ -210,7 +210,8 @@ namespace ESportsClub.Club
                     return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick.HeroId, skill, learnedEffect,
                         side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot),
                         side == 0 && IsFollowUpMatch ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level,
-                        memberId == 0 ? PlayerRole.baseAbility : member.ability, member.spirit, member.stressLimit);
+                        memberId == 0 ? Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray() : member.ability,
+                        member.spirit, member.stressLimit);
                 }).ToArray();
             }
         }

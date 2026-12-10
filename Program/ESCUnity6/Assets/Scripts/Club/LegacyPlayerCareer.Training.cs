@@ -56,12 +56,17 @@ namespace ESportsClub.Club
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
         internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? Training.plan.stamina : 0) - LadderSpentStamina;
         internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
-        internal float AccumulatedExperience(int memberId)
+        internal float AccumulatedExperience(int memberId) => AccumulatedExperience(current, memberId);
+
+        private static float AccumulatedExperience(Checkpoint save, int memberId)
         {
-            int completed = (current.training.settled ? 1 : 0) + (current.morningTraining.settled ? 1 : 0);
-            return (TeamMembers().Contains(memberId) ? completed * Training.plan.exp : 0) +
-                (IsThirdDay(Node.id) ? SettledPracticeExperience(memberId) + LadderExperience(memberId) +
-                    CalendarTrainingExperience(memberId) : 0f);
+            if (memberId != 0 && !Original.roster.Contains(memberId))
+                return 0;
+            int completed = (save.training.settled ? 1 : 0) + (save.morningTraining.settled ? 1 : 0);
+            float training = completed * Training.plan.exp;
+            return !IsThirdDay(save.node) ? training : training + SettledPracticeExperience(save, memberId) +
+                (save.ladder.history?.Sum(receipt => receipt.experience) ?? 0f) +
+                CalendarTrainingExperience(save.calendar, memberId);
         }
 
         internal int HeroUnderstanding(int heroId) => GrossHeroUnderstanding(current, heroId) - SpecificResearchSpent(heroId);

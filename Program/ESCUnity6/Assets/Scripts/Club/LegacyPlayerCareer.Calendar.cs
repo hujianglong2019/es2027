@@ -137,11 +137,10 @@ namespace ESportsClub.Club
                 next.calendar.training.charged = true;
         }
 
-        private float CalendarTrainingExperience(int memberId)
+        private static float CalendarTrainingExperience(CareerCalendarProgress calendar, int memberId)
         {
-            int days = (current.calendar.priorTrainingHeroes?.Length ?? 0) + (current.calendar.training.settled ? 1 : 0);
-            return (TeamMembers().Contains(memberId) ? days * Training.plan.exp : 0) +
-                (current.calendar.trainingReward == memberId + 1 ? 20 : 0);
+            int days = (calendar.priorTrainingHeroes?.Length ?? 0) + (calendar.training.settled ? 1 : 0);
+            return days * Training.plan.exp + (calendar.trainingReward == memberId + 1 ? 20 : 0);
         }
 
         private int CalendarTrainingUnderstanding(int heroId) => CalendarTrainingUnderstanding(current, heroId);
