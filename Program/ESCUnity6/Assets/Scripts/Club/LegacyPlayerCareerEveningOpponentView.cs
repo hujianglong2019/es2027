@@ -15,7 +15,7 @@ namespace ESportsClub.Club
         private readonly GameObject root;
         private readonly ScrollRect scroll;
         private readonly Transform template;
-        private readonly Text detail;
+        private readonly Text detail, times;
         private readonly Button confirm, back;
         private readonly Sprite portrait;
         private readonly List<Transform> rows = new();
@@ -30,7 +30,11 @@ namespace ESportsClub.Club
             template = scroll.content.Find("Item");
             template.gameObject.SetActive(false);
 
-            detail = TextAt(root.transform, "Times");
+            times = TextAt(root.transform, "Times");
+            times.gameObject.name = "Player Career Daily Practice Remaining";
+            times.gameObject.SetActive(true);
+            times.verticalOverflow = VerticalWrapMode.Overflow;
+            detail = Object.Instantiate(times, times.transform.parent, false);
             detail.gameObject.name = "Player Career Evening Opponent Member";
             detail.supportRichText = false;
             detail.gameObject.SetActive(true);
@@ -59,7 +63,7 @@ namespace ESportsClub.Club
             Hide();
         }
 
-        internal void Show(IReadOnlyList<Team> availableTeams, Func<int, bool> hasDefeated)
+        internal void Show(IReadOnlyList<Team> availableTeams, Func<int, bool> hasDefeated, int remaining = LegacyPlayerCareer.DailyFriendlyAllowance)
         {
             teams = availableTeams;
             root.transform.SetAsLastSibling();
@@ -74,7 +78,8 @@ namespace ESportsClub.Club
                 rows[index].gameObject.SetActive(false);
             selected = -1;
             detail.text = "";
-            confirm.interactable = teams.Count > 0;
+            times.text = $"今天友谊赛可用次数 {remaining}/3";
+            confirm.interactable = teams.Count > 0 && remaining > 0;
             if (teams.Count > 0)
                 Select(0, 0);
             LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);

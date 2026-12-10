@@ -186,7 +186,7 @@ namespace ESportsClub.Club
                 opening.practice = openingState;
                 opening.practiceResult = openingResult;
                 if (!ValidPractice(opening) || !ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == save.practice.opponent) ||
-                    receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset) ||
+                    save.calendar.dayOffset > 0 && receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset) ||
                     receipts.Any(receipt => receipt.seed == save.practice.simulationSeed))
                     return false;
             }
