@@ -33,6 +33,7 @@ namespace ESportsClub.Club
             root = Rect("Original Player Career Coach Scene", parent, Vector2.zero, Vector2.one);
             var backdrop = Rect("Original Career Base Floor 1", root, Vector2.zero, Vector2.one).gameObject.AddComponent<RawImage>();
             backdrop.texture = Resources.Load<Texture2D>("PlayerCareer/Coach/base");
+            backdrop.raycastTarget = false;
             var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", root,
                 "Original Player Career Coach Dialogue", font);
             var subtitles = dialogue.transform.Find("SubtitlesGroup");
@@ -44,8 +45,12 @@ namespace ESportsClub.Club
             portrait = subtitles.Find("Portrait").gameObject;
             portrait.GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/Coach/portrait");
             arrow = subtitles.Find("WaitInput").gameObject;
-            next = AddButton("Advance Player Career Coach Dialogue", root, font, "继续",
-                new Vector2(.84f, .015f), new Vector2(.96f, .07f), NextLine);
+            var input = Rect("Advance Player Career Coach Dialogue", root, Vector2.zero, Vector2.one);
+            var hit = input.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            next = input.gameObject.AddComponent<Button>();
+            next.targetGraphic = hit;
+            next.onClick.AddListener(NextLine);
 
             options = (RectTransform)dialogue.transform.Find("DialogueOptionsGroup/Options");
             var original = options.Find("Option");
@@ -191,6 +196,7 @@ namespace ESportsClub.Club
         {
             options.parent.gameObject.SetActive(false);
             next.gameObject.SetActive(true);
+            next.transform.SetAsLastSibling();
             arrow.SetActive(true);
             lines = copy;
             line = 0;
