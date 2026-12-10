@@ -68,6 +68,8 @@ namespace ESportsClub.Club
                 var button = card.Find("Bg").GetComponent<Button>();
                 button.gameObject.name = $"Select Player Career Training Hero {id}";
                 button.onClick.AddListener(() => Choose(id));
+                foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = graphic == button.targetGraphic;
                 var sprite = Resources.Load<Sprite>(hero.portrait);
                 card.Find("Icon").GetComponent<Image>().sprite = sprite;
                 TextAt(card, "Name").text = hero.name;

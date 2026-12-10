@@ -7,6 +7,7 @@ using ESportsClub.Club;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -172,6 +173,23 @@ namespace ESportsClub.Editor
                 Click("Return to Player Career Training Plan");
                 Click("Confirm Player Career Training Plan");
                 ReopenStory();
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var tile = Control<Button>("Select Player Career Training Hero 28");
+                var tileRect = (RectTransform)tile.transform;
+                var canvas = tile.GetComponentInParent<Canvas>();
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(canvas.worldCamera, tileRect.TransformPoint(tileRect.rect.center))
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<Button>() == tile,
+                    $"Hero pointer {pointer.position}, screen {Screen.width}x{Screen.height}, " +
+                    $"tile bounds {tileRect.rect}, card bounds {((RectTransform)tileRect.parent).rect}, " +
+                    $"target {tile.targetGraphic?.name}/{tile.targetGraphic?.raycastTarget}, " +
+                    $"depth {tile.targetGraphic?.depth}, culled {tile.targetGraphic?.canvasRenderer.cull}, " +
+                    $"hits {string.Join(", ", hits.Take(8).Select(hit => hit.gameObject.name))}.");
                 Click("Select Player Career Training Hero 28");
                 Click("Confirm Player Career Training Hero");
                 Require(Stamina() == 90 && Understanding(28) == 0,
