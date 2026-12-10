@@ -53,11 +53,9 @@ namespace ESportsClub.Editor
                         "The configured opening must resolve the expected friendly or league BO1.");
                     if (friendly)
                     {
-                        Click(Bound<Button>(home, "continueButton"));
-                        double until = Time.realtimeSinceStartupAsDouble + TimeoutSeconds;
-                        while (!ShowsDueMatch(home, day) && Time.realtimeSinceStartupAsDouble < until)
-                            yield return null;
-                        Require(ShowsDueMatch(home, day), "Continue must open the scheduled Jan 22 friendly.");
+                        var opening = ContinueToPregame(home, league, day, requiredOpeningSponsors: true);
+                        while (opening.MoveNext())
+                            yield return opening.Current;
                     }
                     else
                     {
@@ -231,12 +229,9 @@ namespace ESportsClub.Editor
                     }
                     var next = league.GetNextPlayerFixture(day, _ => false);
                     Require(next != null && next.Date.Date > day, "The calendar must provide the next scheduled fixture.");
-                    Click(Bound<Button>(home, "continueButton"));
-                    double calendarUntil = Time.realtimeSinceStartupAsDouble + TimeoutSeconds;
-                    while (!ShowsDueMatch(home, next.Date.Date) && Time.realtimeSinceStartupAsDouble < calendarUntil)
-                        yield return null;
-                    Require(ShowsDueMatch(home, next.Date.Date),
-                        "The normal Continue button must advance past the settled match to the next pregame.");
+                    var following = ContinueToPregame(home, league, next.Date.Date, requiredMatchResult: true);
+                    while (following.MoveNext())
+                        yield return following.Current;
                     if (!friendly)
                     {
                         var afterContinue = league.GetStandings(next.Date);
@@ -288,6 +283,61 @@ namespace ESportsClub.Editor
                     RendersFullLabel(name) && RendersFullLabel(lastHits) && RendersFullLabel(gold),
                     "Each drafted starter must have a visible portrait and their own final statistics.");
             }
+        }
+
+        private static IEnumerator ContinueToPregame(LegacyOpeningHomeView home, LegacyOpeningLeague league,
+            DateTime day, bool requiredOpeningSponsors = false, bool requiredMatchResult = false)
+        {
+            var advance = Bound<Button>(home, "continueButton");
+            var dateProperty = typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Fields);
+            var openingSponsorDay = league.OpeningDate.AddDays(1);
+            bool signedOpeningSponsor = false, acknowledgedOpeningCupSponsor = false, acknowledgedResult = false;
+            double deadline = Time.realtimeSinceStartupAsDouble + TimeoutSeconds;
+            while (!ShowsDueMatch(home, day) && Time.realtimeSinceStartupAsDouble < deadline)
+            {
+                Button MailAction(string name) => home.GetComponentInChildren<LegacyOpeningMailbox>()?
+                    .GetComponentsInChildren<Button>().FirstOrDefault(button => button.name == name && button.IsInteractable());
+
+                var currentDay = (DateTime)dateProperty.GetValue(home);
+                if (MailAction("Confirm League Sponsor Mail") is { } sign)
+                {
+                    long before = league.Balance;
+                    Click(MailAction("Sign Sponsor Mail Offer 0"));
+                    Click(sign);
+                    Require(league.Balance > before && !sign.IsInteractable(),
+                        "Choosing and confirming an original league sponsor must actually sign the contract.");
+                    signedOpeningSponsor |= currentDay == openingSponsorDay;
+                }
+                else if (MailAction("Confirm Cup Sponsor Mail") is { } cup)
+                {
+                    Click(cup);
+                    acknowledgedOpeningCupSponsor |= currentDay == openingSponsorDay;
+                }
+                else if (MailAction("Confirm Match Result Mail") is { } result)
+                {
+                    Click(result);
+                    acknowledgedResult = true;
+                }
+                else if ((MailAction("Confirm Match Analysis Mail") ?? MailAction("Acknowledge Player Health Mail") ??
+                    MailAction("Acknowledge Social Mail")) is { } mail)
+                    Click(mail);
+                else if (advance.IsInteractable())
+                    Click(advance);
+                yield return null;
+            }
+
+            if (!ShowsDueMatch(home, day))
+            {
+                DateTime currentDay = (DateTime)dateProperty.GetValue(home);
+                string actions = string.Join(", ", home.GetComponentsInChildren<Button>()
+                    .Where(button => button.IsInteractable()).Select(button => button.name));
+                throw new InvalidOperationException(
+                    $"Expected the {day:yyyy-MM-dd} pregame after required mail. Stopped {currentDay:yyyy-MM-dd}: {actions}.");
+            }
+            Require(!requiredOpeningSponsors || signedOpeningSponsor && acknowledgedOpeningCupSponsor,
+                "The first friendly must follow both real sponsorship responses on the day after opening.");
+            Require(!requiredMatchResult || acknowledgedResult,
+                "Advancing to the next fixture must acknowledge the finished match's real result letter.");
         }
 
         private static bool ShowsDueMatch(LegacyOpeningHomeView home, DateTime date)
