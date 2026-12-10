@@ -432,6 +432,27 @@
     {
       "id": "practice:duty",
       "action": "PracticeDuty",
+      "next": [
+        "practice:talents"
+      ]
+    },
+    {
+      "id": "practice:talents",
+      "action": "PracticeTalents",
+      "next": [
+        "practice:tactics"
+      ]
+    },
+    {
+      "id": "practice:tactics",
+      "action": "PracticeTactics",
+      "next": [
+        "practice:chess"
+      ]
+    },
+    {
+      "id": "practice:chess",
+      "action": "PracticeChess",
       "next": []
     }
   ],

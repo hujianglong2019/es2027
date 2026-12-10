@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        // TeamData property order in the original mobaLineupData.teamInstruction.
+        internal enum PracticeTactic
+        {
+            JungleRoam, MidRoam, TopAttitude, MidAttitude, BottomAttitude, CustomLane,
+            LaneMask, Defense, KeyPeriod, Control
+        }
+
+        internal sealed class CareerPracticeChessSetup
+        {
+            internal int Seed { get; }
+            internal int OpponentId => Practice.id;
+            internal int BestOf => Practice.bestOf;
+            internal IReadOnlyList<PracticeChessMember> Blue { get; }
+            internal IReadOnlyList<PracticeChessMember> Red { get; }
+            internal IReadOnlyList<int> TeamInstruction { get; }
+
+            internal CareerPracticeChessSetup(int seed, PracticeChessMember[] blue, PracticeChessMember[] red,
+                IReadOnlyList<int> instructions) =>
+                (Seed, Blue, Red, TeamInstruction) =
+                    (seed, Array.AsReadOnly(blue), Array.AsReadOnly(red), instructions);
+        }
+
+        internal sealed class PracticeChessMember
+        {
+            internal int MemberId { get; }
+            internal int RoleId { get; }
+            internal int Position { get; }
+            internal int HeroId { get; }
+            internal int SkillIndex { get; }
+            internal int SkillId { get; }
+            internal int SkillEffectId { get; }
+            internal int Duty { get; }
+            internal int TalentId { get; }
+            internal int Level { get; }
+            internal IReadOnlyList<float> Ability { get; }
+
+            internal PracticeChessMember(int memberId, int roleId, int position,
+                LegacyPlayerCareerDraftRules.Decision pick, int duty, int talent, int level, float[] ability)
+            {
+                (MemberId, RoleId, Position, HeroId, Duty, TalentId, Level, Ability) =
+                    (memberId, roleId, position, pick.HeroId, duty, talent, level, Array.AsReadOnly(ability));
+                (SkillIndex, SkillId, SkillEffectId) = (pick.Skill?.index ?? 0, pick.Skill?.id ?? 0, pick.Skill?.effect ?? 0);
+            }
+        }
+
+        private static readonly int[] DefaultTactics = { 0, 3, 0, 0, 0, 0, 0, 0, 0, 1 };
+        private static readonly int[] DefaultLanes = { 0, 1, 1, 2, 2 };
+        private const int FirstSetupStage = 1, LastSetupStage = 3;
+        private const int ChessStage = 4;
+
+        internal IReadOnlyList<int> PracticeDuties => Array.AsReadOnly(current.practice.duties is { Length: > 0 }
+            ? current.practice.duties : LegacyPlayerCareerDraftRules.Original.slotDuties);
+        internal IReadOnlyList<int> PracticeCustomLanes => Array.AsReadOnly(current.practice.customLanes is { Length: > 0 }
+            ? current.practice.customLanes : DefaultLanes);
+        internal IReadOnlyList<int> PracticeTactics => Array.AsReadOnly(current.practice.tactics is { Length: > 0 }
+            ? current.practice.tactics : DefaultTactics);
+        internal int PracticeSetupUnlocked => Math.Max(current.practice.setupUnlocked, SetupStage(Node.id));
+
+        internal bool SetPracticeDuty(int position, int duty)
+        {
+            if (Node.action != "PracticeDuty" || (uint)position >= 5 || (uint)duty >= 5 || PracticeDuties[position] == duty ||
+                duty == 0 && PracticeDuties.Count(value => value == 0) == 2)
+                return false;
+            var next = current;
+            next.practice.duties = PracticeDuties.ToArray();
+            next.practice.duties[position] = duty;
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal LegacyPlayerCareerDraftRules.Decision PracticePick(int side, int position) =>
+            PracticeDraftDecisions.Single(pick => !pick.IsBan && pick.Side == side && pick.Slot == position);
+
+        internal IReadOnlyList<LegacyPlayerCareerDraftRules.Talent> PracticeOwnedTalents(int side, int position) =>
+            Array.AsReadOnly(RoleFor(side, position).talents);
+
+        internal bool PracticeTalentEligible(LegacyPlayerCareerDraftRules.Talent talent, int heroId) =>
+            MeetsHeroRequirement(talent, heroId);
+
+        internal int PracticeSelectedTalent(int side, int position)
+        {
+            if (MemberIdFor(side, position) == 0 && current.practice.talentChanged)
+                return current.practice.talent;
+            int hero = PracticePick(side, position).HeroId;
+            // All authored starting roles in this first practice own one talent.
+            return RoleFor(side, position).talents.FirstOrDefault(t => MeetsHeroRequirement(t, hero))?.id ?? 0;
+        }
+
+        internal bool SetPracticeTalent(int position, int talent)
+        {
+            if (Node.action != "PracticeTalents" || (uint)position >= 5 || MemberIdFor(0, position) != 0 ||
+                PracticeSelectedTalent(0, position) == talent ||
+                talent != 0 && !RoleFor(0, position).talents.Any(option => option.id == talent &&
+                    MeetsHeroRequirement(option, PracticePick(0, position).HeroId)))
+                return false;
+
+            var next = current;
+            next.practice.talentChanged = true;
+            next.practice.talent = talent;
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool SetPracticeTactic(PracticeTactic field, int value)
+        {
+            if (Node.action != "PracticeTactics" || field == PracticeTactic.LaneMask ||
+                !ValidTactic(field, value) || PracticeTactics[(int)field] == value)
+                return false;
+            var next = current;
+            next.practice.tactics = PracticeTactics.ToArray();
+            next.practice.tactics[(int)field] = value;
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool SetPracticeLane(int position, int lane)
+        {
+            if (Node.action != "PracticeTactics" || PracticeTactics[(int)PracticeTactic.CustomLane] == 0 ||
+                (uint)position >= 5 || lane < -1 || lane > 2 || PracticeCustomLanes[position] == lane)
+                return false;
+            var next = current;
+            next.practice.customLanes = PracticeCustomLanes.ToArray();
+            next.practice.customLanes[position] = lane;
+            next.practice.tactics = PracticeTactics.ToArray();
+            next.practice.tactics[(int)PracticeTactic.LaneMask] = LaneMask(next.practice.customLanes);
+            Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool OpenPracticeSetupStage(int stage)
+        {
+            if (SetupStage(Node.id) is < FirstSetupStage or > LastSetupStage ||
+                stage < FirstSetupStage || stage > PracticeSetupUnlocked || stage == SetupStage(Node.id))
+                return false;
+            var next = current;
+            next.practice.setupUnlocked = PracticeSetupUnlocked;
+            Commit(next, stage switch { 1 => "practice:duty", 2 => "practice:talents", _ => "practice:tactics" });
+            return true;
+        }
+
+        internal bool AdvancePracticePreparation()
+        {
+            int stage = SetupStage(Node.id);
+            if (stage is < FirstSetupStage or > LastSetupStage)
+                return false;
+            var next = current;
+            next.practice.setupUnlocked = Math.Min(LastSetupStage, Math.Max(PracticeSetupUnlocked, stage + 1));
+            Commit(next, Node.next[0]);
+            return true;
+        }
+
+        internal CareerPracticeChessSetup PracticeChessSetup
+        {
+            get
+            {
+                if (Node.action != "PracticeChess")
+                    return null;
+                var picks = PracticeDraftDecisions.Where(pick => !pick.IsBan).ToArray();
+                return new CareerPracticeChessSetup(current.practice.draftSeed, Team(0), Team(1), PracticeTactics);
+
+                PracticeChessMember[] Team(int side) => picks.Where(pick => pick.Side == side).OrderBy(pick => pick.Slot).Select(pick =>
+                {
+                    int memberId = MemberIdFor(side, pick.Slot);
+                    var member = PracticeMember(memberId);
+                    return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick,
+                        side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot),
+                        memberId == 0 ? PlayerRole.level : member.level, memberId == 0 ? PlayerRole.baseAbility : member.ability);
+                }).ToArray();
+            }
+        }
+
+        private int MemberIdFor(int side, int position) => side == 0 ? current.practice.lineup[position] : Practice.opponents[position].id;
+
+        private LegacyPlayerCareerDraftRules.SourceRole RoleFor(int side, int position)
+        {
+            int member = MemberIdFor(side, position);
+            int role = member == 0 ? PlayerRole.id : PracticeMember(member).role;
+            return LegacyPlayerCareerDraftRules.Original.roles.Single(config => config.id == role);
+        }
+
+        private static bool MeetsHeroRequirement(LegacyPlayerCareerDraftRules.Talent talent, int hero)
+        {
+            var champion = LegacyPlayerCareerDraftRules.Original.champions.Single(candidate => candidate.id == hero);
+            return talent.characters.All(champion.characters.Contains);
+        }
+
+        private static int SetupStage(string node) => node switch
+        {
+            "practice:duty" => FirstSetupStage,
+            "practice:talents" => 2,
+            "practice:tactics" => LastSetupStage,
+            "practice:chess" => ChessStage,
+            _ => 0
+        };
+
+        private static bool ValidPracticePreparation(Checkpoint save)
+        {
+            var state = save.practice;
+            int stage = SetupStage(save.node);
+            if (stage == 0)
+                return (state.duties?.Length ?? 0) == 0 && (state.tactics?.Length ?? 0) == 0 &&
+                    (state.customLanes?.Length ?? 0) == 0 && state.talent == 0 && !state.talentChanged && state.setupUnlocked == 0;
+            if (state.setupUnlocked < 0 || state.setupUnlocked > LastSetupStage ||
+                state.setupUnlocked != 0 && state.setupUnlocked < Math.Min(stage, LastSetupStage) ||
+                stage >= 2 && state.setupUnlocked == 0 ||
+                state.duties is { Length: > 0 } duties &&
+                    (duties.Length != 5 || duties.Any(value => (uint)value >= 5) || duties.Count(value => value == 0) > 2))
+                return false;
+            bool custom = state.customLanes is { Length: > 0 };
+            if (custom && (state.customLanes.Length != 5 || state.customLanes.Any(value => value < -1 || value > 2)) ||
+                state.tactics is { Length: > 0 } tactics && (state.setupUnlocked < LastSetupStage ||
+                    tactics.Length != DefaultTactics.Length ||
+                    tactics.Where((value, index) => !ValidTactic((PracticeTactic)index, value)).Any() ||
+                    tactics[(int)PracticeTactic.LaneMask] != (custom ? LaneMask(state.customLanes) : 0)) ||
+                custom && (state.tactics?.Length ?? 0) == 0)
+                return false;
+            if (!state.talentChanged)
+                return state.talent == 0;
+            int slot = Array.IndexOf(state.lineup, 0);
+            if (state.setupUnlocked < 2 || (uint)slot >= 5)
+                return false;
+            if (state.talent == 0)
+                return true;
+            int role = Original.roles[save.position].id;
+            int hero = LegacyPlayerCareerDraftRules.Play(state.draftSeed, state.lineup, role, state.draftTurn)
+                .Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
+            return LegacyPlayerCareerDraftRules.Original.roles.Single(config => config.id == role).talents
+                .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));
+        }
+
+        private static bool ValidTactic(PracticeTactic tactic, int value) => tactic switch
+        {
+            PracticeTactic.JungleRoam => (uint)value < 5,
+            PracticeTactic.MidRoam => value is >= 1 and <= 4,
+            PracticeTactic.TopAttitude or PracticeTactic.MidAttitude or PracticeTactic.BottomAttitude or PracticeTactic.Defense =>
+                (uint)value < 3,
+            PracticeTactic.KeyPeriod or PracticeTactic.Control or PracticeTactic.CustomLane => (uint)value < 2,
+            PracticeTactic.LaneMask => (uint)value < 1 << 15,
+            _ => false
+        };
+
+        private static int LaneMask(IReadOnlyList<int> lanes)
+        {
+            int mask = 0;
+            for (int slot = 0; slot < lanes.Count; slot++)
+                if (lanes[slot] >= 0)
+                    mask |= 1 << (lanes[slot] * 5 + slot);
+            return mask;
+        }
+    }
+}

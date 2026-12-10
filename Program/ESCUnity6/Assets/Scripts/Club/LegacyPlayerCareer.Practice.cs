@@ -32,7 +32,9 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct PracticeProgress
         {
-            public int opponent, draftSeed, draftTurn;
+            public int opponent, draftSeed, draftTurn, setupUnlocked, talent;
+            public bool talentChanged;
+            public int[] duties, tactics, customLanes;
             public int[] lineup, bans;
             public DraftMode mode;
             public HeroPreferences[] picks;
@@ -136,14 +138,14 @@ namespace ESportsClub.Club
         private static bool ValidPractice(Checkpoint save)
         {
             var state = save.practice;
-            if (save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial" or "practice:duty"))
+            if (SetupStage(save.node) == 0 && save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial"))
                 return state.opponent == 0 && (state.lineup?.Length ?? 0) == 0 && (state.bans?.Length ?? 0) == 0 &&
                     (state.picks?.Length ?? 0) == 0 && state.mode == DraftMode.FullAuto &&
-                    state.draftSeed == 0 && state.draftTurn == 0;
+                    state.draftSeed == 0 && state.draftTurn == 0 && ValidPracticePreparation(save);
             if (state.opponent != Practice.id || state.lineup == null ||
                 !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
                 !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
-                !ValidPracticeDraft(save.node, state))
+                !ValidPracticeDraft(save.node, state) || !ValidPracticePreparation(save))
                 return false;
             if (save.node == "practice:lineup")
                 return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
@@ -156,7 +158,7 @@ namespace ESportsClub.Club
         {
             "practice:tutorial" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
                 (state.draftTurn == 0 || state.draftSeed > 0),
-            "practice:duty" => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
+            "practice:duty" or "practice:talents" or "practice:tactics" or "practice:chess" => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
             _ => state.draftSeed == 0 && state.draftTurn == 0
         };
 
