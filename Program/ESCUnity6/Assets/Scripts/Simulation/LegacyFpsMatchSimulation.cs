@@ -38,6 +38,7 @@ namespace ESportsClub.Simulation
         private int overtime;
         private int defenseSide;
         private int roundTick;
+        private int ratingTickCount;
         private int roundTime;
         private int bombTime;
         private bool roundEnded;
@@ -110,6 +111,7 @@ namespace ESportsClub.Simulation
             foreach (Player player in reactionOrder)
                 if (player.IsAlive && player.Target != null && player.Target.IsAlive)
                     Fire(player, player.Target);
+            ratingTickCount++;
         }
 
         public LegacyFpsMatchFrame Capture()
@@ -140,8 +142,18 @@ namespace ESportsClub.Simulation
                 Mathf.CeilToInt(player.Health), player.Money, player.Kills, player.Deaths, player.Assists,
                 player.IsAlive && player.Weapon.Price > 0 ? player.Weapon.Name : "",
                 player.IsAlive ? pistol.Name : "", hasArmor ? Mathf.CeilToInt(player.Armor) : 0,
-                hasArmor && player.Helmet, hasKit, player.RoundSpend, equipment, player.Shots, player.Hits,
-                player.Headshots, player.HeadshotKills, player.Damage);
+                hasArmor && player.Helmet, hasKit, player.RoundSpend, player.TotalSpend, equipment, player.Shots, player.Hits,
+                player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player));
+        }
+
+        private float GetOriginalRating(Player player)
+        {
+            // Despite its original field name (_roundCount), the denominator advances at round start and after each live tick.
+            float time = ratingTickCount;
+            float killRating = player.Kills / time;
+            float survivalRating = (time - player.RatingDeaths) / time;
+            float multikillRating = player.CompletedRoundKillSquares / time;
+            return (killRating + 0.7f * survivalRating + multikillRating) / 2.7f;
         }
 
         private void AdvanceRound()
@@ -176,6 +188,7 @@ namespace ESportsClub.Simulation
             carrier = null;
             defuser = null;
             stageRound++;
+            ratingTickCount++;
 
             for (int side = 0; side < 2; side++)
             {
@@ -203,11 +216,13 @@ namespace ESportsClub.Simulation
                     player.Target = null;
                     player.LastTarget = null;
                     player.ShotStreak = 0;
+                    player.RoundKills = 0;
                     player.Moving = false;
                     Array.Clear(player.AttackerDamage, 0, player.AttackerDamage.Length);
                     int cashBeforeBuy = player.Money;
                     BuyEquipment(player, defense, resetEconomy);
                     player.RoundSpend = cashBeforeBuy - player.Money;
+                    player.TotalSpend += player.RoundSpend;
                 }
             }
         }
@@ -443,7 +458,10 @@ namespace ESportsClub.Simulation
                 return;
 
             target.Deaths++;
+            // CSPlayerCombat.Killed stores the killer's current death total in this original rating field.
+            target.RatingDeaths = attacker.Deaths;
             attacker.Kills++;
+            attacker.RoundKills++;
             if (headshot)
                 attacker.HeadshotKills++;
             Award(attacker, 300);
@@ -524,6 +542,10 @@ namespace ESportsClub.Simulation
                 Award(player, lossReward + (losingSide == OffenseSide && bombDefused ? 800 : 0));
             }
 
+            foreach (Player[] team in teams)
+                foreach (Player player in team)
+                    player.CompletedRoundKillSquares += player.RoundKills * player.RoundKills;
+
             lossStreak[winningSide] = 0;
             lossStreak[losingSide]++;
             stageScore[winningSide]++;
@@ -595,6 +617,10 @@ namespace ESportsClub.Simulation
             internal int Deaths;
             internal int Assists;
             internal int RoundSpend;
+            internal int TotalSpend;
+            internal int RatingDeaths;
+            internal int RoundKills;
+            internal int CompletedRoundKillSquares;
             internal int Shots;
             internal int Hits;
             internal int Headshots;

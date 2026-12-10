@@ -90,18 +90,20 @@ namespace ESportsClub.Simulation
         public bool HasHelmet { get; }
         public bool HasDefuseKit { get; }
         public int RoundSpend { get; }
+        public int TotalSpend { get; }
         public int EquipmentValue { get; }
         public int Shots { get; }
         public int Hits { get; }
         public int Headshots { get; }
         public int HeadshotKills { get; }
         public float Damage { get; }
+        public float Rating { get; }
         public bool IsAlive => Health > 0;
 
         internal LegacyFpsPlayerFrame(int side, int slot, LegacyFpsStarter starter, int x, int y, int health,
             int money, int kills, int deaths, int assists, string primaryWeapon, string secondaryWeapon,
-            int armor, bool hasHelmet, bool hasDefuseKit, int roundSpend, int equipmentValue, int shots, int hits,
-            int headshots, int headshotKills, float damage)
+            int armor, bool hasHelmet, bool hasDefuseKit, int roundSpend, int totalSpend, int equipmentValue, int shots, int hits,
+            int headshots, int headshotKills, float damage, float rating)
         {
             Side = side;
             Slot = slot;
@@ -120,12 +122,14 @@ namespace ESportsClub.Simulation
             HasHelmet = hasHelmet;
             HasDefuseKit = hasDefuseKit;
             RoundSpend = roundSpend;
+            TotalSpend = totalSpend;
             EquipmentValue = equipmentValue;
             Shots = shots;
             Hits = hits;
             Headshots = headshots;
             HeadshotKills = headshotKills;
             Damage = damage;
+            Rating = rating;
         }
     }
 
