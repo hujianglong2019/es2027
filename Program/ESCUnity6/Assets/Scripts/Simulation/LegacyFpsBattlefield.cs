@@ -4,26 +4,64 @@ using UnityEngine;
 
 namespace ESportsClub.Simulation
 {
+    public sealed class LegacyFpsMapDefinition
+    {
+        public int MapId { get; }
+        public string Name { get; }
+        public string TextureResourcePath => "UI/fps_" + Name;
+        internal string GridResourcePath => "Configuration/LegacyFps/" + Name;
+
+        internal LegacyFpsMapDefinition(int mapId, string name)
+        {
+            MapId = mapId;
+            Name = name;
+        }
+    }
+
     public sealed class LegacyFpsBattlefield
     {
-        private const string TrainPath = "Configuration/LegacyFps/train";
+        public const int DefaultMapId = 4;
+        // Original CfgFpsMap order and IDs used by map selection.
+        public static IReadOnlyList<LegacyFpsMapDefinition> AvailableMaps { get; } = Array.AsReadOnly(new[]
+        {
+            new LegacyFpsMapDefinition(1, "dust2"),
+            new LegacyFpsMapDefinition(2, "cache"),
+            new LegacyFpsMapDefinition(3, "mirage"),
+            new LegacyFpsMapDefinition(DefaultMapId, "train"),
+            new LegacyFpsMapDefinition(5, "inferno")
+        });
+
+        private readonly LegacyFpsMapDefinition definition;
         private readonly AStarUtils navigation;
         private readonly MapData data;
         private readonly List<Vector2Int>[] zones = new List<Vector2Int>[5];
 
-        public string Name => data.name;
+        public int MapId => definition.MapId;
+        public string Name => definition.Name;
+        public string TextureResourcePath => definition.TextureResourcePath;
         public int Width => data.width;
         public int Height => data.height;
         public int WalkableTileCount { get; }
 
-        // Converted structurally from Assets/StreamingAssets/FpsMapDataFile/train.data.
-        // The omitted cells in CSMap are blocked. Zones and tactic slot indices are original.
-        internal LegacyFpsBattlefield()
+        public static LegacyFpsMapDefinition GetMapDefinition(int mapId)
         {
-            TextAsset asset = Resources.Load<TextAsset>(TrainPath);
+            foreach (LegacyFpsMapDefinition map in AvailableMaps)
+                if (map.MapId == mapId)
+                    return map;
+            throw new ArgumentOutOfRangeException(nameof(mapId), mapId, "Unknown original FPS map.");
+        }
+
+        // Converted structurally from Assets/StreamingAssets/FpsMapDataFile/*.data.
+        // The omitted cells in CSMap are blocked. Zones and tactic slot indices are original.
+        internal LegacyFpsBattlefield(int mapId)
+        {
+            definition = GetMapDefinition(mapId);
+            TextAsset asset = Resources.Load<TextAsset>(definition.GridResourcePath);
             if (asset == null)
-                throw new InvalidOperationException($"Missing original FPS grid at {TrainPath}.");
+                throw new InvalidOperationException($"Missing original FPS grid at {definition.GridResourcePath}.");
             data = JsonUtility.FromJson<MapData>(asset.text);
+            if (data.name != definition.Name)
+                throw new InvalidOperationException($"FPS map ID {mapId} does not match grid {data.name}.");
             navigation = new AStarUtils(Width, Height);
 
             var passable = new bool[Width, Height];
@@ -133,7 +171,7 @@ namespace ESportsClub.Simulation
             foreach (Tactic tactic in tactics)
                 if (tactic.id == tacticId.Value)
                     return tactic;
-            throw new ArgumentException($"Unknown original Train tactic {tacticId.Value}.");
+            throw new ArgumentException($"Unknown original {Name} tactic {tacticId.Value} for the selected side.", nameof(tacticId));
         }
 
         [Serializable]

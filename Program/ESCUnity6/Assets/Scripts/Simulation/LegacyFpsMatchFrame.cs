@@ -31,6 +31,7 @@ namespace ESportsClub.Simulation
     public sealed class LegacyFpsMatchInput
     {
         public int Seed { get; }
+        public int MapId { get; }
         public IReadOnlyList<LegacyFpsStarter> First { get; }
         public IReadOnlyList<LegacyFpsStarter> Second { get; }
         public int? FirstDefenseTacticId { get; }
@@ -40,9 +41,11 @@ namespace ESportsClub.Simulation
 
         public LegacyFpsMatchInput(int seed, IReadOnlyList<LegacyFpsStarter> first, IReadOnlyList<LegacyFpsStarter> second,
             int? firstDefenseTacticId = null, int? firstOffenseTacticId = null,
-            int? secondDefenseTacticId = null, int? secondOffenseTacticId = null)
+            int? secondDefenseTacticId = null, int? secondOffenseTacticId = null,
+            int mapId = LegacyFpsBattlefield.DefaultMapId)
         {
             Seed = seed;
+            MapId = LegacyFpsBattlefield.GetMapDefinition(mapId).MapId;
             First = Copy(first);
             Second = Copy(second);
             FirstDefenseTacticId = firstDefenseTacticId;

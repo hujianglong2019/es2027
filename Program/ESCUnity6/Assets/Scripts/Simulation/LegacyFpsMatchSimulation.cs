@@ -63,7 +63,7 @@ namespace ESportsClub.Simulation
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
 
-            Battlefield = new LegacyFpsBattlefield();
+            Battlefield = new LegacyFpsBattlefield(input.MapId);
             random = new Random(input.Seed);
             Rounds = rounds.AsReadOnly();
             tactics[0, 0] = Battlefield.GetTactic(true, input.FirstDefenseTacticId);
