@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -67,6 +69,7 @@ namespace ESportsClub.Editor
                 "The FPS checkpoint must restore the mode, seeded lineup, result and standings without creating another match.");
             ValidateCalendar(restored, day, restoredResult);
             ValidatePlayerDetail(restored, restoredRoster.Player[0], day);
+            ValidateClubBusiness(restored, day.AddDays(13));
 
             var moba = new LegacyOpeningLeague(LegacyOpeningConfig.Load("CHN", Game.MOBA, 2, Finance.Normal), identity, 17729, 38467);
             moba.SelectLeague(231);
@@ -77,6 +80,33 @@ namespace ESportsClub.Editor
                 "A mode-less v1 MOBA checkpoint must still restore the normal China league and its original hour.");
             Debug.Log("Original FPS opening validated: Asian league and roles, 22 rounds, 08:00 fixtures, calendar results, FPS checkpoint and legacy MOBA.");
         }
+
+        private static void ValidateClubBusiness(LegacyOpeningLeague league, DateTime day)
+        {
+            var player = (LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam");
+            int rival = league.Teams.First(team => team != player).Members[0].Id;
+            var scouting = Read(league, "Scouting");
+            Require((bool)Invoke(scouting, "TryAssign", rival, day), "The FPS analysis staff must accept a real rival investigation.");
+            var relationships = Read(league, "TeamRelations");
+            var attendees = player.Members.Take(2).Select(member => member.Id).ToArray();
+            Require((bool)Invoke(relationships, "TryStart", 6, attendees, day),
+                "The original shared team activity must be available to FPS players.");
+            Invoke(Read(league, "Training"), "AdvanceThrough", day);
+            var member = ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Members[0];
+            var abilities = member.Draft.Abilities.ToArray();
+            abilities[0] -= 1f;
+            Invoke(league, "ReplaceTrainingMember", member, member.Experience, Array.AsReadOnly(abilities), member.Draft.Endurance);
+            var developed = PlayerAbilities(league).ToArray();
+
+            var (loaded, loadedDay) = Reload(league, day);
+            Require(loadedDay == day && (int)Invoke(Read(loaded, "Scouting"), "ActiveCount", day) == 1 &&
+                ((IEnumerable)Read(Read(loaded, "TeamRelations"), "ActivePlans")).Cast<object>().Count() == 1 &&
+                PlayerAbilities(loaded).SequenceEqual(developed),
+                "An FPS checkpoint must retain the investigation, confirmed team activity and developed ability values.");
+        }
+
+        private static IEnumerable<float> PlayerAbilities(LegacyOpeningLeague league) =>
+            ((LegacyOpeningLeague.LeagueTeam)Read(league, "PlayerTeam")).Members.SelectMany(member => member.Draft.Abilities);
 
         private static void ValidateCalendar(LegacyOpeningLeague league, DateTime day, LegacyOpeningFpsMatchResult settled)
         {
@@ -147,6 +177,9 @@ namespace ESportsClub.Editor
 
         private static object Invoke(object target, string method, params object[] args) =>
             target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, args);
+
+        private static object Read(object target, string name) =>
+            target.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
 
         private static void Require(bool condition, string message)
         {

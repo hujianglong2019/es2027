@@ -511,6 +511,11 @@ namespace ESportsClub.Club
                 league.RestoreAiAging(aiAgingStartsOnTicks, day);
                 league.RestoreFpsMatches(fpsResults, day);
                 league.RestoreStartingLineup(lineup);
+                league.Scouting.Restore(scouting, day);
+                league.Training.Restore(training, day);
+                league.Aging.Restore(aging, day);
+                league.Injuries.Restore(injuries, day);
+                league.TeamRelations.Restore(teamRelations, day);
                 league.BeginFinanceReplay();
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (construction is { Length: > 0 })
@@ -545,6 +550,11 @@ namespace ESportsClub.Club
                     welcomeRead = league.WelcomeMail?.IsRead == true,
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    scouting = league.Scouting.Capture(),
+                    training = league.Training.Capture(day),
+                    aging = league.Aging.Capture(),
+                    injuries = league.Injuries.Capture(),
+                    teamRelations = league.TeamRelations.Capture(),
                     aiAgingStartsOnTicks = league.CaptureAiAgingStart(),
                     construction = league.Construction.Capture(),
                     readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } fpsCompletion
