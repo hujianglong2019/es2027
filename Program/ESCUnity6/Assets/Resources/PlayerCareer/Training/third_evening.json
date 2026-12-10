@@ -1,0 +1,1051 @@
+{
+  "story": [
+    {
+      "id": "evening3:start",
+      "actor": 16,
+      "text": "注意一下，这个月我给大家设立了新的天梯目标。",
+      "next": [
+        "evening3:4"
+      ]
+    },
+    {
+      "id": "evening3:4",
+      "actor": 16,
+      "text": "希望大家能够努力训练早日达成。",
+      "next": [
+        "evening3:free"
+      ]
+    },
+    {
+      "id": "evening3:free",
+      "action": "ThirdEveningFree",
+      "next": []
+    }
+  ],
+  "goals": [
+    {
+      "score": 2250,
+      "rewards": [
+        {
+          "kind": 21,
+          "amount": 1,
+          "itemId": 40409014,
+          "name": "奥术覆体"
+        },
+        {
+          "kind": 110,
+          "amount": 1,
+          "itemId": 10101,
+          "name": "天梯训练方案1"
+        }
+      ]
+    },
+    {
+      "score": 2500,
+      "rewards": [
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 1,
+          "name": "战士"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 2,
+          "name": "法师"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 3,
+          "name": "刺客"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 4,
+          "name": "坦克"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 5,
+          "name": "射手"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 6,
+          "name": "辅助"
+        }
+      ]
+    },
+    {
+      "score": 2750,
+      "rewards": [
+        {
+          "kind": 110,
+          "amount": 1,
+          "itemId": 10102,
+          "name": "天梯训练方案2"
+        }
+      ]
+    },
+    {
+      "score": 3000,
+      "rewards": [
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 1,
+          "name": "战士"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 2,
+          "name": "法师"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 3,
+          "name": "刺客"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 4,
+          "name": "坦克"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 5,
+          "name": "射手"
+        },
+        {
+          "kind": 30,
+          "amount": 30,
+          "common": true,
+          "character": 6,
+          "name": "辅助"
+        }
+      ]
+    }
+  ],
+  "practiceTeams": [
+    {
+      "id": 101,
+      "name": "Lttle M",
+      "title": "",
+      "members": [
+        {
+          "id": 1001001,
+          "name": "Urk",
+          "nickname": "Urk",
+          "position": 0,
+          "level": 3,
+          "baseAbility": [
+            10.0,
+            11.0,
+            7.0,
+            10.0,
+            7.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 4,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            2001
+          ]
+        },
+        {
+          "id": 1001002,
+          "name": "Seven",
+          "nickname": "Seven",
+          "position": 1,
+          "level": 3,
+          "baseAbility": [
+            8.0,
+            7.0,
+            8.0,
+            9.0,
+            8.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            29001
+          ]
+        },
+        {
+          "id": 1001003,
+          "name": "HitHim",
+          "nickname": "HitHim",
+          "position": 2,
+          "level": 3,
+          "baseAbility": [
+            10.0,
+            9.0,
+            9.0,
+            8.0,
+            9.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 11,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 12,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 3,
+              "level": 1,
+              "skill": 101,
+              "effect": 40409501,
+              "character": 1
+            }
+          ],
+          "talents": [
+            1001
+          ]
+        },
+        {
+          "id": 1001004,
+          "name": "PickMe",
+          "nickname": "PickMe",
+          "position": 3,
+          "level": 3,
+          "baseAbility": [
+            6.0,
+            10.0,
+            10.0,
+            7.0,
+            7.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 24,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 25,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 8,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            }
+          ],
+          "talents": [
+            49001
+          ]
+        },
+        {
+          "id": 1001005,
+          "name": "Gggg",
+          "nickname": "Gggg",
+          "position": 4,
+          "level": 3,
+          "baseAbility": [
+            6.0,
+            6.0,
+            8.0,
+            10.0,
+            10.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 22,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 18,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 9,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            59001
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": true,
+          "character": 2,
+          "level": 1,
+          "name": "法师"
+        },
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": true,
+          "character": 1,
+          "level": 1,
+          "name": "战士"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "R.O.S.E",
+      "title": "",
+      "members": [
+        {
+          "id": 1002001,
+          "name": "Red Rose",
+          "nickname": "Red Rose",
+          "position": 0,
+          "level": 3,
+          "baseAbility": [
+            10.0,
+            11.0,
+            7.0,
+            10.0,
+            7.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 1,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 4,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 5,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            29002
+          ]
+        },
+        {
+          "id": 1002002,
+          "name": "Black Rose",
+          "nickname": "Black Rose",
+          "position": 1,
+          "level": 3,
+          "baseAbility": [
+            8.0,
+            7.0,
+            8.0,
+            9.0,
+            8.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 5,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            2001
+          ]
+        },
+        {
+          "id": 1002003,
+          "name": "Blue Rose",
+          "nickname": "Blue Rose",
+          "position": 2,
+          "level": 3,
+          "baseAbility": [
+            9.0,
+            8.0,
+            8.0,
+            7.0,
+            8.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 15,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 11,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 12,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            }
+          ],
+          "talents": [
+            19001
+          ]
+        },
+        {
+          "id": 1002004,
+          "name": "Pink Rose",
+          "nickname": "Pink Rose",
+          "position": 3,
+          "level": 3,
+          "baseAbility": [
+            7.0,
+            11.0,
+            11.0,
+            8.0,
+            8.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 23,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 8,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 24,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            }
+          ],
+          "talents": [
+            4001
+          ]
+        },
+        {
+          "id": 1002005,
+          "name": "Yellow Rose",
+          "nickname": "Yellow Rose",
+          "position": 4,
+          "level": 3,
+          "baseAbility": [
+            6.0,
+            6.0,
+            8.0,
+            10.0,
+            10.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 9,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 17,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 22,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            59001
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": true,
+          "character": 4,
+          "level": 1,
+          "name": "坦克"
+        },
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": true,
+          "character": 3,
+          "level": 1,
+          "name": "刺客"
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "name": "Bank Gaming",
+      "title": "",
+      "members": [
+        {
+          "id": 1003001,
+          "name": "HotWater",
+          "nickname": "HotWater",
+          "position": 0,
+          "level": 3,
+          "baseAbility": [
+            9.0,
+            8.0,
+            7.0,
+            10.0,
+            6.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 13,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 1,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            29003
+          ]
+        },
+        {
+          "id": 1003002,
+          "name": "Simple 8",
+          "nickname": "Simple 8",
+          "position": 1,
+          "level": 3,
+          "baseAbility": [
+            8.0,
+            7.0,
+            8.0,
+            9.0,
+            7.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            29001
+          ]
+        },
+        {
+          "id": 1003003,
+          "name": "Maze",
+          "nickname": "Maze",
+          "position": 2,
+          "level": 3,
+          "baseAbility": [
+            10.0,
+            9.0,
+            9.0,
+            8.0,
+            9.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 11,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 12,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 15,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1
+            }
+          ],
+          "talents": [
+            1001
+          ]
+        },
+        {
+          "id": 1003004,
+          "name": "DouBa",
+          "nickname": "DouBa",
+          "position": 3,
+          "level": 3,
+          "baseAbility": [
+            7.0,
+            11.0,
+            11.0,
+            8.0,
+            8.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 24,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 25,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 8,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1
+            }
+          ],
+          "talents": [
+            4001
+          ]
+        },
+        {
+          "id": 1003005,
+          "name": "IceBall",
+          "nickname": "IceBall",
+          "position": 4,
+          "level": 3,
+          "baseAbility": [
+            6.0,
+            6.0,
+            8.0,
+            10.0,
+            10.0
+          ],
+          "addAbilityPerLevel": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 1.0,
+          "stressBase": 50.0,
+          "stressPerLevel": 1.0,
+          "skillLimit": 100,
+          "skills": [
+            {
+              "isCommon": false,
+              "hero": 22,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 18,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1
+            },
+            {
+              "isCommon": false,
+              "hero": 9,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1
+            }
+          ],
+          "talents": [
+            59001
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": true,
+          "character": 5,
+          "level": 1,
+          "name": "射手"
+        },
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": true,
+          "character": 6,
+          "level": 1,
+          "name": "辅助"
+        }
+      ]
+    }
+  ]
+}

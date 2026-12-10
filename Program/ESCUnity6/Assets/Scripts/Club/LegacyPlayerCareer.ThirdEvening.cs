@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        internal enum ThirdEveningRewardKind { SkillEffect = 21, UnlockSkillLevel = 23, HeroUnderstanding = 30, TrainingPlan = 110 }
+
+        [Serializable]
+        internal sealed class ThirdEveningReward
+        {
+            public ThirdEveningRewardKind kind;
+            public int itemId, amount, character, level;
+            public bool common;
+            public string name;
+        }
+
+        [Serializable]
+        internal sealed class ThirdEveningGoal
+        {
+            public int score;
+            public ThirdEveningReward[] rewards;
+        }
+
+        [Serializable]
+        internal sealed class ThirdEveningPracticeTeam
+        {
+            public int id;
+            public string name, title;
+            public ThirdEveningPracticeMember[] members;
+            public ThirdEveningReward[] rewards;
+        }
+
+        [Serializable]
+        internal sealed class ThirdEveningPracticeMember
+        {
+            public int id, position, level, skillLimit;
+            public string name, nickname;
+            public float[] baseAbility, addAbilityPerLevel;
+            public float spiritBase, spiritPerLevel, stressBase, stressPerLevel;
+            public Skill[] skills;
+            public int[] talents;
+        }
+
+        [Serializable]
+        internal struct ThirdEveningProgress
+        {
+            public bool unlocked;
+            public int claimedGoals, defeatedTeams;
+        }
+
+        [Serializable]
+        private sealed class ThirdEveningDefinition
+        {
+            public StoryNode[] story;
+            public ThirdEveningGoal[] goals;
+            public ThirdEveningPracticeTeam[] practiceTeams;
+        }
+
+        private static ThirdEveningDefinition thirdEvening;
+        private static ThirdEveningDefinition ThirdEvening => thirdEvening ??= JsonUtility.FromJson<ThirdEveningDefinition>(
+            Resources.Load<TextAsset>("PlayerCareer/Training/third_evening").text);
+
+        internal static IReadOnlyList<StoryNode> ThirdEveningNodes => ThirdEvening.story;
+        internal static bool IsThirdEvening(string node) => node.StartsWith("evening3:", StringComparison.Ordinal);
+
+        internal static ThirdEveningProgress UnlockThirdEvening(ThirdEveningProgress progress)
+        {
+            progress.unlocked = true;
+            return progress;
+        }
+
+        internal static bool ValidThirdEvening(ThirdEveningProgress progress, bool expectedUnlocked)
+        {
+            if (progress.unlocked != expectedUnlocked)
+                return false;
+            if (!progress.unlocked)
+                return progress.claimedGoals == 0 && progress.defeatedTeams == 0;
+            return ValidFlags(progress.claimedGoals, ThirdEvening.goals.Length) &&
+                (progress.claimedGoals & (progress.claimedGoals + 1)) == 0 &&
+                ValidFlags(progress.defeatedTeams, ThirdEvening.practiceTeams.Length);
+        }
+
+        internal static IReadOnlyList<ThirdEveningGoal> LadderGoals(ThirdEveningProgress progress) =>
+            progress.unlocked ? ThirdEvening.goals : Array.Empty<ThirdEveningGoal>();
+
+        internal static IReadOnlyList<ThirdEveningPracticeTeam> ThirdEveningPracticeTeams(ThirdEveningProgress progress) =>
+            progress.unlocked ? ThirdEvening.practiceTeams : Array.Empty<ThirdEveningPracticeTeam>();
+
+        internal static ThirdEveningGoal NextThirdEveningLadderGoal(ThirdEveningProgress progress)
+        {
+            var goals = LadderGoals(progress);
+            for (int index = 0; index < goals.Count; index++)
+            {
+                if (!HasFlag(progress.claimedGoals, index))
+                    return goals[index];
+            }
+            return null;
+        }
+
+        // The caller stores the updated progress with the actual match result and awarded items.
+        internal static IReadOnlyList<ThirdEveningGoal> SettleThirdEveningLadderGoals(ref ThirdEveningProgress progress, int settledScore)
+        {
+            var goals = LadderGoals(progress);
+            var receipt = new List<ThirdEveningGoal>();
+            for (int index = 0; index < goals.Count && goals[index].score <= settledScore; index++)
+            {
+                if (HasFlag(progress.claimedGoals, index))
+                    continue;
+                progress.claimedGoals |= 1 << index;
+                receipt.Add(goals[index]);
+            }
+            return receipt;
+        }
+
+        internal static ThirdEveningPracticeTeam SettleThirdEveningFirstWin(ref ThirdEveningProgress progress, int teamId, bool won)
+        {
+            if (!won)
+                return null;
+            var teams = ThirdEveningPracticeTeams(progress);
+            for (int index = 0; index < teams.Count; index++)
+            {
+                if (teams[index].id != teamId || HasFlag(progress.defeatedTeams, index))
+                    continue;
+                progress.defeatedTeams |= 1 << index;
+                return teams[index];
+            }
+            return null;
+        }
+
+        private static bool ValidFlags(int flags, int count) => flags >= 0 && flags < (1 << count);
+        private static bool HasFlag(int flags, int index) => (flags & (1 << index)) != 0;
+    }
+}
