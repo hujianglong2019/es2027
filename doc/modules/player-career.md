@@ -19,6 +19,8 @@
 
 - 4 月 10 日上午接续基地日常训练。原开档只解锁 `TrainPlan_10001`，使用原 `UICareerHeroSelect` 与 `UICareerHeroSelectPanel` 选择 30 名可用英雄中的一名。查看待确认回执消耗 40 行动力，确认给六名队员各 4 经验，并给选中的英雄增加 5 专用理解。两次训练独立存档，重复训练同一英雄会累加。
 - 确认上午训练后播放原同日换时段动画。中午由赵峰说四句原台词，包含卢明姓名插值，最后进入自由时间。原日程该时段没有随对白自动发奖的动作。
+- 中午自由时间可进入选手宿舍。卧室沿用原场景底图、声音和床／门的点击范围。点击床后可取消，确认休息按原规则降低 20 压力，最低降到 0。原数值回执后进入 4 月 10 日晚间，保留当日行动力，读档不会重复扣减压力。
+- 晚间教练对话解锁天梯目标和训练对手。原天梯界面显示当前目标 2250 及其奖励，存档模型保留 2500、2750、3000 三档后续目标。可查看 Lttle M、R.O.S.E、Bank Gaming 的首发和首胜奖励。
 
 选手档使用独立的 `legacy-player-career.*.json`。禁选逐手保存，职责、天赋、战术和当前页面也随修改保存。首次开赛额外保存独立的模拟种子。中途返回生涯后读取同一存档会从已确认阵容与战术重新开赛。原停在开赛前的旧档首次读取时补记模拟种子。
 
@@ -30,9 +32,14 @@
 - Unity Play Mode 方法 `ESportsClub.Editor.LegacyPlayerCareerValidation.Run` 覆盖开档、首训、禁选、备战及读档。实测在 02:30 冻结地图进入真实中路抓人，棋盘普攻产生结算，从原返回按钮回到同一场地图。
 - `ESportsClub.Editor.LegacyCareerPracticeMatchValidation.Run` 验证 01:15 首轮兵线、实际集结和战斗结果回写，重复提交同一棋盘结果不会二次发放局内数值。
 - Unity 验收方法 `ESportsClub.Editor.LegacyPlayerCareerValidation.RunDraftParity` 对照 Steam Build 3483620 在原 `AutoSelectBan_OpHero` 与 `AutoSelectPick_SelfHero` 出具的 150 组禁选与技巧索引。样本包含 5 种注册位置、5 个首发席位与替补、5 个随机种子。
+- 自由时间按原 `Scene_LivingRoom2`、`DT_SleepBed`、`UICareerDialogue` 和 `UICareerResult` 接入。晚间使用 `ScheduleDay_StoryStart_002`、`DT_GameLadder_NewTarget`、`LadderGoal_01_01..04` 与 `Team_M001..003`。
 
-## 待迁移
+## 近期验收
 
 - 首场完整 Unity Play Mode 验收通过真实前期、中期与后期遭遇，在基地被拆后保存终局。重新打开待确认结算可继续，确认进入下一天后再读档不会重复入账。入口为 `ESportsClub.Editor.LegacyLeaguePreviewValidation.RunPracticeSettlement`。
 - 4 月 10 日验证覆盖旧上午断点、原英雄选择、待确认回执重载、六人奖励一次入账、同日中午动画和完整教练对话。
-- 自由时段的基地房间与休息床（休息降低 20 压力并推进时段）、晚间的天梯目标和三支训练对手，以及时间上限终局的完整 UI 对照仍待迁移或验证。
+- 鼠标验收覆盖原床的取消和确认、压力从 35 到 15、结果回执重载不重复扣减、同日换到晚上、天梯 2000 当前分与 2250 首目标，以及三个对手的原阵容展示。
+
+## 待迁移
+
+- 晚间的实际天梯和三支新训练对手开赛、结果及奖励发放、其余自由时间场景，以及时间上限终局的完整 UI 对照。

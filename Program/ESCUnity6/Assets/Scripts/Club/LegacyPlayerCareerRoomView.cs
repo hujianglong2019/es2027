@@ -63,9 +63,10 @@ namespace ESportsClub.Club
             optionGroup = options.GetComponent<CanvasGroup>() ?? options.gameObject.AddComponent<CanvasGroup>();
             var list = options.Find("Options");
             var prototype = list.Find("Option");
+            var alternate = Object.Instantiate(prototype, list, false);
             for (int index = 0; index < choices.Length; index++)
             {
-                var choice = index == 0 ? prototype : Object.Instantiate(prototype, list, false);
+                var choice = index == 0 ? prototype : alternate;
                 int selected = index;
                 choices[index] = Bind(choice, $"Player Career Rest Choice {index}", () => progress(() => career.Advance(selected)));
             }
@@ -126,8 +127,11 @@ namespace ESportsClub.Club
             subtitlesWait(!choosing);
             caption.text = state.Node.text;
             if (choosing)
+            {
                 for (int index = 0; index < choices.Length; index++)
                     choices[index].transform.Find("Text").GetComponent<Text>().text = answers[index];
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)optionGroup.transform);
+            }
             next.gameObject.SetActive(!free && !result && !choosing);
 
             void subtitlesWait(bool show) => subtitleGroup.transform.Find("WaitInput").gameObject.SetActive(show);

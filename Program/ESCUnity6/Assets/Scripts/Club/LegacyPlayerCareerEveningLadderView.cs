@@ -10,7 +10,8 @@ namespace ESportsClub.Club
     {
         private readonly GameObject root;
         private readonly Transform content, rewardItems, template;
-        private readonly Text goal;
+        private readonly Text goal, score;
+        private readonly Button close;
 
         internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose)
         {
@@ -20,11 +21,13 @@ namespace ESportsClub.Club
                 label.font = font;
             content = root.transform.Find("Content");
             goal = TextAt("GoalText/Goal");
+            score = TextAt("LadderScoreText/LadderScore");
+            score.verticalOverflow = VerticalWrapMode.Overflow;
             rewardItems = content.Find("Scroll View/Viewport/Content");
             template = rewardItems.Find("Item");
             template.gameObject.SetActive(false);
             content.Find("Image").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/Practice/player_0");
-            var close = root.transform.Find("BtnConfirm").GetComponent<Button>();
+            close = root.transform.Find("BtnConfirm").GetComponent<Button>();
             close.name = "Close Player Career Ladder Goals";
             close.gameObject.SetActive(true);
             close.GetComponentInChildren<Text>(true).text = "返回";
@@ -36,7 +39,7 @@ namespace ESportsClub.Club
         {
             root.SetActive(true);
             root.transform.SetAsLastSibling();
-            TextAt("LadderScoreText/LadderScore").text = LegacyPlayerCareer.Original.ladderScore.ToString(CultureInfo.InvariantCulture);
+            score.text = LegacyPlayerCareer.Original.ladderScore.ToString(CultureInfo.InvariantCulture);
             TextAt("LadderScoreText").text = "当前天梯分";
             TextAt("StressText").text = "当前压力 / 上限";
             TextAt("StressText/StressLimit").text = $"{career.Stress:0.#}/";
@@ -65,6 +68,14 @@ namespace ESportsClub.Club
                     item.gameObject.SetActive(true);
                 }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)rewardItems);
+        }
+
+        internal bool TryClose()
+        {
+            if (!close.gameObject.activeInHierarchy)
+                return false;
+            close.onClick.Invoke();
+            return true;
         }
 
         internal void Hide() => root.SetActive(false);

@@ -142,10 +142,14 @@ namespace ESportsClub.Editor
                 PointerClick("Use Original Player Career Bed");
                 Require(host.GetComponentsInChildren<Text>().Any(label => label.text == "打算休息一段时间吗？"),
                     "The real bed click must show the original question.");
+                yield return null;
                 PointerClick("Player Career Rest Choice 1");
-                Require(File.ReadAllText(path) == room && Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 35f),
-                    "Cancel must return to the room without changing pressure, time or stamina.");
+                Require(Visible("Use Original Player Career Bed") && File.ReadAllText(path).Contains("noon3:room") &&
+                    Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 35f) &&
+                    (DateTime)ReadRegionalCup(career, "Date") == date && (int)ReadRegionalCup(career, "Stamina") == 50,
+                    "Cancel must return to the room without changing pressure, date or stamina.");
                 PointerClick("Use Original Player Career Bed");
+                yield return null;
                 PointerClick("Player Career Rest Choice 0");
                 Click("Advance Player Career Rest");
                 Require(host.GetComponentsInChildren<Text>().Any(label => label.text == "-20") &&
@@ -175,10 +179,12 @@ namespace ESportsClub.Editor
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
                     "Evening reopens with unchanged stamina, the once-applied rest and no unearned cash.");
                 Click("Open Player Career Ladder Goals");
-                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("2250")) &&
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.name == "LadderScore" && label.text == "2000") &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("2250")) &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("奥术覆体")),
                     "The original ladder page must show its first real target and its authored reward.");
-                Click("Close Player Career Ladder Goals");
+                InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
+                Require(!Visible("Original Player Career Evening Ladder"), "Enter must activate the visible ladder return shortcut.");
                 Click("Open Player Career Evening Opponents");
                 Require(new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
