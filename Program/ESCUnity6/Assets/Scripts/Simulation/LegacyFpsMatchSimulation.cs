@@ -18,10 +18,10 @@ namespace ESportsClub.Simulation
         private static readonly float[] BodyMultipliers = { 1.25f, 1f, 1f, 0.75f, 0.5f, 0.5f };
         // CfgWeapon rows used by the Train entry. Buy orders are limited to service rifles, their side's
         // starting pistol, armor and defuse kits until the original full auto-buy model is connected.
-        private static readonly Weapon Usp = new Weapon(35, 353, 0.505f, 0.91f, 0);
-        private static readonly Weapon Glock = new Weapon(28, 400, 0.47f, 0.90f, 0);
-        private static readonly Weapon M4A1 = new Weapon(33, 600, 0.70f, 0.97f, 3100);
-        private static readonly Weapon Ak47 = new Weapon(36, 600, 0.775f, 0.98f, 2700);
+        private static readonly Weapon Usp = new Weapon("USP", 35, 353, 0.505f, 0.91f, 0);
+        private static readonly Weapon Glock = new Weapon("Glock18", 28, 400, 0.47f, 0.90f, 0);
+        private static readonly Weapon M4A1 = new Weapon("M4A1", 33, 600, 0.70f, 0.97f, 3100);
+        private static readonly Weapon Ak47 = new Weapon("AK47", 36, 600, 0.775f, 0.98f, 2700);
 
         private readonly Random random;
         private readonly Player[][] teams = { new Player[5], new Player[5] };
@@ -117,14 +117,31 @@ namespace ESportsClub.Simulation
             var players = new LegacyFpsPlayerFrame[10];
             for (int side = 0; side < teams.Length; side++)
                 foreach (Player player in teams[side])
-                    players[5 * side + player.Slot] = new LegacyFpsPlayerFrame(side, player.Slot, player.Starter,
-                        player.Position.x, player.Position.y, Mathf.CeilToInt(player.Health),
-                        player.Money, player.Kills, player.Deaths, player.Assists);
+                    players[5 * side + player.Slot] = CapturePlayer(player);
 
             return new LegacyFpsMatchFrame(rounds.Count + (roundEnded ? 0 : 1), roundTick,
                 bombPlanted ? bombTime : roundTime, score[0], score[1], overtime, defenseSide == 0,
                 bombPlanted, bombPosition.x, bombPosition.y, winner, rounds.Count == 0 ? null : rounds[rounds.Count - 1],
                 players, events.ToArray(), tacticNames[0], tacticNames[1]);
+        }
+
+        private LegacyFpsPlayerFrame CapturePlayer(Player player)
+        {
+            Weapon pistol = player.Side == defenseSide ? Usp : Glock;
+            bool hasArmor = player.IsAlive && player.Armor > 0;
+            bool hasKit = player.IsAlive && player.DefuseKit;
+            int equipment = player.IsAlive ? 200 + player.Weapon.Price : 0;
+            if (hasArmor)
+                equipment += player.Helmet ? 1000 : 650;
+            if (hasKit)
+                equipment += 400;
+
+            return new LegacyFpsPlayerFrame(player.Side, player.Slot, player.Starter, player.Position.x, player.Position.y,
+                Mathf.CeilToInt(player.Health), player.Money, player.Kills, player.Deaths, player.Assists,
+                player.IsAlive && player.Weapon.Price > 0 ? player.Weapon.Name : "",
+                player.IsAlive ? pistol.Name : "", hasArmor ? Mathf.CeilToInt(player.Armor) : 0,
+                hasArmor && player.Helmet, hasKit, player.RoundSpend, equipment, player.Shots, player.Hits,
+                player.Headshots, player.HeadshotKills, player.Damage);
         }
 
         private void AdvanceRound()
@@ -188,7 +205,9 @@ namespace ESportsClub.Simulation
                     player.ShotStreak = 0;
                     player.Moving = false;
                     Array.Clear(player.AttackerDamage, 0, player.AttackerDamage.Length);
+                    int cashBeforeBuy = player.Money;
                     BuyEquipment(player, defense, resetEconomy);
+                    player.RoundSpend = cashBeforeBuy - player.Money;
                 }
             }
         }
@@ -383,6 +402,7 @@ namespace ESportsClub.Simulation
             if (!Battlefield.IsVisible(attacker.Position, target.Position))
                 return;
             Log(LegacyFpsMatchEventKind.Shot, attacker, attacker.Position, target);
+            attacker.Shots++;
             attacker.ShotStreak = attacker.LastTarget == target ? attacker.ShotStreak + 1 : 1;
             attacker.LastTarget = target;
 
@@ -395,10 +415,13 @@ namespace ESportsClub.Simulation
             if (Mathf.Max(33f, aim - dodge * 0.9f) <= Roll(0, 100))
                 return;
 
+            attacker.Hits++;
             float critical = Mathf.Clamp(attacker.Starter.Abilities[0] - dodge, 20f, 75f);
             if (attacker.ShotStreak > 1)
                 critical /= 5f;
             bool headshot = critical > Roll(0, 100);
+            if (headshot)
+                attacker.Headshots++;
             int bodyIndex = headshot ? -1 : Roll(0, BodyMultipliers.Length);
             float bodyMultiplier = headshot ? 4f : BodyMultipliers[bodyIndex];
             Weapon weapon = attacker.Weapon;
@@ -414,12 +437,15 @@ namespace ESportsClub.Simulation
 
             float dealt = Mathf.Min(target.Health, damage);
             target.Health -= dealt;
+            attacker.Damage += dealt;
             target.AttackerDamage[attacker.Slot] += dealt;
             if (target.IsAlive)
                 return;
 
             target.Deaths++;
             attacker.Kills++;
+            if (headshot)
+                attacker.HeadshotKills++;
             Award(attacker, 300);
             int assistSlot = -1;
             float assistDamage = 40f;
@@ -568,6 +594,12 @@ namespace ESportsClub.Simulation
             internal int Kills;
             internal int Deaths;
             internal int Assists;
+            internal int RoundSpend;
+            internal int Shots;
+            internal int Hits;
+            internal int Headshots;
+            internal int HeadshotKills;
+            internal float Damage;
             internal int OrderIndex;
             internal int WaitTicks;
             internal int PathIndex;
@@ -594,14 +626,16 @@ namespace ESportsClub.Simulation
 
         private readonly struct Weapon
         {
+            internal readonly string Name;
             internal readonly int Damage;
             internal readonly int FireRate;
             internal readonly float ArmorRatio;
             internal readonly float RangeModifier;
             internal readonly int Price;
 
-            internal Weapon(int damage, int fireRate, float armorRatio, float rangeModifier, int price)
+            internal Weapon(string name, int damage, int fireRate, float armorRatio, float rangeModifier, int price)
             {
+                Name = name;
                 Damage = damage;
                 FireRate = fireRate;
                 ArmorRatio = armorRatio;
