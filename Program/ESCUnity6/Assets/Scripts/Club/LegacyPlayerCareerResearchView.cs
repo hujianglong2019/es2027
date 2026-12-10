@@ -78,16 +78,8 @@ namespace ESportsClub.Club
 
             resultScroll = ConfigureScroll(result.Find("Scroll View"), (RectTransform)result.Find("Scroll View/Viewport/Content"));
             improvements = new RowList(resultScroll.content.Find("LevelUps/Item"));
-            Bind(result, "Bottom/BtnManage", "Manage Player Career Research Result", "技巧管理", () =>
-            {
-                if (career.TryConfirmResearch())
-                    OpenManageFromResearch();
-            });
-            Bind(result, "Bottom/BtnContinue", "Continue Player Career Research", "继续研发", () =>
-            {
-                if (career.TryConfirmResearch())
-                    ShowResearch(career);
-            });
+            Bind(result, "Bottom/BtnManage", "Manage Player Career Research Result", "技巧管理", ManageReceipt);
+            Bind(result, "Bottom/BtnContinue", "Continue Player Career Research", "继续研发", ContinueReceipt);
             Bind(result, "Bottom/BtnEsc", "Confirm Player Career Research Result", "确定", Close);
 
             learned = new RowList(manage.Find("Scroll View/Viewport/Content/Item"), new Vector2(0, -112));
@@ -153,6 +145,26 @@ namespace ESportsClub.Club
             career = state;
             manageFromResearch = false;
             ShowManagement(heroId);
+        }
+
+        internal bool TryConfirm()
+        {
+            if (!research.gameObject.activeInHierarchy)
+                return false;
+            var control = stage == Stage.Preview ? start : next;
+            if (control.gameObject.activeInHierarchy && control.IsInteractable())
+                control.onClick.Invoke();
+            return true;
+        }
+
+        internal void UpdateShortcuts()
+        {
+            if (!result.gameObject.activeInHierarchy)
+                return;
+            if (Input.GetKeyDown(KeyCode.Space))
+                ManageReceipt();
+            else if (Input.GetKeyDown(KeyCode.A))
+                ContinueReceipt();
         }
 
         internal bool TryBack()
@@ -389,19 +401,34 @@ namespace ESportsClub.Club
             BindSkill(resultScroll.content.Find("Top/Skill"), receipt.attack, receipt.effect, receipt.level, receipt.hero, receipt.character, null);
             improvements.Clear();
             var changes = career.ResearchImprovements();
-            foreach (var (id, before, after) in changes)
+            var single = resultScroll.content.Find("LevelUp");
+            single.gameObject.SetActive(changes.Count == 1);
+            improvements.Parent.gameObject.SetActive(changes.Count > 1);
+            for (int index = 0; index < changes.Count; index++)
             {
-                var row = improvements.Add();
-                row.name = $"Player Career Research Improvement {id}";
+                var (id, before, after) = changes[index];
+                var row = changes.Count == 1 ? single : improvements.Add();
                 BindTarget(row.Find("HeroIcon"), id, 0, before, null, "TextLevel");
                 BindTarget(row.Find("HeroIcon (1)"), id, 0, after, null, "TextLevel");
                 Set(row, "HeroIcon (1)/Hide", false);
             }
-            improvements.Layout();
-            Set(resultScroll.content, "LevelUp", false);
+            if (changes.Count > 1)
+                improvements.Layout();
             Set(resultScroll.content, "Empty", changes.Count == 0);
             Label(resultScroll.content, "Empty", "英雄熟练度未变动");
             resultScroll.verticalNormalizedPosition = 1f;
+        }
+
+        private void ManageReceipt()
+        {
+            if (career.TryConfirmResearch())
+                OpenManageFromResearch();
+        }
+
+        private void ContinueReceipt()
+        {
+            if (career.TryConfirmResearch())
+                ShowResearch(career);
         }
 
         private void OpenManageFromResearch()

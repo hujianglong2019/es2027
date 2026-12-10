@@ -33,6 +33,7 @@ namespace ESportsClub.Club
 
         internal void AdvancePracticeMatch(float delta)
         {
+            research?.UpdateShortcuts();
             if (!root.gameObject.activeInHierarchy)
                 return;
             settlement?.Tick(delta);
