@@ -51,6 +51,7 @@ namespace ESportsClub.Simulation
                 career == null ? new LegacyMobaHeroActor(side.Index, starter, catalog, random, this) :
                     new LegacyMobaHeroActor(side.Index, starter, career.HeroStats(starter.HeroId, catalog), random, this,
                         () => career.InitializeAttackSkill(side.Index, (int)starter.Lane, random))).ToArray()).ToArray();
+            career?.InitializeMentalResources(heroes);
             battlefield = new LegacyMobaBattlefield(LegacyMobaMap.LoadOriginal(), heroes[0], heroes[1]);
             laneActions.BindBattlefield(battlefield);
             Match = new LegacyMobaMatchSimulation(input, battlefield, this, random, usesDelaysBetweenTicks: career != null, career);

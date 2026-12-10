@@ -113,6 +113,23 @@ namespace ESportsClub.Simulation
             attackSkills[side, slot] = (uint)skillId;
         }
 
+        internal void InitializeMentalResources(IReadOnlyList<LegacyMobaHeroActor[]> lineups)
+        {
+            // All playable chapter-one role assets and Team_Frist share spirit/stress base 50 and growth 1.
+            for (int side = 0; side < lineups.Count; side++)
+            {
+                var members = side == 0 ? setup.Blue : setup.Red;
+                for (int slot = 0; slot < members.Count; slot++)
+                {
+                    var hero = lineups[side][slot];
+                    int level = members[slot].Level;
+                    hero.SpiritLimit = 50 + (level - 1);
+                    hero.StressLimit = 50 + level;
+                    hero.ChangeSpirit(hero.SpiritLimit);
+                }
+            }
+        }
+
         internal void OpenEncounter(LegacyMobaScheduledEvent active,
             IReadOnlyList<LegacyMobaHeroActor> blue, IReadOnlyList<LegacyMobaHeroActor> red)
         {
