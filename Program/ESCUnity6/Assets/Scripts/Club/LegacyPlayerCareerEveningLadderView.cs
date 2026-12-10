@@ -196,7 +196,7 @@ namespace ESportsClub.Club
 
         private void SelectHero(int hero)
         {
-            if (career.TrySelectLadderHero(hero, Random.Range(1, int.MaxValue)))
+            if (career.TrySelectLadderHero(hero, UnityEngine.Random.Range(1, int.MaxValue)))
                 ShowOffer();
         }
 
