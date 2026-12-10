@@ -90,8 +90,8 @@ namespace ESportsClub.Simulation
 
         private void MoveAutoAway(Actor actor)
         {
-            if (input.Kind != LegacyCareerChessEventKind.Teamfight && InOpponentSafeArea(actor))
-                FollowAutoRoute(actor, FindAutoRoute(actor, cell => actor.Side == 1 ? cell.x >= 2 : cell.x < terrain.Width - 2));
+            if (input.Kind != LegacyCareerChessEventKind.Teamfight && InDanger(actor, actor.Location))
+                FollowAutoRoute(actor, FindAutoRoute(actor, cell => !InDanger(actor, cell)));
         }
 
         private void FollowAutoRoute(Actor actor, Vector2Int[] route)

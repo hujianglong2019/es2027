@@ -37,7 +37,7 @@ namespace ESportsClub.Simulation
             actors = new List<Actor>(input.Blue.Count + input.Red.Count);
             AddParticipants(input.Blue, 0, deployment.Slots, random);
             AddParticipants(input.Red, 1, deployment.Slots, random);
-            CanFight = !input.DefenderHasTower && actors.TrueForAll(actor => actor.Participant.Combat != null);
+            CanFight = actors.TrueForAll(actor => actor.Participant.Combat != null);
             if (input.Kind == LegacyCareerChessEventKind.Gank)
                 SetGankInitiative(random);
         }
@@ -61,6 +61,11 @@ namespace ESportsClub.Simulation
             if (float.IsNaN(deltaSeconds) || float.IsInfinity(deltaSeconds) || deltaSeconds < 0)
                 throw new ArgumentOutOfRangeException(nameof(deltaSeconds));
             if (activeIndex >= 0 || IsComplete)
+                return false;
+
+            if (actorCursor == 0)
+                UpdateTower(deltaSeconds);
+            if (IsComplete)
                 return false;
 
             while (actorCursor < actors.Count)
@@ -281,6 +286,7 @@ namespace ESportsClub.Simulation
             internal float GainedExperience;
             internal float Gold;
             internal readonly HashSet<Actor> Attackers = new HashSet<Actor>();
+            internal Actor LastAttacker;
             internal bool IsAlive => Health > 0;
             internal int MoveRemaining;
             internal int TurnsTaken;

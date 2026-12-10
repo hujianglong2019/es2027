@@ -15,6 +15,7 @@ namespace ESportsClub.Simulation
         public uint SkillId { get; }
         public float Damage { get; }
         public bool Killed { get; }
+        public bool IsTower => AttackerSlot < 0;
 
         internal LegacyCareerChessAttack(int attackerSide, int attackerSlot, Vector2Int attackerPosition,
             int targetSide, int targetSlot, Vector2Int targetPosition, uint skillId, float damage, bool killed)
@@ -126,26 +127,9 @@ namespace ESportsClub.Simulation
                 return false;
 
             var attack = attacker.Participant.Combat.Attack;
-            float damage = 0;
-            if ((float)random.NextDouble() <= attack.success)
-                damage = CalculateDamage(attacker, defender);
-
-            bool killed = false;
-            if (damage > 0)
-            {
-                if (attacker.Side != defender.Side)
-                {
-                    attacker.DamageDealt += damage;
-                    defender.DamageTaken += damage;
-                }
-                defender.Attackers.Add(attacker);
-                defender.Health = Mathf.Max(0, defender.Health - damage);
-                if (!defender.IsAlive)
-                {
-                    killed = true;
-                    AwardKill(attacker, defender);
-                }
-            }
+            bool hit = (float)random.NextDouble() <= attack.success;
+            float damage = hit ? CalculateDamage(attacker, defender) : 0;
+            bool killed = hit && (attack.kind == 0 || attacker.Side != defender.Side) && ApplyDamage(attacker, defender, damage);
 
             LastAttack = new LegacyCareerChessAttack(attacker.Side, attacker.Participant.Position, attacker.Location,
                 defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed);
@@ -210,6 +194,23 @@ namespace ESportsClub.Simulation
             }
         }
 
+        private bool ApplyDamage(Actor attacker, Actor defender, float damage)
+        {
+            if (attacker != null)
+            {
+                defender.LastAttacker = attacker;
+                defender.Attackers.Add(attacker);
+                attacker.DamageDealt += damage;
+                defender.DamageTaken += damage;
+            }
+
+            defender.Health = Mathf.Max(0, defender.Health - damage);
+            if (defender.IsAlive)
+                return false;
+            AwardKill(defender.LastAttacker, defender);
+            return true;
+        }
+
         private void AwardKill(Actor attacker, Actor victim)
         {
             int remaining = 0;
@@ -222,8 +223,11 @@ namespace ESportsClub.Simulation
                     if (actor.Side != victim.Side && actor.IsAlive)
                         GainExperience(actor, (float)KillExperience / remaining);
 
-            attacker.Kills++;
-            attacker.Gold += KillGold;
+            if (attacker != null)
+            {
+                attacker.Kills++;
+                attacker.Gold += KillGold;
+            }
 
             // Original RoleDie credits the 100 participation gold to each recorded attacker, including the killer.
             foreach (Actor actor in victim.Attackers)
@@ -264,7 +268,7 @@ namespace ESportsClub.Simulation
             int winningSide = redAlive ? 1 : 0;
             if (input.Kind != LegacyCareerChessEventKind.Teamfight && winningSide == input.AttackingSide)
                 foreach (Actor actor in actors)
-                    if (actor.IsAlive && actor.Side == winningSide && InOpponentSafeArea(actor))
+                    if (actor.IsAlive && actor.Side == winningSide && InDanger(actor, actor.Location))
                         return;
 
             var results = new LegacyCareerChessParticipantResult[actors.Count];
@@ -304,7 +308,5 @@ namespace ESportsClub.Simulation
                     return true;
             return false;
         }
-
-        private bool InOpponentSafeArea(Actor actor) => actor.Side == 1 ? actor.Location.x < 2 : actor.Location.x >= terrain.Width - 2;
     }
 }

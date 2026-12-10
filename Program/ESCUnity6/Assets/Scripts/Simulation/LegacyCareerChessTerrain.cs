@@ -76,6 +76,7 @@ namespace ESportsClub.Simulation
         internal int Width { get; }
         internal int Height { get; }
         internal IReadOnlyList<LegacyCareerChessTile> Tiles { get; }
+        internal Vector2Int? TowerOrigin { get; private set; }
 
         internal LegacyCareerChessTerrain(LegacyCareerChessCatalog.Map map, Random random, LegacyCareerChessEventInput input)
         {
@@ -171,6 +172,7 @@ namespace ESportsClub.Simulation
         {
             int x = attackerSide == 0 ? Width - 3 : 2;
             int y = lane == LegacyCareerChessLane.Top ? Height - 3 : lane == LegacyCareerChessLane.Bottom ? 1 : Height / 2;
+            TowerOrigin = new Vector2Int(x, y);
             for (int column = x; column < x + 2; column++)
                 for (int row = y; row < y + 2; row++)
                 {
