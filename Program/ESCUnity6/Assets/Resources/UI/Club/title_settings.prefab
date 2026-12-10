@@ -3998,7 +3998,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "新手引导"
 --- !u!114 &11403024
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -4085,7 +4085,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "设置"
 --- !u!114 &11404074
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -4172,7 +4172,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "音效"
 --- !u!114 &11405138
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -4651,7 +4651,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "???"
+  m_Text: "主音量"
 --- !u!114 &11412066
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -4875,7 +4875,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "图像质量"
 --- !u!114 &11413428
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -5332,7 +5332,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "音乐"
 --- !u!114 &11419764
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -6486,7 +6486,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "确定"
 --- !u!114 &11440656
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -7012,7 +7012,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "声音"
 --- !u!114 &11443734
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -7072,7 +7072,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "游戏"
 --- !u!114 &11444670
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -7138,7 +7138,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "后台运行"
 --- !u!114 &11444890
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -7384,7 +7384,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "视频"
 --- !u!114 &11446622
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -7751,7 +7751,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "?? "
+  m_Text: "版本 "
 --- !u!114 &11452342
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -8051,7 +8051,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "时间格式"
 --- !u!114 &11457902
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -8485,7 +8485,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "???"
+  m_Text: "分辨率"
 --- !u!114 &11460628
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -8518,7 +8518,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "关"
 --- !u!114 &11461068
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -9081,7 +9081,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "货币"
 --- !u!114 &11466318
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -9141,7 +9141,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "取消"
 --- !u!114 &11468436
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -9429,7 +9429,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "自动保存"
 --- !u!114 &11472662
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -9729,7 +9729,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "开"
 --- !u!114 &11476256
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -9984,7 +9984,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "开"
 --- !u!114 &11480686
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -10116,7 +10116,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "????"
+  m_Text: "窗口模式"
 --- !u!114 &11484028
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -10330,7 +10330,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "语言"
 --- !u!114 &11489670
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -11101,7 +11101,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "??"
+  m_Text: "关"
 --- !u!114 &11498748
 MonoBehaviour:
   m_ObjectHideFlags: 1
