@@ -190,7 +190,7 @@ namespace ESportsClub.Club
                 nameInput.SetTextWithoutNotify(entries[index].Name);
                 Select(index);
             });
-            var remove = Bind(row.transform, "BtnDelete", $"{rowName} Delete {index}", () => DeleteSlot(index));
+            var remove = Bind(row.transform, "BtnDelete", $"Delete {rowName} {index}", () => DeleteSlot(index));
             remove.transform.Find("Text").gameObject.SetActive(false);
             var rect = (RectTransform)row.transform;
             rect.anchorMin = new Vector2(0, 1);
