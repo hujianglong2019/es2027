@@ -207,13 +207,24 @@ namespace ESportsClub.Club
                     var member = PracticeMember(memberId);
                     var skill = PracticeMatchSkill(side, pick.Slot);
                     uint learnedEffect = memberId == 0 && skill != null && IsLearnedTechnique(skill.index) ? (uint)skill.effect : 0;
+                    int level = side == 0 && IsFollowUpMatch ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level;
+                    var (ability, spirit, stress) = CareerMatchAttributes(member, level);
                     return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick.HeroId, skill, learnedEffect,
-                        side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot),
-                        side == 0 && IsFollowUpMatch ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level,
-                        memberId == 0 ? Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray() : member.ability,
-                        member.spirit, member.stressLimit);
+                        side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot), level, ability, spirit, stress);
                 }).ToArray();
             }
+        }
+
+        private (float[] Ability, float SpiritLimit, float StressLimit) CareerMatchAttributes(PracticePlayer member, int level)
+        {
+            float[] ability = member.id == 0 ? Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray() : member.ability;
+            if (CareerDayOffset < QualifierDayOffset || member.id < 0)
+                return (ability, member.spirit, member.stressLimit);
+            if (member.id == 0)
+                return (ability, QualifierSquad.playerSpirit, QualifierSquad.playerStressLimit);
+            var growth = QualifierSquad.members.Single(role => role.id == member.id);
+            return (ability.Select((value, index) => value + growth.addAbilityPerLevel[index] * (level - member.level)).ToArray(),
+                growth.spirit, growth.stressLimit);
         }
 
         private int MemberIdFor(int side, int position) => side == 0 ? current.practice.lineup[position] : ActivePracticeOpponent.opponents[position].id;

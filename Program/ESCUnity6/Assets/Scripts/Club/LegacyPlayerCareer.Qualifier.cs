@@ -36,6 +36,25 @@ namespace ESportsClub.Club
             public Actor[] actors;
         }
 
+        [Serializable]
+        private sealed class QualifierSquadDefinition
+        {
+            public float playerSpirit, playerStressLimit;
+            public QualifierSquadMember[] members;
+        }
+
+        [Serializable]
+        private sealed class QualifierSquadMember
+        {
+            public int id;
+            public float[] addAbilityPerLevel;
+            public float spirit, stressLimit;
+        }
+
+        private static QualifierSquadDefinition qualifierSquad;
+        private static QualifierSquadDefinition QualifierSquad => qualifierSquad ??=
+            JsonUtility.FromJson<QualifierSquadDefinition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/squad_growth").text);
+
         private static QualifierStoryDefinition qualifierStory;
         private static QualifierStoryDefinition OriginalQualifierStory => qualifierStory ??=
             JsonUtility.FromJson<QualifierStoryDefinition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/story").text);
