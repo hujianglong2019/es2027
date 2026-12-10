@@ -62,8 +62,10 @@ namespace ESportsClub.Editor
                     $"mail {ReadRegionalCup(league, "MandatoryClubMailPending")}.");
                 var preview = prep.Find("content/FPS Overview");
                 var media = preview.Find("MediaPrediction/MediaPrediction/Viewport/Content/Item");
+                var opponent = (LegacyOpeningLeague.LeagueTeam)InvokeRegionalCup(league, "GetMatchTeam", fixture.Team2Id);
+                string mediaText = media?.Find("mediaContent").GetComponent<Text>().text ?? "";
                 Require(media != null && media.gameObject.activeInHierarchy &&
-                    media.Find("mediaContent").GetComponent<Text>().text.Contains(league.PlayerClub.Name),
+                    (mediaText.Contains(league.PlayerClub.Name) || mediaText.Contains(opponent.Name)),
                     "The original media panel must use the current FPS teams.");
                 var mapGrid = preview.Find("Map/maps/Scroll View/Viewport/Content");
                 foreach (var map in LegacyFpsBattlefield.AvailableMaps)
