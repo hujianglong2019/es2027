@@ -1,0 +1,331 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningBusinessView;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyPlayerCareerView
+    {
+        private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
+        private static readonly string[] Abilities = { "单杀", "团战", "发育", "意识", "判断" };
+        private readonly string directory;
+        private readonly Func<bool> unlocked;
+        private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
+        private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
+        private readonly Button[] choices, slotButtons = new Button[6];
+        private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
+        private readonly Text[] abilityLabels;
+        private readonly Text chapterWarning;
+        private readonly InputField playerName, playerId, teamName;
+        private readonly Dropdown playerPosition;
+        private readonly LegacyPlayerCareerRadar radar;
+        private readonly Image selectedLogo;
+        private readonly Image[] logoImages;
+        private readonly Button[] teamLogos;
+        private readonly Dictionary<string, Sprite> logos;
+        private readonly Button previous, next;
+        private IReadOnlyList<LegacyPlayerCareerStore.Entry> entries;
+        private LegacyPlayerCareer career;
+        private int page, logoIndex;
+
+        internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
+        {
+            this.directory = directory;
+            this.unlocked = unlocked;
+            root = Rect("Standalone Player Career", parent, Vector2.zero, Vector2.one);
+            root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f);
+            logos = LegacyPlayerCareer.Original.logoNames.ToDictionary(key => key,
+                key => Resources.Load<Sprite>("PlayerCareer/" + key));
+
+            chapter = Load("chapter", root);
+            var first = chapter.Find("Chapter1");
+            selectChapter = first.Find("BtnSelect").GetComponent<Button>();
+            selectChapter.gameObject.name = "Select Player Career Chapter 1";
+            first.Find("BtnBuyAndInstall").gameObject.SetActive(false);
+            first.Find("Lock").gameObject.SetActive(false);
+            first.Find("TBC").gameObject.SetActive(false);
+            selectChapter.GetComponentInChildren<Text>(true).text = "选择";
+            selectChapter.onClick.AddListener(StartChapter);
+            chapterWarning = selectChapter.transform.Find("Warning").GetComponent<Text>();
+            chapterWarning.text = "新选手要先体验一下经理模式，完成一场MOBA比赛才能进行故事模式。";
+            for (int index = 2; index <= 3; index++)
+            {
+                var later = chapter.Find("Chapter" + index);
+                later.Find("Title").GetComponent<Text>().text = index == 2 ? "故事模式-第二章" : "故事模式-第三章";
+                later.Find("Desc").gameObject.SetActive(false);
+                later.Find("BtnSelect").gameObject.SetActive(false);
+                later.Find("BtnBuyAndInstall").gameObject.SetActive(false);
+                later.Find("Lock").gameObject.SetActive(true);
+                later.Find("TBC").gameObject.SetActive(true);
+            }
+            var chapterBack = chapter.Find("BtnBack").GetComponent<Button>();
+            chapterBack.gameObject.name = "Return from Player Career";
+            chapterBack.onClick.AddListener(() => { Hide(); returnToMenu(); });
+            resume = AddButton("Continue Player Career", chapter, font, "继续选手生涯", new Vector2(0.28f, .06f), new Vector2(.48f, .12f),
+                () => OpenSlot(entries.First(entry => entry.Checkpoint.HasValue)));
+            openSaves = AddButton("Open Player Career Saves", chapter, font, "读取选手存档", new Vector2(.52f, .06f),
+                new Vector2(.72f, .12f), () => { page = 0; ShowSlots(); });
+
+            story = Rect("Player Career Story", root, Vector2.zero, Vector2.one);
+            date = Label("Player Career Date", story, font, "", 28, new Vector2(.08f, .85f), new Vector2(.52f, .92f), TextAnchor.MiddleLeft);
+            profile = Label("Player Career Profile", story, font, "", 23, new Vector2(.08f, .46f), new Vector2(.92f, .82f), TextAnchor.UpperLeft);
+            var paper = Rect("Player Career Dialogue", story, new Vector2(.08f, .09f), new Vector2(.92f, .44f));
+            var image = paper.gameObject.AddComponent<Image>();
+            image.sprite = Resources.Load<Sprite>("PlayerCareer/bg_11");
+            speaker = Label("Player Career Speaker", paper, font, "", 26, new Vector2(.049f, .72f), new Vector2(.88f, .93f), TextAnchor.MiddleLeft);
+            dialogue = Label("Player Career Line", paper, font, "", 28, new Vector2(.05f, .32f), new Vector2(.941f, .75f), TextAnchor.MiddleLeft);
+            speaker.color = dialogue.color = new Color(.11f, .10f, .08f);
+            speaker.supportRichText = dialogue.supportRichText = profile.supportRichText = false;
+            advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),
+                () => Progress(() => career.Advance()));
+            advanceCaption = advance.GetComponentInChildren<Text>();
+            choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
+            AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
+
+            playerForm = Load("register_player", root);
+            var playerInputs = playerForm.GetComponentsInChildren<InputField>(true);
+            (playerName, playerId) = (playerInputs[0], playerInputs[1]);
+            playerName.gameObject.name = "Player Career Name";
+            playerId.gameObject.name = "Player Career ID";
+            playerForm.Find("Image/Title_id").GetComponent<Text>().text = "选手ID";
+            playerForm.Find("Image/NameError").gameObject.SetActive(false);
+            playerPosition = playerForm.Find("Image/Dropdown").GetComponent<Dropdown>();
+            playerPosition.gameObject.name = "Player Career Position";
+            playerPosition.ClearOptions();
+            playerPosition.AddOptions(Positions.ToList());
+            abilityLabels = Enumerable.Range(1, 5).Select(index =>
+                playerForm.Find($"Image/AbilityBg/Ability/txt_abilityName{index}").GetComponent<Text>()).ToArray();
+            radar = playerForm.Find("Image/AbilityBg/Ability/abilityValue").GetComponent<LegacyPlayerCareerRadar>();
+            createPlayer = playerForm.Find("Image/BtnConfirm").GetComponent<Button>();
+            createPlayer.gameObject.name = "Create Player Career Player";
+            createPlayer.onClick.AddListener(() => Progress(() => career.CreatePlayer(playerName.text, playerId.text, playerPosition.value)));
+            playerName.onValueChanged.AddListener(_ => ValidatePlayer());
+            playerId.onValueChanged.AddListener(_ => ValidatePlayer());
+            playerPosition.onValueChanged.AddListener(ShowAbility);
+            AddButton("Close Player Career Registration", playerForm, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
+
+            teamForm = Load("register_team", root);
+            teamForm.Find("Image/NameError").gameObject.SetActive(false);
+            teamName = teamForm.GetComponentInChildren<InputField>(true);
+            teamName.gameObject.name = "Player Career Team Name";
+            selectedLogo = teamForm.Find("Image/Image_logo/Image").GetComponent<Image>();
+            var logoList = teamForm.Find("Image/Logos");
+            if (logoList.TryGetComponent<GridLayoutGroup>(out var layout))
+                layout.enabled = false;
+            var template = (RectTransform)logoList.Find("Item");
+            template.gameObject.SetActive(false);
+            teamLogos = new Button[LegacyPlayerCareer.Original.logoNames.Length];
+            logoImages = new Image[teamLogos.Length];
+            for (int index = 0; index < teamLogos.Length; index++)
+            {
+                int selected = index;
+                var item = Object.Instantiate(template, logoList, false);
+                item.anchorMin = item.anchorMax = new Vector2(0f, .5f);
+                item.anchoredPosition = new Vector2((index + .5f) * (((RectTransform)logoList).sizeDelta.x / teamLogos.Length), 0f);
+                item.name = "Select Player Career Team Logo " + index;
+                item.Find("Image").GetComponent<Image>().sprite = logos[LegacyPlayerCareer.Original.logoNames[index]];
+                logoImages[index] = item.Find("select").GetComponent<Image>();
+                teamLogos[index] = item.GetComponent<Button>();
+                teamLogos[index].onClick.AddListener(() => SelectLogo(selected));
+                item.gameObject.SetActive(true);
+            }
+            createTeam = teamForm.Find("Image/BtnConfirm").GetComponent<Button>();
+            createTeam.gameObject.name = "Create Player Career Team";
+            createTeam.onClick.AddListener(() => Progress(() => career.CreateTeam(teamName.text, LegacyPlayerCareer.Original.logoNames[logoIndex])));
+            teamName.onValueChanged.AddListener(_ => ValidateTeam());
+            AddButton("Close Player Career Team Registration", teamForm, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
+
+            saves = Rect("Player Career Save Slots", root, new Vector2(.19f, .13f), new Vector2(.81f, .86f));
+            saves.gameObject.AddComponent<Image>().color = new Color(.089f, .15f, .23f);
+            for (int index = 0; index < slotButtons.Length; index++)
+            {
+                int slot = index;
+                float top = .96f - .125f * index;
+                slotButtons[index] = AddButton("Player Career Save Slot " + index, saves, font, "",
+                    new Vector2(.06f, top - .11f), new Vector2(.94f, top), () => OpenSlot(entries[page * slotButtons.Length + slot]));
+            }
+            previous = AddButton("Previous Player Career Saves", saves, font, "上一页", new Vector2(.06f, .04f), new Vector2(.29f, .14f),
+                () => { page--; ShowSlots(); });
+            next = AddButton("Next Player Career Saves", saves, font, "下一页", new Vector2(.32f, .04f), new Vector2(.55f, .14f),
+                () => { page++; ShowSlots(); });
+            AddButton("Close Player Career Saves", saves, font, "返回", new Vector2(.71f, .04f), new Vector2(.94f, .14f), Show);
+            notice = Label("Player Career Notice", root, font, "", 20, new Vector2(.08f, .021f), new Vector2(.94f, .068f), TextAnchor.MiddleLeft);
+            Hide();
+
+            Button AddChoice(int index, float min, float max) => AddButton("Player Career Dialogue Choice " + index,
+                paper, font, "", new Vector2(min, .065f), new Vector2(max, .28f), () => Progress(() => career.Advance(index)));
+        }
+
+        internal void Show()
+        {
+            career = null;
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            SetPanel(chapter);
+            notice.text = "";
+            try
+            {
+                entries = LegacyPlayerCareerStore.Discover(directory);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                entries = Array.Empty<LegacyPlayerCareerStore.Entry>();
+                notice.text = "无法读取选手生涯存档。";
+            }
+            bool allowed = unlocked();
+            selectChapter.gameObject.SetActive(true);
+            selectChapter.interactable = allowed;
+            chapterWarning.gameObject.SetActive(!allowed);
+            resume.interactable = entries.Any(entry => entry.Checkpoint.HasValue);
+            openSaves.interactable = entries.Count != 0;
+        }
+
+        internal void Hide() => root.gameObject.SetActive(false);
+
+        private void StartChapter()
+        {
+            if (!unlocked())
+                return;
+            career = new LegacyPlayerCareer(LegacyPlayerCareerStore.New(directory));
+            RenderStory();
+        }
+
+        private void ShowSlots()
+        {
+            SetPanel(saves);
+            previous.interactable = page > 0;
+            next.interactable = (page + 1) * slotButtons.Length < entries.Count;
+            for (int index = 0; index < slotButtons.Length; index++)
+            {
+                var entry = entries.ElementAtOrDefault(page * slotButtons.Length + index);
+                var button = slotButtons[index];
+                button.gameObject.SetActive(entry != null);
+                if (entry == null)
+                    continue;
+                button.interactable = entry.Checkpoint.HasValue;
+                button.GetComponentInChildren<Text>(true).text = entry.Checkpoint is { } checkpoint ?
+                    $"{checkpoint.nickname}   {LegacyPlayerCareer.DateFor(checkpoint.node):yyyy/MM/dd}" : "选手生涯存档无法读取";
+            }
+        }
+
+        private void OpenSlot(LegacyPlayerCareerStore.Entry entry)
+        {
+            try
+            {
+                career = new LegacyPlayerCareer(entry.Store, entry.Store.Load());
+                RenderStory();
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Show();
+                notice.text = "无法读取该选手生涯。";
+            }
+        }
+
+        private void Progress(Func<bool> move)
+        {
+            try
+            {
+                if (move())
+                    RenderStory();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                notice.text = "选手生涯保存失败，请检查存档目录或其他正在运行的游戏。";
+            }
+        }
+
+        private void RenderStory()
+        {
+            notice.text = "";
+            var node = career.Node;
+            if (node.action == "OpenUICreatePlayer")
+            {
+                SetPanel(playerForm);
+                playerName.SetTextWithoutNotify("");
+                playerId.SetTextWithoutNotify("");
+                playerPosition.SetValueWithoutNotify(0);
+                ShowAbility(0);
+                ValidatePlayer();
+                return;
+            }
+            if (node.action == "OpenUICreateTeam")
+            {
+                SetPanel(teamForm);
+                teamName.SetTextWithoutNotify("");
+                SelectLogo(0);
+                ValidateTeam();
+                return;
+            }
+
+            SetPanel(story);
+            date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + (career.Date == LegacyPlayerCareer.Original.Starts ? "  晚上" : "  上午");
+            var role = career.PlayerRole;
+            var rules = LegacyPlayerCareer.Original;
+            profile.text = role == null ? "" :
+                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {rules.startingMoney}   体力 {rules.startingStamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
+            if (!string.IsNullOrEmpty(career.TeamName))
+                profile.text += "\n\n" + career.TeamName + "\n" + string.Join("\n", career.TeamMembers()
+                    .Select((id, index) => $"{(index < Positions.Length ? Positions[index] : "替补")}    {(id == 0 ? career.PlayerNickname : career.ActorName(id))}"));
+            speaker.text = node.actor == 0 ? "" : career.ActorName(node.actor);
+            foreach (var button in choices)
+                button.gameObject.SetActive(false);
+            bool hasChoices = node.choices is { Length: > 0 };
+            advance.gameObject.SetActive(!hasChoices && node.next.Length > 0);
+            dialogue.text = node.action switch
+            {
+                "OpenMap" => "战队基地",
+                "Rest" => "在家休息",
+                "OpeningComplete" => "战队已经成立，选手生涯开篇已保存。",
+                _ => career.Substitute(node.text)
+            };
+            advanceCaption.text = node.action switch { "OpenMap" => "前往战队基地", "Rest" => "休息", _ => "继续" };
+            if (hasChoices)
+                for (int index = 0; index < node.choices.Length; index++)
+                {
+                    choices[index].gameObject.SetActive(true);
+                    choices[index].GetComponentInChildren<Text>().text = career.Substitute(node.choices[index]);
+                }
+        }
+
+        private void ShowAbility(int position)
+        {
+            var role = LegacyPlayerCareer.Original.roles[position];
+            radar.Show(role);
+            for (int index = 0; index < abilityLabels.Length; index++)
+                abilityLabels[index].text = $"{Abilities[index]}({(int)role.baseAbility[index]})";
+        }
+
+        private void ValidatePlayer() => createPlayer.gameObject.SetActive(
+            LegacyPlayerCareer.ValidName(playerName.text) && LegacyPlayerCareer.ValidName(playerId.text));
+
+        private void ValidateTeam() => createTeam.gameObject.SetActive(LegacyPlayerCareer.ValidName(teamName.text));
+
+        private void SelectLogo(int index)
+        {
+            logoIndex = index;
+            selectedLogo.sprite = logos[LegacyPlayerCareer.Original.logoNames[index]];
+            for (int current = 0; current < logoImages.Length; current++)
+                logoImages[current].gameObject.SetActive(index == current);
+        }
+
+        private void SetPanel(RectTransform panel)
+        {
+            chapter.gameObject.SetActive(panel == chapter);
+            story.gameObject.SetActive(panel == story);
+            playerForm.gameObject.SetActive(panel == playerForm);
+            teamForm.gameObject.SetActive(panel == teamForm);
+            saves.gameObject.SetActive(panel == saves);
+        }
+
+        private static RectTransform Load(string name, Transform parent) =>
+            (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/" + name), parent, false).transform;
+    }
+}

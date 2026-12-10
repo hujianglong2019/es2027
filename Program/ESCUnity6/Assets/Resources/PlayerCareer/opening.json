@@ -1,0 +1,614 @@
+{
+  "id": 1,
+  "startYear": 2017,
+  "startMonth": 4,
+  "startDay": 8,
+  "startingMoney": 2000,
+  "startingStamina": 90,
+  "salary": 4500,
+  "ladderScore": 2000,
+  "startingCoach": 16,
+  "roster": [
+    17,
+    20,
+    18,
+    21,
+    19
+  ],
+  "logoNames": [
+    "teamlogo_1",
+    "teamlogo_6",
+    "teamlogo_4",
+    "teamlogo_8",
+    "teamlogo_7",
+    "teamlogo_9",
+    "teamlogo_5",
+    "teamlogo_3",
+    "teamlogo_2"
+  ],
+  "roles": [
+    {
+      "position": 0,
+      "level": 1,
+      "id": 9901,
+      "baseAbility": [
+        4.0,
+        6.0,
+        5.0,
+        6.0,
+        4.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 5,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409013,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 6,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409013,
+          "character": 1
+        }
+      ],
+      "talents": [
+        3001
+      ]
+    },
+    {
+      "position": 1,
+      "level": 1,
+      "id": 9902,
+      "baseAbility": [
+        6.0,
+        4.0,
+        4.0,
+        5.0,
+        6.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 3,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409013,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 4,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409013,
+          "character": 1
+        }
+      ],
+      "talents": [
+        2001
+      ]
+    },
+    {
+      "position": 2,
+      "level": 1,
+      "id": 9903,
+      "baseAbility": [
+        6.0,
+        4.0,
+        5.0,
+        6.0,
+        4.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 11,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409011,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 12,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409011,
+          "character": 1
+        }
+      ],
+      "talents": [
+        1001
+      ]
+    },
+    {
+      "position": 3,
+      "level": 1,
+      "id": 9904,
+      "baseAbility": [
+        4.0,
+        6.0,
+        6.0,
+        5.0,
+        4.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 23,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409011,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 24,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409011,
+          "character": 1
+        }
+      ],
+      "talents": [
+        4003
+      ]
+    },
+    {
+      "position": 4,
+      "level": 1,
+      "id": 9905,
+      "baseAbility": [
+        4.0,
+        4.0,
+        5.0,
+        6.0,
+        6.0
+      ],
+      "addAbilityPerLevel": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "skills": [
+        {
+          "isCommon": false,
+          "hero": 27,
+          "level": 1,
+          "skill": 401,
+          "effect": 40409013,
+          "character": 1
+        },
+        {
+          "isCommon": false,
+          "hero": 28,
+          "level": 1,
+          "skill": 402,
+          "effect": 40409013,
+          "character": 1
+        }
+      ],
+      "talents": [
+        5004
+      ]
+    }
+  ],
+  "npcs": [
+    {
+      "id": 16,
+      "name": "赵峰",
+      "nickname": "赵峰"
+    },
+    {
+      "id": 17,
+      "name": "王豪成",
+      "nickname": "FFFFire"
+    },
+    {
+      "id": 18,
+      "name": "苏凌云",
+      "nickname": "IceSword"
+    },
+    {
+      "id": 19,
+      "name": "陈然",
+      "nickname": "Get"
+    },
+    {
+      "id": 20,
+      "name": "周望",
+      "nickname": "Watch"
+    },
+    {
+      "id": 21,
+      "name": "杨小石",
+      "nickname": "Anword"
+    },
+    {
+      "id": 25,
+      "name": "莫静",
+      "nickname": "莫静"
+    }
+  ],
+  "startNode": "invite:2",
+  "story": [
+    {
+      "id": "invite:2",
+      "next": [
+        "invite:4"
+      ],
+      "text": "滴滴滴，你有新信息",
+      "actor": 0
+    },
+    {
+      "id": "invite:4",
+      "next": [
+        "phone:2"
+      ]
+    },
+    {
+      "id": "invite:8",
+      "next": [
+        "invite:10"
+      ],
+      "text": "{npc:16:name}打来电话想和你聊聊",
+      "actor": 0
+    },
+    {
+      "id": "invite:10",
+      "next": [
+        "invite:14"
+      ],
+      "choices": [
+        "接听"
+      ]
+    },
+    {
+      "id": "invite:14",
+      "next": [
+        "invite:18"
+      ]
+    },
+    {
+      "id": "invite:18",
+      "next": [
+        "invite:20"
+      ],
+      "text": "告诉你一个好消息，今年MOBA世界赛的地区预选赛要开始了",
+      "actor": 16
+    },
+    {
+      "id": "invite:20",
+      "next": [
+        "invite:22"
+      ],
+      "text": "我们新组了一个战队…",
+      "actor": 16
+    },
+    {
+      "id": "invite:22",
+      "next": [
+        "invite:24"
+      ],
+      "text": "然后我想邀请你加入我们.",
+      "actor": 16
+    },
+    {
+      "id": "invite:24",
+      "next": [
+        "invite:26"
+      ],
+      "text": "我知道你等这个机会好久了.",
+      "actor": 16
+    },
+    {
+      "id": "invite:26",
+      "next": [
+        "invite:28"
+      ],
+      "text": "愿意加入我们吗？",
+      "actor": 16
+    },
+    {
+      "id": "invite:28",
+      "next": [
+        "invite:34",
+        "invite:48"
+      ],
+      "choices": [
+        "当然愿意，我已经等不及了",
+        "我不想当职业电竞选手"
+      ]
+    },
+    {
+      "id": "invite:34",
+      "next": [
+        "invite:36"
+      ],
+      "text": "我给你发了邮件，你把你的信息填写下，帮你安排下入队的手续！",
+      "actor": 16
+    },
+    {
+      "id": "invite:36",
+      "next": [
+        "invite:40"
+      ],
+      "action": "OpenUICreatePlayer"
+    },
+    {
+      "id": "invite:40",
+      "next": [
+        "invite:42"
+      ],
+      "text": "然后记得明天准时来训练室报道！",
+      "actor": 16
+    },
+    {
+      "id": "invite:42",
+      "next": [
+        "invite:44"
+      ],
+      "text": "好好休息吧！",
+      "actor": 16
+    },
+    {
+      "id": "invite:44",
+      "next": [
+        "invite:46"
+      ],
+      "text": "游戏玩一半呢……还是先用电脑保存一下游戏.",
+      "actor": 0
+    },
+    {
+      "id": "invite:46",
+      "next": [
+        "rest"
+      ],
+      "text": "然后再去床上好好休息一下！",
+      "actor": 0
+    },
+    {
+      "id": "invite:48",
+      "next": [
+        "invite:50"
+      ],
+      "text": "是这样的，我以前认识的一个战队经理，想自己搞一只战队.",
+      "actor": 16
+    },
+    {
+      "id": "invite:50",
+      "next": [
+        "invite:52"
+      ],
+      "text": "我和她是多年的朋友了",
+      "actor": 16
+    },
+    {
+      "id": "invite:52",
+      "next": [
+        "invite:54"
+      ],
+      "text": "所以我带着以前的一些战队选手，组建了现在的队伍.",
+      "actor": 16
+    },
+    {
+      "id": "invite:54",
+      "next": [
+        "invite:34"
+      ],
+      "text": "不要犹豫了，来了你就知道了.",
+      "actor": 16
+    },
+    {
+      "id": "phone:2",
+      "next": [
+        "phone:4"
+      ],
+      "text": "好久没联系了",
+      "actor": 16
+    },
+    {
+      "id": "phone:4",
+      "next": [
+        "invite:8"
+      ],
+      "text": "可以聊聊吗?",
+      "actor": 16
+    },
+    {
+      "id": "base:2",
+      "next": [
+        "base:4"
+      ],
+      "text": "昨晚兴奋的没睡好，还是早点起来去战队的基地报道吧！",
+      "actor": 0
+    },
+    {
+      "id": "base:4",
+      "next": [
+        "base:8"
+      ],
+      "action": "OpenMap"
+    },
+    {
+      "id": "base:8",
+      "next": [
+        "base:12"
+      ]
+    },
+    {
+      "id": "base:12",
+      "next": [
+        "base:14"
+      ],
+      "text": "你就是{player:nickname}吧，我就是你们的老板,{npc:25:name}。",
+      "actor": 25
+    },
+    {
+      "id": "base:14",
+      "next": [
+        "base:16"
+      ],
+      "text": "来吧，大家都已经到了，我带你去见见大家！",
+      "actor": 25
+    },
+    {
+      "id": "base:16",
+      "next": [
+        "base:18"
+      ],
+      "text": "被{npc:25:nickname}带着来到了训练室和大家见面。",
+      "actor": 0
+    },
+    {
+      "id": "base:18",
+      "next": [
+        "base:20"
+      ],
+      "text": "大家都自我介绍一下吧，这是我们的新伙伴{player:nickname}.{player:name}。",
+      "actor": 25
+    },
+    {
+      "id": "base:20",
+      "next": [
+        "base:22"
+      ],
+      "text": "你好，我是{npc:17:nickname}.{npc:17:name}。",
+      "actor": 17
+    },
+    {
+      "id": "base:22",
+      "next": [
+        "base:24"
+      ],
+      "text": "你好，我是{npc:18:nickname}.{npc:18:name}。",
+      "actor": 18
+    },
+    {
+      "id": "base:24",
+      "next": [
+        "base:26"
+      ],
+      "text": "你好，我是{npc:19:nickname}.{npc:19:name}。",
+      "actor": 19
+    },
+    {
+      "id": "base:26",
+      "next": [
+        "base:28"
+      ],
+      "text": "你好，我是{npc:20:nickname}.{npc:20:name}。",
+      "actor": 20
+    },
+    {
+      "id": "base:28",
+      "next": [
+        "base:30"
+      ],
+      "text": "你好，我是{npc:21:nickname}.{npc:21:name}。",
+      "actor": 21
+    },
+    {
+      "id": "base:30",
+      "next": [
+        "base:32"
+      ],
+      "text": "那么有想过我们的战队叫什么吗？",
+      "actor": 25
+    },
+    {
+      "id": "base:32",
+      "next": [
+        "base:36"
+      ],
+      "action": "OpenUICreateTeam"
+    },
+    {
+      "id": "base:36",
+      "next": [
+        "base:38"
+      ],
+      "text": "{playerteam:name}？嗯，我觉得还不错，那么我们{playerteam:name}战队现在正式成立了！",
+      "actor": 25
+    },
+    {
+      "id": "base:38",
+      "next": [
+        "base:40"
+      ],
+      "text": "今天是我们战队正式成立的第一天！",
+      "actor": 25
+    },
+    {
+      "id": "base:40",
+      "next": [
+        "base:42"
+      ],
+      "text": "下午教练会和你们来正式的见面。",
+      "actor": 25
+    },
+    {
+      "id": "base:42",
+      "next": [
+        "base:44"
+      ],
+      "text": "还会教你们一些新的东西哦！",
+      "actor": 25
+    },
+    {
+      "id": "base:44",
+      "next": [
+        "openingComplete"
+      ],
+      "text": "{npc:25:name}离开了",
+      "actor": 0
+    },
+    {
+      "id": "rest",
+      "action": "Rest",
+      "next": [
+        "base:2"
+      ]
+    },
+    {
+      "id": "openingComplete",
+      "action": "OpeningComplete",
+      "next": []
+    }
+  ]
+}

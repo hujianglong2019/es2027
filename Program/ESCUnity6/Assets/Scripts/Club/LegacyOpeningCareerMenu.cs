@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         private int page;
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
-            UnityAction<string> open)
+            UnityAction<string> open, UnityAction playerCareer)
         {
             this.open = open;
             root = Rect("Career Menu", parent, Vector2.zero, Vector2.one);
@@ -31,14 +31,16 @@ namespace ESportsClub.Club
             var titlePanel = Rect("Career Menu Actions", root, new Vector2(0.08f, 0.15f), new Vector2(0.36f, 0.86f));
             Label("Career Title", titlePanel, font, "ES 2027", 54, new Vector2(0, 0.79f),
                 new Vector2(1, 0.99f), TextAnchor.MiddleLeft);
-            resume = AddButton("Continue Latest Career", titlePanel, font, "继续生涯", new Vector2(0, 0.54f),
-                new Vector2(1, 0.67f), Continue);
-            AddButton("New Career", titlePanel, font, "新建俱乐部", new Vector2(0, 0.37f),
-                new Vector2(1, 0.50f), newGame);
-            load = AddButton("Open Career Slots", titlePanel, font, "读取存档", new Vector2(0, 0.20f),
-                new Vector2(1, 0.33f), ShowSlots);
-            AddButton("Exit Career Game", titlePanel, font, "退出游戏", new Vector2(0, 0.03f),
-                new Vector2(1, 0.16f), Application.Quit);
+            resume = AddButton("Continue Latest Career", titlePanel, font, "继续俱乐部生涯", new Vector2(0, 0.62f),
+                new Vector2(1, 0.74f), Continue);
+            AddButton("New Career", titlePanel, font, "新建俱乐部", new Vector2(0, 0.47f),
+                new Vector2(1, 0.59f), newGame);
+            load = AddButton("Open Career Slots", titlePanel, font, "读取俱乐部存档", new Vector2(0, 0.32f),
+                new Vector2(1, 0.44f), ShowSlots);
+            AddButton("Open Player Career", titlePanel, font, "选手生涯", new Vector2(0, 0.17f),
+                new Vector2(1, 0.29f), playerCareer);
+            AddButton("Exit Career Game", titlePanel, font, "退出游戏", new Vector2(0, 0.02f),
+                new Vector2(1, 0.14f), Application.Quit);
 
             slotPanel = Rect("Career Save Slots", root, new Vector2(0.43f, 0.12f), new Vector2(0.92f, 0.87f));
             slotPanel.gameObject.AddComponent<Image>().color = new Color(0.09f, 0.15f, 0.23f);

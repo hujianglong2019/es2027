@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyPlayerCareer
+    {
+        [Serializable]
+        internal sealed class Definition
+        {
+            public int id, startYear, startMonth, startDay, startingMoney, startingStamina, salary, ladderScore, startingCoach;
+            public int[] roster;
+            public string[] logoNames;
+            public Role[] roles;
+            public Actor[] npcs;
+            public string startNode;
+            public StoryNode[] story;
+            internal DateTime Starts => new(startYear, startMonth, startDay);
+        }
+
+        [Serializable]
+        internal sealed class Role
+        {
+            public int id, position, level;
+            public float[] baseAbility, addAbilityPerLevel;
+            public Skill[] skills;
+            public int[] talents;
+        }
+
+        [Serializable]
+        internal struct Skill
+        {
+            public int hero, level, skill, effect, character;
+            public bool isCommon;
+        }
+
+        [Serializable]
+        internal sealed class Actor
+        {
+            public int id;
+            public string name, nickname;
+        }
+
+        [Serializable]
+        internal sealed class StoryNode
+        {
+            public string id, text, action;
+            public int actor;
+            public string[] choices, next;
+            internal bool Visible => !string.IsNullOrEmpty(text) || !string.IsNullOrEmpty(action) || choices is { Length: > 0 };
+        }
+
+        [Serializable]
+        internal struct Checkpoint
+        {
+            public int version, chapter, position;
+            public string node, name, nickname, team, logo;
+        }
+
+        private static Definition definition;
+        private readonly Dictionary<string, StoryNode> story;
+        private readonly IReadOnlyDictionary<int, Actor> actors;
+        private readonly LegacyPlayerCareerStore store;
+        private Checkpoint current;
+
+        internal static Definition Original => definition ??= JsonUtility.FromJson<Definition>(
+            Resources.Load<TextAsset>("PlayerCareer/opening").text);
+        internal StoryNode Node => story[current.node];
+        internal DateTime Date => DateFor(current.node);
+        internal string PlayerName => current.name;
+        internal string PlayerNickname => current.nickname;
+        internal string TeamName => current.team;
+        internal string Logo => current.logo;
+        internal Role PlayerRole => HasPlayer ? Original.roles[current.position] : null;
+        internal bool HasPlayer => !string.IsNullOrEmpty(current.name);
+
+        internal LegacyPlayerCareer(LegacyPlayerCareerStore store, Checkpoint? continuation = null)
+        {
+            this.store = store;
+            story = Original.story.ToDictionary(node => node.id);
+            actors = Original.npcs.ToDictionary(npc => npc.id);
+            current = continuation ?? new Checkpoint { version = 1, chapter = Original.id, node = Original.startNode };
+            if (continuation.HasValue && !CanResume(current))
+                throw new InvalidDataException("Invalid player career checkpoint.");
+        }
+
+        internal static DateTime DateFor(string node) =>
+            node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" ? Original.Starts.AddDays(1) : Original.Starts;
+
+        internal static bool CanResume(Checkpoint save)
+        {
+            if (save.version != 1 || save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
+                (uint)save.position >= Original.roles.Length || !Original.story.Any(node => node.id == save.node && node.Visible) ||
+                save.node.StartsWith("phone:", StringComparison.Ordinal) ||
+                save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46"))
+                return false;
+            bool teamFounded = save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
+            return teamFounded ? ValidName(save.team) && Original.logoNames.Contains(save.logo) :
+                string.IsNullOrEmpty(save.team) && string.IsNullOrEmpty(save.logo);
+        }
+
+        internal static bool ValidName(string value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+
+        internal string ActorName(int id) => actors[id].name;
+
+        internal string Substitute(string copy)
+        {
+            if (string.IsNullOrEmpty(copy))
+                return "";
+            copy = copy.Replace("{player:name}", current.name).Replace("{player:nickname}", current.nickname)
+                .Replace("{playerteam:name}", current.team);
+            foreach (var actor in actors.Values)
+                copy = copy.Replace($"{{npc:{actor.id}:name}}", actor.name).Replace($"{{npc:{actor.id}:nickname}}", actor.nickname);
+            return copy;
+        }
+
+        internal IReadOnlyList<int> TeamMembers()
+        {
+            var roster = Original.roster.Append(0).ToArray();
+            if (HasPlayer)
+                (roster[current.position], roster[^1]) = (roster[^1], roster[current.position]);
+            return roster;
+        }
+
+        internal bool Advance(int choice = 0)
+        {
+            var node = Node;
+            if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam")
+                return false;
+            Commit(current, node.next[choice]);
+            return true;
+        }
+
+        internal bool CreatePlayer(string name, string nickname, int position)
+        {
+            if (Node.action != "OpenUICreatePlayer" || HasPlayer || !ValidName(name) || !ValidName(nickname) ||
+                (uint)position >= Original.roles.Length)
+                return false;
+            var next = current;
+            (next.name, next.nickname, next.position) = (name, nickname, position);
+            Commit(next, Node.next[0]);
+            return true;
+        }
+
+        internal bool CreateTeam(string team, string logo)
+        {
+            if (Node.action != "OpenUICreateTeam" || !ValidName(team) || !Original.logoNames.Contains(logo))
+                return false;
+            var next = current;
+            (next.team, next.logo) = (team, logo);
+            Commit(next, Node.next[0]);
+            return true;
+        }
+
+        private void Commit(Checkpoint next, string destination)
+        {
+            while (!story[destination].Visible)
+                destination = story[destination].next.Single();
+            next.node = destination;
+            if (!string.IsNullOrEmpty(next.name))
+                store.Write(next);
+            current = next;
+        }
+    }
+
+    internal sealed class LegacyPlayerCareerStore
+    {
+        private const string Prefix = "legacy-player-career.";
+        private const string Extension = ".json";
+        internal readonly string FileName;
+        private readonly string path;
+        private string previous;
+
+        internal sealed class Entry
+        {
+            internal readonly LegacyPlayerCareerStore Store;
+            internal readonly LegacyPlayerCareer.Checkpoint? Checkpoint;
+            internal readonly DateTime Modified;
+            internal Entry(LegacyPlayerCareerStore store, LegacyPlayerCareer.Checkpoint? checkpoint, DateTime modified) =>
+                (Store, Checkpoint, Modified) = (store, checkpoint, modified);
+        }
+
+        private LegacyPlayerCareerStore(string directory, string fileName) =>
+            (FileName, path) = (fileName, Path.Combine(directory, fileName));
+
+        internal static LegacyPlayerCareerStore New(string directory) =>
+            new(directory, Prefix + Guid.NewGuid().ToString("N") + Extension);
+
+        internal static IReadOnlyList<Entry> Discover(string directory)
+        {
+            if (!Directory.Exists(directory))
+                return Array.Empty<Entry>();
+            return Directory.EnumerateFiles(directory, Prefix + "*" + Extension)
+                .Select(Path.GetFileName).Where(IsSlot)
+                .Select(name => new LegacyPlayerCareerStore(directory, name))
+                .Select(store => store.Describe()).OrderByDescending(entry => entry.Modified)
+                .ThenBy(entry => entry.Store.FileName, StringComparer.Ordinal).ToArray();
+        }
+
+        private static bool IsSlot(string name) => name.Length == Prefix.Length + 32 + Extension.Length &&
+            name.StartsWith(Prefix, StringComparison.Ordinal) && name.EndsWith(Extension, StringComparison.Ordinal) &&
+            Guid.TryParseExact(name.Substring(Prefix.Length, 32), "N", out _);
+
+        private Entry Describe()
+        {
+            try
+            {
+                var data = Load();
+                return new Entry(this, data, File.GetLastWriteTimeUtc(path));
+            }
+            catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                return new Entry(this, null, File.GetLastWriteTimeUtc(path));
+            }
+        }
+
+        internal LegacyPlayerCareer.Checkpoint Load()
+        {
+            string json = File.ReadAllText(path);
+            var data = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(json);
+            if (!LegacyPlayerCareer.CanResume(data))
+                throw new InvalidDataException("Invalid player career checkpoint.");
+            previous = json;
+            return data;
+        }
+
+        internal void Write(LegacyPlayerCareer.Checkpoint checkpoint)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            using var writeLock = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            string onDisk = File.Exists(path) ? File.ReadAllText(path) : null;
+            if (onDisk != previous)
+                throw new IOException("The player career has changed in another game instance.");
+            string json = JsonUtility.ToJson(checkpoint);
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, json);
+                if (previous == null)
+                    File.Move(temporary, path);
+                else
+                    File.Replace(temporary, path, null);
+                previous = json;
+            }
+            finally
+            {
+                if (File.Exists(temporary))
+                    File.Delete(temporary);
+            }
+        }
+    }
+}

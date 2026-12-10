@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
@@ -33,6 +34,7 @@ namespace ESportsClub.Club
         private LegacyOpeningSave save;
         private LegacyOpeningCareerLibrary careerLibrary;
         private LegacyOpeningCareerMenu careerMenu;
+        private LegacyPlayerCareerView playerCareer;
         private LegacyOpeningMobaMatchRunner matchRunner;
         private bool hasMatchRunnerOverride;
 
@@ -111,8 +113,27 @@ namespace ESportsClub.Club
         internal void EnableCareerMenu(string directory)
         {
             careerLibrary = new LegacyOpeningCareerLibrary(directory);
-            careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer);
+            careerMenu = new LegacyOpeningCareerMenu(transform, status.font, ReopenForm, LoadCareer, OpenPlayerCareer);
+            playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
             CloseForm();
+        }
+
+        private void OpenPlayerCareer()
+        {
+            careerMenu.Hide();
+            playerCareer.Show();
+        }
+
+        private bool PlayerCareerUnlocked()
+        {
+            try
+            {
+                return careerLibrary.Entries().Any(item => item.Available);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
 
         private void LoadCareer(string fileName)
