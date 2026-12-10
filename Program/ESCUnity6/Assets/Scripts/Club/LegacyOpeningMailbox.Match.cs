@@ -132,6 +132,7 @@ namespace ESportsClub.Club
 
         private void ShowMatchMailAnalysis(Fixture fixture, DateTime delivery)
         {
+            bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             var opponent = league.GetMatchTeam(fixture.Team2Id);
             var title = fixture.IsRelegationPlayoff ? "下一场比赛（保级赛）" :
                 fixture.IsPromotionPlayoff ? "下一场比赛（晋级赛）" : "下一场比赛";
@@ -149,7 +150,8 @@ namespace ESportsClub.Club
             MatchMailMemberName(keyHead, key);
             info.Find("nation").gameObject.SetActive(false);
             var positions = info.Find("Position/Position");
-            string[] named = key.Draft.Positions.Select(LegacyOpeningCoachView.TrainingPositionName).ToArray();
+            string[] named = key.Draft.Positions.Select(position => fps ? FpsMailPosition(position) :
+                LegacyOpeningCoachView.TrainingPositionName(position)).ToArray();
             for (int index = 0; index < 3; index++)
             {
                 var position = positions.Find($"Position{index + 1}");
@@ -159,12 +161,13 @@ namespace ESportsClub.Club
             }
             MatchMailText(info, "start/Text", opponent.Members.Take(5).Any(member => member.Id == key.Id) ? "首发" : "替补");
 
-            var kda = league.MatchMailSeasonKda(fixture, key.Id, delivery);
+            (int Kills, int Deaths, int Assists)? kda = fps ? league.GetFpsMailSeasonKda(fixture, key.Id, delivery) :
+                league.MatchMailSeasonKda(fixture, key.Id, delivery);
             var statistic = matchMailAnalysis.Find("KeyPlayer/bg/UICompetitionKDA");
-            MatchMailKda(statistic, "Kill", "击杀", kda.Kills);
-            MatchMailKda(statistic, "Death", "死亡", kda.Deaths);
-            MatchMailKda(statistic, "Assist", "助攻", kda.Assists);
-            MatchMailKda(statistic, "Rating", "评分", 0);
+            MatchMailKda(statistic, "Kill", "击杀", kda?.Kills);
+            MatchMailKda(statistic, "Death", "死亡", kda?.Deaths);
+            MatchMailKda(statistic, "Assist", "助攻", kda?.Assists);
+            MatchMailKda(statistic, "Rating", "评分", fps ? null : 0);
             var lineup = matchMailAnalysis.Find("DetailMember/bg");
             for (int index = 0; index < lineup.childCount && index < opponent.Members.Count; index++)
             {
@@ -180,7 +183,7 @@ namespace ESportsClub.Club
             {
                 var match = history[index];
                 var row = matchMailRecentRows[index];
-                var score = league.GetMobaSeriesScore(match);
+                var score = league.MatchMail.SeriesScore(match);
                 MatchMailText(row, "Text", league.GetMatchTeam(match.Team1Id).Name);
                 MatchMailText(row, "vs", $"{score.Blue} - {score.Red}");
                 MatchMailText(row, "Text (2)", league.GetMatchTeam(match.Team2Id).Name);
@@ -266,11 +269,21 @@ namespace ESportsClub.Club
                 rows[index].gameObject.SetActive(index < count);
         }
 
-        private void MatchMailKda(Transform root, string path, string title, int value)
+        private static string FpsMailPosition(string position) => position switch
+        {
+            "EntryFragger" => "突破手",
+            "Support" => "辅助",
+            "Lurker" => "自由人",
+            "IGL" => "指挥",
+            "Sniper" => "狙击手",
+            _ => position
+        };
+
+        private void MatchMailKda(Transform root, string path, string title, int? value)
         {
             var label = root.Find(path);
             label.GetComponent<Text>().text = title;
-            MatchMailText(label, "Value", value.ToString("0.0", CultureInfo.InvariantCulture));
+            MatchMailText(label, "Value", value?.ToString("0.0", CultureInfo.InvariantCulture) ?? "—");
         }
 
         private static void MatchMailText(Transform root, string path, string value) =>

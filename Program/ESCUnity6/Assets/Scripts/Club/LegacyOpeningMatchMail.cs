@@ -39,11 +39,11 @@ namespace ESportsClub.Club
 
         internal void AdvanceThrough(DateTime day)
         {
-            if (league.GameType == LegacyOpeningConfig.Game.FPS || !league.Settings.IsEmailEnabled(Email.MatchPreAnalyze))
+            if (!league.Settings.IsEmailEnabled(Email.MatchPreAnalyze))
                 return;
             // EMCompetition checks the following day before processing today's league games.
             foreach (var fixture in league.GetScheduledPlayerFixtures(day.Date.AddDays(1)))
-                if (fixture.RegularFixture.HasValue || fixture.IsPromotionPlayoff)
+                if (HasAnalysis(fixture))
                     Add(Email.MatchPreAnalyze, fixture);
         }
 
@@ -55,6 +55,12 @@ namespace ESportsClub.Club
 
         private bool HasResult(Fixture fixture) => league.GameType == LegacyOpeningConfig.Game.FPS ?
             league.GetFpsMatchResult(fixture) != null : league.GetMobaResult(fixture) != null;
+
+        private static bool HasAnalysis(Fixture fixture) => fixture.RegularFixture.HasValue || fixture.IsPromotionPlayoff;
+
+        internal (int Blue, int Red) SeriesScore(Fixture fixture) => league.GetFpsMatchResult(fixture) is { } fps
+            ? fps.WinnerTeamId == fixture.Team1Id ? (1, 0) : (0, 1)
+            : league.GetMobaSeriesScore(fixture);
 
         private void Add(Email type, Fixture fixture)
         {
@@ -87,9 +93,7 @@ namespace ESportsClub.Club
             if (notice.type == Email.MatchPreAnalyze)
                 return fixture.IsRelegationPlayoff ? "保级赛赛前分析" : fixture.IsPromotionPlayoff ? "晋级赛赛前分析" : "赛前分析";
             var fps = league.GetFpsMatchResult(fixture);
-            var score = fps != null
-                ? fps.WinnerTeamId == fixture.Team1Id ? (Blue: 1, Red: 0) : (Blue: 0, Red: 1)
-                : league.GetMobaSeriesScore(fixture);
+            var score = SeriesScore(fixture);
             string opponent = fps?.Statistics?.SecondTeam.Name ?? fps?.Replay?.SecondTeam.Name ?? league.GetMatchTeam(fixture.Team2Id).Name;
             return FormattableString.Invariant(
                 $"{score.Blue}-{score.Red} {(score.Blue > score.Red ? "战胜了" : "输给了")} {opponent} 战队");
@@ -106,8 +110,7 @@ namespace ESportsClub.Club
                     notice.fixtureTicks < league.OpeningDate.Ticks || notice.fixtureTicks > checkpoint.Date.AddDays(2).Ticks ||
                     notice.Day > checkpoint.Date || notice.Day < league.OpeningDate || (notice.acknowledged && !notice.read) ||
                     FindFixture(notice) is not { } fixture ||
-                    (notice.type == Email.MatchPreAnalyze ? league.GameType == LegacyOpeningConfig.Game.FPS ||
-                        !fixture.RegularFixture.HasValue && !fixture.IsPromotionPlayoff :
+                    (notice.type == Email.MatchPreAnalyze ? !HasAnalysis(fixture) :
                         !HasResult(fixture)) || !notices.TryAdd(notice.Key, notice))
                     throw new InvalidDataException("Invalid saved match letter.");
             }
@@ -156,7 +159,8 @@ namespace ESportsClub.Club
                 matches.Sum(person => person.Deaths) / matches.Length, matches.Sum(person => person.Assists) / matches.Length);
         }
 
-        internal IEnumerable<PlayerFixture> MatchMailHistory(DateTime delivery) => matchResults.Keys
+        internal IEnumerable<PlayerFixture> MatchMailHistory(DateTime delivery) =>
+            (GameType == LegacyOpeningConfig.Game.FPS ? fpsPlayerResults.Keys.AsEnumerable() : matchResults.Keys)
             .Where(match => match.RegularFixture.HasValue && match.Date.Date <= delivery)
             .OrderByDescending(match => match.Date);
     }

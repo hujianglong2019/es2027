@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ESportsClub.Simulation;
 using UnityRandom = UnityEngine.Random;
 
 namespace ESportsClub.Club
@@ -49,6 +50,7 @@ namespace ESportsClub.Club
 
         private readonly Dictionary<PlayerFixture, LegacyOpeningFpsMatchResult> fpsPlayerResults = new();
         private readonly Dictionary<LegacyRegularSchedule.Fixture, int> fpsAiWinners = new();
+        private readonly Dictionary<LegacyRegularSchedule.Fixture, (int MemberId, int Kills, int Deaths, int Assists)[]> fpsAiKda = new();
 
         public (IReadOnlyList<LeagueMember> Player, IReadOnlyList<LeagueMember> Opponent) GetFpsLineups(PlayerFixture fixture)
         {
@@ -149,9 +151,69 @@ namespace ESportsClub.Club
                     UnityRandom.state = previous;
                 }
                 fpsAiWinners.Add(fixture, winner);
+                fpsAiKda.Add(fixture, SimulateFpsAiKda(fixture));
                 count++;
             }
             return count;
+        }
+
+        private (int MemberId, int Kills, int Deaths, int Assists)[] SimulateFpsAiKda(LegacyRegularSchedule.Fixture fixture)
+        {
+            var random = new LegacyMobaRandom(unchecked((gameSeed * 397 ^ fixture.SeasonId ^ (fixture.MatchId + 1)) & int.MaxValue));
+            // EndAIMatch consumes the losing map score and the BO1 victory category before the FPS K/D/A rolls.
+            random.Next();
+            random.Next();
+            var first = ResolveFixtureClub(fixture.ScheduledClub1Id).Members;
+            var second = ResolveFixtureClub(fixture.ScheduledClub2Id).Members;
+            var players = new (int, int, int, int)[10];
+            (int, int, int, int) Roll(LeagueMember player) =>
+                (player.Id, 10 + random.Next() % 30, random.Next() % 30, random.Next() % 20);
+            for (int slot = 0; slot < 5; slot++)
+            {
+                players[slot] = Roll(first[slot]);
+                players[5 + slot] = Roll(second[slot]);
+            }
+            return players;
+        }
+
+        internal (int Kills, int Deaths, int Assists)? GetFpsMailSeasonKda(PlayerFixture nextFixture, int memberId, DateTime delivery)
+        {
+            int kills = 0, deaths = 0, assists = 0, games = 1;
+            void Add(int kill, int death, int assist)
+            {
+                kills += kill;
+                deaths += death;
+                assists += assist;
+                games++;
+            }
+
+            foreach (var (fixture, squad) in fpsAiKda)
+                if (fixture.SeasonId == nextFixture.SeasonId && fixture.Date.Date <= delivery.Date)
+                    foreach (var player in squad)
+                        if (player.MemberId == memberId)
+                            Add(player.Kills, player.Deaths, player.Assists);
+
+            foreach (var (fixture, result) in fpsPlayerResults)
+            {
+                if (fixture.RegularFixture is not { } regular || regular.SeasonId != nextFixture.SeasonId ||
+                    regular.Date.Date > delivery.Date || (fixture.Team1Id != nextFixture.Team2Id && fixture.Team2Id != nextFixture.Team2Id))
+                    continue;
+                if (result.Statistics == null)
+                {
+                    // Earlier score-only checkpoints cannot supply a starter's match statistics.
+                    var starters = result.Replay?.Input.Second;
+                    if (starters?.Any(player => player.MemberId == memberId) ??
+                        GetMatchTeam(nextFixture.Team2Id).Members.Take(5).Any(player => player.Id == memberId))
+                        return null;
+                    continue;
+                }
+                foreach (var player in result.Statistics.Players)
+                    if (player.MemberId == memberId)
+                        Add(player.Kills, player.Deaths, player.Assists);
+            }
+
+            // EMSeason.TeamMemberStatsData.totalGame starts from 1 even before the first game is added.
+            return (kills / games, deaths / games, assists / games);
         }
     }
 }
