@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyPlayerCareer
+    internal sealed partial class LegacyPlayerCareer
     {
         [Serializable]
         internal sealed class Definition
@@ -58,6 +58,8 @@ namespace ESportsClub.Club
         {
             public int version, chapter, position;
             public string node, name, nickname, team, logo;
+            public TrainingProgress training;
+            public int researchStep;
         }
 
         private static Definition definition;
@@ -80,7 +82,7 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareer(LegacyPlayerCareerStore store, Checkpoint? continuation = null)
         {
             this.store = store;
-            story = Original.story.ToDictionary(node => node.id);
+            story = StoryNodes.ToDictionary(node => node.id);
             actors = Original.npcs.ToDictionary(npc => npc.id);
             current = continuation ?? new Checkpoint { version = 1, chapter = Original.id, node = Original.startNode };
             if (continuation.HasValue && !CanResume(current))
@@ -88,16 +90,18 @@ namespace ESportsClub.Club
         }
 
         internal static DateTime DateFor(string node) =>
-            node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" ? Original.Starts.AddDays(1) : Original.Starts;
+            node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" || IsAfternoon(node) ?
+                Original.Starts.AddDays(1) : Original.Starts;
 
         internal static bool CanResume(Checkpoint save)
         {
             if (save.version != 1 || save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
-                (uint)save.position >= Original.roles.Length || !Original.story.Any(node => node.id == save.node && node.Visible) ||
+                (uint)save.position >= Original.roles.Length || !StoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
-                save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46"))
+                save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
+                !ValidTraining(save))
                 return false;
-            bool teamFounded = save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
+            bool teamFounded = IsAfternoon(save.node) || save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
             return teamFounded ? ValidName(save.team) && Original.logoNames.Contains(save.logo) :
                 string.IsNullOrEmpty(save.team) && string.IsNullOrEmpty(save.logo);
         }
@@ -111,7 +115,9 @@ namespace ESportsClub.Club
             if (string.IsNullOrEmpty(copy))
                 return "";
             copy = copy.Replace("{player:name}", current.name).Replace("{player:nickname}", current.nickname)
-                .Replace("{playerteam:name}", current.team);
+                .Replace("{playerteam:name}", current.team)
+                .Replace("{training:hero}", TrainedHero?.name)
+                .Replace("{training:stamina}", Training.plan.stamina.ToString(System.Globalization.CultureInfo.InvariantCulture));
             foreach (var actor in actors.Values)
                 copy = copy.Replace($"{{npc:{actor.id}:name}}", actor.name).Replace($"{{npc:{actor.id}:nickname}}", actor.nickname);
             return copy;
@@ -128,7 +134,8 @@ namespace ESportsClub.Club
         internal bool Advance(int choice = 0)
         {
             var node = Node;
-            if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam")
+            if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam" or
+                "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial")
                 return false;
             Commit(current, node.next[choice]);
             return true;
@@ -159,6 +166,8 @@ namespace ESportsClub.Club
         {
             while (!story[destination].Visible)
                 destination = story[destination].next.Single();
+            if (destination == "training:result")
+                next.training.charged = true;
             next.node = destination;
             if (!string.IsNullOrEmpty(next.name))
                 store.Write(next);

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ESportsClub.Club;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -144,7 +145,66 @@ namespace ESportsClub.Editor
                 Click("Continue Player Career");
                 Require(Control<Text>("Player Career Profile").text == profile,
                     "Continuing the standalone story must reload the real roster and terminal opening state.");
-                Debug.Log("Standalone player career Play Mode passed: original chapter gate, phone branch and forms, authentic player profile and team, original day transitions, independent save slots and resume.");
+
+                void ReopenStory()
+                {
+                    InvokeRegionalCup(ReadRegionalCup(host, "playerCareer"), "Show");
+                    Click("Continue Player Career");
+                }
+                object CurrentCareer() => ReadRegionalCup(ReadRegionalCup(host, "playerCareer"), "career");
+                int Experience(int member) => (int)InvokeRegionalCup(CurrentCareer(), "GameExperience", member);
+                int Understanding(int hero) => (int)InvokeRegionalCup(CurrentCareer(), "HeroUnderstanding", hero);
+                int Stamina() => (int)ReadRegionalCup(CurrentCareer(), "Stamina");
+
+                string oldSlot = Regex.Replace(final, ",\"training\":\\{[^}]+\\},\"researchStep\":0", "");
+                Require(!oldSlot.Contains("\"training\""), "The career validation must exercise the old v1 JSON shape.");
+                File.WriteAllText(playerFile, oldSlot);
+                ReopenStory();
+                for (int i = 0; i < 6; i++) Click("Advance Player Career Story");
+                Require(Stamina() == 90 && Experience(0) == 0 &&
+                    host.GetComponentsInChildren<Text>().Any(text => text.text == "\u57fa\u672c\u8bad\u7ec3\u65b9\u68481"),
+                    "An old founding checkpoint must reach the original training plan before changing resources.");
+                Click("Confirm Player Career Training Plan");
+                Require(host.GetComponentsInChildren<Button>().Count(button =>
+                    button.name.StartsWith("Select Player Career Training Hero ", StringComparison.Ordinal)) == 30 &&
+                    !Control<Button>("Confirm Player Career Training Hero").IsInteractable(),
+                    "Original plan 10001 must expose the full career hero roster and require a choice.");
+                Click("Return to Player Career Training Plan");
+                Click("Confirm Player Career Training Plan");
+                ReopenStory();
+                Click("Select Player Career Training Hero 28");
+                Click("Confirm Player Career Training Hero");
+                Require(Stamina() == 90 && Understanding(28) == 0,
+                    "Selecting the hero must persist it without pre-awarding training.");
+                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
+                Require(Stamina() == 50 && Experience(0) == 0 &&
+                    host.GetComponentsInChildren<RectTransform>().Count(row =>
+                        row.name.StartsWith("Player Career Training Receipt ", StringComparison.Ordinal)) == 6,
+                    "Opening the original result must charge 40 action points and display all six team members.");
+                string pendingReceipt = File.ReadAllText(playerFile);
+                ReopenStory();
+                Require(Stamina() == 50 && File.ReadAllText(playerFile) == pendingReceipt,
+                    "Reloading the receipt before confirmation must not charge it twice.");
+                Click("Confirm Player Career Training Result");
+                var members = RegionalCupItems(InvokeRegionalCup(CurrentCareer(), "TeamMembers")).Cast<int>().ToArray();
+                Require(Experience(0) == 4 && members.All(member => Experience(member) == 4) &&
+                    Understanding(28) == 5 && Understanding(1) == 0 && Stamina() == 50,
+                    "Confirmation must award the original experience to all six and five understanding only to the chosen hero.");
+                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
+                for (int i = 0; i < 7; i++) Click("Advance Player Career Research Tutorial");
+                ReopenStory();
+                Require(Control<Text>("Player Career Research Preview").text.Contains("500") &&
+                    Control<Text>("Player Career Research Step").text == "8 / 20" && Understanding(1) == 0,
+                    "The original temporary research demonstration must resume without minting 500 understanding.");
+                for (int i = 7; i < 20; i++) Click("Advance Player Career Research Tutorial");
+                for (int i = 0; i < 3; i++) Click("Advance Player Career Story");
+                ReopenStory();
+                Require(Control<Text>("Player Career Line").text.Contains("\u665a\u4e0a") &&
+                    Stamina() == 50 && Understanding(28) == 5 && Understanding(1) == 0 && Experience(0) == 4 &&
+                    !host.GetComponentsInChildren<Button>().Any(button => button.name == "Advance Player Career Story") &&
+                    File.ReadAllText(clubFile) == clubData,
+                    "Finishing the tutorial must retain only earned rewards and land at the real first training-match boundary.");
+                Debug.Log("Standalone player career Play Mode passed: original chapter, registration and team, legacy v1 resume, original plan and 30 training heroes, staged payout, six-member experience, and research tutorial replay.");
             }
             finally
             {

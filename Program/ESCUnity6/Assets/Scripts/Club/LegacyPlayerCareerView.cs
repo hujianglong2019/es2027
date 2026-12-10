@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Abilities = { "单杀", "团战", "发育", "意识", "判断" };
         private readonly string directory;
+        private readonly Font font;
         private readonly Func<bool> unlocked;
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
@@ -33,11 +34,13 @@ namespace ESportsClub.Club
         private readonly Button previous, next;
         private IReadOnlyList<LegacyPlayerCareerStore.Entry> entries;
         private LegacyPlayerCareer career;
+        private LegacyPlayerCareerTrainingView training;
         private int page, logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
         {
             this.directory = directory;
+            this.font = font;
             this.unlocked = unlocked;
             root = Rect("Standalone Player Career", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f);
@@ -264,13 +267,25 @@ namespace ESportsClub.Club
                 ValidateTeam();
                 return;
             }
+            if (node.action is "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial")
+            {
+                SetPanel(null);
+                training ??= new LegacyPlayerCareerTrainingView(root, font, Progress, Show);
+                notice.transform.SetAsLastSibling();
+                training.Show(career);
+                return;
+            }
 
             SetPanel(story);
-            date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + (career.Date == LegacyPlayerCareer.Original.Starts ? "  晚上" : "  上午");
+            string time = career.Date == LegacyPlayerCareer.Original.Starts ? "  晚上" :
+                LegacyPlayerCareer.IsAfternoon(node.id) ? "  中午" : "  上午";
+            date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + time;
             var role = career.PlayerRole;
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
-                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {rules.startingMoney}   体力 {rules.startingStamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
+                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {rules.startingMoney}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {rules.ladderScore}";
+            if (career.GameExperience(0) > 0 && career.TrainedHero is { } trained)
+                profile.text += $"\n选手经验 {career.GameExperience(0)}   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
             if (!string.IsNullOrEmpty(career.TeamName))
                 profile.text += "\n\n" + career.TeamName + "\n" + string.Join("\n", career.TeamMembers()
                     .Select((id, index) => $"{(index < Positions.Length ? Positions[index] : "替补")}    {(id == 0 ? career.PlayerNickname : career.ActorName(id))}"));
@@ -283,10 +298,11 @@ namespace ESportsClub.Club
             {
                 "OpenMap" => "战队基地",
                 "Rest" => "在家休息",
-                "OpeningComplete" => "战队已经成立，选手生涯开篇已保存。",
+                "OpeningComplete" => "战队已经成立。",
+                "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 _ => career.Substitute(node.text)
             };
-            advanceCaption.text = node.action switch { "OpenMap" => "前往战队基地", "Rest" => "休息", _ => "继续" };
+            advanceCaption.text = node.action switch { "OpenMap" => "前往战队基地", "Rest" => "休息", "OpeningComplete" => "开始午间日程", _ => "继续" };
             if (hasChoices)
                 for (int index = 0; index < node.choices.Length; index++)
                 {
@@ -323,6 +339,7 @@ namespace ESportsClub.Club
             playerForm.gameObject.SetActive(panel == playerForm);
             teamForm.gameObject.SetActive(panel == teamForm);
             saves.gameObject.SetActive(panel == saves);
+            training?.Hide();
         }
 
         private static RectTransform Load(string name, Transform parent) =>

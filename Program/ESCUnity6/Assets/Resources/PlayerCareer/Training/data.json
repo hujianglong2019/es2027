@@ -1,0 +1,361 @@
+{
+  "plan": {
+    "level": 1,
+    "exp": 4,
+    "heroCount": 1,
+    "understand": 5,
+    "stamina": 40,
+    "fans": 0,
+    "stress": 0,
+    "roleCharacterAbility": 0,
+    "id": 10001,
+    "name": "基本训练方案1",
+    "icon": "PlayerCareer/Training/plan_10001",
+    "isAll": true,
+    "isCommon": false
+  },
+  "heroes": [
+    {
+      "id": 1,
+      "name": "克里夫",
+      "portrait": "PlayerCareer/Training/hero_1"
+    },
+    {
+      "id": 2,
+      "name": "维基森",
+      "portrait": "PlayerCareer/Training/hero_2"
+    },
+    {
+      "id": 3,
+      "name": "加基尔",
+      "portrait": "PlayerCareer/Training/hero_3"
+    },
+    {
+      "id": 4,
+      "name": "阳",
+      "portrait": "PlayerCareer/Training/hero_4"
+    },
+    {
+      "id": 5,
+      "name": "加尔.吉维斯",
+      "portrait": "PlayerCareer/Training/hero_5"
+    },
+    {
+      "id": 6,
+      "name": "费内尔",
+      "portrait": "PlayerCareer/Training/hero_6"
+    },
+    {
+      "id": 7,
+      "name": "加尔王",
+      "portrait": "PlayerCareer/Training/hero_7"
+    },
+    {
+      "id": 8,
+      "name": "信",
+      "portrait": "PlayerCareer/Training/hero_8"
+    },
+    {
+      "id": 9,
+      "name": "加加斯",
+      "portrait": "PlayerCareer/Training/hero_9"
+    },
+    {
+      "id": 10,
+      "name": "斯维贝尔",
+      "portrait": "PlayerCareer/Training/hero_10"
+    },
+    {
+      "id": 11,
+      "name": "修",
+      "portrait": "PlayerCareer/Training/hero_11"
+    },
+    {
+      "id": 12,
+      "name": "波克希尔",
+      "portrait": "PlayerCareer/Training/hero_12"
+    },
+    {
+      "id": 13,
+      "name": "佩恩",
+      "portrait": "PlayerCareer/Training/hero_13"
+    },
+    {
+      "id": 14,
+      "name": "辛格多隆",
+      "portrait": "PlayerCareer/Training/hero_14"
+    },
+    {
+      "id": 15,
+      "name": "菲兹",
+      "portrait": "PlayerCareer/Training/hero_15"
+    },
+    {
+      "id": 16,
+      "name": "辛.月光女",
+      "portrait": "PlayerCareer/Training/hero_16"
+    },
+    {
+      "id": 17,
+      "name": "暗",
+      "portrait": "PlayerCareer/Training/hero_17"
+    },
+    {
+      "id": 18,
+      "name": "伽内",
+      "portrait": "PlayerCareer/Training/hero_18"
+    },
+    {
+      "id": 19,
+      "name": "塞尔杰斯",
+      "portrait": "PlayerCareer/Training/hero_19"
+    },
+    {
+      "id": 20,
+      "name": "谦沫",
+      "portrait": "PlayerCareer/Training/hero_20"
+    },
+    {
+      "id": 21,
+      "name": "呆",
+      "portrait": "PlayerCareer/Training/hero_21"
+    },
+    {
+      "id": 22,
+      "name": "风暴.7号",
+      "portrait": "PlayerCareer/Training/hero_22"
+    },
+    {
+      "id": 23,
+      "name": "科法拉.鹰",
+      "portrait": "PlayerCareer/Training/hero_23"
+    },
+    {
+      "id": 24,
+      "name": "卓伊",
+      "portrait": "PlayerCareer/Training/hero_24"
+    },
+    {
+      "id": 25,
+      "name": "伊尔维娜",
+      "portrait": "PlayerCareer/Training/hero_25"
+    },
+    {
+      "id": 26,
+      "name": "巴特斯.赛昂",
+      "portrait": "PlayerCareer/Training/hero_26"
+    },
+    {
+      "id": 27,
+      "name": "格洛.赫里姆",
+      "portrait": "PlayerCareer/Training/hero_27"
+    },
+    {
+      "id": 28,
+      "name": "基尔森",
+      "portrait": "PlayerCareer/Training/hero_28"
+    },
+    {
+      "id": 29,
+      "name": "艾尔维克斯",
+      "portrait": "PlayerCareer/Training/hero_29"
+    },
+    {
+      "id": 30,
+      "name": "波特",
+      "portrait": "PlayerCareer/Training/hero_30"
+    }
+  ],
+  "story": [
+    {
+      "id": "midday:2",
+      "next": [
+        "midday:4"
+      ],
+      "text": "嗨，大家好，我是你们的教练{npc:16:nickname}，相信大家都已经相互熟悉了吧！",
+      "actor": 16
+    },
+    {
+      "id": "midday:4",
+      "next": [
+        "midday:6"
+      ],
+      "text": "今天是我们{playerteam:name}战队成立的第一天，希望大家以后能一起并肩作战！",
+      "actor": 16
+    },
+    {
+      "id": "midday:6",
+      "next": [
+        "midday:8"
+      ],
+      "text": "接下来我们先来简单训练一下，晚上还有一场训练赛，让大家练习磨合起来。",
+      "actor": 16
+    },
+    {
+      "id": "midday:8",
+      "next": [
+        "training:start00"
+      ]
+    },
+    {
+      "id": "midday:12",
+      "next": [
+        "midday:14"
+      ],
+      "text": "{player:nickname}，你对英雄的理解真有天赋。",
+      "actor": 16
+    },
+    {
+      "id": "midday:14",
+      "next": [
+        "midday:16"
+      ],
+      "text": "我来教你怎么样让你的英雄理解发挥更大的作用吧。",
+      "actor": 16
+    },
+    {
+      "id": "midday:16",
+      "next": [
+        "midday:20"
+      ],
+      "action": "ResearchTutorial"
+    },
+    {
+      "id": "midday:20",
+      "next": [
+        "midday:22"
+      ],
+      "text": "对就是这样，英雄技巧是你对这个英雄的熟练度的衡量标准。",
+      "actor": 16
+    },
+    {
+      "id": "midday:22",
+      "next": [
+        "midday:24"
+      ],
+      "text": "英雄技巧可以让你在比赛中发挥重要作用。",
+      "actor": 16
+    },
+    {
+      "id": "midday:24",
+      "next": [
+        "afternoonComplete"
+      ],
+      "text": "好了，就先练到这里，大家休息下，准备晚上的训练赛吧。",
+      "actor": 16
+    },
+    {
+      "id": "training:start00",
+      "next": [
+        "training:start01"
+      ],
+      "text": "战队的日常训练要开始了。"
+    },
+    {
+      "id": "training:start01",
+      "next": [
+        "training:plan"
+      ],
+      "text": "请选择合适的训练计划和英雄。"
+    },
+    {
+      "id": "training:plan",
+      "next": [
+        "training:hero"
+      ],
+      "action": "TrainingPlan"
+    },
+    {
+      "id": "training:hero",
+      "next": [
+        "training:start02"
+      ],
+      "action": "TrainingHero"
+    },
+    {
+      "id": "training:start02",
+      "next": [
+        "training:start03"
+      ],
+      "text": "使用英雄： {training:hero} 开始了训练。"
+    },
+    {
+      "id": "training:start03",
+      "next": [
+        "training:end01"
+      ],
+      "text": "训练进行中......"
+    },
+    {
+      "id": "training:end01",
+      "next": [
+        "training:end02"
+      ],
+      "text": "经过一段时间......"
+    },
+    {
+      "id": "training:end02",
+      "next": [
+        "training:result"
+      ],
+      "text": "训练有收获了！"
+    },
+    {
+      "id": "training:result",
+      "next": [
+        "training:stamina"
+      ],
+      "action": "TrainingResult"
+    },
+    {
+      "id": "training:stamina",
+      "next": [
+        "training:end03"
+      ],
+      "text": "行动值减少{training:stamina}"
+    },
+    {
+      "id": "training:end03",
+      "next": [
+        "midday:12"
+      ],
+      "text": "战队日常训练结束了。"
+    },
+    {
+      "id": "afternoonComplete",
+      "next": [],
+      "action": "AfternoonComplete"
+    }
+  ],
+  "tutorial": [
+    "今天我来说明一下关于技巧的开发。",
+    "要知道职业选手和普通玩家的一个主要区别就在于其对于英雄技巧的掌握。",
+    "在夜晚的训练室中点击我的头像。",
+    "选择开发英雄技巧。",
+    "开发英雄技巧需要一定数量的英雄技巧，因此让我们选择这个英雄。",
+    "英雄技巧由等级的区别，越高级的技巧意味着更强的能力。",
+    "但也需要更多的理解才能开发。",
+    "高级的技巧需要我们在游戏中挑战其他队伍或其他方式来获取。",
+    "现在我们选择第一个级别。",
+    "技巧是有类型区别的，主要有爆发、近身、远程、支援这几个类型。",
+    "不同的类型之间有着互相克制关系。",
+    "每个英雄都只能开发自己支持的一种或多种类型。",
+    "同时技巧还有物理攻击和魔法攻击的区别，这是由英雄本身的攻击类型决定的。",
+    "现在让我们选择第一个技巧类型。",
+    "注意，每个英雄技巧都能够附带一个特殊的技巧效果。",
+    "这些效果通过游戏中其他环节获得。",
+    "这里让我们选择这个效果。",
+    "现在我们可以预览到最终开发出来的英雄技巧。",
+    "如果确定开发，只要点击确定按钮就可以获得了。",
+    "说明就到这里，希望你今后能够合成各种技巧，让自己成为一个强大的选手！"
+  ],
+  "skillCosts": [
+    10,
+    50,
+    150,
+    300,
+    600
+  ],
+  "tutorialUnderstanding": 500,
+  "startingStressLimit": 51
+}

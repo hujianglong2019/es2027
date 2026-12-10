@@ -608,7 +608,9 @@
     {
       "id": "openingComplete",
       "action": "OpeningComplete",
-      "next": []
+      "next": [
+        "midday:2"
+      ]
     }
   ]
 }
