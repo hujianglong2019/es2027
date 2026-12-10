@@ -66,6 +66,7 @@ namespace ESportsClub.Club
         public TeamTotals Player { get; }
         public TeamTotals Opponent { get; }
         public Scorecard Statistics { get; }
+        internal LegacyOpeningMobaReplay Replay { get; set; }
 
         internal LegacyOpeningMobaResult(LegacyOpeningLeague.PlayerFixture fixture, int seed, int winnerSide,
             int finishedTick, LegacyMobaMatchClock.EndReason reason, TeamTotals player, TeamTotals opponent,

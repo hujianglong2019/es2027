@@ -84,6 +84,7 @@ namespace ESportsClub.Club
             public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
             public LegacyMobaMatchClock.EndReason reason;
             public MatchPlayer[] playerStats, opponentStats;
+            public LegacyOpeningMobaReplay replay;
 
             internal MatchResult(LegacyOpeningMobaResult result)
             {
@@ -101,6 +102,7 @@ namespace ESportsClub.Club
                 gameNumber = result.GameNumber;
                 finishedTick = result.FinishedTick;
                 reason = result.Reason;
+                replay = result.Replay;
                 (playerKills, playerTowers, playerDragons) = (result.Player.Kills, result.Player.Towers, result.Player.Dragons);
                 (opponentKills, opponentTowers, opponentDragons) = (result.Opponent.Kills, result.Opponent.Towers, result.Opponent.Dragons);
                 playerStats = result.Statistics?.Player.Select(player => new MatchPlayer(player)).ToArray();
@@ -138,6 +140,8 @@ namespace ESportsClub.Club
                     new LegacyOpeningMobaResult.TeamTotals(playerKills, playerTowers, playerDragons),
                     new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons), statistics,
                     gameNumber == 0 ? 1 : gameNumber);
+                if (replay?.CanPlay(finishedTick) == true)
+                    result.Replay = replay;
                 if (!league.RestoreMobaResult(result))
                     throw new InvalidDataException("The opening fixture has an out-of-order or duplicate game result.");
             }

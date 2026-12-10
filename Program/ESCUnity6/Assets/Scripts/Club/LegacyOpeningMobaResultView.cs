@@ -18,7 +18,7 @@ namespace ESportsClub.Club
         private static readonly string[] PositionNames = { "上单", "打野", "中单", "下路", "辅助" };
 
         private readonly GameObject root, tables;
-        private readonly Button closeButton, previousGame, nextGame;
+        private readonly Button closeButton, previousGame, nextGame, replay;
         private readonly Text outcome, details, score, oldSave, closeLabel;
         private readonly Text[] teamNames = new Text[2];
         private readonly Text[] teamTotals = new Text[2];
@@ -28,7 +28,8 @@ namespace ESportsClub.Club
         private int selectedGame;
         private Action continueSeries;
 
-        internal LegacyOpeningMobaResultView(Transform parent, Font font, Action close)
+        internal LegacyOpeningMobaResultView(Transform parent, Font font, Action close,
+            Action<LegacyOpeningMobaResult> openReplay)
         {
             var overlay = Rect("MOBA Result", parent, 0, 1, 0, 1);
             root = overlay.gameObject;
@@ -53,6 +54,9 @@ namespace ESportsClub.Club
                 0.025f, 0.145f, 0.78f, 0.855f, () => SelectGame(selectedGame - 1));
             (nextGame, _) = AddButton("Next Game", content, font, "下一局战报",
                 0.855f, 0.975f, 0.78f, 0.855f, () => SelectGame(selectedGame + 1));
+
+            (replay, _) = AddButton("Watch MOBA Replay", content, font, "观看录像",
+                0.425f, 0.575f, 0.586f, 0.65f, () => openReplay(games[selectedGame]));
 
             var tableRoot = Rect("Player Statistics", content, 0, 1, 0.035f, 0.58f);
             tables = tableRoot.gameObject;
@@ -109,6 +113,7 @@ namespace ESportsClub.Club
             previousGame.interactable = index > 0;
             nextGame.interactable = index + 1 < games.Count;
             var result = games[index];
+            replay.gameObject.SetActive(result.Replay != null);
             string gameOutcome = result.WinnerSide == 0 ? "胜利" : "失败";
             bool isSeries = result.Fixture.BestOf > 1;
             outcome.text = isSeries ? "本局" + gameOutcome : gameOutcome;

@@ -28,7 +28,19 @@ namespace ESportsClub.Club
             internal IReadOnlyList<float> BaseAbilities { get; }
             internal IReadOnlyList<float> MoraleBonuses { get; }
             internal string MainPosition { get; }
+            internal string Figure { get; }
+            internal string CustomFigure { get; }
             public float RecallHealthFraction { get; }
+
+            internal Starter(Position lane, LegacyOpeningMobaReplay.Starter saved)
+            {
+                (MemberId, HeroId, SkillIndex, SelectedSkillEffectId, ActiveSkillEffectId, HeroSkillLevel) =
+                    (saved.id, saved.hero, saved.skill, saved.selectedEffect, saved.activeEffect, saved.mastery);
+                (Nickname, MainPosition, Figure, CustomFigure, Lane, RecallHealthFraction) =
+                    (saved.name, saved.position, saved.figure, saved.customFigure, lane, saved.recall);
+                (Abilities, BaseAbilities, MoraleBonuses) =
+                    (Array.AsReadOnly(saved.abilities), Array.AsReadOnly(saved.original), Array.AsReadOnly(saved.morale));
+            }
 
             internal Starter(LegacyOpeningLeague.LeagueMember member, Position lane, Pick pick, int mastery,
                 float recallHealthFraction, Rules rules, float injuryFactor, float moraleAdjustment)
@@ -38,6 +50,7 @@ namespace ESportsClub.Club
 
                 MemberId = member.Id;
                 var identity = member.Draft.PlayerIdentity;
+                (Figure, CustomFigure) = (identity.Figure, identity.CustomFigure);
                 Nickname = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name?.Trim() ?? string.Empty : identity.Nickname;
                 Lane = lane;
                 HeroId = pick.HeroId;
@@ -100,6 +113,15 @@ namespace ESportsClub.Club
                         rules, injuryFactor?.Invoke(member.Id) ?? 1f, moraleAdjustment?.Invoke(member.Id) ?? 0f);
                 }
                 Starters = Array.AsReadOnly(starters);
+            }
+
+            internal Side(int teamId, int index, LegacyOpeningMobaReplay.Side saved)
+            {
+                (TeamId, Index) = (teamId, index);
+                DefenceAttitude = saved.instructions[(int)Instruction.DefenceAttitude];
+                CustomLanes = new LegacyOpeningMobaTactics.LanePlan(saved.customLanes, saved.laneMask);
+                TeamInstructions = Array.AsReadOnly(saved.instructions.Take((int)Instruction.DefenceAttitude).ToArray());
+                Starters = Array.AsReadOnly(saved.starters.Select((starter, slot) => new Starter((Position)slot, starter)).ToArray());
             }
 
             internal int[] CopyLiveInstructions()

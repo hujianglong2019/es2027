@@ -26,6 +26,7 @@ namespace ESportsClub.Simulation
         internal bool FastForward { get; private set; }
         internal bool TacticsOpen { get; private set; }
         internal bool TacticsChanged { get; private set; }
+        internal LegacyOpeningMobaReplay Recording { get; set; }
         internal IReadOnlyList<int> Instructions { get; }
         internal LanePlan CustomLanes { get; private set; }
         private int nextTacticsSeconds;

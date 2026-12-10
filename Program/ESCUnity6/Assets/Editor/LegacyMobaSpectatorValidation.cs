@@ -228,6 +228,9 @@ namespace ESportsClub.Editor
                         "The match without changed tactics must keep the original BO1 result.");
                 else
                     ValidateSavedTactics(league, date, fixture.Team1Id);
+                var replay = ValidateReplay(home, league, date, result);
+                while (replay.MoveNext())
+                    yield return replay.Current;
                 Debug.Log(applyTactics
                     ? "Live tactics passed confirm/cancel, original game-time cooldown, gank suppression, defence scheduling, custom routing and save round trip."
                     : "Native spectator passed pacing, cancellation/retry, live-map combat and true quick settlement.");
@@ -277,6 +280,51 @@ namespace ESportsClub.Editor
                 "Canceling an edit must ask for confirmation before discarding the draft orders.");
             Click(confirm);
         }
+
+        private static IEnumerator ValidateReplay(LegacyOpeningHomeView home, LegacyOpeningLeague league,
+            DateTime date, LegacyOpeningMobaResult result)
+        {
+            var checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Fields)
+                .Invoke(league, new object[] { date });
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            var (restored, _) = ((LegacyOpeningLeague, DateTime))saved.GetType().GetMethod("Restore", Fields).Invoke(saved, null);
+            typeof(LegacyOpeningHomeView).GetMethod("Show", Fields, null,
+                new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null).Invoke(home, new object[] { restored, date });
+            Require(home.ShowMobaResult(restored.GetMobaResult(result.Fixture)), "A restored result must open its replay entry.");
+            var resultPage = home.transform.Find("MOBA Result/Result Panel");
+            var watch = resultPage.Find("Watch MOBA Replay").GetComponent<Button>();
+            Require(watch.gameObject.activeInHierarchy, "The optional replay payload must survive the career checkpoint.");
+            Click(watch);
+            Transform overlay = null;
+            Scrollbar bar = null;
+            double until = Time.realtimeSinceStartupAsDouble + 10;
+            while (bar == null && Time.realtimeSinceStartupAsDouble < until)
+            {
+                overlay = ActiveSpectator(home);
+                bar = overlay?.Find("Progress/Slider")?.GetComponent<Scrollbar>();
+                if (bar == null)
+                    yield return null;
+            }
+            Require(bar != null && !overlay.Find(Controls + "BTN/Btn_Tactic").GetComponent<Button>().IsInteractable(),
+                "Playback must rebuild the recorded simulation and disable live tactical orders.");
+            var pause = overlay.Find(Controls + "Btn_Play").GetComponent<Button>();
+            Click(pause);
+            var clock = overlay.Find(Clock).GetComponent<Text>();
+            var feed = overlay.Find(Feed).GetComponent<TextMeshProUGUI>();
+            bar.value = 1f;
+            Require(clock.text == $"{result.FinishedTick * 3 / 60:00}:{result.FinishedTick * 3 % 60:00}" &&
+                overlay.Find("GameScoreBoard/stat/kill/kill1").GetComponent<Text>().text == result.Player.Kills.ToString(),
+                "Seeking to the end must expose the exact saved finish tick and kills.");
+            bar.value = 0f;
+            Require(clock.text == "01:00" && !feed.text.Contains("次击杀"),
+                "Rewinding to the beginning must rewind the clock and remove future log entries.");
+            Click(overlay.Find(Controls + "Btn_Finish").GetComponent<Button>());
+            Require(ActiveSpectator(home) == null && resultPage.gameObject.activeInHierarchy &&
+                restored.GetMobaGames(result.Fixture).Count == 1,
+                "Leaving a replay returns to the scorecard without settling the game again.");
+            Debug.Log("Original replay progress passed checkpoint restore, exact final score, rewind, and exit without settlement.");
+        }
+
 
         private static void ValidateSavedTactics(LegacyOpeningLeague league, DateTime date, int teamId)
         {

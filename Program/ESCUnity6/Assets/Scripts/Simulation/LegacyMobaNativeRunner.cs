@@ -47,7 +47,10 @@ namespace ESportsClub.Simulation
                 }
 
                 if (playback?.ConsumeTacticsRefresh() == true)
+                {
+                    playback.Recording?.RecordOrders(match.Clock.TickCount, playback);
                     runtime.ApplyLiveTactics(playback.Instructions, playback.CustomLanes);
+                }
                 int ticksToAdvance = playback is { FastForward: false } ? 1 : TicksPerFrame;
                 for (int tick = 0; tick < ticksToAdvance; tick++)
                 {

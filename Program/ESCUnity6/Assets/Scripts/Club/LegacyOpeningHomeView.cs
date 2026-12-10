@@ -83,6 +83,7 @@ namespace ESportsClub.Club
             StopCalendar();
             CloseSocialPanels();
             CloseTraining();
+            CloseMobaReplay();
             CloseMobaResult();
             var run = matchRun;
             if (run == null)
@@ -105,7 +106,7 @@ namespace ESportsClub.Club
         private IEnumerator WatchNativeMobaMatch(LegacyOpeningMobaMatchInput input,
             Action<LegacyOpeningMobaMatchRunResult> complete)
         {
-            var playback = new LegacyMobaPlayback(input.Player);
+            var playback = new LegacyMobaPlayback(input.Player) { Recording = new LegacyOpeningMobaReplay(input) };
             mobaPlayback = playback;
             return LegacyMobaNativeRunner.Watch(input, complete, playback, frame =>
             {
@@ -466,6 +467,8 @@ namespace ESportsClub.Club
             if (!league.TryRecordMobaResult(input, clock, player, opponent, statistics))
                 return false;
 
+            if (mobaPlayback?.Recording is { } replay && replay.CanPlay(clock.TickCount))
+                league.GetLatestMobaGame(input.Fixture).Replay = replay;
             CommitLiveMobaTactics();
             CloseDraft();
             continueButton.gameObject.SetActive(true);
@@ -483,7 +486,7 @@ namespace ESportsClub.Club
                 league.GetLatestMobaGame(result.Fixture) != result)
                 return false;
 
-            mobaResult ??= new LegacyOpeningMobaResultView(transform, funds.font, CloseMobaResult);
+            mobaResult ??= new LegacyOpeningMobaResultView(transform, funds.font, CloseMobaResult, OpenMobaReplay);
             bool onMatchDay = result.Fixture.Date.Date == currentDate;
             bool nextGameDue = onMatchDay && league.GetMobaResult(result.Fixture) == null;
             bool nextFixtureDue = nowPlaying && onMatchDay && !nextGameDue &&
