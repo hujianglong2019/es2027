@@ -1,12 +1,12 @@
 # 生涯入口与存档
 
-Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台动画，进入原 `UILogin` 标题。标题、模式选择、经理和故事入口沿用原 Prefab 和图集。Windows 程序图标使用原工程的 `StartLoading/icon.png`。
+Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台动画，进入原 `UILogin` 标题。标题、模式选择、经理和故事入口复用原 Prefab、Steam 背景和图集。设置和退出位于标题页，退出使用原版确认框。Windows 程序图标使用原工程的 `StartLoading/icon.png`。
 
-经理模式支持新建、继续最近有效本地档、从列表选择载入，以及保存后返回菜单。提交新俱乐部资料后从原 `UILoginLoading` 进入联赛选择，继续或载入从同一面板进入俱乐部。Loading 显示真实的配置和存档准备阶段。独立选手生涯使用原 `UICareerLoadingGame` 开始或读取章节。
+经理模式和故事模式均支持新建、继续最近有效本地档及从列表选择载入。经理模式提交新俱乐部资料后从原 `UILoginLoading` 进入联赛选择，继续或载入从同一面板进入俱乐部，Loading 显示实际配置和存档准备阶段。独立选手生涯使用原 `UICareerLoadingGame` 开始或读取章节。
 
-中国 MOBA 正常财政开档走建队、选择乙级联赛、人员与设置确认。中国 FPS 普通财政用同一俱乐部入口选择亚洲区乙级。故事模式见[独立选手生涯](player-career.md)。
+中国 MOBA 正常财政开档走建队、选择乙级联赛、人员与设置确认。中国 FPS 普通财政用同一俱乐部入口选择亚洲区乙级，赛历和结果按 FPS 存档恢复。故事模式见[独立选手生涯](player-career.md)。
 
-旧版 Unity 6 单档 legacy-opening.json 继续可读。新生涯使用独立文件，自动保存沿用写锁、内容比对和原子替换。损坏的存档在列表中标记为不可读。
+载入对话框复用原版 `UISaveGames.prefab`。本地档可先选择、查看实际游戏日期及文件修改时间，再确认载入。旧版 Unity 6 单档 `legacy-opening.json` 继续可读，新俱乐部生涯和故事模式分别使用独立文件。损坏档可识别为不可读。云存档标签、游戏组模、选手注册和联机入口保留在原位置，这一版接入本地存档和单机流程。
 
 ## 全局设置
 
@@ -17,5 +17,5 @@ Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台
 ## 核对与验收
 
 - [Steam 实机](../steam-reference.md)确认原版标题和经理模式分层、云端／本地存档及载入确认。
-- 2026-12-08，Unity 入口 LegacyLeaguePreviewValidation.RunCareerMenu 已通过。覆盖原档和新档共存、最近有效档、选档确认与损坏档。
+- Unity 入口 `LegacyLeaguePreviewValidation.RunCareerMenu` 覆盖原档和新档共存、最近有效档、选档确认与损坏档。
 - M03／M04／X01 继续跟踪存档管理、云同步、其他开局和正式教程。

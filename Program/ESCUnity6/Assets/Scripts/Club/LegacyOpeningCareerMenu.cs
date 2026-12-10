@@ -2,86 +2,106 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.Events;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Entry = ESportsClub.Club.LegacyOpeningCareerLibrary.Entry;
+using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningCareerMenu
     {
-        private readonly RectTransform root, slotPanel;
-        private readonly Button resume, load, previous, next, confirmLoad;
-        private readonly Button[] rows = new Button[6];
-        private readonly Text[] details = new Text[6];
+        private enum Page { Title, Modes, Manager, Story }
+
+        private readonly GameObject root, exitDialog;
+        private readonly RectTransform[] panels;
+        private readonly LegacyOpeningTitleAnimation animation;
+        private readonly Button resume, load, storyResume, storyLoad;
         private readonly Text notice;
+        private readonly LegacyOpeningTitleSaves savePanel;
         private readonly UnityAction<string> open;
+        private readonly Func<string> latestPlayerCareer;
         private IReadOnlyList<Entry> entries = Array.Empty<Entry>();
-        private Entry selected;
-        private int page;
+        private Page page = Page.Manager;
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
-            UnityAction<string> open, UnityAction playerCareer)
+            UnityAction<string> open, UnityAction playerCareer, UnityAction showSettings = null,
+            Func<string> latestPlayerCareer = null, UnityAction continuePlayerCareer = null,
+            UnityAction loadPlayerCareer = null)
         {
             this.open = open;
-            root = Rect("Career Menu", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f, 1f);
-            var titlePanel = Rect("Career Menu Actions", root, new Vector2(0.08f, 0.15f), new Vector2(0.36f, 0.86f));
-            Label("Career Title", titlePanel, font, "ES 2027", 54, new Vector2(0, 0.79f),
-                new Vector2(1, 0.99f), TextAnchor.MiddleLeft);
-            resume = AddButton("Continue Latest Career", titlePanel, font, "继续俱乐部生涯", new Vector2(0, 0.62f),
-                new Vector2(1, 0.74f), Continue);
-            AddButton("New Career", titlePanel, font, "新建俱乐部", new Vector2(0, 0.47f),
-                new Vector2(1, 0.59f), newGame);
-            load = AddButton("Open Career Slots", titlePanel, font, "读取俱乐部存档", new Vector2(0, 0.32f),
-                new Vector2(1, 0.44f), ShowSlots);
-            AddButton("Open Player Career", titlePanel, font, "选手生涯", new Vector2(0, 0.17f),
-                new Vector2(1, 0.29f), playerCareer);
-            AddButton("Exit Career Game", titlePanel, font, "退出游戏", new Vector2(0, 0.02f),
-                new Vector2(1, 0.14f), Application.Quit);
+            this.latestPlayerCareer = latestPlayerCareer;
+            root = Instantiate("Title/login", parent, "Career Menu", font);
+            animation = root.AddComponent<LegacyOpeningTitleAnimation>();
+            var title = Panel("Main");
+            var modes = Panel("Game");
+            var manager = Panel("ManagerMode");
+            var story = Panel("ChallengeMode");
+            panels = new[] { title, modes, manager, story };
 
-            slotPanel = Rect("Career Save Slots", root, new Vector2(0.43f, 0.12f), new Vector2(0.92f, 0.87f));
-            slotPanel.gameObject.AddComponent<Image>().color = new Color(0.09f, 0.15f, 0.23f);
-            Label("Career Save Heading", slotPanel, font, "本地存档", 27, new Vector2(0.06f, 0.86f),
-                new Vector2(0.95f, 0.98f), TextAnchor.MiddleLeft);
-            for (int i = 0; i < rows.Length; i++)
-            {
-                int slot = i;
-                float height = 0.83f - i * 0.117f;
-                rows[i] = AddButton($"Career Save Slot {i}", slotPanel, font, "", new Vector2(0.06f, height - 0.10f),
-                    new Vector2(0.94f, height), () => OpenSlot(slot));
-                details[i] = rows[i].GetComponentInChildren<Text>(true);
-            }
-            previous = AddButton("Previous Career Slots", slotPanel, font, "上一页", new Vector2(0.06f, 0.035f),
-                new Vector2(0.27f, 0.12f), () => { page--; RefreshSlots(); });
-            next = AddButton("Next Career Slots", slotPanel, font, "下一页", new Vector2(0.30f, 0.035f),
-                new Vector2(0.51f, 0.12f), () => { page++; RefreshSlots(); });
-            confirmLoad = AddButton("Confirm Career Load", slotPanel, font, "载入所选存档", new Vector2(0.55f, 0.035f),
-                new Vector2(0.94f, 0.12f), () =>
-                {
-                    if (selected?.Available == true)
-                        open(selected.FileName);
-                });
-            notice = Label("Career Menu Notice", root, font, "", 20, new Vector2(0.08f, 0.045f),
-                new Vector2(0.92f, 0.12f), TextAnchor.MiddleLeft);
+            root.transform.Find("EnglishBg").gameObject.SetActive(true);
+            root.transform.Find("ChineseBg").gameObject.SetActive(false);
+            root.transform.Find("ManagerMode_ModNewGame").gameObject.SetActive(false);
+
+            BindMenu(title, "EnterMode", "Enter Career Game", () => Select(Page.Modes));
+            BindMenu(title, "Mod", "Open Career Workshop", null, true);
+            BindMenu(title, "Setting", "Open Career Title Settings", showSettings);
+            BindMenu(title, "Register", "Register Career Player", null);
+            BindMenu(title, "Exit", "Exit Career Game", () => exitDialog.SetActive(true));
+
+            BindMenu(modes, "ManagerMode", "Open Career Manager Mode", () => Select(Page.Manager));
+            var storyMode = BindMenu(modes, "ChallengeMode", "Open Career Story Mode", () => Select(Page.Story));
+            storyMode.transform.Find("Lock (1)").gameObject.SetActive(false);
+            BindMenu(modes, "NetworkMode", "Open Career Network Mode", null, true);
+            BindMenu(modes, "Back", "Back To Career Title", ShowTitle).transform.Find("Newgame1")
+                .GetComponent<Text>().text = "\u8fd4\u56de";
+
+            resume = BindMenu(manager, "Continue", "Continue Latest Career", Continue);
+            BindMenu(manager, "Newgame", "New Career", newGame);
+            load = BindMenu(manager, "Loadgame", "Open Career Slots", ShowSlots);
+            BindMenu(manager, "Back", "Back To Game Modes", () => Select(Page.Modes));
+
+            storyResume = BindMenu(story, "Continue", "Continue Latest Player Career", continuePlayerCareer);
+            BindMenu(story, "Newgame", "Open Player Career", playerCareer);
+            storyLoad = BindMenu(story, "Loadgame", "Open Player Career Slots", loadPlayerCareer);
+            BindMenu(story, "Back", "Back From Story Mode", () => Select(Page.Modes));
+
+            notice = Label("Career Menu Notice", root.transform, font, "", 20,
+                new Vector2(.08f, .035f), new Vector2(.92f, .10f), TextAnchor.MiddleLeft);
+            notice.raycastTarget = false;
+            savePanel = new LegacyOpeningTitleSaves(root.transform, font, "Career Save Slots",
+                "Career Save Slot", "Confirm Career Load", "Cancel Career Load");
+            exitDialog = Instantiate("Title/dialog", root.transform, "Career Exit Confirmation", font);
+            var dialog = exitDialog.transform.Find("Animation");
+            dialog.localScale = Vector3.one;
+            dialog.Find("title").GetComponent<Text>().text = "\u9000\u51fa";
+            Bind(dialog, "btn/btnCancel", "Cancel Career Exit", () => exitDialog.SetActive(false));
+            Bind(dialog, "btn/btnConfirm", "Confirm Career Exit", Application.Quit);
+            exitDialog.SetActive(false);
             Hide();
+
+            RectTransform Panel(string path) => (RectTransform)root.transform.Find(path);
         }
 
         internal void Show(IReadOnlyList<Entry> slots, string message = "")
         {
             entries = slots;
-            selected = null;
-            root.SetAsLastSibling();
-            root.gameObject.SetActive(true);
-            slotPanel.gameObject.SetActive(false);
+            root.transform.SetAsLastSibling();
+            root.SetActive(true);
+            savePanel.Hide();
+            exitDialog.SetActive(false);
             notice.text = message;
-            resume.interactable = entries.Any(item => item.Available);
+            var latest = entries.FirstOrDefault(item => item.Available);
+            resume.interactable = latest != null;
             load.interactable = entries.Count != 0;
+            UpdateSubtitle(resume, latest == null ? "" : $"{latest.Club}    {latest.Day:yyyy-MM-dd}");
+            Select(page, false);
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        internal void ShowTitle() => Select(Page.Title);
+        internal void Hide() => root.SetActive(false);
 
         private void Continue()
         {
@@ -90,39 +110,85 @@ namespace ESportsClub.Club
                 open(latest.FileName);
         }
 
-        private void ShowSlots()
+        private void ShowSlots() => savePanel.Show(entries.Select(entry => new LegacyOpeningTitleSaves.Slot(
+            entry.Club, entry.Day, entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null)).ToArray());
+
+        private void Select(Page next, bool animate = true)
         {
-            page = 0;
-            selected = null;
-            slotPanel.gameObject.SetActive(true);
-            RefreshSlots();
+            page = next;
+            if (page == Page.Story)
+            {
+                string description = latestPlayerCareer?.Invoke();
+                bool hasSave = !string.IsNullOrEmpty(description);
+                UpdateSubtitle(storyResume, description);
+                storyResume.interactable = hasSave;
+                storyLoad.interactable = hasSave;
+            }
+            for (int index = 0; index < panels.Length; index++)
+                panels[index].gameObject.SetActive(index == (int)page);
+            animation.Enter(panels[(int)page], animate && root.activeInHierarchy);
         }
 
-        private void OpenSlot(int index)
+        private static void UpdateSubtitle(Button button, string value)
         {
-            var item = entries.ElementAtOrDefault(page * rows.Length + index);
-            if (item?.Available == true)
+            var subtitle = button.transform.Find("Newgame1 (1)");
+            subtitle.GetComponent<Text>().text = value ?? "";
+            subtitle.gameObject.SetActive(!string.IsNullOrEmpty(value));
+        }
+
+        private static Button BindMenu(Transform parent, string path, string name, UnityAction action,
+            bool keepUnavailableText = false)
+        {
+            var button = Bind(parent, path, name, action);
+            var caption = button.transform.Find("Newgame1").GetComponent<Text>();
+            button.transform.Find("Newgame1 (1)")?.gameObject.SetActive(keepUnavailableText);
+            var restColor = new Color32(129, 192, 255, 255);
+            caption.color = restColor;
+            var trigger = button.gameObject.AddComponent<EventTrigger>();
+            Register(EventTriggerType.PointerEnter, () =>
             {
-                selected = item;
-                RefreshSlots();
+                if (!button.IsInteractable())
+                    return;
+                caption.color = Color.white;
+                button.transform.localScale = Vector3.one * 1.07f;
+            });
+            Register(EventTriggerType.PointerExit, () =>
+            {
+                caption.color = restColor;
+                button.transform.localScale = Vector3.one;
+            });
+            return button;
+
+            void Register(EventTriggerType type, UnityAction callback)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(_ => callback());
+                trigger.triggers.Add(entry);
             }
         }
 
-        private void RefreshSlots()
+        internal static GameObject Instantiate(string path, Transform parent, string name, Font font)
         {
-            for (int i = 0; i < rows.Length; i++)
-            {
-                var item = entries.ElementAtOrDefault(page * rows.Length + i);
-                rows[i].gameObject.SetActive(item != null);
-                if (item == null)
-                    continue;
-                rows[i].interactable = item.Available;
-                string prefix = item == selected ? "✓ " : "";
-                details[i].text = item.Day is DateTime date ? $"{prefix}{item.Club}   {date:yyyy-MM-dd}" : $"{item.Club}   无法读取";
-            }
-            previous.interactable = page > 0;
-            next.interactable = (page + 1) * rows.Length < entries.Count;
-            confirmLoad.interactable = selected?.Available == true;
+            var prefab = Resources.Load<GameObject>(path) ??
+                         throw new InvalidOperationException($"Missing title prefab {path}.");
+            GameObject instance = Object.Instantiate(prefab, parent, false);
+            instance.name = name;
+            foreach (var label in instance.GetComponentsInChildren<Text>(true))
+                label.font = font;
+            return instance;
+        }
+
+        internal static Button Bind(Transform panel, string path, string name, UnityAction action)
+        {
+            var button = panel.Find(path).GetComponent<Button>();
+            button.name = name;
+            button.onClick.RemoveAllListeners();
+            button.interactable = action != null;
+            if (action != null)
+                button.onClick.AddListener(action);
+            if (button.targetGraphic != null)
+                button.targetGraphic.raycastTarget = true;
+            return button;
         }
     }
 }

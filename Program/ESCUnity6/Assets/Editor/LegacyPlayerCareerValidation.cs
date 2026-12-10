@@ -151,6 +151,9 @@ namespace ESportsClub.Editor
                 }
 
                 InvokeRegionalCup(host, "EnableCareerMenu", directory);
+                Control<Button>("Back To Game Modes").onClick.Invoke();
+                Control<Button>("Open Career Story Mode").onClick.Invoke();
+                InvokeRegionalCup(host, "ShowCareerMenu", "");
                 Click("Open Player Career");
                 Require(!Control<Button>("Select Player Career Chapter 1").IsInteractable(),
                     "A clean career library must show the original first chapter qualification.");
