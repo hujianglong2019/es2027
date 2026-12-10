@@ -32,13 +32,21 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct PracticeProgress
         {
-            public int opponent, draftSeed, draftTurn, setupUnlocked, talent, simulationSeed;
+            public int opponent, draftSeed, draftTurn, draftRules, setupUnlocked, talent, simulationSeed;
             public bool talentChanged;
             public int[] duties, tactics, customLanes;
             public int[] lineup, bans;
             public DraftMode mode;
             public HeroPreferences[] picks;
+            public PracticeHeroLock[] heroLocks;
+            public PracticeSkillLock[] skillLocks;
         }
+
+        [Serializable]
+        internal struct PracticeHeroLock { public int turn, hero; }
+
+        [Serializable]
+        internal struct PracticeSkillLock { public int slot, skill; }
 
         [Serializable]
         internal struct HeroPreferences
@@ -140,7 +148,7 @@ namespace ESportsClub.Club
         private static bool ValidPractice(Checkpoint save)
         {
             var state = save.practice;
-            if (!ValidPracticeResult(save))
+            if (!ValidPracticeResult(save) || !ValidDraftLocks(save))
                 return false;
             if (SetupStage(save.node) == 0 && save.node is not ("practice:lineup" or "practice:preferences" or "practice:tutorial" or
                 "evening3:lineup" or "evening3:preferences" or "evening3:draft"))
@@ -160,6 +168,43 @@ namespace ESportsClub.Club
             var picks = state.picks ?? Array.Empty<HeroPreferences>();
             return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
                 picks.All(entry => state.lineup.Take(5).Contains(entry.member) && ValidHeroes(entry.heroes));
+        }
+
+        private static bool ValidDraftLocks(Checkpoint save)
+        {
+            var state = save.practice;
+            var heroes = state.heroLocks ?? Array.Empty<PracticeHeroLock>();
+            var skills = state.skillLocks ?? Array.Empty<PracticeSkillLock>();
+            if (state.draftRules == 0)
+                return heroes.Length == 0 && skills.Length == 0;
+            if (state.draftRules != 1 || !IsEveningPracticeNode(save.node) || state.draftSeed <= 0 ||
+                (uint)state.draftTurn > LegacyPlayerCareerDraftRules.TurnCount ||
+                !ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == state.opponent) ||
+                (uint)save.position >= Original.roles.Length || state.lineup == null ||
+                !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
+                !Enum.IsDefined(typeof(DraftMode), state.mode) ||
+                skills.Length != 0 && state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount ||
+                skills.Select(skill => skill.slot).Distinct().Count() != skills.Length ||
+                skills.Any(skill => (uint)skill.slot >= 5 || skill.skill <= 0))
+                return false;
+
+            var source = PracticeOpponentFor(state.opponent);
+            var expected = Enumerable.Range(0, state.draftTurn)
+                .Where(turn => state.mode == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(source, turn).Side == 0);
+            if (!heroes.Select(choice => choice.turn).SequenceEqual(expected))
+                return false;
+            if (heroes.Length == 0 && skills.Length == 0)
+                return true;
+
+            try
+            {
+                LegacyPlayerCareerDraftRules.PlayConfigured(Original.roles[save.position].id, source, state, DraftResearch(save));
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
         }
 
         private static bool ValidPracticeDraft(string node, PracticeProgress state) => node switch
