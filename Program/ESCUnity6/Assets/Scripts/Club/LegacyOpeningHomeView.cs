@@ -287,9 +287,9 @@ namespace ESportsClub.Club
                 SetDate(currentDate.AddDays(1));
                 league.CupRegistration.ProcessDay(currentDate);
                 league.AdvanceAiMatchesThrough(currentDate);
-                league.AdvanceLeagueResultMail(currentDate);
                 league.AdvancePromotionThrough(currentDate);
                 league.AdvanceWinterPromotionThrough(currentDate);
+                league.AdvanceLeagueResultMail(currentDate);
                 league.AdvanceOpeningCupThrough(currentDate);
                 league.AdvanceWorldCupRewardsThrough(currentDate);
                 league.MatchMail.AdvanceThrough(currentDate);

@@ -6,7 +6,7 @@ using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningLeagueResultMail
+    internal sealed partial class LegacyOpeningLeagueResultMail
     {
         [Serializable]
         internal struct Rank
@@ -69,6 +69,7 @@ namespace ESportsClub.Club
         {
             public long throughTicks;
             public RoundEntry[] rounds;
+            public SeasonEntry[] seasons;
         }
 
         [Serializable]
@@ -91,7 +92,8 @@ namespace ESportsClub.Club
         internal IEnumerable<Round> Visible(DateTime day) => rounds.Values.Where(item =>
             item.Day <= day.Date && item.Day >= day.Date.AddDays(-30)).OrderByDescending(item => item.Day);
 
-        internal int UnreadCount => Visible(through).Count(item => !item.IsRead);
+        internal int UnreadCount => Visible(through).Count(item => !item.IsRead) +
+            VisibleSeasons(through).Count(item => !item.Data.read);
 
         internal void ProcessDay(DateTime day)
         {
@@ -100,18 +102,24 @@ namespace ESportsClub.Club
             through = day.Date;
             foreach (var expired in rounds.Values.Where(item => item.Day < through.AddDays(-30)).ToArray())
                 rounds.Remove(expired.Id);
-            if (through <= league.OpeningDate || !league.Settings.IsEmailEnabled(Email.LeagueRoundResult))
+            if (through <= league.OpeningDate)
                 return;
-            if (league.CreateLeagueRoundMail(through) is { } round)
+            if (league.Settings.IsEmailEnabled(Email.LeagueRoundResult) && league.CreateLeagueRoundMail(through) is { } round)
                 rounds.TryAdd(round.Id, round);
+            ProcessSeasonMail(through);
         }
 
-        internal Saved Capture() => new() { throughTicks = through.Ticks, rounds = Visible(through).Select(round => round.Capture()).ToArray() };
+        internal Saved Capture() => new()
+        {
+            throughTicks = through.Ticks,
+            rounds = Visible(through).Select(round => round.Capture()).ToArray(),
+            seasons = VisibleSeasons(through).Select(season => season.Data).ToArray()
+        };
 
         internal void Restore(Saved saved, DateTime day)
         {
             through = day.Date;
-            if (saved == null || saved.throughTicks == 0 && (saved.rounds?.Length ?? 0) == 0)
+            if (saved == null || saved.throughTicks == 0 && (saved.rounds?.Length ?? 0) == 0 && (saved.seasons?.Length ?? 0) == 0)
                 return;
             if (saved.throughTicks < league.OpeningDate.Ticks || saved.throughTicks > day.Date.Ticks ||
                 saved.throughTicks % TimeSpan.TicksPerDay != 0)
@@ -131,6 +139,7 @@ namespace ESportsClub.Club
                     !rounds.TryAdd(original.Id, new Round(entry.season, entry.round, delivered, entry.standings, entry.scores, entry.read)))
                     throw new InvalidDataException("League round mail does not match the saved results.");
             }
+            RestoreSeasonMail(saved);
         }
     }
 

@@ -7,6 +7,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Round = ESportsClub.Club.LegacyOpeningLeagueResultMail.Round;
+using Season = ESportsClub.Club.LegacyOpeningLeagueResultMail.Season;
+using Rank = ESportsClub.Club.LegacyOpeningLeagueResultMail.Rank;
 
 namespace ESportsClub.Club
 {
@@ -45,40 +47,53 @@ namespace ESportsClub.Club
             foreach (var group in leagueResultGroups.Values)
                 group.gameObject.SetActive(false);
             var active = league.LeagueResultMail.Visible(currentDate).ToArray();
-            foreach (var id in leagueResultGroups.Keys.Except(active.Select(item => item.Id)).ToArray())
+            var activeSeasons = league.LeagueResultMail.VisibleSeasons(currentDate).ToArray();
+            foreach (var id in leagueResultGroups.Keys.Except(active.Select(item => item.Id).Concat(activeSeasons.Select(item => item.Id))).ToArray())
             {
-                Destroy(leagueResultGroups[id].gameObject);
+                var group = leagueResultGroups[id];
+                if (group.Row.parent != group.transform)
+                    Destroy(group.Row.gameObject);
+                Destroy(group.gameObject);
                 leagueResultGroups.Remove(id);
+                leagueResultOpeners.Remove(id);
             }
             visibleLeagueResults = category.value is 0 or CupCompetitionCategory ? active : Array.Empty<Round>();
+            visibleSeasonResults = category.value is 0 or CupCompetitionCategory ? activeSeasons : Array.Empty<Season>();
             foreach (var round in visibleLeagueResults)
+                AddGroup(round.Id, round.CompetitionId, round.Day, RoundResultSubject, round.IsRead,
+                    () => OpenLeagueResultMail(round));
+            foreach (var season in visibleSeasonResults)
+                AddGroup(season.Id, season.CompetitionId, season.Day, SeasonResultSubject, season.Data.read,
+                    () => OpenLeagueSeasonMail(season));
+
+            void AddGroup((int Season, int Round) id, int competition, DateTime day, string subject, bool read, Action open)
             {
-                if (!leagueResultGroups.TryGetValue(round.Id, out var group))
+                if (!leagueResultGroups.TryGetValue(id, out var group))
                 {
-                    var id = round.Id;
                     group = Instantiate(groupTemplate, list.content, false);
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                     group.Initialize(category.options[CupCompetitionCategory].text,
-                        () => OpenLeagueResultMail(visibleLeagueResults.FirstOrDefault(item => item.Id == id)));
+                        () => leagueResultOpeners[id]());
                     leagueResultGroups.Add(id, group);
                 }
+                leagueResultOpeners[id] = open;
                 group.gameObject.SetActive(true);
-                string date = round.Day == currentDate.Date ? todayLabel :
-                    string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - round.Day).Days);
-                var (name, logo) = LeagueResultCompetition(round);
-                group.Show(true, date, RoundResultSubject, name, logo);
-                group.SetReadState(round.IsRead, selected: false);
+                string date = day == currentDate.Date ? todayLabel :
+                    string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - day).Days);
+                var (name, logo) = LeagueResultCompetition(competition);
+                group.Show(true, date, subject, name, logo);
+                group.SetReadState(read, selected: false);
             }
         }
 
-        private (string Name, Sprite Logo) LeagueResultCompetition(Round round)
+        private (string Name, Sprite Logo) LeagueResultCompetition(int competitionId)
         {
             leagueResultLogos ??= Resources.LoadAll<Sprite>("UI/league_logos").ToDictionary(sprite => sprite.name);
             leagueResultNames ??= JsonUtility.FromJson<LeagueResultNames>(
                 Resources.Load<TextAsset>("Configuration/LegacyOpening/league_selection_labels").text).entries
                 .ToDictionary(entry => entry.key, entry => entry.text);
-            var option = league.LeagueOptions.Single(item => item.Id == round.CompetitionId);
+            var option = league.LeagueOptions.Single(item => item.Id == competitionId);
             return (leagueResultNames[option.NameKey], leagueResultLogos[option.Icon]);
         }
 
@@ -86,7 +101,10 @@ namespace ESportsClub.Club
         {
             if (shownLeagueResult != null)
                 leagueResultGroups[shownLeagueResult.Id].SetReadState(shownLeagueResult.IsRead, selected: false);
+            if (shownSeasonResult != null)
+                leagueResultGroups[shownSeasonResult.Id].SetReadState(shownSeasonResult.Data.read, selected: false);
             shownLeagueResult = null;
+            shownSeasonResult = null;
             if (leagueResultPaper != null)
                 leagueResultPaper.gameObject.SetActive(false);
         }
@@ -95,6 +113,15 @@ namespace ESportsClub.Club
         {
             if (round == null)
                 return;
+            PrepareLeagueResultPaper();
+            shownLeagueResult = round;
+            bool changed = round.MarkRead();
+            RenderLeagueResultMail(round);
+            ShowLeagueResultPaper(round.Id, changed);
+        }
+
+        private void PrepareLeagueResultPaper()
+        {
             HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
@@ -119,11 +146,12 @@ namespace ESportsClub.Club
                 Destroy(leagueResultScroll.content.gameObject);
             }
 
-            shownLeagueResult = round;
-            bool changed = round.MarkRead();
             leagueResultPaper.gameObject.SetActive(true);
-            RenderLeagueResultMail(round);
-            leagueResultGroups[round.Id].SetReadState(read: true, selected: true);
+        }
+
+        private void ShowLeagueResultPaper((int Season, int Round) id, bool changed)
+        {
+            leagueResultGroups[id].SetReadState(read: true, selected: true);
             Canvas.ForceUpdateCanvases();
             leagueResultScroll.StopMovement();
             leagueResultScroll.verticalNormalizedPosition = 1f;
@@ -150,11 +178,11 @@ namespace ESportsClub.Club
             var content = (RectTransform)Instantiate(prefab, leagueResultScroll.viewport, false).transform;
             content.name = "Content_ThisRoundResult";
             leagueResultScroll.content = content;
-            var (name, logo) = LeagueResultCompetition(round);
+            var (name, logo) = LeagueResultCompetition(round.CompetitionId);
             var leagueIcon = content.Find("league/leagueIcon");
             leagueIcon.GetComponent<Image>().sprite = logo;
             leagueIcon.Find("name").GetComponent<TMP_Text>().text = name;
-            FillLeagueResultRanks(content.Find("TeamRank/RankItem"), round);
+            FillLeagueResultRanks(content.Find("TeamRank/RankItem"), round.Standings);
 
             string roundName = $"\u7b2c{round.RoundIndex + 1}\u8f6e";
             MailResultLabel(content, "Matchs/Time_Round/Time_Round (1)").text = roundName;
@@ -180,12 +208,12 @@ namespace ESportsClub.Club
             MailResultLabel(content, "Text").text = summary.ToString();
         }
 
-        private void FillLeagueResultRanks(Transform prototype, Round round)
+        private void FillLeagueResultRanks(Transform prototype, IReadOnlyList<Rank> standings)
         {
             leagueResultFlags ??= Resources.LoadAll<Sprite>("UI/nation").ToDictionary(sprite => sprite.name);
-            for (int index = 0; index < round.Standings.Count; index++)
+            for (int index = 0; index < standings.Count; index++)
             {
-                var rank = round.Standings[index];
+                var rank = standings[index];
                 var team = league.GetMatchTeam(rank.teamId);
                 var row = Instantiate(prototype, prototype.parent, false);
                 row.name = "RankItem";
