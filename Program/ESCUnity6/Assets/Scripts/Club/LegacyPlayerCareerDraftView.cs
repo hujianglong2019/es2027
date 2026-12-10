@@ -21,7 +21,11 @@ namespace ESportsClub.Club
         private readonly Dictionary<int, string> heroNames;
         private readonly Text phase, tip, tutorial, skipCaption, backCaption;
         private readonly Image tutorialPanel;
-        private readonly Button skip, reviewBack;
+        private readonly Button skip, reviewBack, manualChoice;
+        private readonly Button[] skillButtons = new Button[5];
+        private readonly Font font;
+        private LegacyPlayerCareerDraftHeroPicker manualPicker;
+        private RectTransform skillPicker;
         private readonly LegacyPlayerCareerDraftPlayback playback;
         private readonly Func<Func<bool>, bool> act;
         private LegacyPlayerCareer career;
@@ -29,6 +33,7 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerDraftView(Transform parent, Font font, Func<Func<bool>, bool> act, Action close, Action returnToPreparation)
         {
             this.act = act;
+            this.font = font;
             heroArt = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id, hero => Resources.Load<Sprite>(hero.portrait));
             heroNames = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id, hero => hero.name);
             board = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/draft_board"), parent, false).transform;
@@ -48,6 +53,13 @@ namespace ESportsClub.Club
                     row.gameObject.SetActive(true);
                     row.name = $"Player Career Draft {side} Pick {index}";
                     Hide(row, "Hero/Select", "Hero/Hero/Hint", "Skill/Effect", "Skill/Icon", "Skill/Hint", "Exchange", "SelectSkill");
+                    if (side == 0)
+                    {
+                        int slot = index;
+                        skillButtons[slot] = Bind(row.Find("SelectSkill"), $"Change Player Career Draft Skill {slot}",
+                            () => OpenSkillPicker(slot));
+                        skillButtons[slot].GetComponentInChildren<Text>(true).text = "选择技巧";
+                    }
                     picks[side, index] = row;
                 }
                 var banList = board.Find(side == 0 ? "BanPanel/BanBlue" : "BanPanel/BanRed");
@@ -62,7 +74,8 @@ namespace ESportsClub.Club
                     bans[side, index] = slot;
                 }
             }
-            Hide(board, "BanPanel/Controller", "Bottom/BtnCollocationView", "Bottom/BtnHeroView", "Bottom/BtnDetail", "Bottom/BtnStart");
+            Hide(board, "BanPanel/Controller", "Bottom/BtnCollocationView", "Bottom/BtnHeroView", "Bottom/BtnStart");
+            manualChoice = Bind(board.Find("Bottom/BtnDetail"), "Open Player Career Manual Draft Heroes", OpenManualPicker);
 
             phase = Label("Player Career First Draft Phase", board, font, "", 24, new Vector2(.28f, .91f),
                 new Vector2(.72f, .96f));
@@ -87,17 +100,26 @@ namespace ESportsClub.Club
             originalSkip.gameObject.SetActive(false);
             backCaption = AddButton("Return from Player Career Practice Tutorial", board, font, "主菜单", new Vector2(.11f, .035f),
                 new Vector2(.24f, .088f), close.Invoke).GetComponentInChildren<Text>();
-            reviewBack = AddButton("Return to Player Career Preparation", board, font, "??",
+            reviewBack = AddButton("Return to Player Career Preparation", board, font, "返回",
                 new Vector2(.76f, .035f), new Vector2(.94f, .088f), () => returnToPreparation());
             playback = board.gameObject.AddComponent<LegacyPlayerCareerDraftPlayback>();
             Hide();
         }
 
-        internal void Hide() => board.gameObject.SetActive(false);
+        internal void Hide()
+        {
+            manualPicker?.Hide();
+            if (skillPicker != null)
+                skillPicker.gameObject.SetActive(false);
+            board.gameObject.SetActive(false);
+        }
 
         internal void Show(LegacyPlayerCareer currentCareer, bool review = false)
         {
             career = currentCareer;
+            manualPicker?.Hide();
+            if (skillPicker != null)
+                skillPicker.gameObject.SetActive(false);
             var source = LegacyPlayerCareerDraftRules.Original;
             bool complete = review;
             bool started = career.PracticeDraftStarted;
@@ -147,7 +169,7 @@ namespace ESportsClub.Club
             }
 
             int turn = career.PracticeDraftTurn;
-            var config = LegacyPlayerCareer.Practice;
+            var config = career.ActivePracticeOpponent;
             if (complete)
                 tip.text = "禁选完成 · 职责分配";
             else if (turn < config.banSides.Length)
@@ -158,8 +180,83 @@ namespace ESportsClub.Club
                 tip.text = $"{Sides[position / 10]}{Positions[position % 10]}选择英雄  {turn - config.banSides.Length + 1}/{config.pickOrder.Length}";
             }
 
+            bool waitingForPlayer = !complete && career.PracticeDraftNeedsInput;
+            manualChoice.gameObject.SetActive(waitingForPlayer);
+            if (waitingForPlayer)
+            {
+                var currentTurn = LegacyPlayerCareerDraftRules.Turn(config, turn);
+                manualChoice.GetComponentInChildren<Text>(true).text = currentTurn.IsBan ? "禁用" : "选用";
+            }
+            for (int slot = 0; slot < skillButtons.Length; slot++)
+                skillButtons[slot].gameObject.SetActive(review && career.PracticeDraftSkills(slot).Count > 0);
+
             board.gameObject.SetActive(true);
-            playback.Schedule(started && !complete ? AdvanceTurn : null);
+            board.SetAsLastSibling();
+            playback.Schedule(started && !complete && !waitingForPlayer ? AdvanceTurn : null);
+        }
+
+        private void OpenManualPicker()
+        {
+            if (!career.PracticeDraftNeedsInput)
+                return;
+            var turn = LegacyPlayerCareerDraftRules.Turn(career.ActivePracticeOpponent, career.PracticeDraftTurn);
+            manualPicker ??= new LegacyPlayerCareerDraftHeroPicker(board, font, heroArt, hero =>
+                act(() => career.TryLockPracticeHero(hero)));
+            manualPicker.Show(career, turn.IsBan ? "禁用英雄" : $"为{Positions[turn.Slot]}选择英雄");
+        }
+
+        private void OpenSkillPicker(int slot)
+        {
+            var skills = career.PracticeDraftSkills(slot);
+            if (skills.Count == 0)
+                return;
+            if (skillPicker != null)
+            {
+                skillPicker.gameObject.SetActive(false);
+                Object.Destroy(skillPicker.gameObject);
+            }
+            skillPicker = Rect("Original Player Career Draft Skills", board, new Vector2(.33f, .16f), new Vector2(.67f, .86f));
+            var surface = skillPicker.gameObject.AddComponent<Image>();
+            surface.color = new Color32(20, 30, 43, 255);
+            Label("Draft Skill Heading", skillPicker, font, $"{Positions[slot]}技巧", 26,
+                new Vector2(.07f, .88f), new Vector2(.93f, .97f));
+            var window = Rect("Draft Skill Scroll", skillPicker, new Vector2(.08f, .17f), new Vector2(.92f, .86f));
+            window.gameObject.AddComponent<RectMask2D>();
+            var rows = Rect("Draft Skill Rows", window, new Vector2(0, 1), Vector2.one);
+            rows.pivot = new Vector2(.5f, 1f);
+            var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.childControlWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandHeight = false;
+            layout.spacing = 5;
+            rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = window.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = window;
+            scroll.content = rows;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            int selectedSkill = career.PracticePick(0, slot).Skill?.index ?? 0;
+            foreach (var skill in skills)
+            {
+                int index = skill.index;
+                var button = AddButton($"Choose Player Career Draft Skill {index}", rows, font,
+                    $"Lv. {skill.level}    {skill.name}    {skill.effectName}", Vector2.zero, Vector2.one,
+                    () => act(() => career.TryChoosePracticeDraftSkill(slot, index)));
+                ((RectTransform)button.transform).sizeDelta = new Vector2(0, 49);
+                button.interactable = index != selectedSkill;
+            }
+            AddButton("Close Player Career Draft Skills", skillPicker, font, "返回",
+                new Vector2(.28f, .035f), new Vector2(.72f, .135f), () => skillPicker.gameObject.SetActive(false));
+            skillPicker.SetAsLastSibling();
+        }
+
+        private static Button Bind(Transform control, string name, UnityEngine.Events.UnityAction action)
+        {
+            var button = control.GetComponent<Button>() ?? control.gameObject.AddComponent<Button>();
+            button.targetGraphic ??= control.GetComponentInChildren<Graphic>(true);
+            control.name = name;
+            button.onClick.AddListener(action);
+            return button;
         }
 
         private void Skip()

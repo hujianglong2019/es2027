@@ -228,8 +228,8 @@ namespace ESportsClub.Club
             var mode = career.PreferredDraftMode;
             preferenceCopy.text = rules.preferenceNotes[(int)mode];
             for (int i = 0; i < draftModes.Length; i++)
-                draftModes[i].interactable = !career.IsEveningPractice && i != (int)mode;
-            bool custom = !career.IsEveningPractice && mode == DraftMode.CustomAuto;
+                draftModes[i].interactable = i != (int)mode;
+            bool custom = mode == DraftMode.CustomAuto;
             preferenceCover.gameObject.SetActive(!custom);
             bansButton.interactable = custom;
             RenderPriorityIcons(banSlots, career.PracticeBans);
