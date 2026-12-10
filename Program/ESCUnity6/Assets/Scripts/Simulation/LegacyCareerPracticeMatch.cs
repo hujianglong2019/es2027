@@ -34,6 +34,7 @@ namespace ESportsClub.Simulation
         private static readonly Lazy<OriginalRules> Rules = new(() => new OriginalRules());
         private readonly LegacyMobaNativeRuntime runtime;
         private readonly Setup setup;
+        private readonly float playerStressAtStart;
         private readonly uint[,] attackSkills = new uint[2, 5];
         private LegacyCareerChessBoard pendingBoard;
 
@@ -42,6 +43,7 @@ namespace ESportsClub.Simulation
             setup = career.PracticeChessSetup ??
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
             ValidatePreparation(setup);
+            playerStressAtStart = career.Stress;
             OpponentLevels = Array.AsReadOnly(setup.Red.Select(member => member.Level).ToArray());
             Input = new Input(null, simulationSeed, CreateSide(career, 0, setup.Blue), CreateSide(career, 1, setup.Red), 1);
             runtime = new LegacyMobaNativeRuntime(Input, this);
@@ -139,7 +141,7 @@ namespace ESportsClub.Simulation
         internal void InitializeMentalResources(IReadOnlyList<LegacyMobaHeroActor[]> lineups)
         {
             // The chapter-one player, squad, and all four original practice teams use base 50 and growth 1.
-            // EMCareerRole.Init applies level - 1 for spirit and level for stress; InitChessMode starts at full spirit and zero stress.
+            // EMCareerRole.Init applies level - 1 for spirit and level for stress. The live map copies the player's existing stress.
             for (int side = 0; side < lineups.Count; side++)
             {
                 var members = side == 0 ? setup.Blue : setup.Red;
@@ -150,6 +152,8 @@ namespace ESportsClub.Simulation
                     hero.SpiritLimit = 50 + (level - 1);
                     hero.StressLimit = 50 + level;
                     hero.ChangeSpirit(hero.SpiritLimit);
+                    if (members[slot].MemberId == 0)
+                        hero.ChangeStress(playerStressAtStart);
                 }
             }
         }
@@ -229,7 +233,7 @@ namespace ESportsClub.Simulation
             float[] raw = member.Ability.ToArray();
             if (member.MemberId == 0)
                 for (int ability = 0; ability < raw.Length; ability++)
-                    raw[ability] += career.PlayerRole.addAbilityPerLevel[ability] * (career.PlayerRole.level - 1);
+                    raw[ability] += career.PlayerRole.addAbilityPerLevel[ability] * (member.Level - 1);
             float factor = mainPosition == member.Position ? 1 : Rules.Value.PositionDebuff;
             var chosen = career.PracticePick(side, member.Position);
             return new Saved.Starter
