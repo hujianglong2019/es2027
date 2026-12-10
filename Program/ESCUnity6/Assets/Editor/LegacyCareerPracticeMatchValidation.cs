@@ -1,0 +1,109 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEngine;
+
+namespace ESportsClub.Editor
+{
+    public static class LegacyCareerPracticeMatchValidation
+    {
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        public static void Run()
+        {
+            var match = CreatePractice(0);
+            var input = (LegacyOpeningMobaMatchInput)Read(match, "Input");
+            var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
+            Require(input.Player.Starters.Count == 5 && input.Opponent.Starters.Count == 5 &&
+                input.Player.Starters[4].MemberId == 0 && input.Opponent.Starters.All(starter => starter.MemberId < 0),
+                "The original five drafted Gaint opponents and selected blue lineup must enter the live map.");
+            Require(field.Map.Columns == 18 && field.Map.Rows == 18 && field.TickCount == 20 && field.WaveNumber == 0 &&
+                field.GetPlayers(0).All(player => player.Position == Vector2Int.zero) &&
+                field.GetPlayers(1).All(player => player.Position == new Vector2Int(17, 17)),
+                "The original start must place both five-person lineups in their own fountains at 01:00.");
+            for (int tick = 21; tick <= 25; tick++)
+            {
+                Require((bool)Invoke(match, "AdvanceTick") && field.TickCount == tick &&
+                    field.WaveNumber == (tick < 25 ? 0 : 1), "The first six lane waves must begin exactly at 01:15.");
+            }
+            Require(field.GetPlayers(0).Any(player => player.Position != Vector2Int.zero) &&
+                field.GetPlayers(1).Any(player => player.Position != new Vector2Int(17, 17)),
+                "Real actor pathfinding must leave the fountains during the opening.");
+
+            while (Read(match, "PendingEncounter") == null && field.TickCount < 300)
+                Invoke(match, "AdvanceTick");
+            var encounter = Read(match, "PendingEncounter");
+            Require(encounter != null, "The original Early scheduler must reach a real assembled first encounter.");
+            var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
+            int assembled = (int)Read(encounter, "Tick");
+            int scheduled = (int)Read(encounter, "ScheduledSeconds");
+            int waveNumber = field.WaveNumber;
+            Require(request.Kind is LegacyCareerChessEventKind.Duel or LegacyCareerChessEventKind.Gank &&
+                scheduled >= 120 && assembled * 3 >= scheduled && field.TickCount == assembled &&
+                !(bool)Invoke(match, "AdvanceTick") && field.TickCount == assembled,
+                "The actual early event must be scheduled, assembled, and pause the identical outer live tick.");
+            foreach (var (side, players) in new[] { (0, request.Blue), (1, request.Red) })
+                foreach (var participant in players)
+                {
+                    var actor = (LegacyMobaHeroActor)field.GetPlayers(side)[participant.Position];
+                    Require(participant.MemberId == actor.MemberId && participant.HeroId == actor.Starter.HeroId &&
+                        participant.Health == actor.CurrentHealth && participant.Combat?.HeroLevel == actor.ChampionLevel &&
+                        !participant.IsManual, "The first board must use the actual living combatants and the selected AI-only early period.");
+                }
+            var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
+            Require(ReferenceEquals(board, Invoke(match, "CreatePendingBoard")) && board.CanFight,
+                "The ready event must initialize one board with the shared simulation RNG and real combat rules.");
+            for (int step = 0; step < 10000 && board.Outcome == null; step++)
+            {
+                board.Advance(0.25f);
+                board.TryAutoTurn();
+            }
+            var outcome = board.Outcome;
+            Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome) &&
+                !(bool)Invoke(match, "TryApplyChessOutcome", outcome) && Read(match, "PendingEncounter") == null,
+                "A resolved board must commit its actual outcome once and resume outside the paused event.");
+            foreach (var result in outcome.Participants)
+            {
+                var actor = (LegacyMobaHeroActor)field.GetPlayers(result.Side)[result.Position];
+                Require(actor.IsDead != result.IsAlive && actor.Kills == result.Kills && actor.Assists == result.Assists,
+                    "The outer map must retain the chess result's true deaths, kills and assists.");
+            }
+            Require((bool)Invoke(match, "AdvanceTick") && field.TickCount == assembled + 1 && Read(match, "Result") == null,
+                "Finishing one chess encounter must resume the real map without fabricating an overall match result.");
+            Debug.Log($"Gaint practice map passed: 01:00 fountains, 01:15 first six waves, {request.Kind} {request.Lane} " +
+                $"scheduled at {scheduled}s, assembled at tick {assembled}, wave {waveNumber}, {request.Blue.Count}v{request.Red.Count}, " +
+                $"board result side {outcome.WinnerSide}, then live tick {field.TickCount}.");
+        }
+
+        private static object CreatePractice(int simulationSeed)
+        {
+            var assembly = typeof(LegacyOpeningLeague).Assembly;
+            var careerType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
+            var saveType = careerType.GetNestedType("Checkpoint", BindingFlags.NonPublic);
+            const string json = "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"practice:chess\"," +
+                "\"name\":\"Career\",\"nickname\":\"Live\",\"team\":\"Practice\",\"logo\":\"teamlogo_1\"," +
+                "\"training\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true},\"researchStep\":20," +
+                "\"practice\":{\"opponent\":100,\"lineup\":[17,20,18,21,0,19],\"draftSeed\":1729,\"draftTurn\":16," +
+                "\"setupUnlocked\":3,\"tactics\":[0,3,0,0,0,0,0,0,1,1]}}";
+            var saved = JsonUtility.FromJson(json, saveType);
+            var constructor = careerType.GetConstructors(Instance).Single();
+            var career = constructor.Invoke(new[] { null, saved });
+            return Activator.CreateInstance(assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true),
+                Instance, null, new object[] { career, simulationSeed }, null);
+        }
+
+        private static object Read(object target, string property) =>
+            target.GetType().GetProperty(property, Instance).GetValue(target);
+
+        private static object Invoke(object target, string name, params object[] args) =>
+            target.GetType().GetMethod(name, Instance).Invoke(target, args);
+
+        private static void Require(bool condition, string text)
+        {
+            if (!condition)
+                throw new InvalidOperationException(text);
+        }
+    }
+}
