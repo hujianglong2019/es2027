@@ -151,6 +151,7 @@ namespace ESportsClub.Editor
                 Pointer("Manage Player Career Research Result");
                 yield return null;
                 Call<object>(view, "Hide");
+                string settledCoachSlot = File.ReadAllText(path);
                 PrepareDraft(career);
                 Require((int)Property(career, "PracticeRewardHero") == hero, "The prepared draft must pick the trained champion.");
                 Call<object>(view, "ShowSelect", career, hero);
@@ -162,6 +163,10 @@ namespace ESportsClub.Editor
                 Require((int)Field(Call<object>(career, "GetResearchMatchSkill", hero), "index") == index &&
                     Call<bool>(career, "CancelEveningPractice"),
                     "The original select screen must equip the researched skill in a real compatible draft and restore it.");
+                // The original friendly returns to its reserved opponent menu. Verify forgetting
+                // independently from the same settled coach checkpoint.
+                File.WriteAllText(path, settledCoachSlot);
+                career = Reopen(store);
                 Call<object>(view, "ShowManage", career);
                 yield return null;
                 Pointer($"Select Player Career Learned Skill {index}");
@@ -212,7 +217,7 @@ namespace ESportsClub.Editor
                 var hits = new List<RaycastResult>();
                 EventSystem.current.RaycastAll(input, hits);
                 Require(control.IsInteractable() && hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
-                    $"Original button {name} could not be clicked at {input.position} ({string.Join(", ", hits.Take(5).Select(hit => hit.gameObject.name))}; target culled={control.targetGraphic?.canvasRenderer.cull}).");
+                    $"Original button {name} could not be clicked at {input.position} ({string.Join(", ", hits.Take(5).Select(hit => hit.gameObject.name))}; interactable={control.IsInteractable()}; target culled={control.targetGraphic?.canvasRenderer.cull}).");
                 ExecuteEvents.Execute(control.gameObject, input, ExecuteEvents.pointerClickHandler);
             }
         }
