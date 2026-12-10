@@ -59,7 +59,7 @@ namespace ESportsClub.Editor
                     $"Reached {ReadRegionalCup(home, "currentDate")}; first fixture {fixture?.Date}; " +
                     $"mail {ReadRegionalCup(league, "MandatoryClubMailPending")}.");
                 var preview = prep.Find("content/FPS Overview");
-                var previewMap = preview.Find("Map/maps/Scroll View/Viewport/Content/Train").GetComponent<Image>().sprite;
+                var previewMap = preview.Find("Map/maps/Scroll View/Viewport/Content/MapItem/Map").GetComponent<Image>().sprite;
                 Require(previewMap?.name == "fps_train", "The original Train map must resolve in the pregame view.");
                 Click(prep.Find("Btn_StartMatch").GetComponent<Button>());
                 yield return null;

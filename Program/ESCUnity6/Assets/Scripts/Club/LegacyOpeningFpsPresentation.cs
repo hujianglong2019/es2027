@@ -68,16 +68,16 @@ namespace ESportsClub.Club
             Label(overview, "Map/title").text = "地图";
             Label(overview, "MediaPrediction/title").text = "媒体预测";
             Label(overview, "PastRecords/pastRecords").text = "历史战绩";
-            var mapContent = overview.Find("Map/maps/Scroll View/Viewport/Content");
-            var map = new GameObject("Train", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            map.transform.SetParent(mapContent, false);
-            map.sprite = Resources.Load<Sprite>("UI/fps_train");
-            map.preserveAspect = true;
-            map.raycastTarget = false;
-            map.rectTransform.sizeDelta = new Vector2(284, 284);
-            var mapName = Label(overview, "Map/description");
-            mapName.text = "Train";
-            mapName.gameObject.SetActive(true);
+            var mapContent = (RectTransform)overview.Find("Map/maps/Scroll View/Viewport/Content");
+            var mapCard = (RectTransform)mapContent.Find("MapItem");
+            mapContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mapCard.rect.height);
+            mapCard.Find("Map").GetComponent<Image>().sprite = Resources.Load<Sprite>("UI/fps_train");
+            var mapLabel = mapCard.Find("Text");
+            if (mapLabel.TryGetComponent<Text>(out var mapText))
+                mapText.text = "Train";
+            else
+                mapLabel.GetComponent<TMP_Text>().text = "Train";
+            mapCard.gameObject.SetActive(true);
             return page;
         }
 
@@ -127,7 +127,6 @@ namespace ESportsClub.Club
             var root = page.transform;
             var teams = root.Find("Team");
             var statistics = root.Find("Common/Statistics");
-            ((RectTransform)statistics.parent).anchoredPosition = new Vector2(957.41f, -42);
             Label(root, "Score1").text = result.PlayerRounds.ToString();
             Label(root, "Score2").text = result.OpponentRounds.ToString();
             teams.Find("ResultWin").gameObject.SetActive(result.WinnerTeamId == fixture.Team1Id);
@@ -146,6 +145,7 @@ namespace ESportsClub.Club
                         item.gameObject.SetActive(false);
             }
             var players = frame?.Players ?? Array.Empty<LegacyFpsPlayerFrame>();
+            ShowMvp(statistics.parent, league, fixture, frame);
             var damageLeader = StatLeader(players, player => player.Damage);
             var spendingLeader = StatLeader(players, player => player.TotalSpend);
             var headshotLeader = StatLeader(players, player => Fraction(player.HeadshotKills, player.Kills));
@@ -166,6 +166,31 @@ namespace ESportsClub.Club
             }
             root.Find("Btn_Finish").GetComponent<Button>().onClick.AddListener(() => finish());
             return page;
+        }
+
+        private static void ShowMvp(Transform common, LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture,
+            LegacyFpsMatchFrame frame)
+        {
+            var person = common.Find("MVP");
+            var kda = common.Find("MvpKDA");
+            person.gameObject.SetActive(frame != null);
+            kda.gameObject.SetActive(frame != null);
+            if (frame == null)
+                return;
+
+            var winner = frame.Players.Where(player => player.Side == frame.WinnerSide)
+                .OrderByDescending(player => player.Rating).ThenByDescending(player => player.Kills)
+                .ThenByDescending(player => player.Damage).First();
+            var club = league.GetMatchTeam(winner.Side == 0 ? fixture.Team1Id : fixture.Team2Id);
+            var roster = club.Members.First(member => member.Id == winner.MemberId).Draft;
+            person.GetComponentInChildren<LegacyRosterFaceView>(true)?.Show(roster.PlayerIdentity.Figure, roster.PlayerIdentity.CustomFigure);
+            person.Find("Head/name").GetComponent<TMP_Text>().text = winner.Nickname;
+            foreach (string field in new[] { "id", "nation", "Position", "start" })
+                person.Find(field).gameObject.SetActive(false);
+            Label(kda, "Kill/Value").text = winner.Kills.ToString();
+            Label(kda, "Death/Value").text = winner.Deaths.ToString();
+            Label(kda, "Assist/Value").text = winner.Assists.ToString();
+            Label(kda, "Rating/Value").text = winner.Rating.ToString("0.00", CultureInfo.InvariantCulture);
         }
 
         private static LegacyFpsPlayerFrame StatLeader(IReadOnlyList<LegacyFpsPlayerFrame> players,

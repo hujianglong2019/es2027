@@ -104,6 +104,7 @@ namespace ESportsClub.Club
                     row.gameObject.SetActive(true);
                     markers[side, slot] = Token(row.name, map, new Vector2(25, 25));
                     var number = new GameObject("Number", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+                    number.gameObject.layer = markers[side, slot].gameObject.layer;
                     number.transform.SetParent(markers[side, slot].transform, false);
                     number.font = mainClock.font;
                     number.fontSize = 14;
@@ -307,6 +308,7 @@ namespace ESportsClub.Club
         private static Image Overlay(string name, Transform parent)
         {
             var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.gameObject.layer = parent.gameObject.layer;
             image.transform.SetParent(parent, false);
             image.rectTransform.anchorMin = Vector2.zero;
             image.rectTransform.anchorMax = Vector2.one;

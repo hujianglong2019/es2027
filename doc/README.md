@@ -18,7 +18,9 @@
 | 设施建设 | [设施](modules/facility.md) |
 | 资金、赞助和经营 | [财务与商业](modules/finance-business.md) |
 | 邮箱、设置与日历闸门 | [邮箱与设置](modules/mail-settings.md) |
-| FPS、故事、模组与 Steam 功能 | [其他模式和平台](modules/modes-platform.md) |
+| FPS 开档、赛历、正赛与统计 | [FPS 俱乐部与正赛](modules/fps-simulation.md) |
+| 选手故事、初始战队和专用存档 | [独立选手生涯](modules/player-career.md) |
+| 模组、平台及其他开局 | [其他模式和平台](modules/modes-platform.md) |
 
 ## 更新方式
 
