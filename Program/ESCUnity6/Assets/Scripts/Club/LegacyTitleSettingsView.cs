@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 namespace ESportsClub.Club
 {
@@ -55,14 +56,12 @@ namespace ESportsClub.Club
             {
                 if (titleMusic != null)
                     titleMusic.Stop();
-                if (ownedListener != null)
-                    ownedListener.enabled = false;
+                RefreshListener();
                 return;
             }
 
             EnsureAudio();
-            if (ownedListener != null)
-                ownedListener.enabled = true;
+            RefreshListener();
             ApplyStored();
             if (titleMusic != null && !titleMusic.isPlaying)
                 titleMusic.Play();
@@ -270,8 +269,8 @@ namespace ESportsClub.Club
 
             var audio = new GameObject("Title Audio");
             DontDestroyOnLoad(audio);
-            if (FindAnyObjectByType<AudioListener>() == null)
-                ownedListener = audio.AddComponent<AudioListener>();
+            ownedListener = audio.AddComponent<AudioListener>();
+            SceneManager.sceneLoaded += OnSceneLoaded;
             titleMusic = audio.AddComponent<AudioSource>();
             titleMusic.clip = Resources.Load<AudioClip>(AudioPath + "bg");
             titleMusic.loop = true;
@@ -279,6 +278,23 @@ namespace ESportsClub.Club
             titleSound = audio.AddComponent<AudioSource>();
             titleSound.clip = Resources.Load<AudioClip>(AudioPath + "click");
             titleSound.playOnAwake = false;
+            RefreshListener();
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => RefreshListener();
+
+        private static void RefreshListener()
+        {
+            if (ownedListener == null)
+                return;
+            foreach (AudioListener listener in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+            {
+                if (listener == ownedListener || !listener.isActiveAndEnabled)
+                    continue;
+                ownedListener.enabled = false;
+                return;
+            }
+            ownedListener.enabled = true;
         }
 
         private static void PlayClick()
