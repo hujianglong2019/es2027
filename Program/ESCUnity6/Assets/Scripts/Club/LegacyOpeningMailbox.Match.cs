@@ -22,7 +22,7 @@ namespace ESportsClub.Club
         private bool matchMailResultExpanded;
 
         internal event Action MatchMailChanged;
-        internal event Action<LegacyOpeningMobaResult> MatchMailStatisticsRequested;
+        internal event Action<LegacyOpeningMobaResult> MatchMailStatisticsRequested, MatchMailReplayRequested;
 
         private void RefreshMatchMailGroups()
         {
@@ -210,8 +210,13 @@ namespace ESportsClub.Club
                 var data = row.Find("GameStat").GetComponent<Button>();
                 data.name = "GameStat";
                 data.gameObject.SetActive(game.Statistics != null);
-                score.localPosition = new Vector3(game.Statistics == null ? 150 : 0, 0, 0);
-                row.Find("GameVideo").gameObject.SetActive(false);
+                bool canReplay = game.Replay?.CanPlay(game.FinishedTick) == true;
+                score.localPosition = new Vector3(game.Statistics == null && !canReplay ? 150 : 0, 0, 0);
+                var video = row.Find("GameVideo").GetComponent<Button>();
+                video.gameObject.SetActive(canReplay);
+                MatchMailText(video.transform, "Text", "????");
+                video.onClick.RemoveAllListeners();
+                video.onClick.AddListener(() => MatchMailReplayRequested?.Invoke(game));
                 MatchMailText(data.transform, "Text", "比赛数据");
                 data.onClick.RemoveAllListeners();
                 data.onClick.AddListener(() => MatchMailStatisticsRequested?.Invoke(game));

@@ -614,6 +614,11 @@ namespace ESportsClub.Club
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.LeagueResultMailChanged += OnClubMailSettlement;
+                mailbox.MatchMailReplayRequested += game =>
+                {
+                    if (ShowMobaResultPage(game, nowPlaying: false, fromMail: true))
+                        OpenMobaReplay(game);
+                };
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;

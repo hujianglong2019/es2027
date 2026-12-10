@@ -32,7 +32,7 @@ namespace ESportsClub.Editor
                 void Show(DateTime date)
                 {
                     InvokeRegionalCup(home, "Show", league, date);
-                    home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+                    home.EnableNativeMobaMatchRunner();
                 }
                 object Notice(Email type, DateTime day) => RegionalCupItems(
                     InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "Visible", day))
@@ -64,6 +64,9 @@ namespace ESportsClub.Editor
                 fixture = LookupSpring2020Fixture(league, matchDay);
                 StartNativeMatch(home, 1729);
                 double deadline = Time.realtimeSinceStartupAsDouble + 30;
+                while (CareerButton(home, "Btn_Finish") == null && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                ButtonNamed("Btn_Finish").onClick.Invoke();
                 while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
                 var result = league.GetMobaResult(fixture);
@@ -88,12 +91,21 @@ namespace ESportsClub.Editor
                 deadline = Time.realtimeSinceStartupAsDouble + 4;
                 while (ButtonNamed("Confirm Match Result Mail").IsInteractable() && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
+                ButtonNamed("GameVideo").onClick.Invoke();
+                deadline = Time.realtimeSinceStartupAsDouble + 20;
+                while (!home.GetComponentsInChildren<Scrollbar>().Any(bar => bar.name == "Slider") &&
+                    Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Require(home.GetComponentsInChildren<Scrollbar>().Any(bar => bar.name == "Slider"),
+                    "The original match mail video action must open a saved native replay after reload.");
+                ButtonNamed("Btn_Finish").onClick.Invoke();
+                ButtonNamed("Close MOBA Result").onClick.Invoke();
                 Require(!(bool)ReadRegionalCup(Notice(Email.MatchResult, matchDay), "Pending") &&
                     !(bool)ReadRegionalCup(Notice(Email.MatchPreAnalyze, matchDay), "Pending"),
                     "The original automatic result reply and the earlier manual analysis response must both survive restore.");
                 InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "RecordResult", LookupSpring2020Fixture(league, matchDay));
                 Notice(Email.MatchResult, matchDay);
-                Debug.Log("Original match mail passed: day-before analysis, native result and statistics, required replies, deduplication and checkpoint.");
+                Debug.Log("Original match mail passed: day-before analysis, native result, statistics and replay, required replies, deduplication and checkpoint.");
             }
             finally
             {
