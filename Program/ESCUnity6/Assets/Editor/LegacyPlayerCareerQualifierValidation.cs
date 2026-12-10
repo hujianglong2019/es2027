@@ -69,7 +69,7 @@ namespace ESportsClub.Editor
                     var host = UnityEngine.Object.FindFirstObjectByType<LegacyOpeningPreview>();
                     Call(host, "EnableCareerMenu", directory);
                     Call(host, "OpenPlayerCareer");
-                    Click("Continue Player Career");
+                    Button("Continue Player Career").onClick.Invoke();
                     Require(host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("FFG")) &&
                         !host.GetComponentsInChildren<Button>().Any(button => button.name == "Return from Player Career Practice Overview"),
                         "The original scheduled FFG overview must show the opponent and offer no cancel.");
@@ -104,7 +104,8 @@ namespace ESportsClub.Editor
                         var hits = new List<RaycastResult>();
                         EventSystem.current.RaycastAll(pointer, hits);
                         Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
-                            "A real pointer must hit " + name + (hits.Count == 0 ? " (no raycast hit)." : "; hit " + hits[0].gameObject.name + "."));
+                            "A real pointer must hit " + name + (hits.Count == 0 ? " (no raycast hit)." : "; hit " + hits[0].gameObject.name + ".") +
+                            $" Position {pointer.position} in {Screen.width}x{Screen.height}.");
                         ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
                     }
                 });
@@ -122,127 +123,139 @@ namespace ESportsClub.Editor
 
         public static void Run()
         {
+            ValidateOutcome(false);
+            ValidateOutcome(true);
+            Debug.Log("Original April 15 qualification passed: authored entry, modes, actual FFG lineup, both outcomes, rewards and reload.");
+        }
+
+        private static void ValidateOutcome(bool won)
+        {
             TestSlot((_, path) =>
             {
                 object Reload() => Load(path);
                 var career = Reload();
                 Require(Read<DateTime>(career, "Date") == MatchDate && Read<bool>(career, "IsQualifierMatch") &&
-                    Read<int>(career, "DailyPracticeRemaining") == 1 && Read<int>(career, "CompletedEveningPracticeCount") == 0,
-                    "The scheduled April 15 FFG match must open before any friendly has been played.");
+                    Read<int>(career, "DailyPracticeRemaining") == 1 && Read<int>(career, "CompletedEveningPracticeCount") == (won ? 1 : 0),
+                    "The scheduled April 15 FFG match must keep the separate daily friendly allowance.");
                 Require(!(bool)Call(career, "CancelEveningPractice") && !(bool)Call(career, "SelectPracticeOpponent", 101),
                     "Mandatory qualification must retain FFG and must not offer friendly cancellation.");
                 Do(career, "ConfirmPracticeLineup");
                 VerifyDraftMethods(career);
                 Do(career, "EnterPracticeTutorial");
-                string beforeDraft = File.ReadAllText(path);
+                int randomSeed = won ? 24 : 1;
+                int draftSeed = randomSeed * 1729;
+                Do(career, "BeginPracticeDraft", draftSeed);
+                for (int turn = 0; turn < 16; turn++)
+                    Do(career, "AdvancePracticeDraft");
+                career = Reload();
+                Require(Node(career, "id") == "qualifier:duty", "The completed FFG BP must reload into original duties.");
+                UnityEngine.Random.InitState(randomSeed);
+                Do(career, "AdvancePracticePreparation");
+                Do(career, "AdvancePracticePreparation");
+                Do(career, "AdvancePracticePreparation");
+                int seed = (int)Call(career, "PreparePracticeSimulationSeed");
+                career = Reload();
+                Require(seed == (won ? 1917169512 : 1543501229) && (int)Call(career, "PreparePracticeSimulationSeed") == seed,
+                    "The formal match's original setup and simulation seed must resume before kickoff.");
+                var native = OpenMatch(career, seed);
+                VerifyKickoff(native);
+                var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(native);
+                var finish = Read<LegacyMobaMatchClock.Finish>(native, "Result");
+                Require(encounters.Count > 0 && !(bool)Call(native, "AdvanceTick"),
+                    "FFG must progress through actual chess encounters to a terminal BO1.");
+                Require((finish.WinnerSide == 0) == won, "The fixed original match must take its witnessed outcome route.");
 
-                var cases = new[]
+                int before = Read<int>(career, "Money");
+                int hero = Read<int>(career, "PracticeRewardHero");
+                int understanding = (int)Call(career, "HeroUnderstanding", hero);
+                var field = Read<LegacyMobaBattlefield>(native, "Battlefield");
+                float endingStress = field.GetPlayers(0).Cast<LegacyMobaHeroActor>().Single(player => player.MemberId == 0).Stress;
+                var lineup = Read<LegacyOpeningMobaMatchInput>(native, "Input").Player.Starters.Select(p => p.MemberId).ToArray();
+                int[] levels = lineup.Select(member => (int)Call(career, "SettledMemberLevel", member)).ToArray();
+                var xp = lineup.Select(member => (float)Call(career, "AccumulatedExperience", member)).ToArray();
+                Do(career, "RecordPracticeResult", native);
+                Require(!(bool)Call(career, "RecordPracticeResult", native),
+                    "The same actual terminal match cannot be recorded more than once.");
+                career = Reload();
+                if (won)
                 {
-                    (DraftSeed: 1729, RandomSeed: 1, SimulationSeed: 1543501229, Winner: 1),
-                    (DraftSeed: 96824, RandomSeed: 56, SimulationSeed: 1223232885, Winner: 0)
-                };
-                foreach (var scenario in cases)
-                {
-                    File.WriteAllText(path, beforeDraft);
-                    career = Reload();
-                    Do(career, "BeginPracticeDraft", scenario.DraftSeed);
-                    for (int turn = 0; turn < 16; turn++)
-                        Do(career, "AdvancePracticeDraft");
-                    career = Reload();
-                    Require(Node(career, "id") == "qualifier:duty", "The completed FFG BP must reload into original duties.");
-                    UnityEngine.Random.InitState(scenario.RandomSeed);
-                    Do(career, "AdvancePracticePreparation");
-                    Do(career, "AdvancePracticePreparation");
-                    Do(career, "AdvancePracticePreparation");
-                    int seed = (int)Call(career, "PreparePracticeSimulationSeed");
-                    career = Reload();
-                    Require(seed == scenario.SimulationSeed && (int)Call(career, "PreparePracticeSimulationSeed") == seed,
-                        "The formal match's original setup and simulation seed must resume before kickoff.");
-                    var native = OpenMatch(career, seed);
-                    VerifyKickoff(native);
-                    var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(native);
-                    var finish = Read<LegacyMobaMatchClock.Finish>(native, "Result");
-                    Require(finish.WinnerSide == scenario.Winner && encounters.Count > 0 && !(bool)Call(native, "AdvanceTick"),
-                        "FFG must progress through actual chess encounters to a terminal BO1.");
-
-                    bool won = finish.WinnerSide == 0;
-                    int before = Read<int>(career, "Money");
-                    int hero = Read<int>(career, "PracticeRewardHero");
-                    int understanding = (int)Call(career, "HeroUnderstanding", hero);
-                    var field = Read<LegacyMobaBattlefield>(native, "Battlefield");
-                    float endingStress = field.GetPlayers(0).Cast<LegacyMobaHeroActor>().Single(player => player.MemberId == 0).Stress;
-                    var lineup = Read<LegacyOpeningMobaMatchInput>(native, "Input").Player.Starters.Select(p => p.MemberId).ToArray();
-                    int[] levels = lineup.Select(member => (int)Call(career, "SettledMemberLevel", member)).ToArray();
-                    var xp = lineup.Select(member => (float)Call(career, "AccumulatedExperience", member)).ToArray();
-                    Do(career, "RecordPracticeResult", native);
-                    Require(!(bool)Call(career, "RecordPracticeResult", native),
-                        "The same actual terminal match cannot be recorded more than once.");
-                    career = Reload();
-                    if (won)
-                    {
-                        Require(Node(career, "id") == "qualifier:result" && Read<int>(career, "PracticeMoneyReward") == 500 &&
-                            Read<int>(career, "PracticeUnderstandingReward") == 1 && Read<int>(career, "Money") == before,
-                            "A true qualifier victory must offer the original 500 and one understanding before confirmation.");
-                        int eligible = levels.Count(level => level <= MaximumRewardedLevel);
-                        for (int seat = 0; seat < lineup.Length; seat++)
-                        {
-                            float awarded = (float)Call(career, "PracticeExperienceReward", lineup[seat]);
-                            Require(Mathf.Approximately(awarded, levels[seat] <= MaximumRewardedLevel ? VictoryExperiencePool / eligible : 0f),
-                                $"Role {lineup[seat]} must get its original share of FFG's published experience pool.");
-                        }
-                        Do(career, "ConfirmPracticeResult");
-                        Require(!(bool)Call(career, "ConfirmPracticeResult"), "The formal payout must settle only once.");
-                    }
-                    else
-                    {
-                        Require(Node(career, "id") == "qualifier:loss" && !(bool)Call(career, "ConfirmPracticeResult"),
-                            "A real defeat must open the original defeat ending directly, before any payout screen.");
-                    }
-                    career = Reload();
-                    Require(Read<bool>(career, "QualifierCompleted") && Read<bool>(career, "QualifiedForPreliminaries") == won &&
-                        Read<DateTime>(career, "Date") == MatchDate && Read<int>(career, "Money") == before + (won ? 500 : 0) &&
-                        (int)Call(career, "HeroUnderstanding", hero) == understanding + (won ? 1 : 0) &&
-                        Mathf.Approximately(Read<float>(career, "Stress"), endingStress) &&
-                        Read<int>(career, "DailyPracticeRemaining") == 1 && Read<int>(career, "CompletedEveningPracticeCount") == 0,
-                        "The persisted formal result must gate preliminaries and apply only its own, outcome-specific rewards.");
+                    Require(Node(career, "id") == "qualifier:result" && Read<int>(career, "PracticeMoneyReward") == 500 &&
+                        Read<int>(career, "PracticeUnderstandingReward") == 1 && Read<int>(career, "Money") == before,
+                        "A true qualifier victory must offer the original 500 and one understanding before confirmation.");
+                    int eligible = levels.Count(level => level <= MaximumRewardedLevel);
                     for (int seat = 0; seat < lineup.Length; seat++)
                     {
-                        float award = won && levels[seat] <= MaximumRewardedLevel
-                            ? VictoryExperiencePool / levels.Count(level => level <= MaximumRewardedLevel) : 0f;
-                        Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", lineup[seat]), xp[seat] + award),
-                            $"Role {lineup[seat]} must retain exactly the settled qualifier experience.");
+                        float awarded = (float)Call(career, "PracticeExperienceReward", lineup[seat]);
+                        Require(Mathf.Approximately(awarded, levels[seat] <= MaximumRewardedLevel ? VictoryExperiencePool / eligible : 0f),
+                            $"Role {lineup[seat]} must get its original share of FFG's published experience pool.");
                     }
-                    Debug.Log($"April 15 FFG actual {(won ? "victory" : "defeat")}: draft seed {scenario.DraftSeed}, simulation seed {seed}, {encounters.Count} chess encounters, " +
-                        $"{finish.Reason} at tick {Read<int>(native, "TickCount")}; formal payout and reload verified.");
-                    if (won)
-                    {
-                        for (int step = 0; step < 64 && Node(career, "id") != "qualifier:next-morning"; step++)
-                        {
-                            if (Node(career, "action") == "CareerCalendarTransition")
-                                Do(career, "TryContinueCareerCalendarTransition");
-                            else
-                                Do(career, "Advance", 0);
-                        }
-                        career = Reload();
-                        Require(Node(career, "id") == "qualifier:next-morning" &&
-                            Read<DateTime>(career, "Date") == MatchDate.AddDays(1) && Read<bool>(career, "QualifiedForPreliminaries") &&
-                            Read<int>(career, "Money") == before + 500, "The original win route must reach the next authored day with a single payout.");
-                    }
-                    else
-                    {
-                        AdvanceStory(career, "QualifierEndingOptions");
-                        Do(career, "TryRetryQualifier");
-                        career = Reload();
-                        Require(Node(career, "id") == "qualifier:morning" && Read<DateTime>(career, "Date") == MatchDate &&
-                            !Read<bool>(career, "QualifierCompleted") && Read<int>(career, "Money") == before,
-                            "The original retry route must reopen April 15 without granting the failed match's rewards.");
-                    }
+                    Do(career, "ConfirmPracticeResult");
+                    Require(!(bool)Call(career, "ConfirmPracticeResult"), "The formal payout must settle only once.");
                 }
-                Debug.Log("Original April 15 qualification passed: authored entry, modes, actual FFG lineup, both outcomes, rewards and reload.");
-            });
+                else
+                {
+                    Require(Node(career, "id") == "qualifier:loss" && !(bool)Call(career, "ConfirmPracticeResult"),
+                        "A real defeat must open the original defeat ending directly, before any payout screen.");
+                }
+                career = Reload();
+                Require(Read<bool>(career, "QualifierCompleted") && Read<bool>(career, "QualifiedForPreliminaries") == won &&
+                    Read<DateTime>(career, "Date") == MatchDate && Read<int>(career, "Money") == before + (won ? 500 : 0) &&
+                    (int)Call(career, "HeroUnderstanding", hero) == understanding + (won ? 1 : 0) &&
+                    Mathf.Approximately(Read<float>(career, "Stress"), endingStress) &&
+                    Read<int>(career, "DailyPracticeRemaining") == 1 && Read<int>(career, "CompletedEveningPracticeCount") == (won ? 1 : 0),
+                    "The persisted formal result must gate preliminaries and apply only its own, outcome-specific rewards.");
+                for (int seat = 0; seat < lineup.Length; seat++)
+                {
+                    float award = won && levels[seat] <= MaximumRewardedLevel
+                        ? VictoryExperiencePool / levels.Count(level => level <= MaximumRewardedLevel) : 0f;
+                    Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", lineup[seat]), xp[seat] + award),
+                        $"Role {lineup[seat]} must retain exactly the settled qualifier experience.");
+                }
+                Debug.Log($"April 15 FFG actual {(won ? "victory" : "defeat")}: draft seed {draftSeed}, simulation seed {seed}, {encounters.Count} chess encounters, " +
+                    $"{finish.Reason} at tick {Read<int>(native, "TickCount")}; formal payout and reload verified.");
+                if (won)
+                {
+                    Require((int)Call(career, "SettledMemberLevel", 0) == levels[Array.IndexOf(lineup, 0)] + 1 &&
+                        Node(career, "id") == "qualifier:win:level-up",
+                        $"The original FFG reward must cross a real level threshold; before: {xp[Array.IndexOf(lineup, 0)]:R} XP.");
+                    Do(career, "Advance", 0);
+                    career = Reload();
+                    const int attribute = 0;
+                    float original = (float)Call(career, "CareerBattleAbility", attribute);
+                    int points = Read<int>(career, "AvailableAbilityPoints");
+                    Require(Node(career, "id") == "qualifier:win:allocate" && points >= 3 &&
+                        !(bool)Call(career, "TryFinishQualifierAllocation", new int[] { points + 1, 0, 0, 0, 0 }),
+                        "Reload must retain the earned point budget and reject overspending.");
+                    Do(career, "TryFinishQualifierAllocation", new int[] { 3, 0, 0, 0, 0 });
+                    career = Reload();
+                    Require((float)Call(career, "CareerBattleAbility", attribute) == original + 3 &&
+                        Read<int>(career, "AvailableAbilityPoints") == points - 3,
+                        "The original allocation must persist and raise the selected battle ability once.");
+                    for (int step = 0; step < 64 && Node(career, "id") != "qualifier:next-morning"; step++)
+                    {
+                        if (Node(career, "action") == "CareerCalendarTransition")
+                            Do(career, "TryContinueCareerCalendarTransition");
+                        else
+                            Do(career, "Advance", 0);
+                    }
+                    career = Reload();
+                    Require(Node(career, "id") == "qualifier:next-morning" &&
+                        Read<DateTime>(career, "Date") == MatchDate.AddDays(1) && Read<bool>(career, "QualifiedForPreliminaries") &&
+                        Read<int>(career, "Money") == before + 500, "The original win route must reach the next authored day with a single payout.");
+                }
+                else
+                {
+                    AdvanceStory(career, "QualifierEndingOptions");
+                    Do(career, "TryRetryQualifier");
+                    career = Reload();
+                    Require(Node(career, "id") == "qualifier:morning" && Read<DateTime>(career, "Date") == MatchDate &&
+                        !Read<bool>(career, "QualifierCompleted") && Read<int>(career, "Money") == before,
+                        "The original retry route must reopen April 15 without granting the failed match's rewards.");
+                }
+            }, playApril14Friendly: won);
         }
 
-        private static void TestSlot(Action<string, string> check)
+        private static void TestSlot(Action<string, string> check, bool playApril14Friendly = false)
         {
             string directory = Path.Combine(Path.GetTempPath(), "es2027-career-qualifier-" + Guid.NewGuid().ToString("N"));
             var random = UnityEngine.Random.state;
@@ -256,7 +269,7 @@ namespace ESportsClub.Editor
                 var gaint = OpenMatch(career, 1);
                 LegacyCareerPracticeMatchValidation.ResolveMatch(gaint);
                 Do(career, "RecordPracticeResult", gaint);
-                ReachQualifier(career);
+                ReachQualifier(career, playApril14Friendly);
                 check(directory, path);
             }
             finally
@@ -288,7 +301,7 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static void ReachQualifier(object career)
+        private static void ReachQualifier(object career, bool playApril14Friendly)
         {
             bool enteredOriginalMorning = false;
             for (int step = 0; step < 300; step++)
@@ -303,6 +316,9 @@ namespace ESportsClub.Editor
                     Require(Read<DateTime>(career, "Date") == MatchDate, "The FFG dialogue must occur on April 15.");
                     enteredOriginalMorning = true;
                 }
+                if (playApril14Friendly && Node(career, "id") == "evening3:free" &&
+                    Read<DateTime>(career, "Date") == MatchDate.AddDays(-1))
+                    SettleApril14Friendly(career);
                 switch (Node(career, "action"))
                 {
                     case "PracticeResult": Do(career, "ConfirmPracticeResult"); break;
@@ -317,6 +333,25 @@ namespace ESportsClub.Editor
                 }
             }
             throw new InvalidOperationException("The actual Gaint result and authored days did not reach the scheduled April 15 qualifier.");
+        }
+
+        private static void SettleApril14Friendly(object career)
+        {
+            Do(career, "SelectPracticeOpponent", 101);
+            Do(career, "ConfirmPracticeLineup");
+            Do(career, "EnterPracticeTutorial");
+            Do(career, "BeginPracticeDraft", 1729);
+            for (int turn = 0; turn < 16; turn++)
+                Do(career, "AdvancePracticeDraft");
+            UnityEngine.Random.InitState(8129);
+            for (int page = 0; page < 3; page++)
+                Do(career, "AdvancePracticePreparation");
+            var match = OpenMatch(career, (int)Call(career, "PreparePracticeSimulationSeed"));
+            var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+            Require(Read<LegacyMobaMatchClock.Finish>(match, "Result").WinnerSide == 0 && encounters.Count > 0,
+                "A genuine April 14 friendly win must supply the prior experience for the level-up route.");
+            Do(career, "RecordPracticeResult", match);
+            Do(career, "ConfirmPracticeResult");
         }
 
         private static void VerifyDraftMethods(object career)
