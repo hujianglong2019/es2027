@@ -105,7 +105,7 @@ namespace ESportsClub.Club
             bool complete = career.Node.action == "PracticeDuty";
             bool started = career.PracticeDraftStarted;
             phase.text = $"第1场  BO{LegacyPlayerCareer.Practice.bestOf}   {career.TeamName} vs {LegacyPlayerCareer.Practice.name}";
-            tutorial.text = complete ? string.Join("\n", source.tutorial.Skip(2).Take(2)) :
+            tutorial.text = complete ? source.tutorial[2] :
                 started ? "" : string.Join("\n", source.tutorial.Take(2));
             tutorialPanel.gameObject.SetActive(complete || !started);
             tutorial.rectTransform.anchorMin = new Vector2(.08f, complete ? .53f : .12f);
