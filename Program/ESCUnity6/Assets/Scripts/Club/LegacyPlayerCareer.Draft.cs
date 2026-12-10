@@ -206,8 +206,7 @@ namespace ESportsClub.Club
 
         private static DraftSkill[] SkillsFor(SourceRole role, Champion hero, IReadOnlyList<DraftSkill> researched)
         {
-            var source = researched is { Count: > 0 } ? role.skills.Concat(researched).GroupBy(skill => skill.index)
-                .Select(group => group.Last()) : role.skills;
+            var source = researched ?? role.skills;
             return OriginalSort(source.Where(skill => skill.tag == hero.tag &&
                 (skill.hero == 0 ? hero.characters.Contains(skill.character) : skill.hero == hero.id)),
                 (first, second) => second.level.CompareTo(first.level));
@@ -259,9 +258,12 @@ namespace ESportsClub.Club
 
         private static IReadOnlyList<LegacyPlayerCareerDraftRules.DraftSkill> DraftResearch(Checkpoint save)
         {
+            if (!IsEveningPracticeNode(save.node) ||
+                save.research.history is not { Length: > 0 } && save.research.forgottenStartingSkills is not { Length: > 0 })
+                return null;
+
             var skills = new List<LegacyPlayerCareerDraftRules.DraftSkill>();
-            if (IsEveningPracticeNode(save.node))
-                CollectResearchDraftSkills(save, skills);
+            CollectResearchDraftSkills(save, skills);
             return skills;
         }
         internal bool PracticeDraftStarted => current.practice.draftSeed > 0;

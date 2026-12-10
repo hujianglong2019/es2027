@@ -25,6 +25,7 @@ namespace ESportsClub.Club
         private readonly Button[] skillButtons = new Button[5];
         private readonly Font font;
         private LegacyPlayerCareerDraftHeroPicker manualPicker;
+        private LegacyPlayerCareerResearchView playerSkillPicker;
         private RectTransform skillPicker;
         private readonly LegacyPlayerCareerDraftPlayback playback;
         private readonly Func<Func<bool>, bool> act;
@@ -110,6 +111,7 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             manualPicker?.Hide();
+            playerSkillPicker?.Hide();
             if (skillPicker != null)
                 skillPicker.gameObject.SetActive(false);
             board.gameObject.SetActive(false);
@@ -189,7 +191,7 @@ namespace ESportsClub.Club
                 manualChoice.GetComponentInChildren<Text>(true).text = currentTurn.IsBan ? "禁用" : "选用";
             }
             for (int slot = 0; slot < skillButtons.Length; slot++)
-                skillButtons[slot].gameObject.SetActive(review && career.PracticeDraftSkills(slot).Count > 0);
+                skillButtons[slot].gameObject.SetActive(review && CanSelectMatchSkill(slot));
 
             board.gameObject.SetActive(true);
             board.SetAsLastSibling();
@@ -206,8 +208,22 @@ namespace ESportsClub.Club
             manualPicker.Show(career, turn.IsBan ? "禁用英雄" : $"为{Positions[turn.Slot]}选择英雄");
         }
 
+        private bool CanSelectMatchSkill(int slot)
+        {
+            if (career.IsEveningPractice && career.TeamMembers()[slot] == 0)
+                return career.CompatibleResearchSkills(career.PracticePick(0, slot).HeroId).Any();
+            return career.PracticeDraftSkills(slot).Count > 0;
+        }
+
         private void OpenSkillPicker(int slot)
         {
+            if (career.IsEveningPractice && career.TeamMembers()[slot] == 0)
+            {
+                playerSkillPicker ??= new LegacyPlayerCareerResearchView(board, font, () => Show(career, review: true));
+                playerSkillPicker.ShowSelect(career, career.PracticePick(0, slot).HeroId);
+                return;
+            }
+
             var skills = career.PracticeDraftSkills(slot);
             if (skills.Count == 0)
                 return;
@@ -306,12 +322,14 @@ namespace ESportsClub.Club
             icon.sprite = heroArt[move.HeroId];
             icon.preserveAspect = true;
             TextAt(row, "Hero/Hero/Name").text = heroNames[move.HeroId];
-            TextAt(row, "Hero/Hero/Level").text = move.Skill == null ? "" : $"Lv. {move.Skill.level}";
-            if (move.Skill == null)
+            int mastery = career.PracticeHeroMastery(move.Side, move.Slot);
+            TextAt(row, "Hero/Hero/Level").text = mastery > 0 ? $"Lv. {mastery}" : "";
+            var skill = career.PracticeMatchSkill(move.Side, move.Slot);
+            if (skill == null)
                 return;
             row.Find("Skill").gameObject.SetActive(true);
-            TextAt(row, "Skill/Level").text = $"Lv. {move.Skill.level}";
-            TextAt(row, "Skill/Name").text = move.Skill.name;
+            TextAt(row, "Skill/Level").text = $"Lv. {skill.level}";
+            TextAt(row, "Skill/Name").text = skill.name;
         }
 
         private static Text TextAt(Transform root, string path) => root.Find(path).GetComponent<Text>();
