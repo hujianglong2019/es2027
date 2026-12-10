@@ -110,7 +110,6 @@ namespace ESportsClub.Simulation
 
         internal bool CanEnter(Vector2Int cell) => (uint)cell.x < Width && (uint)cell.y < Height
             && tiles[Index(cell)] == LegacyCareerChessTile.Ground;
-        internal bool Contains(Vector2Int cell) => (uint)cell.x < Width && (uint)cell.y < Height;
         internal int Index(Vector2Int cell) => cell.y * Width + cell.x;
 
         private void PlaceRandomCopies(LegacyCareerChessCatalog.Shape shape, Random random)
