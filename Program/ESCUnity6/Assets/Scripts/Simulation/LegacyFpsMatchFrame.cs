@@ -170,9 +170,15 @@ namespace ESportsClub.Simulation
         public int Overtime { get; }
         public bool FirstOnDefense { get; }
         public LegacyFpsRoundReason Reason { get; }
+        public float FirstStartingEquipment { get; }
+        public float SecondStartingEquipment { get; }
+        public int MvpSlot { get; }
+        public int MvpKills { get; }
+        public LegacyFpsMatchEventKind? MvpObjective { get; }
 
         internal LegacyFpsRoundResult(int round, int winnerSide, int firstScore, int secondScore,
-            int overtime, bool firstOnDefense, LegacyFpsRoundReason reason)
+            int overtime, bool firstOnDefense, LegacyFpsRoundReason reason, float firstStartingEquipment,
+            float secondStartingEquipment, int mvpSlot, int mvpKills, LegacyFpsMatchEventKind? mvpObjective)
         {
             Round = round;
             WinnerSide = winnerSide;
@@ -181,6 +187,11 @@ namespace ESportsClub.Simulation
             Overtime = overtime;
             FirstOnDefense = firstOnDefense;
             Reason = reason;
+            FirstStartingEquipment = firstStartingEquipment;
+            SecondStartingEquipment = secondStartingEquipment;
+            MvpSlot = mvpSlot;
+            MvpKills = mvpKills;
+            MvpObjective = mvpObjective;
         }
     }
 

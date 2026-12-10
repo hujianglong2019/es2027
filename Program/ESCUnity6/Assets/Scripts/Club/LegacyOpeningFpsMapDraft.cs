@@ -191,22 +191,12 @@ namespace ESportsClub.Club
                     .Single(text => text.name == "name" && text.gameObject.activeSelf);
                 label.text = member.PlayerIdentity.Nickname;
                 label.supportRichText = false;
-                LegacyOpeningFpsPresentation.Label(head, "Position").text = RoleLabel(member.Positions[0]);
+                LegacyOpeningFpsPresentation.Label(head, "Position").text = LegacyOpeningFpsPresentation.RoleLabel(member.Positions[0]);
                 head.Find("overall")?.gameObject.SetActive(false);
                 if (item.TryGetComponent<Button>(out var button))
                     button.interactable = false;
             }
         }
-
-        private static string RoleLabel(string role) => role switch
-        {
-            "EntryFragger" => "突破手",
-            "Support" => "支援手",
-            "Lurker" => "自由人",
-            "IGL" => "指挥",
-            "Sniper" => "狙击手",
-            _ => role
-        };
 
         private sealed class MapCard
         {

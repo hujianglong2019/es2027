@@ -75,7 +75,8 @@ namespace ESportsClub.Club
                         {
                             Debug.LogWarning($"The FPS recording could not be saved: {exception.Message}");
                         }
-                        if (!league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, mapId, replay))
+                        var statistics = LegacyOpeningFpsScorecard.Capture(frame, firstTeam, secondTeam);
+                        if (!league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, mapId, replay, statistics))
                         {
                             Debug.LogError("Could not settle the finished FPS fixture.");
                             continueButton.gameObject.SetActive(true);
@@ -86,7 +87,7 @@ namespace ESportsClub.Club
                         UpdateUnread();
                         CheckpointChanged?.Invoke(currentDate);
                         var result = league.GetFpsMatchResult(fixture);
-                        fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, frame,
+                        fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result,
                             FinishFpsResult, result.Replay == null ? null : () => OpenFpsReplay(result));
                     },
                     CloseFpsSpectator);
@@ -120,7 +121,7 @@ namespace ESportsClub.Club
             if (fpsResult != null || fpsSpectator != null || fpsMapDraft != null || result == null ||
                 league.GetFpsMatchResult(result.Fixture) != result)
                 return false;
-            fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, null, () =>
+            fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, () =>
             {
                 CloseFpsResult();
                 UnlockFpsHome();

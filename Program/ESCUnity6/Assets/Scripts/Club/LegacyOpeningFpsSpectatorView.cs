@@ -43,6 +43,8 @@ namespace ESportsClub.Club
         private int rate = 1, selectedSide = -1, selectedSlot = -1, lastReportedRound, seekRound;
         private bool paused, skipping, replayFailed;
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
+        private LegacyOpeningFpsRoundReviewView roundReview;
+        private readonly Action<LegacyFpsMatchFrame> openRoundReview;
 
         private bool IsReplay => archive != null;
         private LegacyFpsBattlefield Battlefield => IsReplay ? playback.Battlefield : simulation.Battlefield;
@@ -186,22 +188,60 @@ namespace ESportsClub.Club
             }
             else
             {
+                void SetControls(bool enabled)
+                {
+                    play.interactable = speed.interactable = finish.interactable = enabled;
+                    tacticButton.interactable = enabled && simulation.CanSetNextRoundPlan;
+                }
+
+                void OpenTactics(Action<bool> closed, bool fromReview)
+                {
+                    tacticsPanel = new LegacyOpeningFpsRoundTacticsView(hud, league, firstTeam, secondTeam, simulation,
+                        fromReview, confirmed =>
+                        {
+                            tacticsPanel = null;
+                            closed(confirmed);
+                        });
+                }
+
+                openRoundReview = frame =>
+                {
+                    void Continue()
+                    {
+                        roundReview.Dispose();
+                        roundReview = null;
+                        if (frame.WinnerSide.HasValue)
+                            Finish(frame);
+                        else
+                            SetControls(true);
+                    }
+
+                    SetControls(false);
+                    roundReview = new LegacyOpeningFpsRoundReviewView(hud, league, liveTeams, liveMembers, frame,
+                        simulation.Rounds, FpsSprite, () =>
+                        {
+                            roundReview.SetVisible(false);
+                            OpenTactics(confirmed =>
+                            {
+                                if (confirmed)
+                                    Continue();
+                                else
+                                    roundReview.SetVisible(true);
+                            }, fromReview: true);
+                        }, Continue);
+                };
+
                 LegacyOpeningFpsPresentation.Label(tacticButton.transform, "Text").text = "战术暂停";
                 tacticButton.onClick.AddListener(() =>
                 {
-                    if (tacticsPanel != null || skipping || !simulation.CanSetNextRoundPlan)
+                    if (tacticsPanel != null || roundReview != null || skipping || !simulation.CanSetNextRoundPlan)
                         return;
-                    tacticsPanel = new LegacyOpeningFpsRoundTacticsView(hud, league, firstTeam, secondTeam, simulation, () =>
-                    {
-                        tacticsPanel = null;
-                        play.interactable = speed.interactable = finish.interactable = true;
-                        tacticButton.interactable = simulation.CanSetNextRoundPlan;
-                    });
-                    play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
+                    SetControls(false);
+                    OpenTactics(_ => SetControls(true), fromReview: false);
                 });
                 finish.onClick.AddListener(() =>
                 {
-                    if (skipping || tacticsPanel != null)
+                    if (skipping || tacticsPanel != null || roundReview != null)
                         return;
                     skipping = true;
                     finishTransition = LegacyOpeningMobaFinishView.OpenFps(hud, mainClock.font, league, fixture, first, second, seed);
@@ -223,6 +263,11 @@ namespace ESportsClub.Club
         {
             if (tacticsPanel != null || replayFailed)
                 return;
+            if (roundReview != null)
+            {
+                roundReview.Advance(delta);
+                return;
+            }
             if (IsReplay && seekRound != 0)
             {
                 AdvanceReplaySeek();
@@ -255,12 +300,18 @@ namespace ESportsClub.Club
                     return;
                 frame = CaptureFrame();
                 logChanged |= Record(frame);
-                if (frame.WinnerSide.HasValue)
+                if (frame.WinnerSide.HasValue || !IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
                     break;
             }
             if (logChanged)
                 RefreshLogger();
             Render(frame);
+            if (!IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
+            {
+                elapsed = 0;
+                openRoundReview(frame);
+                return;
+            }
             if (!frame.WinnerSide.HasValue)
                 return;
             if (IsReplay)
@@ -416,7 +467,7 @@ namespace ESportsClub.Club
                     nextRound.interactable = !frame.WinnerSide.HasValue;
             }
             else
-                tacticButton.interactable = !skipping && tacticsPanel == null && simulation.CanSetNextRoundPlan;
+                tacticButton.interactable = !skipping && tacticsPanel == null && roundReview == null && simulation.CanSetNextRoundPlan;
             scores[0].text = frame.FirstScore.ToString();
             scores[1].text = frame.SecondScore.ToString();
             roundMessage.transform.parent.gameObject.SetActive(frame.LastRound?.Round == frame.Round);

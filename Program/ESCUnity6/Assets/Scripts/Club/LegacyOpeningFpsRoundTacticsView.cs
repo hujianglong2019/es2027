@@ -19,13 +19,13 @@ namespace ESportsClub.Club
         private readonly LegacyFpsMatchSimulation simulation;
         private readonly Button[] economy;
         private readonly Button[] tactics;
-        private readonly Action closed;
+        private readonly Action<bool> closed;
         private LegacyFpsBuyMode buyMode;
         private int selected;
 
         internal LegacyOpeningFpsRoundTacticsView(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second,
-            LegacyFpsMatchSimulation simulation, Action closed)
+            LegacyFpsMatchSimulation simulation, bool fromReview, Action<bool> closed)
         {
             this.simulation = simulation;
             this.closed = closed;
@@ -79,6 +79,7 @@ namespace ESportsClub.Club
                     selected = i;
             }
             SelectTactic(selected);
+            int initialTactic = selected;
 
             var opposing = panel.Find("AI_Tactic/Scroll View/Viewport/Content/Item_ChooseTactic");
             var predicted = simulation.GetNextRoundTactic(1);
@@ -98,17 +99,23 @@ namespace ESportsClub.Club
             }
             buys.Find("Custom").gameObject.SetActive(false);
             panel.Find("Button_Yellow").gameObject.SetActive(false);
-            SelectEconomy(simulation.GetPendingNextRoundPlan(0)?.BuyMode ?? LegacyFpsBuyMode.Auto);
+            var initialBuyMode = simulation.GetPendingNextRoundPlan(0)?.BuyMode ?? LegacyFpsBuyMode.Auto;
+            SelectEconomy(initialBuyMode);
 
             var confirm = panel.Find("Btn_Finish").GetComponent<Button>();
             confirm.onClick.AddListener(() =>
             {
                 if (simulation.TrySetNextRoundPlan(0, options[selected].Id, buyMode))
-                    Close();
+                    Close(true);
             });
             var cancel = panel.Find("Btn_Back").GetComponent<Button>();
-            LegacyOpeningFpsPresentation.Label(cancel.transform, "Text").text = "取消";
-            cancel.onClick.AddListener(Close);
+            LegacyOpeningFpsPresentation.Label(cancel.transform, "Text").text = fromReview ? "返回" : "取消";
+            cancel.onClick.AddListener(() =>
+            {
+                if (!fromReview || selected == initialTactic && buyMode == initialBuyMode ||
+                    simulation.TrySetNextRoundPlan(0, options[selected].Id, buyMode))
+                    Close(false);
+            });
         }
 
         private static void ShowValue(Transform group, int number, float amount, float limit)
@@ -134,11 +141,11 @@ namespace ESportsClub.Club
                 economy[i].interactable = i != (int)option;
         }
 
-        private void Close()
+        private void Close(bool confirmed)
         {
             root.SetActive(false);
             UnityEngine.Object.Destroy(root);
-            closed();
+            closed(confirmed);
         }
     }
 }

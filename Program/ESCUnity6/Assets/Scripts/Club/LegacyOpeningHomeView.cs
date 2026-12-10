@@ -307,8 +307,8 @@ namespace ESportsClub.Club
                     league.AdvanceLeagueResultMail(currentDate);
                     league.AdvanceOpeningCupThrough(currentDate);
                     league.AdvanceWorldCupRewardsThrough(currentDate);
-                    league.MatchMail.AdvanceThrough(currentDate);
                 }
+                league.MatchMail.AdvanceThrough(currentDate);
                 league.AdvanceLeagueSponsors(currentDate);
                 league.IssueLeagueSponsorOffer(currentDate);
                 if (!isFps && (currentDate.Day == 1 || currentDate.Month == 1))

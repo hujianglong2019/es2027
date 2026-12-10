@@ -29,6 +29,16 @@ namespace ESportsClub.Club
 
         internal static Text Label(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
 
+        internal static string RoleLabel(string role) => role switch
+        {
+            "EntryFragger" => "突破手",
+            "Support" => "辅助",
+            "Lurker" => "自由人",
+            "IGL" => "指挥",
+            "Sniper" => "狙击手",
+            _ => role
+        };
+
         internal static void Badge(Transform parent, string path, LegacyOpeningLeague.LeagueTeam team,
             LegacyOpeningLeague league, bool named = true)
         {
@@ -199,7 +209,7 @@ namespace ESportsClub.Club
         }
 
         internal static GameObject ShowResult(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningFpsMatchResult result, LegacyFpsMatchFrame frame, Action finish, Action replay = null)
+            LegacyOpeningFpsMatchResult result, Action finish, Action replay = null)
         {
             var fixture = result.Fixture;
             var page = Load("fps_result", parent);
@@ -208,6 +218,7 @@ namespace ESportsClub.Club
             var root = page.transform;
             var teams = root.Find("Team");
             var statistics = root.Find("Common/Statistics");
+            var scorecard = result.Statistics;
             Label(root, "Score1").text = result.PlayerRounds.ToString();
             Label(root, "Score2").text = result.OpponentRounds.ToString();
             teams.Find("ResultWin").gameObject.SetActive(result.WinnerTeamId == fixture.Team1Id);
@@ -216,20 +227,21 @@ namespace ESportsClub.Club
             {
                 int number = side + 1;
                 var team = league.GetMatchTeam(side == 0 ? fixture.Team1Id : fixture.Team2Id);
-                var snapshot = side == 0 ? result.Replay?.FirstTeam : result.Replay?.SecondTeam;
-                string name = snapshot?.Name ?? team.Name;
-                string figure = snapshot?.BadgeFigure ?? team.BadgeFigure;
+                var snapshot = side == 0 ? scorecard?.FirstTeam : scorecard?.SecondTeam;
+                var replayTeam = side == 0 ? result.Replay?.FirstTeam : result.Replay?.SecondTeam;
+                string name = snapshot?.Name ?? replayTeam?.Name ?? team.Name;
+                string figure = snapshot?.BadgeFigure ?? replayTeam?.BadgeFigure ?? team.BadgeFigure;
                 Label(teams, $"txt_team{number}").text = name;
                 Badge(teams, $"clubicon{number}", name, figure, league, named: false);
                 Badge(statistics, $"clubicon{number}", name, figure, league, named: true);
                 var column = statistics.Find($"team{number}");
-                column.gameObject.SetActive(frame != null);
+                column.gameObject.SetActive(scorecard != null);
                 foreach (var item in column.GetComponentsInChildren<Text>(true))
                     if (item.name.StartsWith("Accuracy (", StringComparison.Ordinal))
                         item.gameObject.SetActive(false);
             }
-            var players = frame?.Players ?? Array.Empty<LegacyFpsPlayerFrame>();
-            ShowMvp(statistics.parent, league, fixture, frame);
+            var players = scorecard?.Players ?? Array.Empty<LegacyOpeningFpsScorecard.Player>();
+            ShowMvp(statistics.parent, scorecard);
             var damageLeader = StatLeader(players, player => player.Damage);
             var spendingLeader = StatLeader(players, player => player.TotalSpend);
             var headshotLeader = StatLeader(players, player => Fraction(player.HeadshotKills, player.Kills));
@@ -262,22 +274,19 @@ namespace ESportsClub.Club
             return page;
         }
 
-        private static void ShowMvp(Transform common, LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture,
-            LegacyFpsMatchFrame frame)
+        private static void ShowMvp(Transform common, LegacyOpeningFpsScorecard scorecard)
         {
             var person = common.Find("MVP");
             var kda = common.Find("MvpKDA");
-            person.gameObject.SetActive(frame != null);
-            kda.gameObject.SetActive(frame != null);
-            if (frame == null)
+            person.gameObject.SetActive(scorecard != null);
+            kda.gameObject.SetActive(scorecard != null);
+            if (scorecard == null)
                 return;
 
-            var winner = frame.Players.Where(player => player.Side == frame.WinnerSide)
+            var winner = scorecard.Players.Where(player => player.Side == scorecard.WinnerSide)
                 .OrderByDescending(player => player.Rating).ThenByDescending(player => player.Kills)
                 .ThenByDescending(player => player.Damage).First();
-            var club = league.GetMatchTeam(winner.Side == 0 ? fixture.Team1Id : fixture.Team2Id);
-            var roster = club.Members.First(member => member.Id == winner.MemberId).Draft;
-            person.GetComponentInChildren<LegacyRosterFaceView>(true)?.Show(roster.PlayerIdentity.Figure, roster.PlayerIdentity.CustomFigure);
+            person.GetComponentInChildren<LegacyRosterFaceView>(true)?.Show(winner.Figure, winner.CustomFigure);
             person.Find("Head/name").GetComponent<TMP_Text>().text = winner.Nickname;
             foreach (string field in new[] { "id", "nation", "Position", "start" })
                 person.Find(field).gameObject.SetActive(false);
@@ -287,8 +296,8 @@ namespace ESportsClub.Club
             Label(kda, "Rating/Value").text = winner.Rating.ToString("0.00", CultureInfo.InvariantCulture);
         }
 
-        private static LegacyFpsPlayerFrame StatLeader(IReadOnlyList<LegacyFpsPlayerFrame> players,
-            Func<LegacyFpsPlayerFrame, float> select) => players.OrderByDescending(select).FirstOrDefault();
+        private static LegacyOpeningFpsScorecard.Player StatLeader(IReadOnlyList<LegacyOpeningFpsScorecard.Player> players,
+            Func<LegacyOpeningFpsScorecard.Player, float> select) => players.OrderByDescending(select).FirstOrDefault();
 
         private static void ResultStat(Transform row, string name, string value, bool highlighted)
         {

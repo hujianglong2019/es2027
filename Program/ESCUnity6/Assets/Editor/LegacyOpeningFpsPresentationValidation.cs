@@ -144,6 +144,53 @@ namespace ESportsClub.Editor
                 yield return null;
                 var tactics = spectator.Find("FPS Round Tactics");
                 Require(tactics != null && !play.IsInteractable(), "The original tactics panel must pause spectator controls.");
+                PointerClick(tactics.Find("Btn_Back").GetComponent<Button>());
+                Click(play);
+                yield return null;
+
+                object liveSpectator = ReadRegionalCup(home, "fpsSpectator");
+                void AdvanceSpectator(float seconds) => InvokeRegionalCup(liveSpectator, "Advance", seconds);
+                var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
+                for (int step = 0; step < 50 && spectator.Find("FPS Round Review") == null; step++)
+                    AdvanceSpectator(3f);
+                yield return null;
+                var review = spectator.Find("FPS Round Review");
+                Require(review != null && simulation.Capture().Round == 1 && simulation.Rounds.Count == 1 &&
+                    review.Find("GameScoreBoard/txt_round").GetComponent<Text>().text == "第1回合",
+                    "Normal playback must stop on the completed round and display its original scorecard.");
+                var round = simulation.Rounds[0];
+                var teamLabels = review.Find("GameScoreBoard").GetComponentsInChildren<Text>(true);
+                Require(teamLabels.Any(label => label.text == league.PlayerClub.Name) &&
+                    teamLabels.Any(label => label.text == opponent.Name),
+                    "The round review must show both actual club names on their original badges.");
+                if (round.MvpSlot >= 0)
+                    Require(review.Find("Mvp/Player/name").GetComponent<Text>().text ==
+                        simulation.Capture().Players[round.WinnerSide * 5 + round.MvpSlot].Nickname,
+                        "The original round MVP card must identify the earned player.");
+                var winIcon = review.Find($"RoundHistory/Team{round.WinnerSide + 1}/Round 1").GetComponent<Image>();
+                Require(winIcon.enabled && winIcon.sprite.name.StartsWith("win_", StringComparison.Ordinal) &&
+                    review.Find("Score/TextMeshPro Text (2)/TextMeshPro Text team1 (2)").GetComponent<Text>().text ==
+                    round.FirstStartingEquipment.ToString("F0", System.Globalization.CultureInfo.InvariantCulture),
+                    "Round history and starting weapon value must come from the actual simulation.");
+                var reviewNext = review.Find("Btn_Finish").GetComponent<Button>();
+                Require(reviewNext.GetComponentInChildren<Text>().text == "开始下一局(5)" && !play.IsInteractable(),
+                    "Opening the review must start its five-second timer and pause the match.");
+                PointerClick(review.Find("btn_pause").GetComponent<Button>());
+                AdvanceSpectator(6f);
+                Require(review.gameObject.activeSelf && simulation.Capture().Round == 1 &&
+                    reviewNext.GetComponentInChildren<Text>().text == "开始下一局",
+                    "Stopping automatic progression must hold the completed round.");
+                PointerClick(review.Find("Btn_Setting").GetComponent<Button>());
+                yield return null;
+                tactics = spectator.Find("FPS Round Tactics");
+                PointerClick(tactics.Find("Btn_Back").GetComponent<Button>());
+                Require(review.gameObject.activeSelf && simulation.Capture().Round == 1,
+                    "Returning from tactics must restore the paused round review.");
+                yield return null;
+
+                PointerClick(review.Find("Btn_Setting").GetComponent<Button>());
+                yield return null;
+                tactics = spectator.Find("FPS Round Tactics");
                 var choiceList = tactics.Find("My_Tactic/Scroll View/Viewport/Content");
                 var choice = choiceList.GetComponentsInChildren<Button>().First(button =>
                     button.name.StartsWith("Tactic ", StringComparison.Ordinal) &&
@@ -153,8 +200,17 @@ namespace ESportsClub.Editor
                 string chosenName = choice.transform.Find("Text").GetComponent<Text>().text;
                 PointerClick(tactics.Find("BuyTendency_Setting/ECO").GetComponent<Button>());
                 PointerClick(tactics.Find("Btn_Finish").GetComponent<Button>());
-                Require(!tactics.gameObject.activeSelf && play.IsInteractable(),
-                    "Confirming must return to the previously paused match.");
+                Require(!tactics.gameObject.activeSelf && !review.gameObject.activeSelf && play.IsInteractable(),
+                    "Confirming next-round tactics must dismiss the review and restore playback.");
+                yield return null;
+                for (int step = 0; step < 50 && spectator.Find("FPS Round Review") == null; step++)
+                    AdvanceSpectator(3f);
+                var autoReview = spectator.Find("FPS Round Review");
+                Require(autoReview != null && simulation.Rounds.Count == 2,
+                    "The following round must stop for its own review.");
+                AdvanceSpectator(5f);
+                Require(!autoReview.gameObject.activeSelf && simulation.Rounds.Count == 2,
+                    "The five-second review should continue automatically without advancing two rounds at once.");
                 Click(spectator.Find("Btn_Finish").GetComponent<Button>());
                 Require(spectator.Find("UIFinishMatch") != null, "The original finish panel must show the quick simulation.");
                 deadline = Time.realtimeSinceStartup + 15;
@@ -201,6 +257,13 @@ namespace ESportsClub.Editor
                 var fromMail = View("FPS Match Result");
                 Require(fromMail != null && fromMail.Find("Score2").GetComponent<Text>().text == result.OpponentRounds.ToString(),
                     "The original 801 result link must open its exact FPS score.");
+                var archivedPlayer = result.Statistics.Players[0];
+                var savedRow = fromMail.Find("Common/Statistics/team1/player1");
+                Require(result.Statistics.Players.Count == 10 && savedRow.gameObject.activeInHierarchy &&
+                    savedRow.Find("name").GetComponent<TMP_Text>().text == archivedPlayer.Nickname &&
+                    savedRow.Find("k").GetComponent<Text>().text == archivedPlayer.Kills.ToString() &&
+                    fromMail.Find("Common/MVP").gameObject.activeInHierarchy,
+                    "The original 801 statistics link must reopen the full earned scorecard and MVP.");
                 Click(fromMail.Find("Btn_Finish").GetComponent<Button>());
                 yield return null;
                 Click(Menu("Confirm Match Result Mail"));
@@ -215,6 +278,7 @@ namespace ESportsClub.Editor
                 Require(resumed != null && resumed.Seed == result.Seed && resumed.MapId == picked.MapId &&
                     resumed.PlayerRounds == result.PlayerRounds && resumed.OpponentRounds == result.OpponentRounds &&
                     resumed.Replay?.FinishedTick == result.Replay.FinishedTick &&
+                    resumed.Statistics?.Players[0].Damage == archivedPlayer.Damage &&
                     resumed.Replay.Commands.Single().TacticId == chosenTactic,
                     "Continuing the FPS slot must restore the settled fixture and original round score.");
                 var rematch = restored.RegularFixtures.Where(item => item.Date > fixture.Date)

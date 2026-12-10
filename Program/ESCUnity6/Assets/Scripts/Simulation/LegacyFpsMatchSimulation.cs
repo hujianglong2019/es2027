@@ -30,6 +30,7 @@ namespace ESportsClub.Simulation
         private readonly int[] score = new int[2];
         private readonly int[] stageScore = new int[2];
         private readonly int[] lossStreak = new int[2];
+        private readonly int[] startingEquipment = new int[2];
         private readonly List<LegacyFpsRoundResult> rounds = new List<LegacyFpsRoundResult>();
         private readonly List<LegacyFpsMatchEvent> events = new List<LegacyFpsMatchEvent>(16);
 
@@ -48,6 +49,7 @@ namespace ESportsClub.Simulation
         private Vector2Int plantTarget;
         private Player carrier;
         private Player defuser;
+        private Player planter;
         private int plantProgress;
         private int defuseProgress;
         private int? winner;
@@ -132,11 +134,7 @@ namespace ESportsClub.Simulation
         {
             bool hasArmor = player.IsAlive && player.Armor > 0;
             bool hasKit = player.IsAlive && player.DefuseKit;
-            int equipment = player.IsAlive ? player.Secondary.Price + player.Weapon.Price : 0;
-            if (hasArmor)
-                equipment += player.Helmet ? 1000 : 650;
-            if (hasKit)
-                equipment += 400;
+            int equipment = player.IsAlive ? EquipmentValue(player) : 0;
 
             return new LegacyFpsPlayerFrame(player.Side, player.Slot, player.Starter, player.Position.x, player.Position.y,
                 Mathf.CeilToInt(player.Health), player.Money, player.Kills, player.Deaths, player.Assists,
@@ -144,6 +142,16 @@ namespace ESportsClub.Simulation
                 player.IsAlive ? player.Secondary.Name : "", hasArmor ? Mathf.CeilToInt(player.Armor) : 0,
                 hasArmor && player.Helmet, hasKit, player.RoundSpend, player.TotalSpend, equipment, player.Shots, player.Hits,
                 player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player));
+        }
+
+        private static int EquipmentValue(Player player)
+        {
+            int equipment = player.Secondary.Price + player.Weapon.Price;
+            if (player.Armor > 0)
+                equipment += player.Helmet ? 1000 : 650;
+            if (player.DefuseKit)
+                equipment += 400;
+            return equipment;
         }
 
         private float GetOriginalRating(Player player)
@@ -187,6 +195,7 @@ namespace ESportsClub.Simulation
             defuseProgress = 0;
             carrier = null;
             defuser = null;
+            planter = null;
             stageRound++;
             ratingTickCount++;
 
@@ -197,6 +206,7 @@ namespace ESportsClub.Simulation
                 LegacyFpsTacticCommand plan = ApplyRoundPlan(side);
                 LegacyFpsBattlefield.Tactic tactic = ResolveTactic(side, defense, plan?.TacticId);
                 tacticNames[side] = tactic.name;
+                startingEquipment[side] = 0;
                 foreach (Player player in teams[side])
                 {
                     if (resetEconomy)
@@ -225,6 +235,7 @@ namespace ESportsClub.Simulation
                     BuyRoundEquipment(player, defense, resetEconomy, plan?.BuyMode ?? LegacyFpsBuyMode.Auto);
                     player.RoundSpend = cashBeforeBuy - player.Money;
                     player.TotalSpend += player.RoundSpend;
+                    startingEquipment[side] += EquipmentValue(player);
                 }
             }
         }
@@ -295,6 +306,7 @@ namespace ESportsClub.Simulation
             if (player == carrier && ++plantProgress > 3)
             {
                 bombPlanted = true;
+                planter = player;
                 bombPosition = player.Position;
                 defenseRetaking = DecideRetake();
                 Award(player, 300);
@@ -555,8 +567,22 @@ namespace ESportsClub.Simulation
             stageScore[winningSide]++;
             score[winningSide]++;
             roundEnded = true;
+            Player mvp = null;
+            LegacyFpsMatchEventKind? mvpObjective = null;
+            foreach (Player player in teams[winningSide])
+            {
+                if (bombDefused && player == defuser || player == planter)
+                {
+                    mvp = player;
+                    mvpObjective = player == defuser ? LegacyFpsMatchEventKind.BombDefused : LegacyFpsMatchEventKind.BombPlanted;
+                    break;
+                }
+                if (player.RoundKills > (mvp?.RoundKills ?? 0))
+                    mvp = player;
+            }
             rounds.Add(new LegacyFpsRoundResult(rounds.Count + 1, winningSide, score[0], score[1], overtime,
-                defenseSide == 0, reason));
+                defenseSide == 0, reason, startingEquipment[0] / 5f, startingEquipment[1] / 5f,
+                mvp?.Slot ?? -1, mvp?.RoundKills ?? 0, mvpObjective));
             if (stageScore[winningSide] > StageLength / 2)
                 winner = winningSide;
         }
