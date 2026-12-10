@@ -10,6 +10,7 @@ namespace ESportsClub.Club
         internal const string OriginalFile = "legacy-opening.json";
         private const string Prefix = "legacy-opening.";
         private const string Extension = ".json";
+        private const string AutomaticMarker = "auto.", RecoveryMarker = "resume.";
 
         internal sealed class Entry
         {
@@ -24,6 +25,7 @@ namespace ESportsClub.Club
             internal DateTime? Day { get; }
             internal DateTime ModifiedAtUtc { get; }
             internal bool Available => Day.HasValue;
+            internal bool Automatic => IsAutomaticFile(FileName);
 
             internal Entry(string fileName, string club, DateTime? day, DateTime modifiedAtUtc) =>
                 (FileName, Club, Day, ModifiedAtUtc) = (fileName, club, day, modifiedAtUtc);
@@ -58,15 +60,43 @@ namespace ESportsClub.Club
         internal static string CleanDisplayName(string value) => new string(value.Where(character =>
             !char.IsControl(character) && ":*\\/\"<>|?".IndexOf(character) < 0).ToArray()).Trim();
 
-        internal IReadOnlyList<Entry> Entries()
+        internal IReadOnlyList<Entry> Entries() => ListFiles(false);
+
+        internal Entry LatestRecoveryOrSave() => ListFiles(true).FirstOrDefault(item => item.Available);
+
+        private IReadOnlyList<Entry> ListFiles(bool includeRecovery)
         {
             if (!Directory.Exists(directory))
                 return Array.Empty<Entry>();
             return Directory.EnumerateFiles(directory, "legacy-opening*.json")
-                .Where(path => IsCareerSlot(Path.GetFileName(path)))
+                .Where(path =>
+                {
+                    string file = Path.GetFileName(path);
+                    if (!IsCareerSlot(file))
+                        return false;
+                    return !IsRecoveryFile(file) || includeRecovery && File.Exists(Path.Combine(directory, SourceFileFor(file)));
+                })
                 .Select(Describe).OrderByDescending(item => item.ModifiedAtUtc)
+                .ThenByDescending(item => IsRecoveryFile(item.FileName))
                 .ThenBy(item => item.FileName, StringComparer.Ordinal).ToArray();
         }
+
+        internal static bool IsRecoveryFile(string file) => file != null &&
+            file.StartsWith(Prefix + RecoveryMarker, StringComparison.Ordinal);
+
+        internal static bool IsAutomaticFile(string file) => file != null &&
+            SourceFileFor(file).StartsWith(Prefix + AutomaticMarker, StringComparison.Ordinal);
+
+        internal static string SourceFileFor(string file) => RemoveMarker(file, RecoveryMarker);
+
+        internal static string ManualFileFor(string file) => RemoveMarker(SourceFileFor(file), AutomaticMarker);
+
+        internal static string AutomaticFileFor(string file) => Prefix + AutomaticMarker + ManualFileFor(file).Substring(Prefix.Length);
+
+        internal static string RecoveryFileFor(string file) => Prefix + RecoveryMarker + SourceFileFor(file).Substring(Prefix.Length);
+
+        private static string RemoveMarker(string file, string marker) =>
+            file.StartsWith(Prefix + marker, StringComparison.Ordinal) ? Prefix + file.Substring(Prefix.Length + marker.Length) : file;
 
         private Entry Describe(string path)
         {
@@ -91,9 +121,14 @@ namespace ESportsClub.Club
             return new Entry(name, club, null, modified);
         }
 
-        private static bool IsCareerSlot(string name) =>
-            name == OriginalFile || name != null && name.StartsWith(Prefix, StringComparison.Ordinal) &&
-            name.EndsWith(Extension, StringComparison.Ordinal) &&
-            Guid.TryParseExact(name.AsSpan(Prefix.Length, name.Length - Prefix.Length - Extension.Length), "N", out _);
+        private static bool IsCareerSlot(string name)
+        {
+            if (name == null || !name.StartsWith(Prefix, StringComparison.Ordinal))
+                return false;
+            string manual = ManualFileFor(name);
+            return manual == OriginalFile || manual.Length == Prefix.Length + 32 + Extension.Length &&
+                manual.EndsWith(Extension, StringComparison.Ordinal) &&
+                Guid.TryParseExact(manual.AsSpan(Prefix.Length, 32), "N", out _);
+        }
     }
 }

@@ -28,6 +28,7 @@ namespace ESportsClub.Club
         private Func<IReadOnlyList<Entry>> refreshEntries;
         private Func<Entry, bool> deleteEntry;
         private UnityAction browseDirectory;
+        private Func<Entry> latestRecovery;
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
             UnityAction<string> open, UnityAction playerCareer, UnityAction showSettings = null,
@@ -96,7 +97,7 @@ namespace ESportsClub.Club
             savePanel.Hide();
             exitDialog.SetActive(false);
             notice.text = message;
-            var latest = entries.FirstOrDefault(item => item.Available);
+            var latest = Latest();
             resume.interactable = latest != null;
             load.interactable = entries.Count != 0;
             UpdateSubtitle(resume, latest == null ? "" : $"{latest.DisplayName}    {latest.Day:yyyy-MM-dd}");
@@ -110,14 +111,18 @@ namespace ESportsClub.Club
             browseDirectory = browse;
         }
 
+        internal void BindLatestRecovery(Func<Entry> latest) => latestRecovery = latest;
+
         internal Transform Root => root.transform;
 
         internal void ShowTitle() => Select(Page.Title);
         internal void Hide() => root.SetActive(false);
 
+        private Entry Latest() => latestRecovery?.Invoke() ?? entries.FirstOrDefault(item => item.Available);
+
         private void Continue()
         {
-            var latest = entries.FirstOrDefault(item => item.Available);
+            var latest = Latest();
             if (latest != null)
                 open(latest.FileName);
         }
@@ -133,14 +138,14 @@ namespace ESportsClub.Club
             if (refreshEntries != null)
             {
                 entries = refreshEntries();
-                var latest = entries.FirstOrDefault(item => item.Available);
+                var latest = Latest();
                 resume.interactable = latest != null;
                 load.interactable = entries.Count != 0;
                 UpdateSubtitle(resume, latest == null ? "" : $"{latest.DisplayName}    {latest.Day:yyyy-MM-dd}");
             }
             return entries.Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName, entry.Day,
                 entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null,
-                deleteEntry == null ? null : () => deleteEntry(entry))).ToArray();
+                deleteEntry == null ? null : () => deleteEntry(entry), automatic: entry.Automatic)).ToArray();
         }
 
         private void Select(Page next, bool animate = true)

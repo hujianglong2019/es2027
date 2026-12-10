@@ -18,10 +18,12 @@ namespace ESportsClub.Club
             internal readonly DateTime ModifiedAtUtc;
             internal readonly UnityAction Open;
             internal readonly Func<bool> Delete, Overwrite;
+            internal readonly bool Automatic;
 
             internal Slot(string name, DateTime? day, DateTime modifiedAtUtc, UnityAction open,
-                Func<bool> delete = null, Func<bool> overwrite = null) =>
-                (Name, Day, ModifiedAtUtc, Open, Delete, Overwrite) = (name, day, modifiedAtUtc, open, delete, overwrite);
+                Func<bool> delete = null, Func<bool> overwrite = null, bool automatic = false) =>
+                (Name, Day, ModifiedAtUtc, Open, Delete, Overwrite, Automatic) =
+                (name, day, modifiedAtUtc, open, delete, overwrite, automatic);
         }
 
         private const float RowHeight = 50f;
@@ -157,6 +159,9 @@ namespace ESportsClub.Club
                 var (row, remove) = rows[index];
                 row.interactable = create == null ? entry.Open != null : entry.Overwrite != null;
                 remove.gameObject.SetActive(entry.Delete != null);
+                var type = row.transform.Find("Type").GetComponent<Text>();
+                type.text = "\u81ea\u52a8\u5b58\u6863";
+                type.gameObject.SetActive(entry.Automatic);
                 var label = row.transform.Find("Text").GetComponent<Text>();
                 label.text = entry.Day is DateTime date ? $"{entry.Name}   {date:yyyy-MM-dd}" :
                     $"{entry.Name}   \u65e0\u6cd5\u8bfb\u53d6";

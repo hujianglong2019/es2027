@@ -663,7 +663,11 @@ namespace ESportsClub.Club
             return data;
         }
 
-        internal void PrepareOverwrite() => previous = ReadFile();
+        internal bool PrepareOverwrite()
+        {
+            previous = ReadFile();
+            return previous != null;
+        }
 
         internal void Delete(DateTime expectedModifiedAtUtc)
         {

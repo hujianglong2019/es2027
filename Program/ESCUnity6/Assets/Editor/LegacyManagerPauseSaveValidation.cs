@@ -19,13 +19,20 @@ namespace ESportsClub.Editor
     {
         private const string Running = "ESportsClub.ManagerPauseSaveValidation";
         private const string Failed = Running + ".Failed";
+        private const string Autosave = Running + ".Autosave";
         private static IEnumerator validation;
 
         static LegacyManagerPauseSaveValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
 
         [MenuItem("Tools/ESports Club/Validate Manager Pause Save Slots")]
-        public static void Run()
+        public static void Run() => Begin(false);
+
+        [MenuItem("Tools/ESports Club/Validate Manager Calendar Autosave")]
+        public static void RunAutosave() => Begin(true);
+
+        private static void Begin(bool autosave)
         {
+            SessionState.SetBool(Autosave, autosave);
             EditorSceneManager.OpenScene("Assets/Scenes/LegacyOpeningLeaguePreview.unity");
             SessionState.SetBool(Running, true);
             SessionState.SetBool(Failed, false);
@@ -38,7 +45,9 @@ namespace ESportsClub.Editor
                 return;
             if (change == PlayModeStateChange.EnteredPlayMode)
             {
-                validation = LegacyOpeningRegularSeasonValidation.ValidateManagerPauseSaves();
+                validation = SessionState.GetBool(Autosave, false)
+                    ? LegacyOpeningRegularSeasonValidation.ValidateManagerCalendarAutosave()
+                    : LegacyOpeningRegularSeasonValidation.ValidateManagerPauseSaves();
                 EditorApplication.update += Tick;
             }
             else if (change == PlayModeStateChange.EnteredEditMode)
@@ -46,6 +55,7 @@ namespace ESportsClub.Editor
                 bool failed = SessionState.GetBool(Failed, false);
                 SessionState.EraseBool(Running);
                 SessionState.EraseBool(Failed);
+                SessionState.EraseBool(Autosave);
                 if (Application.isBatchMode)
                     EditorApplication.Exit(failed ? 1 : 0);
             }
@@ -237,6 +247,94 @@ namespace ESportsClub.Editor
                 Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
                     $"{name} must receive pointer input. Top hit is {hits.FirstOrDefault().gameObject?.name}.");
                 ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, ExecuteEvents.pointerClickHandler);
+            }
+        }
+
+        internal static IEnumerator ValidateManagerCalendarAutosave()
+        {
+            var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            string directory = Path.Combine(Path.GetTempPath(), "es2027-calendar-saves-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            bool hadPreference = PlayerPrefs.HasKey("autosave");
+            int previousPreference = PlayerPrefs.GetInt("autosave");
+            try
+            {
+                const string manualFile = "legacy-opening.json";
+                const string autoFile = "legacy-opening.auto.json";
+                const string recoveryFile = "legacy-opening.resume.json";
+                const string autoRecoveryFile = "legacy-opening.resume.auto.json";
+                string manualPath = Path.Combine(directory, manualFile);
+                string autoPath = Path.Combine(directory, autoFile);
+                string recoveryPath = Path.Combine(directory, recoveryFile);
+                string autoRecoveryPath = Path.Combine(directory, autoRecoveryFile);
+                var league = CreateLeague();
+                var checkpoint = InvokeRegionalCup(league, "CaptureCheckpoint", league.OpeningDate);
+                string manualData = JsonUtility.ToJson(checkpoint);
+                File.WriteAllText(manualPath, manualData);
+                typeof(LegacyOpeningPreview).GetField("useOriginalEntry", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(host, true);
+                InvokeRegionalCup(host, "EnableCareerMenu", directory);
+                PlayerPrefs.SetInt("autosave", 0);
+                Require((bool)InvokeRegionalCup(host, "RestoreCareer", manualFile, null, false),
+                    "The existing manager checkpoint must load in the real calendar.");
+                var home = host.GetComponentInChildren<LegacyOpeningHomeView>();
+                var openingDay = (DateTime)ReadRegionalCup(home, "CurrentDate");
+                InvokeRegionalCup(host, "SaveCheckpoint", openingDay);
+                Require(File.Exists(recoveryPath) && !File.Exists(autoPath) && File.ReadAllText(manualPath) == manualData,
+                    "A same-day change must write only hidden recovery data, leaving the manager manual and scheduled slots alone.");
+
+                var target = openingDay.AddDays(1);
+                home.StartCoroutine((IEnumerator)InvokeRegionalCup(home, "AdvanceToMatchDay", target));
+                double timeout = EditorApplication.timeSinceStartup + 12;
+                while (!File.Exists(autoPath) && EditorApplication.timeSinceStartup < timeout)
+                    yield return null;
+                Require((DateTime)ReadRegionalCup(home, "CurrentDate") == target &&
+                    File.Exists(autoPath) && File.ReadAllText(manualPath) == manualData,
+                    "Actual manager day advance must publish a separate daily autosave without touching the manual file.");
+                string autoData = File.ReadAllText(autoPath);
+                Require(autoData == File.ReadAllText(recoveryPath) && autoData != manualData,
+                    "The scheduled save must capture the same fully processed date as recovery.");
+
+                PlayerPrefs.SetInt("autosave", 1);
+                Require((bool)InvokeRegionalCup(host, "RestoreCareer", autoFile, null, false),
+                    "The separate scheduled save must be a playable manager checkpoint.");
+                home = host.GetComponentInChildren<LegacyOpeningHomeView>();
+                var following = target.AddDays(1);
+                home.StartCoroutine((IEnumerator)InvokeRegionalCup(home, "AdvanceToMatchDay", following));
+                timeout = EditorApplication.timeSinceStartup + 12;
+                while (!File.Exists(autoRecoveryPath) && EditorApplication.timeSinceStartup < timeout)
+                    yield return null;
+                Require((DateTime)ReadRegionalCup(home, "CurrentDate") == following &&
+                    File.ReadAllText(autoPath) == autoData && File.ReadAllText(autoRecoveryPath) != autoData,
+                    "Loading an auto slot must preserve its weekly boundary while current progress stays recoverable.");
+                var library = ReadRegionalCup(host, "careerLibrary");
+                var visible = ((IEnumerable)InvokeRegionalCup(library, "Entries")).Cast<object>()
+                    .Select(entry => (string)ReadRegionalCup(entry, "FileName")).ToArray();
+                Require(visible.Length == 2 && visible.Contains(autoFile) && visible.Contains(manualFile),
+                    "Manual load must list the actual manual and automatic slots without showing internal recovery files.");
+                var latest = InvokeRegionalCup(library, "LatestRecoveryOrSave");
+                Require((string)ReadRegionalCup(latest, "FileName") == autoRecoveryFile,
+                    "Title Continue must prefer the latest playable recovery even when the weekly autosave is older.");
+                Require((bool)InvokeRegionalCup(host, "RestoreCareer", autoRecoveryFile, null, false) &&
+                    (DateTime)ReadRegionalCup(host.GetComponentInChildren<LegacyOpeningHomeView>(), "CurrentDate") == following &&
+                    (string)ReadRegionalCup(ReadRegionalCup(host, "save"), "FileName") == autoFile,
+                    "Continuing from recovery must restore its exact date while retaining the active source slot.");
+                InvokeRegionalCup(host, "ReleaseHome");
+                File.Delete(autoPath);
+                latest = InvokeRegionalCup(library, "LatestRecoveryOrSave");
+                Require((string)ReadRegionalCup(latest, "FileName") != autoRecoveryFile,
+                    "Removing a visible source slot must not resurrect it through hidden recovery.");
+                Debug.Log("Original manager autosave PlayMode verified real day cadence, separate manual/auto/recovery slots, public listing, same-day changes, and continuation after reloading the scheduled save.");
+            }
+            finally
+            {
+                if (hadPreference)
+                    PlayerPrefs.SetInt("autosave", previousPreference);
+                else
+                    PlayerPrefs.DeleteKey("autosave");
+                InvokeRegionalCup(host, "ReleaseHome");
+                Object.DestroyImmediate(host.gameObject);
+                Directory.Delete(directory, recursive: true);
             }
         }
     }

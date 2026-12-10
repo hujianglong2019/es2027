@@ -10,7 +10,7 @@ using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
 
 namespace ESportsClub.Club
 {
-    public sealed class LegacyOpeningPreview : MonoBehaviour
+    public sealed partial class LegacyOpeningPreview : MonoBehaviour
     {
         [SerializeField] private LegacyCreateClubForm form;
         [SerializeField] private LegacyLeagueSelectionView leagueSelectionPrefab;
@@ -148,6 +148,8 @@ namespace ESportsClub.Club
                 () => OpenFromStoryTitle(playerCareer.ContinueFromTitle),
                 () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle));
             careerMenu.BindFileManagement(ReadCareerEntries, DeleteCareerSlot, BrowseCareerDirectory);
+            if (useOriginalEntry)
+                careerMenu.BindLatestRecovery(ReadLatestRecovery);
             playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
             if (useOriginalEntry)
                 playerCareer.SetProfileLoading(open => StartCoroutine(LoadPlayerProfile(open)));
@@ -195,6 +197,10 @@ namespace ESportsClub.Club
             {
                 var store = careerLibrary.Open(fileName);
                 var checkpoint = store.Load() ?? throw new InvalidDataException("Career slot no longer exists.");
+                var source = LegacyOpeningCareerLibrary.IsRecoveryFile(fileName)
+                    ? careerLibrary.Open(LegacyOpeningCareerLibrary.SourceFileFor(fileName)) : store;
+                if (source != store && !source.PrepareOverwrite())
+                    throw new InvalidDataException("The original source slot no longer exists.");
                 progress?.Invoke(.3f);
                 var resumed = checkpoint.Restore();
                 progress?.Invoke(.7f);
@@ -211,7 +217,7 @@ namespace ESportsClub.Club
                     if (checkpoint.draftAtHome)
                         home.ParkDraft();
                 }
-                save = store;
+                ActivateSaveSlot(source, checkpoint.saveName, source == store ? null : store);
                 return true;
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or
@@ -285,7 +291,7 @@ namespace ESportsClub.Club
 
         private void SaveCheckpoint(DateTime day)
         {
-            TrySaveCheckpoint(day);
+            TrySaveRecovery(day);
         }
 
         private bool TrySaveCheckpoint(DateTime day)
@@ -294,7 +300,14 @@ namespace ESportsClub.Club
                 return false;
             try
             {
-                save.Write(CaptureCurrentCareer(day));
+                if (useOriginalEntry && LegacyOpeningCareerLibrary.IsAutomaticFile(save.FileName))
+                {
+                    var manual = PrepareCareerStore(LegacyOpeningCareerLibrary.ManualFileFor(save.FileName));
+                    manual.WriteNamed(CaptureCurrentCareer(day), activeSaveName);
+                    ActivateSaveSlot(manual, activeSaveName);
+                }
+                else
+                    save.WriteNamed(CaptureCurrentCareer(day), activeSaveName);
                 return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -329,7 +342,7 @@ namespace ESportsClub.Club
             ReadCareerEntries().Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName,
                 entry.Day, entry.ModifiedAtUtc, entry.Available ? () => LoadManagerSlot(entry) : null,
                 save?.FileName != entry.FileName ? () => DeleteCareerSlot(entry) : null,
-                () => SaveManagerSlot(entry, entry.DisplayName))).ToArray();
+                entry.Automatic ? null : () => SaveManagerSlot(entry, entry.DisplayName), entry.Automatic)).ToArray();
 
         private IReadOnlyList<LegacyOpeningCareerLibrary.Entry> ReadCareerEntries()
         {
@@ -354,9 +367,9 @@ namespace ESportsClub.Club
                     save?.FileName == entry.FileName ? save : careerLibrary.Open(entry.FileName);
                 if (entry != null && target != save)
                     target.PrepareOverwrite();
-                target.WriteNamed(CaptureCurrentCareer(home.CurrentDate),
-                    string.IsNullOrWhiteSpace(name) ? DefaultSaveName() : name, entry?.ModifiedAtUtc);
-                save = target;
+                name = string.IsNullOrWhiteSpace(name) ? DefaultSaveName() : name;
+                target.WriteNamed(CaptureCurrentCareer(home.CurrentDate), name, entry?.ModifiedAtUtc);
+                ActivateSaveSlot(target, name);
                 return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -464,7 +477,7 @@ namespace ESportsClub.Club
             if (home == null)
                 teamInit.SetInputEnabled(true);
             else
-                TrySaveCheckpoint(home.CurrentDate);
+                TrySaveRecovery(home.CurrentDate);
         }
 
         private void EnterClubHome()
@@ -475,7 +488,7 @@ namespace ESportsClub.Club
             league.ConfirmTeam();
             teamInit.gameObject.SetActive(false);
             OpenHome(league.OpeningDate);
-            SaveCheckpoint(home.CurrentDate);
+            TrySaveCheckpoint(home.CurrentDate);
         }
 
         private void OpenHome(DateTime day)
@@ -492,16 +505,20 @@ namespace ESportsClub.Club
             league.Construction.LevelsChanged += RefreshFacilityRooms;
             home.CheckpointChanged += SaveCheckpoint;
             if (useOriginalEntry)
+            {
+                autoSaveSchedule = new LegacyAutoSaveSchedule();
+                home.CalendarDayAdvanced += SaveOnCalendarAdvance;
                 home.BindOriginalPause(() => TrySaveCheckpoint(home.CurrentDate),
                     () => ShowManagerSaveDialog(true), () => ShowManagerSaveDialog(false),
                     ReturnToCareerMenu, OpenTitleSettings, () => settings.Show(league.Settings));
+            }
             else if (careerMenu != null)
                 home.AddCareerMenuButton(ReturnToCareerMenu);
         }
 
         private void ReturnToCareerMenu()
         {
-            if (home == null || !home.CanLeaveCareer || !TrySaveCheckpoint(home.CurrentDate))
+            if (home == null || !home.CanLeaveCareer || !TrySaveRecovery(home.CurrentDate))
                 return;
             ReleaseHome();
             ShowCareerMenu();
@@ -521,13 +538,15 @@ namespace ESportsClub.Club
             if (home != null)
             {
                 home.CheckpointChanged -= SaveCheckpoint;
+                home.CalendarDayAdvanced -= SaveOnCalendarAdvance;
                 home.gameObject.SetActive(false);
                 Destroy(home.gameObject);
             }
             home = null;
             facility = null;
             league = null;
-            save = null;
+            ActivateSaveSlot(null, null);
+            autoSaveSchedule = null;
         }
 
         private void RefreshFacilityRooms()
@@ -587,7 +606,7 @@ namespace ESportsClub.Club
             if (careerMenu != null)
             {
                 careerMenu.Hide();
-                save = careerLibrary.NewSlot();
+                ActivateSaveSlot(careerLibrary.NewSlot(), null);
                 form.ResetNames();
             }
             menu.SetActive(false);
