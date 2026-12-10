@@ -6,7 +6,7 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningHomeView
     {
-        internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && !DraftOpen;
+        internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && !DraftOpen;
 
         internal void AddCareerMenuButton(Action leave) =>
             AddButton("Return to Career Menu", transform, funds.font, "主菜单",

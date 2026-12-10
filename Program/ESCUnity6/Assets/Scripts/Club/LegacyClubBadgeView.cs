@@ -42,6 +42,12 @@ namespace ESportsClub.Club
 
         internal void ShowNamedBadge(string clubName, string figure, Color[] palette)
         {
+            ShowName(clubName);
+            ShowFigure(figure, palette);
+        }
+
+        internal void ShowFigure(string figure, Color[] palette)
+        {
             string[] parts = figure.Split('_');
             var values = new int[6];
             if (parts.Length != values.Length)
@@ -51,6 +57,11 @@ namespace ESportsClub.Club
                     throw new InvalidDataException($"Invalid legacy club badge '{figure}'.");
             if (values[2] >= palette.Length || values[3] >= palette.Length || values[5] >= palette.Length)
                 throw new ArgumentOutOfRangeException(nameof(figure), figure, "Legacy club badge colors are outside the palette.");
+            ShowBadge(values[0], values[1], palette[values[2]], palette[values[3]], values[4], palette[values[5]]);
+        }
+
+        private void ShowName(string clubName)
+        {
             if (_textMeshName == null && _name == null)
                 throw new InvalidOperationException("The legacy club badge has no club name label.");
             if (_textMeshName != null)
@@ -63,7 +74,6 @@ namespace ESportsClub.Club
                 _name.supportRichText = false;
                 _name.text = clubName;
             }
-            ShowBadge(values[0], values[1], palette[values[2]], palette[values[3]], values[4], palette[values[5]]);
         }
 
         private static void SetLayer(Image image, string key, Color color)

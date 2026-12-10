@@ -198,13 +198,13 @@ namespace ESportsClub.Club
 
         private void OpenLeagueSelection(LegacyCreateClubForm.Request request)
         {
-            if (request.Nation != "CHN" || request.GameType != (int)Game.MOBA || request.FinanceLevel != (int)Finance.Normal)
+            if (request.Nation != "CHN" || (request.GameType != (int)Game.MOBA && request.GameType != (int)Game.FPS) || request.FinanceLevel != (int)Finance.Normal)
             {
-                ShowStatus("当前可创建中国 MOBA 俱乐部，财务请选择普通。");
+                ShowStatus("当前可创建中国 FPS 或 MOBA 俱乐部，财务请选择普通。");
                 return;
             }
 
-            var config = LegacyOpeningConfig.Load(request.Nation, Game.MOBA, 2, Finance.Normal);
+            var config = LegacyOpeningConfig.Load(request.Nation, (Game)request.GameType, 2, Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity(request.Name, request.Nickname,
                 request.BadgeFigure, request.Nation, request.Region);
             league = new LegacyOpeningLeague(config, club, Guid.NewGuid().GetHashCode(), Guid.NewGuid().GetHashCode());

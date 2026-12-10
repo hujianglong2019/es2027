@@ -46,6 +46,7 @@ namespace ESportsClub.Club
             cupView?.Close();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
             pregameNav.SetSelected(false);

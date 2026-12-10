@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using ESportsClub.Simulation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    internal static class LegacyOpeningFpsPresentation
+    {
+        internal static GameObject Load(string resource, Transform parent) =>
+            UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"UI/Club/{resource}"), parent, false);
+
+        internal static Text Label(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
+
+        internal static void Badge(Transform parent, string path, LegacyOpeningLeague.LeagueTeam team,
+            LegacyOpeningLeague league, bool named = true)
+        {
+            var badge = parent.Find(path).GetComponent<LegacyClubBadgeView>();
+            if (named)
+                badge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            else
+                badge.ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
+        }
+
+        internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture, Action start)
+        {
+            var page = Load("fps_pregame", parent);
+            page.name = "FPS Match Preparation";
+            var overview = Load("fps_overview", page.transform.Find("content")).transform;
+            overview.name = "FPS Overview";
+            overview.localPosition = Vector3.zero;
+            var button = page.transform.Find("Btn_StartMatch").GetComponent<Button>();
+            button.gameObject.SetActive(start != null);
+            if (start != null)
+                button.onClick.AddListener(() => start());
+            foreach (Transform section in overview)
+                section.gameObject.SetActive(fixture == null ? section.name == "NoMatch" : section.name != "NoMatch");
+            if (fixture == null)
+                return page;
+
+            var title = overview.Find("overview");
+            var first = league.GetMatchTeam(fixture.Team1Id);
+            var second = league.GetMatchTeam(fixture.Team2Id);
+            var (player, opponent) = league.GetFpsLineups(fixture);
+            Badge(title, "clubicon1", first, league);
+            Badge(title, "clubicon2", second, league);
+            Label(title, "competitionName").text = fixture.IsFriendly
+                ? "友谊赛" : league.GetDomesticLeagueName(fixture.CompetitionId);
+            Label(title, "competitionPhase").text = fixture.RegularFixture.HasValue ? "常规赛" : "";
+            Label(title, "competitionRound").text = fixture.RegularFixture is { } regular
+                ? $"第 {regular.RoundIndex + 1} 轮" : "";
+            Label(title, "timeDay").text = fixture.Date.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
+            Label(title, "timeHour").text = fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+            Label(title, "MatchCount").text = $"BO{fixture.BestOf}";
+            Label(title, "score").text = "";
+            title.Find("cupScore1").gameObject.SetActive(false);
+            title.Find("cupScore2").gameObject.SetActive(false);
+            var standings = fixture.RegularFixture.HasValue ? league.GetStandings(fixture.Date).Rows : null;
+            Label(title, "team1Rank").text = Rank(standings, first.Id);
+            Label(title, "team2Rank").text = Rank(standings, second.Id);
+            BindLineup(overview.Find("TeamMembers"), player);
+            BindLineup(overview.Find("TeamMembers2"), opponent);
+            Label(overview, "Map/title").text = "地图";
+            Label(overview, "MediaPrediction/title").text = "媒体预测";
+            Label(overview, "PastRecords/pastRecords").text = "历史战绩";
+            var mapContent = overview.Find("Map/maps/Scroll View/Viewport/Content");
+            var map = new GameObject("Train", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            map.transform.SetParent(mapContent, false);
+            map.sprite = Resources.Load<Sprite>("UI/fps_train");
+            map.preserveAspect = true;
+            map.raycastTarget = false;
+            map.rectTransform.sizeDelta = new Vector2(284, 284);
+            var mapName = Label(overview, "Map/description");
+            mapName.text = "Train";
+            mapName.gameObject.SetActive(true);
+            return page;
+        }
+
+        private static string Rank(IReadOnlyList<LegacyOpeningStandings.Entry> rows, int team) =>
+            rows?.Where(row => row.TeamId == team).Select(row => row.Rank.ToString()).FirstOrDefault() ?? "";
+
+        private static void BindLineup(Transform side, IReadOnlyList<LegacyOpeningLeague.LeagueMember> members)
+        {
+            var list = side.Find("Scroll View").GetComponent<ScrollRect>();
+            var template = (RectTransform)list.transform.Find("Item");
+            float step = template.rect.height + 4;
+            list.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, step * members.Count);
+            for (int slot = 0; slot < members.Count; slot++)
+            {
+                var row = UnityEngine.Object.Instantiate(template, list.content, false);
+                row.anchorMin = row.anchorMax = new Vector2(.5f, 1);
+                row.anchoredPosition = new Vector2(0, -row.rect.height * .5f - slot * step);
+                row.gameObject.SetActive(true);
+                var person = members[slot].Draft.PlayerIdentity;
+                var nickname = Label(row, "person/Name");
+                nickname.text = person.Nickname;
+                nickname.gameObject.SetActive(true);
+                row.Find("person/Head").GetComponent<LegacyRosterFaceView>().Show(person.Figure, person.CustomFigure);
+            }
+
+            var keyPlayer = side.Find("KeyPlayer");
+            if (members.Count == 0)
+            {
+                keyPlayer.gameObject.SetActive(false);
+                return;
+            }
+            var keyMember = members.OrderByDescending(member => member.Draft.Abilities.Average()).First();
+            var identity = keyMember.Draft.PlayerIdentity;
+            Label(keyPlayer, "Title").text = "关键选手";
+            keyPlayer.Find("Name").GetComponent<TMP_Text>().text = identity.Nickname;
+            keyPlayer.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure);
+            Label(keyPlayer, "KeyPlayerDescription").text = "";
+        }
+
+        internal static GameObject ShowResult(Transform parent, LegacyOpeningLeague league,
+            LegacyOpeningFpsMatchResult result, LegacyFpsMatchFrame frame, Action finish)
+        {
+            var fixture = result.Fixture;
+            var page = Load("fps_result", parent);
+            page.name = "FPS Match Result";
+            page.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            var root = page.transform;
+            var teams = root.Find("Team");
+            var statistics = root.Find("Common/Statistics");
+            ((RectTransform)statistics.parent).anchoredPosition = new Vector2(957.41f, -42);
+            Label(root, "Score1").text = result.PlayerRounds.ToString();
+            Label(root, "Score2").text = result.OpponentRounds.ToString();
+            teams.Find("ResultWin").gameObject.SetActive(result.WinnerTeamId == fixture.Team1Id);
+            teams.Find("ResultLose").gameObject.SetActive(result.WinnerTeamId == fixture.Team2Id);
+            for (int side = 0; side < 2; side++)
+            {
+                int number = side + 1;
+                var team = league.GetMatchTeam(side == 0 ? fixture.Team1Id : fixture.Team2Id);
+                Label(teams, $"txt_team{number}").text = team.Name;
+                Badge(teams, $"clubicon{number}", team, league, named: false);
+                Badge(statistics, $"clubicon{number}", team, league);
+                var column = statistics.Find($"team{number}");
+                column.gameObject.SetActive(frame != null);
+                foreach (var item in column.GetComponentsInChildren<Text>(true))
+                    if (item.name.StartsWith("Accuracy (", StringComparison.Ordinal))
+                        item.gameObject.SetActive(false);
+            }
+            var players = frame?.Players ?? Array.Empty<LegacyFpsPlayerFrame>();
+            var damageLeader = StatLeader(players, player => player.Damage);
+            var spendingLeader = StatLeader(players, player => player.TotalSpend);
+            var headshotLeader = StatLeader(players, player => Fraction(player.HeadshotKills, player.Kills));
+            var accuracyLeader = StatLeader(players, player => Fraction(player.Hits, player.Shots));
+            var ratingLeader = StatLeader(players, player => player.Rating);
+            foreach (var player in players)
+            {
+                var row = statistics.Find($"team{player.Side + 1}/player{player.Slot + 1}");
+                row.Find("name").GetComponent<TMP_Text>().text = player.Nickname;
+                Label(row, "k").text = player.Kills.ToString();
+                Label(row, "d").text = player.Deaths.ToString();
+                Label(row, "a").text = player.Assists.ToString();
+                ResultStat(row, "AllDamage", ((int)player.Damage).ToString("N0", CultureInfo.InvariantCulture), player == damageLeader);
+                ResultStat(row, "AvgDamage", player.TotalSpend.ToString("N0", CultureInfo.InvariantCulture), player == spendingLeader);
+                ResultStat(row, "Accuracy", Percent(player.Hits, player.Shots), player == accuracyLeader);
+                ResultStat(row, "HeadShot", Percent(player.HeadshotKills, player.Kills), player == headshotLeader);
+                ResultStat(row, "Rating", player.Rating.ToString("0.00", CultureInfo.InvariantCulture), player == ratingLeader);
+            }
+            root.Find("Btn_Finish").GetComponent<Button>().onClick.AddListener(() => finish());
+            return page;
+        }
+
+        private static LegacyFpsPlayerFrame StatLeader(IReadOnlyList<LegacyFpsPlayerFrame> players,
+            Func<LegacyFpsPlayerFrame, float> select) => players.OrderByDescending(select).FirstOrDefault();
+
+        private static void ResultStat(Transform row, string name, string value, bool highlighted)
+        {
+            var label = Label(row, name);
+            label.text = value;
+            label.color = highlighted ? Color.yellow : Color.white;
+        }
+
+        private static float Fraction(int count, int total) => total == 0 ? 0f : count / (float)total;
+
+        private static string Percent(int count, int total) =>
+            (Fraction(count, total) * 100).ToString("0.00", CultureInfo.InvariantCulture) + "%";
+    }
+}

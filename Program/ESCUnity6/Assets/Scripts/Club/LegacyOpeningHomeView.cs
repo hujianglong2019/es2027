@@ -61,7 +61,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningSave.CompletedDraft CaptureCompletedDraft() => draftBoard?.CaptureCompletedDraft();
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
-        internal bool HasOpenPanel => (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
+        internal bool HasOpenPanel => FpsPanelOpen || (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
@@ -82,6 +82,9 @@ namespace ESportsClub.Club
         private void OnDisable()
         {
             StopCalendar();
+            CloseFpsPregame();
+            CloseFpsResult();
+            CloseFpsSpectator();
             CloseSocialPanels();
             CloseTraining();
             CloseMobaReplay();
@@ -139,8 +142,11 @@ namespace ESportsClub.Club
 
         private void CreateNavigation()
         {
+            bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
             foreach (var item in navigation)
             {
+                if (isFps && item.name == "communication")
+                    continue;
                 var button = Instantiate(navTemplate, navTemplate.transform.parent, false);
                 button.name = item.name;
                 Action open = null;
@@ -172,7 +178,7 @@ namespace ESportsClub.Club
                         break;
                     case "training":
                         trainingNav = button;
-                        open = OpenTraining;
+                        open = isFps ? null : OpenTraining;
                         break;
                     case "teamrelationmanager":
                         teamRelationsNav = button;
@@ -197,8 +203,10 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime day)
         {
-            if (IsMobaMatchRunning)
+            if (IsMobaMatchRunning || fpsSpectator != null)
                 return;
+            CloseFpsResult();
+            CloseFpsSpectator();
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed)
@@ -226,6 +234,7 @@ namespace ESportsClub.Club
             clubBadge.ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             if (pregame != null)
                 pregame.Close();
             continueButton.gameObject.SetActive(true);
@@ -238,7 +247,7 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
+            if (fpsSpectator != null || fpsResult != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
                 leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
@@ -263,6 +272,7 @@ namespace ESportsClub.Club
             }
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             if (pregame != null)
                 pregame.Close();
             email.SetSelected(false);
@@ -285,26 +295,35 @@ namespace ESportsClub.Club
             {
                 yield return delay;
                 SetDate(currentDate.AddDays(1));
-                league.CupRegistration.ProcessDay(currentDate);
+                bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
+                if (!isFps)
+                    league.CupRegistration.ProcessDay(currentDate);
                 league.AdvanceAiMatchesThrough(currentDate);
-                league.AdvancePromotionThrough(currentDate);
-                league.AdvanceWinterPromotionThrough(currentDate);
-                league.AdvanceLeagueResultMail(currentDate);
-                league.AdvanceOpeningCupThrough(currentDate);
-                league.AdvanceWorldCupRewardsThrough(currentDate);
-                league.MatchMail.AdvanceThrough(currentDate);
+                if (!isFps)
+                {
+                    league.AdvancePromotionThrough(currentDate);
+                    league.AdvanceWinterPromotionThrough(currentDate);
+                    league.AdvanceLeagueResultMail(currentDate);
+                    league.AdvanceOpeningCupThrough(currentDate);
+                    league.AdvanceWorldCupRewardsThrough(currentDate);
+                    league.MatchMail.AdvanceThrough(currentDate);
+                }
                 league.AdvanceLeagueSponsors(currentDate);
                 league.IssueLeagueSponsorOffer(currentDate);
-                if (currentDate.Day == 1 || currentDate.Month == 1)
+                if (!isFps && (currentDate.Day == 1 || currentDate.Month == 1))
                     league.CupSponsors.ProcessCalendarDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
-                league.ProcessWinterTransferWindow(currentDate);
+                if (!isFps)
+                    league.ProcessWinterTransferWindow(currentDate);
                 league.TeamRelations.AdvanceThrough(currentDate);
-                league.MemberEvents.AdvanceThrough(currentDate);
-                league.Communication.AdvanceThrough(currentDate);
-                league.MobaResearch.AdvanceThrough(currentDate);
+                if (!isFps)
+                {
+                    league.MemberEvents.AdvanceThrough(currentDate);
+                    league.Communication.AdvanceThrough(currentDate);
+                    league.MobaResearch.AdvanceThrough(currentDate);
+                }
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
@@ -337,7 +356,9 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
             if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen ||
                 league.MandatoryClubMailPending ||
-                !GetPregame().TryShowMatchDay(league, day, isFinished, openDraft))
+                !(league.GameType == LegacyOpeningConfig.Game.FPS
+                      ? ShowFpsMatchDay(day, isFinished)
+                      : GetPregame().TryShowMatchDay(league, day, isFinished, openDraft)))
                 return false;
 
             SetDate(day);
@@ -368,6 +389,7 @@ namespace ESportsClub.Club
             CloseScouting();
             schedule?.Close();
             CloseRoster();
+            CloseFpsPregame();
             pregame?.Close();
             continueButton.gameObject.SetActive(false);
             if (draftInputLock == null)
@@ -563,7 +585,8 @@ namespace ESportsClub.Club
             currentDate = day.Date;
             date.text = currentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
             weekday.text = weekdayLabels[(int)currentDate.DayOfWeek];
-            string calendarEndCaption = currentDate <= league.NextSeasonStartDate ? "查看下季参赛" :
+            string calendarEndCaption = league.GameType == LegacyOpeningConfig.Game.FPS ? "查看联赛积分榜" :
+                currentDate <= league.NextSeasonStartDate ? "查看下季参赛" :
                 currentDate.Month is 6 or 12 ? "查看赛程" :
                     "查看联赛积分榜";
             continueLabel.text = currentDate >= league.GetCalendarEndDate(currentDate) ? calendarEndCaption : continueText;
@@ -632,6 +655,7 @@ namespace ESportsClub.Club
                     CheckpointChanged?.Invoke(currentDate);
                 };
             }
+            CloseFpsPregame();
             if (pregame != null)
                 pregame.Close();
             email.SetSelected(true);
@@ -652,13 +676,17 @@ namespace ESportsClub.Club
 
         private void OpenPregame()
         {
-            if (advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
+            if (fpsSpectator != null || fpsResult != null || advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
             CloseScouting();
             finance?.Close();
             CloseFacility();
             CloseRoster();
-            GetPregame().Show(league, league.GetNextPlayerFixture(currentDate, isFixtureFinished));
+            var fixture = league.GetNextPlayerFixture(currentDate, isFixtureFinished);
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+                ShowFpsPregame(fixture, null);
+            else
+                GetPregame().Show(league, fixture);
             continueButton.gameObject.SetActive(true);
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
@@ -675,6 +703,7 @@ namespace ESportsClub.Club
             CloseFacility();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
             staffNav.SetSelected(true);
@@ -702,8 +731,16 @@ namespace ESportsClub.Club
                 cupView?.Close();
                 if (mailbox != null)
                     mailbox.gameObject.SetActive(false);
+                CloseFpsPregame();
                 pregame?.Close();
                 email.SetSelected(false);
+            }
+
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                businessNav.SetSelected(true);
+                OpenLeagueSponsors();
+                return;
             }
 
             leagueBusiness?.Close();
@@ -717,7 +754,8 @@ namespace ESportsClub.Club
         {
             business?.Close();
             leagueBusiness ??= new LegacyOpeningLeagueSponsorView(transform, funds.font,
-                OnBusinessChanged, () => OpenBusiness(null), CloseBusiness);
+                OnBusinessChanged, league.GameType == LegacyOpeningConfig.Game.FPS ? CloseBusiness : () => OpenBusiness(null),
+                CloseBusiness);
             leagueBusiness.Show(league, currentDate);
             CheckpointChanged?.Invoke(currentDate);
         }
@@ -737,7 +775,7 @@ namespace ESportsClub.Club
 
         private void OpenFinance()
         {
-            if (advancing != null || DraftOpen || finance?.IsOpen == true)
+            if (fpsSpectator != null || fpsResult != null || advancing != null || DraftOpen || finance?.IsOpen == true)
                 return;
             CloseScouting();
             CloseFacility();
@@ -745,6 +783,7 @@ namespace ESportsClub.Club
             CloseRoster();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
             finance ??= new LegacyOpeningFinanceView(transform, funds.font);
@@ -761,6 +800,7 @@ namespace ESportsClub.Club
             CloseRoster();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
             facility ??= new LegacyOpeningFacilityView(transform, funds.font, CloseFacility, PlaceConstructionOrder, OpenHealth);
@@ -805,9 +845,10 @@ namespace ESportsClub.Club
             finance?.Close();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
-            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup);
+            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup, ShowSavedFpsResult);
             schedule.Show(league, currentDate);
         }
 
@@ -835,6 +876,7 @@ namespace ESportsClub.Club
             schedule?.Close();
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
+            CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
             CloseRecruitment();
