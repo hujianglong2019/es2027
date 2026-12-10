@@ -1,0 +1,41 @@
+{
+  "story": [
+    {
+      "id": "noon3:start",
+      "actor": 16,
+      "text": "现在是自由时间，可以去做你想做的事情了。",
+      "next": [
+        "noon3:4"
+      ]
+    },
+    {
+      "id": "noon3:4",
+      "actor": 16,
+      "text": "哦，对了，{npc:13:name}想你了，你过去看看他吧，他应该有东西想给你！",
+      "next": [
+        "noon3:6"
+      ]
+    },
+    {
+      "id": "noon3:6",
+      "actor": 16,
+      "text": "我发现你的潜力，也是多亏了{npc:13:name}。",
+      "next": [
+        "noon3:8"
+      ]
+    },
+    {
+      "id": "noon3:8",
+      "actor": 16,
+      "text": "你在他的网吧的名气可真不小啊！",
+      "next": [
+        "noon3:free"
+      ]
+    },
+    {
+      "id": "noon3:free",
+      "action": "ThirdNoonFree",
+      "next": []
+    }
+  ]
+}
