@@ -20,6 +20,7 @@ namespace ESportsClub.Club
         private readonly Func<bool> unlocked;
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
+        private readonly Button eveningLadderButton, eveningOpponentButton;
         private readonly Button[] choices, slotButtons = new Button[6];
         private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
         private readonly Text[] abilityLabels;
@@ -39,6 +40,9 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerDraftView draft;
         private LegacyPlayerCareerPreparationView preparation;
         private LegacyPlayerCareerSettlementView settlement;
+        private LegacyPlayerCareerRoomView bedroom;
+        private LegacyPlayerCareerEveningLadderView eveningLadder;
+        private LegacyPlayerCareerEveningOpponentView eveningOpponents;
         private Action<Action> loadProfile;
         private int page, logoIndex;
 
@@ -94,6 +98,10 @@ namespace ESportsClub.Club
             advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),
                 () => Progress(() => career.Advance()));
             advanceCaption = advance.GetComponentInChildren<Text>();
+            eveningLadderButton = AddButton("Open Player Career Ladder Goals", paper, font, "天梯目标",
+                new Vector2(.15f, .064f), new Vector2(.35f, .28f), OpenEveningLadder);
+            eveningOpponentButton = AddButton("Open Player Career Evening Opponents", paper, font, "训练赛对手",
+                new Vector2(.38f, .064f), new Vector2(.62f, .28f), OpenEveningOpponents);
             choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
             AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
@@ -204,7 +212,7 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
-            if (settlement?.TryConfirm() != true && training?.TryConfirm() != true)
+            if (settlement?.TryConfirm() != true && bedroom?.TryConfirm() != true && training?.TryConfirm() != true)
                 preparation?.ConfirmFromKeyboard();
         }
 
@@ -345,7 +353,16 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon")
+            if (node.action is "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
+            {
+                SetPanel(null, keepBedroom: true);
+                bedroom ??= new LegacyPlayerCareerRoomView(root, font, move => Progress(move));
+                bedroom.Show(career);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
+
+            if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening")
             {
                 SetPanel(null);
                 settlement ??= new LegacyPlayerCareerSettlementView(root, font, move => Progress(move));
@@ -379,12 +396,14 @@ namespace ESportsClub.Club
                 button.gameObject.SetActive(false);
             bool hasChoices = node.choices is { Length: > 0 };
             advance.gameObject.SetActive(!hasChoices && node.next.Length > 0);
+            eveningLadderButton.gameObject.SetActive(node.action == "ThirdEveningFree");
+            eveningOpponentButton.gameObject.SetActive(node.action == "ThirdEveningFree");
             dialogue.text = node.action switch
             {
                 "OpenMap" => "战队基地",
                 "Rest" => "在家休息",
                 "OpeningComplete" => "战队已经成立。",
-                "ThirdNoonFree" => "自由时间",
+                "ThirdNoonFree" or "ThirdEveningFree" => "自由时间",
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 "PracticeChess" => "训练赛赛前设置已确认。",
                 _ => career.Substitute(node.text)
@@ -392,7 +411,7 @@ namespace ESportsClub.Club
             advanceCaption.text = node.action switch
             {
                 "OpenMap" => "前往战队基地", "Rest" => "休息", "OpeningComplete" => "开始午间日程",
-                "AfternoonComplete" => "前往晚间训练赛", _ => "继续"
+                "AfternoonComplete" => "前往晚间训练赛", "ThirdNoonFree" => "选手宿舍", _ => "继续"
             };
             if (hasChoices)
                 for (int index = 0; index < node.choices.Length; index++)
@@ -430,7 +449,21 @@ namespace ESportsClub.Club
             draft.Show(career, review: true);
         }
 
-        private void SetPanel(RectTransform panel)
+        private void OpenEveningLadder()
+        {
+            SetPanel(null);
+            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, RenderStory);
+            eveningLadder.Show(career);
+        }
+
+        private void OpenEveningOpponents()
+        {
+            SetPanel(null);
+            eveningOpponents ??= new LegacyPlayerCareerEveningOpponentView(root, font, RenderStory);
+            eveningOpponents.Show(career.EveningOpponents);
+        }
+
+        private void SetPanel(RectTransform panel, bool keepBedroom = false)
         {
             ClosePracticeMatch();
             chapter.gameObject.SetActive(panel == chapter);
@@ -443,6 +476,10 @@ namespace ESportsClub.Club
             draft?.Hide();
             preparation?.Hide();
             settlement?.Hide();
+            eveningLadder?.Hide();
+            eveningOpponents?.Hide();
+            if (!keepBedroom)
+                bedroom?.Hide();
         }
 
         private static RectTransform Load(string name, Transform parent) =>

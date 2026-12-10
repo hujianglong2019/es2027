@@ -52,7 +52,7 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/Practice/data").text);
 
         internal static bool IsEvening(string node) =>
-            node.StartsWith("evening:", StringComparison.Ordinal) || node.StartsWith("practice:", StringComparison.Ordinal);
+            node.StartsWith("evening:", StringComparison.Ordinal) || node.StartsWith("practice:", StringComparison.Ordinal) || IsThirdEvening(node);
 
         internal PracticePlayer PracticeMember(int id) =>
             (id < 0 ? Practice.opponents : Practice.squad).Single(item => item.id == id);

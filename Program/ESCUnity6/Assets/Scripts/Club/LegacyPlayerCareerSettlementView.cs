@@ -25,7 +25,7 @@ namespace ESportsClub.Club
         private AnimationClip nextDay, nextTime;
         private GameObject dayPanel, timePanel;
         private float elapsed;
-        private bool morningComplete, timeStarted, timeOutPlayed;
+        private bool transitionComplete, timeStarted, timeOutPlayed;
         private AudioSource calendarSound;
 
         internal LegacyPlayerCareerSettlementView(RectTransform root, Font font, Action<Func<bool>> progress) =>
@@ -77,7 +77,8 @@ namespace ESportsClub.Club
         {
             Hide();
             career = state;
-            bool newDay = !LegacyPlayerCareer.IsThirdNoon(state.Node.id);
+            bool evening = LegacyPlayerCareer.IsThirdEvening(state.Node.id);
+            bool newDay = state.Node.action == "PracticeNextMorning";
             screen = Mount("next_day", newDay ? "Original Player Career Next Day" : "Original Player Career Next Time", root);
             nextTime = Resources.Load<AnimationClip>(ResourcesPath + "calendar_time");
             dayPanel = screen.transform.Find("Day").gameObject;
@@ -91,17 +92,17 @@ namespace ESportsClub.Club
             }
 
             timePanel.transform.Find("Bg").GetComponent<Image>().color =
-                newDay ? new Color32(40, 95, 108, 255) : new Color32(108, 75, 40, 255);
-            ((RectTransform)timePanel.transform.Find("Content")).anchoredPosition = new Vector2(newDay ? -15 : 334, 187);
+                newDay ? new Color32(40, 95, 108, 255) : evening ? new Color32(44, 38, 72, 255) : new Color32(108, 75, 40, 255);
+            ((RectTransform)timePanel.transform.Find("Content")).anchoredPosition = new Vector2(newDay ? -15 : evening ? 800 : 334, 187);
             calendarSound = screen.AddComponent<AudioSource>();
             calendarSound.playOnAwake = false;
             calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
             if (newDay)
                 PlayCalendarCue("calendar_turn");
             TextAt(timePanel.transform, "Content/Date").text = $"{state.Date.Month}月{state.Date.Day}日";
-            TextAt(timePanel.transform, "Content/Text").text = newDay ? "上午" : "中午";
-            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(false);
-            timePanel.transform.Find("Bg/Sun").gameObject.SetActive(true);
+            TextAt(timePanel.transform, "Content/Text").text = newDay ? "上午" : evening ? "晚上" : "中午";
+            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(evening);
+            timePanel.transform.Find("Bg/Sun").gameObject.SetActive(!evening);
             Tick(0f);
         }
 
@@ -154,16 +155,16 @@ namespace ESportsClub.Club
                 timeOutPlayed = true;
                 PlayCalendarCue("calendar_time_out");
             }
-            if (!morningComplete && afterDay >= nextTime.length)
+            if (!transitionComplete && afterDay >= nextTime.length)
             {
-                morningComplete = true;
+                transitionComplete = true;
                 progress(career.ContinueThirdDayTransition);
             }
         }
 
         internal bool TryConfirm()
         {
-            if (morningComplete)
+            if (transitionComplete)
             {
                 progress(career.ContinueThirdDayTransition);
                 return true;
@@ -186,7 +187,7 @@ namespace ESportsClub.Club
             nextDay = nextTime = null;
             dayPanel = timePanel = null;
             elapsed = 0f;
-            morningComplete = timeStarted = timeOutPlayed = false;
+            transitionComplete = timeStarted = timeOutPlayed = false;
             calendarSound = null;
             rows.Clear();
         }

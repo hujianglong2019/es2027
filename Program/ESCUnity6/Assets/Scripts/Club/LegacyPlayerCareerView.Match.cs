@@ -36,6 +36,7 @@ namespace ESportsClub.Club
             if (!root.gameObject.activeInHierarchy)
                 return;
             settlement?.Tick(delta);
+            bedroom?.Tick(delta);
             if (practiceMatchStopped)
                 return;
             if (practiceLoading != null)
@@ -156,7 +157,7 @@ namespace ESportsClub.Club
 
         internal void ExitPracticeMatch()
         {
-            if (settlement?.TryConfirm() != true && training?.TryBack() != true && (practiceLoading != null || practiceMatch != null))
+            if (settlement?.TryConfirm() != true && bedroom?.TryBack() != true && training?.TryBack() != true && (practiceLoading != null || practiceMatch != null))
                 Show();
         }
 

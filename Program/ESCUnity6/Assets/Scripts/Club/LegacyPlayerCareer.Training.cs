@@ -44,7 +44,7 @@ namespace ESportsClub.Club
 
         internal static TrainingDefinition Training => trainingDefinition ??= JsonUtility.FromJson<TrainingDefinition>(
             Resources.Load<TextAsset>("PlayerCareer/Training/data").text);
-        private static IEnumerable<StoryNode> StoryNodes => Original.story.Concat(Training.story).Concat(Practice.story).Concat(ThirdNoonNodes);
+        private static IEnumerable<StoryNode> StoryNodes => Original.story.Concat(Training.story).Concat(Practice.story).Concat(ThirdNoonNodes).Concat(ThirdEveningNodes);
 
         internal static bool IsAfternoon(string node) =>
             node.StartsWith("midday:", StringComparison.Ordinal) || node.StartsWith("training:", StringComparison.Ordinal) ||
@@ -165,7 +165,7 @@ namespace ESportsClub.Club
                     plan && hero && !progress.charged && !progress.settled,
                 "morning3:result" => plan && hero && progress.charged && !progress.settled,
                 "morning3:stamina" or "morning3:end03" => plan && hero && progress.charged && progress.settled,
-                _ when IsThirdNoon(node) => plan && hero && progress.charged && progress.settled,
+                _ when IsThirdNoon(node) || IsThirdEvening(node) => plan && hero && progress.charged && progress.settled,
                 _ => progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled
             };
         }

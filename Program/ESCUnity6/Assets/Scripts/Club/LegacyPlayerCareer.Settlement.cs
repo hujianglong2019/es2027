@@ -11,6 +11,7 @@ namespace ESportsClub.Club
         internal struct PracticeResultProgress
         {
             public int tick, winnerSide, blueKills, redKills;
+            public float playerStress;
             public LegacyMobaMatchClock.EndReason reason;
             internal bool Won => winnerSide == 0;
             internal int GameSeconds => tick * LegacyMobaMatchClock.SecondsPerTick;
@@ -31,9 +32,7 @@ namespace ESportsClub.Club
         }
 
         internal static bool IsThirdDay(string node) =>
-            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node);
-
-
+            node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node);
 
         internal bool RecordPracticeResult(LegacyCareerPracticeMatch match)
         {
@@ -44,6 +43,8 @@ namespace ESportsClub.Club
                 return false;
 
             var frame = match.Capture();
+            float stress = match.PlayerSlot is { } slot && match.Battlefield.GetPlayers(0)[(int)slot] is LegacyMobaHeroActor player
+                ? player.Stress : 0f;
             var next = current;
             next.practiceResult = new PracticeResultProgress
             {
@@ -51,7 +52,8 @@ namespace ESportsClub.Club
                 winnerSide = finish.WinnerSide,
                 reason = finish.Reason,
                 blueKills = frame.Blue.Kills,
-                redKills = frame.Red.Kills
+                redKills = frame.Red.Kills,
+                playerStress = stress
             };
             Commit(next, Node.next[0]);
             return true;
@@ -67,7 +69,7 @@ namespace ESportsClub.Club
 
         internal bool ContinueThirdDayTransition()
         {
-            if (Node.action is not ("PracticeNextMorning" or "PracticeNextNoon"))
+            if (Node.action is not ("PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening"))
                 return false;
             Commit(current, Node.next[0]);
             return true;
@@ -97,11 +99,12 @@ namespace ESportsClub.Club
             var result = save.practiceResult;
             if (save.node != "practice:result" && !IsThirdDay(save.node))
                 return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
-                    result.blueKills == 0 && result.redKills == 0;
+                    result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
 
             const int lastTick = 7200 / LegacyMobaMatchClock.SecondsPerTick;
             if (save.practice.simulationSeed <= 0 || result.tick <= LegacyMobaMatchClock.StartingTick ||
-                result.tick > lastTick || (uint)result.winnerSide >= 2 || result.blueKills < 0 || result.redKills < 0)
+                result.tick > lastTick || (uint)result.winnerSide >= 2 || result.blueKills < 0 || result.redKills < 0 ||
+                !(result.playerStress >= 0f && result.playerStress <= Training.startingStressLimit))
                 return false;
             return result.reason switch
             {

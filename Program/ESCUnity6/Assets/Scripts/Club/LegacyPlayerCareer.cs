@@ -62,6 +62,7 @@ namespace ESportsClub.Club
             public int researchStep;
             public PracticeProgress practice;
             public PracticeResultProgress practiceResult;
+            public ThirdEveningProgress thirdEvening;
         }
 
         private static Definition definition;
@@ -74,6 +75,8 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/opening").text);
         internal StoryNode Node => story[current.node];
         internal DateTime Date => DateFor(current.node);
+        internal ThirdEveningGoal ActiveLadderGoal => NextThirdEveningLadderGoal(current.thirdEvening);
+        internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => ThirdEveningPracticeTeams(current.thirdEvening);
         internal string PlayerName => current.name;
         internal string PlayerNickname => current.nickname;
         internal string TeamName => current.team;
@@ -102,7 +105,7 @@ namespace ESportsClub.Club
                 (uint)save.position >= Original.roles.Length || !StoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
-                !ValidTraining(save) || !ValidPractice(save))
+                !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, save.node == "evening3:free"))
                 return false;
             bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) || IsThirdDay(save.node) ||
                 save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
@@ -146,7 +149,7 @@ namespace ESportsClub.Club
             if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam" or
                 "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial" or
                 "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial" or "PracticeDuty" or "PracticeTalents" or "PracticeTactics" or "PracticeChess" or
-                "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon")
+                "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening")
                 return false;
             Commit(current, node.next[choice]);
             return true;
@@ -181,6 +184,8 @@ namespace ESportsClub.Club
                 next.training.charged = true;
             else if (destination == "morning3:result")
                 next.morningTraining.charged = true;
+            if (destination == "evening3:free")
+                next.thirdEvening = UnlockThirdEvening(next.thirdEvening);
             next.node = destination;
             if (!string.IsNullOrEmpty(next.name))
                 store.Write(next);

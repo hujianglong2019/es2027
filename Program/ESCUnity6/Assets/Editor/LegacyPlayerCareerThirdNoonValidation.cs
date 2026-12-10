@@ -28,7 +28,7 @@ namespace ESportsClub.Editor
                 "\u4f60\u5728\u4ed6\u7684\u7f51\u5427\u7684\u540d\u6c14\u53ef\u771f\u4e0d\u5c0f\u554a\uff01"
             };
 
-            Require(nodes.Length == ids.Length && nodes.Select(node => Read<string>(node, "id")).SequenceEqual(ids),
+            Require(nodes.Length >= ids.Length && nodes.Take(ids.Length).Select(node => Read<string>(node, "id")).SequenceEqual(ids),
                 "The original coach scene must load its four ordered lines and free-period handoff.");
             for (int index = 0; index < rendered.Length; index++)
             {
@@ -39,7 +39,7 @@ namespace ESportsClub.Editor
                     string.IsNullOrEmpty(Read<string>(node, "action")),
                     $"Original coach line {index + 1} must keep its speaker, rendered name and direct successor.");
             }
-            Require(Read<string>(nodes[^1], "action") == "ThirdNoonFree" && Read<string[]>(nodes[^1], "next").Length == 0,
+            Require(Read<string>(nodes[4], "action") == "ThirdNoonFree" && Read<string[]>(nodes[4], "next").SequenceEqual(new[] { "noon3:room" }),
                 "After the coach, noon remains free. The original dialogue does not grant an item or begin the evening.");
             Debug.Log("April 10 noon dialogue matched the original graph, resolved Lu Ming, and stopped at free time.");
             if (Application.isBatchMode)

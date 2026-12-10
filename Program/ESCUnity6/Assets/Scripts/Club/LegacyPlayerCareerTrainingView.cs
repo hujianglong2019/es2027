@@ -82,6 +82,7 @@ namespace ESportsClub.Club
                 case "TrainingPlan":
                     plan.gameObject.SetActive(true);
                     stamina.text = $"{state.Stamina}/";
+                    TextAt(plan, "Left/StressText/StressCurrent").text = $"{state.Stress:0.#}/";
                     selectPlan.interactable = state.Stamina >= rules.plan.stamina;
                     break;
                 case "TrainingHero":

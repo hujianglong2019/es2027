@@ -35,7 +35,42 @@
     {
       "id": "noon3:free",
       "action": "ThirdNoonFree",
-      "next": []
+      "next": ["noon3:room"]
+    },
+    {
+      "id": "noon3:room",
+      "action": "Bedroom",
+      "next": ["noon3:rest-question", "noon3:free"]
+    },
+    {
+      "id": "noon3:rest-question",
+      "action": "BedroomDialogue",
+      "text": "打算休息一段时间吗？",
+      "choices": ["休息一下", "算了"],
+      "next": ["noon3:rest-asleep", "noon3:room"]
+    },
+    {
+      "id": "noon3:rest-asleep",
+      "action": "BedroomDialogue",
+      "text": "好好的休息了一下。",
+      "next": ["noon3:rest-stress"]
+    },
+    {
+      "id": "noon3:rest-stress",
+      "action": "BedroomRestEffect",
+      "text": "压力减少20",
+      "next": ["noon3:rest-time"]
+    },
+    {
+      "id": "noon3:rest-time",
+      "action": "BedroomDialogue",
+      "text": "时间很快过去了。",
+      "next": ["evening3:transition"]
+    },
+    {
+      "id": "evening3:transition",
+      "action": "PracticeNextEvening",
+      "next": ["evening3:start"]
     }
   ]
 }

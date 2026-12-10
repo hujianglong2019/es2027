@@ -52,6 +52,7 @@ namespace ESportsClub.Club
         }
 
         internal static float EffectVolume => ReadSettings().Sound;
+        internal static float MusicVolume => ReadSettings().Music;
 
         internal static void ApplyStored() => ReadSettings().Apply();
 
