@@ -35,7 +35,9 @@ namespace ESportsClub.Club
             var panel = Instantiate("Title/story-save-panel", container, "Original Story Save Cards", font).transform;
             panel.Find("Pool/Title").GetComponent<Text>().text = "\u9009\u62e9\u5b58\u6863";
             panel.Find("Btn/BtnDelete").gameObject.SetActive(false);
-            Bind(panel, "Btn/BtnBack", "Cancel Player Career Title Load", Hide).transform.Find("Text")
+            var cancel = Bind(panel, "Btn/BtnBack", "Cancel Player Career Title Load", Hide);
+            cancel.gameObject.SetActive(true);
+            cancel.transform.Find("Text")
                 .GetComponent<Text>().text = "\u53d6\u6d88";
             confirm = Bind(panel, "Btn/BtnConfirm", "Confirm Player Career Title Load", ShowConfirmation);
             confirm.transform.Find("Text").GetComponent<Text>().text = "\u786e\u5b9a";
@@ -134,7 +136,7 @@ namespace ESportsClub.Club
                 ? "\u665a\u4e0a" : LegacyPlayerCareer.IsAfternoon(save.node) ? "\u4e2d\u5348" : "\u4e0a\u5348");
             Set("Text (3)", save.nickname);
             Set("Text (4)", $"LV {LegacyPlayerCareer.Original.roles[save.position].level}");
-            Set("Text (6)", entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+            Set("Text (5)/Text (6)", entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
             card.Find("Mod").gameObject.SetActive(false);
 
             void Set(string path, string text)

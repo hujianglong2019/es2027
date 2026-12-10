@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -34,7 +35,16 @@ namespace ESportsClub.Club
 
         internal void LoadFromTitle(Transform menuRoot, Action<Action> openSelected)
         {
-            var saves = LegacyPlayerCareerStore.Discover(directory);
+            IReadOnlyList<LegacyPlayerCareerStore.Entry> saves;
+            try
+            {
+                saves = LegacyPlayerCareerStore.Discover(directory);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                saves = Array.Empty<LegacyPlayerCareerStore.Entry>();
+                Debug.LogWarning($"Story saves could not be listed: {error.Message}");
+            }
             if (titleSaves == null || titleSaveParent != menuRoot)
             {
                 titleSaves?.Hide();
