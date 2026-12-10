@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using Random = System.Random;
+using ESportsClub.Simulation;
 
 namespace ESportsClub.Club
 {
@@ -92,7 +92,7 @@ namespace ESportsClub.Club
                 OriginalSort(members, CompareLevels).Take(2).Select(candidate => candidate.Hero.id)).ToHashSet()).ToArray();
             var used = new HashSet<int>();
             var picks = new Candidate[2, 5];
-            var random = new Random(seed);
+            var random = new LegacyMobaRandom(seed);
 
             for (int turn = 0; turn < turns; turn++)
             {
