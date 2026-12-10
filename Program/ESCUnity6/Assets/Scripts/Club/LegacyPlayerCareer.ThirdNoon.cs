@@ -28,10 +28,11 @@ namespace ESportsClub.Club
         {
             // The battle started with all preceding ladder stress. Its actual ending stress
             // replaces that portion; only later ladder settlements add new stress.
-            if (save.qualifier.seed != 0 && !(save.eveningPractice.receipts?.Any(receipt => receipt.dayOffset > QualifierDayOffset) ?? false))
-                return save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost;
-            if (save.eveningPractice.receipts is { Length: > 0 } receipts)
+            if (save.eveningPractice.receipts is { Length: > 0 } receipts &&
+                (save.qualifier.seed == 0 || receipts[^1].dayOffset > QualifierDayOffset))
                 return receipts[^1].result.playerStress - receipts[^1].priorLadderGames * LadderStressCost;
+            if (save.qualifier.seed != 0)
+                return save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost;
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
             return Mathf.Max(0f, opening.playerStress - BedroomStressRelief);
         }
