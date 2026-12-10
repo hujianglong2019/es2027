@@ -43,10 +43,33 @@ namespace ESportsClub.Club
 
         private void FinishManagerTutorial(Sequence sequence)
         {
-            if (sequence == Sequence.Home)
+            if (sequence is Sequence.Home or Sequence.Sponsor)
                 managerTutorial = null;
             league.ManagerTutorial.Finish(sequence);
             CheckpointChanged?.Invoke(currentDate);
+        }
+
+        private void StartSponsorTutorial(RectTransform offers)
+        {
+            if (managerTutorial != null || offers == null)
+                return;
+            managerTutorial = LegacyManagerTutorialOverlay.Show(transform, funds.font, league, "Manager Sponsor Tutorial",
+                clubBadge, () => FinishManagerTutorial(Sequence.Sponsor),
+                new Step("新的赞助合同已经发送到俱乐部邮箱了，请您处理并确认。"),
+                new Step("点击邮件图标可以查看最近的信息和事务。", (RectTransform)email.transform),
+                new Step("每个新赛季的开始，我们都会收到多份不同的赞助合同，他们在时间和金额上有所不同。请选择一个您满意的合同来签订。", offers),
+                new Step("每当有俱乐部相关新事务时，通常都会发送到您的邮箱来让您查看和处理。"),
+                new Step("相信您的选择一定能帮助我们战队成为越来越强！"),
+                new Step("对了，最近有几场友谊赛要进行，我想正适合我们的选手小试身手。在您完成今天的事务后，即可点击按钮结束今天的工作，并开始时间流逝。"),
+                new Step("点击这里能够查看最近的比赛安排情况。", (RectTransform)dateButton.transform, FollowSponsorTutorialToCalendar,
+                    () => schedule?.IsOpen == true),
+                new Step("在您完成今天的事务后，即可点击按钮结束今天的工作，并开始时间流逝。", (RectTransform)continueButton.transform));
+        }
+
+        private void FollowSponsorTutorialToCalendar()
+        {
+            league.ManagerTutorial.RestartCalendar();
+            OpenSchedule();
         }
     }
 }

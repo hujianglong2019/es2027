@@ -157,14 +157,72 @@ namespace ESportsClub.Editor
 
             var saved = Invoke(league, "CaptureCheckpoint", league.OpeningDate);
             string json = JsonUtility.ToJson(saved);
-            Require(json.Contains("\"managerTutorial\":{\"enabled\":true,\"home\":true,\"calendar\":true,\"roster\":true,\"player\":true}"),
+            Require(json.Contains("\"managerTutorial\":{\"enabled\":true,\"home\":true,\"calendar\":true,\"roster\":true,\"player\":true,\"sponsor\":false}"),
                 "The actual manager checkpoint must carry approval and all four completion flags.");
             VerifyReopen(json, saved.GetType(), false);
             VerifyReopen(json.Replace(",\"roster\":true,\"player\":true", string.Empty), saved.GetType(), false);
             VerifyReopen(Regex.Replace(json, ",\"managerTutorial\":\\{[^}]+\\}", ""), saved.GetType(), false);
             VerifyReopen(json.Replace("\"home\":true", "\"home\":false"), saved.GetType(), true);
             VerifyReopen(json.Replace("\"home\":true", "\"home\":false").Replace("\"enabled\":true", "\"enabled\":false"), saved.GetType(), false);
-            Debug.Log("Manager tutorial Play Mode passed: original welcome, real roster and player ability tab, day control step, live calendar, same-career completion, disabled and old save compatibility.");
+
+            yield return null;
+            Click(input, ButtonNamed(schedule, "Close Schedule"));
+            yield return null;
+            var nextDay = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Flags).GetValue(home);
+            Click(input, nextDay);
+            Transform sponsorGuide = null;
+            float deadline = Time.realtimeSinceStartup + 5;
+            while (sponsorGuide == null && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                sponsorGuide = home.transform.Find("Manager Sponsor Tutorial");
+            }
+            DateTime sponsorDay = (DateTime)typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Flags).GetValue(home);
+            Require(sponsorDay == league.OpeningDate.AddDays(1) && sponsorGuide != null &&
+                sponsorGuide.GetComponentsInChildren<Text>().Any(label => label.text.Contains("新的赞助合同")),
+                "Only the opening day's actual progression to the next day's pending league offer must start its tutorial.");
+            long funds = league.Balance;
+            for (int page = 0; page < 6; page++)
+            {
+                Click(input, ButtonNamed(sponsorGuide, "Manager Tutorial Advance"));
+                yield return null;
+            }
+            Require(league.Balance == funds, "Reading guidance must not sign any offer or award money.");
+            Click(input, ButtonNamed(sponsorGuide, "Manager Tutorial Highlight"));
+            yield return null;
+            calendar = schedule.Find("Manager Calendar Tutorial");
+            Require(schedule.gameObject.activeSelf && calendar != null && sponsorGuide.GetComponent<CanvasGroup>().alpha == 0,
+                "The actual calendar opens and reruns its own guide from the initial offer context.");
+            for (int page = 0; page < 2; page++)
+            {
+                Click(input, ButtonNamed(calendar, "Manager Tutorial Advance"));
+                yield return null;
+            }
+            Click(input, ButtonNamed(calendar, "Manager Tutorial Highlight"));
+            yield return null;
+            yield return null;
+            Click(input, ButtonNamed(sponsorGuide, "Manager Tutorial Advance"));
+            yield return null;
+            Require(JsonUtility.ToJson(Invoke(league, "CaptureCheckpoint", sponsorDay)).Contains("\"sponsor\":true"),
+                "The initial offer's guide must persist after closing the real calendar and finishing.");
+            var inbox = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(nav => nav.name == "email");
+            Click(input, inbox.GetComponentInChildren<Button>());
+            yield return null;
+            var mail = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            Require(home.transform.Find("Manager Sponsor Tutorial") == null && mail != null && league.Balance == funds,
+                "Opening the same still-pending offer must remain available without repeating the guide.");
+            var sponsorRow = mail.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(group => group.name == "League Sponsor Mail Row");
+            var rowButton = (Button)typeof(LegacyOpeningMailGroup).GetField("row", Flags).GetValue(sponsorRow);
+            Click(input, rowButton);
+            yield return null;
+            var offer = mail.GetComponentsInChildren<Button>()
+                .Last(button => button.name.StartsWith("Sign Sponsor Mail Offer ", StringComparison.Ordinal));
+            Click(input, offer);
+            yield return null;
+            Click(input, ButtonNamed(mail.transform, "Confirm League Sponsor Mail"));
+            yield return null;
+            Require(league.Balance > funds, "Actual contract selection and confirmation must still settle the opening sponsor.");
+            Debug.Log("Manager tutorial Play Mode passed: original welcome, real roster and player ability tab, live calendar, opening sponsor offer, save and skip compatibility.");
 
             void VerifyReopen(string document, Type type, bool expectGuide)
             {

@@ -29,6 +29,7 @@ namespace ESportsClub.Club
         private int selectedSponsor;
 
         internal event Action SponsorMailChanged, CupSponsorBusinessRequested;
+        internal event Action<RectTransform> FirstLeagueSponsorTutorialRequested;
 
         private Notice? RefreshSponsorGroups()
         {
@@ -123,6 +124,9 @@ namespace ESportsClub.Club
             if (notice.Pending && league.Settings.IsEmailAutoConfirmed(notice.Cup == null
                 ? LegacyOpeningSettings.EmailType.LeagueSponsorGet : LegacyOpeningSettings.EmailType.CupSponsorRemind))
                 StartCoroutine(AutoConfirmSponsor(notice.Key));
+            else if (notice is { Pending: true, Cup: null, Payment: null, Signed: null } &&
+                notice.Day == league.OpeningDate.AddDays(1) && league.ManagerTutorial.ShouldShow(LegacyManagerTutorial.Sequence.Sponsor))
+                FirstLeagueSponsorTutorialRequested?.Invoke(sponsorLeagueContent.Find("sponsors/item1") as RectTransform);
         }
 
         private IEnumerator AutoConfirmSponsor((long Day, Funding Kind, int Season) key)

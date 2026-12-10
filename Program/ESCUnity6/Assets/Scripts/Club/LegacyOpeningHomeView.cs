@@ -649,6 +649,7 @@ namespace ESportsClub.Club
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;
                 mailbox.WinterTransferChanged += OnClubMailSettlement;
                 mailbox.SponsorMailChanged += OnClubMailSettlement;
+                mailbox.FirstLeagueSponsorTutorialRequested += StartSponsorTutorial;
                 mailbox.CupSponsorBusinessRequested += () => OpenBusiness(null);
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
