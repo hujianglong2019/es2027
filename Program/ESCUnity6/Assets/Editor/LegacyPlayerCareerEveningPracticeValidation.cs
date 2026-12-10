@@ -61,9 +61,11 @@ namespace ESportsClub.Editor
                 }
                 bool verifiedFirstWin = false, verifiedRepeatWin = false;
                 int games = 0;
-                foreach (int opponent in new[] { 101, 102, 103 }.Concat(Enumerable.Repeat(101, 16)))
+                foreach (int opponent in new[] { 101, 102, 103, 101, 101 })
                 {
                     career = Reopen();
+                    if (games > 0)
+                        AdvanceNight(ref career);
                     bool previouslyDefeated = Call<bool>(career, "HasDefeatedEveningTeam", opponent);
                     Require(Call<bool>(career, "SelectPracticeOpponent", opponent), "An authored team must be selectable.");
                     career = Reopen();
@@ -76,7 +78,11 @@ namespace ESportsClub.Editor
                         Require(Call<bool>(career, "AdvancePracticeDraft"), "Each authored ban and pick must commit.");
                     }
                     for (int step = 0; step < 3; step++)
+                    {
+                        if (step == 2 && games == 3)
+                            UnityEngine.Random.InitState(3601);
                         Require(Call<bool>(career, "AdvancePracticePreparation"), "Each original pregame page must confirm.");
+                    }
                     int seed = Call<int>(career, "PreparePracticeSimulationSeed");
                     career = Reopen();
                     object setup = Property(career, "PracticeChessSetup");
@@ -108,6 +114,7 @@ namespace ESportsClub.Editor
                     career = Reopen();
                     games++;
                     Require(!(bool)Property(career, "IsEveningPractice") && (int)Property(career, "CompletedEveningPracticeCount") == games &&
+                        (int)Property(career, "DailyPracticeRemaining") == 0 &&
                         (int)Field(Property(career, "ActivePracticeOpponent"), "id") == 100 &&
                         (int)Property(career, "Money") == before + (won ? 100 : 0) &&
                         Mathf.Approximately(Call<float>(career, "AccumulatedExperience", 0), beforeExp + experience) &&
@@ -123,7 +130,7 @@ namespace ESportsClub.Editor
                     Require(Items(Property(career, "EarnedEveningPracticeSkillLevels")).Length ==
                         new[] { 101, 102, 103 }.Count(id => Call<bool>(career, "HasDefeatedEveningTeam", id)) * 2,
                         "First wins must unlock each of the authored common mastery levels exactly once.");
-                    Debug.Log($"April 10 practice team {opponent}, winner side {finish.WinnerSide}, first-win rewards {rewards.Length}.");
+                    Debug.Log($"{(DateTime)Property(career, "Date"):M/d} practice team {opponent}, seed {seed}, winner side {finish.WinnerSide}, first-win rewards {rewards.Length}.");
                     if (mixed || games >= 3 && verifiedRepeatWin)
                         break;
                 }
@@ -133,6 +140,7 @@ namespace ESportsClub.Editor
                         "The real match test must verify a first-win payout and a subsequent win without duplicate prizes.");
                 if (mixed)
                 {
+                    AdvanceNight(ref career);
                     object blocker = Property(career, "LadderStartBlock");
                     if (blocker == null)
                         FinishLadder(ref career);
@@ -157,6 +165,30 @@ namespace ESportsClub.Editor
                 EditorApplication.Exit(0);
 
             object Reopen() => Career.GetConstructors(Members).Single().Invoke(new[] { store, Call<object>(store, "Load") });
+
+            void AdvanceNight(ref object current)
+            {
+                Require(Call<bool>(current, "TryAdvanceEveningCalendar"), "An exhausted evening must continue to the next authored day.");
+                current = Reopen();
+                Require(Call<bool>(current, "TryContinueCareerCalendarTransition"), "The next-day transition must open the actual morning.");
+                AdvanceUntil(current, "TrainingPlan");
+                Require(Call<bool>(current, "ChooseTrainingPlan", 10001) && Call<bool>(current, "ChooseTrainingHero", 28),
+                    "The authored common training must be available.");
+                AdvanceUntil(current, "TrainingResult");
+                Require(Call<bool>(current, "SettleTraining"), "Each morning's own training receipt must confirm.");
+                AdvanceUntil(current, "CareerCalendarTransition");
+                Require(Call<bool>(current, "TryContinueCareerCalendarTransition") && Call<bool>(current, "Advance", 0) &&
+                    Call<bool>(current, "TryContinueCareerCalendarTransition"), "The afternoon must continue to the original evening availability.");
+                current = Reopen();
+                Require((int)Property(current, "DailyPracticeRemaining") == 1, "The daily friendly allowance must refresh after advancing the date.");
+            }
+
+            void AdvanceUntil(object current, string action)
+            {
+                int lines = 0;
+                while ((string)Field(Property(current, "Node"), "action") != action)
+                    Require(++lines <= 30 && Call<bool>(current, "Advance", 0), "Authored schedule did not reach " + action);
+            }
 
             void FinishLadder(ref object current)
             {
