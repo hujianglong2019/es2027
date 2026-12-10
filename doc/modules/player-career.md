@@ -41,6 +41,7 @@
 - 首场完整 Unity Play Mode 验收通过真实前期、中期与后期遭遇，在基地被拆后保存终局。重新打开待确认结算可继续，确认进入下一天后再读档不会重复入账。入口为 `ESportsClub.Editor.LegacyLeaguePreviewValidation.RunPracticeSettlement`。
 - 4 月 10 日验证覆盖旧上午断点、原英雄选择、待确认回执重载、六人奖励一次入账、同日中午动画和完整教练对话。
 - 鼠标验收覆盖原床的取消和确认、压力从 35 到 15、结果回执重载不重复扣减、同日换到晚上、天梯 2000 当前分与 2250 首目标。主菜单实际跑通选英雄、全自动战棋、回执重载和记分，随后恢复友谊赛赛前存档。
+- `ESportsClub.Editor.LegacyPlayerCareerLadderValidation.Run` 验证原英雄与操控选择的鼠标命中、真实自动败场、写档暂时受阻后的同一结果、重复确认，以及本人手操棋盘重载的相同出生位置。
 - 从选队界面实际开打 R.O.S.E 后重载赛果。另用 `ESportsClub.Editor.LegacyCareerEveningPracticeSimulationValidation.Run` 跑完三队实际拆基地结果。Lttle M 首胜入账 100，R.O.S.E 和 Bank Gaming 实败无首胜，第一次胜利后再开赛保留压力。
 - `ESportsClub.Editor.LegacyPlayerCareerEveningPracticeValidation.Run` 验证赛前、终局和复赛读档，复胜不重复解锁。`RunMixed` 覆盖天梯之后的友谊赛读档，友谊赛结束时已花的天梯压力不会再叠加。原教练晚间活动 `DT_CommonNight_Teamclub` 使用时段条件 101。本阶段由晚间自由时间入口直接打开原 `UICareerPractice`。
 
