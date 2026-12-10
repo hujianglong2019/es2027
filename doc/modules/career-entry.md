@@ -12,6 +12,8 @@ Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台
 
 标题设置沿用原 `UISetting` 的游戏、画面、声音三页。窗口模式、分辨率、画质、后台运行及总音量、音乐、音效可调整，并在本机保存。取消会恢复上次确认值。俱乐部邮件规则沿用各存档中的[邮箱设置](mail-settings.md)。
 
+俱乐部 HUD 的齿轮打开原 `UIPause`，支持继续、保存当前档、全局设置、存档自定义及退出到标题。运行中另存为和载入仍由 M03 跟踪。
+
 语言、货币、日期格式、自动存档频率、正式教程以及依赖平台服务的功能仍待接入。
 
 ## 核对与验收
@@ -19,4 +21,6 @@ Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台
 - [Steam 实机](../steam-reference.md)确认原版标题和经理模式分层、云端／本地存档及载入确认。
 - Unity 入口 `LegacyLeaguePreviewValidation.RunCareerMenu` 覆盖原档和新档共存、最近有效档、选档确认与损坏档。
 - Unity 入口 `LegacyOpeningTitleValidation.Run` 已通过真实指针射线点击。覆盖原版背景、标题设置、退出确认与取消、经理模式本地档预览及确认、故事独立入口和联机锁。
+- `LegacyLeaguePreviewValidation.RunOriginalFrontend` 在 Unity Play Mode 覆盖工作室和平台标识到标题、设置往返、继续经理档、俱乐部暂停、创建俱乐部进入联赛及故事章载入。
+- `LegacyStartupValidation.Run` 验证启动平台分支、画面动画、声音和完整的进度显示。
 - M03／M04／X01 继续跟踪存档管理、云同步、其他开局和正式教程。

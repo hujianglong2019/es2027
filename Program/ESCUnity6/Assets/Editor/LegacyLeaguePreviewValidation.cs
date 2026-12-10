@@ -122,6 +122,7 @@ namespace ESportsClub.Editor
 
         public static void RunFpsMatchMail() => EnterValidation(Scope.FpsMatchMail);
 
+        [MenuItem("Tools/ESports Club/Validate Original Frontend")]
         public static void RunOriginalFrontend() => EnterValidation(Scope.OriginalFrontend);
 
         private static void EnterValidation(Scope scope)
