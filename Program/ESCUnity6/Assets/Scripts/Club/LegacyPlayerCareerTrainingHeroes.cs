@@ -20,21 +20,37 @@ namespace ESportsClub.Club
         private LegacyPlayerCareer career;
         private int chosen, category;
 
-        internal LegacyPlayerCareerTrainingHeroes(Transform parent, Font font, Action<Func<bool>> act)
+        internal LegacyPlayerCareerTrainingHeroes(Transform parent, Font font, Action<Func<bool>> act,
+            Action<int> onLadderConfirmed = null, Action onLadderBack = null)
         {
+            bool ladder = onLadderConfirmed != null;
+            string context = ladder ? "Ladder" : "Training";
             root = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/hero_select"), parent, false).transform;
-            root.name = "Original Player Career Training Heroes";
+            root.name = $"Original Player Career {context} Heroes";
             var panel = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/hero_select_panel"), root, false).transform;
             foreach (var label in root.GetComponentsInChildren<Text>(true))
                 label.font = font;
 
             root.Find("Bg (1)/Title").GetComponent<Text>().text = "英雄选择";
-            panel.Find("Detail/Title").GetComponent<Text>().text = "选择训练英雄";
+            panel.Find("Detail/Title").GetComponent<Text>().text = ladder ? "选择天梯英雄" : "选择训练英雄";
             var buttons = root.Find("Buttons");
             buttons.Find("BtnDetail").gameObject.SetActive(false);
-            confirm = Bind(buttons.Find("BtnConfirm"), "Confirm Player Career Training Hero", () => act(() => career.ChooseTrainingHero(chosen)));
+            confirm = Bind(buttons.Find("BtnConfirm"), $"Confirm Player Career {context} Hero", () =>
+            {
+                if (ladder)
+                    onLadderConfirmed(chosen);
+                else
+                    act(() => career.ChooseTrainingHero(chosen));
+            });
             confirm.GetComponentInChildren<Text>(true).text = "确定";
-            back = Bind(buttons.Find("BtnBackToTrainPlan"), "Return to Player Career Training Plan", () => act(() => career.ReturnToTrainingPlan()));
+            back = Bind(buttons.Find("BtnBackToTrainPlan"), ladder ? "Return to Player Career Ladder Goals" : "Return to Player Career Training Plan",
+                () =>
+                {
+                    if (ladder)
+                        onLadderBack();
+                    else
+                        act(() => career.ReturnToTrainingPlan());
+                });
             back.gameObject.SetActive(true);
             back.GetComponentInChildren<Text>(true).text = "返回";
 
@@ -58,7 +74,7 @@ namespace ESportsClub.Club
             {
                 var card = Object.Instantiate(template, tiles, false);
                 int id = hero.id;
-                Bind(card.Find("Bg"), $"Select Player Career Training Hero {id}", () => Choose(id));
+                Bind(card.Find("Bg"), $"Select Player Career {context} Hero {id}", () => Choose(id));
                 ApplyArt(card, hero);
                 cards.Add(id, card);
             }
@@ -71,7 +87,7 @@ namespace ESportsClub.Club
                 int value = index;
                 var option = options.Find(categoryNames[index]);
                 categoryButtons.Add(value, option);
-                Bind(option, $"Filter Player Career Training Role {value}", () =>
+                Bind(option, $"Filter Player Career {context} Role {value}", () =>
                 {
                     category = value;
                     RefreshPool();
@@ -93,7 +109,7 @@ namespace ESportsClub.Club
             selected = Object.Instantiate(template, originalSelected, false);
             var rect = (RectTransform)selected;
             rect.anchoredPosition = Vector2.zero;
-            Bind(selected.Find("Bg"), "Remove Player Career Training Hero", () => Choose(0));
+            Bind(selected.Find("Bg"), $"Remove Player Career {context} Hero", () => Choose(0));
             Hide();
         }
 

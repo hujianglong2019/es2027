@@ -1,21 +1,35 @@
 using System;
 using System.Globalization;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerEveningLadderView
     {
-        private readonly GameObject root;
+        private static readonly string[] Offer = { "", "遭遇了一场Gank!", "对敌方实施了一次Gank!", "局部战斗爆发了!", "团战爆发了!" };
+        private static readonly string[] Controls = { "指挥全队", "专注自身", "敷衍一下" };
+        private readonly GameObject root, picker, dialogue, running;
         private readonly Transform content, rewardItems, template;
-        private readonly Text goal, score;
-        private readonly Button close;
+        private readonly Text goal, score, condition, speech, automatic;
+        private readonly Button start, close;
+        private readonly RectTransform host;
+        private readonly Font font;
+        private readonly LegacyPlayerCareerTrainingHeroes heroes;
+        private LegacyPlayerCareerLadderResultView result;
+        private LegacyCareerChessView chess;
+        private LegacyPlayerCareer career;
+        private LegacyCareerChessBoard board;
+        private bool autoplay;
 
         internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose)
         {
-            root = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/evening_ladder"), parent, false);
+            this.font = font;
+            host = Rect("Player Career Ladder", parent, Vector2.zero, Vector2.one);
+            root = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/evening_ladder"), host, false);
             root.name = "Original Player Career Evening Ladder";
             foreach (var label in root.GetComponentsInChildren<Text>(true))
                 label.font = font;
@@ -27,31 +41,89 @@ namespace ESportsClub.Club
             template = rewardItems.Find("Item");
             template.gameObject.SetActive(false);
             content.Find("Image").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/Practice/player_0");
-            close = root.transform.Find("BtnConfirm").GetComponent<Button>();
+            start = root.transform.Find("BtnConfirm").GetComponent<Button>();
+            close = Object.Instantiate(start, start.transform.parent, false);
+            var closeRect = (RectTransform)close.transform;
+            closeRect.anchoredPosition += Vector2.left * (closeRect.rect.width + 26f);
             close.name = "Close Player Career Ladder Goals";
             close.gameObject.SetActive(true);
             close.GetComponentInChildren<Text>(true).text = "返回";
-            close.onClick.AddListener(onClose.Invoke);
+            close.onClick.AddListener(() => { Hide(); onClose(); });
+            start.name = "Start Player Career Ladder";
+            start.onClick.AddListener(ShowPicker);
+            start.GetComponentInChildren<Text>(true).text = "开始";
+            start.gameObject.SetActive(true);
+            condition = TextAt("CostText");
+
+            picker = Rect("Player Career Ladder Hero Picker", host, Vector2.zero, Vector2.one).gameObject;
+            heroes = new LegacyPlayerCareerTrainingHeroes(picker.transform, font, null, SelectHero, ShowGoals);
+            dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", host,
+                "Original Player Career Ladder Encounter Offer", font);
+            var subtitles = dialogue.transform.Find("SubtitlesGroup");
+            subtitles.Find("NameBG").gameObject.SetActive(false);
+            subtitles.Find("Portrait").gameObject.SetActive(false);
+            subtitles.Find("WaitInput").gameObject.SetActive(false);
+            speech = subtitles.Find("Speech").GetComponent<Text>();
+            var options = dialogue.transform.Find("DialogueOptionsGroup/Options");
+            var original = options.Find("Option");
+            var buttons = new Button[Controls.Length];
+            for (int index = 0; index < buttons.Length; index++)
+            {
+                var mode = (LegacyPlayerCareer.LadderControl)(index + 1);
+                var option = index == buttons.Length - 1 ? original : Object.Instantiate(original, options, false);
+                var button = option.GetComponent<Button>();
+                option.name = $"Player Career Ladder Control {mode}";
+                option.GetComponentInChildren<Text>(true).text = Controls[index];
+                option.gameObject.SetActive(true);
+                option.Find("select").gameObject.SetActive(false);
+                button.onClick.AddListener(() => StartBoard(mode));
+                buttons[index] = button;
+            }
+            foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = Array.Exists(buttons, button => button.targetGraphic == graphic);
+            var modal = Rect("Running Player Career Ladder Match", host, Vector2.zero, Vector2.one);
+            running = modal.gameObject;
+            automatic = Label("Playing Player Career Ladder Automatically", modal, font, "天梯训练进行中……",
+                32, new Vector2(.1f, .40f), new Vector2(.9f, .60f), TextAnchor.MiddleCenter);
+            modal.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(_ => UpdateBattle(), null, null, null);
             Hide();
         }
 
-        internal void Show(LegacyPlayerCareer career)
+        internal void Show(LegacyPlayerCareer state)
         {
+            career = state;
+            host.gameObject.SetActive(true);
+            host.SetAsLastSibling();
+            if (career.PendingLadderResult is { } receipt)
+                ShowResult(receipt);
+            else if (career.ActiveLadderAttempt.control != LegacyPlayerCareer.LadderControl.None)
+                StartBoard(career.ActiveLadderAttempt.control);
+            else if (career.HasPendingLadder)
+                ShowOffer();
+            else
+                ShowGoals();
+        }
+
+        private void ShowGoals()
+        {
+            ResetPanels();
             root.SetActive(true);
             root.transform.SetAsLastSibling();
-            score.text = LegacyPlayerCareer.Original.ladderScore.ToString(CultureInfo.InvariantCulture);
-            TextAt("LadderScoreText").text = "当前天梯分";
+            score.text = career.LadderScore.ToString(CultureInfo.InvariantCulture);
+            TextAt("LadderScoreText").text = "当前天梯积分";
             TextAt("StressText").text = "当前压力 / 上限";
             TextAt("StressText/StressLimit").text = $"{career.Stress:0.#}/";
             TextAt("StressText/StressLimit/StressCurrent").text = LegacyPlayerCareer.Training.startingStressLimit.ToString(CultureInfo.InvariantCulture);
             TextAt("StaminaText").text = "当前行动力 / 上限";
             TextAt("StaminaText/StressLimit").text = $"{career.Stamina}/";
             TextAt("StaminaText/StressLimit/StressCurrent").text = LegacyPlayerCareer.Original.startingStamina.ToString(CultureInfo.InvariantCulture);
-            TextAt("GoalText").text = "天梯目标";
+            TextAt("GoalText").text = "下一个目标";
             TextAt("RewardText").text = "目标奖励";
-            TextAt("CostText").text = "天梯对局消耗 10 行动力，增加 10 压力";
+            string block = career.LadderStartBlock;
+            start.interactable = block == null;
+            condition.text = "每一轮天梯练习 消耗行动力10/压力增加10" + (block == null ? "" : "\n" + block);
             var next = career.ActiveLadderGoal;
-            goal.text = next == null ? "无" : $"达到 {next.score} 分";
+            goal.text = next == null ? "无" : $"天梯积分达到{next.score}";
             content.Find("RewardEmpty").gameObject.SetActive(next == null);
             foreach (Transform item in rewardItems)
             {
@@ -72,13 +144,94 @@ namespace ESportsClub.Club
 
         internal bool TryClose()
         {
-            if (!close.gameObject.activeInHierarchy)
+            if (!host.gameObject.activeInHierarchy)
                 return false;
-            close.onClick.Invoke();
+            if (heroes.IsOpen)
+                ShowGoals();
+            else if (close.gameObject.activeInHierarchy)
+                close.onClick.Invoke();
             return true;
         }
 
-        internal void Hide() => root.SetActive(false);
+        internal void Hide()
+        {
+            ResetPanels();
+            host.gameObject.SetActive(false);
+        }
+
+        private void ResetPanels()
+        {
+            root.SetActive(false);
+            heroes.Hide();
+            picker.SetActive(false);
+            dialogue.SetActive(false);
+            running.SetActive(false);
+            result?.Hide();
+            chess?.Hide();
+        }
+
+        private void ShowPicker()
+        {
+            if (career.LadderStartBlock != null || career.HasPendingLadder)
+                return;
+            ResetPanels();
+            picker.SetActive(true);
+            heroes.Show(career);
+        }
+
+        private void SelectHero(int hero)
+        {
+            if (career.TrySelectLadderHero(hero, Random.Range(1, int.MaxValue)))
+                ShowOffer();
+        }
+
+        private void ShowOffer()
+        {
+            ResetPanels();
+            dialogue.SetActive(true);
+            speech.text = "天梯训练进行中……\n" + Offer[(int)career.ActiveLadderAttempt.kind];
+        }
+
+        private void StartBoard(LegacyPlayerCareer.LadderControl control)
+        {
+            board = career.TryStartLadderBoard(control);
+            if (board == null)
+                return;
+            ResetPanels();
+            autoplay = control == LegacyPlayerCareer.LadderControl.Automatic;
+            running.SetActive(true);
+            automatic.gameObject.SetActive(autoplay);
+            if (autoplay)
+                return;
+            chess ??= new LegacyCareerChessView(host, font, CompleteBoard);
+            chess.Show(board, "蓝方", "红方", (_, id) => id == 0 ? career.PlayerNickname : "?", CompleteBoard);
+        }
+
+        private void UpdateBattle()
+        {
+            if (autoplay)
+                for (int step = 0; step < 256 && !board.IsComplete; step++)
+                    if (!board.TryAutoTurn())
+                        board.Advance(1f / 60f);
+            CompleteBoard();
+        }
+
+        private void CompleteBoard()
+        {
+            if (career.TryRecordLadderResult(board) && career.PendingLadderResult is { } receipt)
+                ShowResult(receipt);
+        }
+
+        private void ShowResult(LegacyPlayerCareer.LadderReceipt receipt)
+        {
+            ResetPanels();
+            result ??= new LegacyPlayerCareerLadderResultView(host, font, () =>
+            {
+                if (career.TryConfirmLadderResult())
+                    ShowGoals();
+            });
+            result.Show(career, receipt);
+        }
 
         private Text TextAt(string path) => content.Find(path).GetComponent<Text>();
     }
