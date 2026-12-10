@@ -81,6 +81,7 @@ namespace ESportsClub.Editor
             var font = ((Text)host.GetType().GetField("status", instance).GetValue(host)).font;
             int closed = 0;
             var view = viewType.GetConstructors(instance).Single().Invoke(new object[] { host.transform, font, (Action)(() => closed++) });
+            ((Component)host.GetType().GetField("form", instance).GetValue(host)).gameObject.SetActive(false);
             viewType.GetMethod("Show", instance).Invoke(view, new[] { teams });
             yield return null;
             yield return null;
@@ -111,17 +112,50 @@ namespace ESportsClub.Editor
                 "Clicking a member must show its actual saved roster identity.");
             string screenshot = Environment.GetEnvironmentVariable("ES2027_CAREER_OPPONENT_QA_IMAGE");
             if (!string.IsNullOrEmpty(screenshot) && !File.Exists(screenshot))
-            {
-                ScreenCapture.CaptureScreenshot(screenshot);
-                double waitUntil = EditorApplication.timeSinceStartup + 2;
-                while (!File.Exists(screenshot) && EditorApplication.timeSinceStartup < waitUntil)
-                    yield return null;
-            }
+                CaptureOpponentPreview(root.GetComponentInParent<Canvas>(), screenshot);
             var close = root.GetComponentsInChildren<Button>().Single(button => button.name == "Close Player Career Evening Opponents");
             Click(close, close.transform);
             Require(closed == 1 && !root.gameObject.activeSelf,
                 "The original return control must leave the read-only panel without dispatching a match.");
             Debug.Log("Original evening opponent PlayMode passed. Three original cards, fifteen authentic portraits, first-win rewards, pointer selection, and return verified.");
+        }
+
+
+        private static void CaptureOpponentPreview(Canvas canvas, string filename)
+        {
+            var previousMode = canvas.renderMode;
+            var previousCamera = canvas.worldCamera;
+            var previousPlane = canvas.planeDistance;
+            var previousActive = RenderTexture.active;
+            var camera = new GameObject("Opponent preview capture").AddComponent<Camera>();
+            var target = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                camera.cullingMask = 1 << LayerMask.NameToLayer("UI");
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 1f;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                pixels.Apply();
+                File.WriteAllBytes(filename, pixels.EncodeToPNG());
+            }
+            finally
+            {
+                canvas.renderMode = previousMode;
+                canvas.worldCamera = previousCamera;
+                canvas.planeDistance = previousPlane;
+                RenderTexture.active = previousActive;
+                Object.DestroyImmediate(pixels);
+                Object.DestroyImmediate(camera.gameObject);
+                RenderTexture.ReleaseTemporary(target);
+            }
         }
 
         private static void Click(Button button, Transform target)
