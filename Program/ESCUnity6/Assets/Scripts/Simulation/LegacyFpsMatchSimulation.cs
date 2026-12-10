@@ -43,6 +43,7 @@ namespace ESportsClub.Simulation
         private bool roundEnded;
         private bool bombPlanted;
         private bool bombDefused;
+        private bool defenseRetaking;
         private Vector2Int bombPosition;
         private Vector2Int plantTarget;
         private Player carrier;
@@ -98,6 +99,8 @@ namespace ESportsClub.Simulation
                 return;
 
             UpdateCarrier();
+            if (bombPlanted)
+                UpdateRetake();
 
             // CSGame advances behavior for every eligible player before advancing combat.
             Array.Sort(reactionOrder, CompareReactions);
@@ -149,6 +152,7 @@ namespace ESportsClub.Simulation
             roundEnded = false;
             bombPlanted = false;
             bombDefused = false;
+            defenseRetaking = false;
             bombPosition = new Vector2Int(-1, -1);
             plantProgress = 0;
             defuseProgress = 0;
@@ -212,10 +216,7 @@ namespace ESportsClub.Simulation
                 if (player == carrier)
                     plantProgress = 0;
                 if (player == defuser)
-                {
-                    defuser = null;
                     defuseProgress = 0;
-                }
                 return;
             }
             player.LastTarget = null;
@@ -223,17 +224,14 @@ namespace ESportsClub.Simulation
 
             if (bombPlanted && player.Side == defenseSide)
             {
+                if (!defenseRetaking || defuser == null)
+                    return;
                 if (player.Position != bombPosition)
                 {
                     MoveTo(player, bombPosition);
                     return;
                 }
 
-                if (defuser == null || !defuser.IsAlive)
-                {
-                    defuser = player;
-                    defuseProgress = 0;
-                }
                 if (player == defuser && ++defuseProgress > (player.DefuseKit ? 5 : 10))
                 {
                     bombDefused = true;
@@ -243,7 +241,14 @@ namespace ESportsClub.Simulation
                 return;
             }
 
-            if (FollowTactic(player) || bombPlanted || player.Side == defenseSide)
+            if (bombPlanted)
+            {
+                if (bombTime <= 20 && player.Orders.Length > 0)
+                    MoveTo(player, player.Orders[0].Position);
+                return;
+            }
+
+            if (FollowTactic(player) || player.Side == defenseSide)
                 return;
 
             if (player.Position != plantTarget)
@@ -255,8 +260,57 @@ namespace ESportsClub.Simulation
             {
                 bombPlanted = true;
                 bombPosition = player.Position;
+                defenseRetaking = DecideRetake();
                 Award(player, 300);
                 Log(LegacyFpsMatchEventKind.BombPlanted, player, bombPosition);
+            }
+        }
+
+        // CSTeam.EnterClutch decides whether the defending side commits equipment to the retake.
+        private bool DecideRetake()
+        {
+            int defenders = CountAlive(defenseSide);
+            int attackers = CountAlive(OffenseSide);
+            float defendingPower = 0;
+            float attackingPower = 0;
+            int defendingEquipment = 0;
+            foreach (Player player in teams[defenseSide])
+            {
+                if (!player.IsAlive)
+                    continue;
+                defendingPower += player.Weapon.Price * player.Health;
+                defendingEquipment += player.Weapon.Price;
+            }
+            foreach (Player player in teams[OffenseSide])
+                if (player.IsAlive)
+                    attackingPower += player.Weapon.Price * player.Health;
+
+            float powerRatio = defendingPower / attackingPower;
+            return stageRound == StageLength / 2 || stageScore[OffenseSide] == StageLength / 2
+                || defenders > 2 || (defenders - attackers >= -1 && powerRatio > 0.5f)
+                || powerRatio > 1f || defendingEquipment < 3000;
+        }
+
+        private void UpdateRetake()
+        {
+            if (!defenseRetaking && bombTime > 20 && CountAlive(defenseSide) - CountAlive(OffenseSide) >= -1)
+                defenseRetaking = true;
+
+            if (!defenseRetaking || (defuser != null && defuser.IsAlive && defuseProgress > 0))
+                return;
+
+            defuser = null;
+            defuseProgress = 0;
+            float nearest = bombTime + 1f;
+            foreach (Player player in teams[defenseSide])
+            {
+                if (!player.IsAlive)
+                    continue;
+                float time = Vector2Int.Distance(player.Position, bombPosition) - (player.DefuseKit ? 5f : 0f);
+                if (time >= nearest)
+                    continue;
+                defuser = player;
+                nearest = time;
             }
         }
 
@@ -390,21 +444,43 @@ namespace ESportsClub.Simulation
             else if (bombPlanted && bombTime <= 0)
             {
                 Log(LegacyFpsMatchEventKind.BombExploded, carrier, bombPosition);
+                ApplyExplosion();
                 EndRound(OffenseSide, LegacyFpsRoundReason.BombExploded);
             }
-            else if (!bombPlanted && AllDead(OffenseSide))
+            else if (!bombPlanted && CountAlive(OffenseSide) == 0)
                 EndRound(defenseSide, LegacyFpsRoundReason.Elimination);
-            else if (AllDead(defenseSide))
+            else if (CountAlive(defenseSide) == 0)
                 EndRound(OffenseSide, LegacyFpsRoundReason.Elimination);
             return roundEnded;
         }
 
-        private bool AllDead(int side)
+        private void ApplyExplosion()
         {
+            foreach (Player[] team in teams)
+                foreach (Player player in team)
+                {
+                    if (!player.IsAlive || !Battlefield.IsVisible(bombPosition, player.Position))
+                        continue;
+
+                    int distance = (int)Vector2Int.Distance(bombPosition, player.Position);
+                    float range = (distance * (100f / 2.54f) - 75.68f) / 789.2f;
+                    float damage = (450.7f / 5f) * Mathf.Exp(-(range * range));
+                    if (player.Armor > 0 && !player.Helmet)
+                    {
+                        damage *= 0.5f;
+                        player.Armor = Mathf.Max(0, player.Armor - damage * 0.5f);
+                    }
+                    player.Health = Mathf.Max(0, player.Health - damage);
+                }
+        }
+
+        private int CountAlive(int side)
+        {
+            int count = 0;
             foreach (Player player in teams[side])
                 if (player.IsAlive)
-                    return false;
-            return true;
+                    count++;
+            return count;
         }
 
         private void EndRound(int winningSide, LegacyFpsRoundReason reason)
