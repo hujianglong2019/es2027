@@ -98,7 +98,7 @@ namespace ESportsClub.Club
             speaker.color = dialogue.color = new Color(.11f, .10f, .08f);
             speaker.supportRichText = dialogue.supportRichText = profile.supportRichText = false;
             advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),
-                () => Progress(AdvanceStory));
+                () => Progress(() => career.Advance()));
             advanceCaption = advance.GetComponentInChildren<Text>();
             eveningCoachButton = AddButton("Open Player Career Evening Coach", paper, font, "前往战队基地",
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), OpenEveningCoach);
@@ -291,13 +291,6 @@ namespace ESportsClub.Club
                 return false;
             }
         }
-
-        private bool AdvanceStory() => career.Node.action switch
-        {
-            "CalendarTrainingAward" => career.TryAdvanceCalendarTrainingAward(),
-            "ThirdEveningFree" or "CalendarFriendlyClose" => career.TryAdvanceEveningCalendar(),
-            _ => career.Advance()
-        };
 
         private void RenderStory()
         {

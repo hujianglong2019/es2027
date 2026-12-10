@@ -151,6 +151,13 @@ namespace ESportsClub.Club
         internal bool Advance(int choice = 0)
         {
             var node = Node;
+            if (choice == 0)
+            {
+                if (node.action == "CalendarTrainingAward")
+                    return TryAdvanceCalendarTrainingAward();
+                if (node.action is "ThirdEveningFree" or "CalendarFriendlyClose")
+                    return TryAdvanceEveningCalendar();
+            }
             if ((uint)choice >= node.next.Length || node.action is "OpenUICreatePlayer" or "OpenUICreateTeam" or
                 "TrainingPlan" or "TrainingHero" or "TrainingResult" or "ResearchTutorial" or
                 "PracticeOpponent" or "PracticeLineup" or "PracticePreferences" or "PracticeTutorial" or "PracticeDuty" or "PracticeTalents" or "PracticeTactics" or "PracticeChess" or
