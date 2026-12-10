@@ -76,11 +76,16 @@ namespace ESportsClub.Editor
                 $"board result side {outcome.WinnerSide}, then live tick {field.TickCount}.");
         }
 
-        public static void RunFull()
+        public static void RunFull() => RunToFinish(playerBenched: true);
+
+        public static void RunStartingPlayer() => RunToFinish(playerBenched: false);
+
+        private static void RunToFinish(bool playerBenched)
         {
-            var match = CreatePractice(0, playerBenched: true);
+            var match = CreatePractice(0, playerBenched);
             var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
-            var events = new List<(LegacyCareerChessEventKind Kind, int Tick)>();
+            var events = new List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)>();
+            int playerMoves = 0, playerAttacks = 0;
             while (Read(match, "Result") == null && field.TickCount < 2400)
             {
                 while (Read(match, "PendingEncounter") == null && Read(match, "Result") == null && field.TickCount < 2400)
@@ -89,30 +94,80 @@ namespace ESportsClub.Editor
                 var encounter = Read(match, "PendingEncounter");
                 if (encounter == null)
                     break;
+                var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
                 var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
-                var outcome = ResolveAiBoard(board);
+                var outcome = ResolveBoard(board, ref playerMoves, ref playerAttacks);
                 Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome),
-                    $"The benched-player run must resolve the actual AI board at tick {field.TickCount}.");
-                events.Add((outcome.Kind, field.TickCount));
+                    $"Practice must resolve the board's actual outcome at tick {field.TickCount}.");
+                events.Add((outcome.Kind, field.TickCount, request.IsLateTeamfight));
             }
             var result = Read(match, "Result");
             Require(result is LegacyMobaMatchClock.Finish && events.Any(e => e.Kind == LegacyCareerChessEventKind.Gank) &&
-                events.Any(e => e.Kind == LegacyCareerChessEventKind.Teamfight && e.Tick >= 300),
+                events.Any(e => e.Kind == LegacyCareerChessEventKind.Teamfight && e.Tick >= 300 && !e.DeepLate) &&
+                events.Any(e => e.DeepLate),
                 "The continued original career maps and battles must naturally reach a terminal result.");
             var finish = (LegacyMobaMatchClock.Finish)result;
             Require(finish.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed &&
-                field.GetTower(1 - finish.WinnerSide, LegacyMobaTowerType.Nexus).IsDead,
-                "The seeded full-award-free practice run must finish on an actual opposing nexus destruction.");
+                field.GetTower(1 - finish.WinnerSide, LegacyMobaTowerType.Nexus).IsDead && !(bool)Invoke(match, "AdvanceTick"),
+                "The seeded practice must finish and stop ticking on actual opposing nexus destruction.");
+            Require(playerBenched ? playerMoves == 0 && playerAttacks == 0 : playerMoves > 0 && playerAttacks > 0,
+                "The starting-player run must move and attack with the actual player piece.");
             Debug.Log($"Gaint practice finished at tick {field.TickCount}, {finish.Reason}, winner side {finish.WinnerSide}. " +
-                $"Events {string.Join(", ", events.Select(e => $"{e.Kind}@{e.Tick}"))}.");
+                $"Player moves {playerMoves}, attacks {playerAttacks}. " +
+                $"Events {string.Join(", ", events.Select(e => $"{e.Kind}@{e.Tick}{(e.DeepLate ? " deep late" : "")}"))}.");
         }
 
         private static LegacyCareerChessOutcome ResolveAiBoard(LegacyCareerChessBoard board)
         {
+            int moves = 0, attacks = 0;
+            return ResolveBoard(board, ref moves, ref attacks);
+        }
+
+        private static LegacyCareerChessOutcome ResolveBoard(LegacyCareerChessBoard board, ref int playerMoves,
+            ref int playerAttacks)
+        {
             for (int step = 0; step < 10000 && board.Outcome == null; step++)
             {
                 board.Advance(0.25f);
-                board.TryAutoTurn();
+                var frame = board.Capture();
+                var active = frame.ActivePiece;
+                if (active == null || board.TryAutoTurn())
+                    continue;
+                Require(active.Participant.IsManual, "Only a manually assigned piece may wait for a player command.");
+                if (TryAttack())
+                {
+                    if (active.Participant.MemberId == 0)
+                        playerAttacks++;
+                    continue;
+                }
+                var enemies = frame.Pieces.Where(piece => piece.Side != active.Side && piece.IsAlive).ToArray();
+                var moves = board.GetLegalMoves();
+                if (moves.Count > 0)
+                {
+                    var move = moves.OrderBy(DistanceToEnemy).First();
+                    if (DistanceToEnemy(move) < DistanceToEnemy(active.Location))
+                    {
+                        Require(board.TryMove(move), "The manual piece could not execute its legal move.");
+                        if (active.Participant.MemberId == 0)
+                            playerMoves++;
+                    }
+                }
+                if (TryAttack())
+                {
+                    if (active.Participant.MemberId == 0)
+                        playerAttacks++;
+                }
+                else
+                    Require(board.EndTurn(), "The manual piece could not end its turn.");
+
+                int DistanceToEnemy(Vector2Int location) => enemies.Min(piece =>
+                    Math.Abs(piece.Location.x - location.x) + Math.Abs(piece.Location.y - location.y));
+
+                bool TryAttack()
+                {
+                    var targets = board.GetLegalAttackTargets();
+                    return targets.Count > 0 && board.TryAttack(targets[0]);
+                }
             }
             return board.Outcome;
         }
