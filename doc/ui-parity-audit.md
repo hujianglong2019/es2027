@@ -2,7 +2,7 @@
 
 核对日期为 2026-12-08。原版使用 Steam 已安装 Build 3483620，在独立本地测试生涯中走到 2017 年 1 月 22 日首场中国 MOBA 乙级友谊赛。实机核对了欢迎信、队员随机事件、联赛与杯赛赞助来信、赛前准备、BP、原生观战、经济、伤害统计、英雄详情和赛中战术。Unity 6 以 Win64 CareerSystems 所用的运行时为参照。两边阵容按各自开档随机生成，赛果数字没有用作界面对齐证据。
 
-## 本轮迁移
+## 2026-12-08 首轮迁移
 
 | 模块 | 原工程中实际使用的资源 | Unity 6 接入与验证 |
 | --- | --- | --- |
@@ -13,28 +13,42 @@
 | 联赛／杯赛赞助 | `Email_Content.prefab` 内 900 和 1002 的活动内容树、`UI/UISponsorLogo/SponsorLogo.png` | 用实际候选填充品牌卡。联赛先选卡再确认签约，杯赛提醒显示六个品牌，可确认或进入商务。完整 Play Mode 覆盖来信、卡片、直接跳转、入账、自动回复和存档恢复。 |
 | 队员训练事件 | `Email_Content.prefab/Content_Event`、事件配置和原多语言文本 | 已接入特训性格、练习达人和说唱三种事件。特训选项可改变训练倍率、体力或士气。说唱信沿用单个确定动作，发信时确定的属性在确认后减少 0.25，读档保留这次预览与回复。 |
 
+## 2026-12-10 续迁
+
+| 模块 | 原工程入口 | 本轮接入 |
+| --- | --- | --- |
+| MOBA 结束过场 | `UIPrefabs/Loading/UIFinishMatch.prefab` | 复用双方队徽、十名首发头像布局、原提示和进度条。等待过场后快进当前对局，完成时打开真实赛果。 |
+| MOBA 回放 | `UIMobaSimMain/Progress`、`MobaUIProgress`、`UIClubMatchResultItem` | 新进行的原生对局记录首发、初始指令和实际生效的战术变更。录像随生涯存档，从赛果或赛果信打开，可暂停、倍速、前后拖动。回放核对终局比分与时钟，退出回到赛果页。 |
+| 战场状态 | `Assets/Moba/hp/HPBar.prefab`、`hp.png`、`hpbox.png`、`UI/moba.png` | 英雄使用原血条和阵亡贴图。受损且存活的塔与野怪显示血条，画面由当前播放帧驱动。 |
+| 赛前分析 800 | `Email_Content.prefab/Content_PreGameAnelyze` | 联赛与附加赛赛前一天发送，正文绑定实际对手、五名队员和历史战绩，沿用必须回复。 |
+| 赛果 801 | `Email_Content.prefab/Content_GameEndResult` | 玩家完成整场后发信，实际比分关联逐局统计和录像，支持回复、自动回复与读档。 |
+| 本轮赛果 901 | `Email_Content.prefab/Content_ThisRoundResult` | 轮次结束次日发信，含同轮真实比分与投递当日积分榜快照。查看标记已读，不改变俱乐部资金。 |
+| 赛季总结 902 | `Email_Content.prefab/Content_ThisSeasonResult` | 最后一个相关升降级附加赛日结束后投递。正文包含实际升降级、个人奖项和最佳五人，联赛详情可展开 12 队最终积分榜。旧档缺少逐局技术统计时提示数据缺失。 |
+
 ## 待核对的原始资源
 
 | 模块 | 原工程入口 | 验收场景 |
 | --- | --- | --- |
 | MOBA 世界表现 | `MobaGame.prefab`、`MobaCoreMapRender`、`MobaCorePlayerRender` | 用同一时刻对照单位位移、受击、阵亡、战斗特效与声音。 |
-| MOBA 战报和结束过场 | `MobaUIProgress`、`MobaUIRecord`、`UIFinishMatch.prefab` | 回看既有战报、观看整局结束过场，并从暂停或倍速直接结算同一场比赛。 |
-| 比赛类邮件 | `Content_PreGameAnelyze`、`Content_GameEndResult`、`Content_ThisRoundResult`、`Content_ThisSeasonResult` | 触发四类真实来信，检查投递日期、参赛方、比分、积分与关联赛程。 |
+| MOBA 录像管理 | `MobaUIRecord`、`UIMobaRecords.prefab` | 独立录像列表、文件管理，以及旧版本录像的读取。当前从生涯赛果或邮件进入新录像。 |
+| 比赛类邮件 | `Content_GameEndResult` 及独立的 903 战队赛季结果邮件 | 赛后体力、经验、粉丝、声望、收入明细和战队赛季奖金信。 |
 | 其他事件和业务邮件 | `CfgEvent.lua.txt`、`Email_Content.prefab` 中各类别专用正文 | 对照触发、必须回复、选项效果和资源。工资、建设、训练、伤病、外交、研发按现存业务流程逐封验收。 |
 
 其他模块按各自的 [模块文档](README.md) 跟踪。
 
 ## 复验入口
 
-- `LegacyLeaguePreviewValidation.RunMobaSpectator` 从真实赛前入口走完 BP、观战和结算。另有 `LegacyMobaSpectatorDetailsValidation.Run` 核对每项实时数据。
+- `LegacyLeaguePreviewValidation.RunMobaSpectator` 从真实赛前入口走完 BP、观战、结算和录像回读。另有 `LegacyMobaSpectatorDetailsValidation.Run` 核对每项实时数据。
 - `LegacyOpeningMailboxTimelineValidation.Run` 核对同日跨类别混排、原始色条、未读和必回的自动打开顺序、筛选与折叠。
+- `LegacyLeaguePreviewValidation.RunMatchMail` 和 `LegacyOpeningMailboxTimelineValidation.RunLeagueRound` 验证赛前、赛果和本轮来信的投递、操作与存档。
+- `LegacyOpeningMailboxTimelineValidation.RunLeagueSeason` 以 22 场玩家原生比赛及 110 场 AI 比赛验收赛季总结、个人奖项、积分榜及旧档。
 - `LegacyLeaguePreviewValidation.RunLeagueSponsorMail` 验证两种原版赞助信在实际日历中的来信、签约、自动确认和读档。
 - `LegacyOpeningMailboxTimelineValidation.RunMemberEvent` 与 `RunRapMemberEvent` 验证原版队员事件的发信、正文、回复和存档。
-- Unity 6 已用 1280 × 720 实际渲染检查观战和队员邮件。原版实机与迁移版验收使用各自的测试阵容，尚无同一档案同一比赛帧的像素比对。
+- Unity 6 已用 1280 × 720 实际渲染检查观战、结束过场、录像拖动和队员邮件。原版实机与迁移版验收使用各自的测试阵容，尚无同一档案同一比赛帧的像素比对。
 
 ## 迁移前基线
 
-下列“Unity 6 现状”和“差异”记录本轮改动之前的状态。已经实现并验证的内容见上表。
+下列“Unity 6 现状”和“差异”记录 2026-12-08 首轮迁移之前的状态。改动后的行为见对应日期的表格。
 
 ## MOBA 观战
 

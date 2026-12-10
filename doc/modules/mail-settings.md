@@ -4,7 +4,7 @@
 
 ## 核对与验收
 
-- [邮件原版核对](../ui-parity-audit.md#本轮迁移)记录了已复原的日期分组、发件人、两封赞助信和两种训练事件与说唱事件，以及尚待接通的来信。
+- [邮件原版核对](../ui-parity-audit.md#2026-12-10-续迁)记录了赛前分析、赛果、本轮和赛季总结来信的原正文、发送条件和回放入口，以及仍待接入的明细。
 
 - 原版 EMEmail、UIEmail、邮件内容控制器及设置。
 - Unity 入口 `RunLeagueSponsorMail`、`LegacyOpeningMailboxTimelineValidation.Run` 与 `RunMemberEvent` 覆盖赞助、混排、队员事件和重载。既有 `RunClubSocial`、`RunPlayerTraining` 和 `RunWorldCup2023` 验证延期、完成确认与赛程阻塞。

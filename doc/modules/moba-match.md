@@ -4,7 +4,7 @@
 
 ## 核对与验收
 
-- [MOBA 观战原版核对](../ui-parity-audit.md#本轮迁移)记录了已经复用的地图、十人栏、详情、经济、伤害统计和赛中战术资源。整场 Play Mode 验证包含切选手、两个统计面板以及取消和确认战术。
+- [MOBA 观战原版核对](../ui-parity-audit.md#2026-12-10-续迁)记录了原结束过场、战场血条和拖动式录像。新原生对局的录像随生涯读档，可在赛果或比赛来信打开。
 
 - [原版匹配轨迹与复现说明](../../Program/ESCUnity6/Migration/OriginalBo1/README.md)。
 - [Unity 6 原轨迹对照](../../Program/ESCUnity6/Migration/Unity6OriginalBo1/README.md)。
