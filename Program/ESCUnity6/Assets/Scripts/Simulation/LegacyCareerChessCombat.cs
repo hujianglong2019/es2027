@@ -193,23 +193,29 @@ namespace ESportsClub.Simulation
 
             bool magic = common ? from.IsMagic : attack.kind % 2 == 0;
             int offense = magic ? 2 : 1;
-            int resistance = magic ? 4 : 3;
-            int penetration = magic ? 6 : 5;
             int stars = attacker.Participant.SkillStars;
             float power = common ? (from.Ability(1, attacker.Level) * 5 + from.Ability(2, attacker.Level) * 5)
                 : from.Ability(offense, attacker.Level) * (attack.tag == 4 ? ProtectPower[stars] : AttackPower[stars]);
-            float defense = TechniqueAdjustedAbility(target, resistance, to.Ability(resistance, target.Level));
+            return ScaleChessDamage(attacker, target, power, magic, common ? 1 : Restraint(attack.tag, to.Attack.tag));
+        }
+
+        private float ScaleChessDamage(Actor attacker, Actor target, float power, bool magic, float restraint)
+        {
+            var from = attacker.Participant.Combat;
+            var to = target.Participant.Combat;
+            int resistance = magic ? 4 : 3;
+            int penetration = magic ? 6 : 5;
+            float defense = ChessDefense(target, resistance);
             float pierce = TechniqueAdjustedAbility(attacker, penetration, from.Ability(penetration, attacker.Level));
             float mitigation = 100 / (100 + defense * (1 - pierce));
             float attribute = 1 + (input.Kind == LegacyCareerChessEventKind.Teamfight ? from.Teamfight : from.Solo) / 100 * 0.3f;
-            float restraint = common ? 1 : Restraint(attack.tag, to.Attack.tag);
             float roleLevel = 1;
             if (from.RoleLevel.HasValue && to.RoleLevel.HasValue)
             {
                 int difference = from.RoleLevel.Value - to.RoleLevel.Value;
                 roleLevel = Mathf.Clamp(1 + Mathf.Sign(difference) * Mathf.Pow(Mathf.Abs(difference), 1.4f) * 0.025f, 0.55f, 2);
             }
-            float mastery = 1 + Mathf.Min(0, stars - target.Participant.SkillStars) * 0.1f;
+            float mastery = 1 + Mathf.Min(0, attacker.Participant.SkillStars - target.Participant.SkillStars) * 0.1f;
             return power * mitigation * attribute * restraint * roleLevel * mastery;
         }
 

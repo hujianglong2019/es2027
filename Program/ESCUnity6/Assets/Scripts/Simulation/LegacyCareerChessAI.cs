@@ -5,7 +5,7 @@ namespace ESportsClub.Simulation
 {
     public sealed partial class LegacyCareerChessBoard
     {
-        // The original AI's basic attack branch. Character-specific roles, equipped talents and retreat voting are separate.
+        // The shared attack branch, including the first equipped talent and original spirit reserve.
         public bool TryAutoTurn()
         {
             if (!CanFight || activeIndex < 0 || IsComplete)
@@ -14,10 +14,8 @@ namespace ESportsClub.Simulation
             if (actor.Participant.IsManual)
                 return false;
 
-            Actor target = FindAutoTarget(actor, actor.Location);
-            if (target != null)
-                return TryAttack(target.Location);
-
+            if (TryAutoOffense(actor))
+                return true;
             if (!HasSurvivors(1 - actor.Side))
             {
                 MoveAutoAway(actor);
@@ -28,7 +26,7 @@ namespace ESportsClub.Simulation
             float priority = float.MaxValue;
             foreach (Vector2Int cell in GetLegalMoves())
             {
-                Actor nearby = FindAutoTarget(actor, cell);
+                Actor nearby = FindAutoTalentTarget(actor, cell) ?? FindAutoTarget(actor, cell);
                 if (nearby == null || nearby.Health >= priority)
                     continue;
                 priority = nearby.Health;
@@ -38,13 +36,21 @@ namespace ESportsClub.Simulation
             if (destination.HasValue)
             {
                 TryMove(destination.Value);
-                target = FindAutoTarget(actor, actor.Location);
-                if (target != null)
-                    return TryAttack(target.Location);
+                if (TryAutoOffense(actor))
+                    return true;
             }
             else
                 MoveAutoToward(actor);
             return EndTurn();
+        }
+
+        private bool TryAutoOffense(Actor actor)
+        {
+            Actor talentTarget = FindAutoTalentTarget(actor, actor.Location);
+            if (talentTarget != null)
+                return TryUseTalent(talentTarget.Location);
+            Actor attackTarget = FindAutoTarget(actor, actor.Location);
+            return attackTarget != null && TryAttack(attackTarget.Location);
         }
 
         private Actor FindAutoTarget(Actor attacker, Vector2Int origin)
@@ -75,11 +81,13 @@ namespace ESportsClub.Simulation
         {
             Vector2Int[] bestPath = Array.Empty<Vector2Int>();
             float priority = float.MaxValue;
+            bool usesTalent = Talents.TryGetValue(actor.Participant.TalentId, out var talent) && HasTalentBudget(actor, talent);
             foreach (Actor enemy in actors)
             {
                 if (!enemy.IsAlive || enemy.Side == actor.Side || enemy.Health > priority)
                     continue;
-                Vector2Int[] route = FindAutoRoute(actor, cell => CanTarget(actor, enemy, cell));
+                Vector2Int[] route = FindAutoRoute(actor, cell => CanTarget(actor, enemy, cell) ||
+                    usesTalent && CanTalentTarget(actor, enemy, cell, talent));
                 if (route.Length == 0 || (enemy.Health == priority && route.Length >= bestPath.Length))
                     continue;
                 priority = enemy.Health;

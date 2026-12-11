@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Simulation
+{
+    public sealed class LegacyCareerChessTalentUse
+    {
+        public uint TalentId { get; }
+        public int Side { get; }
+        public int Position { get; }
+        public int SpiritCost { get; }
+        public IReadOnlyList<Vector2Int> Targets { get; }
+
+        internal LegacyCareerChessTalentUse(uint talentId, int side, int position, int spiritCost, Vector2Int[] targets) =>
+            (TalentId, Side, Position, SpiritCost, Targets) = (talentId, side, position, spiritCost, Array.AsReadOnly(targets));
+    }
+
+    public sealed partial class LegacyCareerChessBoard
+    {
+        // FFG's five configured talents, from the shipped career_data team and talent assets.
+        private enum TalentTarget { Self, Enemy, AllAllies }
+        private enum TalentRole { Fighter = 1, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
+        private readonly struct Talent
+        {
+            internal readonly uint Id;
+            internal readonly int Cost;
+            internal readonly float Range;
+            internal readonly TalentTarget Target;
+            internal readonly TalentRole Role;
+            internal readonly float DamageFactor;
+
+            internal Talent(uint id, int cost, float range, TalentTarget target, TalentRole role, float damageFactor = 0) =>
+                (Id, Cost, Range, Target, Role, DamageFactor) = (id, cost, range, target, role, damageFactor);
+        }
+        private static readonly Dictionary<uint, Talent> Talents = new[]
+        {
+            new Talent(30001, 50, 1f, TalentTarget.Self, TalentRole.Tank),
+            new Talent(20001, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1f),
+            new Talent(10001, 50, 2.5f, TalentTarget.Enemy, TalentRole.Assassin, 1.5f),
+            new Talent(40003, 50, 3.5f, TalentTarget.Enemy, TalentRole.Shooter, 1.5f),
+            new Talent(50004, 30, 3.5f, TalentTarget.AllAllies, TalentRole.Support)
+        }.ToDictionary(talent => talent.Id);
+
+        private static readonly Lazy<Dictionary<int, RoleScores>> TalentRoles = new(() =>
+        {
+            const string path = "Configuration/LegacyCareerChessTalentRoles";
+            var asset = Resources.Load<TextAsset>(path) ?? throw new InvalidOperationException("Missing original talent role scores at " + path);
+            return JsonUtility.FromJson<TalentRolesAsset>(asset.text).roles.ToDictionary(role => role.hero);
+        });
+
+        [Serializable]
+        private sealed class TalentRolesAsset { public RoleScores[] roles = Array.Empty<RoleScores>(); }
+
+        [Serializable]
+        private sealed class RoleScores
+        {
+            public int hero = 0;
+            public int[] scores = Array.Empty<int>();
+        }
+
+        private readonly Dictionary<Actor, List<TalentBuff>> talentBuffs = new();
+        private sealed class TalentBuff
+        {
+            internal readonly float Defense;
+            internal readonly float SpeedMultiplier;
+            internal int Turns = 2;
+
+            internal TalentBuff(float defense, float speedMultiplier) =>
+                (Defense, SpeedMultiplier) = (defense, speedMultiplier);
+        }
+
+        public uint ActiveTalentId => CanFight && activeIndex >= 0 && !IsComplete &&
+            Talents.ContainsKey(actors[activeIndex].Participant.TalentId) ? actors[activeIndex].Participant.TalentId : 0;
+        public int ActiveTalentCost => Talents.TryGetValue(ActiveTalentId, out var talent) ? talent.Cost : 0;
+        public LegacyCareerChessTalentUse LastTalent { get; private set; }
+
+        public IReadOnlyList<Vector2Int> GetLegalTalentTargets()
+        {
+            if (!Talents.TryGetValue(ActiveTalentId, out var talent))
+                return Array.Empty<Vector2Int>();
+            Actor caster = actors[activeIndex];
+            if (!HasTalentBudget(caster, talent))
+                return Array.Empty<Vector2Int>();
+            return Array.AsReadOnly(actors.Where(target => CanTalentTarget(caster, target, caster.Location, talent))
+                .Select(target => target.Location).ToArray());
+        }
+
+        public bool TryUseTalent(Vector2Int cell)
+        {
+            if (!Talents.TryGetValue(ActiveTalentId, out var talent))
+                return false;
+            Actor caster = actors[activeIndex];
+            Actor target = Occupant(cell);
+            return target != null && HasTalentBudget(caster, talent) &&
+                CanTalentTarget(caster, target, caster.Location, talent) && LaunchTalent(caster, target, talent);
+        }
+
+        private static bool HasTalentBudget(Actor caster, Talent talent) =>
+            caster.Spirit - (caster.Participant.IsManual ? 0 : caster.Participant.SpiritReserve) >= talent.Cost;
+
+        private static bool CanTalentTarget(Actor caster, Actor target, Vector2Int origin, Talent talent) =>
+            target.IsAlive && (talent.Target switch
+            {
+                TalentTarget.Self => caster == target,
+                // TalentTargetCount.All bypasses the authored range and includes the caster.
+                TalentTarget.AllAllies => target.Side == caster.Side,
+                TalentTarget.Enemy => target.Side != caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
+                _ => false
+            });
+
+        private Actor FindAutoTalentTarget(Actor caster, Vector2Int origin)
+        {
+            if (!Talents.TryGetValue(caster.Participant.TalentId, out var talent) || !HasTalentBudget(caster, talent))
+                return null;
+            Actor result = null;
+            foreach (Actor candidate in actors)
+            {
+                if (CanTalentTarget(caster, candidate, origin, talent) &&
+                    (result == null || candidate.Health < result.Health ||
+                     candidate.Health == result.Health && IsBack(result) && !IsBack(candidate)))
+                    result = candidate;
+            }
+            return result;
+        }
+
+        private bool LaunchTalent(Actor caster, Actor target, Talent talent)
+        {
+            Actor[] targets = talent.Target == TalentTarget.AllAllies
+                ? actors.Where(actor => actor.Side == caster.Side && actor.IsAlive).ToArray() : new[] { target };
+            LastTalent = new LegacyCareerChessTalentUse(talent.Id, caster.Side, caster.Participant.Position,
+                talent.Cost, targets.Select(actor => actor.Location).ToArray());
+            int score = TalentRoles.Value[caster.Participant.HeroId].scores[(int)talent.Role];
+
+            if (talent.DamageFactor != 0 && TalentSucceeded())
+            {
+                var stats = caster.Participant.Combat;
+                float power = 50 + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
+                float damage = ScaleChessDamage(caster, target, power, stats.IsMagic, 1f);
+                bool killed = ApplyDamage(caster, target, damage);
+                LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
+                    target.Side, target.Participant.Position, target.Location, talent.Id, damage, killed);
+            }
+
+            foreach (Actor recipient in targets)
+            {
+                if (!TalentSucceeded())
+                    continue;
+                switch (talent.Id)
+                {
+                    case 30001: AddTalentBuff(recipient, new TalentBuff(20 + score * 10, 0)); break;
+                    case 20001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 60); break;
+                    case 10001: ShiftNextTo(caster, recipient); break;
+                    case 40003: AddTalentBuff(caster, new TalentBuff(0, -0.3f)); break;
+                    case 50004: recipient.Action += score * 4; break;
+                }
+            }
+
+            caster.Spirit -= talent.Cost;
+            caster.SkillSpiritSpent += talent.Cost;
+            FinishTurn(0);
+            CheckForOutcome();
+            return true;
+        }
+
+        // LaunchSkill samples each effect and each recipient even when the authored chance is 100%.
+        private bool TalentSucceeded() => LegacyCareerChessTerrain.Roll(random, 0f, 1f) <= 1f;
+
+        private void AddTalentBuff(Actor actor, TalentBuff buff)
+        {
+            if (!talentBuffs.TryGetValue(actor, out var buffs))
+                talentBuffs.Add(actor, buffs = new List<TalentBuff>());
+            if (buff.SpeedMultiplier != 0)
+                UpdateTalentActionSpeed(actor, buffs);
+            buffs.Add(buff);
+        }
+
+        private static void UpdateTalentActionSpeed(Actor actor, List<TalentBuff> buffs) =>
+            actor.ActionSpeed = Mathf.Max(1, actor.Participant.ActionSpeed * (1 + buffs.Sum(buff => buff.SpeedMultiplier)));
+
+        private void AdvanceTalentBuffs(Actor actor)
+        {
+            if (!talentBuffs.TryGetValue(actor, out var buffs))
+                return;
+            for (int index = buffs.Count - 1; index >= 0; index--)
+            {
+                var buff = buffs[index];
+                if (--buff.Turns > 0)
+                    continue;
+                // Shipped Buff.OnStart and OnEnd both recalculate before the list mutation.
+                if (buff.SpeedMultiplier != 0)
+                    UpdateTalentActionSpeed(actor, buffs);
+                buffs.RemoveAt(index);
+            }
+        }
+
+        private float ChessDefense(Actor actor, int ability) =>
+            TechniqueAdjustedAbility(actor, ability, actor.Participant.Combat.Ability(ability, actor.Level)) + TalentDefense(actor, ability);
+
+        private float TalentDefense(Actor actor, int ability) =>
+            ability == 3 && talentBuffs.TryGetValue(actor, out var buffs) ? buffs.Sum(buff => buff.Defense) : 0;
+
+        private void ShiftNextTo(Actor caster, Actor target)
+        {
+            Vector2Int delta = caster.Location - target.Location;
+            if (Mathf.Abs(delta.x) + Mathf.Abs(delta.y) == 1)
+                return;
+            var destinations = TalentSquare(target.Location, 1, allowOccupied: true);
+            if (destinations.Count == 0)
+                return;
+            Vector2Int selected = destinations[LegacyCareerChessTerrain.Roll(random, 0, destinations.Count)];
+            if (Occupant(selected) is { } displaced)
+            {
+                for (int radius = 1; radius <= Mathf.Max(terrain.Width, terrain.Height); radius++)
+                {
+                    var candidates = TalentSquare(selected, radius, allowOccupied: false);
+                    if (candidates.Count == 0)
+                        continue;
+                    displaced.Location = candidates[LegacyCareerChessTerrain.Roll(random, 0, candidates.Count)];
+                    break;
+                }
+            }
+            if (Occupant(selected) is not { } occupant || occupant == caster)
+                caster.Location = selected;
+        }
+
+        private List<Vector2Int> TalentSquare(Vector2Int center, int radius, bool allowOccupied)
+        {
+            var cells = new List<Vector2Int>();
+            for (int ring = 1; ring <= radius; ring++)
+            {
+                // Utility.GetAroundPositionInSquare enumerates up, down, left; its right loop never enters.
+                for (int x = center.x - ring; x <= center.x + ring; x++)
+                    Add(x, center.y + ring);
+                for (int x = center.x + ring; x >= center.x - ring; x--)
+                    Add(x, center.y - ring);
+                for (int y = center.y - ring + 1; y < center.y + ring; y++)
+                    Add(center.x - ring, y);
+            }
+            return cells;
+
+            void Add(int x, int y)
+            {
+                var cell = new Vector2Int(x, y);
+                if (terrain.CanEnter(cell) && (allowOccupied || Occupant(cell) == null))
+                    cells.Add(cell);
+            }
+        }
+    }
+}

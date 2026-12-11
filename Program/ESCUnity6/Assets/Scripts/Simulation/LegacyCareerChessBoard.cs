@@ -75,10 +75,11 @@ namespace ESportsClub.Simulation
                 Actor actor = actors[index];
                 if (!actor.IsAlive)
                     continue;
-                actor.Action += actor.Participant.ActionSpeed * deltaSeconds * ActionClockSpeed;
+                actor.Action += actor.ActionSpeed * deltaSeconds * ActionClockSpeed;
                 if (actor.Action < MaximumAction)
                     continue;
                 activeIndex = index;
+                AdvanceTalentBuffs(actor);
                 float unused = 0f;
                 AdvanceTechniqueBuffs(actor, false, ref unused);
                 actor.TurnOrigin = actor.Location;
@@ -281,6 +282,7 @@ namespace ESportsClub.Simulation
             internal Vector2Int Location;
             internal Vector2Int TurnOrigin;
             internal float Action;
+            internal float ActionSpeed;
             internal int Level;
             internal float Health;
             internal float MaximumHealth;
@@ -309,6 +311,7 @@ namespace ESportsClub.Simulation
                 Side = side;
                 Location = position;
                 Action = action;
+                ActionSpeed = participant.ActionSpeed;
                 Level = participant.Combat?.HeroLevel ?? 0;
                 MaximumHealth = participant.Combat?.MaximumHealth ?? participant.Health;
                 Health = Mathf.Min(participant.Health, MaximumHealth);
