@@ -59,6 +59,9 @@
 
 - `ESportsClub.Editor.LegacyPlayerCareerQualifierValidation.Run` 从开场训练赛进入 4 月 15 日，使用原发布阵容跑出 FFG 真胜和真败，验证结算、跨等级三点分配、拒绝超额、进度重载和 4 月 16 日衔接。`RunOverview` 实点原总览和三种禁选模式。
 
+- `ESportsClub.Editor.LegacyPlayerCareerInterviewValidation.Run` 从真实 FFG 胜档进入采访，实点三套回答路径、逐题重载、验证粉丝 300／100 或压力 30→90，以及次日工资 4600／4600／4500G 和训练回执。压力测试先完成两场周末天梯。
+- `ESportsClub.Editor.LegacyCareerChessTalentValidation.Run` 验证五项天赋数值、精神储备和行动顺序。资格赛专项在真实胜负对局中观察到 AI 施放，`LegacyCareerChessViewValidation.Run` 实点天赋按钮与目标棋格。
+
 ## 待迁移
 
 - 4 月 19 日及以后的赛历、后续关系剧情和其余自由时间场景仍待迁移。运行包 4 月 12 日和 14 日的附加晨练对白也待补齐。
