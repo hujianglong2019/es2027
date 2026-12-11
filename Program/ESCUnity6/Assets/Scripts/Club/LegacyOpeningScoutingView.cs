@@ -19,12 +19,12 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Action onChanged;
         private readonly Text observer, candidate, knowledge, status, capacity;
-        private readonly Button assign, cancel;
+        private readonly Button assign, cancel, selectObserver;
         private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.LeagueTeam[] opponents;
         private DateTime date;
-        private int teamIndex, memberIndex;
+        private int teamIndex, memberIndex, selectedObserver;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -44,7 +44,8 @@ namespace ESportsClub.Club
             Label("Player List Header", panel, "所属选手", 18, TextAnchor.MiddleLeft, 0.275f, 0.79f, 0.55f, 0.88f).color = Muted;
             clubs = Rect("Rival Clubs", panel, new Vector2(0.025f, 0.04f), new Vector2(0.255f, 0.79f));
             players = Rect("Rival Players", panel, new Vector2(0.275f, 0.04f), new Vector2(0.55f, 0.79f));
-            observer = Label("Assigned Observer", panel, "", 19, TextAnchor.MiddleLeft, 0.58f, 0.76f, 0.975f, 0.84f);
+            observer = Label("Assigned Observer", panel, "", 19, TextAnchor.MiddleLeft, 0.58f, 0.76f, 0.86f, 0.84f);
+            selectObserver = MakeButton("Select Scouting Observer", panel, "切换", NextObserver, 0.86f, 0.76f, 0.975f, 0.83f);
             candidate = Label("Scouting Candidate", panel, "", 23, TextAnchor.MiddleLeft, 0.58f, 0.65f, 0.975f, 0.75f);
             knowledge = Label("Knowledge", panel, "", 18, TextAnchor.MiddleLeft, 0.58f, 0.56f, 0.975f, 0.64f);
             status = Label("Investigation Status", panel, "", 18, TextAnchor.MiddleLeft, 0.58f, 0.46f, 0.975f, 0.55f);
@@ -60,7 +61,7 @@ namespace ESportsClub.Club
             if (league != state)
             {
                 league = state;
-                teamIndex = memberIndex = 0;
+                teamIndex = memberIndex = selectedObserver = 0;
             }
             opponents = league.Teams.Where(team => team.ClubId != league.PlayerTeam.ClubId)
                 .Select(team => league.GetAiRosterOn(team, currentDate)).ToArray();
@@ -136,19 +137,24 @@ namespace ESportsClub.Club
             var member = team.Members[memberIndex];
             var scouting = league.Scouting;
             var report = scouting.GetReport(member.Id, date);
-            int active = scouting.ActiveCount(date);
-            observer.text = "分析师 · " + league.Observer.Value.Staff.Name;
+            var observerSlots = league.ObserversOn(date).ToArray();
+            if (selectedObserver >= observerSlots.Length)
+                selectedObserver = 0;
+            int analystId = SelectedObserverId();
+            int active = scouting.ActiveCountFor(date, analystId);
+            observer.text = "分析师 · " + observerSlots[selectedObserver].Staff.Name;
+            selectObserver.gameObject.SetActive(observerSlots.Length > 1);
             candidate.text = member.Draft.PlayerIdentity.Nickname + " · " + team.Name;
             knowledge.text = "当前能力了解 " + Percent(report.Current) + "   潜力了解 " + Percent(report.Potential);
             status.text = report.Remaining > 0 ? "考察中 · 剩余 " + report.Remaining + " 天" :
                 report.Completed > 0 ? "已完成 " + report.Completed + " 次考察" : "考察耗时 " + scouting.Duration + " 天";
-            assign.interactable = scouting.CanAssign(member.Id, date);
+            assign.interactable = scouting.CanAssignTo(member.Id, date, analystId);
             cancel.interactable = report.Remaining > 0;
             capacity.text = "进行中 " + active + " / " + LegacyOpeningScouting.Capacity;
 
             Clear(tasks);
             int taskIndex = 0;
-            foreach (var task in scouting.RecentTasks(date))
+            foreach (var task in scouting.TasksFor(date, analystId))
             {
                 int targetTeam = Array.FindIndex(opponents, entry => entry.Members.Any(member => member.Id == task.MemberId));
                 var roster = opponents[targetTeam].Members.ToArray();
@@ -160,7 +166,15 @@ namespace ESportsClub.Club
             }
         }
 
-        private void Assign() => UpdateTask(league.Scouting.TryAssign(opponents[teamIndex].Members[memberIndex].Id, date));
+        private int SelectedObserverId() => selectedObserver == 0 ? 0 : league.ObserversOn(date).ElementAt(selectedObserver).Staff.Id;
+
+        private void NextObserver()
+        {
+            selectedObserver = (selectedObserver + 1) % league.ObserversOn(date).Count();
+            Refresh();
+        }
+
+        private void Assign() => UpdateTask(league.Scouting.TryAssignTo(opponents[teamIndex].Members[memberIndex].Id, date, SelectedObserverId()));
 
         private void Cancel() => UpdateTask(league.Scouting.Cancel(opponents[teamIndex].Members[memberIndex].Id, date));
 

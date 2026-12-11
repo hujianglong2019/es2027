@@ -34,8 +34,8 @@ namespace ESportsClub.Club
             public readonly LegacyOpeningStaff Staff;
             public readonly int TeamId, Seasons, DayCount;
             public readonly DateTime StartDate;
-            public long MonthlySalary => Staff.Salary;
-            public long Penalty => Staff.Value;
+            public long MonthlySalary { get; }
+            public long Penalty { get; }
             public DateTime EndDate => StartDate.AddDays(DayCount);
 
             internal Appointment(LegacyOpeningStaff staff, int teamId, LegacyOpeningContracts contracts)
@@ -45,7 +45,13 @@ namespace ESportsClub.Club
                 Seasons = 2;
                 StartDate = LegacyOpeningConfig.StartDate;
                 DayCount = contracts.GetDayCount(StartDate, Seasons);
+                MonthlySalary = staff.Salary;
+                Penalty = staff.Value;
             }
+
+            internal Appointment(LegacyOpeningStaff staff, int teamId, DateTime startDate, int seasons, int days,
+                long salary, long penalty) => (Staff, TeamId, StartDate, Seasons, DayCount, MonthlySalary, Penalty) =
+                (staff, teamId, startDate, seasons, days, salary, penalty);
         }
 
         public readonly struct ScoutingArea
@@ -157,7 +163,8 @@ namespace ESportsClub.Club
             private const string NationOrder = "AFG ARG AUS AUT BLR BEL BIH BRA CAN CHI CHN COL CRO CZE DEN EGY FIN FRA GER GRE HKG HUN IND IDN IRE ISR ITA JPN JOR KAZ PRK KOR MEX MGL NED NZL NOR PER PHI POL POR ROU RUS KSA SVK ESP RSA SIN SWE SUI TUN TPE THA TUR UKR UAE UK USA URU VIE";
             private static readonly string[] Divisions = { "NONE", "CN", "AS", "KR", "EU", "AFME", "WC", "NASA", "NA" };
             private readonly (string Nation, string[] Regions)[] nations;
-            private readonly Candidate[] coaches, observers;
+            private readonly Candidate[] coaches, observers, cityCandidates;
+            internal readonly LegacyOpeningStaffRecruitment.Method CityRecruitment;
             private readonly Dictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions;
             private readonly LegacyOpeningCoachOptions.Catalog coachOptions;
 
@@ -189,16 +196,22 @@ namespace ESportsClub.Club
                 using var templates = Table(scope, "CfgStaffRandom", "CfgStaff.lua");
                 using var skills = Table(scope, "CfgStaffSkillRandom", "CfgStaff.lua");
                 using var functions = Table(scope, "CfgStaffFunctionRandom", "CfgStaff.lua");
-                coaches = ReadPool("coach", "Coach", 5);
-                observers = ReadPool("observer", "Observer", 2);
+                coaches = ReadPool(RequiredIds(opening, "coach", "CfgPlayerStaffRandom"), "Coach", 5);
+                observers = ReadPool(RequiredIds(opening, "observer", "CfgPlayerStaffRandom"), "Observer", 2);
+                using var recruitment = Table(scope, "CfgStaffRecruit", "CfgStaff.lua");
+                int cityId = config.GameType == Game.MOBA ? 1 : 11;
+                using var city = Table(recruitment, cityId, "CfgStaffRecruit");
+                using var attitudes = Table(scope, "CfgStaffContractAttitude", "CfgStaff.lua");
+                CityRecruitment = new LegacyOpeningStaffRecruitment.Method(cityId, city, attitudes);
+                cityCandidates = ReadPool(CityRecruitment.Pool, "Observer", 2);
                 if (config.GameType == Game.MOBA)
                     coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
                         coaches.SelectMany(coach => coach.Skills), coaches.SelectMany(coach => coach.Functions));
                 scoutingCompetitions = ReadScoutingCompetitions(competitions, config.GameType,
-                    observers.SelectMany(observer => observer.Functions).ToHashSet());
+                    observers.Concat(cityCandidates).SelectMany(observer => observer.Functions).ToHashSet());
 
-                Candidate[] ReadPool(string key, string type, int abilityCount) =>
-                    RequiredIds(opening, key, $"CfgPlayerStaffRandom[{matching[0]}]").Select(id =>
+                Candidate[] ReadPool(IEnumerable<int> ids, string type, int abilityCount) =>
+                    ids.Select(id =>
                     {
                         string context = $"CfgStaff[{id}]";
                         using var identity = Table(fixedStaff, id, "CfgStaff");
@@ -261,6 +274,9 @@ namespace ESportsClub.Club
                         isObserver ? scoutingCompetitions : null, isObserver ? null : coachOptions)).ToArray();
                 return (GeneratePool(coaches, false), GeneratePool(observers, true));
             }
+
+            internal LegacyOpeningStaff GenerateRecruit(int id, int seed) =>
+                new(cityCandidates.Single(candidate => candidate.Id == id), nations, new Random(seed), scoutingCompetitions, null);
 
             private static Dictionary<int, (int Id, string NameKey, string Icon)> ReadScoutingCompetitions(
                 LuaTable competitions, Game game, HashSet<int> functions)

@@ -44,6 +44,11 @@ namespace ESportsClub.Club
 
         private void OpenManagerStaff()
         {
+            if (!league.ManagerTutorial.ShouldShow(Sequence.Staff))
+            {
+                OpenStaffCenter();
+                return;
+            }
             OpenRoster();
             if (roster != null && roster.gameObject.activeInHierarchy)
                 roster.ShowManagerStaffTutorial();

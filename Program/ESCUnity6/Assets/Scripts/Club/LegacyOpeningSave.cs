@@ -180,6 +180,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeague.WorldCupCareer.Saved[] worldCupCareer;
             public int nextCompetitionId;
             public LegacyOpeningConstruction.Order[] construction;
+            public LegacyOpeningStaffRecruitment.Saved staffRecruitment;
             public LegacyOpeningScouting.Assignment[] scouting;
             public long readConstructionReportTicks;
             public LegacyOpeningPayroll.Entry[] payroll;
@@ -452,6 +453,7 @@ namespace ESportsClub.Club
                     league.ContractMarket.Restore(contractMarket, day);
                 league.ApplyAiRosterReplayThrough(day);
                 league.FinishAiRetirementReplay(day);
+                league.StaffRecruitment.Restore(staffRecruitment, day);
                 league.Scouting.Restore(scouting, day);
                 league.FinishOutgoingSalesReplay();
                 league.RestoreStartingLineup(lineup);
@@ -555,6 +557,7 @@ namespace ESportsClub.Club
                 league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
                 league.RestoreContractReminders(contractReminders, day);
+                league.StaffRecruitment.Restore(staffRecruitment, day);
                 league.Scouting.Restore(scouting, day);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
@@ -689,6 +692,7 @@ namespace ESportsClub.Club
                     aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                     aiReserveDeals = league.CaptureAiReserveDeals(),
                     matchMail = league.MatchMail.Capture(),
+                    staffRecruitment = league.CaptureStaffRecruitment(),
                     scouting = league.Scouting.Capture(),
                     training = league.Training.Capture(day),
                     aging = league.Aging.Capture(),
@@ -777,6 +781,7 @@ namespace ESportsClub.Club
                 mobaCustomLanes = team.MobaTactics.CustomLanes.Enabled,
                 mobaCustomLaneMask = team.MobaTactics.CustomLanes.Mask,
                 bans = team.MobaTactics.BanPreferences.ToArray(),
+                staffRecruitment = league.CaptureStaffRecruitment(),
                 scouting = league.Scouting.Capture(),
                 picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)
                     .Select(slot => new PickOrder { heroes = team.MobaTactics.GetPickPreferences(slot).ToArray() }).ToArray()

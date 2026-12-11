@@ -67,7 +67,7 @@ namespace ESportsClub.Club
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
-            training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || DraftOpen || advancing != null;
+            training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -226,6 +226,7 @@ namespace ESportsClub.Club
             CloseScouting();
             schedule?.Close();
             CloseTraining();
+            staffCenter?.Close();
             league = state;
             CloseDraft();
             if (email == null)
@@ -256,7 +257,7 @@ namespace ESportsClub.Club
             if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
-                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
+                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
                 return;
             if (ResumeDraft())
                 return;
@@ -329,6 +330,7 @@ namespace ESportsClub.Club
                     league.CupSponsors.ProcessCalendarDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
                 league.Training.AdvanceThrough(currentDate);
+                league.StaffRecruitment.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessContractDepartures(currentDate);
                 league.AdvanceOutgoingSales(currentDate);
@@ -666,6 +668,8 @@ namespace ESportsClub.Club
                 mailbox.FirstLeagueSponsorTutorialRequested += StartSponsorTutorial;
                 mailbox.CupSponsorBusinessRequested += () => OpenBusiness(null);
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
+                mailbox.StaffRecruitmentChanged += OnClubMailSettlement;
+                mailbox.StaffCandidateRequested += OpenStaffCandidateContract;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
                 mailbox.RetiredProfileRequested += OpenRetiredProfile;

@@ -1,0 +1,41 @@
+using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningHomeView
+    {
+        private LegacyOpeningStaffCenterView staffCenter;
+
+        private LegacyOpeningStaffCenterView GetStaffCenter() => staffCenter ??=
+            new LegacyOpeningStaffCenterView(transform, funds.font, () =>
+            {
+                OnClubMailSettlement();
+                mailbox?.RefreshStaffCandidates();
+            }, OpenScouting);
+
+        private void OpenStaffCenter()
+        {
+            if (advancing != null || DraftOpen || staffCenter?.IsOpen == true)
+                return;
+            CloseScouting();
+            CloseRoster();
+            CloseFacility();
+            CloseBusiness();
+            CloseTraining();
+            CloseSocialPanels();
+            finance?.Close();
+            schedule?.Close();
+            if (mailbox != null)
+                mailbox.gameObject.SetActive(false);
+            email.SetSelected(false);
+            GetStaffCenter().Show(league, currentDate);
+        }
+
+        private void OpenStaffCandidateContract(Campaign recruitment, int staffId)
+        {
+            if (advancing != null || DraftOpen)
+                return;
+            GetStaffCenter().OpenOffer(league, currentDate, recruitment, staffId);
+        }
+    }
+}
