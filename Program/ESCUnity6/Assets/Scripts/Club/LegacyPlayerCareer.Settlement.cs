@@ -25,7 +25,8 @@ namespace ESportsClub.Club
                 EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 +
                 (QualifiedForPreliminaries ? QualifierMoney : 0) +
                 (current.april.preliminary.seed != 0 && current.april.preliminary.result.Won ? QualifierMoney : 0) +
-                (current.may.knockout.seed != 0 && current.may.knockout.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? CareerSalary : 0) : 0);
+                (current.may.knockout.seed != 0 && current.may.knockout.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? AprilSalary(current) : 0) +
+                current.may.salaryPaidAmount : 0);
 
         internal int PracticeRewardHero
         {

@@ -219,7 +219,7 @@ namespace ESportsClub.Club
             while (true)
             {
                 if (story[destination].action == SalaryReceipt)
-                    next.salaryPaid = true;
+                    PayScheduledSalary(ref next);
                 else if (!ApplyAprilStoryAction(ref next, destination) && story[destination].Visible)
                     break;
                 destination = story[destination].next.Single();

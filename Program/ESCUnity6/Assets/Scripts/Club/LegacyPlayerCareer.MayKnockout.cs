@@ -29,11 +29,18 @@ namespace ESportsClub.Club
             return definition;
         });
 
+        private static readonly Lazy<MayKnockoutDefinition> MayNextOpponent = new(() => JsonUtility.FromJson<MayKnockoutDefinition>(
+            Resources.Load<TextAsset>("PlayerCareer/CoachScout/team_9904").text));
+
         private static readonly StoryNode[] MayKnockoutMatchNodes = CreateScheduledMatchNodes(MayKnockoutPrefix);
 
         internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> MayKnockoutDraftRoles => MayKnockoutSource.Value.roles;
-        internal PracticeDefinition ScoutMayKnockoutOpponent => CareerDayOffset > AprilPrelimDay
-            ? MayKnockoutSource.Value.opponent : null;
+        internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset > MayKnockoutDay ? MayNextOpponent.Value.opponent :
+            CareerDayOffset > AprilPrelimDay ? MayKnockoutSource.Value.opponent : null;
+
+        internal static LegacyPlayerCareerDraftRules.SourceRole CoachScoutRole(int team, int role) =>
+            team == MayNextOpponent.Value.opponent.id ? MayNextOpponent.Value.roles.Single(source => source.id == role) :
+            LegacyPlayerCareerDraftRules.GetRole(role);
         internal int MayKnockoutCompanionRelation(int memberId) =>
             memberId > 0 && current.may.knockoutCompanion == memberId ? 20 : 0;
 

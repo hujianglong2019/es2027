@@ -1,0 +1,553 @@
+{
+  "opponent": {
+    "id": 9904,
+    "name": "ACGame",
+    "title": "城市4强",
+    "logo": "PlayerCareer/Qualifier/teamlogo_14",
+    "bestOf": 1,
+    "opponents": [
+      {
+        "id": -9004001,
+        "role": 9004001,
+        "position": 0,
+        "level": 17,
+        "name": "KingBi",
+        "nickname": "KingBi",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          13.200000047683716,
+          15.400000095367432,
+          13.200000047683716,
+          9.900000095367432,
+          14.299999952316284
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 5,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 4,
+            "isCommon": true
+          },
+          {
+            "hero": 5,
+            "level": 1,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 4,
+            "isCommon": true
+          }
+        ]
+      },
+      {
+        "id": -9004002,
+        "role": 9004002,
+        "position": 1,
+        "level": 17,
+        "name": "Guio",
+        "nickname": "Guio",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          15.039999961853027,
+          15.039999961853027,
+          17.199999809265137,
+          21.5,
+          17.199999809265137
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 4,
+            "level": 1,
+            "skill": 101,
+            "effect": 40409503,
+            "character": 3,
+            "isCommon": true
+          },
+          {
+            "hero": 4,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409503,
+            "character": 3,
+            "isCommon": true
+          },
+          {
+            "hero": 3,
+            "level": 2,
+            "skill": 101,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 30,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 3,
+            "level": 2,
+            "skill": 101,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 4,
+            "level": 2,
+            "skill": 101,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9004003,
+        "role": 9004003,
+        "position": 2,
+        "level": 17,
+        "name": "Pbb",
+        "nickname": "Pbb",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          23.31999969482422,
+          23.31999969482422,
+          19.079999923706055,
+          21.199999809265137,
+          19.079999923706055
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 2,
+            "isCommon": true
+          },
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 101,
+            "effect": 40409501,
+            "character": 2,
+            "isCommon": true
+          },
+          {
+            "hero": 11,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 1,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 2,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 12,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9004004,
+        "role": 9004004,
+        "position": 3,
+        "level": 17,
+        "name": "Markini",
+        "nickname": "Markini",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          12.900000095367432,
+          21.5,
+          21.5,
+          15.039999961853027,
+          15.039999961853027
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 8,
+            "level": 1,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 5,
+            "isCommon": true
+          },
+          {
+            "hero": 8,
+            "level": 1,
+            "skill": 202,
+            "effect": 40409501,
+            "character": 5,
+            "isCommon": true
+          }
+        ]
+      },
+      {
+        "id": -9004005,
+        "role": 9004005,
+        "position": 4,
+        "level": 17,
+        "name": "Khief",
+        "nickname": "Khief",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          12.900000095367432,
+          12.900000095367432,
+          17.199999809265137,
+          21.5,
+          21.5
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 9,
+            "level": 1,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 6,
+            "isCommon": true
+          },
+          {
+            "hero": 9,
+            "level": 1,
+            "skill": 402,
+            "effect": 40409503,
+            "character": 6,
+            "isCommon": true
+          }
+        ]
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": 9004001,
+      "talents": [
+        {
+          "id": 35301,
+          "name": "坚定的声援",
+          "characters": [
+            4
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_4",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 4,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 4,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 0
+        }
+      ]
+    },
+    {
+      "id": 9004002,
+      "talents": [
+        {
+          "id": 15301,
+          "name": "疾风突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 101,
+          "level": 1,
+          "character": 3,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 3,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 101,
+          "level": 2,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 30,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 101,
+          "level": 2,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 1
+        },
+        {
+          "index": 6,
+          "id": 101,
+          "level": 2,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9004003,
+      "talents": [
+        {
+          "id": 15302,
+          "name": "疾风触击",
+          "characters": [
+            2
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 2,
+          "hero": 1,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 101,
+          "level": 1,
+          "character": 2,
+          "hero": 1,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 6,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9004004,
+      "talents": [
+        {
+          "id": 40003,
+          "name": "污泥刻痕",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 5,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 202,
+          "level": 1,
+          "character": 5,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "远程魔攻",
+          "type": 0
+        }
+      ]
+    },
+    {
+      "id": 9004005,
+      "talents": [
+        {
+          "id": 50004,
+          "name": "默默欢歌",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 30
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 6,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 6,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 0
+        }
+      ]
+    }
+  ]
+}

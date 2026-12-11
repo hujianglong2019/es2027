@@ -7,18 +7,18 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareer
     {
-        private const int MayInterviewDay = 21, MayExamDay = 29, MayCalendarLastDay = 34;
+        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38, MayCalendarLastDay = 39;
         private const string MayPrefix = "may:", MayExamPrefix = "may:exam:";
         private const string MayExamEntry = MayExamPrefix + "10";
         private const string MayLadderEntry = "may:ladder:2";
-        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31 };
+        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31, 37 };
 
         [Serializable]
         internal struct MayProgress
         {
-            public InterviewProgress interview;
+            public InterviewProgress interview, secondInterview;
             public int[] trainingAwards, examAnswers;
-            public int ladderHistoryBeforeUnlock, knockoutCompanion;
+            public int ladderHistoryBeforeUnlock, knockoutCompanion, salaryPaidAmount, salaryFans;
             public QualifierProgress knockout;
         }
 
@@ -41,9 +41,16 @@ namespace ESportsClub.Club
         private static bool IsMayStory(string node) => node.StartsWith(MayPrefix, StringComparison.Ordinal);
         private static bool IsMayExamNode(string node) => node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
         internal bool HasMayLadderGoals => current.thirdEvening.mayUnlocked;
-        private (DateTime Date, string Team, string Top) CareerUpcomingFixture => CareerDayOffset > AprilPrelimDay
-            ? (new DateTime(2017, 5, 13), MayKnockoutSource.Value.opponent.name, MayKnockoutSource.Value.opponent.opponents[0].nickname)
-            : (new DateTime(2017, 4, 29), "CrazyPink", "MaHao");
+        private (DateTime Date, string Team, string Top) CareerUpcomingFixture
+        {
+            get
+            {
+                if (CareerDayOffset <= AprilPrelimDay)
+                    return (new DateTime(2017, 4, 29), "CrazyPink", "MaHao");
+                var opponent = UpcomingScoutOpponent;
+                return (new DateTime(2017, 5, CareerDayOffset > MayKnockoutDay ? 27 : 13), opponent.name, opponent.opponents[0].nickname);
+            }
+        }
 
         private static bool HasMayTrainingAward(Checkpoint save, int day, int member)
         {
@@ -141,7 +148,7 @@ namespace ESportsClub.Club
             if (node.action != "MayTrainingBonus")
                 return false;
             int index = Array.IndexOf(MaySpecialTrainingDays, next.calendar.dayOffset);
-            var awards = new int[MaySpecialTrainingDays.Length];
+            var awards = new int[Math.Max(Math.Max(4, index + 1), next.may.trainingAwards?.Length ?? 0)];
             next.may.trainingAwards?.CopyTo(awards, 0);
             awards[index] = node.award;
             next.may.trainingAwards = awards;
@@ -160,11 +167,6 @@ namespace ESportsClub.Club
             if (date == MayInterviewDay && save.node == "calendar:day:transition")
                 return EmptyInterview(may.interview) && !save.thirdEvening.mayUnlocked &&
                     may.ladderHistoryBeforeUnlock == 0 && awards.Length == 0 && noExamAnswers;
-            if (!TraceInterview(may.interview, date == MayInterviewDay && IsInterviewNode(save.node) ? save.node : InterviewEnd,
-                out _, out _) || may.interview.ladderBefore < 0 || may.interview.ladderBefore > save.calendar.ladderBaseline ||
-                date == MayInterviewDay && may.interview.ladderBefore != save.calendar.ladderBaseline)
-                return false;
-
             if (save.thirdEvening.mayUnlocked)
             {
                 if (may.ladderHistoryBeforeUnlock < may.interview.ladderBefore ||
@@ -175,7 +177,7 @@ namespace ESportsClub.Club
                 IsEveningPracticeNode(save.node) || may.ladderHistoryBeforeUnlock != 0)
                 return false;
 
-            if (awards.Length is not (0 or 3) && awards.Length != MaySpecialTrainingDays.Length)
+            if (awards.Length is not (0 or 3 or 4) && awards.Length != MaySpecialTrainingDays.Length)
                 return false;
             for (int index = 0; index < MaySpecialTrainingDays.Length; index++)
             {

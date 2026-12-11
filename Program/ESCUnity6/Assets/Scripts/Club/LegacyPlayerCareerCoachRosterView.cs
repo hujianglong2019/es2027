@@ -104,7 +104,7 @@ namespace ESportsClub.Club
                 name = opponent.name,
                 members = opponent.opponents.Select(member =>
                 {
-                    var role = LegacyPlayerCareerDraftRules.GetRole(member.role);
+                    var role = LegacyPlayerCareer.CoachScoutRole(opponent.id, member.role);
                     return new Member
                     {
                         id = member.id, position = member.position, level = member.level, name = member.name,

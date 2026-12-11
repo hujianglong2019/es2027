@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         private const string SalaryMorning = "salary:morning";
         private const string InterviewScoreCheck = "InterviewScoreCheck";
         private const string SalaryReceipt = "CareerSalaryReceipt";
+        private static readonly int[] FanSalaryThresholds = { 0, 100, 500, 1000, 2000, 5000, 10000, 20000 };
 
         [Serializable]
         internal struct InterviewProgress
@@ -59,22 +60,55 @@ namespace ESportsClub.Club
 
         private static bool IsInterviewNode(string node) => node.StartsWith("interview:", StringComparison.Ordinal);
         private static bool IsSalaryNode(string node) => node.StartsWith("salary:", StringComparison.Ordinal);
+        private static bool IsInterviewDay(int day) => day is InterviewDayOffset or MayInterviewDay or MaySecondInterviewDay;
+        private static bool IsSalaryDay(int day) => day is SalaryDayOffset or MaySalaryDay;
+
         internal bool IsInterviewNarrative => Node is InterviewNode || IsSalaryNode(Node.id);
-        internal int CareerFans => InterviewReward(current).Fans + StreamFans(current) + MayInterviewReward(current).Fans;
-        internal int CareerSalary => Original.salary + (InterviewReward(current).Fans >= 100 ? 100 : 0);
+        internal int CareerFans => TotalCareerFans(current);
+        internal int CareerSalary => CareerDayOffset == MaySalaryDay
+            ? current.may.salaryPaidAmount != 0 ? current.may.salaryPaidAmount : SalaryForFans(CareerFans)
+            : AprilSalary(current);
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
+
+        private static int TotalCareerFans(Checkpoint save) => InterviewReward(save, InterviewDayOffset).Fans +
+            StreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans;
+
+        private static int SalaryForFans(int fans) => Original.salary +
+            Array.FindLastIndex(FanSalaryThresholds, threshold => fans >= threshold) * 100;
+
+        private static int AprilSalary(Checkpoint save) => SalaryForFans(InterviewReward(save, InterviewDayOffset).Fans);
+
+        private static void PayScheduledSalary(ref Checkpoint next)
+        {
+            if (next.calendar.dayOffset == MaySalaryDay)
+            {
+                if (next.may.salaryPaidAmount == 0)
+                {
+                    next.may.salaryFans = TotalCareerFans(next);
+                    next.may.salaryPaidAmount = SalaryForFans(next.may.salaryFans);
+                }
+            }
+            else
+                next.salaryPaid = true;
+        }
+
+        private static ref InterviewProgress InterviewAt(ref Checkpoint save, int day)
+        {
+            if (day == InterviewDayOffset)
+                return ref save.interview;
+            if (day == MayInterviewDay)
+                return ref save.may.interview;
+            return ref save.may.secondInterview;
+        }
 
         private bool StartCareerInterview()
         {
-            bool mayInterview = CareerDayOffset == MayInterviewDay;
-            if ((!mayInterview && CareerDayOffset != InterviewDayOffset) || (mayInterview ? current.may.interview : current.interview).roll != 0)
+            int day = CareerDayOffset;
+            if (!IsInterviewDay(day) || InterviewAt(ref current, day).roll != 0)
                 return false;
             var next = current;
             var interview = new InterviewProgress { roll = UnityEngine.Random.Range(1, 51), ladderBefore = LadderHistory.Count };
-            if (mayInterview)
-                next.may.interview = interview;
-            else
-                next.interview = interview;
+            InterviewAt(ref next, day) = interview;
             Commit(next, InterviewEntry(interview.roll));
             return true;
         }
@@ -84,18 +118,17 @@ namespace ESportsClub.Club
 
         private bool AdvanceInterview(InterviewNode node, int choice)
         {
-            bool mayInterview = CareerDayOffset == MayInterviewDay;
-            var interview = mayInterview ? current.may.interview : current.interview;
+            int day = CareerDayOffset;
+            if (!IsInterviewDay(day))
+                return false;
+            var interview = InterviewAt(ref current, day);
             if ((uint)choice >= node.next.Length || (node.choices is not { Length: > 0 } && choice != 0) ||
                 !TraceInterview(interview, node.id, out int score, out _))
                 return false;
             var next = current;
             if (node.choices is { Length: > 0 })
                 interview.answers = (interview.answers ?? Array.Empty<int>()).Append(choice).ToArray();
-            if (mayInterview)
-                next.may.interview = interview;
-            else
-                next.interview = interview;
+            InterviewAt(ref next, day) = interview;
             score += node.scoreDelta?[choice] ?? 0;
             var ignored = (Fans: 0, Stress: 0);
             Commit(next, ResolveInterviewActions(node.next[choice], score, ref ignored));
@@ -147,60 +180,52 @@ namespace ESportsClub.Club
             return cursor == stop && answered == answers.Length;
         }
 
-        private static (int Fans, int Stress) InterviewReward(Checkpoint save)
+        private static string InterviewStop(Checkpoint save, int day) =>
+            save.calendar.dayOffset == day && IsInterviewNode(save.node) ? save.node : InterviewEnd;
+
+        private static (int Fans, int Stress) InterviewReward(Checkpoint save, int day)
         {
-            string stop = save.calendar.dayOffset == InterviewDayOffset && IsInterviewNode(save.node) ? save.node : InterviewEnd;
-            return TraceInterview(save.interview, stop, out _, out var reward) ? reward : default;
+            return TraceInterview(InterviewAt(ref save, day), InterviewStop(save, day), out _, out var reward) ? reward : default;
         }
 
         private static bool ValidInterview(Checkpoint save)
         {
-            var interview = save.interview;
-            if (save.calendar.dayOffset < InterviewDayOffset ||
-                save.calendar.dayOffset == InterviewDayOffset && save.node == "calendar:day:transition")
-                return !IsInterviewNode(save.node) && !IsSalaryNode(save.node) &&
-                    interview.roll == 0 && interview.ladderBefore == 0 && (interview.answers?.Length ?? 0) == 0 && !save.salaryPaid;
-
-            if (interview.ladderBefore < 0 || interview.ladderBefore > save.calendar.ladderBaseline ||
-                save.calendar.dayOffset == InterviewDayOffset && interview.ladderBefore != save.calendar.ladderBaseline ||
-                !TraceInterview(interview, save.calendar.dayOffset == InterviewDayOffset && IsInterviewNode(save.node) ? save.node : InterviewEnd, out _, out _))
+            int day = save.calendar.dayOffset;
+            if ((IsInterviewNode(save.node) && !IsInterviewDay(day)) ||
+                (IsSalaryNode(save.node) && (!IsSalaryDay(day) || save.node == "salary:pay")) ||
+                !ValidScheduledInterview(save, InterviewDayOffset) || !ValidScheduledInterview(save, MayInterviewDay) ||
+                !ValidScheduledInterview(save, MaySecondInterviewDay) || save.salaryPaid != SalaryPostedBy(save, SalaryDayOffset))
                 return false;
-
-            if (save.calendar.dayOffset != SalaryDayOffset)
-                return save.salaryPaid == (save.calendar.dayOffset > SalaryDayOffset);
-            if (save.node == "salary:pay")
-                return false;
-            bool mustBePaid = save.node != "calendar:day:transition" &&
-                (!IsSalaryNode(save.node) || SalarySource.Value.story.SkipWhile(node => node.action != SalaryReceipt)
-                    .Any(node => node.id == save.node));
-            return save.salaryPaid == mustBePaid;
+            return SalaryPostedBy(save, MaySalaryDay)
+                ? save.may.salaryFans >= 0 && save.may.salaryPaidAmount == SalaryForFans(save.may.salaryFans) &&
+                    (day != MaySalaryDay || save.node != "salary:thanks" || save.may.salaryFans == TotalCareerFans(save))
+                : save.may.salaryPaidAmount == 0 && save.may.salaryFans == 0;
         }
+
+        private static bool SalaryPostedBy(Checkpoint save, int payday) => save.calendar.dayOffset > payday ||
+            save.calendar.dayOffset == payday && (!IsSalaryNode(save.node) && save.node != "calendar:day:transition" || save.node == "salary:thanks");
 
         private static bool EmptyInterview(InterviewProgress interview) =>
             interview.roll == 0 && interview.ladderBefore == 0 && (interview.answers?.Length ?? 0) == 0;
 
-        private static (int Fans, int Stress) MayInterviewReward(Checkpoint save)
+        private static bool ValidScheduledInterview(Checkpoint save, int day)
         {
-            string stop = save.calendar.dayOffset == MayInterviewDay && IsInterviewNode(save.node) ? save.node : InterviewEnd;
-            return TraceInterview(save.may.interview, stop, out _, out var reward) ? reward : default;
+            var entry = InterviewAt(ref save, day);
+            int date = save.calendar.dayOffset;
+            if (date < day || date == day && save.node == "calendar:day:transition")
+                return EmptyInterview(entry);
+            return entry.ladderBefore >= 0 && entry.ladderBefore <= save.calendar.ladderBaseline &&
+                (date != day || entry.ladderBefore == save.calendar.ladderBaseline) &&
+                TraceInterview(entry, InterviewStop(save, day), out _, out _);
         }
 
-        private static float ApplyMayInterviewStress(Checkpoint save, float baseStress)
+        private static float ApplyInterviewStress(Checkpoint save, int day, float baseStress)
         {
-            int stress = MayInterviewReward(save).Stress;
+            int stress = InterviewReward(save, day).Stress;
             if (stress == 0)
                 return baseStress;
-            int ladder = save.may.interview.ladderBefore * LadderStressCost;
+            int ladder = InterviewAt(ref save, day).ladderBefore * LadderStressCost;
             return Mathf.Clamp(baseStress + ladder + stress, 0, QualifierSquad.playerStressLimit) - ladder;
-        }
-
-        private static float ApplyInterviewStress(Checkpoint save, float baseStress)
-        {
-            int stress = InterviewReward(save).Stress;
-            if (stress == 0)
-                return baseStress;
-            float before = baseStress + save.interview.ladderBefore * LadderStressCost;
-            return Mathf.Clamp(before + stress, 0, QualifierSquad.playerStressLimit) - save.interview.ladderBefore * LadderStressCost;
         }
     }
 }

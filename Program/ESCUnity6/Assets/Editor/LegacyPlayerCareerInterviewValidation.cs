@@ -287,6 +287,25 @@ namespace ESportsClub.Editor
                     "A real mouse must invest the point and restore the authored continuation without a second prompt.");
                 Debug.Log("Original career training level-up Play Mode passed. Reloaded allocation and mouse-confirmed the persistent attribute.");
 
+                LegacyPlayerCareerMayPayrollValidation.WritePendingMayPayroll(directory);
+                OpenSlot();
+                yield return null;
+                int beforeMaySalary = Read<int>(Career(), "Money");
+                Require(Read<DateTime>(Career(), "Date") == new DateTime(2017, 5, 18) && Node("id") == "salary:notice" &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("4800G", StringComparison.Ordinal)),
+                    "The normal load flow must show the original May salary dialogue with its actual quoted amount.");
+                PointerClick(InterviewAdvance);
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "salary:thanks" && Read<int>(Career(), "Money") == beforeMaySalary + 4800,
+                    "The actual pointer confirmation must pay May wages once and reload the original follow-up.");
+                PointerClick(InterviewAdvance);
+                yield return null;
+                Require(Node("id") == "calendar:train:start00" && Read<int>(Career(), "Money") == beforeMaySalary + 4800,
+                    "The paid follow-up must open the same-day normal training once.");
+                Debug.Log("Original May payroll Play Mode passed. Receipts, 4800G, and same-day training reached by pointer.");
+
                 object Career() => Read<object>(view, "career");
                 string Node(string field) => Read<string>(Read<object>(Career(), "Node"), field);
                 int Roll() => Read<int>(Read<object>(Read<object>(Career(), "current"), "interview"), "roll");

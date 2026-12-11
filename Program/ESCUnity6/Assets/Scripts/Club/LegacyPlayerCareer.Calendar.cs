@@ -44,7 +44,8 @@ namespace ESportsClub.Club
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
             !HasPendingLadder && !HasPendingSettlementAllocation && (CareerDayOffset < QualifierDayOffset ||
                 CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
-                CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay);
+                CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay ||
+                CareerDayOffset > MayKnockoutDay && CareerDayOffset < MayCalendarLastDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -90,13 +91,13 @@ namespace ESportsClub.Club
         {
             if (Node.action != "CareerCalendarTransition")
                 return false;
-            if (Node.id == "calendar:day:transition" && CareerDayOffset is InterviewDayOffset or MayInterviewDay)
+            if (Node.id == "calendar:day:transition" && IsInterviewDay(CareerDayOffset))
                 return StartCareerInterview();
             string next = Node.id switch
             {
                 "calendar:day:transition" when CareerDayOffset == QualifierDayOffset => QualifierMorning,
                 "calendar:day:transition" when CareerDayOffset == QualifierWeekendOffset => "qualifier:next-morning",
-                "calendar:day:transition" when CareerDayOffset == SalaryDayOffset => SalaryMorning,
+                "calendar:day:transition" when IsSalaryDay(CareerDayOffset) => SalaryMorning,
                 "calendar:day:transition" when CareerDayOffset > SalaryDayOffset => AprilDay(CareerDayOffset)?.entry,
                 "calendar:day:transition" => CareerCalendar.authoredDays[CareerDayOffset - 1],
                 "qualifier:win:noon" => "qualifier:win:noon:story",
@@ -190,7 +191,7 @@ namespace ESportsClub.Club
                      (calendar.dayOffset == QualifierWeekendOffset
                          ? save.node.StartsWith("qualifier:next-", StringComparison.Ordinal) : IsInterviewNode(save.node)));
 
-            if (calendar.dayOffset == SalaryDayOffset && IsSalaryNode(save.node))
+            if (IsSalaryDay(calendar.dayOffset) && IsSalaryNode(save.node))
                 return calendar.training.Equals(default(TrainingProgress));
             if (calendar.dayOffset > SalaryDayOffset)
             {
@@ -207,7 +208,7 @@ namespace ESportsClub.Club
                     return calendar.training.Equals(default(TrainingProgress)) && (save.node is "calendar:day:transition" or
                         "calendar:noon:transition" or "calendar:noon:free" or "calendar:evening:transition" or "evening3:free" ||
                         IsEveningPracticeNode(save.node) || CalendarEveningState(save.node) || IsAprilStory(save.node) || IsMayStory(save.node) ||
-                        calendar.dayOffset == MayInterviewDay && IsInterviewNode(save.node));
+                        IsInterviewDay(calendar.dayOffset) && IsInterviewNode(save.node));
                 if (IsAprilStory(save.node) || IsMayStory(save.node))
                 {
                     string prefix = AprilDay(calendar.dayOffset)?.entry;

@@ -43,7 +43,7 @@ namespace ESportsClub.Editor
                 File.WriteAllText(path, JsonUtility.ToJson(oldCheckpoint));
                 career = Reload(path);
                 int before = Read<int>(career, "Money");
-                var scout = Read<object>(career, "ScoutMayKnockoutOpponent");
+                var scout = Read<object>(career, "UpcomingScoutOpponent");
                 Require(Read<string>(scout, "name") == "KingBilil",
                     "Pre-match preparation after April must identify the actual upcoming opponent.");
 
@@ -51,7 +51,7 @@ namespace ESportsClub.Editor
                 Require(Read<int[]>(Read<object>(Read<object>(career, "current"), "may"), "trainingAwards").Length == 4,
                     "The old three-award save must migrate on the next original special training.");
                 Require(Read<bool>(career, "IsQualifierMatch") &&
-                    Read<object>(career, "ActivePracticeOpponent") == Read<object>(career, "ScoutMayKnockoutOpponent") &&
+                    Read<object>(career, "ActivePracticeOpponent") == Read<object>(career, "UpcomingScoutOpponent") &&
                     !(bool)Call(career, "CancelEveningPractice") && Read<int>(career, "DailyPracticeRemaining") == 1,
                     "The league round must be mandatory and distinct from the daily friendly.");
                 string lineup = File.ReadAllText(path);
@@ -98,8 +98,12 @@ namespace ESportsClub.Editor
                     "The official win must commit once and advance to the actual City Top 8 title.");
                 Reach(path, ref career, MatchDay.AddDays(1), "evening3:free");
                 Require((int)Call(career, "MayKnockoutCompanionRelation", 20) == 20 &&
-                    Read<int>(career, "Money") == before + 500 && !(bool)Call(career, "TryAdvanceEveningCalendar"),
+                    Read<int>(career, "Money") == before + 500,
                     "The first meal choice must persist its original relationship and reach Sunday without repeating payout.");
+                Do(career, "TryAdvanceEveningCalendar");
+                career = Reload(path);
+                Require(Read<DateTime>(career, "Date") == MatchDay.AddDays(2) && Node(career, "id") == "calendar:day:transition",
+                    "The old May 14 boundary must now continue to the original May 15 morning.");
                 Debug.Log("KingBilil winner receipt, celebration, and May 14 Sunday passed with the independently validated FFG terminal fixture.");
             }
             finally

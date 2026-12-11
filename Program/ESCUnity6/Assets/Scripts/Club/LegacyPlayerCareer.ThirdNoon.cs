@@ -30,27 +30,35 @@ namespace ESportsClub.Club
             // replaces that portion; only later ladder settlements add new stress.
             if (save.may.knockout.seed != 0 &&
                 (save.eveningPractice.receipts is not { Length: > 0 } later || later[^1].dayOffset <= MayKnockoutDay))
-                return save.may.knockout.result.playerStress - save.may.knockout.priorLadderGames * LadderStressCost;
+                return ApplyPostMatchStoryStress(save,
+                    save.may.knockout.result.playerStress - save.may.knockout.priorLadderGames * LadderStressCost, MayKnockoutDay);
             if (save.april.preliminary.seed != 0 &&
                 (save.eveningPractice.receipts is not { Length: > 0 } all || all[^1].dayOffset <= AprilPrelimDay))
-                return ApplyMayInterviewStress(save, save.april.preliminary.result.playerStress -
-                    save.april.preliminary.priorLadderGames * LadderStressCost);
+                return ApplyPostMatchStoryStress(save,
+                    save.april.preliminary.result.playerStress - save.april.preliminary.priorLadderGames * LadderStressCost, AprilPrelimDay);
             if (save.eveningPractice.receipts is { Length: > 0 } receipts &&
                 (save.qualifier.seed == 0 || receipts[^1].dayOffset > QualifierDayOffset))
             {
                 var latest = receipts[^1];
-                float baseStress = latest.result.playerStress - latest.priorLadderGames * LadderStressCost;
-                if (latest.dayOffset < InterviewDayOffset)
-                    baseStress = ApplyInterviewStress(save, baseStress);
-                if (latest.dayOffset < AprilLiveDay)
-                    baseStress = ApplyStreamStress(save, baseStress);
-                return latest.dayOffset >= MayInterviewDay ? baseStress : ApplyMayInterviewStress(save, baseStress);
+                return ApplyPostMatchStoryStress(save, latest.result.playerStress - latest.priorLadderGames * LadderStressCost,
+                    latest.dayOffset);
             }
             if (save.qualifier.seed != 0)
-                return ApplyStreamStress(save, ApplyInterviewStress(save,
-                    save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost));
+                return ApplyPostMatchStoryStress(save, save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost,
+                    QualifierDayOffset);
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
             return Mathf.Max(0f, opening.playerStress - BedroomStressRelief);
+        }
+
+        private static float ApplyPostMatchStoryStress(Checkpoint save, float stress, int matchDay)
+        {
+            if (matchDay < InterviewDayOffset)
+                stress = ApplyInterviewStress(save, InterviewDayOffset, stress);
+            if (matchDay < AprilLiveDay)
+                stress = ApplyStreamStress(save, stress);
+            if (matchDay < MayInterviewDay)
+                stress = ApplyInterviewStress(save, MayInterviewDay, stress);
+            return matchDay < MaySecondInterviewDay ? ApplyInterviewStress(save, MaySecondInterviewDay, stress) : stress;
         }
 
         internal bool UseRoomExit()
