@@ -346,6 +346,7 @@ namespace ESportsClub.Club
                     league.Communication.AdvanceThrough(currentDate);
                     league.MobaResearch.AdvanceThrough(currentDate);
                 }
+                league.FinanceLedger.CheckForBankruptcy(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 CalendarDayAdvanced?.Invoke(previousDay, currentDate);
@@ -661,6 +662,8 @@ namespace ESportsClub.Club
             {
                 mailbox = Instantiate(mailboxPrefab, transform, false);
                 mailbox.PayrollChanged += OnClubMailSettlement;
+                mailbox.FinanceRiskChanged += OnClubMailSettlement;
+                mailbox.BankruptcyExitRequested += () => leaveBankruptCareer?.Invoke();
                 mailbox.CupRewardsChanged += OnClubMailSettlement;
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;
                 mailbox.WinterTransferChanged += OnClubMailSettlement;

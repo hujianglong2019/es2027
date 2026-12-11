@@ -6,7 +6,7 @@ using Kind = ESportsClub.Club.LegacyOpeningFinanceLedger.Kind;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningFinanceLedger
+    internal sealed partial class LegacyOpeningFinanceLedger
     {
         internal enum Kind
         {
@@ -34,6 +34,7 @@ namespace ESportsClub.Club
         {
             public Entry[] entries;
             public long legacyBalance, legacyDayTicks;
+            public RiskNotice[] riskNotices;
         }
 
         internal sealed class SeasonReport
@@ -125,7 +126,10 @@ namespace ESportsClub.Club
         }
 
         internal Saved Capture() => new()
-            { entries = entries.ToArray(), legacyBalance = legacyBalance, legacyDayTicks = legacyDay.Ticks };
+        {
+            entries = entries.ToArray(), legacyBalance = legacyBalance, legacyDayTicks = legacyDay.Ticks,
+            riskNotices = riskNotices.ToArray()
+        };
 
         internal void Restore(Saved saved, DateTime day, long recoveredLegacyBalance)
         {
@@ -152,6 +156,7 @@ namespace ESportsClub.Club
             }
             if (checked(league.InitialFunds + entries.Sum(entry => entry.amount) + legacyBalance) != league.Balance)
                 throw new InvalidDataException("The finance journal does not match the saved club balance.");
+            RestoreRiskNotices(saved?.riskNotices, day);
         }
 
         private bool Valid(Entry entry, DateTime day) =>
@@ -186,6 +191,8 @@ namespace ESportsClub.Club
             long total = checked(Balance + amount);
             FinanceLedger.Record(day, kind, amount, title);
             Balance = total;
+            if (amount != 0 && !IsReplayingFinance && Stage == OpeningStage.Confirmed)
+                FinanceLedger.CheckForFinanceWarning(day);
         }
 
         internal bool TryPostDiplomacyCash(DateTime day, string title, long debit, long credit)

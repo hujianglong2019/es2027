@@ -103,6 +103,7 @@ namespace ESportsClub.Club
         internal readonly string LeagueNameChinese;
         internal readonly IReadOnlyList<int> DirectRelegationRanks, RelegationPlayoffRanks, RelegationRoundGaps;
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
+        internal int[] FinanceBreakUpLimits { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
         internal LegacyOpeningRetirementRules RetirementRules { get; private set; }
@@ -284,6 +285,10 @@ namespace ESportsClub.Club
                 if (supportedOpening && !options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))
                     throw new InvalidDataException("Expected one league selection entry for each opening level 2 through 4.");
                 config.LeagueOptions = Array.AsReadOnly(options.OrderBy(option => option.Level).ToArray());
+                using (var breakup = Table(common, "breakup", "CfgCommon"))
+                    config.FinanceBreakUpLimits = Integers(breakup, "value", "CfgCommon.breakup");
+                if (config.FinanceBreakUpLimits.Length != 4 || config.FinanceBreakUpLimits.Any(limit => limit >= 0))
+                    throw new InvalidDataException("The original insolvency rules require four negative league thresholds.");
                 using var rerolls = Table(memberScope, "CfgPlayerMemberRandom", "CfgTeamMember.lua");
                 using var claims = LoadTable(lua, "CfgTeamMemberClaim");
                 var growth = new LegacyStarterGrowthRules.Catalog(memberScope, claims);

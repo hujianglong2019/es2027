@@ -8,6 +8,7 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         private GameObject clubPause;
+        internal Action leaveBankruptCareer;
 
         internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && fpsMapDraft == null && !DraftOpen;
 

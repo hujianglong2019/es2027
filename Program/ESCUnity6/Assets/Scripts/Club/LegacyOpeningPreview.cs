@@ -501,6 +501,7 @@ namespace ESportsClub.Club
                 home.SetMobaMatchRunner(matchRunner);
             else
                 home.EnableNativeMobaMatchRunner();
+            home.leaveBankruptCareer = ReturnToCareerMenu;
             home.Show(league, day);
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;

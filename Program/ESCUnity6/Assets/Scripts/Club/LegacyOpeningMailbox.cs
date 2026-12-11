@@ -97,6 +97,7 @@ namespace ESportsClub.Club
             HideRetirementMail();
             HideStaffRecruitmentPaper();
             HideStaffContractNotice();
+            HideFinanceRisk();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
             welcomeGroup = -1;
@@ -130,6 +131,7 @@ namespace ESportsClub.Club
             }
             else if (facilityGroup != null)
                 facilityGroup.gameObject.SetActive(false);
+            RefreshFinanceRiskGroups();
             RefreshPayrollGroups();
             RefreshCupRewardGroups();
             RefreshRegistrationGroups();

@@ -133,6 +133,8 @@ namespace ESportsClub.Club
             var shownResults = shownLeagueResult?.Id ?? shownSeasonResult?.Id;
             if (!shownResults.HasValue || leagueResultGroups[shownResults.Value] != source)
                 HideLeagueResultMail();
+            if (shownFinanceRisk == null || financeRiskGroups[shownFinanceRisk] != source)
+                HideFinanceRisk();
             UseCommonBody(payrollLetter);
             UseCommonBody(registrationPanel);
             UseCommonBody(cupRewardPanel);
@@ -176,6 +178,9 @@ namespace ESportsClub.Club
                 Add(facilityGroup, facility.CompletionDay, FacilityCategory);
             if (transfer != null)
                 Add(winterTransferGroup, transfer.OpensOn, TransferCategory, () => !transfer.Acknowledged);
+            foreach (var notice in league.FinanceLedger.RiskNotices(currentDate))
+                if (financeRiskGroups.TryGetValue(notice, out var riskGroup))
+                    Add(riskGroup, notice.Day, FinanceCategory, () => notice.Pending);
             foreach (var (statement, group) in payrollGroups)
                 Add(group, statement.Day, FinanceCategory, () => !statement.IsPaid);
             foreach (var (award, group) in cupRewardGroups)

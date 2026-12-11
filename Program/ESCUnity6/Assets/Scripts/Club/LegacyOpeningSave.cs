@@ -155,6 +155,7 @@ namespace ESportsClub.Club
             public int leagueId, gameSeed, unitySeed, days;
             public string game;
             public int financeLevel;
+            public bool hasMobaFinanceLevel;
             public LegacyOpeningLeague.SavedFpsMatch[] fpsResults;
             public LegacyOpeningFpsTactics.Saved fpsTactics;
             public LegacyOpeningLeague.OpeningCup.Saved openingCup;
@@ -220,6 +221,7 @@ namespace ESportsClub.Club
                     return RestoreFps();
                 if ((!string.IsNullOrEmpty(game) && game != nameof(Game.MOBA)) ||
                     version != 1 || nation != "CHN" || leagueId != 231 ||
+                    (hasMobaFinanceLevel && !Enum.IsDefined(typeof(Finance), financeLevel)) ||
                     setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
                     lineup == null || lineup.Length > LegacyOpeningMobaTactics.StarterCount ||
@@ -227,7 +229,8 @@ namespace ESportsClub.Club
                     mobaDefenceAttitude is < 0 or > 2 || bans?.Length != 6 || picks?.Length != LegacyOpeningMobaTactics.StarterCount)
                     throw new InvalidDataException("Unsupported or incomplete opening checkpoint.");
 
-                var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, Finance.Normal);
+                var finance = hasMobaFinanceLevel ? (Finance)financeLevel : Finance.Normal;
+                var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, finance);
                 var league = RestoreClubSetup(config);
                 league.SetMobaBanPickMode(draftMode);
                 var calendarEnd = league.LastCareerCalendarDate;
@@ -713,6 +716,7 @@ namespace ESportsClub.Club
 
             return new Checkpoint
             {
+                financeLevel = (int)league.FinanceLevel, hasMobaFinanceLevel = true,
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                 nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
                 gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
