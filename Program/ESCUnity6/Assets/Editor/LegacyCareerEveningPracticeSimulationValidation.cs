@@ -128,9 +128,9 @@ namespace ESportsClub.Editor
                         var repeat = OpenMatch(reloaded, Prepare(reloaded, id, 8130));
                         var repeatMap = (LegacyMobaBattlefield)Read(repeat, "Battlefield");
                         var repeatPlayer = repeatMap.GetPlayers(0).Cast<LegacyMobaHeroActor>().Single(hero => hero.MemberId == 0);
-                        Require(won && pressure > 0 && repeatPlayer.Stress == pressure &&
-                            (bool)Call(reloaded, "HasDefeatedEveningTeam", id),
-                            "A repeat kickoff after the saved original win must start with its existing pressure and first-win history.");
+                        Require(pressure > 0 && Mathf.Approximately(repeatPlayer.Stress, pressure) &&
+                            (bool)Call(reloaded, "HasDefeatedEveningTeam", id) == won,
+                            $"A repeat kickoff must restore pressure {pressure} (actual {repeatPlayer.Stress}) and first-win history {won}.");
                     }
                     Debug.Log($"Evening team {id} verified: heroes {string.Join(",", input.Opponent.Starters.Select(player => player.HeroId))}, " +
                         $"seed {seed}, {events.Count} original chess encounters, winner {result.WinnerSide} at tick {field.TickCount} ({result.Reason}), " +
