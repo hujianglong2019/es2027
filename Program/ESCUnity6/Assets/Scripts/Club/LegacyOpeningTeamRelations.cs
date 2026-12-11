@@ -128,8 +128,9 @@ namespace ESportsClub.Club
         internal LegacyOpeningTeamRelations(LegacyOpeningLeague league, int seed) =>
             (this.league, this.seed, through) = (league, seed, league.OpeningDate);
 
-        internal IReadOnlyList<Activity> Activities => ActivityRules.Value.Initial
-            .Concat(league.Coach?.Staff.TeamActivities ?? Array.Empty<Activity>())
+        internal IReadOnlyList<Activity> Activities => ActivitiesOn(league.StaffDate);
+        private IReadOnlyList<Activity> ActivitiesOn(DateTime day) => ActivityRules.Value.Initial
+            .Concat(league.CoachesOn(day).SelectMany(coach => coach.Staff.TeamActivities))
             .GroupBy(activity => activity.Id).Select(group => group.First()).ToArray();
 
         internal IReadOnlyList<Plan> ActivePlans => plans.AsReadOnly();
@@ -220,8 +221,11 @@ namespace ESportsClub.Club
         internal string ParticipantBlock(int activityId, int memberId, bool organizer, int organizerId)
         {
             var activity = Activities.FirstOrDefault(item => item.Id == activityId);
-            if (activity == null)
-                return "该活动尚未解锁";
+            return activity == null ? "该活动尚未解锁" : ParticipantIssue(activity, memberId, organizer, organizerId);
+        }
+
+        private string ParticipantIssue(Activity activity, int memberId, bool organizer, int organizerId)
+        {
             if (FindMember(memberId) == null)
                 return "该选手已离队";
             if (IsBusy(memberId))
@@ -239,7 +243,7 @@ namespace ESportsClub.Club
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through || league.RunningMobaDraft != null)
                 return "当前无法安排团建";
-            var activity = Activities.FirstOrDefault(item => item.Id == activityId);
+            var activity = ActivitiesOn(day).FirstOrDefault(item => item.Id == activityId);
             if (activity == null)
                 return "该活动尚未解锁";
             if (memberIds == null || memberIds.Count < activity.MinMembers || memberIds.Count > activity.MaxMembers ||
@@ -247,7 +251,7 @@ namespace ESportsClub.Club
                 return "请选择符合人数要求的组织者和参加者";
             for (int index = 0; index < memberIds.Count; index++)
             {
-                string blocked = ParticipantBlock(activityId, memberIds[index], index == 0, memberIds[0]);
+                string blocked = ParticipantIssue(activity, memberIds[index], index == 0, memberIds[0]);
                 if (blocked.Length != 0)
                     return blocked;
             }
@@ -271,10 +275,10 @@ namespace ESportsClub.Club
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date <= through)
                 return;
             var owned = league.AllPlayerMembers.ToDictionary(member => member.Id);
-            var available = Activities.Select(activity => activity.Id).ToHashSet();
             while (through < day.Date)
             {
                 through = through.AddDays(1);
+                var available = ActivitiesOn(through).Select(activity => activity.Id).ToHashSet();
                 ExpireConcerns();
                 for (int index = plans.Count - 1; index >= 0; index--)
                 {

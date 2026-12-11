@@ -295,6 +295,8 @@ namespace ESportsClub.Club
                     observer ? scoutingCompetitions : null, observer ? null : coachOptions);
             }
 
+            internal DateTime RecruitBirthDate(int id) => recruits[id].Candidate.BirthDate;
+
             private static Dictionary<int, (int Id, string NameKey, string Icon)> ReadScoutingCompetitions(
                 LuaTable competitions, Game game, HashSet<int> functions)
             {

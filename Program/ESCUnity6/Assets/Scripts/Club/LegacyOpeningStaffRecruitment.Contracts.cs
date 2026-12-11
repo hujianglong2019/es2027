@@ -39,7 +39,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal sealed class SavedContracts
         {
-            public long advancesThrough, oldStaffThrough;
+            public long advancesThrough, oldStaffThrough, retirementFromTicks;
             public ContractChange[] changes;
             public ContractNotice[] notices;
         }
@@ -74,25 +74,31 @@ namespace ESportsClub.Club
 
         internal Staff ContractStaff(int id) => Tenures().FirstOrDefault(item => item.Staff.Id == id).Staff;
 
-        internal IEnumerable<Staff.Appointment> AppointmentsOn(Role role, Date day, bool beforeDismissal = false) =>
+        internal IEnumerable<Staff.Appointment> AppointmentsOn(Role role, Date day, bool beforeDismissal = false,
+            bool beforeRetirement = false) =>
             Tenures().Where(item => RoleFor(item.Staff.Id) == role)
-                .Select(item => CurrentTerms(item, day, beforeDismissal)).Where(item => item.HasValue).Select(item => item.Value);
+                .Select(item => CurrentTerms(item, day, beforeDismissal, beforeRetirement)).Where(item => item.HasValue)
+                .Select(item => item.Value);
 
-        private Staff.Appointment? OpenTenure(int id, Date day, bool beforeDismissal = false) =>
-            Tenures().Where(item => item.Staff.Id == id && CurrentTerms(item, day, beforeDismissal) != null)
+        private Staff.Appointment? OpenTenure(int id, Date day, bool beforeDismissal = false, bool beforeRetirement = false) =>
+            Tenures().Where(item => item.Staff.Id == id && CurrentTerms(item, day, beforeDismissal, beforeRetirement) != null)
                 .Select(item => (Staff.Appointment?)item).FirstOrDefault();
 
         internal Staff.Appointment? TermsFor(int id, Date day) =>
             OpenTenure(id, day) is { } tenure ? CurrentTerms(tenure, day) : null;
 
-        internal bool StaysEmployed(int id, Date started, Date day, bool beforeDismissal = false) =>
-            OpenTenure(id, started) is { } first && OpenTenure(id, day, beforeDismissal) is { } last &&
+        internal bool StaysEmployed(int id, Date started, Date day, bool beforeDismissal = false,
+            bool beforeRetirement = false) =>
+            OpenTenure(id, started) is { } first &&
+                OpenTenure(id, day, beforeDismissal, beforeRetirement) is { } last &&
                 first.StartDate == last.StartDate;
 
-        private Staff.Appointment? CurrentTerms(Staff.Appointment tenure, Date day, bool beforeDismissal = false)
+        private Staff.Appointment? CurrentTerms(Staff.Appointment tenure, Date day, bool beforeDismissal = false,
+            bool beforeRetirement = false)
         {
             day = day.Date;
-            if (tenure.StartDate.Date > day || contractChanges.Any(item => item.dismissed && item.staffId == tenure.Staff.Id &&
+            if (tenure.StartDate.Date > day || RetirementEnding(tenure, day, beforeRetirement) != null ||
+                contractChanges.Any(item => item.dismissed && item.staffId == tenure.Staff.Id &&
                     item.startTicks == tenure.StartDate.Ticks && (item.Day < day || (!beforeDismissal && item.Day == day))))
                 return null;
 
@@ -123,14 +129,14 @@ namespace ESportsClub.Club
         }
 
         private bool RecentlyDeparted(int id, Date day) =>
-            contractChanges.Any(item => item.dismissed && item.staffId == id &&
-                day.Date >= item.Day && day.Date < item.Day.AddDays(DepartureCooldown)) ||
-            Tenures().Where(item => item.Staff.Id == id).Any(item =>
+            Tenures().Where(item => item.Staff.Id == id && item.StartDate.Date <= day.Date).Any(item =>
             {
                 Date end = ExtensionsFor(item, day).Select(term => term.EndDate.Date).DefaultIfEmpty(item.EndDate.Date).Last();
-                return end <= day.Date && day.Date < end.AddDays(DepartureCooldown) &&
-                    !contractChanges.Any(change => change.dismissed && change.startTicks == item.StartDate.Ticks &&
-                        change.staffId == id && change.Day <= end);
+                Date dismissed = contractChanges.Where(change => change.dismissed && change.startTicks == item.StartDate.Ticks &&
+                    change.staffId == id).Select(change => change.Day).DefaultIfEmpty(end).Min();
+                Date retired = RetirementEnding(item, day, beforeRetirement: false) ?? end;
+                Date departure = new Date(Math.Min(end.Ticks, Math.Min(dismissed.Ticks, retired.Ticks)));
+                return departure <= day.Date && day.Date < CooldownEnd(id, departure, day);
             });
 
         internal string RenewalBlock(int id, Date day) => RenewalReason(id, day, restoring: false);
@@ -223,7 +229,7 @@ namespace ESportsClub.Club
                     if (warning > after && warning <= day && CurrentTerms(tenure, warning)?.EndDate == term.EndDate)
                         AddContractNotice(id, warning, NoticeKind.Expiring);
                     if (expires > after && expires <= day && CurrentTerms(tenure, expires.AddDays(-1))?.EndDate == term.EndDate &&
-                        OpenTenure(id, expires) == null)
+                        OpenTenure(id, expires, beforeRetirement: true) == null)
                         AddContractNotice(id, expires, NoticeKind.Left);
                 }
                 if (oldPrimaryThrough != default && oldPrimaryThrough >= tenure.EndDate.Date &&
@@ -238,11 +244,13 @@ namespace ESportsClub.Club
         {
             advancesThrough = (contractsThrough == default ? league.OpeningDate : contractsThrough).Ticks,
             oldStaffThrough = oldPrimaryThrough.Ticks,
+            retirementFromTicks = RetirementStart.Ticks,
             changes = contractChanges.ToArray(), notices = contractNotices.ToArray()
         };
 
         private ContractChange[] RestoreContractHeader(SavedContracts saved, Date day)
         {
+            RestoreRetirementCutover(saved?.retirementFromTicks ?? 0, day);
             if (saved == null || saved.advancesThrough == 0)
             {
                 // Earlier v1 versions kept the opening staff indefinitely. Keep their history through load day.

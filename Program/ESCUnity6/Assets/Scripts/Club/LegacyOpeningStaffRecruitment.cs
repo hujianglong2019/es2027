@@ -160,13 +160,22 @@ namespace ESportsClub.Club
             var random = new Random(unchecked(seed * 397 ^ method.Id * 18749 ^ day));
             int spread = method.Maximum - method.Minimum;
             int amount = spread == 0 ? method.Minimum : method.Minimum + random.Next() % spread;
-            var employed = league.StaffOn(method.Role, EndsOn(campaign)).Select(item => item.Staff.Id).ToHashSet();
-            var pool = method.Pool.Where(id => !employed.Contains(id)).ToList();
+            Date resultDay = EndsOn(campaign);
+            // Original RecruitResult runs before the day's staff updates and yearly retirement check.
+            var employed = league.StaffOn(method.Role, resultDay.AddDays(-1)).Select(item => item.Staff.Id).ToHashSet();
+            bool Available(int id) => !employed.Contains(id) && !RetiredWhenDrawing(id, resultDay);
+            var pool = method.Pool.ToList();
+            if (amount >= pool.Count)
+                return pool.Where(Available).ToArray();
             var result = new List<int>(amount);
-            while (result.Count < amount && pool.Count > 0)
+            for (int attempt = 0; attempt < amount && pool.Count > 0; attempt++)
             {
                 int index = random.Next() % pool.Count;
-                result.Add(pool[index]);
+                int id = pool[index];
+                if (Available(id))
+                    result.Add(id);
+                else if (amount < pool.Count)
+                    amount++;
                 pool.RemoveAt(index);
             }
             return result.ToArray();
@@ -194,6 +203,8 @@ namespace ESportsClub.Club
         internal int Patience(Staff staff, Date day)
         {
             Date window = league.GetCareerSeasonStart(day);
+            while (window >= league.OpeningDate && RetiredWhenDrawing(staff.Id, window))
+                window = league.GetCareerSeasonStart(window.AddDays(-1));
             return staff.Patience - offers.Count(item => item.staff == staff.Id && !item.accepted && item.Day >= window && item.Day <= day.Date) -
                 contractChanges.Count(item => item.staffId == staff.Id && !item.dismissed && !item.accepted &&
                     item.Day >= window && item.Day <= day.Date);
@@ -207,6 +218,8 @@ namespace ESportsClub.Club
             var method = MethodFor(report);
             if (league.StaffOn(method.Role, day).Count() >= league.StaffCapacity(method.Role, day))
                 return method.RoleName + "席位已满。";
+            if (IsRetired(id, day))
+                return "该职员目前已退休。";
             if (RecentlyDeparted(id, day))
                 return "该职员刚刚离职，暂不接受报价。";
             var staff = Candidate(id);
@@ -316,7 +329,8 @@ namespace ESportsClub.Club
                 var staff = Candidate(item.staff);
                 if (Patience(staff, item.Day) <= 0 || IsHired(item.staff, item.Day) || !MeetsTeamClaims(staff, item.Day) ||
                     league.StaffOn(method.Role, item.Day).Count() >= league.StaffCapacity(method.Role, item.Day) ||
-                    item.accepted != Accepts(staff, item.salary, item.seasons, item.penalty) || (item.order != 0 && RecentlyDeparted(item.staff, item.Day)))
+                    item.accepted != Accepts(staff, item.salary, item.seasons, item.penalty) ||
+                    IsRetired(item.staff, item.Day) || (item.order != 0 && RecentlyDeparted(item.staff, item.Day)))
                     throw new InvalidDataException("A saved staff offer cannot be settled.");
                 offers.Add(item);
                 if (item.accepted)

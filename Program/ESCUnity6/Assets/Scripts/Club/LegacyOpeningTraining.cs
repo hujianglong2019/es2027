@@ -274,7 +274,8 @@ namespace ESportsClub.Club
                 var members = league.AllPlayerMembers.OrderBy(member => member.Id).ToArray();
                 foreach (int id in active.Keys.Except(members.Select(member => member.Id)).ToArray())
                     active.Remove(id);
-                var availableCoaches = league.CoachesOn(through).Select(item => item.Staff.Id).ToHashSet();
+                var availableCoaches = league.StaffBeforeRetirementOn(LegacyOpeningStaff.Role.Coach, through)
+                    .Select(item => item.Staff.Id).ToHashSet();
                 foreach (var course in active.Values)
                     if (course.WithCoach && !availableCoaches.Contains(course.CoachId))
                         course.CoachId = 0;
@@ -308,6 +309,9 @@ namespace ESportsClub.Club
                 }
                 if (completions.Count != 0 && league.Settings.IsEmailEnabled(Email.PlayerTrainingResult))
                     reports.Add(new Report(through, completions.ToArray()));
+                foreach (var course in active.Values)
+                    if (course.WithCoach && league.StaffRecruitment.RetiresOn(course.CoachId, through))
+                        course.CoachId = 0;
                 league.Aging.AdvanceOn(through);
                 league.Injuries.AdvanceTo(through);
             }

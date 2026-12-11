@@ -74,7 +74,7 @@ namespace ESportsClub.Club
             observer.edit.gameObject.SetActive(visible);
         }
 
-        internal void Show(LegacyOpeningStaff.Appointment appointment, DateTime date, bool isCoach)
+        internal void Show(LegacyOpeningStaff.Appointment appointment, DateTime date, bool isCoach, DateTime? birthDate = null)
         {
             var view = isCoach ? coach : observer;
             var staff = appointment.Staff;
@@ -89,8 +89,9 @@ namespace ESportsClub.Club
             coach.scroll.gameObject.SetActive(isCoach);
             observer.scroll.gameObject.SetActive(!isCoach);
             heading.text = view.displayName.text = staff.Name;
-            view.age.text = (date.Year - staff.BirthDate.Year).ToString(CultureInfo.InvariantCulture);
-            view.birth.text = staff.BirthDate.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
+            DateTime birth = birthDate ?? staff.BirthDate;
+            view.age.text = (date.Year - birth.Year).ToString(CultureInfo.InvariantCulture);
+            view.birth.text = birth.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
             view.portrait.sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
             view.nation.text = nationLabels[nation].label;
             bool foundFlag = LegacyRosterPortraits.TryFindNationFlag(staff.Nation, out var flag);

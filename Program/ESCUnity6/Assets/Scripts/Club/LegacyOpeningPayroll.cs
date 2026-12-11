@@ -70,7 +70,9 @@ namespace ESportsClub.Club
 
             var salaries = league.AllPlayerMembers.Select(member =>
                 new Line(member.Draft.PlayerIdentity.Nickname, league.SalaryOn(member, day))).ToList();
-            salaries.AddRange(league.CoachesOn(day).Concat(league.ObserversOn(day))
+            // Original monthly finance runs before the annual staff retirement check.
+            salaries.AddRange(league.StaffBeforeRetirementOn(LegacyOpeningStaff.Role.Coach, day)
+                .Concat(league.StaffBeforeRetirementOn(LegacyOpeningStaff.Role.Observer, day))
                 .Select(staff => new Line(staff.Staff.Name, staff.MonthlySalary)));
             statements.Add(new Statement(day, salaries.ToArray()));
         }

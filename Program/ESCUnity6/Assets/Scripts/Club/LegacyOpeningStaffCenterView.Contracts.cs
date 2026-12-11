@@ -74,8 +74,9 @@ namespace ESportsClub.Club
             profilePerson.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(person.Portrait);
             profilePerson.Find("Head/id").GetComponent<Text>().text = "ID " + person.Id;
             profilePerson.Find("name/name").GetComponent<Text>().text = person.Name;
-            profilePerson.Find("age/age").GetComponent<Text>().text = (day.Year - person.BirthDate.Year).ToString();
-            profilePerson.Find("age/birth").GetComponent<Text>().text = LegacyTitleGameSettings.FormatDate(person.BirthDate);
+            DateTime birth = model.BirthDateOn(person, day);
+            profilePerson.Find("age/age").GetComponent<Text>().text = (day.Year - birth.Year).ToString();
+            profilePerson.Find("age/birth").GetComponent<Text>().text = LegacyTitleGameSettings.FormatDate(birth);
             var flag = profilePerson.Find("nation/img_nation").GetComponent<Image>();
             if (LegacyRosterPortraits.TryFindNationFlag(person.Nation, out var sprite))
                 flag.sprite = sprite;

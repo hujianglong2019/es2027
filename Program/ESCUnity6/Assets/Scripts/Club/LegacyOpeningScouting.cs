@@ -88,7 +88,8 @@ namespace ESportsClub.Club
         {
             var appointment = league.ObserverOn(item.observerId, league.OpeningDate.AddDays(item.startedDay));
             if (appointment is { } original && !league.StaffRecruitment.StaysEmployed(original.Staff.Id,
-                league.OpeningDate.AddDays(item.startedDay), league.OpeningDate.AddDays(day), reportWasDue))
+                league.OpeningDate.AddDays(item.startedDay), league.OpeningDate.AddDays(day),
+                beforeDismissal: reportWasDue, beforeRetirement: reportWasDue))
                 return null;
             return appointment;
         }

@@ -133,7 +133,8 @@ namespace ESportsClub.Club
             {
                 if (project.Status == State.Running)
                 {
-                    if (FindMember(project.MemberId) == null || !league.StaffRecruitment.StaysEmployed(project.CoachId, project.StartedOn, latest))
+                    if (FindMember(project.MemberId) == null || !league.StaffRecruitment.StaysEmployed(
+                        project.CoachId, project.StartedOn, latest, beforeRetirement: true))
                         project.Status = State.Interrupted;
                     else if (project.DueOn <= latest)
                         project.Status = State.Ready;

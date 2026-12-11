@@ -129,7 +129,7 @@ namespace ESportsClub.Club
             var appointment = StaffFor(role);
             card.gameObject.SetActive(appointment.HasValue);
             if (appointment is { } current)
-                card.Show(current.Staff, viewDate);
+                card.Show(current.Staff, viewDate, league.StaffRecruitment.BirthDateOn(current.Staff, viewDate));
         }
 
         private void ShowMembers()
@@ -188,7 +188,7 @@ namespace ESportsClub.Club
                 return;
             }
             playerDetail.SetVisible(false);
-            staffDetail.Show(appointment, viewDate, isCoach);
+            staffDetail.Show(appointment, viewDate, isCoach, league.StaffRecruitment.BirthDateOn(appointment.Staff, viewDate));
         }
 
         private LegacyRosterCard[] CreateMemberCards(int count)

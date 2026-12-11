@@ -34,10 +34,10 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void Show(LegacyOpeningStaff staff, DateTime date)
+        internal void Show(LegacyOpeningStaff staff, DateTime date, DateTime? birthDate = null)
         {
             portrait.sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
-            SetIdentity(staff.Name, date.Year - staff.BirthDate.Year, staff.Nation, hideAbsentFlag: true);
+            SetIdentity(staff.Name, date.Year - (birthDate ?? staff.BirthDate).Year, staff.Nation, hideAbsentFlag: true);
             float rating = staff.Abilities.Average();
             stars.Show(rating, rating);
         }
