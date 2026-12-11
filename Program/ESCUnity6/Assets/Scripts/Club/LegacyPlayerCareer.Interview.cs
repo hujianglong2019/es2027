@@ -60,8 +60,8 @@ namespace ESportsClub.Club
         private static bool IsInterviewNode(string node) => node.StartsWith("interview:", StringComparison.Ordinal);
         private static bool IsSalaryNode(string node) => node.StartsWith("salary:", StringComparison.Ordinal);
         internal bool IsInterviewNarrative => Node is InterviewNode || IsSalaryNode(Node.id);
-        internal int CareerFans => InterviewReward(current).Fans;
-        internal int CareerSalary => Original.salary + (CareerFans >= 100 ? 100 : 0);
+        internal int CareerFans => InterviewReward(current).Fans + StreamFans(current);
+        internal int CareerSalary => Original.salary + (InterviewReward(current).Fans >= 100 ? 100 : 0);
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
 
         private bool StartCareerInterview()
@@ -156,7 +156,7 @@ namespace ESportsClub.Club
                 return false;
 
             if (save.calendar.dayOffset != SalaryDayOffset)
-                return !save.salaryPaid;
+                return save.salaryPaid == (save.calendar.dayOffset > SalaryDayOffset);
             if (save.node == "salary:pay")
                 return false;
             bool mustBePaid = save.node != "calendar:day:transition" &&

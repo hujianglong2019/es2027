@@ -17,7 +17,8 @@ namespace ESportsClub.Club
         private LegacyPlayerCareer lastCareer;
         private float blackoutTarget;
         private readonly Button advance;
-        private readonly Button[] choices = new Button[3];
+        private Text stressAmount;
+        private readonly Button[] choices = new Button[6];
 
         internal LegacyPlayerCareerQualifierView(Transform parent, Font font, Action<int> move)
         {
@@ -65,7 +66,7 @@ namespace ESportsClub.Club
             foreach (var graphic in stressReceipt.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
             value.Find("Title").GetComponent<Text>().text = "压力增加";
-            value.Find("Value").GetComponent<Text>().text = "+70";
+            stressAmount = value.Find("Value").GetComponent<Text>();
 
             var input = Rect("Advance Player Career Qualifier Story", root, Vector2.zero, Vector2.one);
             var hit = input.gameObject.AddComponent<Image>();
@@ -81,16 +82,26 @@ namespace ESportsClub.Club
         {
             var node = career.Node;
             bool interview = career.IsInterviewNarrative;
+            var april = node as LegacyPlayerCareer.AprilStoryNode;
             bool hasChoices = node.choices is { Length: > 0 };
-            bool stress = node is LegacyPlayerCareer.InterviewNode { stress: > 0 };
-            blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } ? 1 : 0;
+            bool stress = node is LegacyPlayerCareer.InterviewNode { stress: > 0 } || april?.stress == true;
+            if (stress)
+                stressAmount.text = april?.stress == true ? "+20" : "+" + ((LegacyPlayerCareer.InterviewNode)node).stress;
+            blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } || april?.blackout == true ? 1 : 0;
             if (lastCareer != career || node is not LegacyPlayerCareer.InterviewNode)
                 blackout.alpha = blackoutTarget;
             lastCareer = career;
-            advance.name = interview ? "Advance Player Career Interview" : "Advance Player Career Qualifier Story";
+            advance.name = interview ? "Advance Player Career Interview" : april != null
+                ? "Advance Player Career April Story" : "Advance Player Career Qualifier Story";
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
-            string scene = interview ? "PlayerCareer/Coach/base" : node.id switch
+            string scene = april != null ? april.scene switch
+            {
+                4 => "PlayerCareer/Qualifier/scene_4",
+                5 => "PlayerCareer/Qualifier/scene_5",
+                7 => "PlayerCareer/Qualifier/scene_7",
+                _ => "PlayerCareer/Coach/base"
+            } : interview ? "PlayerCareer/Coach/base" : node.id switch
             {
                 var id when id.StartsWith("qualifier:win:noon:", StringComparison.Ordinal) => "PlayerCareer/Qualifier/scene_7",
                 var id when id.StartsWith("qualifier:win:base:", StringComparison.Ordinal) => "PlayerCareer/Coach/base",
@@ -114,7 +125,8 @@ namespace ESportsClub.Club
             for (int index = 0; index < choices.Length; index++)
             {
                 var button = choices[index];
-                button.name = interview ? $"Player Career Interview Answer {index}" : $"Player Career Qualifier Ending Choice {index}";
+                button.name = interview ? $"Player Career Interview Answer {index}" : april != null && node.action != "QualifierEndingOptions"
+                    ? $"Player Career April Choice {index}" : $"Player Career Qualifier Ending Choice {index}";
                 bool available = index < (node.choices?.Length ?? 0);
                 button.gameObject.SetActive(available);
                 if (available)

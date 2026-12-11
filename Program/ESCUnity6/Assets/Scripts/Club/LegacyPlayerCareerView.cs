@@ -408,7 +408,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (career.IsQualifierNarrative || career.IsInterviewNarrative)
+            if (career.IsQualifierNarrative || career.IsInterviewNarrative || career.IsAprilNarrative)
             {
                 SetPanel(null);
                 qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);

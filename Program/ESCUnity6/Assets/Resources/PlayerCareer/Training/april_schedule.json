@@ -1,0 +1,1625 @@
+{
+  "days": [
+    {
+      "offset": 9,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 10,
+      "entry": "april:training:2:intro:2",
+      "exercise": "april:training:2:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 11,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 12,
+      "entry": "april:weekend:morning",
+      "train": false
+    },
+    {
+      "offset": 13,
+      "entry": "april:weekend:morning",
+      "train": false
+    },
+    {
+      "offset": 14,
+      "entry": "april:training:3:intro:2",
+      "exercise": "april:training:3:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 15,
+      "entry": "april:live:6",
+      "train": false
+    },
+    {
+      "offset": 16,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 17,
+      "entry": "april:training:4:intro:2",
+      "exercise": "april:training:4:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 18,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 19,
+      "entry": "april:prelim:morning:6",
+      "train": false
+    },
+    {
+      "offset": 20,
+      "entry": "april:weekend:morning",
+      "train": false
+    }
+  ],
+  "story": [
+    {
+      "id": "april:weekend:morning",
+      "scene": 5,
+      "text": "今天是周末休息日，不安排训练。",
+      "next": [
+        "april:weekend:free"
+      ]
+    },
+    {
+      "id": "april:weekend:free",
+      "scene": 5,
+      "text": "去四处走走放松一下吧。",
+      "next": [
+        "calendar:noon:transition"
+      ]
+    },
+    {
+      "id": "april:training:2:intro:2",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:4"
+      ],
+      "actor": 16,
+      "text": "来来来，都过来，我们讲一下今天的训练内容。"
+    },
+    {
+      "id": "april:training:2:intro:4",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:6"
+      ],
+      "actor": 0,
+      "text": "教练讲解了今天的训练内容，需要和IceSword一起训练打野位向队友进行gank支援的行为。"
+    },
+    {
+      "id": "april:training:2:intro:6",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:8"
+      ],
+      "actor": 18,
+      "text": "哦！{player:nickname}，今天要好好表现啊！"
+    },
+    {
+      "id": "april:training:2:intro:8",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:10"
+      ],
+      "actor": 18,
+      "text": "对了，晚上训练结束去吃……"
+    },
+    {
+      "id": "april:training:2:intro:10",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:12"
+      ],
+      "actor": 18,
+      "text": "哎呦！好疼……"
+    },
+    {
+      "id": "april:training:2:intro:12",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:14"
+      ],
+      "actor": 16,
+      "text": "禁止交头接耳！没有别的事情的话，赶紧进入训练！"
+    },
+    {
+      "id": "april:training:2:intro:14",
+      "scene": 2,
+      "next": [
+        "april:training:2:intro:16"
+      ],
+      "actor": 16,
+      "text": "不想好好练……就赶紧给我滚蛋！"
+    },
+    {
+      "id": "april:training:2:intro:16",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 18,
+      "text": "好啦好啦……知道了。"
+    },
+    {
+      "id": "april:training:2:exercise:2",
+      "scene": 2,
+      "next": [
+        "april:training:2:exercise:4"
+      ],
+      "actor": 18,
+      "text": "{player:nickname}！帮我！搞他！"
+    },
+    {
+      "id": "april:training:2:exercise:4",
+      "scene": 2,
+      "next": [
+        "april:training:2:exercise:10",
+        "april:training:2:exercise:22"
+      ],
+      "choices": [
+        "帮助IceSword",
+        "专注自身"
+      ]
+    },
+    {
+      "id": "april:training:2:exercise:10",
+      "scene": 2,
+      "next": [
+        "april:training:2:exercise:12"
+      ],
+      "actor": 0,
+      "text": "和IceSword一起作战，轻松地击败了对面。"
+    },
+    {
+      "id": "april:training:2:exercise:12",
+      "scene": 2,
+      "next": [
+        "april:training:2:exercise:20"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "april:training:2:exercise:20",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "april:training:2:exercise:22",
+      "scene": 2,
+      "next": [
+        "april:training:2:exercise:24"
+      ],
+      "actor": 0,
+      "text": "奋力对线，稳稳当当赢得了胜利，感觉基础更加夯实了。"
+    },
+    {
+      "id": "april:training:2:exercise:24",
+      "scene": 2,
+      "next": [
+        "april:training:2:exercise:20"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "april:training:3:intro:2",
+      "scene": 2,
+      "next": [
+        "april:training:3:intro:4"
+      ],
+      "actor": 20,
+      "text": "大家麻烦过来集合一下，我代替教练说一下今天的训练内容吧。"
+    },
+    {
+      "id": "april:training:3:intro:4",
+      "scene": 2,
+      "next": [
+        "april:training:3:intro:6"
+      ],
+      "actor": 17,
+      "text": "哦！好的！今天又要和哪些对手搏斗了呢，真是期待！"
+    },
+    {
+      "id": "april:training:3:intro:6",
+      "scene": 2,
+      "next": [
+        "april:training:3:intro:8"
+      ],
+      "actor": 20,
+      "text": "好了不要激动，{player:nickname}今天麻烦你在下路和我练习对我方和地方野区的掌控以及骚扰。"
+    },
+    {
+      "id": "april:training:3:intro:8",
+      "scene": 2,
+      "next": [
+        "april:training:3:intro:10"
+      ],
+      "actor": 20,
+      "text": "至于FFFire就麻烦你在线上盯紧对方的动向。"
+    },
+    {
+      "id": "april:training:3:intro:10",
+      "scene": 2,
+      "next": [
+        "april:training:3:intro:12"
+      ],
+      "actor": 20,
+      "text": "总之，我们今天的训练内容就是打野和线上的情报配合，加油。"
+    },
+    {
+      "id": "april:training:3:intro:12",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 17,
+      "text": "没问题！线上就交给我吧！"
+    },
+    {
+      "id": "april:training:3:exercise:2",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:4"
+      ],
+      "actor": 17,
+      "text": "{player:nickname}！对面线上没有人，注意一下！"
+    },
+    {
+      "id": "april:training:3:exercise:4",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:6"
+      ],
+      "actor": 20,
+      "text": "我这里也没有发现，野区安全。"
+    },
+    {
+      "id": "april:training:3:exercise:6",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:8"
+      ],
+      "actor": 20,
+      "text": "我过去FFFrie那里支援！"
+    },
+    {
+      "id": "april:training:3:exercise:8",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:10"
+      ],
+      "actor": 17,
+      "text": "我中埋伏了！"
+    },
+    {
+      "id": "april:training:3:exercise:10",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:16",
+        "april:training:3:exercise:36"
+      ],
+      "choices": [
+        "支援FFFire",
+        "专注自身"
+      ]
+    },
+    {
+      "id": "april:training:3:exercise:16",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:18"
+      ],
+      "actor": 0,
+      "text": "优势不大，但在FFFire和Watch的协力配合下，赢得了团战。"
+    },
+    {
+      "id": "april:training:3:exercise:18",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:34"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 1179648
+    },
+    {
+      "id": "april:training:3:exercise:34",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "april:training:3:exercise:36",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:38"
+      ],
+      "actor": 0,
+      "text": "专注在对线，提升射手操作上，感觉自身基础能力提高了"
+    },
+    {
+      "id": "april:training:3:exercise:38",
+      "scene": 2,
+      "next": [
+        "april:training:3:exercise:34"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "april:training:4:intro:2",
+      "scene": 2,
+      "next": [
+        "april:training:4:intro:4"
+      ],
+      "actor": 16,
+      "text": "大家都过来一下，我分配下今天你们的训练任务。"
+    },
+    {
+      "id": "april:training:4:intro:4",
+      "scene": 2,
+      "next": [
+        "april:training:4:intro:6"
+      ],
+      "actor": 16,
+      "text": "Watch和Anword，你们两个今天和{player:nickname}一组。"
+    },
+    {
+      "id": "april:training:4:intro:6",
+      "scene": 2,
+      "next": [
+        "april:training:4:intro:8"
+      ],
+      "actor": 16,
+      "text": "{player:nickname}，你负责辅助Anword在线上的发育，Watch继续负责打野。"
+    },
+    {
+      "id": "april:training:4:intro:8",
+      "scene": 2,
+      "next": [
+        "april:training:4:intro:10"
+      ],
+      "actor": 16,
+      "text": "你们三个一组，磨合一下下路gank的配合。"
+    },
+    {
+      "id": "april:training:4:intro:10",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 16,
+      "text": "剩下的人，继续训练对线和英雄的熟练度！就这样！"
+    },
+    {
+      "id": "april:training:4:exercise:2",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:4"
+      ],
+      "actor": 21,
+      "text": "Watch和{player:nickname}，加油。"
+    },
+    {
+      "id": "april:training:4:exercise:4",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:6"
+      ],
+      "actor": 16,
+      "text": "训练的时候不要交头接耳不知道吗！"
+    },
+    {
+      "id": "april:training:4:exercise:6",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:8"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "april:training:4:exercise:8",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:10"
+      ],
+      "actor": 20,
+      "text": "{player:nickname}我这里打野需要支援。"
+    },
+    {
+      "id": "april:training:4:exercise:10",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:12"
+      ],
+      "actor": 21,
+      "text": "啊啊啊……要死了。"
+    },
+    {
+      "id": "april:training:4:exercise:12",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:20",
+        "april:training:4:exercise:32",
+        "april:training:4:exercise:42"
+      ],
+      "choices": [
+        "回应Watch的支援",
+        "治疗Anword，并继续在线上辅助",
+        "视野侦查，并发出gank请求"
+      ]
+    },
+    {
+      "id": "april:training:4:exercise:20",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:22"
+      ],
+      "actor": 0,
+      "text": "帮助Watch清理了我方野区，甚至还抓到了对方打野。"
+    },
+    {
+      "id": "april:training:4:exercise:22",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:30"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 1048576
+    },
+    {
+      "id": "april:training:4:exercise:30",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "april:training:4:exercise:32",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:34"
+      ],
+      "actor": 0,
+      "text": "Anword因为治疗突进塔下，干掉了对方的辅助和射手。"
+    },
+    {
+      "id": "april:training:4:exercise:34",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:30"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 2097152
+    },
+    {
+      "id": "april:training:4:exercise:42",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:44"
+      ],
+      "actor": 0,
+      "text": "Watch进入下路进行gank，成功围杀了对方下路的两人，感觉自己的战术思维上有了提升。"
+    },
+    {
+      "id": "april:training:4:exercise:44",
+      "scene": 2,
+      "next": [
+        "april:training:4:exercise:30"
+      ],
+      "action": "AprilTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "april:live:6",
+      "scene": 2,
+      "next": [
+        "april:live:8"
+      ],
+      "actor": 25,
+      "text": "大家都在吗？"
+    },
+    {
+      "id": "april:live:8",
+      "scene": 2,
+      "next": [
+        "april:live:10"
+      ],
+      "actor": 25,
+      "text": "逗逗鱼平台和我联系，希望和我们合作进行一次线上的直播活动，你们今天有空吗？"
+    },
+    {
+      "id": "april:live:10",
+      "scene": 2,
+      "next": [
+        "april:live:16",
+        "april:live:32"
+      ],
+      "choices": [
+        "没空，要进行训练",
+        "有空，今天刚好放松一下"
+      ],
+      "action": "AprilLiveDecision"
+    },
+    {
+      "id": "april:live:16",
+      "scene": 2,
+      "next": [
+        "april:live:18"
+      ],
+      "actor": 25,
+      "text": "恩，确实是要以训练为重。你们继续加油训练"
+    },
+    {
+      "id": "april:live:18",
+      "scene": 2,
+      "next": [
+        "april:live:20"
+      ],
+      "actor": 0,
+      "text": "拒绝了直播的请求。"
+    },
+    {
+      "id": "april:live:20",
+      "scene": 2,
+      "next": [
+        "april:live:22"
+      ],
+      "actor": 0,
+      "text": "整个战队一起进行了训练。效果十分不错。"
+    },
+    {
+      "id": "april:live:22",
+      "scene": 2,
+      "next": [
+        "april:live:24"
+      ],
+      "actor": 0,
+      "text": "整个战队一起进行了训练。效果十分不错。"
+    },
+    {
+      "id": "april:live:24",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "action": "AprilLiveAward",
+      "award": 40
+    },
+    {
+      "id": "april:live:32",
+      "scene": 2,
+      "next": [
+        "april:live:34"
+      ],
+      "actor": 25,
+      "text": "恩，适当的调节也是必要的。好好加油，要让观众对我们战队有个好印象！"
+    },
+    {
+      "id": "april:live:34",
+      "scene": 2,
+      "next": [
+        "april:live:40"
+      ],
+      "actor": 0,
+      "text": "那大家准备一下，我让化妆师给大家简单化个妆，一会我们就开始了。"
+    },
+    {
+      "id": "april:live:40",
+      "scene": 2,
+      "next": [
+        "april:live:42"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "april:live:42",
+      "scene": 2,
+      "next": [
+        "april:live:52"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "直播开始了。已经有不少观众进入了直播间。"
+    },
+    {
+      "id": "april:live:52",
+      "scene": 2,
+      "next": [
+        "april:live:59"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "接下来准备表演什么呢？"
+    },
+    {
+      "id": "april:live:59",
+      "scene": 2,
+      "next": [
+        "april:live:88",
+        "april:live:101",
+        "april:live:132",
+        "april:live:147",
+        "april:live:162",
+        "april:live:177"
+      ],
+      "blackout": true,
+      "choices": [
+        "聊一聊一些战队趣事",
+        "聊聊近期热点新闻(社会属性[德]达到1级)",
+        "挑战快速问答(社会属性[智]达到1级)",
+        "直播运动锻炼(社会属性[体]达到1级)",
+        "翻唱几首歌曲(社会属性[美]达到1级)",
+        "展示泡面新吃法(社会属性[劳]达到1级)"
+      ],
+      "action": "AprilLivePerformance"
+    },
+    {
+      "id": "april:live:88",
+      "scene": 2,
+      "next": [
+        "april:live:90"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "直播的效果一般般，增加了一些观众。"
+    },
+    {
+      "id": "april:live:90",
+      "scene": 2,
+      "next": [
+        "april:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 40
+    },
+    {
+      "id": "april:live:95",
+      "scene": 2,
+      "next": [
+        "april:live:52",
+        "april:live:188"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "……",
+      "action": "AprilLiveFinishRound"
+    },
+    {
+      "id": "april:live:101",
+      "scene": 2,
+      "next": [
+        "april:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "april:live:103",
+      "scene": 2,
+      "next": [
+        "april:live:105"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "因为能力出色，直播的效果很好。直播间的观众增加了！"
+    },
+    {
+      "id": "april:live:105",
+      "scene": 2,
+      "next": [
+        "april:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 100
+    },
+    {
+      "id": "april:live:119",
+      "scene": 2,
+      "next": [
+        "april:live:121"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "april:live:121",
+      "scene": 2,
+      "next": [
+        "april:live:123"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "因为能力不够，直播搞砸了……直播间的观众减少了！"
+    },
+    {
+      "id": "april:live:123",
+      "scene": 2,
+      "next": [
+        "april:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 20,
+      "stress": true
+    },
+    {
+      "id": "april:live:132",
+      "scene": 2,
+      "next": [
+        "april:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "april:live:147",
+      "scene": 2,
+      "next": [
+        "april:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "april:live:162",
+      "scene": 2,
+      "next": [
+        "april:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "april:live:177",
+      "scene": 2,
+      "next": [
+        "april:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "april:live:188",
+      "scene": 2,
+      "next": [
+        "april:live:190"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "一段时间后结束了这次直播。"
+    },
+    {
+      "id": "april:live:190",
+      "scene": 2,
+      "next": [
+        "april:live:192"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "感谢你们的支持。期待我们的下次合作。"
+    },
+    {
+      "id": "april:live:192",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "blackout": true,
+      "action": "AprilContinue"
+    },
+    {
+      "id": "april:prelim:morning:6",
+      "scene": 4,
+      "next": [
+        "april:prelim:morning:8"
+      ],
+      "actor": 0,
+      "text": "今天赛场的人虽然不是很多，但仍然有一些观众在看台上看着。"
+    },
+    {
+      "id": "april:prelim:morning:8",
+      "scene": 4,
+      "next": [
+        "april:prelim:morning:10"
+      ],
+      "actor": 0,
+      "text": "稍微有些紧张……"
+    },
+    {
+      "id": "april:prelim:morning:10",
+      "scene": 4,
+      "next": [
+        "april:prelim:morning:12"
+      ],
+      "actor": 16,
+      "text": "别紧张……"
+    },
+    {
+      "id": "april:prelim:morning:12",
+      "scene": 4,
+      "next": [
+        "april:prelim:morning:14"
+      ],
+      "actor": 0,
+      "text": "{npc:16:name}稍微安抚了一下大家的情绪，然后走出了玻璃房。"
+    },
+    {
+      "id": "april:prelim:morning:14",
+      "scene": 4,
+      "next": [
+        "april:prelim:morning:16"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "april:prelim:morning:16",
+      "scene": 4,
+      "next": [
+        "april:prelim:lineup"
+      ],
+      "actor": 0,
+      "text": "随着倒计时的终止，比赛开始了。"
+    },
+    {
+      "id": "april:prelim:win:6",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:8"
+      ],
+      "actor": 0,
+      "text": "敌方的水晶承受不住最后的进攻，轰然倒塌……"
+    },
+    {
+      "id": "april:prelim:win:8",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:10"
+      ],
+      "actor": 0,
+      "text": "比赛胜利！"
+    },
+    {
+      "id": "april:prelim:win:10",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:12"
+      ],
+      "actor": 0,
+      "text": "赢了！{playerteam:name}赢了！"
+    },
+    {
+      "id": "april:prelim:win:12",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:14"
+      ],
+      "actor": 0,
+      "text": "大家都很兴奋，互相拥抱着庆祝胜利……"
+    },
+    {
+      "id": "april:prelim:win:14",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:16"
+      ],
+      "actor": 16,
+      "text": "好了，大家稍微冷静一下。"
+    },
+    {
+      "id": "april:prelim:win:16",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:18"
+      ],
+      "actor": 16,
+      "text": "出去和对手握手吧。"
+    },
+    {
+      "id": "april:prelim:win:18",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:20"
+      ],
+      "actor": 0,
+      "text": "和对手握手之后，经过短暂的颁奖仪式……"
+    },
+    {
+      "id": "april:prelim:win:20",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:22"
+      ],
+      "actor": 0,
+      "text": "比赛便落幕了。"
+    },
+    {
+      "id": "april:prelim:win:22",
+      "scene": 4,
+      "next": [
+        "april:prelim:win:24"
+      ],
+      "actor": 25,
+      "text": "嗯，今天的胜利很难得，说明我们的努力没有白费。"
+    },
+    {
+      "id": "april:prelim:win:24",
+      "scene": 4,
+      "next": [
+        "april:prelim:noon"
+      ],
+      "actor": 25,
+      "text": "今天晚上就庆祝一下吧。"
+    },
+    {
+      "id": "april:prelim:meal:6",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:8"
+      ],
+      "actor": 0,
+      "text": "随着一声“干杯”，庆功聚会算是开始了。"
+    },
+    {
+      "id": "april:prelim:meal:8",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:10"
+      ],
+      "actor": 25,
+      "text": "作为我们职业生涯的首胜，今天好好吃喝一顿吧。"
+    },
+    {
+      "id": "april:prelim:meal:10",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:12"
+      ],
+      "actor": 25,
+      "text": "我还有些其他事情要忙，你们好好聚一聚好了。"
+    },
+    {
+      "id": "april:prelim:meal:12",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:14"
+      ],
+      "actor": 16,
+      "text": "嗯，你们年轻人聚会，我就不耽误你们的气氛了，好好玩。"
+    },
+    {
+      "id": "april:prelim:meal:14",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:16"
+      ],
+      "actor": 16,
+      "text": "但是别喝太多啊，下周训练宿醉可不行。"
+    },
+    {
+      "id": "april:prelim:meal:16",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:18"
+      ],
+      "actor": 0,
+      "text": "{npc:25:name}和{npc:16:name}离开了烧烤摊。"
+    },
+    {
+      "id": "april:prelim:meal:18",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:20"
+      ],
+      "actor": 0,
+      "text": "作为队长，要不要起头敬酒呢？"
+    },
+    {
+      "id": "april:prelim:meal:20",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:26",
+        "april:prelim:meal:62"
+      ],
+      "choices": [
+        "起头敬酒。",
+        "还是算了吧……"
+      ]
+    },
+    {
+      "id": "april:prelim:meal:26",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:28"
+      ],
+      "actor": 17,
+      "text": "哈哈，敬队长！以后我们要再接再厉啊！"
+    },
+    {
+      "id": "april:prelim:meal:28",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:30"
+      ],
+      "actor": 0,
+      "text": "{npc:17:nickname}大口干掉了杯中酒，一下子有些上头，众人都笑了起来。"
+    },
+    {
+      "id": "april:prelim:meal:30",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:32"
+      ],
+      "actor": 18,
+      "text": "我干了，你随意！"
+    },
+    {
+      "id": "april:prelim:meal:32",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:34"
+      ],
+      "actor": 18,
+      "text": "不过我不能喝太多啊……明天还要去网吧刷副本呢。"
+    },
+    {
+      "id": "april:prelim:meal:34",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:36"
+      ],
+      "actor": 0,
+      "text": "考虑到第二天的生活，也没有喝的太快。"
+    },
+    {
+      "id": "april:prelim:meal:36",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:38"
+      ],
+      "actor": 19,
+      "text": "{player:nickname}干杯！"
+    },
+    {
+      "id": "april:prelim:meal:38",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:40"
+      ],
+      "actor": 0,
+      "text": "{npc:19:nickname}喝得挺快的，或许和他身材的原因有关吧……"
+    },
+    {
+      "id": "april:prelim:meal:40",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:42"
+      ],
+      "actor": 21,
+      "text": "呃，我有些不胜酒力，就不干杯了。"
+    },
+    {
+      "id": "april:prelim:meal:42",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:44"
+      ],
+      "actor": 0,
+      "text": "和{npc:21:nickname}轻轻碰了下杯，他也只是稍微喝了几小口。"
+    },
+    {
+      "id": "april:prelim:meal:44",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:46"
+      ],
+      "actor": 0,
+      "text": "又看了看{npc:20:nickname}……"
+    },
+    {
+      "id": "april:prelim:meal:46",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:48"
+      ],
+      "actor": 20,
+      "text": "我就算了，个人原因，酒精过敏来着……"
+    },
+    {
+      "id": "april:prelim:meal:48",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:50"
+      ],
+      "actor": 18,
+      "text": "那就喝汽水，饮料代酒，怎么也要喝一杯！"
+    },
+    {
+      "id": "april:prelim:meal:50",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:52"
+      ],
+      "actor": 0,
+      "text": "在{npc:18:nickname}的起哄下，{npc:20:nickname}倒了一杯汽水，互相碰了一杯。"
+    },
+    {
+      "id": "april:prelim:meal:52",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:54"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "april:prelim:meal:54",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:56"
+      ],
+      "actor": 0,
+      "text": "大吃大喝了一顿，最后喝得有些飘了。"
+    },
+    {
+      "id": "april:prelim:meal:56",
+      "scene": 7,
+      "next": [
+        "april:prelim:next"
+      ],
+      "actor": 0,
+      "text": "希望第二天不会宿醉……"
+    },
+    {
+      "id": "april:prelim:meal:62",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:64"
+      ],
+      "actor": 0,
+      "text": "没有主动站起来敬酒，但最后被大家灌醉了。"
+    },
+    {
+      "id": "april:prelim:meal:64",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:66"
+      ],
+      "actor": 0,
+      "text": "总感觉眼前有好几种颜色在飘……想要抓住它……"
+    },
+    {
+      "id": "april:prelim:meal:66",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:68"
+      ],
+      "actor": 0,
+      "text": "抓住哪种颜色呢？"
+    },
+    {
+      "id": "april:prelim:meal:68",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:76",
+        "april:prelim:meal:82",
+        "april:prelim:meal:88"
+      ],
+      "choices": [
+        "黄色",
+        "红色",
+        "白色"
+      ]
+    },
+    {
+      "id": "april:prelim:meal:76",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:78"
+      ],
+      "actor": 0,
+      "text": "酒喝得太多，最后扶着{npc:21:nickname}回到了{base}……"
+    },
+    {
+      "id": "april:prelim:meal:78",
+      "scene": 7,
+      "next": [
+        "april:prelim:next"
+      ],
+      "action": "AprilPrelimRelations",
+      "award": 21
+    },
+    {
+      "id": "april:prelim:meal:82",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:84"
+      ],
+      "actor": 0,
+      "text": "酒喝得太多，最后和{npc:18:nickname}互相搀着回到了{base}……"
+    },
+    {
+      "id": "april:prelim:meal:84",
+      "scene": 7,
+      "next": [
+        "april:prelim:next"
+      ],
+      "action": "AprilPrelimRelations",
+      "award": 18
+    },
+    {
+      "id": "april:prelim:meal:88",
+      "scene": 7,
+      "next": [
+        "april:prelim:meal:90"
+      ],
+      "actor": 0,
+      "text": "酒喝得太多，被{npc:17:nickname}搀着回到了{base}……"
+    },
+    {
+      "id": "april:prelim:meal:90",
+      "scene": 7,
+      "next": [
+        "april:prelim:next"
+      ],
+      "action": "AprilPrelimRelations",
+      "award": 17
+    },
+    {
+      "id": "april:prelim:loss:2",
+      "scene": 4,
+      "next": [
+        "april:prelim:loss:4"
+      ],
+      "actor": 0,
+      "text": "比赛输了……"
+    },
+    {
+      "id": "april:prelim:loss:4",
+      "scene": 4,
+      "next": [
+        "april:prelim:loss:6"
+      ],
+      "actor": 0,
+      "text": "赛场上的大家情绪都不是很好……"
+    },
+    {
+      "id": "april:prelim:loss:6",
+      "scene": 4,
+      "next": [
+        "april:prelim:loss:12"
+      ],
+      "actor": 0,
+      "text": "所有人都默默地回到了基地。"
+    },
+    {
+      "id": "april:prelim:loss:12",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:14"
+      ],
+      "actor": 0,
+      "text": "回到基地后，所有人都坐在之前训练的座位上……"
+    },
+    {
+      "id": "april:prelim:loss:14",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:16"
+      ],
+      "actor": 0,
+      "text": "因为{npc:25:name}之前说过，输了一次比赛俱乐部就会解散。"
+    },
+    {
+      "id": "april:prelim:loss:16",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:18"
+      ],
+      "actor": 0,
+      "text": "所以这样一来就全都结束了……"
+    },
+    {
+      "id": "april:prelim:loss:18",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:20"
+      ],
+      "actor": 25,
+      "text": "……"
+    },
+    {
+      "id": "april:prelim:loss:20",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:22"
+      ],
+      "actor": 25,
+      "text": "最终还是输了……"
+    },
+    {
+      "id": "april:prelim:loss:22",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:24"
+      ],
+      "actor": 25,
+      "text": "所以，战队肯定要如期解散了，毕竟我们没能够拿到晋级的名额。"
+    },
+    {
+      "id": "april:prelim:loss:24",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:26"
+      ],
+      "actor": 17,
+      "text": "唉！还是输掉了！"
+    },
+    {
+      "id": "april:prelim:loss:26",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:28"
+      ],
+      "actor": 17,
+      "text": "都怪我……要是之前能……"
+    },
+    {
+      "id": "april:prelim:loss:28",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:30"
+      ],
+      "actor": 18,
+      "text": "这会丧气有什么用啊。"
+    },
+    {
+      "id": "april:prelim:loss:30",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:32"
+      ],
+      "actor": 18,
+      "text": "对了，你接下来打算怎么办？"
+    },
+    {
+      "id": "april:prelim:loss:32",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:34"
+      ],
+      "actor": 17,
+      "text": "回家吧……"
+    },
+    {
+      "id": "april:prelim:loss:34",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:36"
+      ],
+      "actor": 18,
+      "text": "那你呢，{npc:21:nickname}？"
+    },
+    {
+      "id": "april:prelim:loss:36",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:38"
+      ],
+      "actor": 21,
+      "text": "我？回去上学吧。"
+    },
+    {
+      "id": "april:prelim:loss:38",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:40"
+      ],
+      "actor": 19,
+      "text": "嗯……我打算再去别的战队试试。"
+    },
+    {
+      "id": "april:prelim:loss:40",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:42"
+      ],
+      "actor": 19,
+      "text": "{npc:18:nickname}，你总问别人，自己是怎么打算的？"
+    },
+    {
+      "id": "april:prelim:loss:42",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:44"
+      ],
+      "actor": 18,
+      "text": "随便啊，我再去找份工作就好了，就像以前一样。"
+    },
+    {
+      "id": "april:prelim:loss:44",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:46"
+      ],
+      "actor": 20,
+      "text": "嗯，大家都有自己的决定就好。"
+    },
+    {
+      "id": "april:prelim:loss:46",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:48"
+      ],
+      "actor": 20,
+      "text": "我接下来也要回到老家了，毕竟都这个年纪了……"
+    },
+    {
+      "id": "april:prelim:loss:48",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:50"
+      ],
+      "actor": 0,
+      "text": "看来大家都有自己的打算了……"
+    },
+    {
+      "id": "april:prelim:loss:50",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:52"
+      ],
+      "actor": 0,
+      "text": "这个时候，教练走了进来。"
+    },
+    {
+      "id": "april:prelim:loss:52",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:54"
+      ],
+      "actor": 16,
+      "text": "这次比赛可惜了……"
+    },
+    {
+      "id": "april:prelim:loss:54",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:56"
+      ],
+      "actor": 16,
+      "text": "不过这个战队也因此告一段落了。"
+    },
+    {
+      "id": "april:prelim:loss:56",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:58"
+      ],
+      "actor": 16,
+      "text": "嗯……{player:nickname}有什么打算吗？"
+    },
+    {
+      "id": "april:prelim:loss:58",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:60"
+      ],
+      "actor": 0,
+      "text": "和{npc:16:name}说了自己的想法……"
+    },
+    {
+      "id": "april:prelim:loss:60",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:62"
+      ],
+      "actor": 16,
+      "text": "好吧，自己做的决定就不要放弃，以后加油吧。"
+    },
+    {
+      "id": "april:prelim:loss:62",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:69"
+      ],
+      "actor": 0,
+      "text": "俱乐部就这样解散了……"
+    },
+    {
+      "id": "april:prelim:loss:69",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:71"
+      ],
+      "actor": 0,
+      "text": "再接下来，就是另外一个故事了……"
+    },
+    {
+      "id": "april:prelim:loss:71",
+      "scene": 2,
+      "next": [
+        "april:prelim:loss:options"
+      ],
+      "actor": 0,
+      "text": "游戏结束"
+    },
+    {
+      "id": "april:prelim:loss:options",
+      "action": "QualifierEndingOptions",
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ],
+      "next": [
+        "april:prelim:loss:options",
+        "april:prelim:loss:options",
+        "april:prelim:loss:options"
+      ],
+      "scene": 2,
+      "blackout": true
+    },
+    {
+      "id": "april:prelim:noon",
+      "action": "CareerCalendarTransition",
+      "next": []
+    },
+    {
+      "id": "april:prelim:next",
+      "action": "AprilPrelimNextDay",
+      "next": []
+    },
+    {
+      "id": "april:training:start02",
+      "next": [
+        "april:training:start03"
+      ],
+      "text": "使用英雄： {training:hero} 开始了训练。",
+      "scene": 2
+    },
+    {
+      "id": "april:training:start03",
+      "next": [
+        "calendar:train:end01"
+      ],
+      "text": "训练进行中......",
+      "scene": 2,
+      "action": "AprilTrainingExercise"
+    }
+  ]
+}

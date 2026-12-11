@@ -43,7 +43,7 @@ namespace ESportsClub.Club
         internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder;
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
             !HasPendingLadder && (CareerDayOffset < QualifierDayOffset ||
-                CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < SalaryDayOffset);
+                CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -71,9 +71,10 @@ namespace ESportsClub.Club
             CareerDayOffset == QualifierDayOffset &&
             QualifiedForPreliminaries && AdvanceCalendarDay();
 
-        private bool AdvanceCalendarDay()
+        private bool AdvanceCalendarDay() => AdvanceCalendarDay(current);
+
+        private bool AdvanceCalendarDay(Checkpoint next)
         {
-            var next = current;
             var previousDays = next.calendar.priorTrainingHeroes ?? Array.Empty<int>();
             if (next.calendar.training.settled)
                 next.calendar.priorTrainingHeroes = previousDays.Append(next.calendar.training.hero).ToArray();
@@ -95,8 +96,10 @@ namespace ESportsClub.Club
                 "calendar:day:transition" when CareerDayOffset == QualifierDayOffset => QualifierMorning,
                 "calendar:day:transition" when CareerDayOffset == QualifierWeekendOffset => "qualifier:next-morning",
                 "calendar:day:transition" when CareerDayOffset == SalaryDayOffset => SalaryMorning,
+                "calendar:day:transition" when CareerDayOffset > SalaryDayOffset => AprilDay(CareerDayOffset)?.entry,
                 "calendar:day:transition" => CareerCalendar.authoredDays[CareerDayOffset - 1],
                 "qualifier:win:noon" => "qualifier:win:noon:story",
+                "april:prelim:noon" => "april:prelim:meal:6",
                 "calendar:noon:transition" => "calendar:noon:free",
                 "calendar:evening:transition" => "evening3:free",
                 _ => null
@@ -131,7 +134,7 @@ namespace ESportsClub.Club
             var next = current;
             next.calendar.training = session;
             if (destination == "calendar:train:start02" && next.calendar.dayOffset != 1)
-                destination = "calendar:train:common02";
+                destination = AprilDay(next.calendar.dayOffset)?.exercise != null ? "april:training:start02" : "calendar:train:common02";
             Commit(next, destination);
         }
 
@@ -165,10 +168,10 @@ namespace ESportsClub.Club
                     calendar.ladderBaseline == 0 && calendar.trainingReward == 0 && history.Length == 0 &&
                     calendar.training.Equals(default(TrainingProgress));
 
-            if (calendar.dayOffset < 1 || calendar.dayOffset > SalaryDayOffset ||
+            if (calendar.dayOffset < 1 || calendar.dayOffset > AprilAfterPrelimDay ||
                 calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
                 calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
-                history.Length != Math.Min(calendar.dayOffset - 1, CareerCalendar.authoredDays.Length) ||
+                history.Length != PriorCalendarTrainingCount(calendar.dayOffset) ||
                 history.Any(id => !Training.heroes.Any(hero => hero.id == id)))
                 return false;
 
@@ -186,6 +189,27 @@ namespace ESportsClub.Club
 
             if (calendar.dayOffset == SalaryDayOffset && IsSalaryNode(save.node))
                 return calendar.training.Equals(default(TrainingProgress));
+            if (calendar.dayOffset > SalaryDayOffset)
+            {
+                if (calendar.dayOffset == AprilPrelimDay)
+                    return calendar.training.Equals(default(TrainingProgress)) &&
+                        (save.node == "calendar:day:transition" || save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal));
+                if (save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal))
+                    return false;
+                if (!AprilTrainingDay(calendar.dayOffset))
+                    return calendar.training.Equals(default(TrainingProgress)) && (save.node is "calendar:day:transition" or
+                        "calendar:noon:transition" or "calendar:noon:free" or "calendar:evening:transition" or "evening3:free" ||
+                        IsEveningPracticeNode(save.node) || CalendarEveningState(save.node) || IsAprilStory(save.node));
+                if (IsAprilStory(save.node))
+                {
+                    string prefix = AprilDay(calendar.dayOffset)?.entry;
+                    if (prefix == null || !prefix.StartsWith("april:training:", StringComparison.Ordinal))
+                        return false;
+                    return save.node.Contains(":intro:", StringComparison.Ordinal) ? calendar.training.Equals(default(TrainingProgress)) :
+                        calendar.training.plan == Training.plan.id && Training.heroes.Any(hero => hero.id == calendar.training.hero) &&
+                        !calendar.training.charged && !calendar.training.settled;
+                }
+            }
 
             if (!IsCareerCalendarNode(save.node) && save.node != "evening3:free" && !IsEveningPracticeNode(save.node))
                 return false;

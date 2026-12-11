@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        private const int AprilPrelimOpponentId = 9902;
+        private const string AprilPrelimLineup = AprilPrelimPrefix + "lineup";
+        private const string AprilPrelimResult = AprilPrelimPrefix + "result";
+        private const string AprilPrelimWin = AprilPrelimPrefix + "win:6";
+        private const string AprilPrelimLoss = AprilPrelimPrefix + "loss:2";
+
+        private static readonly Lazy<PracticeDefinition> AprilPrelimSource = new(() =>
+        {
+            var team = JsonUtility.FromJson<PracticeDefinition>(
+                Resources.Load<TextAsset>("PlayerCareer/Qualifier/preliminary_team").text);
+            team.squad = Practice.squad;
+            team.preferenceNotes = Practice.preferenceNotes;
+            team.banSides = Practice.banSides;
+            team.pickOrder = Practice.pickOrder;
+            return team;
+        });
+
+        private static readonly StoryNode[] AprilPrelimMatchNodes =
+        {
+            PracticeNode("lineup", "PracticeLineup", "preferences", AprilPrelimPrefix),
+            PracticeNode("preferences", "PracticePreferences", "draft", AprilPrelimPrefix),
+            PracticeNode("draft", "PracticeTutorial", "duty", AprilPrelimPrefix),
+            PracticeNode("duty", "PracticeDuty", "talents", AprilPrelimPrefix),
+            PracticeNode("talents", "PracticeTalents", "tactics", AprilPrelimPrefix),
+            PracticeNode("tactics", "PracticeTactics", "chess", AprilPrelimPrefix),
+            PracticeNode("chess", "PracticeChess", "result", AprilPrelimPrefix),
+            PracticeNode("result", "PracticeResult", "win:6", AprilPrelimPrefix)
+        };
+
+        private static bool IsAprilPrelimMatchNode(string node) =>
+            node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) && AprilPrelimMatchNodes.Any(stage => stage.id == node);
+
+        private bool BeginAprilPreliminary()
+        {
+            if (CareerDayOffset != AprilPrelimDay || !QualifiedForPreliminaries || current.april.preliminary.seed != 0)
+                return false;
+            var next = current;
+            SaveOpeningMatch(ref next);
+            next.practice = new PracticeProgress { opponent = AprilPrelimOpponentId, lineup = EveningPracticeLineup() };
+            next.practiceResult = default;
+            Commit(next, AprilPrelimLineup);
+            return true;
+        }
+
+        private void ArchiveAprilPrelim(Checkpoint next)
+        {
+            var result = next.practiceResult;
+            var starters = next.practice.lineup.Take(5).ToArray();
+            next.april.preliminary = new QualifierProgress
+            {
+                result = result,
+                seed = next.practice.simulationSeed,
+                hero = PracticeRewardHero,
+                starters = starters,
+                priorLadderGames = LadderHistory.Count,
+                experience = result.Won ? starters.Select(PracticeExperienceReward).ToArray() : new float[starters.Length]
+            };
+            RestoreOpeningMatch(next, result.Won ? AprilPrelimWin : AprilPrelimLoss);
+        }
+
+        private bool RetryAprilPrelim()
+        {
+            if (current.april.preliminary.seed == 0 || current.april.preliminary.result.Won)
+                return false;
+            var next = current;
+            next.april.preliminary = default;
+            Commit(next, AprilDay(AprilPrelimDay).entry);
+            return true;
+        }
+
+        private static bool ValidAprilPrelim(Checkpoint save)
+        {
+            var match = save.april.preliminary;
+            var node = save.node;
+            bool wonStage = save.calendar.dayOffset > AprilPrelimDay || node.StartsWith(AprilPrelimPrefix + "win:", StringComparison.Ordinal) ||
+                node.StartsWith(AprilPrelimPrefix + "meal:", StringComparison.Ordinal) ||
+                node is "april:prelim:noon" or "april:prelim:next";
+            bool lostStage = node.StartsWith(AprilPrelimPrefix + "loss:", StringComparison.Ordinal);
+            if (!wonStage && !lostStage)
+                return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
+                    (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
+                    (match.allocatedAbility?.Length ?? 0) == 0 && match.result.Equals(default(PracticeResultProgress));
+            if (save.calendar.dayOffset < AprilPrelimDay || match.result.Won != wonStage ||
+                !ValidFinishedPractice(match.result, match.seed, QualifierSquad.playerStressLimit) ||
+                match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
+                match.starters is not { Length: 5 } || match.starters.Distinct().Count() != 5 ||
+                !match.starters.All(Original.roster.Append(0).Contains) || match.experience is not { Length: 5 } ||
+                (match.starters.Contains(0) ? !Training.heroes.Any(hero => hero.id == match.hero) : match.hero != 0) ||
+                (match.allocatedAbility?.Length ?? 0) != 0)
+                return false;
+            if (lostStage)
+                return match.experience.All(value => value == 0f);
+            var awards = match.experience.Where(value => value > 0).ToArray();
+            return match.experience.All(value => value >= 0 && value <= float.MaxValue) &&
+                (awards.Length == 0 || awards.All(value =>
+                    Mathf.Approximately(value, PracticeExperiencePool(AprilPrelimSource.Value, true) / awards.Length)));
+        }
+    }
+}

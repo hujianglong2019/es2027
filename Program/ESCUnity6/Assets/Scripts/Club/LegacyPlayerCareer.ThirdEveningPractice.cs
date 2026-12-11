@@ -41,13 +41,13 @@ namespace ESportsClub.Club
             id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
 
         private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) ||
-            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node);
+            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node) || IsAprilStory(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
         internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
             CanVisitEveningCoach && DailyPracticeRemaining > 0;
@@ -63,6 +63,8 @@ namespace ESportsClub.Club
                 return Practice;
             if (id == QualifierOpponentId)
                 return QualifierOpponent;
+            if (id == AprilPrelimOpponentId)
+                return AprilPrelimSource.Value;
             eveningPracticeDefinitions ??= ThirdEvening.practiceTeams.ToDictionary(team => team.id, team => new PracticeDefinition
             {
                 id = team.id, bestOf = 1, name = team.name, logo = Practice.logo, squad = Practice.squad,

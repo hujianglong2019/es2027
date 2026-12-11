@@ -18,7 +18,9 @@ namespace ESportsClub.Editor
             CheckShiftAndEviction();
             CheckSpeedBuff();
             CheckAllies();
-            Debug.Log("Original FFG chess talents passed: 30001 defense, 20001 damage/action, 10001 shift/eviction, 40003 speed, 50004 all allies, and spirit reserves.");
+            CheckCrazyPinkCollision(25201, 1, 2, 18);
+            CheckCrazyPinkCollision(25202, 3, 4, -18);
+            Debug.Log("Original FFG and CrazyPink chess talents passed, including both collisions and their temporary effects.");
         }
 
         private static void CheckDefense()
@@ -138,13 +140,39 @@ namespace ESportsClub.Editor
                 "50004 must not cast again with no available spirit.");
         }
 
-        private static void CheckDamage(Fixture test, uint talent, float roleFactor, int target = 1)
+        private static void CheckCrazyPinkCollision(uint talent, int firstAbility, int secondAbility, float secondChange)
+        {
+            var test = new Fixture(Player(4, talent), Player(14, 0));
+            test.ArrangeAdjacent(new Vector2Int(2, 0));
+            test.Activate(0);
+            Require(test.Board.GetLegalTalentTargets().Count == 0 && !test.Board.TryUseTalent(test.Piece(1).Location),
+                "CrazyPink's collision must reject enemies two tiles away.");
+            test.ArrangeAdjacent(Vector2Int.one);
+            test.Action(1, 60);
+            Require(test.Board.TryUseTalent(test.Piece(1).Location) && test.Board.LastTalent.TalentId == talent &&
+                test.Board.LastTalent.SpiritCost == 50 && test.Piece(0).Spirit == 0 &&
+                test.Piece(1).ActionValue == 12 && test.Random.Floats == 4,
+                "The diagonal collision must spend 50 spirit and roll once for damage, action loss and both modifiers.");
+            CheckDamage(test, talent, 6 * 1.2f, baseDamage: 100);
+            CheckModifiers(-18, secondChange);
+            test.Activate(1);
+            CheckModifiers(-18, secondChange);
+            Require(test.Board.EndTurn(), "The target must be able to finish its first turn with the collision modifiers.");
+            test.Activate(1);
+            CheckModifiers(0, 0);
+
+            void CheckModifiers(float first, float second) =>
+                Require(test.TalentAbilityChange(1, firstAbility) == first && test.TalentAbilityChange(1, secondAbility) == second,
+                    "The original target attributes must remain affected until the second turn preparation.");
+        }
+
+        private static void CheckDamage(Fixture test, uint talent, float roleFactor, int target = 1, float baseDamage = 50)
         {
             var caster = test.Piece(0);
             var enemy = test.Piece(target);
             bool magic = (bool)typeof(LegacyCareerChessCombatStats).GetProperty("IsMagic", Instance)
                 .GetValue(caster.Participant.Combat);
-            float power = 50 + (Stat(caster, 1) + Stat(caster, 2)) * roleFactor;
+            float power = baseDamage + (Stat(caster, 1) + Stat(caster, 2)) * roleFactor;
             float damage = power * (100 / (100 + Stat(enemy, magic ? 4 : 3) * (1 - Stat(caster, magic ? 6 : 5))));
             Require(test.Board.LastAttack is { } hit && hit.SkillId == talent && Mathf.Abs(hit.Damage - damage) < 0.001f,
                 $"Talent {talent} must use its own authored total-attack formula and ordinary physical/magic mitigation without type restraint.");
@@ -188,6 +216,9 @@ namespace ESportsClub.Editor
             internal void Place(int index, Vector2Int location) => Set(index, "Location", location);
             internal void Action(int index, float value) => Set(index, "Action", value);
             internal float Speed(int index) => (float)Field(index, "ActionSpeed").GetValue(actors[index]);
+            internal float TalentAbilityChange(int index, int ability) =>
+                (float)typeof(LegacyCareerChessBoard).GetMethod("TalentAbilityChange", Instance)
+                    .Invoke(Board, new[] { actors[index], ability });
 
             internal (Vector2Int Target, Vector2Int Origin) AdjacentPair(Vector2Int offset)
             {

@@ -149,7 +149,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.setupUnlocked = PracticeSetupUnlocked;
-            string prefix = IsQualifierMatch ? QualifierPrefix : IsEveningPractice ? "evening3:" : "practice:";
+            string prefix = IsAprilPrelimMatchNode(Node.id) ? AprilPrelimPrefix : IsQualifierMatch ? QualifierPrefix : IsEveningPractice ? "evening3:" : "practice:";
             Commit(next, prefix + (stage switch { 1 => "duty", 2 => "talents", _ => "tactics" }));
             return true;
         }
@@ -244,11 +244,11 @@ namespace ESportsClub.Club
 
         private static int SetupStage(string node) => node switch
         {
-            "practice:duty" or "evening3:duty" or "qualifier:duty" => FirstSetupStage,
-            "practice:talents" or "evening3:talents" or "qualifier:talents" => 2,
-            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" => LastSetupStage,
+            "practice:duty" or "evening3:duty" or "qualifier:duty" or "april:prelim:duty" => FirstSetupStage,
+            "practice:talents" or "evening3:talents" or "qualifier:talents" or "april:prelim:talents" => 2,
+            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" or "april:prelim:tactics" => LastSetupStage,
             "practice:chess" or "practice:result" or "evening3:chess" or "evening3:result" or
-                "qualifier:chess" or "qualifier:result" => ChessStage,
+                "qualifier:chess" or "qualifier:result" or "april:prelim:chess" or AprilPrelimResult => ChessStage,
             _ when IsThirdDay(node) && !IsFollowUpMatchNode(node) => ChessStage,
             _ => 0
         };

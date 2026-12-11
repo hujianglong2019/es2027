@@ -67,6 +67,7 @@ namespace ESportsClub.Club
             public LadderProgress ladder;
             public ResearchProgress research;
             public CareerCalendarProgress calendar;
+            public AprilProgress april;
             public QualifierProgress qualifier;
             public InterviewProgress interview;
             public bool salaryPaid;
@@ -113,7 +114,8 @@ namespace ESportsClub.Club
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
                 !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, EveningUnlockedAt(save.node)) ||
-                !ValidEveningPractice(save) || !ValidCareerCalendar(save) || !ValidQualifier(save) || !ValidInterview(save) || !ValidLadder(save) || !ValidResearch(save))
+                !ValidEveningPractice(save) || !ValidCareerCalendar(save) || !ValidQualifier(save) || !ValidInterview(save) ||
+                !ValidApril(save) || !ValidAprilPrelim(save) || !ValidLadder(save) || !ValidResearch(save))
                 return false;
             bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) || IsThirdDay(save.node) ||
                 save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
@@ -136,6 +138,7 @@ namespace ESportsClub.Club
                 .Replace("{salary:sns}", FormatSalary(CareerSalary - Original.salary))
                 .Replace("{nextmatch:dayleft}", (new DateTime(2017, 4, 29) - Date).Days.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Replace("{nextmatch:team}", "CrazyPink").Replace("{nextmatch:top}", "MaHao")
+                .Replace("{base}", "战队基地")
                 .Replace("{training:hero}", TrainedHero?.name)
                 .Replace("{training:stamina}", Training.plan.stamina.ToString(System.Globalization.CultureInfo.InvariantCulture));
             foreach (var actor in actors.Values)
@@ -161,6 +164,8 @@ namespace ESportsClub.Club
             var node = Node;
             if (node is InterviewNode interview)
                 return AdvanceInterview(interview, choice);
+            if (node is AprilStoryNode april)
+                return AdvanceApril(april, choice);
             if (choice == 0)
             {
                 if (node.action == "QualifierNextDay")
@@ -207,10 +212,12 @@ namespace ESportsClub.Club
 
         private void Commit(Checkpoint next, string destination)
         {
-            while (!story[destination].Visible || story[destination].action == SalaryReceipt)
+            while (true)
             {
                 if (story[destination].action == SalaryReceipt)
                     next.salaryPaid = true;
+                else if (!ApplyAprilStoryAction(ref next, destination) && story[destination].Visible)
+                    break;
                 destination = story[destination].next.Single();
             }
             if (destination == "training:result")

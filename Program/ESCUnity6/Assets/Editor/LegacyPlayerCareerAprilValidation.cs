@@ -1,0 +1,201 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Club;
+using ESportsClub.Simulation;
+using UnityEngine;
+
+namespace ESportsClub.Editor
+{
+    public static class LegacyPlayerCareerAprilValidation
+    {
+        private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static readonly Type Qualifier = typeof(LegacyPlayerCareerQualifierValidation);
+        private static readonly DateTime April16 = new(2017, 4, 16);
+
+        public static void Run()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "es2027-career-april-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string path = (string)typeof(LegacyPlayerCareerInterviewValidation).GetMethod("WriteWonWeekend", Static)
+                    .Invoke(null, new object[] { directory });
+                object career = Load(path);
+                Reach(career, April16.AddDays(9), "AprilLiveDecision", path);
+                string livestream = File.ReadAllText(path);
+                int oldFans = Read<int>(career, "CareerFans");
+                float oldExperience = (float)Call(career, "AccumulatedExperience", 0);
+                int salary = Read<int>(career, "CareerSalary");
+
+                Do(career, "Advance", 0);
+                Reach(career, April16.AddDays(9), "CareerCalendarTransition", path);
+                Require(Read<int>(career, "CareerFans") == oldFans &&
+                    Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), oldExperience + 40),
+                    "Declining the 25 April livestream must give only the original 40 experience.");
+
+                File.WriteAllText(path, livestream);
+                career = Load(path);
+                Do(career, "Advance", 1);
+                for (int round = 0; round < 3; round++)
+                {
+                    Reach(career, April16.AddDays(9), "AprilLivePerformance", path);
+                    Require(Read<string[]>(Read<object>(career, "Node"), "choices").Length == 6,
+                        "The original livestream must present all six performances.");
+                    Do(career, "Advance", 0);
+                    career = Load(path);
+                }
+                Reach(career, April16.AddDays(9), "CareerCalendarTransition", path);
+                Require(Read<int>(career, "CareerFans") == oldFans + 120 && Read<int>(career, "CareerSalary") == salary &&
+                    Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), oldExperience),
+                    "Three original safe broadcasts must give 120 fans and leave the previously paid salary unchanged.");
+
+                Reach(career, April16.AddDays(13), "PracticeLineup", path);
+                Require(Read<string>(Read<object>(career, "ActivePracticeOpponent"), "name") == "CrazyPink",
+                    "The 29 April mandatory match must use the real CrazyPink roster.");
+                string lineup = File.ReadAllText(path);
+                VerifyNativeDefeat(career, path);
+                File.WriteAllText(path, lineup);
+                VerifyWinningReceipt(Load(path), path);
+                Debug.Log("April player career passed. Original daily training, livestream, CrazyPink, and next date reloaded.");
+            }
+            finally
+            {
+                foreach (string file in Directory.GetFiles(directory))
+                    File.Delete(file);
+                Directory.Delete(directory);
+            }
+        }
+
+        private static int PreparePreliminary(object career)
+        {
+            Do(career, "ConfirmPracticeLineup");
+            Do(career, "EnterPracticeTutorial");
+            Do(career, "BeginPracticeDraft", 1729);
+            for (int turn = 0; turn < 16; turn++)
+                Do(career, "AdvancePracticeDraft");
+            UnityEngine.Random.InitState(1);
+            for (int step = 0; step < 3; step++)
+                Do(career, "AdvancePracticePreparation");
+            return (int)Call(career, "PreparePracticeSimulationSeed");
+        }
+
+        private static void VerifyNativeDefeat(object career, string path)
+        {
+            int seed = PreparePreliminary(career);
+            career = Load(path);
+            var match = Qualifier.GetMethod("OpenMatch", Static).Invoke(null, new[] { career, (object)seed });
+            Require(Read<LegacyOpeningMobaMatchInput>(match, "Input").Opponent.Starters
+                .Select(p => p.MemberId).SequenceEqual(Enumerable.Range(9002001, 5).Select(id => -id)),
+                "CrazyPink's original five roles must reach the native BO1.");
+            var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+            Require(Read<LegacyMobaMatchClock.Finish>(match, "Result").WinnerSide == 1 && encounters.Count > 0,
+                "The unmodified CrazyPink matchup must complete its witnessed defeat through native chess.");
+            int money = Read<int>(career, "Money");
+            Do(career, "RecordPracticeResult", match);
+            career = Load(path);
+            Require(Node(career, "id") == "april:prelim:loss:2" && Read<int>(career, "Money") == money &&
+                Read<string>(career, "QualifierTitle") == "城市16强",
+                "The actual loss must save the original round title and take the source ending without payout.");
+            Reach(career, April16.AddDays(13), "QualifierEndingOptions", path);
+            Do(career, "TryRetryQualifier");
+            career = Load(path);
+            Require(Node(career, "id") == "april:prelim:morning:6" && Read<bool>(career, "QualifiedForPreliminaries") &&
+                Read<string>(career, "QualifierTitle") != "城市16强",
+                "Retry must restore the 29 April pre-match story and retain the earned FFG qualification.");
+            Debug.Log($"29 April CrazyPink native loss (original lineup), seed {seed}, {encounters.Count} encounters.");
+        }
+
+        private static void VerifyWinningReceipt(object career, string path)
+        {
+            PreparePreliminary(career);
+            int money = Read<int>(career, "Money");
+            object checkpoint = Read<object>(career, "current");
+            // Reuse the native FFG terminal record to exercise the April 29 winner receipt
+            // and checkpoint checks. This does not claim an original CrazyPink victory.
+            object earlierWin = Read<object>(Read<object>(checkpoint, "qualifier"), "result");
+            checkpoint.GetType().GetField("practiceResult", Instance).SetValue(checkpoint, earlierWin);
+            checkpoint.GetType().GetField("node", Instance).SetValue(checkpoint, "april:prelim:result");
+            File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+            career = Load(path);
+            Require(Read<int>(career, "PracticeMoneyReward") == 500 && Read<int>(career, "Money") == money,
+                "The valid winner receipt must show the original 500G without paying before confirmation.");
+            Do(career, "ConfirmPracticeResult");
+            career = Load(path);
+            Require(Read<int>(career, "Money") == money + 500 && Read<string>(career, "QualifierTitle") == "城市16强" &&
+                !(bool)Call(career, "ConfirmPracticeResult"), "The winner receipt must save the original round title and settle exactly once.");
+            Reach(career, April16.AddDays(14), "CareerCalendarTransition", path);
+            Require(Read<int>(career, "Money") == money + 500 &&
+                new[] { 17, 18, 21 }.Sum(member => (int)Call(career, "AprilCompanionRelation", member)) == 20,
+                "The source dinner decision must save one 20-point relationship change and retain the payout.");
+            Debug.Log("29 April winner route passed using the separately witnessed FFG terminal record as a receipt fixture.");
+        }
+
+        private static void Reach(object career, DateTime day, string destination, string path)
+        {
+            for (int step = 0; step < 640; step++)
+            {
+                DateTime date = Read<DateTime>(career, "Date");
+                string action = Node(career, "action"), id = Node(career, "id");
+                if (date == day && action == destination)
+                    return;
+                switch (action)
+                {
+                    case "CareerCalendarTransition": Do(career, "TryContinueCareerCalendarTransition"); break;
+                    case "TrainingPlan": Do(career, "ChooseTrainingPlan", 10001); break;
+                    case "TrainingHero": Do(career, "ChooseTrainingHero", 5); break;
+                    case "TrainingResult":
+                        float before = (float)Call(career, "AccumulatedExperience", 0);
+                        Do(career, "SettleTraining");
+                        float expected = date.Day is 20 or 24 or 27 ? 7.2f : 4f;
+                        Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0) - before, expected),
+                            $"{date:MM/dd} must settle the correct authored training experience.");
+                        break;
+                    case "ThirdEveningFree": Do(career, "TryAdvanceEveningCalendar"); break;
+                    default:
+                        int choice = id == "april:prelim:meal:20" ? 1 : 0;
+                        var choices = Read<string[]>(Read<object>(career, "Node"), "choices");
+                        if (choices is { Length: > 0 } && id.Contains(":exercise:", StringComparison.Ordinal))
+                            choice = choices.Length - 1;
+                        Do(career, "Advance", choice);
+                        break;
+                }
+                object reloaded = Load(path);
+                Require(Node(career, "id") == Node(reloaded, "id"), "Every original step must reload at its saved node.");
+            }
+            throw new InvalidOperationException($"Could not reach {day:MM/dd} {destination} from {Node(career, "id")}.");
+        }
+
+        private static object Load(string path)
+        {
+            try { return Qualifier.GetMethod("Load", Static).Invoke(null, new object[] { path }); }
+            catch (TargetInvocationException error)
+            {
+                throw new InvalidOperationException($"April checkpoint {UnityEngine.JsonUtility.FromJson<NodeMarker>(File.ReadAllText(path)).node} did not reload.", error);
+            }
+        }
+
+        [Serializable]
+        private sealed class NodeMarker { public string node; }
+
+        private static string Node(object career, string member) => Read<string>(Read<object>(career, "Node"), member);
+
+        private static T Read<T>(object target, string name) => (T)(target.GetType().GetProperty(name, Instance) is { } property
+            ? property.GetValue(target) : target.GetType().GetField(name, Instance).GetValue(target));
+
+        private static object Call(object target, string name, params object[] args) =>
+            target.GetType().GetMethods(Instance).Single(method => method.Name == name && method.GetParameters().Length == args.Length)
+                .Invoke(target, args);
+
+        private static void Do(object target, string name, params object[] args) =>
+            Require((bool)Call(target, name, args), $"{name} failed at {Node(target, "id")}.");
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
+        }
+    }
+}

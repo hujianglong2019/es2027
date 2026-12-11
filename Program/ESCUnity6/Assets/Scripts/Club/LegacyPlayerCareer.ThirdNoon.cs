@@ -28,15 +28,21 @@ namespace ESportsClub.Club
         {
             // The battle started with all preceding ladder stress. Its actual ending stress
             // replaces that portion; only later ladder settlements add new stress.
+            if (save.april.preliminary.seed != 0 &&
+                (save.eveningPractice.receipts is not { Length: > 0 } all || all[^1].dayOffset <= AprilPrelimDay))
+                return save.april.preliminary.result.playerStress - save.april.preliminary.priorLadderGames * LadderStressCost;
             if (save.eveningPractice.receipts is { Length: > 0 } receipts &&
                 (save.qualifier.seed == 0 || receipts[^1].dayOffset > QualifierDayOffset))
             {
                 var latest = receipts[^1];
                 float baseStress = latest.result.playerStress - latest.priorLadderGames * LadderStressCost;
-                return latest.dayOffset >= InterviewDayOffset ? baseStress : ApplyInterviewStress(save, baseStress);
+                if (latest.dayOffset < InterviewDayOffset)
+                    baseStress = ApplyInterviewStress(save, baseStress);
+                return latest.dayOffset >= AprilLiveDay ? baseStress : ApplyStreamStress(save, baseStress);
             }
             if (save.qualifier.seed != 0)
-                return ApplyInterviewStress(save, save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost);
+                return ApplyStreamStress(save, ApplyInterviewStress(save,
+                    save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost));
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
             return Mathf.Max(0f, opening.playerStress - BedroomStressRelief);
         }

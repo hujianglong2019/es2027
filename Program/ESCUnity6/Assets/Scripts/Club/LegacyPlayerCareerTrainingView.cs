@@ -177,7 +177,7 @@ namespace ESportsClub.Club
                 text.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
                 LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level,
-                    career.AccumulatedExperience(member), rules.plan.exp);
+                    career.AccumulatedExperience(member), career.AprilTrainingReward(member));
                 panel.Find("Hero").gameObject.SetActive(member == 0);
                 panel.Find("Hero/Common").gameObject.SetActive(false);
                 panel.Find("Hero/Hero").gameObject.SetActive(false);

@@ -1,0 +1,315 @@
+{
+  "id": 9902,
+  "name": "CrazyPink",
+  "title": "城市16强",
+  "logo": "PlayerCareer/Qualifier/teamlogo_12",
+  "bestOf": 1,
+  "opponents": [
+    {
+      "id": -9002001,
+      "role": 9002001,
+      "position": 0,
+      "level": 8,
+      "name": "MaHao",
+      "nickname": "MaHao",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        13.949999451637268,
+        15.099999725818634,
+        10.47000002861023,
+        13.949999451637268,
+        10.47000002861023
+      ],
+      "baseAbility": [
+        9.399999618530273,
+        10.199999809265137,
+        7.039999961853027,
+        9.399999618530273,
+        7.039999961853027
+      ],
+      "addAbilityPerLevel": [
+        0.6499999761581421,
+        0.699999988079071,
+        0.49000000953674316,
+        0.6499999761581421,
+        0.49000000953674316
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0,
+      "skills": [
+        {
+          "hero": 5,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 6,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 7,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 3,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9002002,
+      "role": 9002002,
+      "position": 1,
+      "level": 8,
+      "name": "WaterKing",
+      "nickname": "WaterKing",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        10.620000302791595,
+        10.620000302791595,
+        11.800000071525574,
+        14.160000085830688,
+        11.800000071525574
+      ],
+      "baseAbility": [
+        6.840000152587891,
+        6.840000152587891,
+        7.599999904632568,
+        9.119999885559082,
+        7.599999904632568
+      ],
+      "addAbilityPerLevel": [
+        0.5400000214576721,
+        0.5400000214576721,
+        0.6000000238418579,
+        0.7200000286102295,
+        0.6000000238418579
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0,
+      "skills": [
+        {
+          "hero": 2,
+          "level": 1,
+          "skill": 302,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 4,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 1,
+          "level": 1,
+          "skill": 302,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 6,
+          "level": 1,
+          "skill": 301,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9002003,
+      "role": 9002003,
+      "position": 2,
+      "level": 8,
+      "name": "WangB",
+      "nickname": "WangB",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        9.099999725818634,
+        7.800000071525574,
+        7.800000071525574,
+        6.5,
+        7.800000071525574
+      ],
+      "baseAbility": [
+        4.199999809265137,
+        3.5999999046325684,
+        3.5999999046325684,
+        3.0,
+        3.5999999046325684
+      ],
+      "addAbilityPerLevel": [
+        0.699999988079071,
+        0.6000000238418579,
+        0.6000000238418579,
+        0.5,
+        0.6000000238418579
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0,
+      "skills": [
+        {
+          "hero": 11,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 14,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 2,
+          "level": 1,
+          "skill": 102,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9002004,
+      "role": 9002004,
+      "position": 3,
+      "level": 8,
+      "name": "NONONO",
+      "nickname": "NONONO",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        8.379999905824661,
+        13.190000057220459,
+        13.190000057220459,
+        9.589999914169312,
+        9.589999914169312
+      ],
+      "baseAbility": [
+        5.159999847412109,
+        8.079999923706055,
+        8.079999923706055,
+        5.880000114440918,
+        5.880000114440918
+      ],
+      "addAbilityPerLevel": [
+        0.46000000834465027,
+        0.7300000190734863,
+        0.7300000190734863,
+        0.5299999713897705,
+        0.5299999713897705
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0,
+      "skills": [
+        {
+          "hero": 23,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 8,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 24,
+          "level": 1,
+          "skill": 201,
+          "effect": 40409501,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    },
+    {
+      "id": -9002005,
+      "role": 9002005,
+      "position": 4,
+      "level": 8,
+      "name": "DaLao",
+      "nickname": "DaLao",
+      "portrait": "PlayerCareer/Training/blackRoleHead",
+      "ability": [
+        8.379999905824661,
+        8.379999905824661,
+        10.800000071525574,
+        13.190000057220459,
+        13.190000057220459
+      ],
+      "baseAbility": [
+        5.159999847412109,
+        5.159999847412109,
+        6.599999904632568,
+        8.079999923706055,
+        8.079999923706055
+      ],
+      "addAbilityPerLevel": [
+        0.46000000834465027,
+        0.46000000834465027,
+        0.6000000238418579,
+        0.7300000190734863,
+        0.7300000190734863
+      ],
+      "spirit": 50.0,
+      "stressLimit": 90.0,
+      "skills": [
+        {
+          "hero": 9,
+          "level": 1,
+          "skill": 401,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 18,
+          "level": 1,
+          "skill": 402,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        },
+        {
+          "hero": 22,
+          "level": 1,
+          "skill": 401,
+          "effect": 40409503,
+          "character": 1,
+          "isCommon": false
+        }
+      ]
+    }
+  ]
+}

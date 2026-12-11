@@ -19,7 +19,7 @@ namespace ESportsClub.Simulation
 
     public sealed partial class LegacyCareerChessBoard
     {
-        // FFG's five configured talents, from the shipped career_data team and talent assets.
+        // FFG and CrazyPink use these talents from the original career_data assets.
         private enum TalentTarget { Self, Enemy, AllAllies }
         private enum TalentRole { Fighter = 1, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
         private readonly struct Talent
@@ -29,10 +29,11 @@ namespace ESportsClub.Simulation
             internal readonly float Range;
             internal readonly TalentTarget Target;
             internal readonly TalentRole Role;
-            internal readonly float DamageFactor;
+            internal readonly float DamageFactor, BaseDamage;
 
-            internal Talent(uint id, int cost, float range, TalentTarget target, TalentRole role, float damageFactor = 0) =>
-                (Id, Cost, Range, Target, Role, DamageFactor) = (id, cost, range, target, role, damageFactor);
+            internal Talent(uint id, int cost, float range, TalentTarget target, TalentRole role,
+                float damageFactor = 0, float baseDamage = 50) =>
+                (Id, Cost, Range, Target, Role, DamageFactor, BaseDamage) = (id, cost, range, target, role, damageFactor, baseDamage);
         }
         private static readonly Dictionary<uint, Talent> Talents = new[]
         {
@@ -40,7 +41,9 @@ namespace ESportsClub.Simulation
             new Talent(20001, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1f),
             new Talent(10001, 50, 2.5f, TalentTarget.Enemy, TalentRole.Assassin, 1.5f),
             new Talent(40003, 50, 3.5f, TalentTarget.Enemy, TalentRole.Shooter, 1.5f),
-            new Talent(50004, 30, 3.5f, TalentTarget.AllAllies, TalentRole.Support)
+            new Talent(50004, 30, 3.5f, TalentTarget.AllAllies, TalentRole.Support),
+            new Talent(25201, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1.2f, baseDamage: 100),
+            new Talent(25202, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1.2f, baseDamage: 100)
         }.ToDictionary(talent => talent.Id);
 
         private static readonly Lazy<Dictionary<int, RoleScores>> TalentRoles = new(() =>
@@ -63,12 +66,12 @@ namespace ESportsClub.Simulation
         private readonly Dictionary<Actor, List<TalentBuff>> talentBuffs = new();
         private sealed class TalentBuff
         {
-            internal readonly float Defense;
-            internal readonly float SpeedMultiplier;
+            internal readonly int Ability;
+            internal readonly float Value, SpeedMultiplier;
             internal int Turns = 2;
 
-            internal TalentBuff(float defense, float speedMultiplier) =>
-                (Defense, SpeedMultiplier) = (defense, speedMultiplier);
+            internal TalentBuff(int ability = -1, float value = 0, float speedMultiplier = 0) =>
+                (Ability, Value, SpeedMultiplier) = (ability, value, speedMultiplier);
         }
 
         public uint ActiveTalentId => CanFight && activeIndex >= 0 && !IsComplete &&
@@ -136,7 +139,7 @@ namespace ESportsClub.Simulation
             if (talent.DamageFactor != 0 && TalentSucceeded())
             {
                 var stats = caster.Participant.Combat;
-                float power = 50 + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
+                float power = talent.BaseDamage + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
                 float damage = ScaleChessDamage(caster, target, power, stats.IsMagic, 1f);
                 bool killed = ApplyDamage(caster, target, damage);
                 LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
@@ -145,14 +148,27 @@ namespace ESportsClub.Simulation
 
             foreach (Actor recipient in targets)
             {
-                if (!TalentSucceeded())
+                bool success = TalentSucceeded();
+                if (talent.Id is 25201 or 25202)
+                {
+                    if (success)
+                        recipient.Action = Mathf.Max(MinimumAction, recipient.Action - score * 8);
+                    // The original uses the temporary ability fields for both effects.
+                    if (TalentSucceeded())
+                        AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 1 : 3, -score * 3));
+                    if (TalentSucceeded())
+                        AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 2 : 4, talent.Id == 25201 ? score * 3 : -score * 3));
+                    continue;
+                }
+
+                if (!success)
                     continue;
                 switch (talent.Id)
                 {
-                    case 30001: AddTalentBuff(recipient, new TalentBuff(20 + score * 10, 0)); break;
+                    case 30001: AddTalentBuff(recipient, new TalentBuff(3, 20 + score * 10)); break;
                     case 20001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 60); break;
                     case 10001: ShiftNextTo(caster, recipient); break;
-                    case 40003: AddTalentBuff(caster, new TalentBuff(0, -0.3f)); break;
+                    case 40003: AddTalentBuff(caster, new TalentBuff(speedMultiplier: -0.3f)); break;
                     case 50004: recipient.Action += score * 4; break;
                 }
             }
@@ -195,11 +211,11 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private float ChessDefense(Actor actor, int ability) =>
-            TechniqueAdjustedAbility(actor, ability, actor.Participant.Combat.Ability(ability, actor.Level)) + TalentDefense(actor, ability);
+        private float ChessDefense(Actor actor, int ability) => Mathf.Max(0,
+            TechniqueAdjustedAbility(actor, ability, actor.Participant.Combat.Ability(ability, actor.Level)) + TalentAbilityChange(actor, ability));
 
-        private float TalentDefense(Actor actor, int ability) =>
-            ability == 3 && talentBuffs.TryGetValue(actor, out var buffs) ? buffs.Sum(buff => buff.Defense) : 0;
+        private float TalentAbilityChange(Actor actor, int ability) =>
+            talentBuffs.TryGetValue(actor, out var buffs) ? buffs.Where(buff => buff.Ability == ability).Sum(buff => buff.Value) : 0;
 
         private void ShiftNextTo(Actor caster, Actor target)
         {

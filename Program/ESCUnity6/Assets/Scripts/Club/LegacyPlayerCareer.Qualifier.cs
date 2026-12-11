@@ -98,14 +98,15 @@ namespace ESportsClub.Club
 
         private static bool IsQualifierStory(string node) => node.StartsWith(QualifierPrefix, StringComparison.Ordinal);
         private static bool IsQualifierMatchNode(string node) =>
-            IsQualifierStory(node) && QualifierMatchNodes.Any(stage => stage.id == node);
+            (IsQualifierStory(node) && QualifierMatchNodes.Any(stage => stage.id == node)) || IsAprilPrelimMatchNode(node);
         private static bool IsFollowUpMatchNode(string node) => IsEveningPracticeNode(node) || IsQualifierMatchNode(node);
         internal bool IsQualifierMatch => IsQualifierMatchNode(Node.id);
         internal bool IsQualifierNarrative => IsQualifierStory(Node.id) && !IsQualifierMatch;
         internal bool IsFollowUpMatch => IsFollowUpMatchNode(Node.id);
         internal bool QualifiedForPreliminaries => QualifierCompleted && current.qualifier.result.Won;
         internal bool QualifierCompleted => current.qualifier.seed != 0;
-        internal string QualifierTitle => QualifiedForPreliminaries ? QualifierOpponent.title : "";
+        internal string QualifierTitle => current.april.preliminary.seed != 0 ? AprilPrelimSource.Value.title :
+            QualifiedForPreliminaries ? QualifierOpponent.title : "";
 
         private bool BeginQualifier()
         {
@@ -121,6 +122,11 @@ namespace ESportsClub.Club
 
         private void ArchiveQualifier(Checkpoint next)
         {
+            if (IsAprilPrelimMatchNode(Node.id))
+            {
+                ArchiveAprilPrelim(next);
+                return;
+            }
             var result = next.practiceResult;
             var starters = next.practice.lineup.Take(5).ToArray();
             next.qualifier = new QualifierProgress
@@ -137,7 +143,11 @@ namespace ESportsClub.Club
 
         internal bool TryRetryQualifier()
         {
-            if (Node.action != "QualifierEndingOptions" || !QualifierCompleted || QualifiedForPreliminaries)
+            if (Node.action != "QualifierEndingOptions")
+                return false;
+            if (Node.id.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal))
+                return RetryAprilPrelim();
+            if (!QualifierCompleted || QualifiedForPreliminaries)
                 return false;
             var next = current;
             next.qualifier = default;
@@ -160,8 +170,11 @@ namespace ESportsClub.Club
             float afterLaterLadder = save.ladder.history?.Skip(save.qualifier.priorLadderGames).Sum(receipt => receipt.experience) ?? 0;
             float afterLaterFriendlies = save.eveningPractice.receipts?.Where(receipt => receipt.dayOffset > QualifierDayOffset)
                 .Sum(receipt => ExperienceFor(receipt, 0)) ?? 0;
-            float afterLaterTraining = save.calendar.dayOffset == SalaryDayOffset && save.calendar.training.settled ? Training.plan.exp : 0;
-            float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining;
+            int trainingDays = (save.calendar.priorTrainingHeroes?.Length ?? 0) + (save.calendar.training.settled ? 1 : 0);
+            float afterLaterTraining = Math.Max(0, trainingDays - CareerCalendar.authoredDays.Length) * Training.plan.exp +
+                AprilExperience(save, 0);
+            float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining -
+                QualifierExperience(save.april.preliminary, 0);
             return LevelAfterExperience(startingLevel, afterMatch) > LevelAfterExperience(startingLevel, afterMatch - matchExperience);
         }
 
@@ -188,7 +201,8 @@ namespace ESportsClub.Club
                 .All(item => item.value >= 0 && item.value <= 100 - (int)Original.roles[role].baseAbility[item.index]);
 
         private static int QualifierUnderstanding(Checkpoint save, int hero) =>
-            save.qualifier.seed != 0 && save.qualifier.result.Won && save.qualifier.hero == hero ? 1 : 0;
+            (save.qualifier.seed != 0 && save.qualifier.result.Won && save.qualifier.hero == hero ? 1 : 0) +
+            (save.april.preliminary.seed != 0 && save.april.preliminary.result.Won && save.april.preliminary.hero == hero ? 1 : 0);
 
         private static bool ValidQualifier(Checkpoint save)
         {

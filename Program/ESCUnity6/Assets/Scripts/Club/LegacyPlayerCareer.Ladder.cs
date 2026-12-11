@@ -165,8 +165,13 @@ namespace ESportsClub.Club
             int trainingStamina = trainedToday ? Training.plan.stamina : 0;
             int playedToday = history.Length - save.calendar.ladderBaseline;
             int trainedDailyMaximum = (Original.startingStamina - Training.plan.stamina) / LadderStaminaCost;
+            int priorUntrainedDays = save.calendar.dayOffset > SalaryDayOffset
+                ? save.calendar.dayOffset - 1 - PriorCalendarTrainingCount(save.calendar.dayOffset)
+                : 0;
+            int priorMaximum = trainedDailyMaximum * (save.calendar.dayOffset - priorUntrainedDays) +
+                Original.startingStamina / LadderStaminaCost * priorUntrainedDays;
             if (!EveningUnlockedAt(save.node) || !save.thirdEvening.unlocked ||
-                save.calendar.ladderBaseline > trainedDailyMaximum * save.calendar.dayOffset ||
+                save.calendar.ladderBaseline > priorMaximum ||
                 playedToday > (Original.startingStamina - trainingStamina) / LadderStaminaCost)
                 return false;
             var phase = save.thirdEvening;
