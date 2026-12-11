@@ -86,7 +86,7 @@ namespace ESportsClub.Club
             LegacyRosterPortraits.TryFindNationFlag(person.Nation, out var flag);
             nationFlag.sprite = flag;
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
-            fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
+            fans.text = league.Endorsements.Fans(member, date).ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
             var state = new LegacyOpeningPlayerCardState(league, member, date, retired);
             retired = state.Retired;
             lineup.text = retired ? "已退役" : state.Owned ? (state.Starter ? startingLabel : "替补") :

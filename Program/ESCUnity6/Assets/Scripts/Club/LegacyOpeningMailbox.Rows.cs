@@ -189,6 +189,9 @@ namespace ESportsClub.Club
             foreach (var (result, group) in publicityGroups)
                 if (group.gameObject.activeSelf)
                     Add(group, result.MailDay, PublicityCategory, () => !result.Data.confirmed);
+            foreach (var (receipt, group) in endorsementGroups)
+                if (group.gameObject.activeSelf)
+                    Add(group, receipt.Day, EndorsementCategory, () => receipt.Pending);
             foreach (var (statement, group) in payrollGroups)
                 Add(group, statement.Day, FinanceCategory, () => !statement.IsPaid);
             foreach (var (award, group) in cupRewardGroups)

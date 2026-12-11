@@ -1,0 +1,1112 @@
+--[[
+	设施配置表
+
+
+
+]]
+
+
+
+
+
+
+CfgPeripheralProduct={
+	[1101]={
+		id=1101,
+		nameCN="word.facility1101",
+		icon="icon_facility1101",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1101",
+		chinese="ZERE T恤",
+		level=1,
+		type=1,
+		productType=1,
+		costType="CostFans",
+		costValue=5000,
+		claimID=300001,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=1200
+
+	},
+	[1102]={
+		id=1102,
+		nameCN="word.facility1102",
+		icon="icon_facility1102",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1102",
+		chinese="七匹浪 夹克",
+		level=1,
+		type=1,
+		productType=1,
+		costType="CostEndurance",
+		costValue=5,
+		claimID=300001,
+		costCredit=2,
+		paybackId=2,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=1000
+
+	},
+	[1103]={
+		id=1103,
+		nameCN="word.facility1103",
+		icon="icon_facility1103",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1103",
+		chinese="优衣裤 棉裤",
+		level=1,
+		type=1,
+		productType=1,
+		costType="CostLowEmotion",
+		costValue=2,
+		claimID=300001,
+		costCredit=2,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=200
+
+	},
+	[1104]={
+		id=1104,
+		nameCN="word.facility1104",
+		icon="icon_facility1104",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1104",
+		chinese="H$M 卫衣",
+		level=2,
+		type=1,
+		productType=1,
+		costType="CostFans",
+		costValue=10000,
+		claimID=300002,
+		costCredit=4,
+		paybackId=2,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=5200
+
+	},
+	[1105]={
+		id=1105,
+		nameCN="word.facility1105",
+		icon="icon_facility1105",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1105",
+		chinese="Iee 牛仔裤",
+		level=2,
+		type=1,
+		productType=1,
+		costType="CostEndurance",
+		costValue=5,
+		claimID=300002,
+		costCredit=4,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=2400
+
+	},
+	[1201]={
+		id=1201,
+		nameCN="word.facility1201",
+		icon="icon_facility1201",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1201",
+		chinese="CXC 衬衫",
+		level=2,
+		type=1,
+		productType=1,
+		costType="CostLowEmotion",
+		costValue=2,
+		claimID=300002,
+		costCredit=4,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=800
+
+	},
+	[1202]={
+		id=1202,
+		nameCN="word.facility1202",
+		icon="icon_facility1202",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1202",
+		chinese="花花老爷 皮裤",
+		level=3,
+		type=1,
+		productType=1,
+		costType="CostFans",
+		costValue=30000,
+		claimID=300003,
+		costCredit=8,
+		paybackId=4,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=12000
+
+	},
+	[1203]={
+		id=1203,
+		nameCN="word.facility1203",
+		icon="icon_facility1203",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1203",
+		chinese="捷克琼斯 牛仔夹克",
+		level=3,
+		type=1,
+		productType=1,
+		costType="CostEndurance",
+		costValue=5,
+		claimID=300003,
+		costCredit=8,
+		paybackId=5,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=6400
+
+	},
+	[1204]={
+		id=1204,
+		nameCN="word.facility1204",
+		icon="icon_facility1204",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1204",
+		chinese="GAIP 风衣",
+		level=3,
+		type=1,
+		productType=1,
+		costType="CostLowEmotion",
+		costValue=2,
+		claimID=300003,
+		costCredit=8,
+		paybackId=4,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=2400
+
+	},
+	[1205]={
+		id=1205,
+		nameCN="word.facility1205",
+		icon="icon_facility1205",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY1205",
+		chinese="里维斯 牛仔裤",
+		level=3,
+		type=1,
+		productType=1,
+		costType="CostFans",
+		costValue=50000,
+		claimID=300003,
+		costCredit=8,
+		paybackId=5,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=13600
+
+	},
+	[2101]={
+		id=2101,
+		nameCN="word.facility2101",
+		icon="icon_facility2101",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2101",
+		chinese="嗮睿 键盘",
+		level=1,
+		type=1,
+		productType=2,
+		costType="CostFans",
+		costValue=6500,
+		claimID=300001,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=1800
+
+	},
+	[2102]={
+		id=2102,
+		nameCN="word.facility2102",
+		icon="icon_facility2102",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2102",
+		chinese="莺桃 键盘",
+		level=1,
+		type=1,
+		productType=2,
+		costType="CostEndurance",
+		costValue=7,
+		claimID=300001,
+		costCredit=2,
+		paybackId=2,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=1600
+
+	},
+	[2103]={
+		id=2103,
+		nameCN="word.facility2103",
+		icon="icon_facility2103",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2103",
+		chinese="雷社 鼠标",
+		level=1,
+		type=1,
+		productType=2,
+		costType="CostLowEmotion",
+		costValue=4,
+		claimID=300001,
+		costCredit=2,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=600
+
+	},
+	[2104]={
+		id=2104,
+		nameCN="word.facility2104",
+		icon="icon_facility2104",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2104",
+		chinese="海盗木筏 内存",
+		level=2,
+		type=1,
+		productType=2,
+		costType="CostFans",
+		costValue=12500,
+		claimID=300002,
+		costCredit=4,
+		paybackId=2,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=6400
+
+	},
+	[2105]={
+		id=2105,
+		nameCN="word.facility2105",
+		icon="icon_facility2105",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2105",
+		chinese="逻辑 键鼠套装",
+		level=2,
+		type=1,
+		productType=2,
+		costType="CostEndurance",
+		costValue=7,
+		claimID=300002,
+		costCredit=4,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=3600
+
+	},
+	[2201]={
+		id=2201,
+		nameCN="word.facility2201",
+		icon="icon_facility2201",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2201",
+		chinese="雷伯 鼠标",
+		level=2,
+		type=1,
+		productType=2,
+		costType="CostLowEmotion",
+		costValue=4,
+		claimID=300002,
+		costCredit=4,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=1600
+
+	},
+	[2202]={
+		id=2202,
+		nameCN="word.facility2202",
+		icon="icon_facility2202",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2202",
+		chinese="AND CPU",
+		level=3,
+		type=1,
+		productType=2,
+		costType="CostFans",
+		costValue=70000,
+		claimID=300003,
+		costCredit=8,
+		paybackId=4,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=15200
+
+	},
+	[2203]={
+		id=2203,
+		nameCN="word.facility2203",
+		icon="icon_facility2203",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2203",
+		chinese="Intal CPU",
+		level=3,
+		type=1,
+		productType=2,
+		costType="CostEndurance",
+		costValue=7,
+		claimID=300003,
+		costCredit=8,
+		paybackId=5,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=10400
+
+	},
+	[2204]={
+		id=2204,
+		nameCN="word.facility2204",
+		icon="icon_facility2204",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2204",
+		chinese="华烁 主板",
+		level=3,
+		type=1,
+		productType=2,
+		costType="CostLowEmotion",
+		costValue=4,
+		claimID=300003,
+		costCredit=8,
+		paybackId=4,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=4000
+
+	},
+	[2205]={
+		id=2205,
+		nameCN="word.facility2205",
+		icon="icon_facility2205",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY2205",
+		chinese="卫星 主板",
+		level=3,
+		type=1,
+		productType=2,
+		costType="CostFans",
+		costValue=90000,
+		claimID=300003,
+		costCredit=8,
+		paybackId=5,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=16800
+
+	},
+	[3101]={
+		id=3101,
+		nameCN="word.facility3101",
+		icon="icon_facility3101",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3101",
+		chinese="哒能 饼干",
+		level=1,
+		type=1,
+		productType=3,
+		costType="CostFans",
+		costValue=8000,
+		claimID=300001,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=2600
+
+	},
+	[3102]={
+		id=3102,
+		nameCN="word.facility3102",
+		icon="icon_facility3102",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3102",
+		chinese="奥力奥 饼干",
+		level=1,
+		type=1,
+		productType=3,
+		costType="CostEndurance",
+		costValue=9,
+		claimID=300001,
+		costCredit=2,
+		paybackId=2,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=2200
+
+	},
+	[3103]={
+		id=3103,
+		nameCN="word.facility3103",
+		icon="icon_facility3103",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3103",
+		chinese="康帅傅 方便面",
+		level=1,
+		type=1,
+		productType=3,
+		costType="CostLowEmotion",
+		costValue=6,
+		claimID=300001,
+		costCredit=2,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=800
+
+	},
+	[3104]={
+		id=3104,
+		nameCN="word.facility3104",
+		icon="icon_facility3104",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3104",
+		chinese="卡福 冲剂",
+		level=2,
+		type=1,
+		productType=3,
+		costType="CostFans",
+		costValue=15000,
+		claimID=300002,
+		costCredit=4,
+		paybackId=2,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=8000
+
+	},
+	[3105]={
+		id=3105,
+		nameCN="word.facility3105",
+		icon="icon_facility3105",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3105",
+		chinese="乐知 饼干",
+		level=2,
+		type=1,
+		productType=3,
+		costType="CostEndurance",
+		costValue=9,
+		claimID=300002,
+		costCredit=4,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=4800
+
+	},
+	[3201]={
+		id=3201,
+		nameCN="word.facility3201",
+		icon="icon_facility3201",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3201",
+		chinese="享氏 番茄酱",
+		level=2,
+		type=1,
+		productType=3,
+		costType="CostLowEmotion",
+		costValue=6,
+		claimID=300002,
+		costCredit=4,
+		paybackId=3,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=2000
+
+	},
+	[3202]={
+		id=3202,
+		nameCN="word.facility3202",
+		icon="icon_facility3202",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3202",
+		chinese="康你格拉 泡芙",
+		level=3,
+		type=1,
+		productType=3,
+		costType="CostFans",
+		costValue=100000,
+		claimID=300003,
+		costCredit=8,
+		paybackId=4,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=20000
+
+	},
+	[3203]={
+		id=3203,
+		nameCN="word.facility3203",
+		icon="icon_facility3203",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3203",
+		chinese="鹊巢 咖啡",
+		level=3,
+		type=1,
+		productType=3,
+		costType="CostEndurance",
+		costValue=9,
+		claimID=300003,
+		costCredit=8,
+		paybackId=5,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=10400
+
+	},
+	[3204]={
+		id=3204,
+		nameCN="word.facility3204",
+		icon="icon_facility3204",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3204",
+		chinese="莎丽 曲奇",
+		level=3,
+		type=1,
+		productType=3,
+		costType="CostLowEmotion",
+		costValue=6,
+		claimID=300003,
+		costCredit=8,
+		paybackId=4,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=5600
+
+	},
+	[3205]={
+		id=3205,
+		nameCN="word.facility3205",
+		icon="icon_facility3205",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY3205",
+		chinese="味龙 辣条",
+		level=3,
+		type=1,
+		productType=3,
+		costType="CostFans",
+		costValue=150000,
+		claimID=300003,
+		costCredit=8,
+		paybackId=5,
+		paybackDay=10,
+		paybackTimes=1,
+		backMoney=21600
+
+	},
+	[11001]={
+		id=11001,
+		nameCN="word.facility11001",
+		icon="icon_facility11001",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11001",
+		chinese="投资ZERE",
+		level=1,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=10000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=30,
+		paybackTimes=1,
+		backMoney=11000
+
+	},
+	[11002]={
+		id=11002,
+		nameCN="word.facility11002",
+		icon="icon_facility11002",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11002",
+		chinese="投资嗮睿",
+		level=1,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=20000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=60,
+		paybackTimes=2,
+		backMoney=23000
+
+	},
+	[11003]={
+		id=11003,
+		nameCN="word.facility11003",
+		icon="icon_facility11003",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11003",
+		chinese="投资哒能",
+		level=1,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=20000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=60,
+		paybackTimes=1,
+		backMoney=25000
+
+	},
+	[11004]={
+		id=11004,
+		nameCN="word.facility11004",
+		icon="icon_facility11004",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11004",
+		chinese="投资优衣裤",
+		level=1,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=20000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=90,
+		paybackTimes=2,
+		backMoney=27000
+
+	},
+	[11005]={
+		id=11005,
+		nameCN="word.facility11005",
+		icon="icon_facility11005",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11005",
+		chinese="投资莺桃",
+		level=1,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=20000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=90,
+		paybackTimes=1,
+		backMoney=29000
+
+	},
+	[11006]={
+		id=11006,
+		nameCN="word.facility11006",
+		icon="icon_facility11006",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11006",
+		chinese="投资奥力奥",
+		level=1,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=20000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=120,
+		paybackTimes=2,
+		backMoney=32000
+
+	},
+	[11007]={
+		id=11007,
+		nameCN="word.facility11007",
+		icon="icon_facility11007",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY11007",
+		chinese="投资H$M",
+		level=1,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=20000,
+		claimID=0,
+		costCredit=2,
+		paybackId=1,
+		paybackDay=120,
+		paybackTimes=1,
+		backMoney=36000
+
+	},
+	[12001]={
+		id=12001,
+		nameCN="word.facility12001",
+		icon="icon_facility12001",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12001",
+		chinese="投资雷社",
+		level=2,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=30000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=30,
+		paybackTimes=1,
+		backMoney=33000
+
+	},
+	[12002]={
+		id=12002,
+		nameCN="word.facility12002",
+		icon="icon_facility12002",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12002",
+		chinese="投资康帅傅",
+		level=2,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=40000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=60,
+		paybackTimes=2,
+		backMoney=46000
+
+	},
+	[12003]={
+		id=12003,
+		nameCN="word.facility12003",
+		icon="icon_facility12003",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12003",
+		chinese="投资Iee",
+		level=2,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=40000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=60,
+		paybackTimes=1,
+		backMoney=49000
+
+	},
+	[12004]={
+		id=12004,
+		nameCN="word.facility12004",
+		icon="icon_facility12004",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12004",
+		chinese="投资海盗木筏",
+		level=2,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=40000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=90,
+		paybackTimes=2,
+		backMoney=53000
+
+	},
+	[12005]={
+		id=12005,
+		nameCN="word.facility12005",
+		icon="icon_facility12005",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12005",
+		chinese="投资卡福",
+		level=2,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=40000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=90,
+		paybackTimes=1,
+		backMoney=58000
+
+	},
+	[12006]={
+		id=12006,
+		nameCN="word.facility12006",
+		icon="icon_facility12006",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12006",
+		chinese="投资CXC",
+		level=2,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=50000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=120,
+		paybackTimes=2,
+		backMoney=80000
+
+	},
+	[12007]={
+		id=12007,
+		nameCN="word.facility12007",
+		icon="icon_facility12007",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY12007",
+		chinese="投资逻辑",
+		level=2,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=50000,
+		claimID=0,
+		costCredit=4,
+		paybackId=1,
+		paybackDay=120,
+		paybackTimes=1,
+		backMoney=88000
+
+	},
+	[13001]={
+		id=13001,
+		nameCN="word.facility13001",
+		icon="icon_facility13001",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13001",
+		chinese="投资乐知",
+		level=3,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=60000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=30,
+		paybackTimes=1,
+		backMoney=66000
+
+	},
+	[13002]={
+		id=13002,
+		nameCN="word.facility13002",
+		icon="icon_facility13002",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13002",
+		chinese="投资花花老爷",
+		level=3,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=80000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=60,
+		paybackTimes=2,
+		backMoney=91000
+
+	},
+	[13003]={
+		id=13003,
+		nameCN="word.facility13003",
+		icon="icon_facility13003",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13003",
+		chinese="投资雷伯",
+		level=3,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=80000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=60,
+		paybackTimes=1,
+		backMoney=97000
+
+	},
+	[13004]={
+		id=13004,
+		nameCN="word.facility13004",
+		icon="icon_facility13004",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13004",
+		chinese="投资享氏",
+		level=3,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=90000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=90,
+		paybackTimes=2,
+		backMoney=119000
+
+	},
+	[13005]={
+		id=13005,
+		nameCN="word.facility13005",
+		icon="icon_facility13005",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13005",
+		chinese="投资捷克琼斯",
+		level=3,
+		type=2,
+		productType=1,
+		costType="CostMoney",
+		costValue=90000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=90,
+		paybackTimes=1,
+		backMoney=131000
+
+	},
+	[13006]={
+		id=13006,
+		nameCN="word.facility13006",
+		icon="icon_facility13006",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13006",
+		chinese="投资Intal",
+		level=3,
+		type=2,
+		productType=2,
+		costType="CostMoney",
+		costValue=100000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=120,
+		paybackTimes=2,
+		backMoney=160000
+
+	},
+	[13007]={
+		id=13007,
+		nameCN="word.facility13007",
+		icon="icon_facility13007",
+		name="STRINGS.CONFIG.ENDORSEMENT.FACILITY13007",
+		chinese="投资康你格拉",
+		level=3,
+		type=2,
+		productType=3,
+		costType="CostMoney",
+		costValue=100000,
+		claimID=0,
+		costCredit=8,
+		paybackId=1,
+		paybackDay=120,
+		paybackTimes=1,
+		backMoney=176000
+
+	}
+}
+
+CfgPsychologicalConsumption={
+	[1]={
+		id=1,
+		value={1,3},
+		name="word.afew",
+		nameCN="微少",
+		sliderP=0.2
+
+	},
+	[2]={
+		id=2,
+		value={4,7},
+		name="word.few",
+		nameCN="少",
+		sliderP=0.4
+
+	},
+	[3]={
+		id=3,
+		value={8,10},
+		name="word.normal",
+		nameCN="一般",
+		sliderP=0.6
+
+	},
+	[4]={
+		id=4,
+		value={11,15},
+		name="word.high",
+		nameCN="高",
+		sliderP=0.8
+
+	},
+	[5]={
+		id=5,
+		value={16,20},
+		name="word.veryhigh",
+		nameCN="非常高",
+		sliderP=1
+
+	}
+}
+
+CfgFollowerDislike={
+	[1]={
+		id=1,
+		value={0.005,0.01},
+		name="word.afew",
+		nameCN="微少",
+		sliderP=0.2
+
+	},
+	[2]={
+		id=2,
+		value={0.01,0.02},
+		name="word.few",
+		nameCN="少",
+		sliderP=0.4
+
+	},
+	[3]={
+		id=3,
+		value={0.02,0.03},
+		name="word.normal",
+		nameCN="一般",
+		sliderP=0.6
+
+	},
+	[4]={
+		id=4,
+		value={0.03,0.04},
+		name="word.high",
+		nameCN="高",
+		sliderP=0.8
+
+	},
+	[5]={
+		id=5,
+		value={0.04,0.05},
+		name="word.veryhigh",
+		nameCN="非常高",
+		sliderP=1
+
+	}
+}
+
+CfgPayback={
+	[1]={
+		id=1,
+		value={1,1},
+		name="word.afew",
+		nameCN="微少",
+		sliderP=0.2
+
+	},
+	[2]={
+		id=2,
+		value={3,4},
+		name="word.few",
+		nameCN="少",
+		sliderP=0.4
+
+	},
+	[3]={
+		id=3,
+		value={5,7},
+		name="word.normal",
+		nameCN="一般",
+		sliderP=0.6
+
+	},
+	[4]={
+		id=4,
+		value={8,10},
+		name="word.high",
+		nameCN="高",
+		sliderP=0.8
+
+	},
+	[5]={
+		id=5,
+		value={11,15},
+		name="word.veryhigh",
+		nameCN="非常高",
+		sliderP=1
+
+	}
+}

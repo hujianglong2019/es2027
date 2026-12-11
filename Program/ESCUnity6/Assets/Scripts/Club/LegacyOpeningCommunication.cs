@@ -95,7 +95,7 @@ namespace ESportsClub.Club
 
         internal static IReadOnlyList<(int Days, int EnduranceCost)> TrainingOptions => OriginalRules.Value.Options;
         internal IReadOnlyList<Offer> Offers => offers.AsReadOnly();
-        internal int AvailableCredit => league.InitialCredit - spentCredit;
+        internal int AvailableCredit => league.InitialCredit - spentCredit - league.SpentEndorsementCredit;
         internal int UnreadCount => offers.Count(offer => IsMailVisible(offer) && !offer.IsRead)
             + offers.Count(offer => IsCompletionMailVisible(offer) && !offer.IsCompletionRead);
         internal bool HasPending => offers.Any(offer =>

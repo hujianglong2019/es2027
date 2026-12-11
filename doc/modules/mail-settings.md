@@ -20,6 +20,10 @@
 
 - 202“本次宣传结果”归在媒体宣传分类，由秘书发送，复用原 `Content_PublicityResult` 四列好感度图。确认后播放变化，继续日期的门禁解除。邮件允许屏蔽或自动确认，设置及已读状态可重载。[财务与商业](finance-business.md)
 
+## 投资代言结果
+
+- 204“产品投资和代言报告”由秘书发送，同日到期的方案共用一封，沿用原 `Content_EndorsementResult` 正文及图标。确认日汇总入账，可按设置自动确认或屏蔽。见 [财务与商业](finance-business.md)。
+
 ## FPS 赛果
 
 - 原版 `EMEmail.SendMatchResult` 和 `EMMatch` 的玩家赛后分支让友谊赛与联赛都在结算日发送 801，并要求回应。原邮件标题使用系列赛比分，`UIClubMatchResultItem` 在正文显示 FPS 实际回合比分。

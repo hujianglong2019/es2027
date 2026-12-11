@@ -55,7 +55,7 @@ namespace ESportsClub.Club
             var expired = AllPlayerMembers.Where(member => IsContractEnding(member, day)).ToArray();
             foreach (var member in expired)
             {
-                if (!RemoveRegisteredPlayer(member))
+                if (!RemoveRegisteredPlayer(member, day))
                     continue;
                 AddContractDeparture(member, new SavedContractDeparture
                 {

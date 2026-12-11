@@ -15,11 +15,19 @@
 - 按发行包配置更新赞助商、选手、俱乐部和观众的四项好感度，范围为 −50 至 124。连续选择同一平台按原表递减。赞助邀约档位、合同薪资和转会窗口报价已读取对应好感度；原观众好感对赛果粉丝收入的影响待接入。
 - 结果信有原四列图和回复按钮，沿用邮箱屏蔽与自动确认。账目只在制定计划时扣费，读档还原已付费用、在途计划和结果。保留此前迁移的开局好感度种子，以兼容旧档；活动按存档种子和投放日期复算。
 
+## 投资代言
+
+- MOBA 和 FPS 经“商业经营 → 投资代言”进入。复用原商业槽位页、方案目录、安排方案、信用币确认框、产品图集及原 204 正文模板。原开局开放两个槽位，周边室 1–5 级各再解锁一个，最高七个。
+- 方案按原发行包的 51 个条目、类型和等级筛选。信用币解锁与外交共用余额。解锁后可重复安排，同一方案不能同时在两个槽位执行。
+- 投资开始时扣资金。选手代言按原门槛检查粉丝数，扣除该项目规定的粉丝、耐力或低落天数。调离俱乐部的选手结束在途代言。离队前已经投递的期款仍可确认。
+- 按原表的周期和次数到期，同天收益归入一封“产品投资和代言报告”。确认时入账并写流水，邮件自动确认和屏蔽沿用原设置。读档保存解锁、槽位、在途计划、期款和确认日期。
+
 ## 核对与验收
 
-- 原版 UIFinance、EMFinance、UIBusiness。公关对照原 `UIBusinessPublicity`、`UISetPublicity`、`EMMediaPublicityManager` 和 `Content_PublicityResult`。本地 Steam 包的 `CfgMediaPublicity.lua` 与原工程配置文本一致。投资代言和周边经营见 B02、B03。
+- 原版 UIFinance、EMFinance、UIBusiness。公关对照原 `UIBusinessPublicity`、`UISetPublicity`、`EMMediaPublicityManager` 和 `Content_PublicityResult`。本地 Steam 包的 `CfgMediaPublicity.lua` 与原工程配置文本一致。投资代言按原 `UIBusinessPeripheral`、`UIFacilityPeripheralBuy`、`UIFacilityPeripheralAdd`、`EMPeripheralProductManager` 与 `UIECItemEndorsementResult`。从本地 Steam 安装包提取的 `CfgPeripheralProduct.lua` 和 `CfgFacility.lua` 与原工程逐行一致。Steam 发行版 `UIFacilityPeripheral` 的两个业务页回调为空，`Show` 与 `Refresh` 只调用设施基类。`EMPeripheralProductManager` 只维护原代言方案、槽位和解锁记录。周边室开放商业槽位的规则已接入；独立生产、库存或销售未检出可用入口。
 - F01／F02 验收工资与经营金额能对账，旧档接续区分已知余额与缺失的历史分类。Unity 入口 LegacyOpeningFinanceLedgerValidation.Run。
 - 2026-12-08，财务专项和外交回归已通过，覆盖真实工资、建设、转会签约、杯赛奖金、赞助和外交入账，以及跨季报表与旧档余额调整。
 - B04 对照原 `EMFinance`、`EMEmail`、原邮件布局和 Steam 发行包的 `CfgGlobalParam.breakup`。`LegacyOpeningFinanceRiskValidation.Run` 通过实际工资扣款和受控工资账单覆盖两档余额、零信用开档、原 102 确认、等于欠款线、旧档和读档后的终局拦截。
 - B05 已接每月 15 日的原 101 设施维护费。确认后计入该日的设施建设费用分类；邮件与账目可分别查阅。[俱乐部设施](facility.md)
 - B01 的 `LegacyOpeningPublicityValidation.Run` 覆盖十张原平台卡、媒体室入口条件、开局 300G 报价、2 周 200% 的 12,000G 费用、取消/重复确认、日历拦截、202 正文，以及 MOBA/FPS 新旧状态恢复。
+- B02 的 `LegacyOpeningEndorsementValidation.Run` 检查原页面、两笔信用币解锁、同日 204 合并、分期、选手粉丝成本、邮件设置和 MOBA／FPS 旧档。Play Mode 验证了原目录筛选、信用币对话、安排、结算邮件的鼠标操作。

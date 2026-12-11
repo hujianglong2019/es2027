@@ -135,6 +135,7 @@ namespace ESportsClub.Club
             RefreshFinanceRiskGroups();
             RefreshFacilityMaintenanceGroups();
             RefreshPublicityGroups();
+            RefreshEndorsementGroups();
             RefreshPayrollGroups();
             RefreshCupRewardGroups();
             RefreshRegistrationGroups();

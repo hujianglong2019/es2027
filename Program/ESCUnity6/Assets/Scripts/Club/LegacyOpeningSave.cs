@@ -432,6 +432,8 @@ namespace ESportsClub.Club
                 league.BeginFinanceReplay();
                 if (financeLedger?.publicity is { Length: > 0 } campaigns)
                     league.Publicity.Restore(campaigns, day);
+                if (financeLedger?.endorsements != null)
+                    league.Endorsements.Restore(financeLedger.endorsements, day);
                 league.RestoreCupSponsors(cupSponsors, day);
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (cupRewards is { Length: > 0 })
@@ -547,6 +549,8 @@ namespace ESportsClub.Club
                 league.BeginFinanceReplay();
                 if (financeLedger?.publicity is { Length: > 0 } campaigns)
                     league.Publicity.Restore(campaigns, day);
+                if (financeLedger?.endorsements != null)
+                    league.Endorsements.Restore(financeLedger.endorsements, day);
                 league.EarnCupPoints(earnedCupPoints);
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);

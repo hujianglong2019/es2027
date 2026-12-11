@@ -60,11 +60,13 @@ namespace ESportsClub.Club
             Close();
         }
 
-        internal void BindPublicity(Font font, Action open)
+        internal void BindBusinessTabs(Font font, Action publicity, Action endorsements)
         {
             var panel = root.GetChild(0);
             AddButton("Open Business Publicity", panel, font, "公关推广", new Vector2(0.48f, 0.86f),
-                new Vector2(0.62f, 0.95f), () => open());
+                new Vector2(0.62f, 0.95f), () => publicity());
+            AddButton("Open Business Endorsements", panel, font, "投资代言", new Vector2(0.32f, 0.86f),
+                new Vector2(0.46f, 0.95f), () => endorsements());
         }
 
         internal void Show(LegacyOpeningLeague state, DateTime date, Fixture cup)

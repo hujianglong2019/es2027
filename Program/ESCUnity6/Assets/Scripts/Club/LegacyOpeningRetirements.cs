@@ -148,7 +148,7 @@ namespace ESportsClub.Club
                     if (!config.RetirementRules.WantsToRetire(age, expected, SalaryOn(member, day),
                         RetirementSample(day, member.Id)))
                         continue;
-                    if (!RemoveRegisteredPlayer(member))
+                    if (!RemoveRegisteredPlayer(member, day))
                         continue;
                     retiredPlayers.Add(new RetirementNotice(member, day, age, read: false, youthTemplateId: draft.TemplateId));
                 }
@@ -205,7 +205,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private bool RemoveRegisteredPlayer(LeagueMember member)
+        private bool RemoveRegisteredPlayer(LeagueMember member, DateTime day)
         {
             var team = PlayerTeam;
             int slot = Array.IndexOf(team.Members.ToArray(), member);
@@ -229,6 +229,7 @@ namespace ESportsClub.Club
 
             Recruitment.RemoveReserve(member.Id);
             training?.RemoveRetiredPlayer(member.Id);
+            endorsements?.EndForPlayer(member.Id, day);
             return true;
         }
 

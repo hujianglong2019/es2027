@@ -45,7 +45,7 @@ namespace ESportsClub.Club
         internal bool IsOpen => root.gameObject.activeInHierarchy;
         internal static string PlatformName(Platform platform) => Texts.Value.names[platform.Id - 1];
 
-        internal LegacyOpeningPublicityView(Transform parent, Font font, Action changed, Action back, Action close)
+        internal LegacyOpeningPublicityView(Transform parent, Font font, Action changed, Action back, Action endorsements, Action close)
         {
             this.changed = changed;
             root = new GameObject("Original Business Publicity", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
@@ -73,7 +73,7 @@ namespace ESportsClub.Club
             Label(nav, "1 (1)/Text", "投资代言");
             Label(nav, "1 (2)/Text", "公关推广");
             Bind(nav, "1 (0)", "Return to Business Sponsors", () => back());
-            nav.Find("1 (1)").GetComponent<Button>().interactable = false;
+            Bind(nav, "1 (1)", "Open Endorsements from Publicity", () => endorsements());
             nav.Find("1 (3)").gameObject.SetActive(false);
             nav.Find("1 (4)").gameObject.SetActive(false);
             var selectedTab = (RectTransform)nav.Find("Btn_Select");

@@ -104,7 +104,7 @@ namespace ESportsClub.Club
                     item.endurance = member.Draft.Endurance;
                     item.experience = member.Experience;
                     item.closedTicks = day.Ticks;
-                    RemoveRegisteredPlayer(member);
+                    RemoveRegisteredPlayer(member, day);
                     MoveOutgoingSale(item, member);
                 }
                 else if (!ContractMarket.WindowOpen(day))
