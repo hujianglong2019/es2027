@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         private const int OpponentSeconds = 3;
         private static readonly Color SelectionText = new(.2827586f, 1, 0);
         private readonly GameObject root;
+        private readonly CanvasGroup input;
         private readonly LegacyOpeningLeague league;
         private readonly LegacyOpeningLeague.LeagueTeam[] teams;
         private readonly LegacyFpsMapDefinition[] maps;
@@ -26,6 +27,7 @@ namespace ESportsClub.Club
         private readonly int firstSide;
         private readonly System.Random random;
         private readonly int[] usedBy;
+        private GameObject comparison;
         private int turn, selectedIndex = -1;
         private float remaining;
 
@@ -43,7 +45,8 @@ namespace ESportsClub.Club
 
             root = LegacyOpeningFpsPresentation.Load("fps_map_draft", parent);
             root.name = "FPS Map Draft";
-            root.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            input = root.AddComponent<CanvasGroup>();
+            input.ignoreParentGroups = true;
             var page = root.transform;
             LegacyOpeningFpsPresentation.Badge(page, "BlueTeam", teams[0], league);
             LegacyOpeningFpsPresentation.Badge(page, "RedTeam", teams[1], league);
@@ -57,7 +60,7 @@ namespace ESportsClub.Club
             start = page.Find("BtnContinue").GetComponent<Button>();
             start.onClick.AddListener(() =>
             {
-                if (selectedIndex >= 0)
+                if (comparison == null && selectedIndex >= 0)
                     launch(maps[selectedIndex].MapId);
             });
 
@@ -85,12 +88,15 @@ namespace ESportsClub.Club
                 cards[i].SetMap(maps[i]);
                 cards[i].Ban.onClick.AddListener(() => Choose(index));
                 cards[i].Pick.onClick.AddListener(() => Choose(index));
+                cards[i].Compare.onClick.AddListener(() => CompareMap(maps[index].MapId));
+                var ratings = league.FpsMatchTacticRatings(fixture, maps[i].MapId);
+                cards[i].SetRatings(ratings.Where(rating => rating.side == 0).Sum(rating => rating.power),
+                    ratings.Where(rating => rating.side == 1).Sum(rating => rating.power));
             }
             selected = new MapCard(page.Find("MapSelected/MapSelected"), isResult: true);
 
-            // The original comparison uses a separate persistent team tactic-strength model.
-            foreach (string name in new[] { "Tip1", "Tip2", "Text", "Text (1)", "Text (2)", "btnVS" })
-                page.Find(name)?.gameObject.SetActive(false);
+            // This copy of the icon explains the map-card button in the original legend.
+            page.Find("btnVS").GetComponent<Button>().enabled = false;
             BeginTurn();
         }
 
@@ -101,7 +107,7 @@ namespace ESportsClub.Club
 
         internal void Advance(float deltaTime)
         {
-            if (Finished || PlayerTurn)
+            if (comparison != null || Finished || PlayerTurn)
                 return;
             remaining -= deltaTime;
             if (remaining <= 0)
@@ -112,13 +118,33 @@ namespace ESportsClub.Club
 
         internal void Dispose()
         {
+            if (comparison != null)
+            {
+                comparison.SetActive(false);
+                UnityEngine.Object.Destroy(comparison);
+            }
             root.SetActive(false);
             UnityEngine.Object.Destroy(root);
         }
 
+        private void CompareMap(int mapId)
+        {
+            if (comparison != null)
+                return;
+            comparison = LegacyOpeningFpsTacticComparison.ShowBeforeMatch(root.transform.parent, league,
+                teams[0], teams[1], mapId, firstOnDefense: true, () =>
+                {
+                    comparison = null;
+                    input.interactable = true;
+                    input.blocksRaycasts = true;
+                });
+            input.interactable = false;
+            input.blocksRaycasts = false;
+        }
+
         private void Choose(int index)
         {
-            if (PlayerTurn && usedBy[index] < 0)
+            if (comparison == null && PlayerTurn && usedBy[index] < 0)
                 Apply(index);
         }
 
@@ -139,7 +165,7 @@ namespace ESportsClub.Club
 
         private void SkipRemaining()
         {
-            while (!Finished)
+            while (comparison == null && !Finished)
                 ChooseAutomatically();
         }
 
@@ -206,6 +232,7 @@ namespace ESportsClub.Club
             private readonly GameObject badge, banned, picked, empty;
             internal Button Ban { get; }
             internal Button Pick { get; }
+            internal Button Compare { get; }
 
             internal MapCard(Transform root, bool isResult)
             {
@@ -223,8 +250,13 @@ namespace ESportsClub.Club
                 picked = root.Find("Pick").gameObject;
                 Ban = root.Find("btnBan").GetComponent<Button>();
                 Pick = root.Find("btnPick").GetComponent<Button>();
-                foreach (string name in new[] { "btnVS", "MyOverall", "OppOverall", "Text" })
-                    root.Find(name)?.gameObject.SetActive(false);
+                Compare = root.Find("btnVS").GetComponent<Button>();
+            }
+
+            internal void SetRatings(float player, float opponent)
+            {
+                LegacyOpeningFpsTacticControls.Scale(root.Find("MyOverall"), Mathf.Min(player, 10f) / 10f);
+                LegacyOpeningFpsTacticControls.Scale(root.Find("OppOverall"), Mathf.Min(opponent, 10f) / 10f);
             }
 
             internal void SetMap(LegacyFpsMapDefinition map)

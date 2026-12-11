@@ -5,6 +5,7 @@
 - 主菜单「新建」选择中国、FPS 和普通财政，进入原亚洲区乙级（31）。2017 春季内含两场友谊赛和原 22 轮 BO1 联赛，各场 08:00 开赛。
 - 赛前复用原 `UIPerGame` 和 `UIPerGameOverviewFps` 的日期、队徽、阵容、地图区域和开赛按钮。观战使用 `UIFpsSimMain` 的记分牌、两队人栏、日志和暂停／倍速控制，地图沿用原 `CSGame` 的正交视口尺寸。快进复用 `UIFinishMatch`，实时显示当前比分。
 - 原 `UIFpsBanPick` 处理 BO1 的三禁一选。双方交替，电脑回合沿用原 3 秒提示，玩家可手动点选或用「跳过选图」完成剩余步骤。签入版本用比赛种子生成选图顺序和自动选择。预览保留原媒体卡和历史交锋，媒体按双方首发枪法总和、10% 和 20% 原档位生成。
+- 原 `UIFPSBanPickMapSelectingItem` 在每张地图卡显示双方在该图所有战术的熟练度总和，条形宽度为总和除以 10，上限为满宽。点地图卡的 VS 图标打开原 `UIFpsTeamTacticVS`，默认我方 CT、对方 T，各自可切换。对比读取俱乐部的实际熟练度，打开时暂停当前选图回合，关闭后恢复。原 `UIFPSBanPick.AutoBanPick` 从尚未分配的地图随机抽取，熟练度仅用于展示。迁移版保留比赛种子驱动的抽取。
 - 终局使用 `GameEndResult` 显示实际轮次比分、K/D/A、总伤害、累计花费、爆头击杀占比、命中率、Rating 和胜方最佳选手。赛历和原 801 赛果邮件均可打开已保存比分。存档保留实际地图编号、比赛种子及双方回合比分。
 
 ## 入口与结算
@@ -62,7 +63,7 @@ Unity 6 `ESportsClub.Editor.LegacyOpeningFpsLeagueValidation.RunSeason` 跑完 2
 
 Unity 6 `ESportsClub.Editor.LegacyFpsSimulationValidation.RunMaps` 用同一种子在每张图各打两次，逐 tick 重放一致，五图都实际触发击杀、拆包与爆炸。
 
-Unity 6 `ESportsClub.Editor.LegacyLeaguePreviewValidation.RunFpsPresentation` 覆盖推进赛历、点原预览、手动禁图、原刀局击杀及图标、手动改选 CT 或 T、AI 锁定与倒计时、战术对比停表、首回合发枪、结算、801 历史和存档回放。
+Unity 6 `ESportsClub.Editor.LegacyLeaguePreviewValidation.RunFpsPresentation` 覆盖推进赛历、点原预览、手动禁图、五图卡片的双方实力、鼠标打开选图战术对比和恢复同一选图回合、原刀局击杀及图标、手动改选 CT 或 T、AI 锁定与倒计时、刀局战术对比停表、首回合发枪、结算、801 历史和存档回放。
 
 
 Unity 6 `ESportsClub.Editor.LegacyFpsTacticsValidation.Run` 验证真实选用与购买生效、中场换边、同一模拟步覆盖命令和完整指令回放。`ESportsClub.Editor.LegacyOpeningFpsReplayValidation.Run` 以 Mirage 的 16–13 对局验证开赛阵容快照、1,681 步读档重放，及旧比分档兼容。
@@ -85,6 +86,7 @@ Unity 6 `ValidateRetirementEndFlows` 验证亚洲乙级首季亚军按上级联�
 
 ## 待迁移
 
-- 俱乐部自定义路线编辑、回合面板背景模糊、完整枪声和地图特效仍待迁移。
+- Steam 发布资源保留旧 `UITeamTacticFPSNew`、`UIFpsMapTacticEditorSetting` 和五张图的 `StreamingAssets/FpsMapEdit` 数据。实际俱乐部入口由原 `UITeamTactic`、`UIPerGame` 加载 `UIFPSTacticManagerHome`，仅绑定攻守战术研发，新增按钮为隐藏。独立 `FPSMapEdit` 场景未进入发布版 BuildSettings。原 `CSTeam.ChooseTactic` 以熟练度记录的战术 ID 从比赛地图取路线。因此未开放旧路线编辑，也未增加自定义路线存档字段。
+- 回合面板背景模糊、完整枪声和地图特效仍待迁移。
 - 原行为树的其余战斗与走位分支、购买后投掷物的实际路线和物理行为。
 - 原 Unity 5 真实对局的同种子逐 tick 对照；专项当前验证 Unity 6 同输入重放一致性。

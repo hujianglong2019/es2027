@@ -128,6 +128,63 @@ namespace ESportsClub.Editor
                 Click(firstBan);
                 Require(firstBan.transform.parent.Find("Ban").gameObject.activeSelf,
                     "A manual map ban must immediately mark the real map card.");
+                var comparedMap = LegacyFpsBattlefield.AvailableMaps.First();
+                var comparedCard = cards.Find($"Map {comparedMap.MapId}");
+                (float Player, float Opponent) Ratings(int mapId)
+                {
+                    var ratings = (LegacyFpsTacticRating[])InvokeRegionalCup(league, "FpsMatchTacticRatings", fixture, mapId);
+                    return (ratings.Where(rating => rating.side == 0).Sum(rating => rating.power),
+                        ratings.Where(rating => rating.side == 1).Sum(rating => rating.power));
+                }
+                foreach (var map in LegacyFpsBattlefield.AvailableMaps)
+                {
+                    var (playerRating, opponentRating) = Ratings(map.MapId);
+                    var card = cards.Find($"Map {map.MapId}");
+                    var playerBar = card.Find("MyOverall");
+                    var opponentBar = card.Find("OppOverall");
+                    Require(playerBar.gameObject.activeInHierarchy && opponentBar.gameObject.activeInHierarchy &&
+                        Mathf.Approximately(playerBar.localScale.x, Mathf.Min(playerRating, 10) / 10) &&
+                        Mathf.Approximately(opponentBar.localScale.x, Mathf.Min(opponentRating, 10) / 10),
+                        $"The original {map.Name} card must show both clubs’ persistent tactical strength for that map.");
+                }
+                var (playerPower, opponentPower) = Ratings(comparedMap.MapId);
+                var mapDraft = ReadRegionalCup(home, "fpsMapDraft");
+                int turnBeforeComparison = (int)ReadRegionalCup(mapDraft, "turn");
+                yield return null;
+                PointerClick(comparedCard.Find("btnVS").GetComponent<Button>());
+                yield return null;
+                var mapComparison = View("FPS Tactic Comparison");
+                Require(mapComparison != null, "The original map-card VS button must open that map’s tactic comparison.");
+                float timeBeforeSkip = (float)ReadRegionalCup(mapDraft, "remaining");
+                InvokeRegionalCup(mapDraft, "Advance", 8f);
+                var skip = draft.Find("BtnPass").GetComponent<Button>();
+                Require(turnBeforeComparison == (int)ReadRegionalCup(mapDraft, "turn") &&
+                    timeBeforeSkip == (float)ReadRegionalCup(mapDraft, "remaining") && !skip.IsInteractable(),
+                    "Map veto must pause and block input while comparing tactics.");
+                string TopTactic(int number) => mapComparison.Find($"TacticScroll View {number}/Viewport/Content")
+                    .Cast<Transform>().First(item => item.gameObject.activeSelf).Find("Text").GetComponent<Text>().text;
+                var tacticsType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsTactics");
+                var comparisonTactics = (System.Collections.Generic.IReadOnlyList<LegacyFpsTacticOption>)
+                    tacticsType.GetMethod("ForMap", BindingFlags.NonPublic | BindingFlags.Static)
+                        .Invoke(null, new object[] { comparedMap.MapId });
+                var myOffense = mapComparison.Find("Button_T").GetComponent<Button>();
+                Require(TopTactic(1) == comparisonTactics.First(tactic => tactic.IsDefense).Name &&
+                    TopTactic(2) == comparisonTactics.First(tactic => !tactic.IsDefense).Name &&
+                    Mathf.Approximately(mapComparison.Find("TacticOverAll/team1").localScale.x, playerPower / 10) &&
+                    Mathf.Approximately(mapComparison.Find("TacticOverAll/team2").localScale.x, opponentPower / 10),
+                    "Comparison defaults to player CT and opponent T and uses the selected map's real totals.");
+                PointerClick(myOffense);
+                PointerClick(mapComparison.Find("Button_CT2").GetComponent<Button>());
+                Require(TopTactic(1) == comparisonTactics.First(tactic => !tactic.IsDefense).Name &&
+                    TopTactic(2) == comparisonTactics.First(tactic => tactic.IsDefense).Name,
+                    "The original comparison can switch either team’s attack and defense tactics.");
+                PointerClick(mapComparison.Find("Btn_Finish").GetComponent<Button>());
+                Require(skip.IsInteractable(), "Closing comparison must restore map veto input and timing.");
+                InvokeRegionalCup(mapDraft, "Advance", 4f);
+                Require((int)ReadRegionalCup(mapDraft, "turn") == turnBeforeComparison + 1,
+                    "The suspended opponent veto must resume exactly where comparison opened.");
+                Debug.Log($"FPS map veto compared {comparedMap.Name} after checking both strength bars on all five maps, " +
+                    "switched CT/T with mouse, and resumed the same veto turn.");
                 Click(draft.Find("BtnPass").GetComponent<Button>());
                 Require(Enumerable.Range(0, cards.childCount).Count(index =>
                     cards.GetChild(index).Find("Ban").gameObject.activeSelf) == 3,

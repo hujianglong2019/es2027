@@ -362,11 +362,11 @@ namespace ESportsClub.Club
             Show(parent, league, first, second, simulation.Battlefield.MapId,
                 simulation.IsNextRoundDefense, simulation.GetCurrentTacticPower, closed);
 
-        internal static void ShowBeforeMatch(Transform parent, LegacyOpeningLeague league, Team first, Team second,
+        internal static GameObject ShowBeforeMatch(Transform parent, LegacyOpeningLeague league, Team first, Team second,
             int mapId, bool firstOnDefense, Action closed) =>
             Show(parent, league, first, second, mapId, side => (side == 0) == firstOnDefense, (_, _) => null, closed);
 
-        private static void Show(Transform parent, LegacyOpeningLeague league, Team first, Team second,
+        private static GameObject Show(Transform parent, LegacyOpeningLeague league, Team first, Team second,
             int mapId, Func<int, bool> isDefense, Func<int, int, float?> currentPower, Action closed)
         {
             var root = Load("fps_tactic_comparison", parent);
@@ -430,6 +430,7 @@ namespace ESportsClub.Club
                 Object.Destroy(root);
                 closed();
             });
+            return root;
         }
     }
 }
