@@ -6,11 +6,100 @@ using System.Reflection;
 using ESportsClub.Club;
 using ESportsClub.Simulation;
 using UnityEngine;
+using Random = System.Random;
 
 namespace ESportsClub.Editor
 {
     public static class LegacyOpeningFpsReplayValidation
     {
+        public static void RunKnifeRound()
+        {
+            var knifeType = typeof(LegacyFpsMatchSimulation).Assembly.GetType("ESportsClub.Simulation.LegacyFpsKnifeRound");
+            const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+            object Knife(Random stream) => Activator.CreateInstance(knifeType, instance, null, new object[] { stream }, null);
+            var expected = new[]
+            {
+                (Seed: 1, Winner: 1, Ct: false, Tail: 1104652174, Kills: "0:3>4,1:0>3,1:3>2,0:4>0,1:2>0,1:1>4,0:1>1,0:1>2,1:3>1"),
+                (Seed: 2, Winner: 1, Ct: true, Tail: 1472412848, Kills: "1:0>2,1:3>4,0:3>1,0:3>2,0:3>4,1:0>3,1:0>1,0:0>3,1:0>0"),
+                (Seed: 3, Winner: 0, Ct: true, Tail: 136914215, Kills: "0:4>3,1:4>3,0:2>4,0:4>1,0:0>2,1:0>2,1:0>0,0:4>0")
+            };
+            foreach (var sample in expected)
+            {
+                var stream = new Random(sample.Seed);
+                var knife = Knife(stream);
+                var events = ((IEnumerable)knifeType.GetProperty("Kills", instance).GetValue(knife)).Cast<object>();
+                int Read(object strike, string name) => (int)strike.GetType().GetField(name, instance).GetValue(strike);
+                Require(string.Join(",", events.Select(strike =>
+                            $"{Read(strike, "Side")}:{Read(strike, "KillerSlot")}>{Read(strike, "DeadSlot")}")) == sample.Kills &&
+                    (int)knifeType.GetProperty("WinnerSide", instance).GetValue(knife) == sample.Winner &&
+                    (bool)knifeType.GetProperty("FirstOnDefense", instance).GetValue(knife) == sample.Ct &&
+                    stream.Next() == sample.Tail,
+                    "Knife eliminations, default/opponent sides and the random cursor must match the original sampled sequence.");
+            }
+
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("FPS Knife", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(31);
+            league.ConfirmTeam();
+            var fixture = league.GetDuePlayerFixture(league.FriendlyFixtures[0].Date, _ => false);
+            var (first, second) = league.GetFpsLineups(fixture);
+            LegacyFpsMatchInput Game(int seed, bool ct) =>
+                new(seed, Input(first), Input(second), firstOnDefense: ct, includesKnifeRound: true);
+            foreach (var sample in expected.Take(2))
+            {
+                var forced = new LegacyFpsMatchSimulation(Game(sample.Seed, sample.Ct));
+                Require(forced.Capture().FirstOnDefense == sample.Ct, "The knife winner must determine the true engine starting side.");
+                bool acceptedWrongSide = true;
+                try { _ = new LegacyFpsMatchSimulation(Game(sample.Seed, !sample.Ct)); }
+                catch (ArgumentException) { acceptedWrongSide = false; }
+                Require(!acceptedWrongSide, "An AI-selected opening side cannot be overridden.");
+            }
+            var input = Game(3, false);
+            var sim = new LegacyFpsMatchSimulation(input);
+            var shop = Invoke(sim, "CreateOpeningEquipmentDraft", 0);
+            Require(!sim.Capture().FirstOnDefense && sim.Capture().Players[0].SecondaryWeapon == "Glock18" &&
+                !(bool)Invoke(shop, "TryBuy", 1003, 0, 0) && (bool)Invoke(shop, "TryBuy", 402, 0, 0) &&
+                sim.TrySetOpeningRoundPlan(0, null, LegacyFpsBuyMode.Custom, EquipmentOrders(shop)),
+                "A player who wins the knife round can choose T and must get the actual T loadout and shop.");
+            var trace = new Trace();
+            trace.Add(sim.Capture());
+            sim.AdvanceTick();
+            var frame = sim.Capture();
+            trace.Add(frame);
+            Require(frame.Players[0].Money == 500 && frame.Players[0].SecondaryWeapon == "P250" &&
+                frame.Events.Single(item => item.Plan?.Round == 1).Plan.IsDefense == false,
+                "The original T pistol-round purchase must be executed against the selected side before combat.");
+            while (!frame.WinnerSide.HasValue && sim.ElapsedTicks < 60000)
+            {
+                sim.AdvanceTick();
+                frame = sim.Capture();
+                trace.Add(frame);
+            }
+            Require(frame.WinnerSide.HasValue && sim.Rounds.Count > 15 && !sim.Rounds[14].FirstOnDefense && sim.Rounds[15].FirstOnDefense,
+                "The full match must start on the selected side and switch at halftime.");
+            var a = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team1Id);
+            var b = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team2Id);
+            var movie = LegacyOpeningFpsReplay.Capture(input, a, b, sim.TacticCommands, sim.ElapsedTicks);
+            Require(league.TryRecordFpsMatch(fixture, input.Seed, frame.FirstScore, frame.SecondScore, input.MapId, movie),
+                "The actual knife-selected match must enter the historical archive.");
+            var saved = Invoke(league, "CaptureCheckpoint", fixture.Date.Date);
+            var (restored, day) = Reload(saved, JsonUtility.ToJson(saved));
+            var result = Result(restored, day);
+            var playback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
+            Require(result.Replay.Input.IncludesKnifeRound && !result.Replay.Input.FirstOnDefense && !playback.Capture().FirstOnDefense,
+                "The recording must preserve the exact side and original knife random consumption.");
+            var playedTrace = new Trace();
+            playedTrace.Add(playback.Capture());
+            while (playback.ElapsedTicks < result.Replay.FinishedTick)
+            {
+                playback.AdvanceTick();
+                playedTrace.Add(playback.Capture());
+            }
+            Require(playedTrace.Hash == trace.Hash, "Full replay must match the original knife-selected game's captured frames.");
+            Debug.Log($"FPS KNIFE ROUND VERIFIED starting T, {frame.FirstScore}-{frame.SecondScore} at {sim.ElapsedTicks}, digest {trace.Hash:X16}.");
+        }
+
         public static void RunCustomEquipment() => RunCustomEquipment(false);
 
         public static void RunOpeningEquipment() => RunCustomEquipment(true);
@@ -169,7 +258,8 @@ namespace ESportsClub.Editor
             Require(league.TryRecordFpsMatch(secondFriendly, 222, 16, 11), "An existing score-only result must remain supported.");
             DateTime savedDay = secondFriendly.Date.Date;
             var checkpoint = Invoke(league, "CaptureCheckpoint", savedDay);
-            string json = JsonUtility.ToJson(checkpoint);
+            string json = JsonUtility.ToJson(checkpoint).Replace("\"firstOnOffense\":false,", "")
+                .Replace("\"knifeRound\":false,", "");
             var (loaded, loadedDay) = Reload(checkpoint, json);
             var result = Result(loaded, fixture.Date.Date);
             var replay = result.Replay;

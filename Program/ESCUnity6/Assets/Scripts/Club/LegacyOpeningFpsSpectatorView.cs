@@ -54,14 +54,15 @@ namespace ESportsClub.Club
             LegacyOpeningLeague.PlayerFixture fixture,
             IReadOnlyList<LegacyOpeningLeague.LeagueMember> first, IReadOnlyList<LegacyOpeningLeague.LeagueMember> second,
             int seed, int mapId, Action<LegacyFpsMatchFrame> completed, Action close,
-            LegacyOpeningFpsMatchResult archive = null, bool configureOpeningRound = false)
+            LegacyOpeningFpsMatchResult archive = null, bool configureOpeningRound = false, bool? firstOnDefense = null)
         {
             this.completed = completed;
             this.close = close;
             this.archive = archive;
             input = IsReplay ? archive.Replay.Input :
                 new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId,
-                    tacticRatings: league.FpsMatchTacticRatings(fixture, mapId));
+                    tacticRatings: league.FpsMatchTacticRatings(fixture, mapId),
+                    firstOnDefense: firstOnDefense ?? true, includesKnifeRound: firstOnDefense.HasValue);
             if (IsReplay)
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
             else

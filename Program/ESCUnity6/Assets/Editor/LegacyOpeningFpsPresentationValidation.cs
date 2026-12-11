@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using ESportsClub.Club;
 using ESportsClub.Simulation;
 using TMPro;
@@ -136,12 +137,89 @@ namespace ESportsClub.Editor
                 Require(picked.MapId != LegacyFpsBattlefield.DefaultMapId,
                     "Train was banned so a different authored map must start.");
                 yield return null;
-                var openingToggle = draft.Find("Opening Round Settings").GetComponent<Toggle>();
+                var knifeType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsDaggerView");
+                void AdvanceToSideChoice(object knifeView, Transform knifeRoot)
+                {
+                    var start = knifeRoot.Find("ChooseSidePanel/Start").GetComponent<Button>();
+                    for (int step = 0; step < 60 && (!start.isActiveAndEnabled || !start.IsInteractable()); step++)
+                        InvokeRegionalCup(knifeView, "Advance", .25f);
+                    Require(start.isActiveAndEnabled && start.IsInteractable(), "The full original knife reveal must reach side selection.");
+                }
+                foreach (int knifeSeed in new[] { 3, 1, 6 })
+                {
+                    bool? assignedCt = null;
+                    var trial = Activator.CreateInstance(knifeType, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                        new object[] { draft.parent, league, fixture, knifeSeed, picked.MapId,
+                            (Action<bool, bool>)((defense, setup) => assignedCt = defense) }, null);
+                    AdvanceToSideChoice(trial, View("FPS Knife Round"));
+                    yield return null;
+                    var options = View("FPS Knife Round").Find("ChooseSidePanel");
+                    var trialCt = options.Find("CT").GetComponent<Button>();
+                    var trialT = options.Find("T").GetComponent<Button>();
+                    if (knifeSeed == 3)
+                    {
+                        Require(options.Find("Win").gameObject.activeSelf && !trialCt.IsInteractable() && trialT.IsInteractable(),
+                            "A player knife winner defaults to CT but can choose T.");
+                        PointerClick(trialT);
+                        Require(trialCt.IsInteractable() && !trialT.IsInteractable(), "Picking T must enable the CT alternative.");
+                        PointerClick(trialCt);
+                        Require(!trialCt.IsInteractable() && trialT.IsInteractable(), "The player can return to CT before play.");
+                        PointerClick(trialT);
+                        PointerClick(options.Find("Btn_VS").GetComponent<Button>());
+                        yield return null;
+                        var comparison = View("FPS Knife Round").Find("FPS Tactic Comparison");
+                        InvokeRegionalCup(trial, "Advance", 11f);
+                        Require(comparison != null && !assignedCt.HasValue,
+                            "The original knife tactic comparison must stop the automatic start.");
+                        PointerClick(comparison.Find("Btn_Finish").GetComponent<Button>());
+                        yield return null;
+                        PointerClick(options.Find("Start").GetComponent<Button>());
+                        InvokeRegionalCup(trial, "Advance", .9f);
+                    }
+                    else if (knifeSeed == 1)
+                    {
+                        Require(options.Find("Lose").gameObject.activeSelf && options.Find("Cover").gameObject.activeSelf &&
+                            !trialCt.IsInteractable() && !trialT.IsInteractable(), "The AI winner's side selection must be locked.");
+                        InvokeRegionalCup(trial, "Advance", 11f);
+                    }
+                    else
+                        InvokeRegionalCup(trial, "Advance", 11f);
+                    Require(assignedCt == (knifeSeed == 6), "Manual T, locked AI side and the player default CT must launch their actual sides.");
+                    InvokeRegionalCup(trial, "Dispose");
+                    yield return null;
+                }
+                Click(draft.Find("BtnContinue").GetComponent<Button>());
+                yield return null;
+                var knife = View("FPS Knife Round");
+                Require(knife != null && View("FPS Spectator") == null, "The picked map must enter the original knife screen before FPS play.");
+                Require(Resources.Load<AudioClip>("Audio/knife_hit1") != null &&
+                    Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Any(listener => listener.isActiveAndEnabled),
+                    "The original knife audio must have a clip and an active listener.");
+                var liveKnife = ReadRegionalCup(home, "fpsKnife");
+                AdvanceToSideChoice(liveKnife, knife);
+                yield return null;
+                var sidePanel = knife.Find("ChooseSidePanel");
+                var sideLog = knife.Find("DaggerPanel/TextMeshPro Text").GetComponent<TMP_Text>();
+                sideLog.ForceMeshUpdate();
+                int knifeFirst = int.Parse(knife.Find("DaggerPanel/Score/Score1").GetComponent<Text>().text);
+                int knifeSecond = int.Parse(knife.Find("DaggerPanel/Score/Score2").GetComponent<Text>().text);
+                int logLines = sideLog.text.Count(character => character == '\n');
+                int drawnKnives = sideLog.textInfo.characterInfo.Take(sideLog.textInfo.characterCount)
+                    .Count(character => character.elementType == TMP_TextElementType.Sprite && character.isVisible);
+                Require((knifeFirst == 5 || knifeSecond == 5) && knifeFirst + knifeSecond <= 9 &&
+                    sideLog.GetParsedText().Length > 30 && logLines == knifeFirst + knifeSecond + 2 &&
+                    drawnKnives == knifeFirst + knifeSecond,
+                    $"The knife screen must present the real elimination log and winning score. Score {knifeFirst}:{knifeSecond}, " +
+                    $"lines {logLines}, sprites {drawnKnives}, parsed {sideLog.GetParsedText().Length}, " +
+                    $"asset {sideLog.spriteAsset?.name}, glyphs {sideLog.spriteAsset?.spriteCharacterTable.Count}.");
+                bool chosenCt = sidePanel.Find("CT/Normal").gameObject.activeSelf;
+                var openingToggle = sidePanel.Find("Opening Round Settings").GetComponent<Toggle>();
                 Require(openingToggle.gameObject.activeSelf && !openingToggle.isOn,
-                    "The original pistol-round settings option must default to off after the map is selected.");
+                    "The original pistol-round settings option must default to off in the knife result panel.");
                 PointerClick(openingToggle);
                 Require(openingToggle.isOn, "The original opening-round checkbox must accept the pointer.");
-                Click(draft.Find("BtnContinue").GetComponent<Button>());
+                PointerClick(sidePanel.Find("Start").GetComponent<Button>());
+                InvokeRegionalCup(liveKnife, "Advance", .9f);
                 yield return null;
 
                 var spectator = View("FPS Spectator");
@@ -155,7 +233,9 @@ namespace ESportsClub.Editor
                 var opening = spectator.Find("FPS Round Tactics");
                 AdvanceSpectator(1f);
                 Require(opening != null && opening.Find("GameScoreBoard/txt_roundTip").GetComponent<Text>().text.Contains(" 1 ") &&
-                    simulation.ElapsedTicks == 0 && !opening.Find("Btn_Back").gameObject.activeSelf,
+                    simulation.ElapsedTicks == 0 && simulation.Capture().FirstOnDefense == chosenCt &&
+                    simulation.Capture().Players[0].SecondaryWeapon == (chosenCt ? "USP" : "Glock18") &&
+                    !opening.Find("Btn_Back").gameObject.activeSelf,
                     "Checking the original option must freeze the actual pistol round and display its own tactics.");
                 PointerClick(opening.Find("BuyTendency_Setting/Custom").GetComponent<Button>());
                 yield return null;
@@ -281,6 +361,7 @@ namespace ESportsClub.Editor
                 var instruction = result.Replay?.Commands.Single(item => item.Round == 2);
                 Require(result.MapId == picked.MapId && instruction?.TacticId == chosenTactic &&
                     instruction.BuyMode == LegacyFpsBuyMode.Eco &&
+                    result.Replay.Input.IncludesKnifeRound && result.Replay.Input.FirstOnDefense == chosenCt &&
                     result.Replay.Commands.Single(item => item.Round == 1).BuyMode == LegacyFpsBuyMode.Custom,
                     "The result must archive the map, original pistol-round purchase and the actual next-round tactic.");
                 PointerClick(page.Find("Watch FPS Replay").GetComponent<Button>());

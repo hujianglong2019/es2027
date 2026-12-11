@@ -10,7 +10,7 @@ namespace ESportsClub.Club
         private GameObject clubPause;
         internal Action leaveBankruptCareer;
 
-        internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && fpsMapDraft == null && !DraftOpen;
+        internal bool CanLeaveCareer => advancing == null && !IsMobaMatchRunning && fpsSpectator == null && fpsResult == null && fpsMapDraft == null && fpsKnife == null && !DraftOpen;
 
         internal void AddCareerMenuButton(Action leave) =>
             AddButton("Return to Career Menu", transform, funds.font, "主菜单",

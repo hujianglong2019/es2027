@@ -358,13 +358,22 @@ namespace ESportsClub.Club
     internal static class LegacyOpeningFpsTacticComparison
     {
         internal static void Show(Transform parent, LegacyOpeningLeague league, Team first, Team second,
-            LegacyFpsMatchSimulation simulation, Action closed)
+            LegacyFpsMatchSimulation simulation, Action closed) =>
+            Show(parent, league, first, second, simulation.Battlefield.MapId,
+                simulation.IsNextRoundDefense, simulation.GetCurrentTacticPower, closed);
+
+        internal static void ShowBeforeMatch(Transform parent, LegacyOpeningLeague league, Team first, Team second,
+            int mapId, bool firstOnDefense, Action closed) =>
+            Show(parent, league, first, second, mapId, side => (side == 0) == firstOnDefense, (_, _) => null, closed);
+
+        private static void Show(Transform parent, LegacyOpeningLeague league, Team first, Team second,
+            int mapId, Func<int, bool> isDefense, Func<int, int, float?> currentPower, Action closed)
         {
             var root = Load("fps_tactic_comparison", parent);
             root.name = "FPS Tactic Comparison";
             root.transform.SetAsLastSibling();
             var panel = root.transform;
-            var options = LegacyOpeningFpsTactics.ForMap(simulation.Battlefield.MapId);
+            var options = LegacyOpeningFpsTactics.ForMap(mapId);
             var teams = new[] { first, second };
             string[] summary = { "TacticOverAll", "TacticOverAll (1)", "TacticOverAll (2)" };
             for (int index = 0; index < teams.Length; index++)
@@ -380,7 +389,7 @@ namespace ESportsClub.Club
                 var t = panel.Find("Button_T" + suffix).GetComponent<Button>();
                 ct.onClick.AddListener(() => FillRows(true));
                 t.onClick.AddListener(() => FillRows(false));
-                FillRows(simulation.IsNextRoundDefense(side));
+                FillRows(isDefense(side));
 
                 for (int group = 0; group < summary.Length; group++)
                 {
@@ -393,8 +402,8 @@ namespace ESportsClub.Club
                     Label(bar, $"team{number}_value").text = ((int)(current * 100)).ToString(CultureInfo.InvariantCulture);
                 }
 
-                float Power(int tactic) => league.FpsTacticPower(teams[side], simulation.Battlefield.MapId, tactic);
-                float Current(int tactic) => simulation.GetCurrentTacticPower(side, tactic) ?? Power(tactic);
+                float Power(int tactic) => league.FpsTacticPower(teams[side], mapId, tactic);
+                float Current(int tactic) => currentPower(side, tactic) ?? Power(tactic);
 
                 void FillRows(bool defense)
                 {

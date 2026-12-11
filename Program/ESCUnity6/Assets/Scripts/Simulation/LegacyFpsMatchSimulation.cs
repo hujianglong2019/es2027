@@ -66,6 +66,13 @@ namespace ESportsClub.Simulation
 
             Battlefield = new LegacyFpsBattlefield(input.MapId);
             random = new Random(input.Seed);
+            defenseSide = input.FirstOnDefense ? 0 : 1;
+            if (input.IncludesKnifeRound)
+            {
+                var knifeRound = new LegacyFpsKnifeRound(random);
+                if (knifeRound.WinnerSide == 1 && knifeRound.FirstOnDefense != input.FirstOnDefense)
+                    throw new ArgumentException("The FPS starting side disagrees with the knife-round winner's choice.", nameof(input));
+            }
             Rounds = rounds.AsReadOnly();
             TacticCommands = tacticCommands.AsReadOnly();
             tactics[0, 0] = Battlefield.GetTactic(true, input.FirstDefenseTacticId);

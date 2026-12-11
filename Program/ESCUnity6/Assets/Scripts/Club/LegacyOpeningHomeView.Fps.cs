@@ -9,17 +9,20 @@ namespace ESportsClub.Club
         private GameObject fpsPregame, fpsResult;
         private LegacyOpeningFpsSpectatorView fpsSpectator;
         private LegacyOpeningFpsMapDraft fpsMapDraft;
-        private bool FpsPanelOpen => fpsPregame != null || fpsResult != null || fpsSpectator != null || fpsMapDraft != null;
+        private LegacyOpeningFpsDaggerView fpsKnife;
+        private bool FpsPanelOpen => fpsPregame != null || fpsResult != null || fpsSpectator != null ||
+            fpsMapDraft != null || fpsKnife != null;
 
         private void Update()
         {
             fpsMapDraft?.Advance(Time.unscaledDeltaTime);
+            fpsKnife?.Advance(Time.unscaledDeltaTime);
             fpsSpectator?.Advance(Time.unscaledDeltaTime);
         }
 
         private bool ShowFpsMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished)
         {
-            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null)
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null)
                 return false;
             var fixture = league.GetDuePlayerFixture(day, isFinished);
             if (fixture == null)
@@ -38,12 +41,12 @@ namespace ESportsClub.Club
 
         private void OpenFpsMapDraft(LegacyOpeningLeague.PlayerFixture fixture)
         {
-            if (fpsMapDraft != null || fpsSpectator != null || fpsResult != null ||
+            if (fpsMapDraft != null || fpsSpectator != null || fpsResult != null || fpsKnife != null ||
                 fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished))
                 return;
             int seed = unchecked((int)fixture.Date.Ticks ^ fixture.Team1Id * 397 ^ fixture.Team2Id ^ fixture.MatchId);
             fpsMapDraft = new LegacyOpeningFpsMapDraft(transform.parent, league, fixture, seed,
-                (mapId, configureOpeningRound) => StartFpsMatch(fixture, seed, mapId, configureOpeningRound));
+                mapId => OpenFpsKnifeRound(fixture, seed, mapId));
             fpsPregame.SetActive(false);
             LockFpsHome();
         }
@@ -54,7 +57,24 @@ namespace ESportsClub.Club
             fpsMapDraft = null;
         }
 
-        private void StartFpsMatch(LegacyOpeningLeague.PlayerFixture fixture, int seed, int mapId, bool configureOpeningRound)
+        private void OpenFpsKnifeRound(LegacyOpeningLeague.PlayerFixture fixture, int seed, int mapId)
+        {
+            if (fpsKnife != null || fpsSpectator != null || fpsResult != null ||
+                fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished))
+                return;
+            fpsKnife = new LegacyOpeningFpsDaggerView(transform.parent, league, fixture, seed, mapId,
+                (firstOnDefense, configureOpeningRound) => StartFpsMatch(fixture, seed, mapId, firstOnDefense, configureOpeningRound));
+            CloseFpsMapDraft();
+        }
+
+        private void CloseFpsKnifeRound()
+        {
+            fpsKnife?.Dispose();
+            fpsKnife = null;
+        }
+
+        private void StartFpsMatch(LegacyOpeningLeague.PlayerFixture fixture, int seed, int mapId, bool firstOnDefense,
+            bool configureOpeningRound)
         {
             if (fpsSpectator != null || fpsResult != null ||
                 fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished))
@@ -91,8 +111,8 @@ namespace ESportsClub.Club
                         fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result,
                             FinishFpsResult, result.Replay == null ? null : () => OpenFpsReplay(result));
                     },
-                    CloseFpsSpectator, configureOpeningRound: configureOpeningRound);
-                CloseFpsMapDraft();
+                    CloseFpsSpectator, configureOpeningRound: configureOpeningRound, firstOnDefense: firstOnDefense);
+                CloseFpsKnifeRound();
                 CloseFpsPregame();
                 LockFpsHome();
             }
@@ -119,7 +139,7 @@ namespace ESportsClub.Club
 
         private bool ShowSavedFpsResult(LegacyOpeningFpsMatchResult result)
         {
-            if (fpsResult != null || fpsSpectator != null || fpsMapDraft != null || result == null ||
+            if (fpsResult != null || fpsSpectator != null || fpsMapDraft != null || fpsKnife != null || result == null ||
                 league.GetFpsMatchResult(result.Fixture) != result)
                 return false;
             fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, () =>
@@ -133,7 +153,7 @@ namespace ESportsClub.Club
 
         private void OpenFpsReplay(LegacyOpeningFpsMatchResult result)
         {
-            if (result?.Replay == null || fpsSpectator != null || fpsMapDraft != null ||
+            if (result?.Replay == null || fpsSpectator != null || fpsMapDraft != null || fpsKnife != null ||
                 league.GetFpsMatchResult(result.Fixture) != result ||
                 (fpsResult == null && !ShowSavedFpsResult(result)))
                 return;

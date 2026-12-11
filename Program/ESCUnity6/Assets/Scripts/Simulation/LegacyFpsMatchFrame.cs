@@ -32,6 +32,8 @@ namespace ESportsClub.Simulation
     {
         public int Seed { get; }
         public int MapId { get; }
+        public bool FirstOnDefense { get; }
+        public bool IncludesKnifeRound { get; }
         public IReadOnlyList<LegacyFpsStarter> First { get; }
         public IReadOnlyList<LegacyFpsStarter> Second { get; }
         public int? FirstDefenseTacticId { get; }
@@ -43,10 +45,13 @@ namespace ESportsClub.Simulation
         public LegacyFpsMatchInput(int seed, IReadOnlyList<LegacyFpsStarter> first, IReadOnlyList<LegacyFpsStarter> second,
             int? firstDefenseTacticId = null, int? firstOffenseTacticId = null,
             int? secondDefenseTacticId = null, int? secondOffenseTacticId = null,
-            int mapId = LegacyFpsBattlefield.DefaultMapId, IReadOnlyList<LegacyFpsTacticRating> tacticRatings = null)
+            int mapId = LegacyFpsBattlefield.DefaultMapId, IReadOnlyList<LegacyFpsTacticRating> tacticRatings = null,
+            bool firstOnDefense = true, bool includesKnifeRound = false)
         {
             Seed = seed;
             MapId = LegacyFpsBattlefield.GetMapDefinition(mapId).MapId;
+            FirstOnDefense = firstOnDefense;
+            IncludesKnifeRound = includesKnifeRound;
             First = Copy(first);
             Second = Copy(second);
             FirstDefenseTacticId = firstDefenseTacticId;

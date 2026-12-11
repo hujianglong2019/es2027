@@ -87,6 +87,7 @@ namespace ESportsClub.Club
         {
             StopCalendar();
             CloseFpsMapDraft();
+            CloseFpsKnifeRound();
             CloseFpsPregame();
             CloseFpsResult();
             CloseFpsSpectator();
@@ -254,7 +255,7 @@ namespace ESportsClub.Club
 
         private void Continue()
         {
-            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
                 leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
@@ -723,7 +724,7 @@ namespace ESportsClub.Club
 
         private void OpenPregame()
         {
-            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || ResumeDraft() || TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
             CloseScouting();
             finance?.Close();
@@ -838,7 +839,7 @@ namespace ESportsClub.Club
 
         private void OpenFinance()
         {
-            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || advancing != null || DraftOpen || finance?.IsOpen == true)
+            if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || finance?.IsOpen == true)
                 return;
             CloseScouting();
             CloseFacility();

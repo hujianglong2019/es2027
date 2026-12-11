@@ -111,6 +111,8 @@ namespace ESportsClub.Club
             version = FormatVersion,
             rules = LegacyFpsMatchSimulation.ReplayRulesVersion,
             finishedTick = FinishedTick,
+            firstOnOffense = !Input.FirstOnDefense,
+            knifeRound = Input.IncludesKnifeRound,
             first = new SavedTeam(FirstTeam, Input.First),
             second = new SavedTeam(SecondTeam, Input.Second),
             tactics = new[] { Encode(Input.FirstDefenseTacticId), Encode(Input.FirstOffenseTacticId),
@@ -126,6 +128,7 @@ namespace ESportsClub.Club
         internal sealed class Saved
         {
             public int version, rules, finishedTick;
+            public bool firstOnOffense, knifeRound;
             public SavedTeam first, second;
             public int[] tactics;
             public LegacyFpsTacticRating[] tacticRatings;
@@ -141,7 +144,8 @@ namespace ESportsClub.Club
                 try
                 {
                     var input = new LegacyFpsMatchInput(seed, first.RestoreStarters(), second.RestoreStarters(),
-                        Decode(tactics[0]), Decode(tactics[1]), Decode(tactics[2]), Decode(tactics[3]), mapId, tacticRatings);
+                        Decode(tactics[0]), Decode(tactics[1]), Decode(tactics[2]), Decode(tactics[3]), mapId, tacticRatings,
+                        firstOnDefense: !firstOnOffense, includesKnifeRound: knifeRound);
                     return new LegacyOpeningFpsReplay(input, first.RestoreAppearance(), second.RestoreAppearance(),
                         (commands ?? Array.Empty<SavedCommand>()).Select(command => command.Restore()).ToArray(), finishedTick);
                 }
