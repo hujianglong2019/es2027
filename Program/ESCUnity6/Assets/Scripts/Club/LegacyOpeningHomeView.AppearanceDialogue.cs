@@ -6,9 +6,22 @@ namespace ESportsClub.Club
 
         private void RefreshAppearanceDialogue()
         {
-            if (appearanceDialogue == null && System.Linq.Enumerable.Any(league.TeamRelations.AppearanceDialogues))
-                appearanceDialogue = new LegacyOpeningAppearanceDialogueView(this, funds.font, OnClubMailSettlement);
+            if (appearanceDialogue == null && System.Linq.Enumerable.Any(league.TeamRelations.PlayerDialogues))
+                appearanceDialogue = CreatePlayerDialogueView();
             appearanceDialogue?.Refresh(league);
+        }
+
+        private LegacyOpeningAppearanceDialogueView CreatePlayerDialogueView() =>
+            new(this, funds.font, () =>
+            {
+                OnClubMailSettlement();
+                teamRelations?.RefreshSalaryDialogue();
+            });
+
+        private void OpenSalaryDialogue(int memberId)
+        {
+            appearanceDialogue ??= CreatePlayerDialogueView();
+            appearanceDialogue.OpenSalary(league, memberId);
         }
     }
 }

@@ -44,6 +44,8 @@ namespace ESportsClub.Club
             public PairEntry[] pairs;
             public PlanEntry[] plans;
             public ResultEntry[] results;
+            public SalaryConcern[] salaryConcerns;
+            public SalaryChange[] salaryChanges;
         }
 
         [Serializable]
@@ -115,12 +117,19 @@ namespace ESportsClub.Club
                 return false;
 
             var player = Player(participant.Id);
+            var salary = FirstWaitingSalary(participant.Id);
             if (!Roll(random, 1f - activity.Risk * 0.2f))
             {
                 int roomLevel = league.Construction.GetLevel("EntertainmentRoom");
                 var reduction = AngerReduction.Value.GetValueOrDefault(roomLevel);
                 if (roomLevel == 0 || !Roll(random, reduction.Chance) || !Roll(random, reduction.Reduction))
-                    outcome.MadeAngry = player.angry = true;
+                {
+                    outcome.MadeAngry = true;
+                    if (salary != null)
+                        salary.angry = true;
+                    else
+                        player.angry = true;
+                }
                 return false;
             }
             float greatChance = GetRelation(participant.Id, organizer.Id) switch
@@ -133,15 +142,21 @@ namespace ESportsClub.Club
             if (greatChance > 0f && Roll(random, greatChance))
             {
                 outcome.GreatSuccess = true;
-                ClearConcern(player);
+                player.successfulMediations++;
+                if (salary != null)
+                    ClearSalary(salary);
+                else
+                    ClearConcern(participant.Id, player);
+                return true;
+            }
+            if (salary != null)
+            {
+                outcome.SalaryReduced = ReduceSalary(activity, player.successfulMediations++, ref salary.demand);
                 return true;
             }
             if (player.concern == Concern.Salary)
             {
-                float amount = Math.Clamp(0.025f * activity.Effect + 0.075f - player.successfulMediations * 0.06f, 0f, 0.5f);
-                int before = (int)player.salaryDemand;
-                player.salaryDemand *= 1f - amount;
-                outcome.SalaryReduced = before - (int)player.salaryDemand;
+                outcome.SalaryReduced = ReduceSalary(activity, player.successfulMediations, ref player.salaryDemand);
             }
             else
             {
@@ -151,6 +166,14 @@ namespace ESportsClub.Club
             }
             player.successfulMediations++;
             return true;
+        }
+
+        private static int ReduceSalary(Activity activity, int previous, ref float salary)
+        {
+            float amount = Math.Clamp(0.025f * activity.Effect + 0.075f - previous * 0.06f, 0f, 0.5f);
+            int before = (int)salary;
+            salary *= 1f - amount;
+            return before - (int)salary;
         }
 
         private static readonly Lazy<Dictionary<int, (float Chance, float Reduction)>> AngerReduction = new(() =>
@@ -181,6 +204,9 @@ namespace ESportsClub.Club
             {
                 throughTicks = through.Ticks,
                 nextId = nextId,
+                salaryConcerns = salaryConcerns.Values.Where(salary => owned.Contains(salary.memberId)).OrderBy(salary => salary.memberId)
+                    .Select(salary => salary.Copy()).ToArray(),
+                salaryChanges = salaryChanges.ToArray(),
                 players = players.Where(item => owned.Contains(item.Key)).OrderBy(item => item.Key).Select(item =>
                 {
                     var player = item.Value;
@@ -224,6 +250,7 @@ namespace ESportsClub.Club
                 throw new InvalidDataException("Invalid team building sequence in checkpoint.");
             nextId = saved.nextId;
             var owned = league.AllPlayerMembers.Select(member => member.Id).ToHashSet();
+            RestoreSalary(saved, owned, day.Date);
             foreach (var entry in saved.players ?? Array.Empty<PlayerEntry>())
             {
                 if (!owned.Contains(entry.memberId) || players.ContainsKey(entry.memberId) || !float.IsFinite(entry.baseMorale) ||

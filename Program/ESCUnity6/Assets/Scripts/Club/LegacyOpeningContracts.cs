@@ -29,6 +29,7 @@ namespace ESportsClub.Club
 
             public DateTime EndDate => StartDate.AddDays(DayCount);
             public DateTime RenewalWindowStart => EndDate.AddDays(-90);
+            internal Terms WithSalary(long salary) => new(StartDate, Seasons, DayCount, PlayerValue, salary, Penalty, IsStarting);
         }
 
         private readonly IReadOnlyList<int> starts, ends;
@@ -77,7 +78,12 @@ namespace ESportsClub.Club
             return new Terms(date, seasons, GetDayCount(date, seasons), value, salary, (long)(salary * penaltyRatio));
         }
 
-        internal long PlayerValue(LegacyStarterRoster.Starter member)
+        internal long MinimumExpectedSalary(LegacyStarterRoster.Starter member, int fans) =>
+            (long)((PlayerValue(member, fans) / 84 + 400) * FreeAgentOffers.Choices[0][0]);
+
+        internal long PlayerValue(LegacyStarterRoster.Starter member) => PlayerValue(member, member.Fans);
+
+        private long PlayerValue(LegacyStarterRoster.Starter member, int fans)
         {
             float stars = member.GetOverallRating(RatingMagnification) / 20f;
             float gameWorth = stars switch
@@ -88,11 +94,11 @@ namespace ESportsClub.Club
                 >= 1f => (stars - 1f) * 0.375f * 10f + 1f,
                 _ => 1f
             };
-            float businessWorth = member.Fans switch
+            float businessWorth = fans switch
             {
-                >= 5000000 => (member.Fans - 5000000) * 0.024f / 10000 + 8f,
-                >= 1000000 => (member.Fans - 1000000) * 0.02f / 10000 + 1f,
-                _ => member.Fans * 0.01f / 10000
+                >= 5000000 => (fans - 5000000) * 0.024f / 10000 + 8f,
+                >= 1000000 => (fans - 1000000) * 0.02f / 10000 + 1f,
+                _ => fans * 0.01f / 10000
             };
             return (long)((Math.Min(gameWorth, 100f) + Math.Min(businessWorth, 20f)) * 10000);
         }

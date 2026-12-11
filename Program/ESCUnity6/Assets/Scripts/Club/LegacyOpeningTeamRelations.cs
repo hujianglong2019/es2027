@@ -189,14 +189,21 @@ namespace ESportsClub.Club
         internal EmotionState GetEmotion(int memberId) =>
             players.TryGetValue(memberId, out var player) && player.moodUntilTicks > through.Ticks ? player.emotion : EmotionState.Calm;
 
-        internal bool HasDiscontent(int memberId) => players.TryGetValue(memberId, out var player) && player.concern != Concern.None;
-        internal bool HasWaitingEmotion(int memberId) => players.TryGetValue(memberId, out var player) &&
-            player.concern != Concern.None && (player.angry ? player.waitingUntilTicks != 0 : player.waitingUntilTicks > through.Ticks);
+        internal bool HasDiscontent(int memberId) =>
+            (players.TryGetValue(memberId, out var player) && player.concern != Concern.None) ||
+            (salaryConcerns.TryGetValue(memberId, out var salary) && salary.Active);
+
+        internal bool HasWaitingEmotion(int memberId) =>
+            (players.TryGetValue(memberId, out var player) && LegacyWaiting(player)) ||
+            (salaryConcerns.TryGetValue(memberId, out var salary) && salary.Active && salary.Waiting(through));
+
+        private bool LegacyWaiting(PlayerState player) => player.concern != Concern.None &&
+            (player.angry ? player.waitingUntilTicks != 0 : player.waitingUntilTicks > through.Ticks);
 
         internal float GetMoraleAdjustment(int memberId)
         {
             float baseMorale = players.TryGetValue(memberId, out var player) ? player.baseMorale : 0f;
-            if (HasDiscontent(memberId) && !HasWaitingEmotion(memberId))
+            if (HasUnsettledConcern(memberId))
                 return baseMorale - 10f;
             return baseMorale + (GetEmotion(memberId) switch
             {
@@ -284,6 +291,7 @@ namespace ESportsClub.Club
             {
                 through = through.AddDays(1);
                 var available = ActivitiesOn(through).Select(activity => activity.Id).ToHashSet();
+                UpdateSalaryConcerns(owned);
                 UpdateAppearanceConcerns(owned);
                 ExpireConcerns();
                 for (int index = plans.Count - 1; index >= 0; index--)

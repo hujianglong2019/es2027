@@ -542,7 +542,11 @@ namespace ESportsClub.Club
         internal bool JoinedThroughTransferAfterAgingOn(int memberId, DateTime day) =>
             contractMarket?.JoinedAfterAgingOn(memberId, day) == true;
 
-        internal Terms ContractAt(Member member, DateTime day) => contractMarket?.ContractAt(member, day) ?? member.Contract;
+        internal Terms ContractAt(Member member, DateTime day)
+        {
+            var terms = contractMarket?.ContractAt(member, day) ?? member.Contract;
+            return teamRelations?.ApplySalary(member.Id, day, terms) ?? terms;
+        }
         internal long SalaryOn(Member member, DateTime day)
         {
             var contract = ContractAt(member, day);

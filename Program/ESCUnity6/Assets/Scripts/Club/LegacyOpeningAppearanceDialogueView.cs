@@ -6,6 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Concern = ESportsClub.Club.LegacyOpeningTeamRelations.Concern;
 using Dialogue = ESportsClub.Club.LegacyOpeningTeamRelations.AppearanceDialogue;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
 
@@ -31,8 +32,11 @@ namespace ESportsClub.Club
             public int[] next;
         }
 
-        private static readonly Lazy<Script> Original = new(() => JsonUtility.FromJson<Script>(
-            Resources.Load<TextAsset>("Configuration/LegacyOpening/AppearanceDialogue").text));
+        private static readonly Lazy<Script> AppearanceScript = new(() => LoadScript("AppearanceDialogue"));
+        private static readonly Lazy<Script> SalaryScript = new(() => LoadScript("SalaryDialogue"));
+        private static Script LoadScript(string name) => JsonUtility.FromJson<Script>(
+            Resources.Load<TextAsset>("Configuration/LegacyOpening/" + name).text);
+        private static Script ScriptFor(Concern kind) => kind == Concern.Salary ? SalaryScript.Value : AppearanceScript.Value;
 
         private readonly MonoBehaviour owner;
         private readonly RectTransform button, listing, listContent, listTemplate, modal, animation, lineTemplate;
@@ -95,7 +99,7 @@ namespace ESportsClub.Club
         internal void Refresh(LegacyOpeningLeague state)
         {
             league = state;
-            notices = state.TeamRelations.AppearanceDialogues.ToArray();
+            notices = state.TeamRelations.PlayerDialogues.ToArray();
             button.gameObject.SetActive(notices.Length > 0);
             captionCount.text = notices.Length.ToString();
             if (notices.Length == 0)
@@ -149,7 +153,8 @@ namespace ESportsClub.Club
                 var identity = notices[index].Member.Draft.PlayerIdentity;
                 LegacyOpeningContractPortrait.Show(row.Find("Head"), identity);
                 row.Find("communicate/title").GetComponent<Text>().text = Nickname(identity);
-                row.Find("communicate/msg").GetComponent<Text>().text = Original.Value.title + " , " + Original.Value.description;
+                var script = ScriptFor(notices[index].Kind);
+                row.Find("communicate/msg").GetComponent<Text>().text = script.title + " , " + script.description;
             }
             listContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 80 * notices.Length);
         }
@@ -169,6 +174,14 @@ namespace ESportsClub.Club
             listHide = null;
         }
 
+        internal void OpenSalary(LegacyOpeningLeague state, int memberId)
+        {
+            if (IsOpen || state.TeamRelations.SalaryDialogueFor(memberId) is not { } dialogue)
+                return;
+            league = state;
+            Open(dialogue);
+        }
+
         private void Open(Dialogue dialogue)
         {
             current = dialogue;
@@ -183,7 +196,8 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(false);
             lineCount = 0;
             done.gameObject.SetActive(false);
-            owner.StartCoroutine(Speak(Original.Value.At(Original.Value.start)));
+            var script = ScriptFor(dialogue.Kind);
+            owner.StartCoroutine(Speak(script.At(script.start)));
         }
 
         private IEnumerator Speak(Node node, int answer = -1)
@@ -215,12 +229,21 @@ namespace ESportsClub.Club
 
             var label = node.speaker == "player" ? row.Find("Player1/communicate/msg").GetComponent<TMP_Text>() :
                 row.Find("Tip/msg").GetComponent<TMP_Text>();
-            yield return TypeLine(label, node.text);
+            string text = node.text;
+            if (current.Kind == Concern.Salary && node.id == ScriptFor(current.Kind).start)
+            {
+                string Money(long value) => LegacyTitleGameSettings.FormatMoney(value).Replace(",", string.Empty);
+                var contract = league.ContractAt(current.Member, league.TeamRelations.CurrentConcernDate);
+                text = string.Format(text, Money(contract.MonthlySalary), Money(current.Salary));
+            }
+            yield return TypeLine(label, text);
             if (node.next.Length != 0)
-                yield return Speak(Original.Value.At(node.next[0]), answer);
+                yield return Speak(ScriptFor(current.Kind).At(node.next[0]), answer);
             else
             {
-                if (answer >= 0 && league.TeamRelations.TryAnswerAppearance(current, answer == 0))
+                if (answer >= 0 && (current.Kind == Concern.Salary
+                    ? league.TeamRelations.TryAnswerSalary(current, answer)
+                    : league.TeamRelations.TryAnswerAppearance(current, answer == 0)))
                     changed();
                 done.gameObject.SetActive(true);
             }
@@ -239,7 +262,7 @@ namespace ESportsClub.Club
         private IEnumerator ContinueReply(TMP_Text label, Node node, int option)
         {
             yield return TypeLine(label, node.options[option]);
-            yield return Speak(Original.Value.At(node.next[option]), option);
+            yield return Speak(ScriptFor(current.Kind).At(node.next[option]), option);
         }
 
         private static IEnumerator TypeLine(TMP_Text label, string text)

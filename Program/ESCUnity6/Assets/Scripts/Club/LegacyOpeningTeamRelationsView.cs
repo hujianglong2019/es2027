@@ -40,8 +40,15 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
+        private readonly LegacyOpeningSalaryEmotionView salaryEmotion;
+        private readonly Action<int> openSalary;
+
         internal LegacyOpeningTeamRelationsView(Transform parent, Font font, Action changed, Action close)
+            : this(parent, font, changed, close, null) { }
+
+        internal LegacyOpeningTeamRelationsView(Transform parent, Font font, Action changed, Action close, Action<int> openSalary)
         {
+            this.openSalary = openSalary;
             this.font = font;
             root = Panel("Team Relations", parent, new Color(0.025f, 0.04f, 0.07f, 0.89f), 0, 0, 1, 1);
             panel = Panel("Team Relations Panel", root, PanelColor, 0.065f, 0.09f, 0.935f, 0.91f);
@@ -76,6 +83,9 @@ namespace ESportsClub.Club
                 float top = 0.705f - index * 0.071f;
                 relationRows[index] = Line($"Team Relation Pair {index}", relationshipPanel, "", 19, 0.05f, top - 0.068f, 0.95f, top);
             }
+
+            if (openSalary != null)
+                salaryEmotion = new LegacyOpeningSalaryEmotionView(relationshipPanel, font, openSalary);
 
             planner = new LegacyOpeningTeamBuildingView(root, font, () =>
             {
@@ -162,6 +172,8 @@ namespace ESportsClub.Club
             string busy = model.IsBusy(focusedMember) ? "  ·  团建中" : "";
             relationStatus.text = FormattableString.Invariant(
                 $"士气 {MoraleNames[morale + 2]}（{model.GetMorale(focusedMember):0.##}）  ·  情绪 {emotion}{concern}{busy}");
+            salaryEmotion?.Show(model, focusedMember);
+            bool showSalary = openSalary != null && model.SalaryConcernOn(focusedMember).Active;
             var teammates = roster.Where(member => member.Id != focusedMember).ToArray();
             for (int index = 0; index < relationRows.Length; index++)
             {
@@ -169,10 +181,21 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(index < teammates.Length);
                 if (index < teammates.Length)
                 {
+                    var rect = row.rectTransform;
+                    float step = showSalary ? 0.053f : 0.071f;
+                    float top = 0.705f - index * step;
+                    rect.anchorMin = new Vector2(rect.anchorMin.x, top - step + 0.003f);
+                    rect.anchorMax = new Vector2(rect.anchorMax.x, top);
                     var teammate = teammates[index];
                     row.text = $"{Name(teammate)}   ·   {RelationName((int)model.GetRelation(teammate.Id, focusedMember))}";
                 }
             }
+        }
+
+        internal void RefreshSalaryDialogue()
+        {
+            if (IsOpen && page == Page.Relations)
+                RefreshRelations();
         }
 
         private void RefreshActive()

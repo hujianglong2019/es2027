@@ -14,7 +14,7 @@ namespace ESportsClub.Club
                 return;
 
             PrepareSocialPanel();
-            teamRelations ??= new LegacyOpeningTeamRelationsView(transform, funds.font, OnClubMailSettlement, CloseSocialPanels);
+            teamRelations ??= new LegacyOpeningTeamRelationsView(transform, funds.font, OnClubMailSettlement, CloseSocialPanels, OpenSalaryDialogue);
             teamRelations.Show(league, currentDate);
             teamRelationsNav.SetSelected(true);
         }

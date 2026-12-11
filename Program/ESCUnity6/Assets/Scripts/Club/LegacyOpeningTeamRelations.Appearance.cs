@@ -11,8 +11,11 @@ namespace ESportsClub.Club
         {
             internal readonly Member Member;
             internal readonly DateTime Day;
+            internal readonly Concern Kind;
+            internal readonly long Salary;
 
-            internal AppearanceDialogue(Member member, DateTime day) => (Member, Day) = (member, day);
+            internal AppearanceDialogue(Member member, DateTime day, Concern kind = Concern.Appearance, long salary = 0) =>
+                (Member, Day, Kind, Salary) = (member, day, kind, salary);
         }
 
         private const int AppearanceMinimumContractDays = 30;
@@ -60,11 +63,12 @@ namespace ESportsClub.Club
                 players.TryGetValue(member.Id, out var state);
                 if (state is { concern: Concern.Appearance, appearancePromise: true, angry: false } && actual >= expected)
                 {
-                    ClearConcern(state);
+                    ClearConcern(member.Id, state);
                     continue;
                 }
                 if (through.Day != 1 || through < terms.StartDate.AddDays(AppearanceMinimumContractDays) ||
                     through > terms.EndDate || actual >= expected || state is { concern: not Concern.None } ||
+                    (salaryConcerns.TryGetValue(member.Id, out var salary) && salary.angry) ||
                     (state != null && state.appearanceComplaintTicks != 0 &&
                         through <= new DateTime(state.appearanceComplaintTicks).AddDays(AppearanceCooldown)))
                     continue;
@@ -76,11 +80,13 @@ namespace ESportsClub.Club
             }
         }
 
-        private static void ClearConcern(PlayerState player)
+        private void ClearConcern(int memberId, PlayerState player)
         {
             player.concern = Concern.None;
             player.waitingUntilTicks = player.discontentUntilTicks = 0;
-            player.salaryDemand = player.successfulMediations = 0;
+            player.salaryDemand = 0;
+            if (!salaryConcerns.TryGetValue(memberId, out var salary) || !salary.Active)
+                player.successfulMediations = 0;
             player.angry = player.appearancePromise = player.appearancePending = false;
         }
     }

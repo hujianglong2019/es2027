@@ -1,0 +1,79 @@
+{
+  "start": 1,
+  "title": "产生不满情绪",
+  "description": "我的工资有点太少了",
+  "nodes": [
+    {
+      "id": 1,
+      "speaker": "player",
+      "text": "我觉得现在的工资{0:s}和我的身价不太符合，希望可以加薪{1:s}",
+      "options": [],
+      "next": [
+        2
+      ]
+    },
+    {
+      "id": 2,
+      "speaker": "club",
+      "text": "",
+      "options": [
+        "同意加薪",
+        "让我们再观望一段时间",
+        "我需要考虑一下，我们下次再谈"
+      ],
+      "next": [
+        31,
+        32,
+        33
+      ]
+    },
+    {
+      "id": 31,
+      "speaker": "player",
+      "text": "谢谢，这太让人兴奋了。",
+      "options": [],
+      "next": [
+        41
+      ]
+    },
+    {
+      "id": 32,
+      "speaker": "player",
+      "text": "好吧，让我们彼此观望一段时间吧",
+      "options": [],
+      "next": [
+        42
+      ]
+    },
+    {
+      "id": 33,
+      "speaker": "player",
+      "text": "我的不满依然在这里",
+      "options": [],
+      "next": [
+        43
+      ]
+    },
+    {
+      "id": 41,
+      "speaker": "hint",
+      "text": "选手解除不满情绪，获得兴奋状态.",
+      "options": [],
+      "next": []
+    },
+    {
+      "id": 42,
+      "speaker": "hint",
+      "text": "可以尝试通过团建活动有机会消除不满，减低涨薪幅度.",
+      "options": [],
+      "next": []
+    },
+    {
+      "id": 43,
+      "speaker": "hint",
+      "text": "选手维持不满情绪，不满的情绪会慢慢感染和影响全队，影响队伍的士气.",
+      "options": [],
+      "next": []
+    }
+  ]
+}
