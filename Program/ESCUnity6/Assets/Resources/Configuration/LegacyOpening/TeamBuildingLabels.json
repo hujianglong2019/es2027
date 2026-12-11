@@ -1,0 +1,212 @@
+{
+  "labels": [
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC1",
+      "text": "一起吃吃鸡，舔舔包，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC10",
+      "text": "选手偶尔一起去听喜欢明星的演唱会，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC101",
+      "text": "让选手对他人倾诉自己的烦恼，有机会延长选手对不满状态的观望时间，甚至消除不满情绪"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC102",
+      "text": "让选手一起谈论梦想，有机会延长选手对不满状态的观望时间，甚至消除不满情绪"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC103",
+      "text": "让选手一起聊聊人生，有机会延长选手对不满状态的观望时间，甚至消除不满情绪"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC104",
+      "text": "让选手接受好友的劝解，有机会延长选手对不满状态的观望时间，甚至消除不满情绪"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC105",
+      "text": "让选手之间来一个促膝长谈,不醉不归，有机会延长选手对不满状态的观望时间，甚至消除不满情绪"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC11",
+      "text": "让选手一起开个私人Party，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC12",
+      "text": "让选手一起开个私人游艇Party，尽情放松，释放压力，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC2",
+      "text": "一起去爬山，锻炼身体增强体质，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC201",
+      "text": "让选手之间互相鼓励，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC202",
+      "text": "让选手之间互相鼓励，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC203",
+      "text": "让选手之间互相鼓励，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC204",
+      "text": "选手之间分享各自的短期目标，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC205",
+      "text": "选手之间分享各自的短期目标，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC206",
+      "text": "多个选手一起套路团队的下一步目标，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC207",
+      "text": "多个选手一起套路团队的下一步目标，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC208",
+      "text": "关系友好的多个选手一起套路团队的下一步目标，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC209",
+      "text": "关系友好的多个选手一起套路团队的下一步目标，有机会提高士气"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC3",
+      "text": "一起去户外探险，亲近大自然，陶冶人的情操，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC4",
+      "text": "每当有新电影上映，让选手一起去观看娱乐，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC5",
+      "text": "每当有新电影上映，让选手一起去观看娱乐，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC6",
+      "text": "让选手晚餐时多一起交流，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC7",
+      "text": "让选手晚餐时多一起交流，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC8",
+      "text": "让选手晚餐时多一起交流，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGDESC9",
+      "text": "选手偶尔一起去音乐酒吧放松，喝喝小酒，听听音乐，有机会改善选手之间的关系"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME1",
+      "text": "一起吃鸡"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME10",
+      "text": "听演唱会"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME101",
+      "text": "倾诉不满"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME102",
+      "text": "谈论梦想"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME103",
+      "text": "聊聊人生"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME104",
+      "text": "好友的劝解"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME105",
+      "text": "促膝长谈,不醉不归"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME11",
+      "text": "开私人Party"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME12",
+      "text": "开私人游艇Party"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME2",
+      "text": "爬山"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME201",
+      "text": "相互鼓励 I"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME202",
+      "text": "相互鼓励 II"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME203",
+      "text": "相互鼓励 III"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME204",
+      "text": "友好间的目标分享 I "
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME205",
+      "text": "友好间的目标分享 II"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME206",
+      "text": "团队激励 I"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME207",
+      "text": "团队激励 II"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME208",
+      "text": "友好间的团队激励 I"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME209",
+      "text": "友好间的团队激励 II"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME3",
+      "text": "户外探险"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME4",
+      "text": "看电影"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME5",
+      "text": "看电影3D巨幕"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME6",
+      "text": "牛肉面聚餐"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME7",
+      "text": "大排档聚餐"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME8",
+      "text": "海底捞聚餐"
+    },
+    {
+      "key": "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDINGNAME9",
+      "text": "音乐酒吧"
+    }
+  ]
+}

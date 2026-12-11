@@ -56,6 +56,7 @@ namespace ESportsClub.Club
             profileRenew.GetComponentInChildren<Text>(true).text = "续约";
             profileDismiss = Bind(summary, "btnTerminate", "Open Staff Dismissal Expense", OpenDismissal);
             profileDismiss.GetComponentInChildren<Text>(true).text = "解约";
+            CreateCoachSpecialties(panel.transform);
             return panel;
         }
 
@@ -82,6 +83,7 @@ namespace ESportsClub.Club
                 flag.sprite = sprite;
             profilePerson.Find("nation/img_nation/nationName").GetComponent<Text>().text = person.Nation;
             profilePerson.Find("observer").gameObject.SetActive(false);
+            ShowCoachSpecialties(coach ? person : null);
             var current = model.TermsFor(person.Id, day);
             var pending = model.PendingTerms(person.Id, day);
             summary.Find("clubicon").gameObject.SetActive(current.HasValue);

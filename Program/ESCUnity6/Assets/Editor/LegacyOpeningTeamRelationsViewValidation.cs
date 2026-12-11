@@ -1,11 +1,16 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Activity = ESportsClub.Club.LegacyOpeningCoachOptions.TeamActivity;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Object = UnityEngine.Object;
 
@@ -15,25 +20,89 @@ namespace ESportsClub.Editor
     {
         [MenuItem("Tools/ESports Club/Validate Team Relations View")]
         public static void Run() => LegacyOpeningRegularSeasonValidation.ValidateTeamRelationsView();
+
+        private const string PlayModeRun = "ESportsClub.ValidateCoachTeamBuilding";
+        private const string PlayModeFailed = PlayModeRun + ".Failed";
+        private static IEnumerator validation;
+
+        public static void RunPlayMode()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SessionState.SetBool(PlayModeRun, true);
+            SessionState.SetBool(PlayModeFailed, false);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        private static void RegisterPlayMode() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+
+        private static void OnPlayModeChanged(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(PlayModeRun, false))
+                return;
+            if (state == PlayModeStateChange.EnteredPlayMode)
+            {
+                validation = LegacyOpeningRegularSeasonValidation.ValidateTeamRelationsViewSteps(pointer: true);
+                EditorApplication.update += ValidatePlayMode;
+            }
+            else if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                SessionState.EraseBool(PlayModeRun);
+                if (Application.isBatchMode)
+                    EditorApplication.Exit(SessionState.GetBool(PlayModeFailed, false) ? 1 : 0);
+            }
+        }
+
+        private static void ValidatePlayMode()
+        {
+            try
+            {
+                if (validation.MoveNext())
+                    return;
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                SessionState.SetBool(PlayModeFailed, true);
+            }
+            EditorApplication.update -= ValidatePlayMode;
+            EditorApplication.ExitPlaymode();
+        }
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
         internal static void ValidateTeamRelationsView()
         {
+            var steps = ValidateTeamRelationsViewSteps(pointer: false);
+            while (steps.MoveNext()) { }
+        }
+
+        internal static IEnumerator ValidateTeamRelationsViewSteps(bool pointer)
+        {
             var league = CreateLeague();
             var model = ReadRegionalCup(league, "TeamRelations");
             var roster = RegionalCupItems(ReadRegionalCup(league, "AllPlayerMembers")).Cast<Member>().ToArray();
             var activities = RegionalCupItems(ReadRegionalCup(model, "Activities")).Cast<Activity>().ToArray();
-            var canvas = new GameObject("Team Relations Test", typeof(RectTransform), typeof(Canvas));
+            var coach = league.Coach.Value.Staff;
+            var specialty = coach.TeamActivities.First(activity => activity.Id != 1 && activity.Id != 6 &&
+                activity.Id != 101 && activity.Id != 201 && activity.Type != LegacyOpeningCoachOptions.ActivityType.Emotion &&
+                roster.Any(organizer => roster.Count(guest => (string)InvokeRegionalCup(model, "ParticipantBlock",
+                    activity.Id, guest.Id, false, organizer.Id) == "") >= activity.MinMembers - 1));
+            var canvas = new GameObject("Team Relations Test", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+            var events = new GameObject("Team Relations Test Events", typeof(EventSystem));
+            var canvasComponent = canvas.GetComponent<Canvas>();
+            canvasComponent.renderMode = RenderMode.ScreenSpaceOverlay;
+            var eventSystem = events.GetComponent<EventSystem>();
             try
             {
+                yield return null;
+                var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 int changed = 0;
                 object view = null;
-                var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningTeamRelationsView", true);
-                view = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic, null,
-                    new object[] { canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
-                        (Action)(() => changed++), (Action)(() => InvokeRegionalCup(view, "Close")) }, null);
+                view = TeamBuildingView("LegacyOpeningTeamRelationsView", canvas.transform, font,
+                    (Action)(() => changed++), (Action)(() => InvokeRegionalCup(view, "Close")));
+                var staff = TeamBuildingView("LegacyOpeningStaffCenterView", canvas.transform, font, (Action)(() => { }), (Action)(() => { }));
 
                 Button ButtonNamed(string name) => canvas.GetComponentsInChildren<Button>()
                     .Single(button => button.name == name);
@@ -42,82 +111,230 @@ namespace ESportsClub.Editor
                 {
                     var button = ButtonNamed(name);
                     Require(button.IsInteractable(), $"Team relations button {name} must be available.");
-                    button.onClick.Invoke();
+                    ClickButton(button, eventSystem, pointer);
                 }
 
                 DateTime day = league.OpeningDate;
+                InvokeRegionalCup(staff, "Show", league, day);
+                yield return null;
+                var center = canvas.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Staff Center");
+                var coachSlot = center.Find("List/Coach/Coach1/Coach").GetComponent<Button>();
+                Require(coachSlot != null && coachSlot.gameObject.activeInHierarchy, "The employed coach must have an accessible original staff card.");
+                ClickButton(coachSlot, eventSystem, pointer);
+                yield return null;
+                var profile = canvas.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Coach Specialties");
+                var items = profile.Find("content").Cast<Transform>().Skip(1).Where(item => item.gameObject.activeInHierarchy).ToArray();
+                Require(items.Select(item => item.name).SequenceEqual(coach.TeamActivities.Select(item => "Coach Specialty " + item.Id)),
+                    "The signed coach's profile must list only their original specialty pool, in source order.");
+                var source = items.Single(item => item.name == "Coach Specialty " + specialty.Id);
+                Require(source.Find("icon").GetComponent<Image>().sprite.name == specialty.Icon,
+                    "The coach's source program card must bind the original atlas image.");
+                var info = (RectTransform)source.Find("i");
+                var hover = pointer ? HitControl(info, info.gameObject, eventSystem, ExecuteEvents.pointerEnterHandler) :
+                    new PointerEventData(eventSystem);
+                ExecuteEvents.Execute(info.gameObject, hover, ExecuteEvents.pointerEnterHandler);
+                var tooltip = canvas.GetComponentsInChildren<RectTransform>()
+                    .Single(item => item.name == "Original Coach Specialty Details");
+                Require(tooltip.Find("Activity/Name").GetComponent<Text>().text == source.Find("name").GetComponent<Text>().text &&
+                    tooltip.Find("Activity/Time").GetComponent<Text>().text == specialty.Days + "天" &&
+                    tooltip.Find("Activity/Cost").GetComponent<Text>().text == ActivityPrice(specialty),
+                    "Hovering the original info control must show the authored activity name, duration and cost.");
+                ExecuteEvents.Execute(info.gameObject, hover, ExecuteEvents.pointerExitHandler);
+                Require(!tooltip.gameObject.activeSelf, "Moving off the specialty must hide its original tooltip.");
+                Click("Close Staff Contract Profile");
+                yield return null;
+                Click("Close Staff Center");
+                yield return null;
+
                 InvokeRegionalCup(view, "Show", league, day);
+                yield return null;
                 Require((bool)ReadRegionalCup(view, "IsOpen") &&
                     canvas.GetComponentsInChildren<Text>().Count(text => text.name.StartsWith("Team Relation Pair ", StringComparison.Ordinal)) == roster.Length - 1,
-                    "The relation screen must present the current roster's real teammate pairs.");
+                    "The relationship screen must present the current roster's real teammate pairs.");
                 Click("Team Relation Member 1");
-                string selected = LabelNamed("Selected Relation Member").text;
-                Require(selected == roster[1].Draft.PlayerIdentity.Nickname &&
+                yield return null;
+                Require(LabelNamed("Selected Relation Member").text == roster[1].Draft.PlayerIdentity.Nickname &&
                     LabelNamed("Selected Relation Status").text.Contains("士气") &&
                     LabelNamed("Selected Relation Status").text.Contains("情绪"),
-                    "Clicking a different player must refresh the actual morale and emotion display.");
+                    "Changing focus must refresh actual relationship values and morale.");
                 Click("Show Team Activities");
-                int activityIndex = Array.FindIndex(activities, activity => activity.Id == 6);
-                Require(activityIndex >= 0, "Original unrestricted activity 6 must be offered.");
-                for (int page = 0; page < activityIndex / 6; page++)
-                    Click("Next Team Activities");
-                Click($"Team Activity {activityIndex % 6}");
-                string title = LabelNamed("Selected Team Activity").text;
-                string terms = LabelNamed("Team Activity Terms").text;
-                Require(title.Length > 0 && !title.StartsWith("STRINGS.", StringComparison.Ordinal) &&
-                    terms.Contains("$3,000") && terms.Contains("$0") && terms.Contains("7 天") &&
-                    !ButtonNamed("Start Team Activity").IsInteractable(),
-                    "Show the original label, configured cost and duration, with confirmation blocked before selecting members.");
+                yield return null;
+                var planner = canvas.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Team Building Planner");
+                var scroll = planner.Find("Scroll View").GetComponent<ScrollRect>();
+                Require(scroll.verticalScrollbar != null && scroll.viewport != null &&
+                    !ButtonNamed("Start Team Activity").IsInteractable() &&
+                    !canvas.GetComponentsInChildren<Button>().Any(button => button.name.StartsWith("Team Activity Organizer ", StringComparison.Ordinal)),
+                    "The original planner must start with no chosen activity and scrollable original player rows.");
+                Click("Cancel Team Building");
+                yield return null;
+                Require(!planner.gameObject.activeSelf && changed == 0, "Cancelling must return without creating a plan.");
+                Click("Show Team Activities");
+                yield return null;
+                IEnumerable<object> Choose(Activity activity)
+                {
+                    int index = Array.IndexOf(activities, activity);
+                    for (int page = 0; page < index / 3; page++)
+                    {
+                        yield return null;
+                        Click("Next Team Activities");
+                    }
+                    yield return null;
+                    Click($"Team Activity {index % 3}");
+                    yield return null;
+                }
 
-                Click("Team Activity Member 0");
-                Click("Team Activity Member 1");
-                Click("Team Activity Member 0");
+                foreach (object frame in Choose(specialty))
+                    yield return frame;
+                int activitySlot = Array.IndexOf(activities, specialty) % 3;
+                var chosen = ButtonNamed($"Team Activity {activitySlot}").transform.parent;
+                string title = chosen.Find("Name").GetComponent<Text>().text;
+                Require(title == source.Find("name").GetComponent<Text>().text &&
+                    chosen.Find("Cost").GetComponent<Text>().text == ActivityPrice(specialty) &&
+                    chosen.Find("Time").GetComponent<Text>().text == specialty.Days + "天" &&
+                    chosen.Find("Select").gameObject.activeSelf &&
+                    !ButtonNamed("Start Team Activity").IsInteractable() && !ButtonNamed("Team Activity Member 0").IsInteractable(),
+                    "The coach's same original activity must be selectable but lock participant selection before choosing an organizer.");
+
+                int organizer = Array.FindIndex(roster, member => roster.Count(guest => (string)InvokeRegionalCup(model,
+                    "ParticipantBlock", specialty.Id, guest.Id, false, member.Id) == "") >= specialty.MinMembers - 1);
+                int[] guests = Enumerable.Range(0, roster.Length).Where(index => (string)InvokeRegionalCup(model,
+                    "ParticipantBlock", specialty.Id, roster[index].Id, false, roster[organizer].Id) == "")
+                    .Take(specialty.MinMembers - 1).ToArray();
+                Click($"Team Activity Organizer {organizer}");
+                yield return null;
+                foreach (int index in guests)
+                    Click($"Team Activity Member {index}");
+                Click($"Team Activity Organizer {organizer}");
+                yield return null;
                 Require(!ButtonNamed("Start Team Activity").IsInteractable(),
-                    "Reselecting the organizer must clear their previously chosen participants.");
-                Click("Team Activity Member 0");
-                Click("Team Activity Member 1");
+                    "Deselecting the organizer must clear their previously chosen participants.");
+                Click($"Team Activity Organizer {organizer}");
+                yield return null;
+                Require(!ButtonNamed($"Team Activity Member {organizer}").IsInteractable(),
+                    "The organizer must stay out of the separate guest row.");
+                foreach (int index in guests)
+                    Click($"Team Activity Member {index}");
+                var email = specialty.Type == LegacyOpeningCoachOptions.ActivityType.Morale
+                    ? Email.TeamBuildResult_Morale : Email.TeamBuildResult_Character;
+                league.Settings.SetEmailAutoConfirmed(email, false);
                 long balance = league.Balance;
                 Click("Start Team Activity");
+                yield return null;
                 string active = LabelNamed("Active Team Activity 0").text;
+                var expected = new[] { organizer }.Concat(guests).Select(index => roster[index]).ToArray();
                 Require(changed == 1 && league.Balance == balance && active.Contains(title) &&
-                    active.Contains(roster[0].Draft.PlayerIdentity.Nickname) &&
-                    active.Contains(roster[1].Draft.PlayerIdentity.Nickname) && active.Contains("剩余 7 天"),
-                    "The confirmed activity must be created through the model, with its real order and dates shown.");
+                    expected.All(member => active.Contains(member.Draft.PlayerIdentity.Nickname)) &&
+                    active.Contains($"剩余 {specialty.Days} 天"),
+                    "Confirming from the original button must start the real activity without debiting the quoted price.");
+                var (restored, savedDay) = Reload(league, day);
+                var restoredModel = ReadRegionalCup(restored, "TeamRelations");
+                var plan = RegionalCupItems(ReadRegionalCup(restoredModel, "ActivePlans")).Single();
+                Require(savedDay == day && ReadRegionalCup(plan, "EndsOn").Equals(day.AddDays(specialty.Days)) &&
+                    RegionalCupItems(ReadRegionalCup(plan, "MemberIds")).Cast<int>().SequenceEqual(expected.Select(member => member.Id)),
+                    "The actual v1 checkpoint must retain the filed activity and ordered members.");
 
-                Click("Show Team Relations");
-                Require(LabelNamed("Selected Relation Status").text.Contains("团建中"),
-                    "The selected participating player must also be marked busy in the relation view.");
+                InvokeRegionalCup(view, "Show", restored, savedDay);
+                yield return null;
                 Click("Show Team Activities");
-                var busy = ButtonNamed("Team Activity Member 0");
-                Require(!busy.IsInteractable() && !ButtonNamed("Team Activity Member 1").IsInteractable() &&
-                    busy.GetComponentInChildren<Text>().text.Contains("正在参加另一项团建"),
-                    "Players already in an active plan cannot be picked for another activity.");
+                yield return null;
+                foreach (object frame in Choose(specialty))
+                    yield return frame;
+                Require(!ButtonNamed($"Team Activity Organizer {organizer}").IsInteractable() &&
+                    ButtonNamed($"Team Activity Organizer {organizer}").transform.Find("busy").gameObject.activeSelf,
+                    "The loaded original organizer card must flag a player already busy in this team building.");
+                Click("Close Team Building Planner");
+                yield return null;
 
-                var finish = day.AddDays(activities[activityIndex].Days);
-                InvokeRegionalCup(model, "AdvanceThrough", finish);
-                InvokeRegionalCup(view, "Show", league, finish);
+                DateTime finish = day.AddDays(specialty.Days);
+                restored.Settings.SetEmailAutoConfirmed(email, false);
+                InvokeRegionalCup(restoredModel, "AdvanceThrough", finish.AddDays(-1));
+                Require(!RegionalCupItems(InvokeRegionalCup(restoredModel, "Visible", finish)).Any(),
+                    "The coach specialty must wait its original number of days.");
+                InvokeRegionalCup(restoredModel, "AdvanceThrough", finish);
+                InvokeRegionalCup(restoredModel, "AdvanceThrough", finish);
+                var report = TeamReport(restoredModel, finish, specialty.Id);
+                Require((bool)ReadRegionalCup(restoredModel, "HasPending") &&
+                    (int)ReadRegionalCup(restoredModel, "UnreadCount") == 1 &&
+                    (bool)InvokeRegionalCup(restoredModel, "TryAcknowledge", report),
+                    "The coach specialty must create exactly one acknowledgement-required original completion mail.");
+                (var archived, _) = Reload(restored, finish);
+                var archivedModel = ReadRegionalCup(archived, "TeamRelations");
+                Require((bool)ReadRegionalCup(TeamReport(archivedModel, finish, specialty.Id), "IsAcknowledged"),
+                    "The acknowledged mail and final activity results must survive v1 reload.");
+                InvokeRegionalCup(view, "Show", archived, finish);
+                yield return null;
                 Click("Show Active Team Activities");
+                yield return null;
                 Require(LabelNamed("Active Team Activity Summary").text == "暂无进行中的团建",
-                    "The activity screen must stop displaying a project after the real model settles it.");
-                Click("Show Team Activities");
-                int mediation = Array.FindIndex(activities, activity => activity.Id == 101);
-                Require(mediation >= 0, "The original mediation activity must be available to inspect.");
-                for (int page = 0; page < mediation / 6; page++)
-                    Click("Next Team Activities");
-                Click($"Team Activity {mediation % 6}");
-                Click("Team Activity Member 0");
-                Require(Enumerable.Range(1, roster.Length - 1).All(index =>
-                    !ButtonNamed($"Team Activity Member {index}").IsInteractable()) &&
-                    !ButtonNamed("Start Team Activity").IsInteractable(),
-                    "Mediation cannot invent an eligible teammate when none have a waiting concern.");
+                    "The original activity must stop appearing under active plans after settlement.");
                 Click("Close Team Relations");
+                yield return null;
                 Require(!(bool)ReadRegionalCup(view, "IsOpen"), "Return must close the relationship overlay.");
-                Debug.Log("Team relations view validated: live roster, original activity, selection and restrictions, active project and completion.");
+                Debug.Log($"Original coach team building validated: {title}, staff card/hover, original participant rows, file, reload, completion and acknowledged mail. Real Canvas pointer raycasts: {pointer}.");
             }
             finally
             {
+                Object.DestroyImmediate(events);
                 Object.DestroyImmediate(canvas);
             }
+        }
+
+        private static void ClickButton(Button button, EventSystem system, bool pointer)
+        {
+            if (!pointer)
+            {
+                button.onClick.Invoke();
+                return;
+            }
+            var graphic = button.targetGraphic != null ? button.targetGraphic.rectTransform : (RectTransform)button.transform;
+            PointerEventData click = HitControl(graphic, button.gameObject, system, ExecuteEvents.pointerClickHandler);
+            ExecuteEvents.Execute(button.gameObject, click, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(button.gameObject, click, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(button.gameObject, click, ExecuteEvents.pointerClickHandler);
+        }
+
+        private static PointerEventData HitControl<T>(RectTransform graphic, GameObject control, EventSystem system,
+            ExecuteEvents.EventFunction<T> handler) where T : IEventSystemHandler
+        {
+            Canvas.ForceUpdateCanvases();
+            var scroll = graphic.GetComponentInParent<ScrollRect>();
+            if (scroll != null && scroll.vertical)
+            {
+                Vector3 position = graphic.TransformPoint(graphic.rect.center);
+                var view = scroll.viewport;
+                float localY = view.InverseTransformPoint(position).y;
+                float available = scroll.content.rect.height - view.rect.height;
+                if (available > 0 && (localY < view.rect.yMin || localY > view.rect.yMax))
+                {
+                    float fromTop = scroll.content.rect.yMax - scroll.content.InverseTransformPoint(position).y;
+                    scroll.verticalNormalizedPosition = 1 - Mathf.Clamp01((fromTop - view.rect.height / 2) / available);
+                    Canvas.ForceUpdateCanvases();
+                }
+            }
+            var point = RectTransformUtility.WorldToScreenPoint(null, graphic.TransformPoint(graphic.rect.center));
+            var data = new PointerEventData(system) { position = point, button = PointerEventData.InputButton.Left };
+            var hits = new List<RaycastResult>();
+            system.RaycastAll(data, hits);
+            var top = hits.FirstOrDefault().gameObject;
+            var source = graphic.GetComponent<Graphic>();
+            Require(top != null && ExecuteEvents.GetEventHandler<T>(top) == control,
+                $"An actual pointer at {point} must hit {control.name}; reached {(top != null ? top.transform.parent.name + "/" + top.name : "nothing")}. " +
+                $"Screen {Screen.width}×{Screen.height}, {graphic.name} depth {source?.depth}, raycast {source?.raycastTarget}, culled {source?.canvasRenderer.cull}.");
+            return data;
+        }
+
+        private static string ActivityPrice(Activity activity)
+        {
+            var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings", true);
+            return (string)type.GetMethod("FormatMoney", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { (long)activity.Cost, false });
+        }
+
+        private static object TeamBuildingView(string name, Transform parent, Font font, Action changed, Action close)
+        {
+            var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club." + name, true);
+            return Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { parent, font, changed, close }, null);
         }
     }
 }

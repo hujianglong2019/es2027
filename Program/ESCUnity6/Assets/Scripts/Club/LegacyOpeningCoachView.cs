@@ -62,7 +62,7 @@ namespace ESportsClub.Club
 
         internal static string TrainingPositionName(string position) => TrainingLabelSource.Position(position);
 
-        internal static string TeamActivityLabel(string key) => TrainingLabelSource.Localize(key);
+        internal static string TeamActivityLabel(string key) => LegacyOpeningTeamActivityCard.Localize(key);
 
         internal void Show(LegacyOpeningStaff coach)
         {

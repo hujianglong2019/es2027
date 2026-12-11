@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Activity = ESportsClub.Club.LegacyOpeningCoachOptions.TeamActivity;
-using ActivityType = ESportsClub.Club.LegacyOpeningCoachOptions.ActivityType;
 using Emotion = ESportsClub.Club.LegacyOpeningTeamRelations.EmotionState;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 
@@ -24,36 +22,29 @@ namespace ESportsClub.Club
         private static readonly string[] RelationNames = { "恶劣", "冷漠", "普通", "友好", "亲密" };
         private static readonly string[] MoraleNames = { "低落", "较差", "普通", "良好", "高昂" };
 
-        private readonly RectTransform root, relationsPage, arrangePage, activePage;
+        private readonly RectTransform root, panel, relationsPage, activePage;
+        private readonly LegacyOpeningTeamBuildingView planner;
         private readonly Button relationsTab, arrangeTab, activeTab;
         private readonly Font font;
-        private readonly Action changed;
         private readonly Button[] rosterRows = new Button[LegacyOpeningRecruitment.RosterLimit];
         private readonly Text[] relationRows = new Text[LegacyOpeningRecruitment.RosterLimit - 1];
-        private readonly Button[] activityRows = new Button[6];
-        private readonly Button[] selectionRows = new Button[LegacyOpeningRecruitment.RosterLimit];
         private readonly Text[] activeRows = new Text[LegacyOpeningRecruitment.RosterLimit];
-        private readonly Text date, relationTitle, relationStatus, participantHeading, activityTitle,
-            activityDescription, activityTerms, activitySelection, activityRestriction, activeSummary;
-        private readonly Button previousActivity, nextActivity, start;
-        private readonly List<int> selectedMembers = new();
+        private readonly Text date, relationTitle, relationStatus, activeSummary;
 
         private LegacyOpeningLeague league;
         private LegacyOpeningTeamRelations model;
         private Member[] roster;
-        private IReadOnlyList<Activity> activities;
         private DateTime day;
         private Page page;
-        private int focusedMember, activityIndex, activityPage;
+        private int focusedMember;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
         internal LegacyOpeningTeamRelationsView(Transform parent, Font font, Action changed, Action close)
         {
             this.font = font;
-            this.changed = changed;
             root = Panel("Team Relations", parent, new Color(0.025f, 0.04f, 0.07f, 0.89f), 0, 0, 1, 1);
-            var panel = Panel("Team Relations Panel", root, PanelColor, 0.065f, 0.09f, 0.935f, 0.91f);
+            panel = Panel("Team Relations Panel", root, PanelColor, 0.065f, 0.09f, 0.935f, 0.91f);
             Line("Team Relations Heading", panel, "队内关系", 26, 0.03f, 0.91f, 0.33f, 0.99f);
             date = Line("Team Relations Date", panel, "", 17, 0.34f, 0.91f, 0.67f, 0.98f);
             date.color = Muted;
@@ -86,42 +77,11 @@ namespace ESportsClub.Club
                 relationRows[index] = Line($"Team Relation Pair {index}", relationshipPanel, "", 19, 0.05f, top - 0.068f, 0.95f, top);
             }
 
-            arrangePage = Rect("Team Activity Selection", panel, new Vector2(0.03f, 0.055f), new Vector2(0.97f, 0.82f));
-            var activityPanel = Panel("Available Team Activities", arrangePage, ListColor, 0, 0, 0.27f, 1);
-            Head("Activity Roster Heading", activityPanel, "团建项目");
-            for (int index = 0; index < activityRows.Length; index++)
+            planner = new LegacyOpeningTeamBuildingView(root, font, () =>
             {
-                int row = index;
-                activityRows[index] = RowButton($"Team Activity {index}", activityPanel, index, 0.88f, 0.128f, () =>
-                {
-                    activityIndex = activityPage * activityRows.Length + row;
-                    selectedMembers.Clear();
-                    Refresh();
-                });
-            }
-            previousActivity = AddButton("Previous Team Activities", activityPanel, font, "上一页", new Vector2(0.05f, 0.035f),
-                new Vector2(0.48f, 0.103f), () => { activityPage--; Refresh(); });
-            nextActivity = AddButton("Next Team Activities", activityPanel, font, "下一页", new Vector2(0.52f, 0.035f),
-                new Vector2(0.95f, 0.103f), () => { activityPage++; Refresh(); });
-
-            var participants = Panel("Team Activity Participants", arrangePage, ListColor, 0.285f, 0, 0.60f, 1);
-            participantHeading = Head("Participant Selection Heading", participants, "");
-            for (int index = 0; index < selectionRows.Length; index++)
-            {
-                int row = index;
-                selectionRows[index] = RowButton($"Team Activity Member {index}", participants, index, 0.887f, 0.080f,
-                    () => ChooseMember(roster[row].Id));
-            }
-
-            var booking = Panel("Team Activity Details", arrangePage, ListColor, 0.615f, 0, 1, 1);
-            activityTitle = Line("Selected Team Activity", booking, "", 25, 0.05f, 0.87f, 0.95f, 0.98f);
-            activityDescription = Line("Team Activity Description", booking, "", 18, 0.05f, 0.69f, 0.95f, 0.86f);
-            activityTerms = Line("Team Activity Terms", booking, "", 18, 0.05f, 0.40f, 0.95f, 0.68f);
-            activitySelection = Line("Team Activity Selection Summary", booking, "", 18, 0.05f, 0.28f, 0.95f, 0.39f);
-            activityRestriction = Line("Team Activity Restriction", booking, "", 18, 0.05f, 0.13f, 0.95f, 0.26f);
-            activityRestriction.color = Muted;
-            start = AddButton("Start Team Activity", booking, font, "确认团建", new Vector2(0.05f, 0.035f),
-                new Vector2(0.95f, 0.112f), Start);
+                changed();
+                SwitchPage(Page.Active);
+            }, () => SwitchPage(Page.Relations));
 
             activePage = Panel("Active Team Activities", panel, ListColor, 0.03f, 0.055f, 0.97f, 0.82f);
             activeSummary = Line("Active Team Activity Summary", activePage, "", 22, 0.035f, 0.875f, 0.965f, 0.975f);
@@ -138,8 +98,7 @@ namespace ESportsClub.Club
             league = state;
             model = state.TeamRelations;
             day = currentDay.Date;
-            focusedMember = activityIndex = activityPage = 0;
-            selectedMembers.Clear();
+            focusedMember = 0;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             SwitchPage(Page.Relations);
@@ -156,7 +115,6 @@ namespace ESportsClub.Club
         private void Refresh()
         {
             roster = league.AllPlayerMembers.ToArray();
-            activities = model.Activities;
             date.text = FormattableString.Invariant($"{LegacyTitleGameSettings.FormatDate(day)}");
             SetRow(relationsTab, "选手关系", page == Page.Relations);
             SetRow(arrangeTab, "安排团建", page == Page.Arrange);
@@ -164,12 +122,14 @@ namespace ESportsClub.Club
             string current = activeCount == 0 ? "进行中的团建" : $"进行中的团建（{activeCount}）";
             SetRow(activeTab, current, page == Page.Active);
             relationsPage.gameObject.SetActive(page == Page.Relations);
-            arrangePage.gameObject.SetActive(page == Page.Arrange);
+            panel.gameObject.SetActive(page != Page.Arrange);
+            if (page != Page.Arrange)
+                planner.Hide();
             activePage.gameObject.SetActive(page == Page.Active);
             switch (page)
             {
                 case Page.Relations: RefreshRelations(); break;
-                case Page.Arrange: RefreshArrangement(); break;
+                case Page.Arrange: planner.Show(model, roster, day); break;
                 case Page.Active: RefreshActive(); break;
             }
         }
@@ -215,59 +175,6 @@ namespace ESportsClub.Club
             }
         }
 
-        private void RefreshArrangement()
-        {
-            for (int index = 0; index < activityRows.Length; index++)
-            {
-                int entry = activityPage * activityRows.Length + index;
-                var row = activityRows[index];
-                bool visible = entry < activities.Count;
-                row.gameObject.SetActive(visible);
-                if (visible)
-                {
-                    Activity activity = activities[entry];
-                    SetRow(row, $"{ActivityName(activity)}\n{TypeName(activity.Type)} · {activity.Days} 天", entry == activityIndex);
-                }
-            }
-            previousActivity.interactable = activityPage > 0;
-            nextActivity.interactable = (activityPage + 1) * activityRows.Length < activities.Count;
-
-            Activity selected = activities[activityIndex];
-            bool chooseOrganizer = selectedMembers.Count == 0;
-            int organizer = chooseOrganizer ? 0 : selectedMembers[0];
-            participantHeading.text = chooseOrganizer ? "选择组织者" : "选择参与者";
-            for (int index = 0; index < selectionRows.Length; index++)
-            {
-                var row = selectionRows[index];
-                row.gameObject.SetActive(index < roster.Length);
-                if (index >= roster.Length)
-                    continue;
-                var member = roster[index];
-                bool picked = selectedMembers.Contains(member.Id);
-                string blocked = picked ? "" : model.ParticipantBlock(selected.Id, member.Id, chooseOrganizer, organizer);
-                if (!picked && selectedMembers.Count == selected.MaxMembers && blocked.Length == 0)
-                    blocked = "已达人数上限";
-                row.interactable = blocked.Length == 0;
-                string status = picked ? member.Id == organizer ? "组织者" : "已选择" : blocked;
-                SetRow(row, status.Length == 0 ? Name(member) : $"{Name(member)} · {status}", picked);
-            }
-
-            activityTitle.text = ActivityName(selected);
-            activityDescription.text = LegacyOpeningCoachView.TeamActivityLabel(selected.DescriptionKey);
-            string scope = selected.Scope.Count == RelationNames.Length ? "不限" :
-                string.Join("、", selected.Scope.Select(RelationName));
-            string size = selected.MinMembers == selected.MaxMembers ? $"{selected.MinMembers}" : $"{selected.MinMembers}–{selected.MaxMembers}";
-            string listedCost = LegacyTitleGameSettings.FormatMoney(selected.Cost);
-            activityTerms.text = FormattableString.Invariant(
-                $"{TypeName(selected.Type)}  ·  {size} 人  ·  关系：{scope}\n{LegacyTitleGameSettings.FormatShortDate(day)} 至 {LegacyTitleGameSettings.FormatShortDate(day.AddDays(selected.Days))}（{selected.Days} 天）\n标价 {listedCost}  ·  本次支出 {LegacyTitleGameSettings.FormatMoney(0)}\n效果 {selected.Effect:0.#}/5  ·  风险 {selected.Risk:0.#}/5");
-            activitySelection.text = chooseOrganizer
-                ? "先选组织者，再选其他参与者"
-                : $"已选 {selectedMembers.Count} 人  ·  再点组织者可重选";
-            string reason = model.StartBlock(selected.Id, selectedMembers, day);
-            activityRestriction.text = reason;
-            start.interactable = reason.Length == 0;
-        }
-
         private void RefreshActive()
         {
             var plans = model.ActivePlans;
@@ -287,27 +194,6 @@ namespace ESportsClub.Club
             }
         }
 
-        private void ChooseMember(int memberId)
-        {
-            if (selectedMembers.Count > 0 && selectedMembers[0] == memberId)
-                selectedMembers.Clear();
-            else if (!selectedMembers.Remove(memberId))
-                selectedMembers.Add(memberId);
-            Refresh();
-        }
-
-        private void Start()
-        {
-            if (model.TryStart(activities[activityIndex].Id, selectedMembers, day))
-            {
-                selectedMembers.Clear();
-                changed();
-                SwitchPage(Page.Active);
-            }
-            else
-                Refresh();
-        }
-
         private string MemberName(int id) => Name(roster.FirstOrDefault(member => member.Id == id), id);
 
         private static string Name(Member member, int fallback = 0)
@@ -323,11 +209,6 @@ namespace ESportsClub.Club
         private static string RelationName(int relation) => RelationNames[relation + 2];
 
         private static string ActivityName(Activity activity) => LegacyOpeningCoachView.TeamActivityLabel(activity.NameKey);
-
-        private static string TypeName(ActivityType type) => type switch
-        {
-            ActivityType.Normal => "关系", ActivityType.Emotion => "情绪调解", ActivityType.Morale => "士气", _ => "团建"
-        };
 
         private Text Head(string name, Transform parent, string caption) =>
             Line(name, parent, caption, 22, 0.05f, 0.89f, 0.95f, 0.99f);
