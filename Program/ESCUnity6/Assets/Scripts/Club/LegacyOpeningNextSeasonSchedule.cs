@@ -123,8 +123,8 @@ namespace ESportsClub.Club
         {
             if (GameType == LegacyOpeningConfig.Game.FPS)
             {
-                var fpsSchedule = day >= Summer2018StartDate ? GetSummer2018ActiveFixtures(day) :
-                    day >= WinterSeasonStartDate ? GetSpring2018ActiveFixtures(day) : GetNextSeasonFixtures(day);
+                var fpsSchedule = GetFpsSeasonPhase(day) == null ? RegularFixtures :
+                    GetDomesticFixturesOn(GetFpsEnrolledLeagueId(day), day);
                 return fpsSchedule.Count > 0 ? fpsSchedule : RegularFixtures;
             }
             if (ResolveCareerSeason(day) is { } career)

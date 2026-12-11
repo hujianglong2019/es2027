@@ -115,11 +115,7 @@ namespace ESportsClub.Club
                 {
                     if (close != GetFpsPostseasonClose(GetEnrolledLeagueId(close), close))
                         return false;
-                    if (close >= Summer2018StartDate)
-                        return GetSpring2019Membership(close).HasValue;
-                    if (close >= WinterSeasonStartDate)
-                        return GetSummer2018Membership(close).HasValue;
-                    return GetWinterMembership(close).HasValue;
+                    return GetFpsSeasonPhase(close)?.NextMembership(close) != null;
                 }
                 return close > RegularSeasonEndDate && close == FpsPostseasonClose && GetClosingResult().HasValue &&
                     (GetPromotionPlayoff() is not { } playoff || GetFpsMatchResult(playoff) != null);
@@ -268,10 +264,11 @@ namespace ESportsClub.Club
         private bool IsSavedRetirementDate(DateTime day)
         {
             var close = day.AddDays(-3);
-            // Later FPS league membership becomes available as the season journals are restored.
-            return GameType == LegacyOpeningConfig.Game.FPS && close >= NextSeasonStartDate
-                ? DomesticRetirementLeagues().Any(division => GetFpsPostseasonClose(division.LeagueId, close) == close)
-                : IsRetirementWindow(day, 3);
+            if (GameType != LegacyOpeningConfig.Game.FPS)
+                return IsRetirementWindow(day, 3);
+            // FPS results and league membership are rebuilt after the journal is loaded.
+            return close < NextSeasonStartDate ? close == FpsPostseasonClose :
+                DomesticRetirementLeagues().Any(division => GetFpsPostseasonClose(division.LeagueId, close) == close);
         }
 
         internal IEnumerable<(int MemberId, int Template)> RetirementYouthOn(DateTime day)
@@ -323,7 +320,7 @@ namespace ESportsClub.Club
                 DateTime day = new(item.dayTicks);
                 var member = AllPlayerMembers.FirstOrDefault(player => player.Id == item.memberId);
                 if (member == null || lineup.Contains(item.memberId) || day.Year - member.Draft.PlayerIdentity.BirthDate.Year != item.age ||
-                    (GameType == LegacyOpeningConfig.Game.FPS && day >= NextSeasonStartDate && !IsRetirementWindow(day, 3)) ||
+                    (GameType == LegacyOpeningConfig.Game.FPS && !IsRetirementWindow(day, 3)) ||
                     item.abilities == null || item.abilities.Length != member.Draft.Abilities.Count ||
                     item.abilities.Any(value => !float.IsFinite(value) || value < 0f) ||
                     (item.youthTemplateId != 0 && item.youthTemplateId != member.Draft.TemplateId) ||

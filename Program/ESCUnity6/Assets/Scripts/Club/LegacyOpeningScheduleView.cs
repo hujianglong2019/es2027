@@ -272,32 +272,24 @@ namespace ESportsClub.Club
                 var table = league.GetStandings(tableDay);
                 if (league.GameType == LegacyOpeningConfig.Game.FPS)
                 {
-                    bool fpsSummer2018 = tableDay >= league.Summer2018StartDate;
-                    bool fpsSpring2018 = !fpsSummer2018 && tableDay >= league.WinterSeasonStartDate;
-                    bool fpsSummer2017 = tableDay >= league.NextSeasonStartDate && !fpsSpring2018 && !fpsSummer2018;
-                    var fpsEnd = fpsSummer2018 ? league.GetSummer2018EndDate(tableDay) :
-                        fpsSpring2018 ? league.GetSpring2018EndDate(tableDay) : league.GetSummerSeasonEndDate(tableDay);
-                    bool fpsSeasonComplete = fpsEnd.HasValue && tableDay >= fpsEnd.Value &&
-                        table.SettledMatches == league.GetActiveRegularFixtures(tableDay).Count;
+                    var fpsRegular = league.GetActiveRegularFixtures(tableDay);
+                    bool fpsSeasonComplete = tableDay > fpsRegular[^1].Date.Date && table.SettledMatches == fpsRegular.Count;
                     string fpsNextSeason = null;
                     if (fpsSeasonComplete)
                     {
-                        var fpsMembership = fpsSummer2018 ? league.GetSpring2019Membership(today) :
-                            fpsSpring2018 ? league.GetSummer2018Membership(today) : league.GetWinterMembership(today);
+                        var (fpsMembership, fpsPlayoff) = league.GetFpsPostseason(tableDay, today);
                         if (fpsMembership is { } fpsNext)
                             fpsNextSeason = FormattableString.Invariant(
                                 $"下季 {LegacyTitleGameSettings.FormatDate(fpsNext.StartsOn)} 参赛 {league.GetDomesticLeagueName(fpsNext.LeagueId)}");
-                        else
-                        {
-                            var fpsPlayoff = fpsSummer2018 ? league.GetSummer2018Playoff() :
-                                fpsSpring2018 ? league.GetSpring2018Playoff() : league.GetWinterPlayoff();
-                            if (fpsPlayoff != null)
-                                fpsNextSeason = PlayoffCaption(fpsPlayoff);
-                        }
+                        else if (fpsPlayoff != null)
+                            fpsNextSeason = PlayoffCaption(fpsPlayoff);
                     }
-                    if (fpsSummer2018 || fpsSpring2018 || fpsSummer2017)
-                        title.text = fpsSpring2018 ? "2018 春季积分榜" : $"{tableDay.Year} 夏季积分榜";
-                    standings.Show(table, null, fpsNextSeason, fpsSeasonComplete || league.GetRegularSeasonResult(table).HasValue);
+                    if (table.SeasonId != league.RegularFixtures[0].SeasonId)
+                    {
+                        string fpsSeason = table.SeasonId / 1000 % 1000 == 0 ? "春季" : "夏季";
+                        title.text = $"{tableDay.Year} {fpsSeason}积分榜";
+                    }
+                    standings.Show(table, null, fpsNextSeason, fpsSeasonComplete);
                     return;
                 }
                 DateTime? careerEnd = league.GetCareerSeasonEndDate(tableDay);
