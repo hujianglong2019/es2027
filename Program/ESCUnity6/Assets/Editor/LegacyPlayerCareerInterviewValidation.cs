@@ -134,6 +134,7 @@ namespace ESportsClub.Editor
                             Require(resolve.Invoke(null, new[] { board }) != null, "A real weekend ladder must resolve before the interview.");
                             Do(career, "TryRecordLadderResult", board);
                             Do(career, "TryConfirmLadderResult");
+                            LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
                         }
                         OpenSlot();
                         yield return null;
@@ -260,6 +261,31 @@ namespace ESportsClub.Editor
                         "The post-salary training receipt must retain its original +4 XP and +5 hero understanding once.");
                     Debug.Log($"Career interview 3 choices {string.Join(",", fixture.Answers)}: fans {fixture.Fans}, stress {startingStress:F1} to {expectedStress:F1}, salary {fixture.Pay}G, training receipt reloaded.");
                 }
+
+                LegacyPlayerCareerAbilityAllocationValidation.ReachPendingTraining(path);
+                OpenSlot();
+                yield return null;
+                Require(Node("id").EndsWith(":stamina", StringComparison.Ordinal), "The actual training level-up must first show its stamina change.");
+                PointerClick(StoryAdvance);
+                yield return null;
+                Require(Node("action") == "SettlementLevelUp", "The stamina dialogue must enter the original upgrade notice.");
+                PointerClick("Advance Player Career Settlement Level Up");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("action") == "QualifierAllocatePoints", "The real allocation prefab must reactivate from the current save.");
+                int pointsBefore = Read<int>(Career(), "AvailableAbilityPoints");
+                float abilityBefore = (float)Call(Career(), "CareerBattleAbility", 1);
+                PointerClick("Add Player Career Qualifier Ability 1");
+                PointerClick("Confirm Player Career Qualifier Ability Points");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(!Read<bool>(Career(), "HasPendingSettlementAllocation") &&
+                    Read<int>(Career(), "AvailableAbilityPoints") == pointsBefore - 1 &&
+                    (float)Call(Career(), "CareerBattleAbility", 1) == abilityBefore + 1,
+                    "A real mouse must invest the point and restore the authored continuation without a second prompt.");
+                Debug.Log("Original career training level-up Play Mode passed. Reloaded allocation and mouse-confirmed the persistent attribute.");
 
                 object Career() => Read<object>(view, "career");
                 string Node(string field) => Read<string>(Read<object>(Career(), "Node"), field);

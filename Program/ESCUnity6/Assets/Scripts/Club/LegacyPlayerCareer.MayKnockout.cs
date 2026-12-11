@@ -62,7 +62,7 @@ namespace ESportsClub.Club
         private void ArchiveMayKnockout(Checkpoint next)
         {
             next.may.knockout = CaptureScheduledMatch(next);
-            RestoreOpeningMatch(next, next.may.knockout.result.Won ? MayKnockoutWin : MayKnockoutLoss);
+            RestoreOpeningMatch(next, next.may.knockout.result.Won ? MayKnockoutWin : MayKnockoutLoss, AllocationSource.MayKnockout);
         }
 
         private bool RetryMayKnockout()

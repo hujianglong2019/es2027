@@ -140,6 +140,7 @@ namespace ESportsClub.Editor
                 Require(Read<int>(career, "DailyPracticeRemaining") == 0 && Read<int>(career, "CompletedEveningPracticeCount") == 1 &&
                     !Pass("SelectPracticeOpponent", 102), "The completed genuine result must use up the current day's opportunity.");
                 float stress = Read<float>(career, "Stress");
+                LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
                 Require(Pass("TryAdvanceEveningCalendar"), "The authored exhausted-practice line must advance to the next day.");
                 career = Reload();
                 Require(Read<DateTime>(career, "Date") == new DateTime(2017, 4, 11) && Read<int>(career, "Stamina") == 90 &&
@@ -165,7 +166,8 @@ namespace ESportsClub.Editor
                     (int)Invoke(career, "HeroUnderstanding", 1) == priorUnderstanding + 5,
                     "Training XP and understanding must persist separately from the April 10 receipts.");
                 while (CurrentAction() != "CareerCalendarTransition")
-                    Require(Pass("Advance", 0), "April 11 must present the original morning ending.");
+                    Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career) || Pass("Advance", 0),
+                        "April 11 must present the original morning ending.");
                 Require(Pass("TryContinueCareerCalendarTransition") && Pass("Advance", 0) &&
                     Pass("TryContinueCareerCalendarTransition"), "The original midday and evening slots must progress.");
                 career = Reload();

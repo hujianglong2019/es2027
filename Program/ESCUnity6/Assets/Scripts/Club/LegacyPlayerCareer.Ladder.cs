@@ -136,7 +136,7 @@ namespace ESportsClub.Club
             var next = current;
             next.thirdEvening.claimedGoals |= result.goalFlags;
             next.ladder = new LadderProgress { history = LadderHistory.Append(result).ToArray() };
-            Commit(next, Node.id);
+            Commit(next, Node.id, AllocationSource.Ladder);
             ladderBoard = null;
             ladderRandom = null;
             return true;

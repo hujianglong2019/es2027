@@ -84,6 +84,7 @@ namespace ESportsClub.Club
             var node = career.Node;
             bool interview = career.IsInterviewNarrative;
             var april = node as LegacyPlayerCareer.AprilStoryNode;
+            bool settlementLevelUp = node.action == LegacyPlayerCareer.SettlementLevelUpAction;
             bool hasChoices = node.choices is { Length: > 0 };
             bool stress = node is LegacyPlayerCareer.InterviewNode { stress: > 0 } || april?.stress == true;
             bool experience = april?.action == "MayExamExperience";
@@ -97,7 +98,8 @@ namespace ESportsClub.Club
             if (lastCareer != career || node is not LegacyPlayerCareer.InterviewNode)
                 blackout.alpha = blackoutTarget;
             lastCareer = career;
-            advance.name = interview ? "Advance Player Career Interview" : april != null
+            advance.name = settlementLevelUp ? "Advance Player Career Settlement Level Up" :
+                interview ? "Advance Player Career Interview" : april != null
                 ? "Advance Player Career April Story" : "Advance Player Career Qualifier Story";
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
@@ -107,7 +109,8 @@ namespace ESportsClub.Club
                 5 => "PlayerCareer/Qualifier/scene_5",
                 7 => "PlayerCareer/Qualifier/scene_7",
                 _ => "PlayerCareer/Coach/base"
-            } : interview ? "PlayerCareer/Coach/base" : node.id switch
+            } : interview || settlementLevelUp && (career.ResumeLadderAfterAllocation || node.id.EndsWith(":end03", StringComparison.Ordinal) ||
+                node.id == "calendar:friendly:close") ? "PlayerCareer/Coach/base" : node.id switch
             {
                 var id when id.StartsWith("qualifier:win:noon:", StringComparison.Ordinal) => "PlayerCareer/Qualifier/scene_7",
                 var id when id.StartsWith("qualifier:win:base:", StringComparison.Ordinal) => "PlayerCareer/Coach/base",

@@ -151,7 +151,7 @@ namespace ESportsClub.Club
             next.eveningPractice.receipts = EveningPracticeReceipts.Append(receipt).ToArray();
             SettleThirdEveningFirstWin(ref next.thirdEvening, receipt.opponent, receipt.result.Won);
             next.calendar.friendlyReserved = false;
-            RestoreOpeningMatch(next, FriendlyCloseNode);
+            RestoreOpeningMatch(next, FriendlyCloseNode, AllocationSource.FriendlyMatch);
             return true;
         }
 
@@ -161,14 +161,14 @@ namespace ESportsClub.Club
             next.eveningPractice.openingResult = next.practiceResult;
         }
 
-        private void RestoreOpeningMatch(Checkpoint next, string destination)
+        private void RestoreOpeningMatch(Checkpoint next, string destination, AllocationSource allocation = AllocationSource.None)
         {
             next.practice = next.eveningPractice.openingPractice;
             next.practiceResult = next.eveningPractice.openingResult;
             next.eveningPractice.openingPractice = default;
             next.eveningPractice.openingResult = default;
             next.research.matchSkill = default;
-            Commit(next, destination);
+            Commit(next, destination, allocation);
         }
 
         private PracticeResultProgress OpeningPracticeResult => IsFollowUpMatch ? current.eveningPractice.openingResult : current.practiceResult;

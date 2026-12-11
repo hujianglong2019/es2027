@@ -40,9 +40,9 @@ namespace ESportsClub.Club
         internal int CareerDayOffset => current.calendar.dayOffset;
         internal int CalendarLadderBaseline => current.calendar.ladderBaseline;
         internal TrainingProgress CalendarTraining => current.calendar.training;
-        internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder;
+        internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder && !HasPendingSettlementAllocation;
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
-            !HasPendingLadder && (CareerDayOffset < QualifierDayOffset ||
+            !HasPendingLadder && !HasPendingSettlementAllocation && (CareerDayOffset < QualifierDayOffset ||
                 CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
                 CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
@@ -132,13 +132,13 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private void CommitCalendarTraining(TrainingProgress session, string destination)
+        private void CommitCalendarTraining(TrainingProgress session, string destination, AllocationSource allocation)
         {
             var next = current;
             next.calendar.training = session;
             if (destination == "calendar:train:start02" && next.calendar.dayOffset != 1)
                 destination = AprilDay(next.calendar.dayOffset)?.exercise != null ? "april:training:start02" : "calendar:train:common02";
-            Commit(next, destination);
+            Commit(next, destination, allocation);
         }
 
         private static void ChargeCalendarTraining(ref Checkpoint next, string destination)

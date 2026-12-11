@@ -61,7 +61,7 @@ namespace ESportsClub.Club
         private void ArchiveAprilPrelim(Checkpoint next)
         {
             next.april.preliminary = CaptureScheduledMatch(next);
-            RestoreOpeningMatch(next, next.april.preliminary.result.Won ? AprilPrelimWin : AprilPrelimLoss);
+            RestoreOpeningMatch(next, next.april.preliminary.result.Won ? AprilPrelimWin : AprilPrelimLoss, AllocationSource.AprilPreliminary);
         }
 
         private QualifierProgress CaptureScheduledMatch(Checkpoint next)

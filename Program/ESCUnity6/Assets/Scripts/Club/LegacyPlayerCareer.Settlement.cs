@@ -80,7 +80,7 @@ namespace ESportsClub.Club
                 ArchiveQualifier(current);
                 return true;
             }
-            Commit(current, Node.next[0]);
+            Commit(current, Node.next[0], AllocationSource.OpeningMatch);
             return true;
         }
 

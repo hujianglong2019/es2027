@@ -70,6 +70,7 @@ namespace ESportsClub.Club
             public AprilProgress april;
             public MayProgress may;
             public QualifierProgress qualifier;
+            public AbilityAllocationProgress abilityAllocation;
             public InterviewProgress interview;
             public bool salaryPaid;
         }
@@ -82,7 +83,7 @@ namespace ESportsClub.Club
 
         internal static Definition Original => definition ??= JsonUtility.FromJson<Definition>(
             Resources.Load<TextAsset>("PlayerCareer/opening").text);
-        internal StoryNode Node => story[current.node];
+        internal StoryNode Node => SettlementAllocationNode(story[current.node]);
         internal DateTime Date => CareerDateFor(current);
         internal ThirdEveningGoal ActiveLadderGoal => NextThirdEveningLadderGoal(current.thirdEvening);
         internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => ThirdEveningPracticeTeams(current.thirdEvening);
@@ -116,7 +117,7 @@ namespace ESportsClub.Club
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
                 !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, EveningUnlockedAt(save.node)) ||
                 !ValidEveningPractice(save) || !ValidCareerCalendar(save) || !ValidQualifier(save) || !ValidInterview(save) ||
-                !ValidApril(save) || !ValidAprilPrelim(save) || !ValidMay(save) || !ValidMayKnockout(save) || !ValidLadder(save) || !ValidResearch(save))
+                !ValidApril(save) || !ValidAprilPrelim(save) || !ValidMay(save) || !ValidMayKnockout(save) || !ValidLadder(save) || !ValidResearch(save) || !ValidAbilityAllocation(save))
                 return false;
             bool teamFounded = IsAfternoon(save.node) || IsEvening(save.node) || IsThirdDay(save.node) ||
                 save.node is "base:36" or "base:38" or "base:40" or "base:42" or "base:44" or "openingComplete";
@@ -163,6 +164,8 @@ namespace ESportsClub.Club
         internal bool Advance(int choice = 0)
         {
             var node = Node;
+            if (node.action == SettlementLevelUpAction)
+                return choice == 0 && OpenSettlementAllocation();
             if (node is InterviewNode interview)
                 return AdvanceInterview(interview, choice);
             if (node is AprilStoryNode april)
@@ -211,7 +214,7 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private void Commit(Checkpoint next, string destination)
+        private void Commit(Checkpoint next, string destination, AllocationSource allocation = AllocationSource.None)
         {
             while (true)
             {
@@ -229,6 +232,7 @@ namespace ESportsClub.Club
             if (destination == "evening3:free")
                 next.thirdEvening = UnlockThirdEvening(next.thirdEvening);
             next.node = destination;
+            OfferSettlementAllocation(ref next, allocation);
             if (!string.IsNullOrEmpty(next.name))
                 store.Write(next);
             current = next;

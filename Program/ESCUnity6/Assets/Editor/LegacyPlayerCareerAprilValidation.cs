@@ -137,6 +137,8 @@ namespace ESportsClub.Editor
         {
             for (int step = 0; step < 640; step++)
             {
+                if (LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career))
+                    continue;
                 DateTime date = Read<DateTime>(career, "Date");
                 string action = Node(career, "action"), id = Node(career, "id");
                 if (date == day && action == destination)

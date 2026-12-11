@@ -112,6 +112,7 @@ namespace ESportsClub.Editor
                     Require(Call<bool>(career, "ConfirmPracticeResult") && !Call<bool>(career, "ConfirmPracticeResult"),
                         "Only the first confirmation may settle a recorded practice result.");
                     career = Reopen();
+                    LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
                     games++;
                     Require(!(bool)Property(career, "IsEveningPractice") && (int)Property(career, "CompletedEveningPracticeCount") == games &&
                         (int)Property(career, "DailyPracticeRemaining") == 0 &&
@@ -187,7 +188,8 @@ namespace ESportsClub.Editor
             {
                 int lines = 0;
                 while ((string)Field(Property(current, "Node"), "action") != action)
-                    Require(++lines <= 30 && Call<bool>(current, "Advance", 0), "Authored schedule did not reach " + action);
+                    Require(++lines <= 30 && (LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(current) ||
+                        Call<bool>(current, "Advance", 0)), "Authored schedule did not reach " + action);
             }
 
             void FinishLadder(ref object current)
@@ -212,6 +214,7 @@ namespace ESportsClub.Editor
                     Call<float>(current, "AccumulatedExperience", 0) == exp &&
                     Call<bool>(current, "TryConfirmLadderResult"), "Ladder costs must appear exactly once before reward confirmation.");
                 current = Reopen();
+                LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(current);
                 Require((int)Property(current, "Stamina") == stamina - 10 &&
                     Mathf.Approximately((float)Property(current, "Stress"), stress + 10f) &&
                     Mathf.Approximately(Call<float>(current, "AccumulatedExperience", 0), exp + (float)Field(result, "experience")) &&

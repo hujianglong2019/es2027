@@ -402,13 +402,14 @@ namespace ESportsClub.Club
             {
                 SetPanel(null);
                 qualifierPoints ??= new LegacyPlayerCareerQualifierPointView(root, font,
-                    allocation => Progress(() => career.TryFinishQualifierAllocation(allocation)));
+                    CompleteAbilityAllocation);
                 qualifierPoints.Show(career);
                 notice.transform.SetAsLastSibling();
                 return;
             }
 
-            if (career.IsQualifierNarrative || career.IsInterviewNarrative || career.IsAprilNarrative)
+            if (node.action == LegacyPlayerCareer.SettlementLevelUpAction ||
+                career.IsQualifierNarrative || career.IsInterviewNarrative || career.IsAprilNarrative)
             {
                 SetPanel(null);
                 qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
@@ -425,7 +426,7 @@ namespace ESportsClub.Club
             var role = career.PlayerRole;
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
-                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {career.LadderScore}";
+                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{career.SettledMemberLevel(0)}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {career.LadderScore}";
             if (career.Date >= new DateTime(2017, 4, 17))
                 profile.text += $"   粉丝 {career.CareerFans}";
             if (career.GameExperience(0) > 0)
@@ -562,9 +563,22 @@ namespace ESportsClub.Club
         private void OpenEveningLadder()
         {
             SetPanel(null);
-            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, OpenEveningCoach);
+            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, OpenEveningCoach)
+            {
+                SettlementLevelUp = RenderStory
+            };
             eveningLadder.Show(career);
             notice.transform.SetAsLastSibling();
+        }
+
+        private bool CompleteAbilityAllocation(int[] increases)
+        {
+            bool reopenLadder = career.ResumeLadderAfterAllocation;
+            if (!Progress(() => career.TryFinishQualifierAllocation(increases)))
+                return false;
+            if (reopenLadder && career.LadderStartBlock == null)
+                OpenEveningLadder();
+            return true;
         }
 
         private void OpenEveningOpponents()

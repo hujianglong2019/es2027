@@ -29,6 +29,7 @@ namespace ESportsClub.Club
         private LegacyCareerChessBoard board;
         private Action retrySave;
         private bool autoplay;
+        internal Action SettlementLevelUp { get; set; }
 
         internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose)
         {
@@ -275,7 +276,11 @@ namespace ESportsClub.Club
         {
             try
             {
-                if (career.TryConfirmLadderResult())
+                if (!career.TryConfirmLadderResult())
+                    return;
+                if (career.HasPendingSettlementAllocation && SettlementLevelUp != null)
+                    SettlementLevelUp();
+                else
                     ShowGoals();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)

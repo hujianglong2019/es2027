@@ -134,15 +134,15 @@ namespace ESportsClub.Club
             if (Node.action != "TrainingResult" || !session.charged || session.settled)
                 return false;
             session.settled = true;
-            CommitTraining(session, Node.next[0]);
+            CommitTraining(session, Node.next[0], AllocationSource.Training);
             return true;
         }
 
-        private void CommitTraining(TrainingProgress session, string destination)
+        private void CommitTraining(TrainingProgress session, string destination, AllocationSource allocation = AllocationSource.None)
         {
             if (HasCalendarDay)
             {
-                CommitCalendarTraining(session, destination);
+                CommitCalendarTraining(session, destination, allocation);
                 return;
             }
             var next = current;
@@ -150,7 +150,7 @@ namespace ESportsClub.Club
                 next.morningTraining = session;
             else
                 next.training = session;
-            Commit(next, destination);
+            Commit(next, destination, allocation);
         }
 
         internal bool AdvanceResearchTutorial()

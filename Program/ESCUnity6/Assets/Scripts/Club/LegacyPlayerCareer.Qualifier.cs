@@ -186,24 +186,6 @@ namespace ESportsClub.Club
             return LevelAfterExperience(startingLevel, afterMatch) > LevelAfterExperience(startingLevel, afterMatch - matchExperience);
         }
 
-        internal float CareerBattleAbility(int index) =>
-            PlayerRole.baseAbility[index] + (current.qualifier.allocatedAbility is { Length: 5 } increases ? increases[index] : 0);
-
-        internal int AvailableAbilityPoints =>
-            (SettledMemberLevel(0) - OriginalMemberLevel(0)) * AbilityPointsPerLevel -
-            (current.qualifier.allocatedAbility?.Sum() ?? 0);
-
-        internal bool TryFinishQualifierAllocation(int[] increases)
-        {
-            if (Node.id != QualifierAllocation || !ValidAbilityIncreases(increases, current.position) ||
-                increases.Sum() > AvailableAbilityPoints)
-                return false;
-            var next = current;
-            next.qualifier.allocatedAbility = (int[])increases.Clone();
-            Commit(next, QualifierWin);
-            return true;
-        }
-
         private static bool ValidAbilityIncreases(int[] increases, int role) =>
             increases is { Length: 5 } && increases.Select((value, index) => (value, index))
                 .All(item => item.value >= 0 && item.value <= 100 - (int)Original.roles[role].baseAbility[item.index]);

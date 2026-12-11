@@ -353,6 +353,8 @@ namespace ESportsClub.Editor
             bool enteredOriginalMorning = false;
             for (int step = 0; step < 300; step++)
             {
+                if (LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career))
+                    continue;
                 if (Node(career, "id") == "qualifier:lineup")
                 {
                     Require(enteredOriginalMorning, "The qualifier must begin through its authored April 15 morning dialogue.");
