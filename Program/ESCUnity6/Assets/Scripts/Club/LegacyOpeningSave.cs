@@ -523,15 +523,19 @@ namespace ESportsClub.Club
             {
                 if (version != 1 || nation != "CHN" || leagueId != 31 || setup == null || setup.Length > 100000 ||
                     blocked == null || automatic == null || lineup == null ||
-                    lineup.Length > LegacyOpeningMobaTactics.StarterCount || days < 0 || days > 365 ||
+                    lineup.Length > LegacyOpeningMobaTactics.StarterCount || days < 0 || days > 730 ||
                     !Enum.IsDefined(typeof(Finance), financeLevel))
                     throw new InvalidDataException("Unsupported or incomplete FPS checkpoint.");
                 var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
                 var day = league.OpeningDate.AddDays(days);
+                if (day >= league.Spring2019StartDate || earnedCupPoints < 0 || fpsResults?.Any(result =>
+                    result.fixtureTicks < league.OpeningDate.Ticks || result.fixtureTicks >= day.AddDays(1).Ticks) == true)
+                    throw new InvalidDataException("The saved FPS matches are outside the supported calendar.");
                 league.RestoreAiAging(aiAgingStartsOnTicks, day);
                 league.RestoreFpsOpeningMatches(fpsResults, day);
                 league.AdvancePromotionThrough(day);
                 league.BeginFinanceReplay();
+                league.EarnCupPoints(earnedCupPoints);
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
@@ -540,13 +544,9 @@ namespace ESportsClub.Club
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
-                if (contractMarket is { Length: > 0 })
-                    league.ContractMarket.Restore(contractMarket, day);
-                league.ApplyAiRosterReplayThrough(day);
+                RestoreFpsSeasonJournals(league, day);
                 league.FinishAiRetirementReplay(day);
                 league.FinishOutgoingSalesReplay();
-                league.RestoreFpsSummerMatches(fpsResults, day);
-                league.RestoreWinterPlayoffs(winterPlayoffs, day);
                 if (day > league.GetCalendarEndDate(day))
                     throw new InvalidDataException("The saved FPS date is outside its supported season calendar.");
                 league.RestoreStartingLineup(lineup);
@@ -569,6 +569,41 @@ namespace ESportsClub.Club
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.MatchMail.Restore(matchMail, day);
                 return (league, day);
+            }
+
+            private void RestoreFpsSeasonJournals(LegacyOpeningLeague league, DateTime day)
+            {
+                var transfers = contractMarket ?? Array.Empty<LegacyOpeningContractMarket.Record>();
+                int consumed = 0;
+
+                DateTime ReplayRosterThrough(DateTime last)
+                {
+                    DateTime end = day < last ? day : last;
+                    int first = consumed;
+                    while (consumed < transfers.Length && transfers[consumed].dayTicks <= end.Ticks)
+                        consumed++;
+                    if (consumed > first)
+                        league.ContractMarket.Restore(transfers[first..consumed], end);
+                    league.ApplyAiRosterReplayThrough(end);
+                    return end;
+                }
+
+                // A transfer window uses the newly registered divisions. Restore each previous
+                // season's AI roster and results before applying the following window.
+                ReplayRosterThrough(league.NextSeasonStartDate.AddDays(-1));
+                var end = ReplayRosterThrough(league.WinterSeasonStartDate.AddDays(-1));
+                league.RestoreFpsSeasonMatches(fpsResults, end, league.NextSeasonStartDate, league.WinterSeasonStartDate);
+                league.RestoreWinterPlayoffs(winterPlayoffs, end);
+
+                end = ReplayRosterThrough(league.Summer2018StartDate.AddDays(-1));
+                league.RestoreFpsSeasonMatches(fpsResults, end, league.WinterSeasonStartDate, league.Summer2018StartDate);
+                league.RestoreSpring2018Playoffs(spring2018Playoffs, end);
+
+                end = ReplayRosterThrough(league.Spring2019StartDate.AddDays(-1));
+                league.RestoreFpsSeasonMatches(fpsResults, end, league.Summer2018StartDate, league.Spring2019StartDate);
+                league.RestoreSummer2018Playoffs(summer2018Playoffs, end);
+                if (consumed != transfers.Length)
+                    throw new InvalidDataException("An FPS transfer or renewal is outside the saved calendar.");
             }
         }
 
@@ -593,7 +628,10 @@ namespace ESportsClub.Club
                     managerTutorial = league.ManagerTutorial.Capture(),
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    earnedCupPoints = league.EarnedCupPoints,
                     winterPlayoffs = league.CaptureWinterPlayoffs(day),
+                    spring2018Playoffs = league.CaptureSpring2018Playoffs(day),
+                    summer2018Playoffs = league.CaptureSummer2018Playoffs(day),
                     contractReminders = league.CaptureContractReminders(),
                     contractMarket = league.CaptureContractMarket(),
                     outgoingSales = league.CaptureOutgoingSales(),

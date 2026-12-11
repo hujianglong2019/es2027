@@ -227,17 +227,23 @@ namespace ESportsClub.Club
                     "签约自由选手 · " + candidate.Player.PlayerIdentity.Nickname)))
                 return false;
 
-            AddSigned(candidate, day.Date, choice, offer.Terms);
+            AddSigned(candidate, day.Date, choice, offer);
             return true;
         }
 
-        private void AddSigned(Candidate candidate, DateTime day, Choice choice, LegacyOpeningContracts.Terms terms)
+        private readonly List<LegacyOpeningTransferHistory.Entry> completedSignings = new();
+
+        internal IReadOnlyList<LegacyOpeningTransferHistory.Entry> CompletedSignings => completedSignings;
+
+        private void AddSigned(Candidate candidate, DateTime day, Choice choice, Offer offer)
         {
             var player = candidate.Player;
-            league.RegisterPlayerRecruit(new LegacyOpeningLeague.LeagueMember(league.RecruitedMemberId(candidate.Sequence),
-                league.PlayerTeam.Id, player, terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
-                new Dictionary<int, float>()));
+            var member = new LegacyOpeningLeague.LeagueMember(league.RecruitedMemberId(candidate.Sequence),
+                league.PlayerTeam.Id, player, offer.Terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
+                new Dictionary<int, float>());
+            league.RegisterPlayerRecruit(member);
             available.Remove(candidate);
+            completedSignings.Add(new LegacyOpeningTransferHistory.Entry(member, day, null, offer.SigningFee));
             signed.Add(new Entry
             {
                 candidate = candidate.Sequence, signedTicks = day.Ticks,

@@ -123,8 +123,9 @@ namespace ESportsClub.Club
         {
             if (GameType == LegacyOpeningConfig.Game.FPS)
             {
-                var summer = GetNextSeasonFixtures(day);
-                return summer.Count > 0 ? summer : RegularFixtures;
+                var fpsSchedule = day >= Summer2018StartDate ? GetSummer2018ActiveFixtures(day) :
+                    day >= WinterSeasonStartDate ? GetSpring2018ActiveFixtures(day) : GetNextSeasonFixtures(day);
+                return fpsSchedule.Count > 0 ? fpsSchedule : RegularFixtures;
             }
             if (ResolveCareerSeason(day) is { } career)
                 return career.ActiveFixtures;
@@ -171,18 +172,7 @@ namespace ESportsClub.Club
         internal DateTime GetCalendarEndDate(DateTime day)
         {
             if (GameType == LegacyOpeningConfig.Game.FPS)
-            {
-                if (day < RegularSeasonEndDate || !GetClosingResult().HasValue)
-                    return RegularSeasonEndDate;
-                DateTime retirementClose = FpsPostseasonClose.AddDays(5);
-                if (day < retirementClose)
-                    return retirementClose;
-                if (GetSummerSeasonEndDate(day) is not { } fpsSummerEnd)
-                    return NextSeasonStartDate;
-                if (!GetWinterPlayoffDate(day).HasValue)
-                    return fpsSummerEnd;
-                return GetFpsSummerPostseasonClose(GetEnrolledLeagueId(day), day).Value.AddDays(5);
-            }
+                return GetFpsCalendarEndDate(day);
             if (ResolveCareerSeason(day) is { } career)
                 return CareerSeasonExchanges(career, day) == null ? career.RegularEnd :
                     career.NextStart <= LastCareerCalendarDate ? career.NextStart : LastCareerCalendarDate;

@@ -50,7 +50,7 @@ namespace ESportsClub.Editor
             InvokeRetirement(restored, "AdvanceWinterPromotionThrough", due.Date);
             Require(restored.GetWinterMembership(due.Date)?.LeagueId == following &&
                 (bool)InvokeRetirement(restored, "IsRetirementWindow", due.Date.Date.AddDays(3), 3) &&
-                (DateTime)InvokeRetirement(restored, "GetCalendarEndDate", reportDay) == reportDay,
+                (DateTime)InvokeRetirement(restored, "GetCalendarEndDate", reportDay) == restored.WinterSeasonStartDate,
                 "The playoff result must determine winter registration and unlock the original retirement window.");
             var (again, _) = Reload(restored, reportDay);
             var saved = (LegacyOpeningLeague.PlayerFixture)InvokeRetirement(again, "GetScheduledPlayerFixture", due.Date);

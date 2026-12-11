@@ -45,6 +45,15 @@ namespace ESportsClub.Club
             return BuildSeason(config, openingDate.Year, seasonIndex, signedClubs);
         }
 
+        internal static DateTime GetLastRoundDate(LegacyOpeningConfig config, DateTime seasonStart)
+        {
+            int rounds = config.RegularLoops * (config.ClubSlots.Count - 1);
+            int days = config.RoundGaps.Take(rounds).Sum();
+            if (rounds > config.RoundGaps.Count)
+                days += (rounds - config.RoundGaps.Count) * config.RoundGaps[^1];
+            return seasonStart.Date.AddDays(days);
+        }
+
         internal static IReadOnlyList<Fixture> BuildSeason(LegacyOpeningConfig config, int year, int seasonIndex,
             IReadOnlyList<int> signedClubs)
         {

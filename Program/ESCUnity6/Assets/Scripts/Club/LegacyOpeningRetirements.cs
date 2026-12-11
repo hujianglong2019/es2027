@@ -112,7 +112,15 @@ namespace ESportsClub.Club
             if (GameType == LegacyOpeningConfig.Game.FPS)
             {
                 if (close >= NextSeasonStartDate)
-                    return GetFpsSummerPostseasonClose(GetEnrolledLeagueId(close), close) == close && GetWinterMembership(close).HasValue;
+                {
+                    if (close != GetFpsPostseasonClose(GetEnrolledLeagueId(close), close))
+                        return false;
+                    if (close >= Summer2018StartDate)
+                        return GetSpring2019Membership(close).HasValue;
+                    if (close >= WinterSeasonStartDate)
+                        return GetSummer2018Membership(close).HasValue;
+                    return GetWinterMembership(close).HasValue;
+                }
                 return close > RegularSeasonEndDate && close == FpsPostseasonClose && GetClosingResult().HasValue &&
                     (GetPromotionPlayoff() is not { } playoff || GetFpsMatchResult(playoff) != null);
             }
@@ -260,9 +268,9 @@ namespace ESportsClub.Club
         private bool IsSavedRetirementDate(DateTime day)
         {
             var close = day.AddDays(-3);
-            // The FPS save has restored opening results here. Summer results are restored after roster movements.
+            // Later FPS league membership becomes available as the season journals are restored.
             return GameType == LegacyOpeningConfig.Game.FPS && close >= NextSeasonStartDate
-                ? GetFpsSummerPostseasonClose(GetEnrolledLeagueId(close), close) == close
+                ? DomesticRetirementLeagues().Any(division => GetFpsPostseasonClose(division.LeagueId, close) == close)
                 : IsRetirementWindow(day, 3);
         }
 

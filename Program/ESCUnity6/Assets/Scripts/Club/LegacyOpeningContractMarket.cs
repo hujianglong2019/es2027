@@ -147,7 +147,11 @@ namespace ESportsClub.Club
         private readonly Dictionary<DateTime, List<Listing>> listings = new();
         private readonly Dictionary<int, List<Terms>> renewals = new();
         private readonly List<Record> records = new();
+        private readonly List<LegacyOpeningTransferHistory.Entry> completedTransfers = new();
+
         private readonly List<(DateTime Day, int ClubId, int PlayerId)> reserveReplacements = new();
+
+        internal IReadOnlyList<LegacyOpeningTransferHistory.Entry> CompletedTransfers => completedTransfers;
         private int transferCount;
 
         internal LegacyOpeningContractMarket(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
@@ -257,9 +261,10 @@ namespace ESportsClub.Club
                     "购买选手 · " + listing.Player.Draft.PlayerIdentity.Nickname))
                 return false;
             var incoming = PlayerAfterAgingOn(listing.Player, day);
-            league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day), day);
+            var signedMember = league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day), day);
             listings[WindowStart(day.Date).Value].Remove(listing);
             records.Add(new Record { operation = Operation.Transfer, memberId = listing.Player.Id, dayTicks = day.Date.Ticks });
+            completedTransfers.Add(new LegacyOpeningTransferHistory.Entry(signedMember, day.Date, listing.Seller, listing.Cash));
             reserveReplacements.Add((day.Date, listing.Seller.Id, replacement.Id));
             transferCount++;
             return true;
@@ -483,7 +488,7 @@ namespace ESportsClub.Club
 
         internal IEnumerable<(LeagueTeam Team, int Level)> GetTransferSellers(DateTime window)
         {
-            if (window.Date < Spring2019StartDate)
+            if (window.Date < (GameType == LegacyOpeningConfig.Game.FPS ? WinterSeasonStartDate : Spring2019StartDate))
             {
                 foreach (var team in Teams.Where(team => team.Id != PlayerTeam.Id))
                     yield return (GetAiRosterOn(team, window), config.Level);
@@ -517,12 +522,14 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningConfig GetTransferSellerConfig(int teamId) => GetTransferRoster(teamId).Definition;
 
-        internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points, DateTime day)
+        internal Member MoveTransfer(Member outgoing, Terms contract, Member replacement, int points, DateTime day)
         {
             RecordAiRosterChange(outgoing.TeamId, day, outgoing.Id, replacement);
-            RegisterPlayerRecruit(new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,
-                outgoing.Experience, outgoing.Personality, outgoing.TeamClaims, outgoing.Relations));
+            var incoming = new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,
+                outgoing.Experience, outgoing.Personality, outgoing.TeamClaims, outgoing.Relations);
+            RegisterPlayerRecruit(incoming);
             CupPoints -= points;
+            return incoming;
         }
 
         internal void EarnCupPoints(int amount)

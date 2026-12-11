@@ -16,7 +16,8 @@ namespace ESportsClub.Club
         private readonly RectTransform root, panel, entries, clauses;
         private readonly Text heading, details, costs, feedback, pages;
         private readonly Text[] selections = new Text[5];
-        private readonly Button previous, next, offer, confirm;
+        private readonly Button previous, next, offer, confirm, transferHistory;
+        private LegacyOpeningTransferHistoryView history;
         private readonly int[] choice = new int[4];
         private LegacyOpeningLeague league;
         private DateTime date;
@@ -36,6 +37,7 @@ namespace ESportsClub.Club
             Tint(panel, new Color(0.10f, 0.15f, 0.23f));
             heading = Label("Contract Market Heading", panel, "", 27, 0.025f, 0.90f, 0.70f, 0.985f);
             Button("Close Contract Market", panel, "返回市场", () => { Close(); returned(); }, 0.87f, 0.9f, 0.975f, 0.96f);
+            transferHistory = Button("Open Listed Transfer History", panel, "转会历史", OpenHistory, 0.72f, 0.9f, 0.85f, 0.96f);
             entries = Rect("Contract Candidates", panel, 0.025f, 0.14f, 0.41f, 0.88f);
             previous = Button("Previous Contract Page", panel, "上一页", () => ChangePage(-1), 0.025f, 0.067f, 0.14f, 0.126f);
             next = Button("Next Contract Page", panel, "下一页", () => ChangePage(1), 0.295f, 0.067f, 0.41f, 0.126f);
@@ -68,6 +70,7 @@ namespace ESportsClub.Club
             date = today.Date;
             page = 0;
             renewing = renew;
+            transferHistory.gameObject.SetActive(!renew);
             directListing = false;
             panel.gameObject.SetActive(true);
             Select(null, null);
@@ -77,9 +80,16 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            history?.Close();
             listingDialog?.SetActive(false);
             listingWarning?.SetActive(false);
             root.gameObject.SetActive(false);
+        }
+
+        private void OpenHistory()
+        {
+            history ??= new LegacyOpeningTransferHistoryView(root, font);
+            history.Show(league, date);
         }
 
         internal void SelectRenewalMember(Member player)

@@ -30,23 +30,62 @@ namespace ESportsClub.Club
 
         private DateTime FpsPostseasonClose => PromotionPlayoffDate(GetMiddleRoster()).Date;
 
-        private DateTime? GetFpsSummerPostseasonClose(int leagueId, DateTime day)
+        private DateTime GetFpsPostseasonClose(int leagueId, DateTime day)
         {
-            DateTime? close = null;
+            int startDay = config.SeasonStartDays.Last(start => start <= day.DayOfYear);
+            var yearStart = new DateTime(day.Year, 1, 1);
+            DateTime close = yearStart;
             var middle = GetMiddleRoster().Config;
             var top = GetTopRoster().Config;
             foreach (var (lower, division) in new[] { (config.LeagueId, middle), (middle.LeagueId, top) })
             {
                 if (leagueId != division.LeagueId && leagueId != lower)
                     continue;
-                var schedule = GetSummerRegularFixtures(division.LeagueId, day);
-                if (schedule.Count == 0)
-                    return null;
-                DateTime playoff = schedule[^1].Date.Date.AddDays(division.RelegationRoundGaps.Single());
-                if (!close.HasValue || playoff > close.Value)
+                DateTime playoff = LegacyRegularSchedule.GetLastRoundDate(division, yearStart.AddDays(startDay - 1))
+                    .AddDays(division.RelegationRoundGaps.Single());
+                if (playoff > close)
                     close = playoff;
             }
             return close;
+        }
+
+        private DateTime GetFpsCalendarEndDate(DateTime day)
+        {
+            if (day < RegularSeasonEndDate || !GetClosingResult().HasValue)
+                return RegularSeasonEndDate;
+            DateTime openingReport = FpsPostseasonClose.AddDays(5);
+            if (day < openingReport)
+                return openingReport;
+            if (day < NextSeasonStartDate)
+                return NextSeasonStartDate;
+
+            if (day >= Summer2018StartDate)
+                return GetFpsPhaseCalendarEnd(day, Summer2018StartDate, GetSummer2018EndDate(day), GetSummer2018PlayoffDate,
+                    Spring2019StartDate.AddDays(-1));
+            if (day >= WinterSeasonStartDate)
+                return GetFpsPhaseCalendarEnd(day, WinterSeasonStartDate, GetSpring2018EndDate(day), GetSpring2018PlayoffDate, Summer2018StartDate);
+            return GetFpsPhaseCalendarEnd(day, NextSeasonStartDate, GetSummerSeasonEndDate(day), GetWinterPlayoffDate, WinterSeasonStartDate);
+        }
+
+        private DateTime GetFpsPhaseCalendarEnd(DateTime day, DateTime start, DateTime? regularEnd,
+            Func<DateTime, DateTime?> playoffDate, DateTime afterReport)
+        {
+            if (!regularEnd.HasValue)
+                return start;
+            if (!playoffDate(day).HasValue)
+                return regularEnd.Value;
+            DateTime report = GetFpsPostseasonClose(GetEnrolledLeagueId(day), day).AddDays(5);
+            return day >= report ? afterReport : report;
+        }
+
+        private int GetFpsEnrolledLeagueId(DateTime day)
+        {
+            if (day.Date >= Summer2018StartDate && GetSummer2018Membership(day) is { } summer2018)
+                return summer2018.LeagueId;
+            if (day.Date >= WinterSeasonStartDate && GetWinterMembership(day) is { } winter)
+                return winter.LeagueId;
+            return day.Date >= NextSeasonStartDate && GetNextSeasonMembership(day) is { } summer2017
+                ? summer2017.LeagueId : config.LeagueId;
         }
 
         [Serializable]
@@ -135,19 +174,22 @@ namespace ESportsClub.Club
         internal void RestoreFpsOpeningMatches(SavedFpsMatch[] results, DateTime day)
         {
             AdvanceFpsAiMatchesThrough(RegularFixtures, day);
-            RestoreFpsPlayerResults(results, day, summer: false);
+            RestoreFpsPlayerResults(results, day, OpeningDate, NextSeasonStartDate);
         }
 
-        internal void RestoreFpsSummerMatches(SavedFpsMatch[] results, DateTime day)
+        internal void RestoreFpsSeasonMatches(SavedFpsMatch[] results, DateTime day, DateTime start, DateTime nextStart)
         {
-            AdvanceFpsAiMatchesThrough(day);
-            RestoreFpsPlayerResults(results, day, summer: true);
+            if (day < start)
+                return;
+            AdvanceFpsSeasonMatches(start, day);
+            RestoreFpsPlayerResults(results, day, start, nextStart);
         }
 
-        private void RestoreFpsPlayerResults(SavedFpsMatch[] results, DateTime day, bool summer)
+        private void RestoreFpsPlayerResults(SavedFpsMatch[] results, DateTime day, DateTime start, DateTime nextStart)
         {
             foreach (var saved in (results ?? Array.Empty<SavedFpsMatch>())
-                .Where(item => (item.fixtureTicks >= NextSeasonStartDate.Ticks) == summer).OrderBy(item => item.fixtureTicks))
+                .Where(item => item.fixtureTicks >= start.Ticks && item.fixtureTicks < nextStart.Ticks)
+                .OrderBy(item => item.fixtureTicks))
             {
                 var fixture = FindScheduledPlayerFixture(new DateTime(saved.fixtureTicks), saved.season, saved.match);
                 int mapId = saved.mapId == 0 ? OriginalFpsTrainMapId : saved.mapId;
@@ -162,16 +204,35 @@ namespace ESportsClub.Club
         private int AdvanceFpsAiMatchesThrough(DateTime day)
         {
             int counted = AdvanceFpsAiMatchesThrough(RegularFixtures, day);
-            var active = GetNextSeasonFixtures(day);
-            if (active.Count == 0)
-                return counted;
-            foreach (var schedule in GetSummerWorldSchedules(day))
+            if (day >= NextSeasonStartDate)
             {
-                int advanced = AdvanceFpsAiMatchesThrough(schedule, day);
-                if (ReferenceEquals(active, schedule))
-                    counted += advanced;
+                counted += AdvanceFpsSeasonMatches(NextSeasonStartDate, day);
+                AdvanceWinterPromotionThrough(day);
+            }
+            if (day >= WinterSeasonStartDate)
+            {
+                counted += AdvanceFpsSeasonMatches(WinterSeasonStartDate, day);
+                AdvanceSpring2018PromotionThrough(day);
+            }
+            if (day >= Summer2018StartDate)
+            {
+                counted += AdvanceFpsSeasonMatches(Summer2018StartDate, day);
+                AdvanceSummer2018PromotionThrough(day);
             }
             return counted;
+        }
+
+        private int AdvanceFpsSeasonMatches(DateTime start, DateTime through)
+        {
+            int count = 0;
+            var active = GetActiveRegularFixtures(start);
+            foreach (var schedule in GetDomesticRegularSchedules(GetDomesticFixturesOn, start))
+            {
+                int advanced = AdvanceFpsAiMatchesThrough(schedule, through);
+                if (ReferenceEquals(schedule, active))
+                    count += advanced;
+            }
+            return count;
         }
 
         private int AdvanceFpsAiMatchesThrough(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime day)

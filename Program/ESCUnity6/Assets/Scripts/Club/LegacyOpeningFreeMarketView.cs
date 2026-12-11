@@ -24,6 +24,7 @@ namespace ESportsClub.Club
         private LegacyOpeningRecruitment.Candidate selected;
         private DateTime date;
         private bool negotiated;
+        private LegacyOpeningTransferHistoryView history;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -39,7 +40,8 @@ namespace ESportsClub.Club
             Label("Market Heading", panel, "转会中心 · 自由市场", 27, 0.025f, 0.9f, 0.33f, 0.98f);
             listedTransfers = Button("Open Listed Transfers", panel, "挂牌转会", openTransfers, 0.35f, 0.90f, 0.48f, 0.96f);
             renewals = Button("Open Contract Renewals", panel, "合同续约", openRenewals, 0.50f, 0.90f, 0.63f, 0.96f);
-            count = Label("Roster Count", panel, "", 18, 0.65f, 0.9f, 0.86f, 0.98f);
+            Button("Open Transfer History", panel, "转会历史", OpenHistory, 0.65f, 0.90f, 0.78f, 0.96f);
+            count = Label("Roster Count", panel, "", 15, 0.79f, 0.9f, 0.86f, 0.98f);
             Button("Close Free Market", panel, "返回考察", closed, 0.87f, 0.9f, 0.975f, 0.96f);
 
             Label("Available Heading", panel, "自由选手", 19, 0.025f, 0.81f, 0.30f, 0.9f).color = Muted;
@@ -82,7 +84,17 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            history?.Close();
+            root.gameObject.SetActive(false);
+        }
+
+        private void OpenHistory()
+        {
+            history ??= new LegacyOpeningTransferHistoryView(root, font);
+            history.Show(league, date);
+        }
 
         private LegacyOpeningRecruitment.Choice Choice() => new(options[0], options[1], options[2], options[3]);
 

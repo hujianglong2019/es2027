@@ -572,16 +572,10 @@ namespace ESportsClub.Club
         {
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
-            if (GameType == LegacyOpeningConfig.Game.FPS)
-            {
-                if (day >= NextSeasonStartDate)
-                {
-                    if (GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day, out fixture))
-                        return fixture;
-                    return GetWinterPlayoffDate(day)?.Date == day ? GetWinterPlayoff() : null;
-                }
+            if (GameType == LegacyOpeningConfig.Game.FPS && day < NextSeasonStartDate)
                 return day > RegularSeasonEndDate && day == FpsPostseasonClose ? GetPromotionPlayoff() : null;
-            }
+            if (GameType == LegacyOpeningConfig.Game.FPS && day >= Spring2019StartDate)
+                return null;
             if (day >= FirstCareerSeasonStartDate)
                 return GetCareerSeasonPlayerFixture(day);
             if (day >= Summer2023StartDate)

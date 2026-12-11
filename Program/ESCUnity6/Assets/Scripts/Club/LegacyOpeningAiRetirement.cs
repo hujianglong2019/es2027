@@ -146,7 +146,7 @@ namespace ESportsClub.Club
             }
 
             if (GameType == LegacyOpeningConfig.Game.FPS)
-                return GetFpsSummerPostseasonClose(leagueId, close) == close;
+                return GetFpsPostseasonClose(leagueId, close) == close;
 
             var exchanges = GetLeagueMailExchanges(close);
             return exchanges != null && exchanges.Where(pair => pair.Key == leagueId || pair.Value.LowerLeagueId == leagueId)
@@ -239,19 +239,27 @@ namespace ESportsClub.Club
                 var record = aiRetirementReplay[index];
                 var day = new DateTime(record.retiredTicks);
                 if (record.replacementId != FirstAiRetirementReplacementId + index || record.retiredTicks < previous ||
-                    !divisions.Any(division => TryGetAiRetirementSchedule(division.Definition, division.World, day, out var schedule) &&
-                    GetSignedClubIds(schedule).Any(club => ResolveAiRetirementClub(division.World, club).Id == record.teamId)))
+                    (GameType != LegacyOpeningConfig.Game.FPS && !IsRegisteredAiRetirement(divisions, day, record.teamId)))
                     throw new InvalidDataException("Invalid AI retirement date or replacement in the checkpoint.");
                 previous = record.retiredTicks;
             }
         }
+
+        private bool IsRegisteredAiRetirement(IEnumerable<(LegacyOpeningConfig Definition, WorldAiDivision World)> divisions,
+            DateTime day, int teamId) => divisions.Any(division =>
+            TryGetAiRetirementSchedule(division.Definition, division.World, day, out var schedule) &&
+            GetSignedClubIds(schedule).Any(club => ResolveAiRetirementClub(division.World, club).Id == teamId));
 
         internal void ApplyAiRetirementReplayThrough(DateTime day)
         {
             while (aiRetirementReplayIndex < aiRetirementReplay.Length &&
                 aiRetirementReplay[aiRetirementReplayIndex].retiredTicks <= day.Date.Ticks)
             {
-                CompleteAiRetirement(aiRetirementReplay[aiRetirementReplayIndex]);
+                var record = aiRetirementReplay[aiRetirementReplayIndex];
+                if (GameType == LegacyOpeningConfig.Game.FPS &&
+                    !IsRegisteredAiRetirement(AiRetirementLeagues(), new DateTime(record.retiredTicks), record.teamId))
+                    throw new InvalidDataException("Invalid FPS AI retirement date or club in the checkpoint.");
+                CompleteAiRetirement(record);
                 aiRetirementReplayIndex++;
             }
         }
