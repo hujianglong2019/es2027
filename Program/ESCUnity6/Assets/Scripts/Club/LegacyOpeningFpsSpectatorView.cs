@@ -24,6 +24,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFpsReplayPlayback playback;
         private readonly GameObject root;
         private readonly LegacyOpeningFpsSpectatorAudio audio;
+        private readonly LegacyOpeningFpsMapEffects mapEffects;
         private readonly Text[] scores = new Text[2], sides = new Text[2];
         private readonly Graphic[] teamHeaders = new Graphic[2];
         private readonly RosterRow[,] rows = new RosterRow[2, TeamSize];
@@ -45,6 +46,7 @@ namespace ESportsClub.Club
         private bool paused, skipping, replayFailed;
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
         private LegacyOpeningFpsRoundReviewView roundReview;
+        private LegacyFpsMatchFrame pendingRoundReview;
         private LegacyOpeningFpsRoundBackground roundBackground;
         private readonly Action<LegacyFpsMatchFrame> openRoundReview;
 
@@ -89,6 +91,7 @@ namespace ESportsClub.Club
             sheet.preserveAspect = true;
             sheet.raycastTarget = false;
             map.SetSiblingIndex(1);
+            mapEffects = new LegacyOpeningFpsMapEffects(map, Battlefield);
             bombOnMap = Token("C4", map, new Vector2(20, 20));
             var score = hud.Find("GameScoreBoard");
             bombOnScoreboard = score.Find("bomb").GetComponent<Image>();
@@ -176,7 +179,10 @@ namespace ESportsClub.Club
                 rate = rate % 4 + 1;
                 speedLabel.text = $"X{rate}";
                 if (rate != 1)
+                {
                     audio.Stop();
+                    mapEffects.Clear();
+                }
             });
             tacticButton = hud.Find("Btn_Setting").GetComponent<Button>();
             tacticButton.gameObject.SetActive(!IsReplay);
@@ -218,6 +224,7 @@ namespace ESportsClub.Club
                         roundReview.Dispose();
                         roundReview = null;
                         CloseRoundBackground();
+                        mapEffects.Clear();
                         if (frame.WinnerSide.HasValue)
                             Finish(frame);
                         else
@@ -254,6 +261,7 @@ namespace ESportsClub.Club
                         return;
                     skipping = true;
                     audio.Stop();
+                    mapEffects.Clear();
                     finishTransition = LegacyOpeningMobaFinishView.OpenFps(hud, mainClock.font, league, fixture, first, second, seed);
                     finishTransition.ShowFpsProgress(0, simulation.Capture());
                     play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
@@ -275,6 +283,7 @@ namespace ESportsClub.Club
 
         internal void Advance(float delta)
         {
+            mapEffects.Advance(delta);
             if (tacticsPanel != null || replayFailed)
                 return;
             if (roundReview != null)
@@ -285,6 +294,15 @@ namespace ESportsClub.Club
             if (IsReplay && seekRound != 0)
             {
                 AdvanceReplaySeek();
+                return;
+            }
+            if (mapEffects.HoldingRound)
+                return;
+            if (pendingRoundReview != null)
+            {
+                var pending = pendingRoundReview;
+                pendingRoundReview = null;
+                openRoundReview(pending);
                 return;
             }
             if (paused && !skipping)
@@ -313,8 +331,8 @@ namespace ESportsClub.Club
                 if (!Step())
                     return;
                 frame = CaptureFrame();
-                logChanged |= Record(frame, audible: rate == 1 && !skipping);
-                if (frame.WinnerSide.HasValue || !IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
+                logChanged |= Record(frame, presentEffects: rate == 1 && !skipping);
+                if (frame.WinnerSide.HasValue || mapEffects.HoldingRound || !IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
                     break;
             }
             if (logChanged)
@@ -323,7 +341,13 @@ namespace ESportsClub.Club
             if (!IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
             {
                 elapsed = 0;
-                openRoundReview(frame);
+                if (mapEffects.HoldingRound)
+                {
+                    pendingRoundReview = frame;
+                    play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
+                }
+                else
+                    openRoundReview(frame);
                 return;
             }
             if (!frame.WinnerSide.HasValue)
@@ -378,6 +402,7 @@ namespace ESportsClub.Club
             if (seekRound != 0 || replayFailed)
                 return;
             audio.Stop();
+            mapEffects.Clear();
             if (rewind)
             {
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
@@ -436,12 +461,14 @@ namespace ESportsClub.Club
             }
         }
 
-        private bool Record(LegacyFpsMatchFrame frame, bool audible = false)
+        private bool Record(LegacyFpsMatchFrame frame, bool presentEffects = false)
         {
             int before = messages.Count;
+            if (presentEffects)
+                mapEffects.Play(frame);
             foreach (var entry in frame.Events)
             {
-                if (audible)
+                if (presentEffects)
                     audio.PlayEvent(entry);
                 if (entry.Kind == LegacyFpsMatchEventKind.Kill)
                     Log(frame.Round, $"{Name(frame, entry.Side, entry.Slot)} 击倒 {Name(frame, entry.TargetSide, entry.TargetSlot)}");
@@ -457,7 +484,7 @@ namespace ESportsClub.Club
             bool roundEnded = frame.LastRound is { } settled && settled.Round != lastReportedRound;
             if (roundEnded)
             {
-                if (audible)
+                if (presentEffects)
                     audio.PlayRoundWin(frame.LastRound);
                 lastReportedRound = frame.LastRound.Round;
                 Log(frame.LastRound.Round, $"{teamNames[frame.LastRound.WinnerSide]} 赢得本回合");
@@ -498,9 +525,11 @@ namespace ESportsClub.Club
                 sides[side].text = defense ? "反恐精英" : "恐怖分子";
                 teamHeaders[side].color = defense ? Defense : Attack;
             }
-            bombOnMap.gameObject.SetActive(frame.BombPlanted);
-            bombOnScoreboard.gameObject.SetActive(frame.BombPlanted);
-            if (frame.BombPlanted)
+            bool bombActive = frame.BombPlanted && (frame.LastRound?.Round != frame.Round ||
+                frame.LastRound.Reason is not (LegacyFpsRoundReason.BombDefused or LegacyFpsRoundReason.BombExploded));
+            bombOnMap.gameObject.SetActive(bombActive);
+            bombOnScoreboard.gameObject.SetActive(bombActive);
+            if (bombActive)
                 Position(bombOnMap, frame.BombX, frame.BombY);
             foreach (var player in frame.Players)
             {
@@ -532,6 +561,7 @@ namespace ESportsClub.Club
         internal void Dispose()
         {
             CloseRoundBackground();
+            mapEffects.Dispose();
             root.SetActive(false);
             UnityEngine.Object.Destroy(root);
         }

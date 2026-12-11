@@ -334,8 +334,31 @@ namespace ESportsClub.Editor
                 Click(play);
                 yield return null;
 
-                for (int step = 0; step < 50 && spectator.Find("FPS Round Review") == null; step++)
-                    AdvanceSpectator(3f);
+                var mapEffects = spectator.Find("Battlefield/FPS Map Effects");
+                bool sawDefense = false, sawAttack = false, sawHit = false, sawMiss = false;
+                for (int step = 0; step < 300 && spectator.Find("FPS Round Review") == null; step++)
+                {
+                    AdvanceSpectator(.25f);
+                    var live = simulation.Capture();
+                    foreach (var shot in live.Events.Where(entry => entry.Kind == LegacyFpsMatchEventKind.Shot))
+                    {
+                        var line = mapEffects.Find($"Trajectory {shot.Side}-{shot.Slot}")?.GetComponent<Image>();
+                        if (line == null || !line.gameObject.activeSelf)
+                            continue;
+                        bool defense = (shot.Side == 0) == live.FirstOnDefense;
+                        Require(line.sprite.name == "trajectory" && !line.raycastTarget &&
+                            line.color == (defense ? new Color(0f, .04827571f, 1f, 1f) : Color.red),
+                            "The original reusable CT and T trajectory must use its shipped sprite and side tint.");
+                        Require(shot.TargetX >= 0 && shot.TargetY >= 0 && line.rectTransform.sizeDelta.x > 0f,
+                            "The displayed trajectory must come from the live shot’s real target coordinates.");
+                        sawDefense |= defense;
+                        sawAttack |= !defense;
+                        sawHit |= shot.HitTarget;
+                        sawMiss |= !shot.HitTarget;
+                    }
+                }
+                Require(sawDefense && sawAttack && sawHit && sawMiss,
+                    "Real normal-speed play must show both trajectory colors and both shot outcomes.");
                 yield return null;
                 var review = spectator.Find("FPS Round Review");
                 Require(review != null && simulation.Capture().Round == 1 && simulation.Rounds.Count == 1 &&
@@ -477,15 +500,22 @@ namespace ESportsClub.Editor
                 Require(ReplayFrame().Round == instruction.Round && ReplayFrame().FirstTactic == chosenName,
                     "Seeking to the next round must reproduce the recorded tactic.");
                 var replaySounds = replay.Find("FPS Match Sounds");
-                Require(replaySounds.childCount == 0, "Seeking through older frames must keep the replay silent.");
+                var replayEffects = replay.Find("Battlefield/FPS Map Effects");
+                Require(replaySounds.childCount == 0 && replayEffects.childCount == 0,
+                    "Seeking through older frames must suppress their sound and map effects.");
                 PointerClick(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
                 Require(ReplayFrame().Round == 1, "Previous round must restart the earlier round without a live match.");
                 Click(replay.Find("GameController/Btn_Play").GetComponent<Button>());
                 var replaySpectator = ReadRegionalCup(home, "fpsSpectator");
                 for (int tick = 0; tick < 160 && replaySounds.childCount == 0; tick++)
                     InvokeRegionalCup(replaySpectator, "Advance", .25f);
-                Require(replaySounds.GetComponentsInChildren<AudioSource>().Any(voice => voice.clip != null),
-                    "Playing an existing recording at X1 must play its actual weapon effects.");
+                Require(replaySounds.GetComponentsInChildren<AudioSource>().Any(voice => voice.clip != null) &&
+                    replayEffects.GetComponentsInChildren<Image>().Any(image => image.sprite.name == "trajectory"),
+                    "Playing an existing recording at X1 must play its actual weapon effects and trajectory.");
+                InvokeRegionalCup(ReadRegionalCup(replaySpectator, "mapEffects"), "Advance", .05f);
+                Require(replayEffects.GetComponentsInChildren<Image>().Length == 0,
+                    "The original 0.05-second trajectory must expire after the shot.");
+                ValidateFpsExplosionTexture(replaySpectator, replayEffects, result.Replay.Input);
                 Click(replay.Find("Btn_Finish").GetComponent<Button>());
                 Require(page.gameObject.activeSelf && ReferenceEquals(result, league.GetFpsMatchResult(fixture)),
                     "Exiting the replay must return to the same result without another settlement.");
@@ -545,6 +575,57 @@ namespace ESportsClub.Editor
                 Object.DestroyImmediate(host.gameObject);
                 Directory.Delete(directory, recursive: true);
             }
+        }
+
+        private static void ValidateFpsExplosionTexture(object spectator, Transform effects, LegacyFpsMatchInput input)
+        {
+            LegacyFpsMatchFrame exploded = null;
+            for (int seed = 0; seed < 12 && exploded == null; seed++)
+            {
+                var source = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(input.Seed + seed, input.First,
+                    input.Second, mapId: input.MapId));
+                for (int tick = 0; tick < 9500 && exploded == null; tick++)
+                {
+                    source.AdvanceTick();
+                    var frame = source.Capture();
+                    if (frame.Events.Any(entry => entry.Kind == LegacyFpsMatchEventKind.BombExploded))
+                        exploded = frame;
+                    if (frame.WinnerSide.HasValue)
+                        break;
+                }
+            }
+            Require(exploded != null, "A supported FPS replay input must produce an actual explodable C4 fixture.");
+            var mapEffects = ReadRegionalCup(spectator, "mapEffects");
+            InvokeRegionalCup(mapEffects, "Play", exploded);
+            InvokeRegionalCup(mapEffects, "Advance", .18f);
+            var c4 = effects.Find("C4 Explosion")?.GetComponent<RawImage>();
+            var prefab = Resources.Load<GameObject>("UI/Club/FpsEffects/c4_explosion");
+            Require(c4?.texture is RenderTexture && !c4.raycastTarget &&
+                prefab.GetComponentsInChildren<ParticleSystem>(true).Length == 5,
+                "An actual C4 explosion must use the original five-system particle prefab and its isolated map texture.");
+            var texture = (RenderTexture)c4.texture;
+            var pixels = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            var composite = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = composite;
+                GL.Clear(false, true, Color.clear);
+                Graphics.Blit(texture, composite, c4.material);
+                RenderTexture.active = composite;
+                pixels.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                Require(pixels.GetPixels32().Count(pixel => pixel.a > 0 && pixel.r + pixel.g + pixel.b > 20) > 12,
+                    "The original explosion must write visible particle pixels into the map overlay.");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(composite);
+                Object.Destroy(pixels);
+            }
+            InvokeRegionalCup(mapEffects, "Clear");
+            Require(!c4.gameObject.activeSelf, "An FPS seek, acceleration or match exit must clear the active explosion.");
+            Debug.Log("FPS map effects verified original CT/T trajectories and a real C4 explosion GPU texture.");
         }
     }
 }
