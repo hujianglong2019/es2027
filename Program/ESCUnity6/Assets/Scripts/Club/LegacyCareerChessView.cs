@@ -13,13 +13,16 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyCareerChessView
     {
-        private enum Selection { Move, Attack }
+        private enum Selection { Move, Attack, Talent }
 
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private readonly RectTransform root, viewport, progress, healthContainer;
         private readonly RectTransform turnBadge;
         private readonly GameObject actionPanel;
-        private readonly Button move, attack, undo, wait, finish;
+        private readonly Button move, attack, talent, undo, wait, finish;
+        private readonly Text talentName, talentCost;
+        private readonly Image talentIcon;
+        private LegacyCareerChessTalentUse lastTalent;
         private readonly Text teams, turn, lastAction;
         private readonly LegacyCareerChessStage stage;
         private readonly RectTransform[] healthBars = new RectTransform[10], speedMarkers = new RectTransform[10];
@@ -92,6 +95,16 @@ namespace ESportsClub.Club
             var buttons = operate.Find("Buttons");
             move = Wire("Button_Move", "Player Career Chess Move", "移动", () => Choose(Selection.Move));
             attack = Wire("Button_Attack", "Player Career Chess Attack", "普攻", () => Choose(Selection.Attack));
+            var originalTalent = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/talent_button", buttons,
+                "Player Career Chess Talent", font);
+            originalTalent.transform.SetSiblingIndex(attack.transform.GetSiblingIndex() + 1);
+            talent = originalTalent.GetComponent<Button>();
+            talentName = originalTalent.transform.Find("Text_NAME").GetComponent<Text>();
+            talentCost = originalTalent.transform.Find("Text_SP").GetComponent<Text>();
+            talentIcon = originalTalent.transform.Find("icon").GetComponent<Image>();
+            talent.targetGraphic.raycastTarget = true;
+            talent.onClick.AddListener(() => Choose(Selection.Talent));
+            HideNode(talent.transform, "Red", "Text_None", "Mark", "Lock");
             wait = Wire("Button_Wait", "Player Career Chess Wait", "待机", () => Run(() => board.EndTurn()));
             undo = Wire("Button_Undo", "Player Career Chess Undo", "撤销", () => Run(() => board.TryUndoMove()));
             HideNode(move.transform, "Red", "Text_SP", "Lock");
@@ -154,6 +167,7 @@ namespace ESportsClub.Club
                 hovered = null;
                 nextAutoAt = Time.unscaledTime + .35f;
                 lastAction.text = "";
+                lastTalent = null;
             }
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
@@ -206,7 +220,9 @@ namespace ESportsClub.Club
         {
             if (frame.ActivePiece?.Participant.IsManual != true || !ReadTarget(view, out var cell))
                 return;
-            if (selection == Selection.Attack)
+            if (selection == Selection.Talent)
+                Run(() => board.TryUseTalent(cell));
+            else if (selection == Selection.Attack)
                 Run(() => board.TryAttack(cell));
             else
                 Run(() => board.TryMove(cell));
@@ -227,7 +243,7 @@ namespace ESportsClub.Club
         {
             if (stage.TryPick(view, out cell) && targets.Contains(cell))
                 return true;
-            if (selection == Selection.Attack)
+            if (selection != Selection.Move)
                 foreach (var target in targets)
                 {
                     Vector2 icon = stage.Viewport(target, .58f);
@@ -248,7 +264,15 @@ namespace ESportsClub.Club
             selection = Selection.Move;
             hovered = null;
             var hit = board.LastAttack;
-            if (hit != null)
+            if (board.LastTalent is { } used && !ReferenceEquals(lastTalent, used))
+            {
+                lastTalent = used;
+                var source = LegacyPlayerCareerDraftRules.QualifierTalent(used.TalentId);
+                var actor = frame.Pieces.First(piece => piece.Side == used.Side && piece.Participant.Position == used.Position);
+                string caster = memberName?.Invoke(used.Side, actor.Participant.MemberId) ?? Positions[used.Position];
+                lastAction.text = $"{teamNames[used.Side]}{caster} · {source?.name ?? "天赋"}  精神 -{used.SpiritCost}";
+            }
+            else if (hit != null)
             {
                 string attacker = hit.IsTower ? "防御塔" : Positions[hit.AttackerSlot];
                 string damage = hit.Damage > 0 ? $"-{hit.Damage:0}" : "未命中";
@@ -263,9 +287,13 @@ namespace ESportsClub.Club
 
         private void RefreshTargets()
         {
-            targets = frame.ActivePiece?.Participant.IsManual != true ? Array.Empty<Vector2Int>() :
-                selection == Selection.Attack ? board.GetLegalAttackTargets() : board.GetLegalMoves();
-            stage.Highlight(targets, selection == Selection.Attack);
+            targets = frame.ActivePiece?.Participant.IsManual != true ? Array.Empty<Vector2Int>() : selection switch
+            {
+                Selection.Attack => board.GetLegalAttackTargets(),
+                Selection.Talent => board.GetLegalTalentTargets(),
+                _ => board.GetLegalMoves()
+            };
+            stage.Highlight(targets, selection != Selection.Move);
         }
 
         private void RenderFrame()
@@ -313,6 +341,15 @@ namespace ESportsClub.Club
             {
                 move.interactable = board.GetLegalMoves().Count > 0;
                 attack.interactable = board.CanFight && board.GetLegalAttackTargets().Count > 0;
+                var source = LegacyPlayerCareerDraftRules.QualifierTalent(board.ActiveTalentId);
+                talent.gameObject.SetActive(source != null);
+                if (source != null)
+                {
+                    talentName.text = source.name;
+                    talentCost.text = board.ActiveTalentCost.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    talentIcon.sprite = Resources.Load<Sprite>(source.icon);
+                    talent.interactable = board.GetLegalTalentTargets().Count > 0;
+                }
                 undo.interactable = board.CanUndoMove;
                 wait.interactable = true;
             }

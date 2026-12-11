@@ -77,10 +77,15 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/Practice/draft").text);
         internal static int TurnCount => LegacyPlayerCareer.Practice.banSides.Length + LegacyPlayerCareer.Practice.pickOrder.Length;
 
+        private static readonly Lazy<SourceRole[]> QualifierRoles = new(() =>
+            JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/draft_roles").text).roles);
+        internal static Talent QualifierTalent(uint id) => QualifierRoles.Value.SelectMany(role => role.talents)
+            .FirstOrDefault(talent => talent.id == id);
+
         private static Dictionary<int, SourceRole> roleCatalog;
         internal static SourceRole GetRole(int id) => (roleCatalog ??= Original.roles.Concat(
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Practice/evening_draft").text).roles)
-            .Concat(JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/draft_roles").text).roles)
+            .Concat(QualifierRoles.Value)
             .ToDictionary(role => role.id))[id];
 
         internal static IReadOnlyList<Decision> Play(int seed, IReadOnlyList<int> lineup, int playerRoleId, int turns) =>

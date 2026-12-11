@@ -84,7 +84,7 @@ namespace ESportsClub.Club
             bool hasChoices = node.choices is { Length: > 0 };
             bool stress = node is LegacyPlayerCareer.InterviewNode { stress: > 0 };
             blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } ? 1 : 0;
-            if (lastCareer != career || !interview)
+            if (lastCareer != career || node is not LegacyPlayerCareer.InterviewNode)
                 blackout.alpha = blackoutTarget;
             lastCareer = career;
             advance.name = interview ? "Advance Player Career Interview" : "Advance Player Career Qualifier Story";
