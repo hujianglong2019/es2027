@@ -189,10 +189,28 @@ namespace ESportsClub.Editor
             yield return null;
             ClickButton("Finish Player Career Chess Encounter");
             Require(finished == 1, "The return control must acknowledge a genuine result.");
+            var sourceCaster = combat.Blue[0];
+            var caster = new LegacyCareerChessParticipant(sourceCaster.MemberId, sourceCaster.HeroId, sourceCaster.Position,
+                sourceCaster.DutyValues, sourceCaster.SkillStars, sourceCaster.Kills, sourceCaster.Consciousness,
+                sourceCaster.Judgement, sourceCaster.ActionSpeed, sourceCaster.MoveRange, sourceCaster.Health,
+                true, sourceCaster.Combat, 30001, spirit: 50, spiritLimit: 50);
+            board = new LegacyCareerChessBoard(new LegacyMobaRandom(1729), new LegacyCareerChessEventInput(
+                combat.Kind, combat.AttackingSide, combat.DefenderAttitude, new[] { caster }, combat.Red));
+            viewType.GetMethod("Show", instance).Invoke(view, new object[] { board, "Blue Test", "FFG", null, null, null });
+            timeout = EditorApplication.timeSinceStartup + 8;
+            while (board.ActiveTalentId != 30001 && EditorApplication.timeSinceStartup < timeout)
+                yield return null;
+            Require(board.ActiveTalentId == 30001 && board.GetLegalTalentTargets().Count == 1,
+                "The imported talent button must appear for the actual supported manual caster.");
+            ClickButton("Player Career Chess Talent");
+            ClickCell(board.GetLegalTalentTargets().Single());
+            Require(board.LastTalent?.TalentId == 30001 && board.Capture().Pieces.First(piece => piece.Side == 0).Spirit == 0 &&
+                root.GetComponentsInChildren<Text>().Any(label => label.text.Contains("大声声援", StringComparison.Ordinal)),
+                "The original talent control must spend 50 spirit and report the actual cast.");
             viewType.GetMethod("Hide", instance).Invoke(view, null);
             Require(!root.gameObject.activeInHierarchy && GameObject.Find("Original Career Chess Camera") == null,
                 "Closing the overlay must stop both the board view and its rendering camera.");
-            Debug.Log($"Original career chess UI passed with {frame.Width * frame.Height} recovered tiles, 3v2, actual HP, AI, move, undo, wait, attack and outcome acknowledgement.");
+            Debug.Log($"Original career chess UI passed with {frame.Width * frame.Height} recovered tiles, 3v2, actual HP, AI, move, undo, wait, attack, the original talent control and outcome acknowledgement.");
 
             LegacyCareerChessParticipant WithCombat(LegacyCareerChessParticipant player)
             {

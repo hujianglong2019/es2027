@@ -296,10 +296,10 @@ namespace ESportsClub.Editor
             object career = load.Invoke(null, new object[] { path });
             Do(career, "ConfirmPracticeLineup");
             Do(career, "EnterPracticeTutorial");
-            Do(career, "BeginPracticeDraft", 24 * 1729);
+            Do(career, "BeginPracticeDraft", LegacyPlayerCareerQualifierValidation.VictoryDraftSeed);
             for (int turn = 0; turn < 16; turn++)
                 Do(career, "AdvancePracticeDraft");
-            UnityEngine.Random.InitState(24);
+            UnityEngine.Random.InitState(LegacyPlayerCareerQualifierValidation.VictoryRandomState);
             for (int step = 0; step < 3; step++)
                 Do(career, "AdvancePracticePreparation");
             int seed = (int)Call(career, "PreparePracticeSimulationSeed");
