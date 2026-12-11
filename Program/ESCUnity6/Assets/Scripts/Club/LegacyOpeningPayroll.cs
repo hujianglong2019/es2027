@@ -107,7 +107,7 @@ namespace ESportsClub.Club
                 if (day != day.Date || day < league.OpeningDate || day > checkpointDay.Date ||
                     day.Day != DateTime.DaysInMonth(day.Year, day.Month) || !days.Add(day) ||
                     entry.salaries == null || entry.salaries.Length < LegacyOpeningMobaTactics.StarterCount + 2 ||
-                    entry.salaries.Length > league.AllPlayerMembers.Count() + 2 ||
+                    entry.salaries.Length > LegacyOpeningRecruitment.RosterLimit + 2 ||
                     entry.salaries.Any(line => string.IsNullOrWhiteSpace(line.name) || line.salary < 0) ||
                     (entry.paid && !entry.read))
                     throw new InvalidDataException("Invalid opening payroll journal.");

@@ -244,6 +244,8 @@ namespace ESportsClub.Club
             return active.Remove(memberId);
         }
 
+        internal void RemoveRetiredPlayer(int memberId) => active.Remove(memberId);
+
         internal void AdvanceThrough(DateTime day)
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date <= through)

@@ -225,12 +225,13 @@ namespace ESportsClub.Club
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
             HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true || mobaResearch?.HasPending == true ||
-            HasPendingTeamRelations || communication?.HasPending == true || matchMail?.HasPending == true || HasPendingSponsorMail || memberEvents?.HasPending == true;
+            HasPendingTeamRelations || communication?.HasPending == true || matchMail?.HasPending == true || HasPendingSponsorMail ||
+            memberEvents?.HasPending == true || HasPendingRetirementMail;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + CupRewardsUnread + CupRegistrationUnread +
             WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) + (mobaResearch?.UnreadCount ?? 0) +
             TeamRelationsUnread + (communication?.UnreadCount ?? 0) + (memberEvents?.UnreadCount ?? 0) +
-            (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0);
+            (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0) + RetirementUnread;
 
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
             Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;

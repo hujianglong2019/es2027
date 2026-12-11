@@ -122,6 +122,8 @@ namespace ESportsClub.Club
             sender.text = addressLabel + ":" + source.From;
             senderPortrait.sprite = source.SenderPortrait ?? welcomeSenderPortrait;
             sharedMailFrame.gameObject.SetActive(!welcome);
+            if (selectedRetirement != source)
+                HideRetirementMail();
             if (shownMemberEvent == null || memberEventGroups[shownMemberEvent.Id] != source)
                 HideMemberEvent();
             var shownResults = shownLeagueResult?.Id ?? shownSeasonResult?.Id;
@@ -205,6 +207,16 @@ namespace ESportsClub.Club
                     Add(group, notice.Day, TeamCategory, () => notice.Pending);
             }
 
+            foreach (var notice in league.RetiredPlayers)
+            {
+                if (retirementGroups.TryGetValue((notice.Member.Id, notice.Day), out var group) && group.gameObject.activeSelf)
+                    Add(group, notice.Day, TeamCategory, () => !notice.Read);
+            }
+            foreach (var report in league.RetirementReports)
+            {
+                if (retirementGroups.TryGetValue((0, report.Day), out var group) && group.gameObject.activeSelf)
+                    Add(group, report.Day, TeamCategory);
+            }
             foreach (var notice in league.MatchMail.Visible(currentDate))
             {
                 if (matchMailGroups.TryGetValue(notice.Key, out var group))

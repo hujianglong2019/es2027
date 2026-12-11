@@ -105,6 +105,7 @@ namespace ESportsClub.Club
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
+        internal LegacyOpeningRetirementRules RetirementRules { get; private set; }
         internal LegacyOpeningMatchMedia MatchMedia { get; private set; }
         internal LegacyOpeningScouting.Rules Scouting { get; private set; }
         internal IReadOnlyDictionary<int, LegacyOpeningMobaTactics.Template> MobaTactics { get; private set; }
@@ -300,6 +301,7 @@ namespace ESportsClub.Club
                 using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
                 config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
                     abilityKeys, growth, development, memberScope, names, requirePlayerRerollSchemes: supportedOpening);
+                config.RetirementRules = new LegacyOpeningRetirementRules(memberScope);
                 config.Contracts = new LegacyOpeningContracts(config.SeasonStartDays, Integers(league, "endDay", context),
                     common, memberScope, game);
                 if (!supportedOpening)

@@ -311,6 +311,7 @@ namespace ESportsClub.Club
                     league.AdvancePromotionThrough(currentDate);
                     league.AdvanceWinterPromotionThrough(currentDate);
                     league.AdvanceLeagueResultMail(currentDate);
+                    league.AdvanceRetirements(currentDate);
                     league.AdvanceOpeningCupThrough(currentDate);
                     league.AdvanceWorldCupRewardsThrough(currentDate);
                 }
@@ -653,6 +654,7 @@ namespace ESportsClub.Club
                 mailbox.CupSponsorBusinessRequested += () => OpenBusiness(null);
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
+                mailbox.RetirementMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.MatchMailFpsResultRequested += result => ShowSavedFpsResult(result);

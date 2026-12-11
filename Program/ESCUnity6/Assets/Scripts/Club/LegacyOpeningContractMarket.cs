@@ -202,7 +202,7 @@ namespace ESportsClub.Club
 
         internal string TransferBlock(Listing listing, DateTime date) =>
             !WindowOpen(date) || !Listings(date).Contains(listing) ? "选手未在当前窗口挂牌。" :
-            league.Recruitment.IsFull ? "队伍已达 10 人。" :
+            league.Recruitment.IsFullOn(date) ? "队伍已达 10 人。" :
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
             !ClaimAchieved(listing.Player, Math.Clamp(listing.SellerLevel + 9999, 10001, 10003), date)
                 ? "俱乐部未达到对方联赛要求。" :

@@ -185,6 +185,8 @@ namespace ESportsClub.Club
             public LegacyOpeningPayroll.Entry[] payroll;
             public LegacyOpeningWinterTransfer.Saved winterTransfer;
             public LegacyOpeningRecruitment.Entry[] recruitment;
+            public LegacyOpeningLeague.SavedRetirement[] retiredPlayers;
+            public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
             public LegacyOpeningCupRewards.Saved[] cupRewards;
@@ -427,6 +429,7 @@ namespace ESportsClub.Club
                     if (completed != null && completed.CompletionDay.Ticks == readConstructionReportTicks)
                         completed.ReportRead = true;
                 }
+                league.BeginRetirementReplay(retiredPlayers, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 if (earnedCupPoints < 0)
@@ -436,6 +439,7 @@ namespace ESportsClub.Club
                     league.ContractMarket.Restore(contractMarket, day);
                 league.Scouting.Restore(scouting, day);
                 league.RestoreStartingLineup(lineup);
+                league.FinishRetirementReplay(retirementReports, day);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
@@ -585,6 +589,8 @@ namespace ESportsClub.Club
                 payroll = league.Payroll.Capture(),
                 winterTransfer = league.CaptureWinterTransfer(),
                 recruitment = league.CaptureRecruitment(),
+                retiredPlayers = league.CaptureRetiredPlayers(),
+                retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),

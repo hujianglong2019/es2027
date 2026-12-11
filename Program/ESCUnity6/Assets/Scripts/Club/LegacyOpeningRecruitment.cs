@@ -135,7 +135,9 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyOpeningLeague.LeagueMember> Reserves => reserves;
         internal OfferRules Rules => contracts.FreeAgentOffers;
-        internal bool IsFull => LegacyOpeningMobaTactics.StarterCount + reserves.Count >= RosterLimit;
+        internal bool IsFull => IsFullOn(DateTime.MinValue);
+        internal bool IsFullOn(DateTime day) =>
+            LegacyOpeningMobaTactics.StarterCount + reserves.Count - league.ReplayedRetirementCount(day) >= RosterLimit;
 
         internal LegacyOpeningRecruitment(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
         {
@@ -185,7 +187,7 @@ namespace ESportsClub.Club
         internal bool TrySign(Candidate candidate, DateTime day, Choice choice)
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || league.RunningMobaDraft != null ||
-                IsFull || candidate == null || !Rules.Contains(choice) || day.Date < marketDay ||
+                IsFullOn(day) || candidate == null || !Rules.Contains(choice) || day.Date < marketDay ||
                 !Market(day).Contains(candidate))
                 return false;
             var offer = Quote(candidate, day, choice);
@@ -216,13 +218,14 @@ namespace ESportsClub.Club
             reserves[reserves.IndexOf(incoming)] = outgoing;
 
         internal void AddTransferredReserve(LegacyOpeningLeague.LeagueMember member) => reserves.Add(member);
+        internal void RemoveReserve(int memberId) => reserves.RemoveAll(member => member.Id == memberId);
         internal Entry[] Capture() => signed.ToArray();
 
         internal void Restore(Entry[] entries, DateTime day)
         {
             if (entries == null || entries.Length == 0)
                 return;
-            if (entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount)
+            if (entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedRetirementCapacity(day))
                 throw new InvalidDataException("The saved opening roster exceeds the original team limit.");
             foreach (Entry entry in entries)
             {

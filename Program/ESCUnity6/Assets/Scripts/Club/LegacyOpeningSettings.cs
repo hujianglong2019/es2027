@@ -23,6 +23,7 @@ namespace ESportsClub.Club
             LeagueSeasonResult = 902,
             LeagueSponsorPromotion = 904,
             LeagueSponsorNextSeason = 905,
+            LeagueSeasonRetirement = 906,
             CupOfficialEnd = 1000,
             CupOfficialBegin = 1001,
             CupSponsorRemind = 1002,

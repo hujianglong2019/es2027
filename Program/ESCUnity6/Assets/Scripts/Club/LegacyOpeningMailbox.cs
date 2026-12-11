@@ -94,6 +94,7 @@ namespace ESportsClub.Club
             HideWinterTransfer();
             HidePlayerReports();
             HideMemberEvent();
+            HideRetirementMail();
             var letter = league.WelcomeMail;
             bool visible = letter != null && category.value == 0;
             welcomeGroup = -1;
@@ -136,6 +137,7 @@ namespace ESportsClub.Club
             RefreshInjuryGroups();
             RefreshSocialGroups();
             RefreshMemberEventGroups();
+            RefreshRetirementGroups();
             RefreshMatchMailGroups();
             RefreshLeagueResultGroups();
             CollectMailRows(facilityVisible ? report : null, transfer);
