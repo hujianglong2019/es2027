@@ -116,13 +116,16 @@ namespace ESportsClub.Club
         private void ShowMembers()
         {
             var lineup = league.PlayerTeam.Members;
-            members ??= CreateMemberCards(lineup.Count);
-            if (lineup.Count != members.Length)
-                throw new InvalidOperationException("Opening lineup size changed during team setup.");
+            members ??= CreateMemberCards(MembersPerRow);
             for (int i = 0; i < members.Length; i++)
-                members[i].Show(lineup[i].Draft, viewDate, league.RatingMagnification, PositionLabel);
+            {
+                bool active = i < lineup.Count;
+                members[i].gameObject.SetActive(active);
+                if (active)
+                    members[i].Show(lineup[i].Draft, viewDate, league.RatingMagnification, PositionLabel);
+            }
             if (selectedDetail == Detail.Player)
-                ShowMemberDetail(selectedMember);
+                ShowMemberDetail(Math.Min(selectedMember, lineup.Count - 1));
         }
 
         private void ShowMemberDetail(int index)

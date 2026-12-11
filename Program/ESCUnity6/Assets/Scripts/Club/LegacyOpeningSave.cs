@@ -214,9 +214,9 @@ namespace ESportsClub.Club
                     version != 1 || nation != "CHN" || leagueId != 231 ||
                     setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
-                    lineup?.Length != LegacyOpeningMobaTactics.StarterCount ||
+                    lineup == null || lineup.Length is < 1 or > LegacyOpeningMobaTactics.StarterCount ||
                     instructions?.Length != LegacyOpeningMobaTactics.OpeningInstructionCount ||
-                    mobaDefenceAttitude is < 0 or > 2 || bans?.Length != 6 || picks?.Length != lineup.Length)
+                    mobaDefenceAttitude is < 0 or > 2 || bans?.Length != 6 || picks?.Length != LegacyOpeningMobaTactics.StarterCount)
                     throw new InvalidDataException("Unsupported or incomplete opening checkpoint.");
 
                 var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, Finance.Normal);
@@ -442,7 +442,7 @@ namespace ESportsClub.Club
                 league.FinishAiRetirementReplay(day);
                 league.Scouting.Restore(scouting, day);
                 league.RestoreStartingLineup(lineup);
-                league.FinishRetirementReplay(retirementReports, day);
+                league.FinishRetirementReplay(retirementReports, day, lineup);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
@@ -509,23 +509,30 @@ namespace ESportsClub.Club
             private (LegacyOpeningLeague League, DateTime Day) RestoreFps()
             {
                 if (version != 1 || nation != "CHN" || leagueId != 31 || setup == null || setup.Length > 100000 ||
-                    blocked == null || automatic == null || lineup?.Length != 5 || days < 0 || days > 365 ||
+                    blocked == null || automatic == null || lineup == null ||
+                    lineup.Length is < 1 or > LegacyOpeningMobaTactics.StarterCount || days < 0 || days > 365 ||
                     !Enum.IsDefined(typeof(Finance), financeLevel))
                     throw new InvalidDataException("Unsupported or incomplete FPS checkpoint.");
                 var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
                 var day = league.OpeningDate.AddDays(days);
-                if (day > league.GetCalendarEndDate(day))
-                    throw new InvalidDataException("The saved FPS opening date is outside its schedule.");
-
                 league.RestoreAiAging(aiAgingStartsOnTicks, day);
                 league.RestoreFpsMatches(fpsResults, day);
+                if (day > league.GetCalendarEndDate(day))
+                    throw new InvalidDataException("The saved FPS opening date is outside its schedule.");
+                league.AdvancePromotionThrough(day);
+                league.BeginFinanceReplay();
+                league.BeginRetirementReplay(retiredPlayers, day);
+                if (recruitment is { Length: > 0 })
+                    league.Recruitment.Restore(recruitment, day);
+                league.BeginAiRetirementReplay(aiRetirements, day);
+                league.FinishAiRetirementReplay(day);
                 league.RestoreStartingLineup(lineup);
+                league.FinishRetirementReplay(retirementReports, day, lineup);
                 league.Scouting.Restore(scouting, day);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
                 league.TeamRelations.Restore(teamRelations, day);
-                league.BeginFinanceReplay();
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (construction is { Length: > 0 })
                 {
@@ -561,6 +568,10 @@ namespace ESportsClub.Club
                     managerTutorial = league.ManagerTutorial.Capture(),
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    recruitment = league.CaptureRecruitment(),
+                    retiredPlayers = league.CaptureRetiredPlayers(),
+                    retirementReports = league.CaptureRetirementReports(),
+                    aiRetirements = league.CaptureAiRetirements(),
                     matchMail = league.MatchMail.Capture(),
                     scouting = league.Scouting.Capture(),
                     training = league.Training.Capture(day),

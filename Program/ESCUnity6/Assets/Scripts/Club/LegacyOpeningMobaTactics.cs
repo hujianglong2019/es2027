@@ -122,6 +122,8 @@ namespace ESportsClub.Club
         public int GetMentality(int position) => mentalities[CheckPosition(position)];
         public IReadOnlyList<int> GetPickPreferences(int position) => Array.AsReadOnly(picks[CheckPosition(position)]);
 
+        internal void ClearRetiredPreference(int position) => Array.Clear(picks[CheckPosition(position)], 0, PickSlots);
+
         internal void RestorePickPreferences(int position, int[] order)
         {
             if (order?.Length != PickSlots || order.Any(hero => hero != 0 && !champions.ContainsChampion(hero)))

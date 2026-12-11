@@ -156,8 +156,8 @@ namespace ESportsClub.Club
         public static LegacyOpeningConfig Load(string nation, Game game, int level, Finance finance) =>
             Load(nation, game, level, finance, prepareAiLeague: false);
 
-        internal static LegacyOpeningConfig LoadPromotionLeague(int level) =>
-            Load("CHN", Game.MOBA, level, Finance.Normal, prepareAiLeague: true);
+        internal static LegacyOpeningConfig LoadPromotionLeague(int level, Game game) =>
+            Load("CHN", game, level, Finance.Normal, prepareAiLeague: true);
 
         internal static LegacyOpeningConfig LoadCupOpponentLeague(string nation, int level) =>
             Load(nation, Game.MOBA, level, Finance.Normal, prepareAiLeague: true);

@@ -186,8 +186,9 @@ namespace ESportsClub.Club
             return pool;
         }
 
-        internal Terms ResolveAiContract(Member member, DateTime window)
+        internal Terms ResolveAiContract(Member member, DateTime window, LegacyOpeningContracts contracts = null)
         {
+            contracts ??= config.Contracts;
             var contract = member.Contract;
             // AI players sign a new original-duration contract on their old contract's expiry day.
             while (contract.EndDate < window)
@@ -196,7 +197,7 @@ namespace ESportsClub.Club
                 var random = new Random(unchecked(unitySeed ^ member.Id ^ (int)expires.Ticks));
                 int seasons = LegacyStarterRoster.Next(random, 1, 5);
                 var renewed = PlayerAfterAgingOn(member, expires);
-                contract = config.Contracts.RenewAi(renewed.Draft, expires, seasons);
+                contract = contracts.RenewAi(renewed.Draft, expires, seasons);
             }
             return contract;
         }
@@ -451,7 +452,9 @@ namespace ESportsClub.Club
                 return (promotionLeague.Teams, promotionLeague.Config);
             if (topLeague?.Teams.Any(team => team.Id == teamId) == true)
                 return (topLeague.Teams, topLeague.Config);
-            throw new InvalidOperationException($"Transfer seller {teamId} is outside the domestic rosters.");
+            if (FindWorldRoster(teamId) is { } world)
+                return (world.Teams, world.Config);
+            throw new InvalidOperationException($"AI club {teamId} could not be found in the configured rosters.");
         }
 
         internal LegacyOpeningConfig GetTransferSellerConfig(int teamId) => GetTransferRoster(teamId).Definition;
@@ -459,7 +462,7 @@ namespace ESportsClub.Club
         internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points, DateTime day)
         {
             RecordAiRosterChange(outgoing.TeamId, day, outgoing.Id, replacement);
-            Recruitment.AddTransferredReserve(new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,
+            RegisterPlayerRecruit(new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,
                 outgoing.Experience, outgoing.Personality, outgoing.TeamClaims, outgoing.Relations));
             CupPoints -= points;
         }

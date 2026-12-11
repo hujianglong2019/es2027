@@ -28,6 +28,8 @@ namespace ESportsClub.Club
     {
         internal const int OriginalFpsTrainMapId = 4;
 
+        private DateTime FpsPostseasonClose => PromotionPlayoffDate(GetMiddleRoster()).Date;
+
         [Serializable]
         internal struct SavedFpsMatch
         {
@@ -113,7 +115,7 @@ namespace ESportsClub.Club
         internal void RestoreFpsMatches(SavedFpsMatch[] results, DateTime day)
         {
             AdvanceFpsAiMatchesThrough(day);
-            foreach (var saved in results ?? Array.Empty<SavedFpsMatch>())
+            foreach (var saved in (results ?? Array.Empty<SavedFpsMatch>()).OrderBy(item => item.fixtureTicks))
             {
                 var fixture = FindScheduledPlayerFixture(new DateTime(saved.fixtureTicks), saved.season, saved.match);
                 int mapId = saved.mapId == 0 ? OriginalFpsTrainMapId : saved.mapId;

@@ -197,6 +197,44 @@ namespace ESportsClub.Club
             return division.Seasons[season];
         }
 
+        private IReadOnlyList<Fixture> GetWorldRetirementSchedule(WorldAiDivision division, DateTime day)
+        {
+            if (division.Config.Level != 1)
+                return GetWorldForeignSchedule(division.Config.Division + division.Config.Level, day);
+
+            var days = division.Config.SeasonStartDays;
+            int split = days.Count(start => day.DayOfYear >= start) - 1;
+            int season = (day.Year - OpeningDate.Year) * days.Count + split;
+            if (!division.Seasons.TryGetValue(season, out var schedule))
+            {
+                // Original level-one leagues keep their registration slots between seasons.
+                var signups = GetSignedClubIds(division.Seasons[0]).ToArray();
+                division.Seasons.Add(season, schedule = LegacyRegularSchedule.BuildSeason(division.Config, day.Year, split, signups));
+            }
+            return schedule;
+        }
+
+        private LeagueTeam ResolveWorldRetirementClub(WorldAiDivision division, int clubId) => division.Config.Level == 1
+            ? division.Teams.Single(team => team.OriginalSlotClubId == clubId)
+            : GetWorldAiRegion(division.Config.Division).Clubs[clubId];
+
+        private DateTime WorldRetirementSeasonClose(WorldAiDivision division, IReadOnlyList<Fixture> schedule, DateTime day)
+        {
+            var lastRound = schedule[^1].Date.Date;
+            DateTime close = division.Config.RelegationRoundGaps.Count == 0 ? lastRound.AddDays(1) :
+                lastRound.AddDays(division.Config.RelegationRoundGaps.Single());
+            if (division.Config.HigherLeagueId == 0 || division.Config.PromotionPlayoffRanks.Count == 0)
+                return close;
+            var region = GetWorldAiRegion(division.Config.Division);
+            var upper = region.Divisions.Single(item => item.Config.LeagueId == division.Config.HigherLeagueId);
+            var upperSchedule = GetWorldRetirementSchedule(upper, day);
+            DateTime upperEnd = upperSchedule[^1].Date.Date.AddDays(upper.Config.RelegationRoundGaps.Single());
+            return upperEnd > close ? upperEnd : close;
+        }
+
+        private WorldAiDivision FindWorldRoster(int teamId) =>
+            worldAiDivisions.Values.FirstOrDefault(division => division.Teams.Any(team => team.Id == teamId));
+
         private WorldAiRegion GetWorldAiRegion(string tag)
         {
             if (worldAiRegions.TryGetValue(tag, out var region))

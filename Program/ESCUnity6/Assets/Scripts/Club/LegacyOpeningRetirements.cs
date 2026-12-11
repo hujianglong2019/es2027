@@ -106,6 +106,9 @@ namespace ESportsClub.Club
             DateTime close = day.AddDays(-delay);
             if (close < OpeningDate)
                 return false;
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                return close > RegularSeasonEndDate && close == FpsPostseasonClose && GetClosingResult().HasValue &&
+                    (GetPromotionPlayoff() is not { } playoff || GetFpsMatchResult(playoff) != null);
             var schedule = GetActiveRegularFixtures(close);
             return schedule.Count != 0 && close > schedule[^1].Date.Date &&
                 GetLeagueMailPostseason(close, schedule[0].SeasonId % 1000).End == close;
@@ -114,7 +117,7 @@ namespace ESportsClub.Club
         internal void AdvanceRetirements(DateTime day)
         {
             day = day.Date;
-            if (GameType != LegacyOpeningConfig.Game.MOBA || Stage != OpeningStage.Confirmed || day <= retirementsThrough)
+            if (Stage != OpeningStage.Confirmed || day <= retirementsThrough)
                 return;
             retirementsThrough = day;
             SettleAiRetirements(day);
@@ -193,18 +196,24 @@ namespace ESportsClub.Club
 
         private bool RemoveRetiringPlayer(LeagueMember member)
         {
-            var starters = PlayerTeam.Members.ToArray();
-            int slot = Array.IndexOf(starters, member);
+            var team = PlayerTeam;
+            int slot = Array.IndexOf(team.Members.ToArray(), member);
             if (slot >= 0)
             {
-                // The first reserve becomes the fifth registered starter, as in the original roster list.
-                if (Reserves.Count == 0 || RunningMobaDraft != null)
+                if (RunningMobaDraft != null)
                     return false;
-                var replacement = Reserves[0];
-                if (!TryStartReserve(replacement, slot))
-                    return false;
-                for (int index = slot; index < starters.Length - 1; index++)
-                    ExchangeMobaStarters(index, index + 1);
+                var starters = team.Members.Where(player => player.Id != member.Id).ToList();
+                for (int index = slot; index < starters.Count; index++)
+                    team.MobaTactics?.ExchangeMembers(index, index + 1);
+                team.MobaTactics?.ClearRetiredPreference(starters.Count);
+                if (Reserves.Count > 0)
+                {
+                    // Original registration promotes the first existing reserve after starters shift.
+                    var replacement = Reserves[0];
+                    starters.Add(replacement);
+                    Recruitment.RemoveReserve(replacement.Id);
+                }
+                slots[config.PlayerSlotIndex] = team.WithMembers(starters.ToArray());
             }
 
             Recruitment.RemoveReserve(member.Id);
@@ -247,13 +256,13 @@ namespace ESportsClub.Club
             retirementReplay.Count(item => item.dayTicks <= day.Date.Ticks &&
                 AllPlayerMembers.Any(member => member.Id == item.memberId));
 
-        internal void FinishRetirementReplay(SavedRetirementReport[] reports, DateTime checkpoint)
+        internal void FinishRetirementReplay(SavedRetirementReport[] reports, DateTime checkpoint, int[] lineup)
         {
             foreach (var item in retirementReplay)
             {
                 DateTime day = new(item.dayTicks);
-                var member = Reserves.FirstOrDefault(player => player.Id == item.memberId);
-                if (member == null || day.Year - member.Draft.PlayerIdentity.BirthDate.Year != item.age ||
+                var member = AllPlayerMembers.FirstOrDefault(player => player.Id == item.memberId);
+                if (member == null || lineup.Contains(item.memberId) || day.Year - member.Draft.PlayerIdentity.BirthDate.Year != item.age ||
                     item.abilities == null || item.abilities.Length != member.Draft.Abilities.Count ||
                     item.abilities.Any(value => !float.IsFinite(value) || value < 0f) ||
                     !float.IsFinite(item.experience) || item.experience < 0f || item.experience > member.Draft.Growth.ExperienceMax ||
@@ -261,8 +270,13 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The saved retired player does not match the registered team history.");
                 var draft = member.Draft.WithTraining(Array.AsReadOnly(item.abilities), item.endurance);
                 Recruitment.RemoveReserve(item.memberId);
+                var team = PlayerTeam;
+                if (team.Members.Any(player => player.Id == item.memberId))
+                    slots[config.PlayerSlotIndex] = team.WithMembers(team.Members.Where(player => player.Id != item.memberId).ToArray());
                 retiredPlayers.Add(new RetirementNotice(member.WithDevelopment(item.experience, draft), day, item.age, item.read));
             }
+            if (!PlayerTeam.Members.Select(member => member.Id).SequenceEqual(lineup))
+                throw new InvalidDataException("The saved lineup does not match the registered players after retirement.");
             retirementReplay = Array.Empty<SavedRetirement>();
             retirementsThrough = checkpoint.Date;
 

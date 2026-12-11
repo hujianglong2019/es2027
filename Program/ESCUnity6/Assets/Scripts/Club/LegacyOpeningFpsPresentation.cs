@@ -80,7 +80,8 @@ namespace ESportsClub.Club
             Badge(title, "clubicon2", second, league);
             Label(title, "competitionName").text = fixture.IsFriendly
                 ? "友谊赛" : league.GetDomesticLeagueName(fixture.CompetitionId);
-            Label(title, "competitionPhase").text = fixture.RegularFixture.HasValue ? "常规赛" : "";
+            Label(title, "competitionPhase").text = fixture.IsPromotionPlayoff ? "升降级附加赛" :
+                fixture.RegularFixture.HasValue ? "常规赛" : "";
             Label(title, "competitionRound").text = fixture.RegularFixture is { } regular
                 ? $"第 {regular.RoundIndex + 1} 轮" : "";
             Label(title, "timeDay").text = fixture.Date.ToString("yyyy.M.d", CultureInfo.InvariantCulture);

@@ -18,7 +18,7 @@ namespace ESportsClub.Club
         private readonly Action changed;
         private readonly Text count, details, total, status;
         private readonly Text[] clauses = new Text[4];
-        private readonly Button negotiate, sign;
+        private readonly Button negotiate, sign, listedTransfers, renewals;
         private readonly int[] options = new int[4];
         private LegacyOpeningLeague league;
         private LegacyOpeningRecruitment.Candidate selected;
@@ -37,8 +37,8 @@ namespace ESportsClub.Club
             var panel = Rect("Market Panel", root, 0.07f, 0.09f, 0.93f, 0.91f);
             panel.gameObject.AddComponent<Image>().color = Panel;
             Label("Market Heading", panel, "转会中心 · 自由市场", 27, 0.025f, 0.9f, 0.33f, 0.98f);
-            Button("Open Listed Transfers", panel, "挂牌转会", openTransfers, 0.35f, 0.90f, 0.48f, 0.96f);
-            Button("Open Contract Renewals", panel, "合同续约", openRenewals, 0.50f, 0.90f, 0.63f, 0.96f);
+            listedTransfers = Button("Open Listed Transfers", panel, "挂牌转会", openTransfers, 0.35f, 0.90f, 0.48f, 0.96f);
+            renewals = Button("Open Contract Renewals", panel, "合同续约", openRenewals, 0.50f, 0.90f, 0.63f, 0.96f);
             count = Label("Roster Count", panel, "", 18, 0.65f, 0.9f, 0.86f, 0.98f);
             Button("Close Free Market", panel, "返回考察", closed, 0.87f, 0.9f, 0.975f, 0.96f);
 
@@ -75,7 +75,8 @@ namespace ESportsClub.Club
             selected = league.Recruitment.Market(date).FirstOrDefault();
             Array.Clear(options, 0, options.Length);
             negotiated = false;
-            status.text = "";
+            status.text = league.NeedsStartingPlayers ? "战队需要最少5人" : "";
+            listedTransfers.interactable = renewals.interactable = league.GameType == LegacyOpeningConfig.Game.MOBA;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Refresh();
@@ -159,16 +160,19 @@ namespace ESportsClub.Club
             if (!negotiated || selected == null)
                 return;
             string name = selected.Player.PlayerIdentity.Nickname;
+            bool fillsStartingSlot = league.NeedsStartingPlayers;
             if (!league.Recruitment.TrySign(selected, date, Choice()))
                 return;
             Select(league.Recruitment.Market(date).FirstOrDefault());
-            status.text = $"{name} 已签约并加入替补名单。";
+            status.text = fillsStartingSlot ? $"{name} 已签约并加入首发名单。" : $"{name} 已签约并加入替补名单。";
             changed();
         }
 
         private void Promote(LegacyOpeningLeague.LeagueMember reserve)
         {
             int slot = RoleIndex(reserve.Draft);
+            if (slot >= league.PlayerTeam.Members.Count)
+                return;
             var outgoing = league.PlayerTeam.Members[slot];
             if (!league.TryStartReserve(reserve, slot))
                 return;
@@ -179,13 +183,17 @@ namespace ESportsClub.Club
 
         private static string Dollars(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
 
-        private static int RoleIndex(LegacyStarterRoster.Starter player) => player.Positions[0] switch
+        private int RoleIndex(LegacyStarterRoster.Starter player) => league.GameType == LegacyOpeningConfig.Game.FPS
+            ? player.Positions[0] switch { "EntryFragger" => 0, "Support" => 1, "Lurker" => 2, "IGL" => 3, "Sniper" => 4,
+                _ => throw new InvalidOperationException("The original FPS player has no supported role.") }
+            : player.Positions[0] switch
         {
             "Top" => 0, "Jungle" => 1, "Mid" => 2, "Adc" => 3, "Support" => 4,
             _ => throw new InvalidOperationException("The original MOBA player has no supported role.")
         };
 
-        private static string Role(LegacyStarterRoster.Starter player) => Roles[RoleIndex(player)];
+        private string Role(LegacyStarterRoster.Starter player) => league.GameType == LegacyOpeningConfig.Game.FPS
+            ? player.Positions[0] : Roles[RoleIndex(player)];
 
         private void Row(RectTransform parent, string name, string text, int index, Action click,
             bool selected = false, bool enabled = true)

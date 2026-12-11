@@ -115,7 +115,7 @@ namespace ESportsClub.Club
                 long quotedSalary = Convert.ToInt64(Choices[0][choice.Wage] * baseSalary);
                 long salary = Convert.ToInt64(quotedSalary * salaryMultiplier);
                 long penalty = Convert.ToInt64(Choices[2][choice.Penalty] * baseSalary);
-                bool special = player.TemplateId == 2999999;
+                bool special = player.TemplateId is 1999999 or 2999999;
                 long fee = choice.Fee == 0 && special ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
                 return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty), fee, points > 0);
             }
@@ -137,7 +137,7 @@ namespace ESportsClub.Club
         internal OfferRules Rules => contracts.FreeAgentOffers;
         internal bool IsFull => IsFullOn(DateTime.MinValue);
         internal bool IsFullOn(DateTime day) =>
-            LegacyOpeningMobaTactics.StarterCount + reserves.Count - league.ReplayedRetirementCount(day) >= RosterLimit;
+            league.PlayerTeam.Members.Count + reserves.Count - league.ReplayedRetirementCount(day) >= RosterLimit;
 
         internal LegacyOpeningRecruitment(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
         {
@@ -203,7 +203,7 @@ namespace ESportsClub.Club
         private void AddSigned(Candidate candidate, DateTime day, Choice choice, LegacyOpeningContracts.Terms terms)
         {
             var player = candidate.Player;
-            reserves.Add(new LegacyOpeningLeague.LeagueMember(league.RecruitedMemberId(candidate.Sequence),
+            league.RegisterPlayerRecruit(new LegacyOpeningLeague.LeagueMember(league.RecruitedMemberId(candidate.Sequence),
                 league.PlayerTeam.Id, player, terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
                 new Dictionary<int, float>()));
             available.Remove(candidate);
@@ -248,6 +248,15 @@ namespace ESportsClub.Club
             recruitment ??= new LegacyOpeningRecruitment(this, config, gameSeed, unitySeed);
         internal IReadOnlyList<LeagueMember> Reserves => recruitment?.Reserves ?? Array.Empty<LeagueMember>();
         internal IEnumerable<LeagueMember> AllPlayerMembers => PlayerTeam.Members.Concat(Reserves);
+        internal bool NeedsStartingPlayers => PlayerTeam.Members.Count < LegacyOpeningMobaTactics.StarterCount;
+
+        internal void RegisterPlayerRecruit(LeagueMember member)
+        {
+            if (NeedsStartingPlayers)
+                slots[config.PlayerSlotIndex] = PlayerTeam.WithMembers(PlayerTeam.Members.Append(member).ToArray());
+            else
+                Recruitment.AddTransferredReserve(member);
+        }
 
         internal int RecruitedMemberId(int sequence) => checked(firstPlayerMemberId + LegacyOpeningMobaTactics.StarterCount + sequence);
         internal LegacyOpeningRecruitment.Entry[] CaptureRecruitment() => recruitment?.Capture();
@@ -255,7 +264,7 @@ namespace ESportsClub.Club
         internal bool TryStartReserve(LeagueMember incoming, int slot)
         {
             if (Stage != OpeningStage.Confirmed || RunningMobaDraft != null || !Reserves.Contains(incoming) ||
-                slot < 0 || slot >= LegacyOpeningMobaTactics.StarterCount)
+                slot < 0 || slot >= PlayerTeam.Members.Count)
                 return false;
 
             var team = PlayerTeam;

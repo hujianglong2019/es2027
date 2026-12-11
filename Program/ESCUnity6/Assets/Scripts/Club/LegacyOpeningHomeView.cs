@@ -266,6 +266,11 @@ namespace ESportsClub.Club
                 OpenEmail();
                 return;
             }
+            if (league.NeedsStartingPlayers)
+            {
+                OpenRecruitment();
+                return;
+            }
             if (TryShowMatchDay(currentDate, isFixtureFinished))
                 return;
 
@@ -311,10 +316,12 @@ namespace ESportsClub.Club
                     league.AdvancePromotionThrough(currentDate);
                     league.AdvanceWinterPromotionThrough(currentDate);
                     league.AdvanceLeagueResultMail(currentDate);
-                    league.AdvanceRetirements(currentDate);
                     league.AdvanceOpeningCupThrough(currentDate);
                     league.AdvanceWorldCupRewardsThrough(currentDate);
                 }
+                else if (currentDate >= league.RegularSeasonEndDate)
+                    league.AdvancePromotionThrough(currentDate);
+                league.AdvanceRetirements(currentDate);
                 league.MatchMail.AdvanceThrough(currentDate);
                 league.AdvanceLeagueSponsors(currentDate);
                 league.IssueLeagueSponsorOffer(currentDate);
@@ -323,11 +330,9 @@ namespace ESportsClub.Club
                 league.Construction.AdvanceThrough(currentDate);
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
+                league.CheckAiRetirementRequests(currentDate);
                 if (!isFps)
-                {
-                    league.CheckAiRetirementRequests(currentDate);
                     league.ProcessWinterTransferWindow(currentDate);
-                }
                 league.TeamRelations.AdvanceThrough(currentDate);
                 if (!isFps)
                 {
@@ -338,7 +343,8 @@ namespace ESportsClub.Club
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 CalendarDayAdvanced?.Invoke(previousDay, currentDate);
-                if (league.MandatoryClubMailPending || league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
+                if (league.MandatoryClubMailPending || league.NeedsStartingPlayers ||
+                    league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
                     break;
             }
             advancing = null;
@@ -367,7 +373,7 @@ namespace ESportsClub.Club
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
             if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen ||
-                league.MandatoryClubMailPending ||
+                league.MandatoryClubMailPending || league.NeedsStartingPlayers ||
                 !(league.GameType == LegacyOpeningConfig.Game.FPS
                       ? ShowFpsMatchDay(day, isFinished)
                       : GetPregame().TryShowMatchDay(league, day, isFinished, openDraft)))

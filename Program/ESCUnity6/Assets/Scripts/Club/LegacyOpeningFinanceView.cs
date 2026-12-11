@@ -79,9 +79,15 @@ namespace ESportsClub.Club
 
             for (int i = 0; i < LegacyOpeningMobaTactics.StarterCount; i++)
             {
-                var member = league.PlayerTeam.Members[i];
-                names[i].text = member.Draft.PlayerIdentity.Nickname;
-                salaries[i].text = Dollars(league.SalaryOn(member, day));
+                bool active = i < league.PlayerTeam.Members.Count;
+                names[i].gameObject.SetActive(active);
+                salaries[i].gameObject.SetActive(active);
+                if (active)
+                {
+                    var member = league.PlayerTeam.Members[i];
+                    names[i].text = member.Draft.PlayerIdentity.Nickname;
+                    salaries[i].text = Dollars(league.SalaryOn(member, day));
+                }
             }
 
             int coachIndex = LegacyOpeningMobaTactics.StarterCount;

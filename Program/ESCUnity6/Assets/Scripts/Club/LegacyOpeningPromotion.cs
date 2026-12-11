@@ -62,9 +62,9 @@ namespace ESportsClub.Club
             if (final.Qualification == PromotionQualification.Playoff)
             {
                 var playoff = GetPromotionPlayoff();
-                if (day.Date < playoff.Date.Date || !matchResults.TryGetValue(playoff, out var played))
+                if (day.Date < playoff.Date.Date || OpeningPromotionWinner(playoff) is not { } winner)
                     return null;
-                if (played.WinnerTeamId == PlayerTeam.Id)
+                if (winner == PlayerTeam.Id)
                     return new NextSeasonMembership(config.HigherLeagueId, GetMatchTeam(playoff.Team2Id).ClubId, NextSeasonStartDate);
             }
 
@@ -136,9 +136,10 @@ namespace ESportsClub.Club
             bool wonPlayoff;
             if (final.Qualification == PromotionQualification.Playoff)
             {
-                if (!matchResults.TryGetValue(GetPromotionPlayoff(), out var result))
+                int? winner = OpeningPromotionWinner(GetPromotionPlayoff());
+                if (!winner.HasValue)
                     return Array.Empty<PromotionExchange>();
-                wonPlayoff = result.WinnerTeamId == second.Id;
+                wonPlayoff = winner == second.Id;
             }
             else
             {
@@ -150,6 +151,10 @@ namespace ESportsClub.Club
                 ? Array.AsReadOnly(new[] { new PromotionExchange(first, direct, false), new PromotionExchange(second, playoff, true) })
                 : Array.AsReadOnly(new[] { new PromotionExchange(first, direct, false) });
         }
+
+        private int? OpeningPromotionWinner(PlayerFixture match) =>
+            GameType == LegacyOpeningConfig.Game.FPS ? GetFpsMatchResult(match)?.WinnerTeamId :
+            matchResults.GetValueOrDefault(match)?.WinnerTeamId;
 
         public IReadOnlyList<PromotionExchange> GetUpperPromotionExchanges(DateTime day)
         {
@@ -268,6 +273,7 @@ namespace ESportsClub.Club
             Teams.FirstOrDefault(team => team.Id == teamId) ??
             promotionLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             topLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
+            FindWorldRoster(teamId)?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             GetOpeningCupOpponent(teamId) ??
             GetWorldCupOpponent(teamId) ??
             throw new InvalidOperationException($"The club cannot resolve opening team {teamId}.");
@@ -307,7 +313,8 @@ namespace ESportsClub.Club
 
         private RegularSeasonResult? GetClosingResult()
         {
-            if (matchResults.Count < RegularFixtures.Count / (Teams.Count / 2))
+            int played = GameType == LegacyOpeningConfig.Game.FPS ? fpsPlayerResults.Count : matchResults.Count;
+            if (played < RegularFixtures.Count / (Teams.Count / 2))
                 return null;
             return GetRegularSeasonResult(GetStandings(RegularSeasonEndDate));
         }
@@ -337,7 +344,7 @@ namespace ESportsClub.Club
 
         private PromotionLeague LoadCompanionLeague(LegacyOpeningConfig lower, int memberId)
         {
-            var cfg = LegacyOpeningConfig.LoadPromotionLeague(lower.Level + 1);
+            var cfg = LegacyOpeningConfig.LoadPromotionLeague(lower.Level + 1, lower.GameType);
             if (cfg.LeagueId != lower.HigherLeagueId || cfg.RelegationMatchType != 1 ||
                 cfg.DirectRelegationRanks.Count != 1 || cfg.RelegationPlayoffRanks.Count != 1 ||
                 cfg.RelegationRoundGaps.Count != 1)
@@ -353,8 +360,8 @@ namespace ESportsClub.Club
                 int id = slot.ClubId;
                 var members = squads[i].Select(entry => new LeagueMember(memberId++, id, entry.Member, entry.Contract,
                     0, entry.Member.Growth.Personality, entry.Member.Growth.TeamClaims, NoRelations)).ToArray();
-                var tactics = new LegacyOpeningMobaTactics(cfg.MobaTactics[slot.TeamTemplateId], members.Length,
-                    cfg.StarterRules.Development);
+                var tactics = cfg.GameType == LegacyOpeningConfig.Game.FPS ? null :
+                    new LegacyOpeningMobaTactics(cfg.MobaTactics[slot.TeamTemplateId], members.Length, cfg.StarterRules.Development);
                 teams[i] = new LeagueTeam(id, id, id, slot.Name, identities[i].Badge, slot.Nation, identities[i].Region,
                     members, tactics);
             }

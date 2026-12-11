@@ -573,7 +573,7 @@ namespace ESportsClub.Club
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
             if (GameType == LegacyOpeningConfig.Game.FPS)
-                return null;
+                return day > RegularSeasonEndDate && day == FpsPostseasonClose ? GetPromotionPlayoff() : null;
             if (day >= FirstCareerSeasonStartDate)
                 return GetCareerSeasonPlayerFixture(day);
             if (day >= Summer2023StartDate)
@@ -642,6 +642,8 @@ namespace ESportsClub.Club
         {
             if (GameType != LegacyOpeningConfig.Game.MOBA)
                 throw new InvalidOperationException("This opening league does not use a MOBA draft.");
+            if (NeedsStartingPlayers)
+                throw new InvalidOperationException("A competitive lineup requires five registered players.");
             var fixture = GetDuePlayerFixture(currentDate, isFinished);
             if (fixture == null)
                 throw new InvalidOperationException("There is no unfinished opening MOBA fixture on this day.");
@@ -661,9 +663,9 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (RunningMobaDraft != null)
                 throw new InvalidOperationException("The starting lineup is locked during the match.");
-            if (first < 0 || first >= LegacyOpeningMobaTactics.StarterCount)
+            if (first < 0 || first >= PlayerTeam.Members.Count)
                 throw new ArgumentOutOfRangeException(nameof(first));
-            if (second < 0 || second >= LegacyOpeningMobaTactics.StarterCount)
+            if (second < 0 || second >= PlayerTeam.Members.Count)
                 throw new ArgumentOutOfRangeException(nameof(second));
             if (first == second)
                 return;
@@ -671,7 +673,7 @@ namespace ESportsClub.Club
             var team = PlayerTeam;
             var members = team.Members.ToArray();
             (members[first], members[second]) = (members[second], members[first]);
-            team.MobaTactics.ExchangeMembers(first, second);
+            team.MobaTactics?.ExchangeMembers(first, second);
             slots[config.PlayerSlotIndex] = team.WithMembers(members);
         }
 

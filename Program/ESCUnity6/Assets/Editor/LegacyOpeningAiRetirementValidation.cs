@@ -34,6 +34,7 @@ namespace ESportsClub.Editor
                 InvokeRetirement(league, "AdvanceRetirements", day);
                 InvokeRetirement(league, "CheckAiRetirementRequests", day);
             }
+            var foreignBefore = league.GetWorldTopDivisionStandings(212, regularEnd);
             var marked = AiRetirementJournal(league);
             Require(marked.Length > 0 && marked.All(item => RetirementField<long>(item, "retiredTicks") == 0),
                 "At least one AI reserve must request retirement before the 2018 spring season's retirement window.");
@@ -58,6 +59,9 @@ namespace ESportsClub.Editor
             var settled = final.Where(item => RetirementField<long>(item, "retiredTicks") > 0).ToArray();
             Require(settled.Length > 0 && RetirementRowsMatch(final, AiRetirementJournal(replayed)),
                 "The pending registrations must settle identically with or without an intervening reload.");
+            int overseas = settled.Count(item =>
+                ((LegacyOpeningConfig)InvokeRetirement(league, "GetTransferSellerConfig", RetirementField<int>(item, "teamId"))).Division != "CN");
+            Require(overseas > 0, "The season exercise must settle a real overseas AI retirement.");
 
             var (reloaded, _) = Reload(league, stop);
             Require(RetirementRowsMatch(final, AiRetirementJournal(reloaded)),
@@ -86,7 +90,12 @@ namespace ESportsClub.Editor
             var readResults = ((IEnumerable)InvokeRetirement(reloaded, "CaptureAiResults", regularEnd)).Cast<object>();
             Require(RetirementRowsMatch(previousResults.ToArray(), readResults.ToArray()),
                 "Completed AI substitutions must leave historical schedules and scores intact.");
-            Debug.Log($"AI retirement validation passed with {marked.Length} requests and {settled.Length} replacements.");
+            var foreignReloaded = reloaded.GetWorldTopDivisionStandings(212, regularEnd);
+            Require(foreignBefore.SettledMatches == foreignReloaded.SettledMatches &&
+                foreignBefore.Rows.Select(row => (row.TeamId, row.Wins)).SequenceEqual(
+                    foreignReloaded.Rows.Select(row => (row.TeamId, row.Wins))),
+                "Overseas roster replacement must preserve the previous season's standings.");
+            Debug.Log($"AI retirement validation passed with {marked.Length} requests and {settled.Length} replacements, including {overseas} overseas.");
         }
 
         private static void AdvanceAiRetirementCalendar(LegacyOpeningLeague league, DateTime from, DateTime to)

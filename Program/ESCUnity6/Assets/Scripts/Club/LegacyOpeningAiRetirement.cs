@@ -38,21 +38,44 @@ namespace ESportsClub.Club
             yield return GetTopRoster().Config;
         }
 
+        private IEnumerable<(LegacyOpeningConfig Definition, WorldAiDivision World)> AiRetirementLeagues()
+        {
+            var domestic = DomesticRetirementLeagues().ToArray();
+            foreach (var league in domestic)
+                yield return (league, null);
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                yield break;
+            foreach (var entry in WorldLeagueDefinitions())
+            {
+                if (domestic.Any(league => league.LeagueId == entry.Id))
+                    continue;
+                var division = GetWorldAiDivision(entry.Tag);
+                yield return (division.Config, division);
+            }
+        }
+
+        private IReadOnlyList<Fixture> GetAiRetirementFixtures(LegacyOpeningConfig division, WorldAiDivision world, DateTime day) =>
+            world == null ? GetDomesticFixturesOn(division.LeagueId, day) : GetWorldRetirementSchedule(world, day);
+
+        private LeagueTeam ResolveAiRetirementClub(WorldAiDivision world, int slotId) =>
+            world == null ? ResolveFixtureClub(slotId) : ResolveWorldRetirementClub(world, slotId);
+
         internal void CheckAiRetirementRequests(DateTime day)
         {
             day = day.Date;
-            if (GameType != LegacyOpeningConfig.Game.MOBA || Stage != OpeningStage.Confirmed || day <= aiRetirementChecksThrough)
+            if (Stage != OpeningStage.Confirmed || day <= aiRetirementChecksThrough)
                 return;
             aiRetirementChecksThrough = day;
-            var listed = ContractMarket.Listings(day).Select(item => item.Player.Id).ToHashSet();
-            foreach (var division in DomesticRetirementLeagues())
+            var listed = GameType == LegacyOpeningConfig.Game.FPS ? new HashSet<int>() :
+                ContractMarket.Listings(day).Select(item => item.Player.Id).ToHashSet();
+            foreach (var (division, world) in AiRetirementLeagues())
             {
-                var schedule = GetDomesticFixturesOn(division.LeagueId, day);
+                var schedule = GetAiRetirementFixtures(division, world, day);
                 var clubs = GetSignedClubIds(schedule).ToArray();
                 if (clubs.Length == 0)
                     continue;
                 // EMTransferManager checks one team per competition in its original registration order.
-                var team = ResolveFixtureClub(clubs[(day.DayOfYear + 1) % clubs.Length]);
+                var team = ResolveAiRetirementClub(world, clubs[(day.DayOfYear + 1) % clubs.Length]);
                 if (team.Id == PlayerTeam.Id)
                     continue;
                 var roster = GetAiRosterOn(team, day).Members;
@@ -60,12 +83,12 @@ namespace ESportsClub.Club
                     continue;
                 int seasonIndex = schedule[0].SeasonId / 1000 % 1000;
                 var baseline = new DateTime(day.Year, 1, 1).AddDays(division.SeasonStartDays[seasonIndex] - 1);
-                MarkAiRetirementRequests(team.Id, roster, baseline, day, listed);
+                MarkAiRetirementRequests(team.Id, roster, baseline, day, listed, division.Contracts);
             }
         }
 
         private void MarkAiRetirementRequests(int teamId, IReadOnlyList<LeagueMember> roster,
-            DateTime baseline, DateTime day, ISet<int> listed)
+            DateTime baseline, DateTime day, ISet<int> listed, LegacyOpeningContracts contracts)
         {
             int available = roster.Count(member => !listed.Contains(member.Id) && !IsAiPendingRetirement(member.Id, day));
             foreach (var member in roster.Skip(LegacyOpeningMobaTactics.StarterCount))
@@ -79,8 +102,8 @@ namespace ESportsClub.Club
                 if (current.Draft.GetOverallAbility() >= originalAbility)
                     continue;
                 int age = day.Year - current.Draft.PlayerIdentity.BirthDate.Year;
-                long expectation = config.Contracts.PlayerValue(current.Draft) / 84 + 400;
-                if (!config.RetirementRules.WantsToRetire(age, expectation, ContractMarket.ResolveAiContract(member, day).MonthlySalary,
+                long expectation = contracts.PlayerValue(current.Draft) / 84 + 400;
+                if (!config.RetirementRules.WantsToRetire(age, expectation, ContractMarket.ResolveAiContract(member, day, contracts).MonthlySalary,
                     RetirementSample(day, member.Id)))
                     continue;
 
@@ -96,13 +119,17 @@ namespace ESportsClub.Club
             aiRetirementJournal.Add(item);
         }
 
-        private bool TryGetAiRetirementSchedule(int leagueId, DateTime day, out IReadOnlyList<Fixture> schedule)
+        private bool TryGetAiRetirementSchedule(LegacyOpeningConfig division, WorldAiDivision world, DateTime day,
+            out IReadOnlyList<Fixture> schedule)
         {
             var close = day.AddDays(-3);
-            schedule = close < OpeningDate ? Array.Empty<Fixture>() : GetDomesticFixturesOn(leagueId, close);
+            schedule = close < OpeningDate ? Array.Empty<Fixture>() : GetAiRetirementFixtures(division, world, close);
             if (schedule.Count == 0 || close <= schedule[^1].Date.Date)
                 return false;
+            if (world != null)
+                return WorldRetirementSeasonClose(world, schedule, close) == close;
 
+            int leagueId = division.LeagueId;
             if (close < NextSeasonStartDate)
             {
                 var middle = GetMiddleRoster();
@@ -123,13 +150,13 @@ namespace ESportsClub.Club
         {
             if (!aiRetirementJournal.Any(item => item.retiredTicks == 0))
                 return;
-            foreach (var division in DomesticRetirementLeagues())
+            foreach (var (division, world) in AiRetirementLeagues())
             {
-                if (!TryGetAiRetirementSchedule(division.LeagueId, day, out var schedule))
+                if (!TryGetAiRetirementSchedule(division, world, day, out var schedule))
                     continue;
                 foreach (int club in GetSignedClubIds(schedule))
                 {
-                    var team = ResolveFixtureClub(club);
+                    var team = ResolveAiRetirementClub(world, club);
                     if (team.Id == PlayerTeam.Id)
                         continue;
 
@@ -180,8 +207,9 @@ namespace ESportsClub.Club
                 return;
 
             long previousMark = OpeningDate.Ticks;
-            var clubs = DomesticRetirementLeagues().SelectMany(division => division.ClubSlots)
-                .Select(slot => ResolveFixtureClub(slot.ClubId).Id).ToHashSet();
+            var divisions = AiRetirementLeagues().ToArray();
+            var clubs = divisions.SelectMany(entry => entry.Definition.ClubSlots
+                .Select(slot => ResolveAiRetirementClub(entry.World, slot.ClubId).Id)).ToHashSet();
             foreach (var record in saved)
             {
                 bool pending = record.retiredTicks == 0;
@@ -203,8 +231,8 @@ namespace ESportsClub.Club
                 var record = aiRetirementReplay[index];
                 var day = new DateTime(record.retiredTicks);
                 if (record.replacementId != FirstAiRetirementReplacementId + index || record.retiredTicks < previous ||
-                    !DomesticRetirementLeagues().Any(division => TryGetAiRetirementSchedule(division.LeagueId, day, out var schedule) &&
-                    GetSignedClubIds(schedule).Select(ResolveFixtureClub).Any(team => team.Id == record.teamId)))
+                    !divisions.Any(division => TryGetAiRetirementSchedule(division.Definition, division.World, day, out var schedule) &&
+                    GetSignedClubIds(schedule).Any(club => ResolveAiRetirementClub(division.World, club).Id == record.teamId)))
                     throw new InvalidDataException("Invalid AI retirement date or replacement in the checkpoint.");
                 previous = record.retiredTicks;
             }

@@ -113,17 +113,14 @@ namespace ESportsClub.Club
             freeRows.ForEach<int, LuaTable>((_, row) =>
             {
                 using (row)
-                    if (row.Get<string>("game") == "MOBA" && row.Get<int>("leagueLevel") == 0 && row.Get<float>("weight") > 0f)
+                    if (row.Get<string>("game") == config.GameType.ToString() && row.Get<int>("leagueLevel") == 0 && row.Get<float>("weight") > 0f)
                         specialTemplates.Add(row.Get<int>("dataRandomId"));
             });
-            if (config.GameType == Game.MOBA)
-            {
-                if (specialTemplates.Count != 1)
-                    throw new InvalidDataException("Expected one original MOBA special free-agent template.");
-                FreeAgent = LoadTemplate(specialTemplates[0]);
-            }
+            if (specialTemplates.Count != 1)
+                throw new InvalidDataException($"Expected one original {config.GameType} special free-agent template.");
+            FreeAgent = LoadTemplate(specialTemplates[0]);
 
-            var freeDivisions = new[] { "WC", "EU", "NA" };
+            var freeDivisions = config.GameType == Game.FPS ? new[] { "AFME", "NASA", "AS", "EU" } : new[] { "WC", "EU", "NA" };
             var freeNations = freeDivisions.Select(_ => new List<FreeAgentNation>()).ToArray();
             var divisionNations = new List<FreeAgentNation>();
             var regionsByNation = new Dictionary<string, string[]>(StringComparer.Ordinal);
@@ -151,8 +148,8 @@ namespace ESportsClub.Club
                         playerRegions = entries;
                 }
             });
-            if (config.GameType == Game.MOBA && freeNations.Any(div => div.Count == 0))
-                throw new InvalidDataException("An original MOBA free-agent division has no countries.");
+            if (freeNations.Any(div => div.Count == 0))
+                throw new InvalidDataException($"An original {config.GameType} free-agent division has no countries.");
             FreeAgentDivisions = freeNations.Select(div => div.ToArray()).ToArray();
             PlayerRegions = playerRegions ?? throw new InvalidDataException($"No regions for '{config.Nation}'.");
             DivisionNations = divisionNations.ToArray();
