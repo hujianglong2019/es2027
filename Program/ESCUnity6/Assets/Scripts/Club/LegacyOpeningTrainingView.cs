@@ -20,6 +20,8 @@ namespace ESportsClub.Club
         private readonly Button[] planRows = new Button[7];
         private readonly Button previousMember, nextMember, previousPlan, nextPlan, guide, start, stop;
         private readonly Text memberTitle, memberStats, planTitle, planDetails, progress, restriction;
+        private readonly Image trainingIcon;
+        private readonly Vector2 planTitleOffset;
         private LegacyOpeningLeague league;
         private DateTime day;
         private Member[] members;
@@ -81,6 +83,13 @@ namespace ESportsClub.Club
             memberTitle = Line("Training Member Name", 26, 0.86f, 0.97f);
             memberStats = Line("Training Member Resources", 19, 0.71f, 0.85f);
             planTitle = Line("Selected Training Plan", 22, 0.61f, 0.7f);
+            planTitleOffset = planTitle.rectTransform.offsetMax;
+            trainingIcon = LegacyOpeningCareerMenu.Instantiate(
+                "UI/Club/player_training_icon", details, "Active Training Plan Icon", font).GetComponent<Image>();
+            var iconRect = trainingIcon.rectTransform;
+            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.945f, 0.655f);
+            iconRect.pivot = new Vector2(1, 0.5f);
+            iconRect.anchoredPosition = Vector2.zero;
             planDetails = Line("Selected Training Costs", 19, 0.45f, 0.60f);
             progress = Line("Active Training Progress", 18, 0.35f, 0.43f);
             restriction = Line("Training Restriction", 18, 0.14f, 0.25f);
@@ -151,6 +160,12 @@ namespace ESportsClub.Club
             if (health.InjuryId != 0)
                 memberStats.text += FormattableString.Invariant($"\n{health.InjuryName}  ·  训练效率 {health.TrainingFactor:P0}");
             planTitle.text = LegacyOpeningCoachView.TrainingPlanName(displayed);
+            trainingIcon.sprite = active == null ? null : LegacyOpeningPlayerCardArt.TrainingIcon(displayed.Icon);
+            bool showTrainingIcon = trainingIcon.sprite != null;
+            trainingIcon.gameObject.SetActive(showTrainingIcon);
+            planTitle.rectTransform.offsetMax = showTrainingIcon
+                ? planTitleOffset - new Vector2(trainingIcon.rectTransform.sizeDelta.x + 6, 0)
+                : planTitleOffset;
             string positions = string.Join(" / ", displayed.Positions.Select(LegacyOpeningCoachView.TrainingPositionName));
             planDetails.text = FormattableString.Invariant(
                 $"{displayed.Days} 天  ·  {displayed.EnduranceCost} 体力  ·  {displayed.ExperienceCost} 经验\n{positions}  ·  {displayed.MinAge}–{displayed.MaxAge} 岁");

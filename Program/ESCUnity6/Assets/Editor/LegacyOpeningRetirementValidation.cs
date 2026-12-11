@@ -86,6 +86,7 @@ namespace ESportsClub.Editor
             var archived = (LegacyOpeningLeague.LeagueMember)notice.GetType().GetField("Member", Internal).GetValue(notice);
             Require(archived.Id == id && archived.Draft.Abilities.Sum() == 0f,
                 "The retirement archive must preserve the departing player's attributes.");
+            ValidateRetiredPlayerCard(restored, window, notice);
             ValidateRegenYouth(league, restored, window, archived);
             read.SetValue(notice, true);
             InvokeRetirement(restored, "AdvanceRetirements", window.AddDays(2));

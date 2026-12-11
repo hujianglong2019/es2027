@@ -735,11 +735,11 @@ namespace ESportsClub.Editor
             (IReadOnlyList<LegacyOpeningLeague.PromotionExchange>)typeof(LegacyOpeningLeague)
                 .GetMethod("GetWinterPromotionExchanges", Internal).Invoke(league, new object[] { upper, day });
 
-        private static LegacyOpeningLeague CreateLeague()
+        private static LegacyOpeningLeague CreateLeague(int gameSeed = 17729)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
-            var league = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
+            var league = new LegacyOpeningLeague(config, identity, gameSeed: gameSeed, unitySeed: 38467);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSponsorGet, false);

@@ -24,12 +24,14 @@ namespace ESportsClub.Club
         {
             internal readonly int Sequence;
             internal readonly LegacyStarterRoster.Starter Player;
+            internal readonly DateTime AvailableSince;
             internal readonly DateTime Expires;
 
-            internal Candidate(int sequence, LegacyStarterRoster.Starter player, DateTime expires)
+            internal Candidate(int sequence, LegacyStarterRoster.Starter player, DateTime availableSince, DateTime expires)
             {
                 Sequence = sequence;
                 Player = player;
+                AvailableSince = availableSince;
                 Expires = expires;
             }
         }
@@ -129,6 +131,7 @@ namespace ESportsClub.Club
         internal int PlayerImpression { get; }
         internal float SalaryMultiplier => salaryMultiplier;
         private readonly List<Candidate> available = new();
+        private readonly Dictionary<int, Candidate> issuedMarket = new();
         private readonly List<Candidate> undiscoveredYouth = new();
         private readonly HashSet<int> generatedRetirementYouth = new();
         private readonly List<LegacyOpeningLeague.LeagueMember> reserves = new();
@@ -160,6 +163,17 @@ namespace ESportsClub.Club
             return available;
         }
 
+        internal Candidate ResolveAiMarketCandidate(int sequence, DateTime since, DateTime day)
+        {
+            if (day >= marketDay)
+                AdvanceThrough(day);
+            return issuedMarket.TryGetValue(sequence, out var candidate) && candidate.AvailableSince == since &&
+                candidate.Expires > day && !signed.Any(entry => entry.candidate == sequence)
+                ? candidate : null;
+        }
+
+        internal void RemoveAiMarketCandidate(Candidate candidate) => available.Remove(candidate);
+
         internal IReadOnlyList<Candidate> UndiscoveredYouth(DateTime day)
         {
             AdvanceThrough(day.Date);
@@ -177,12 +191,16 @@ namespace ESportsClub.Club
                 AddRetirementYouth();
                 // EMTransferManager replenishes before removing candidates whose recycle timer is up.
                 Refill();
-                available.RemoveAll(candidate => candidate.Expires <= marketDay);
+                RemoveUnavailableMarketCandidates();
                 undiscoveredYouth.RemoveAll(candidate => candidate.Expires <= marketDay ||
                     league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay));
             }
             AddRetirementYouth();
+            RemoveUnavailableMarketCandidates();
         }
+
+        private void RemoveUnavailableMarketCandidates() => available.RemoveAll(candidate => candidate.Expires <= marketDay ||
+            league.WasPublicFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay));
 
         private void AddRetirementYouth()
         {
@@ -193,7 +211,7 @@ namespace ESportsClub.Club
                 var (youth, lifetime) = league.GeneratePlayerRetirementYouth(memberId, templateId, marketDay);
                 // Retirement happens before transfer processing, so that day uses one day of the free-agent lifetime.
                 int sequence = checked(FirstRetirementProspectSequence + generatedRetirementYouth.Count - 1);
-                undiscoveredYouth.Add(new Candidate(sequence, youth, marketDay.AddDays(lifetime - 1)));
+                undiscoveredYouth.Add(new Candidate(sequence, youth, marketDay, marketDay.AddDays(lifetime - 1)));
             }
         }
 
@@ -205,7 +223,9 @@ namespace ESportsClub.Club
             while (special < SpecialMarketTarget)
             {
                 var (player, lifetime) = generator.CreateFreeAgent();
-                available.Add(new Candidate(nextCandidate++, player, marketDay.AddDays(lifetime)));
+                var candidate = new Candidate(nextCandidate++, player, marketDay, marketDay.AddDays(lifetime));
+                issuedMarket.Add(candidate.Sequence, candidate);
+                available.Add(candidate);
                 special++;
             }
         }

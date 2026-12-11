@@ -26,7 +26,8 @@ namespace ESportsClub.Club
             return timeline.Initial;
         }
 
-        private void RecordAiRosterChange(int teamId, DateTime day, int? departure, LeagueMember arrival, bool notifyScouting = true)
+        private void RecordAiRosterChange(int teamId, DateTime day, int? departure, LeagueMember arrival,
+            bool notifyScouting = true, bool selectStarters = false)
         {
             var clubs = GetTransferRoster(teamId).Teams;
             int clubIndex = Array.FindIndex(clubs, team => team.Id == teamId);
@@ -41,12 +42,31 @@ namespace ESportsClub.Club
             if (timeline.Changes.Count > 0 && day.Date < timeline.Changes[^1].Day)
                 throw new InvalidOperationException("AI roster events must be applied in date order.");
 
-            var remaining = before.Members.Where(member => member.Id != departure);
-            var updated = before.WithMembers((arrival == null ? remaining : remaining.Append(arrival)).ToArray());
+            var members = before.Members.Where(member => member.Id != departure).ToList();
+            if (arrival != null)
+                members.Add(arrival);
+            var dismissed = new List<LeagueMember>();
+            if (selectStarters)
+            {
+                SelectAiPublicRecruitmentStarters(members, day);
+                for (int index = members.Count - 1; index >= LegacyOpeningMobaTactics.StarterCount &&
+                    members.Count > LegacyOpeningRecruitment.RosterLimit; index--)
+                {
+                    if (IsAiPendingRetirement(members[index].Id, day))
+                        continue;
+                    dismissed.Add(members[index]);
+                    members.RemoveAt(index);
+                }
+            }
+            var updated = before.WithMembers(members.ToArray());
             timeline.Changes.Add((day.Date, updated));
             clubs[clubIndex] = updated;
             if (notifyScouting)
+            {
                 Scouting.OnTransferred(departure, arrival?.Id);
+                foreach (var reserve in dismissed)
+                    Scouting.OnTransferred(reserve.Id, null);
+            }
         }
     }
 }

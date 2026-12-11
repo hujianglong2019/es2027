@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -88,15 +87,10 @@ namespace ESportsClub.Club
             nationFlag.sprite = flag;
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
             fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
-            bool memberOfClub = member.TeamId == league.PlayerTeam.Id;
-            bool owned = memberOfClub && (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || league.AllPlayerMembers.Contains(member));
-            lineup.text = retired ? "已退役" : owned ? startingLabel : member.TeamId == 0 || memberOfClub ? "自由选手" : "已转会";
-            if (!retired && owned && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
-            {
-                var health = league.Injuries.GetHealth(member.Id);
-                if (health.InjuryId != 0)
-                    lineup.text += " · " + health.InjuryName;
-            }
+            var state = new LegacyOpeningPlayerCardState(league, member, date, retired);
+            retired = state.Retired;
+            lineup.text = retired ? "已退役" : state.Owned ? (state.Starter ? startingLabel : "替补") :
+                member.TeamId == 0 || member.TeamId == league.PlayerTeam.Id ? "自由选手" : "已转会";
             face.Show(person.Figure, person.CustomFigure);
             for (int i = 0; i < positions.Length; i++)
             {
@@ -106,56 +100,60 @@ namespace ESportsClub.Club
                     positions[i].text = positionLabel(member.Draft.Positions[i]);
             }
 
-            var contract = owned ? league.ContractAt(member, date) : member.Contract;
+            var contract = state.Contract;
             salaryAndExpiration.text = retired ? LegacyTitleGameSettings.FormatDate(date) + " 退役" :
                 string.Format(CultureInfo.InvariantCulture, salaryFormat,
                     Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
             playerValue.text = valueLabel + " " + Dollars(retired ? league.RetiredMarketValue(member) : contract.PlayerValue);
-            if (!retired && owned && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            if (state.Confirmed && state.Owned)
             {
-                if (league.ContractMarket.PendingContract(member, date) is { } pending)
+                if (state.PendingContract is { } pending)
                     salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {LegacyTitleGameSettings.FormatDate(pending.StartDate)} 生效 · {Dollars(pending.MonthlySalary)}/月");
                 else
                     salaryAndExpiration.text += FormattableString.Invariant($"\n{LegacyTitleGameSettings.FormatDate(contract.RenewalWindowStart)} 起可协商续约");
             }
-            expiringSoon.SetActive(!retired && date.Date >= contract.RenewalWindowStart.Date);
-            RefreshContractListing(member, league, date, owned && !retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed);
-            status.Show(member.Draft, league.TeamMoraleAdjustment(member.Id));
+            expiringSoon.SetActive(state.Expiring);
+            RefreshContractListing(member, league, date, state);
+            status.Show(member.Draft, state.MoraleAdjustment);
+            status.ShowEmotion(state);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
             hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
             ability.Show(member, league);
             ShowAbility(!abilityTab.interactable);
         }
 
-        private void RefreshContractListing(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, DateTime day, bool visible)
+        private void RefreshContractListing(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, DateTime day,
+            LegacyOpeningPlayerCardState state)
         {
-            if (!visible || openListing == null)
+            var contract = salaryAndExpiration.transform.parent;
+            bool canOpen = state.Confirmed && state.Owned && openListing != null;
+            if ((state.Listed || canOpen) && contractListingTip == null)
             {
-                if (contractListingButton != null)
-                {
-                    contractListingButton.gameObject.SetActive(false);
-                    contractListingTip.gameObject.SetActive(false);
-                }
-                return;
-            }
-            if (contractListingButton == null)
-            {
-                var contract = salaryAndExpiration.transform.parent;
-                contractListingButton = Instantiate(Resources.Load<GameObject>("UI/Club/player_contract_listing_button"), contract, false)
-                    .GetComponent<Button>();
                 contractListingTip = Instantiate(Resources.Load<GameObject>("UI/Club/player_contract_listing_tip"), contract, false)
                     .GetComponent<Text>();
-                contractListingLabel = contractListingButton.GetComponentInChildren<Text>(true);
-                contractListingLabel.font = contractListingTip.font = salaryAndExpiration.font;
-                contractListingButton.onClick.AddListener(() => openListing(listingMember));
+                contractListingTip.font = salaryAndExpiration.font;
+                contractListingTip.text = "挂牌中";
             }
+            if (contractListingTip != null)
+                contractListingTip.gameObject.SetActive(state.Listed);
+
+            if (canOpen && contractListingButton == null)
+            {
+                contractListingButton = Instantiate(Resources.Load<GameObject>("UI/Club/player_contract_listing_button"), contract, false)
+                    .GetComponent<Button>();
+                contractListingLabel = contractListingButton.GetComponentInChildren<Text>(true);
+                contractListingLabel.font = salaryAndExpiration.font;
+                contractListingButton.onClick.AddListener(() => openListing?.Invoke(listingMember));
+            }
+            if (contractListingButton == null)
+                return;
+            contractListingButton.gameObject.SetActive(canOpen);
+            if (!canOpen)
+                return;
+
             listingMember = member;
-            bool listed = league.ActiveListing(member.Id) != null;
-            contractListingButton.gameObject.SetActive(true);
             contractListingButton.interactable = league.OutgoingListingBlock(member, day).Length == 0;
-            contractListingLabel.text = listed ? "撤销挂牌" : "挂牌出售";
-            contractListingTip.text = "挂牌中";
-            contractListingTip.gameObject.SetActive(listed);
+            contractListingLabel.text = state.Listed ? "撤销挂牌" : "挂牌出售";
         }
 
         internal void SetPlayerClub(LegacyOpeningLeague.LeagueTeam club, Color[] badgePalette) =>

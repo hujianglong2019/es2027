@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         private static readonly string[] Headers = { "选手", "生理", "心理", "训练效率", "伤病与恢复" };
         private readonly RectTransform root;
         private readonly Text[][] rows = new Text[8][];
+        private readonly (Text Name, Text Recovery)[] injuryReadouts = new (Text, Text)[8];
         private readonly Button previous, next;
         private LegacyOpeningLeague league;
         private int page;
@@ -45,6 +46,16 @@ namespace ESportsClub.Club
                 float top = 0.78f - i * 0.082f;
                 rows[i] = Row($"Health Player {i}", top - 0.074f, top,
                     i % 2 == 0 ? new Color(0.135f, 0.205f, 0.29f) : new Color(0.11f, 0.175f, 0.26f));
+                var cell = rows[i][4].rectTransform;
+                var readout = (RectTransform)LegacyOpeningCareerMenu.Instantiate(
+                    "UI/Club/health_injury_readout", cell.parent, "Health Injury Readout", font).transform;
+                readout.anchorMin = readout.anchorMax = (cell.anchorMin + cell.anchorMax) * 0.5f;
+                var diagnosis = readout.Find("name").GetComponent<Text>();
+                var recovery = readout.Find("time").GetComponent<Text>();
+                diagnosis.name = "Health Injury Name";
+                recovery.name = "Health Recovery Days";
+                injuryReadouts[i] = (diagnosis, recovery);
+                rows[i][4].text = "无伤病";
             }
             previous = AddButton("Previous Health Players", panel, font, "上一页", new Vector2(0.03f, 0.035f),
                 new Vector2(0.15f, 0.105f), () => { page--; Refresh(); });
@@ -83,9 +94,15 @@ namespace ESportsClub.Club
                 cells[1].text = FormattableString.Invariant($"{health.Physical:0.0} / 100");
                 cells[2].text = FormattableString.Invariant($"{health.Mental:0.0} / 100");
                 cells[3].text = FormattableString.Invariant($"{health.TrainingFactor:P0}");
-                cells[4].text = health.InjuryId != 0
-                    ? FormattableString.Invariant($"{health.InjuryName}\n约 {health.RecoveryDays} 个休赛日")
-                    : "无伤病";
+                bool injured = health.InjuryId != 0;
+                var readout = injuryReadouts[i];
+                cells[4].gameObject.SetActive(!injured);
+                readout.Name.transform.parent.gameObject.SetActive(injured);
+                if (injured)
+                {
+                    readout.Name.text = health.InjuryName;
+                    readout.Recovery.text = FormattableString.Invariant($"{health.RecoveryDays}天");
+                }
             }
             bool paged = members.Length > rows.Length;
             previous.gameObject.SetActive(paged);

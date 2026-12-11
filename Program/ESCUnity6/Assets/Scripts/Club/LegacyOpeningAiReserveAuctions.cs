@@ -164,7 +164,8 @@ namespace ESportsClub.Club
             if (seller.Members.Count <= GetAiRosterOn(seller, window.AddDays(-1)).Members.Count)
                 deal.sellerReplacement = checked(FirstAuctionReplacement + aiReserveDeals.IndexOf(deal));
             deal.buyerReplacement = AiMarketVacancies(window, day)
-                .Where(item => item.ClubId == buyer.Id && buyer.Members.Any(player => player.Id == item.PlayerId) &&
+                .Where(item => item.ClubId == buyer.Id &&
+                    buyer.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(player => player.Id == item.PlayerId) &&
                     !IsAiPendingRetirement(item.PlayerId, day)).Select(item => item.PlayerId).FirstOrDefault();
             MoveAiReserve(deal, reserve, seller, buyer);
             deal.settled = true;

@@ -27,6 +27,7 @@ namespace ESportsClub.Club
         [SerializeField] private EnduranceMorale[] enduranceMorale;
 
         private readonly List<Image> fills = new();
+        private Image emotionIcon;
         internal void Show(LegacyStarterRoster.Starter member, float moraleAdjustment = 0f)
         {
             if (fills.Count == 0)
@@ -48,6 +49,13 @@ namespace ESportsClub.Club
             }
 
             ShowMorale(member, moraleAdjustment);
+        }
+
+        internal void ShowEmotion(LegacyOpeningPlayerCardState state)
+        {
+            emotionIcon ??= transform.Find("content/emotion")?.GetComponent<Image>();
+            if (emotionIcon != null)
+                emotionIcon.sprite = LegacyOpeningPlayerCardArt.EmotionIcon(state.Emotion, state.Discontent, state.Angry);
         }
 
         internal float GetMorale(LegacyStarterRoster.Starter member, float adjustment)

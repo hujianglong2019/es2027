@@ -227,7 +227,7 @@ namespace ESportsClub.Club
 
         internal string TransferBlock(Listing listing, DateTime date) =>
             !WindowOpen(date) || !Listings(date).Contains(listing) || league.IsAiPendingRetirement(listing.Player.Id, date) ||
-                !league.GetAiRosterOn(listing.Seller, date).Members.Any(member => member.Id == listing.Player.Id)
+                !league.GetAiRosterOn(listing.Seller, date).Members.Skip(MinimumMatchStarters).Any(member => member.Id == listing.Player.Id)
                 ? "选手未在当前窗口挂牌。" :
             league.Recruitment.IsFullOn(date) ? "队伍已达 10 人。" :
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :

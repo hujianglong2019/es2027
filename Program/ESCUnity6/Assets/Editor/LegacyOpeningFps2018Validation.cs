@@ -10,7 +10,11 @@ namespace ESportsClub.Editor
     {
         public static void ValidateFps2018() => ValidateContinuedFpsSeason(2018);
 
-        public static void ValidateFps2019() => ValidateContinuedFpsSeason(2019);
+        public static void ValidateFps2019()
+        {
+            ValidateFpsPublicFreeAgent();
+            ValidateContinuedFpsSeason(2019);
+        }
 
         private static void ValidateContinuedFpsSeason(int year)
         {
@@ -88,6 +92,9 @@ namespace ESportsClub.Editor
                 (bool)SaleField(item, "settled")).ToArray();
             DateTime nextDay = finalDay.AddDays(1);
             var (restored, date) = Reload(league, finalDay);
+            Require(Signings(restored).Select(item => JsonUtility.ToJson(item)).SequenceEqual(
+                Signings(league).Select(item => JsonUtility.ToJson(item))),
+                "FPS free-agent signings must preserve candidate identities across the season journals.");
             AssertFpsCompletedTable(restored, springClose, springId);
             AssertFpsCompletedTable(restored, summerClose, summerId);
             var membership = year == 2018 ? restored.GetSpring2019Membership(date) : restored.GetSpring2020Membership(date);
@@ -106,6 +113,29 @@ namespace ESportsClub.Editor
                 .Any(item => ((LegacyOpeningLeague.LeagueMember)HistoryField(item, "Member")).Id == acquired),
                 "The migrated FPS winter signing must appear in the matching transfer history season.");
             Debug.Log($"FPS {year} validation passed for 44 player matches, 220 AI matches, a winter purchase and checkpoints across both seasons.");
+        }
+
+        private static void ValidateFpsPublicFreeAgent()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var league = new LegacyOpeningLeague(config,
+                new LegacyOpeningLeague.ClubIdentity("FPS Public Market", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang"), 1729, 1729);
+            league.SelectLeague(config.LeagueId);
+            league.ConfirmTeam();
+            InvokeRetirement(league, "EarnCupPoints", 400);
+            var market = RetireProperty(league, "ContractMarket");
+            var listings = HistoryItems(InvokeRetirement(market, "Listings", league.OpeningDate));
+            Require(listings.Any(listing => (bool)InvokeRetirement(market, "TryBuy", listing, league.OpeningDate)),
+                "An actual purchase must leave a same-grade FPS roster slot.");
+            DateTime close = ((DateTime?)InvokeRetirement(market, "WindowCloses", league.OpeningDate)).Value.AddDays(1);
+            InvokeRetirement(league, "BackfillAiTransferReserves", close);
+            var signing = Signings(league).Single(item => SaleField(item, "source").ToString() == "PublicClosing");
+            int memberId = (int)SaleField(signing, "memberId");
+            int clubId = (int)SaleField(signing, "clubId");
+            var (restored, _) = Reload(league, close);
+            Require(MembersOf(restored, clubId).Any(member => member.Id == memberId &&
+                member.Draft.PlayerIdentity.Nickname == MembersOf(league, clubId).Single(player => player.Id == memberId).Draft.PlayerIdentity.Nickname),
+                "The actual public FPS free agent must sign to the buyer's old club and survive reload with the same identity.");
         }
 
         private static void ValidateFps2019Relegation(LegacyOpeningLeague league, DateTime springClose)

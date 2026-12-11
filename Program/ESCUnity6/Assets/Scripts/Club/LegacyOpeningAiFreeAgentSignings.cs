@@ -7,26 +7,38 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
+        internal enum AiFreeAgentSource { Hidden, PublicClosing, PublicDaily }
+
         [Serializable]
         internal struct SavedAiFreeAgentSigning
         {
             public int clubId, replacementId, memberId;
-            public long dayTicks, freeSinceTicks;
+            public long dayTicks, freeSinceTicks, price;
             public bool youth;
+            public AiFreeAgentSource source;
         }
 
         private readonly List<SavedAiFreeAgentSigning> aiFreeAgentSignings = new();
         private SavedAiFreeAgentSigning[] aiFreeAgentSigningReplay = Array.Empty<SavedAiFreeAgentSigning>();
         private int nextAiFreeAgentSigning;
+        private DateTime aiPublicSigningChecksThrough;
 
         internal bool WasHiddenFreeAgentSigned(int memberId, DateTime day, DateTime? freeSince = null) =>
-            aiFreeAgentSignings.Concat(aiFreeAgentSigningReplay).Any(item => item.memberId == memberId &&
+            aiFreeAgentSignings.Concat(aiFreeAgentSigningReplay).Any(item => item.source == AiFreeAgentSource.Hidden && item.memberId == memberId &&
                 item.dayTicks <= day.Date.Ticks && (!freeSince.HasValue || item.freeSinceTicks == freeSince.Value.Ticks));
+
+        internal bool WasPublicFreeAgentSigned(int memberId, DateTime day) =>
+            aiFreeAgentSignings.Concat(aiFreeAgentSigningReplay).Any(item => item.source != AiFreeAgentSource.Hidden &&
+                item.memberId == memberId && item.dayTicks <= day.Date.Ticks);
 
         internal void BackfillAiTransferReserves(DateTime day)
         {
             day = day.Date;
-            if (contractMarket == null || !TryGetClosedWindow(day, out var window))
+            if (Stage != OpeningStage.Confirmed || day <= OpeningDate || day <= aiPublicSigningChecksThrough)
+                return;
+            aiPublicSigningChecksThrough = day;
+            AdvanceDailyAiPublicSignings(day);
+            if (!TryGetClosedWindow(day, out var window))
                 return;
             var seats = AiMarketVacancies(window, day).GroupBy(item => item.ClubId).ToArray();
             if (seats.Length == 0)
@@ -47,19 +59,30 @@ namespace ESportsClub.Club
                     continue;
                 int boughtFromPlayer = outgoingSales.Count(item => item.Sold && item.buyerId == club.Key && item.closedTicks >= window.Ticks);
                 var roster = GetAiRosterOn(GetMatchTeam(club.Key), day);
-                foreach (var vacancy in club.Where(item => roster.Members.Any(member => member.Id == item.PlayerId) &&
+                foreach (var vacancy in club.Where(item => roster.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == item.PlayerId) &&
                     !IsAiPendingRetirement(item.PlayerId, day)).Skip(boughtFromPlayer))
                 {
                     var eligible = pool.Where(item => item.League == competition).ToArray();
-                    if (eligible.Length == 0)
+                    var publicPool = IsSamePublicMarketGrade(club.Key, day)
+                        ? Recruitment.Market(day).ToArray() : Array.Empty<LegacyOpeningRecruitment.Candidate>();
+                    if (eligible.Length + publicPool.Length == 0)
                         break;
-                    var recruit = eligible[random.Next(eligible.Length)];
-                    RegisterAiFreeAgentSigning(new SavedAiFreeAgentSigning
+                    int index = LegacyStarterRoster.Next(random, 0, eligible.Length + publicPool.Length);
+                    if (index >= eligible.Length)
                     {
-                        clubId = club.Key, replacementId = vacancy.PlayerId, memberId = recruit.Id, dayTicks = day.Ticks,
-                        freeSinceTicks = recruit.Day.Ticks, youth = recruit.Youth
-                    });
-                    pool.Remove(recruit);
+                        SignPublicAiCandidate(club.Key, vacancy.PlayerId, publicPool[index - eligible.Length], day,
+                            AiFreeAgentSource.PublicClosing);
+                    }
+                    else
+                    {
+                        var recruit = eligible[index];
+                        RegisterAiFreeAgentSigning(new SavedAiFreeAgentSigning
+                        {
+                            clubId = club.Key, replacementId = vacancy.PlayerId, memberId = recruit.Id, dayTicks = day.Ticks,
+                            freeSinceTicks = recruit.Day.Ticks, youth = recruit.Youth
+                        });
+                        pool.Remove(recruit);
+                    }
                 }
             }
         }
@@ -117,14 +140,28 @@ namespace ESportsClub.Club
             DateTime since = new(entry.freeSinceTicks);
             int competition = RegisteredTransferLeague(entry.clubId, day);
             if (competition == 0 || aiFreeAgentSignings.Any(item => item.memberId == entry.memberId && item.freeSinceTicks == entry.freeSinceTicks) ||
-                !TryGetClosedWindow(day, out var window) || !AiMarketVacancies(window, day).Any(item =>
-                    item.ClubId == entry.clubId && item.PlayerId == entry.replacementId))
+                (entry.source != AiFreeAgentSource.PublicDaily &&
+                    (!TryGetClosedWindow(day, out var window) || !AiMarketVacancies(window, day).Any(item =>
+                        item.ClubId == entry.clubId && item.PlayerId == entry.replacementId) ||
+                        !GetAiRosterOn(GetMatchTeam(entry.clubId), day).Members.Skip(LegacyOpeningMobaTactics.StarterCount)
+                            .Any(member => member.Id == entry.replacementId))))
                 throw new InvalidDataException("The saved free-agent signing does not match an AI reserve vacancy.");
 
             int seasons = new Random(unchecked(unitySeed ^ entry.memberId ^ (int)entry.dayTicks)).Next(1, 5);
             var contracts = GetTransferSellerConfig(entry.clubId).Contracts;
             LeagueMember recruit;
-            if (entry.youth)
+            LegacyOpeningRecruitment.Candidate publicCandidate = null;
+            if (entry.source != AiFreeAgentSource.Hidden)
+            {
+                publicCandidate = Recruitment.ResolveAiMarketCandidate(entry.memberId - RecruitedMemberId(0), since, day);
+                if (publicCandidate == null || !IsSamePublicMarketGrade(entry.clubId, day) ||
+                    entry.price != contracts.PlayerValue(publicCandidate.Player) / 2)
+                    throw new InvalidDataException("The saved AI signing does not match an available public free agent.");
+                var draft = publicCandidate.Player;
+                recruit = new LeagueMember(entry.memberId, entry.clubId, draft, contracts.RenewAi(draft, day, seasons),
+                    0, draft.Growth.Personality, draft.Growth.TeamClaims, NoRelations);
+            }
+            else if (entry.youth)
             {
                 var source = YouthPool().FirstOrDefault(item => item.Id == entry.memberId && item.Day == since && item.League == competition);
                 if (source.Id == 0)
@@ -141,21 +178,31 @@ namespace ESportsClub.Club
                 recruit = new LeagueMember(entry.memberId, entry.clubId, player.Draft, contracts.RenewAi(player.Draft, day, seasons),
                     player.Experience, player.Personality, player.TeamClaims, NoRelations);
             }
-            RecordAiRosterChange(entry.clubId, day, entry.replacementId, recruit);
+            RecordAiRosterChange(entry.clubId, day, entry.replacementId == 0 ? null : entry.replacementId, recruit,
+                selectStarters: publicCandidate != null);
             aiFreeAgentSignings.Add(entry);
+            if (publicCandidate != null)
+                Recruitment.RemoveAiMarketCandidate(publicCandidate);
         }
 
         internal SavedAiFreeAgentSigning[] CaptureAiFreeAgentSignings() => aiFreeAgentSignings.ToArray();
 
         internal void BeginAiFreeAgentSigningReplay(SavedAiFreeAgentSigning[] saved, DateTime checkpoint)
         {
+            aiPublicSigningChecksThrough = checkpoint.Date;
             if (saved == null || saved.Length == 0)
                 return;
             long previous = OpeningDate.Ticks;
             var seats = new HashSet<int>();
+            var claimed = new HashSet<(int MemberId, long AvailableSince)>();
             foreach (var item in saved)
             {
-                if (item.clubId <= 0 || item.memberId <= 0 || item.replacementId <= 0 || !seats.Add(item.replacementId) ||
+                bool daily = item.source == AiFreeAgentSource.PublicDaily;
+                if (item.clubId <= 0 || item.clubId == PlayerTeam.Id || item.memberId <= 0 ||
+                    !Enum.IsDefined(typeof(AiFreeAgentSource), item.source) ||
+                    !claimed.Add((item.memberId, item.freeSinceTicks)) ||
+                    (daily ? item.replacementId != 0 : item.replacementId <= 0 || !seats.Add(item.replacementId)) ||
+                    (item.source == AiFreeAgentSource.Hidden ? item.price != 0 : item.youth || item.price < 0) ||
                     item.dayTicks < previous || item.dayTicks > checkpoint.Ticks || item.dayTicks % TimeSpan.TicksPerDay != 0 ||
                     item.freeSinceTicks < OpeningDate.Ticks || item.freeSinceTicks > item.dayTicks ||
                     item.freeSinceTicks % TimeSpan.TicksPerDay != 0)

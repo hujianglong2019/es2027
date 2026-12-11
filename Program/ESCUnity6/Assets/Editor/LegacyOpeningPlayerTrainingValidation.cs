@@ -137,7 +137,7 @@ namespace ESportsClub.Editor
                     "A player's match injury must open an actionable notice in the Player category after reload.");
                 Click("View Health From Mail");
                 Require(CareerButton(home, "Close Club Health") != null &&
-                    home.GetComponentsInChildren<Text>().Any(label => label.name == "伤病与恢复" && label.text.Contains("个休赛日")) &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Health Recovery Days" && label.text.EndsWith("天", StringComparison.Ordinal)) &&
                     CareerButton(home, "Acknowledge Player Health Mail") == null,
                     "The injury notice must open the health table and show the player's estimated rest days.");
                 Click("Close Club Health");

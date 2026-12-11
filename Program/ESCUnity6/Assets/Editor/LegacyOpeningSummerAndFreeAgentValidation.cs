@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -63,7 +64,8 @@ namespace ESportsClub.Editor
 
         public static void ValidateAiFreeAgentBackfill()
         {
-            var league = CreateLeague();
+            // This closing-day draw lands on the legacy hidden entry when both sources are available.
+            var league = CreateLeague(gameSeed: 18194);
             var market = RetireProperty(league, "Recruitment");
             var choiceType = market.GetType().GetNestedType("Choice", BindingFlags.NonPublic);
             var choice = Activator.CreateInstance(choiceType, Internal, null, new object[] { 3, 0, 0, 0 }, null);
@@ -87,11 +89,11 @@ namespace ESportsClub.Editor
 
             var club = BuyAiReserveForBackfill(league, window, close);
             InvokeRetirement(league, "BackfillAiTransferReserves", close.AddDays(-1));
-            Require(((IEnumerable)InvokeRetirement(league, "CaptureAiFreeAgentSignings")).Cast<object>().Count() == 0,
+            Require(!HiddenSignings(league).Any(),
                 "The AI will not consume a hidden player before the close.");
             InvokeRetirement(league, "BackfillAiTransferReserves", close);
             InvokeRetirement(league, "BackfillAiTransferReserves", close);
-            Require(((IEnumerable)InvokeRetirement(league, "CaptureAiFreeAgentSignings")).Cast<object>().Count() == 1 &&
+            Require(HiddenSignings(league).Count() == 1 &&
                 !((IEnumerable)InvokeRetirement(league, "ReleasedFreeAgents", close)).Cast<object>().Any(),
                 "One seat must consume the released player once.");
             var buyer = (LegacyOpeningLeague.LeagueTeam)InvokeRetirement(league, "GetMatchTeam", club.Id);
@@ -111,7 +113,7 @@ namespace ESportsClub.Editor
 
         private static void ValidateAiYouthBackfill()
         {
-            var league = CreateLeague();
+            var league = CreateLeague(gameSeed: 18194);
             SettleControlledSeason(league, league.RegularFixtures, 12);
             DateTime window = league.NextSeasonStartDate;
             DateTime close = window.AddDays(30);
@@ -129,7 +131,7 @@ namespace ESportsClub.Editor
             ((IList)typeof(LegacyOpeningLeague).GetField("retiredPlayers", Internal).GetValue(league)).Add(notice);
             var club = BuyAiReserveForBackfill(league, window, close);
             InvokeRetirement(league, "BackfillAiTransferReserves", close);
-            var receipt = ((IEnumerable)InvokeRetirement(league, "CaptureAiFreeAgentSignings")).Cast<object>().Single();
+            var receipt = HiddenSignings(league).Single();
             int id = (int)SaleField(receipt, "memberId");
             var (restored, _) = Reload(league, close);
             var buyer = (LegacyOpeningLeague.LeagueTeam)InvokeRetirement(restored, "GetMatchTeam", club.Id);
@@ -140,6 +142,10 @@ namespace ESportsClub.Editor
                 !((IEnumerable)InvokeRetirement(RetireProperty(restored, "Recruitment"), "UndiscoveredYouth", close)).Cast<object>().Any(),
                 "A buyer must hire and retain the exact regenerated player instead of replacing their identity after reload.");
         }
+
+        private static IEnumerable<object> HiddenSignings(LegacyOpeningLeague league) =>
+            ((IEnumerable)InvokeRetirement(league, "CaptureAiFreeAgentSignings")).Cast<object>()
+                .Where(entry => SaleField(entry, "source").ToString() == "Hidden");
 
         private static LegacyOpeningLeague.LeagueTeam BuyAiReserveForBackfill(LegacyOpeningLeague league, DateTime window, DateTime close)
         {
