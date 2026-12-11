@@ -181,8 +181,10 @@ namespace ESportsClub.Club
             (this.league, this.gameSeed, through) = (league, gameSeed, league.OpeningDate);
 
         internal IReadOnlyList<Plan> Plans => PlansOn(league.StaffDate);
-        internal IReadOnlyList<Plan> PlansOn(DateTime day) => TrainingRules.Value.Initial
-            .Concat(league.CoachesOn(day).SelectMany(coach => coach.Staff.TrainingPlans))
+        internal IReadOnlyList<Plan> PlansOn(DateTime day) => PlansFor(day, beforeDismissal: false);
+        private IReadOnlyList<Plan> PlansFor(DateTime day, bool beforeDismissal) => TrainingRules.Value.Initial
+            .Concat((beforeDismissal ? league.CoachesBeforeDismissalOn(day) : league.CoachesOn(day))
+                .SelectMany(coach => coach.Staff.TrainingPlans))
             .GroupBy(plan => plan.Id).Select(group => group.First()).ToArray();
         internal int GuidedCount => active.Values.Count(plan => plan.WithCoach);
         internal int UnreadCount => reports.Count(report => !report.IsRead);
@@ -195,10 +197,11 @@ namespace ESportsClub.Club
                 course.EventMultiplier = multiplier;
         }
         internal Plan FindPlan(int planId) => Plans.FirstOrDefault(plan => plan.Id == planId);
-        internal Plan FindPlanOn(int planId, DateTime day) => PlansOn(day).FirstOrDefault(plan => plan.Id == planId);
+        internal Plan FindPlanOn(int planId, DateTime day, bool beforeDismissal = false) =>
+            PlansFor(day, beforeDismissal).FirstOrDefault(plan => plan.Id == planId);
 
         internal string StartBlock(int memberId, int planId, bool withCoach, DateTime day) =>
-            StartBlockWithCoach(memberId, planId, withCoach ? league.Coach?.Staff.Id ?? -1 : 0, day);
+            StartBlockWithCoach(memberId, planId, withCoach ? league.CoachesOn(day).FirstOrDefault().Staff?.Id ?? -1 : 0, day);
 
         internal string StartBlockWithCoach(int memberId, int planId, int coachId, DateTime day)
         {
@@ -226,7 +229,7 @@ namespace ESportsClub.Club
         }
 
         internal bool TryStart(int memberId, int planId, bool withCoach, DateTime day) =>
-            TryStartWithCoach(memberId, planId, withCoach ? league.Coach?.Staff.Id ?? -1 : 0, day);
+            TryStartWithCoach(memberId, planId, withCoach ? league.CoachesOn(day).FirstOrDefault().Staff?.Id ?? -1 : 0, day);
 
         internal bool TryStartWithCoach(int memberId, int planId, int coachId, DateTime day)
         {
@@ -253,6 +256,12 @@ namespace ESportsClub.Club
         }
 
         internal void RemoveRetiredPlayer(int memberId) => active.Remove(memberId);
+
+        internal void DetachCoach(int coachId)
+        {
+            foreach (var course in active.Values.Where(course => course.CoachId == coachId))
+                course.CoachId = 0;
+        }
 
         internal void AdvanceThrough(DateTime day)
         {
@@ -497,7 +506,7 @@ namespace ESportsClub.Club
             foreach (var entry in saved.courses ?? Array.Empty<CourseEntry>())
             {
                 DateTime started = SavedDay(entry.startedTicks, restoredThrough);
-                var plan = FindPlanOn(entry.planId, started);
+                var plan = FindPlanOn(entry.planId, started, beforeDismissal: true);
                 int coachId = entry.coachId == 0 && entry.withCoach ? league.Coach?.Staff.Id ?? -1 : entry.coachId;
                 if (!owned.ContainsKey(entry.id) || plan == null || started.AddDays(plan.Days) <= restoredThrough ||
                     (coachId != 0 && !league.CoachesOn(started).Any(coach => coach.Staff.Id == coachId)) ||
@@ -517,7 +526,7 @@ namespace ESportsClub.Club
                 var completions = entry.completions.Select(result =>
                 {
                     DateTime started = SavedDay(result.startedTicks, delivered);
-                    var plan = FindPlanOn(result.planId, started);
+                    var plan = FindPlanOn(result.planId, started, beforeDismissal: true);
                     if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrWhiteSpace(result.name))
                         throw new InvalidDataException("Invalid opening training completion.");
                     return new Completion(result.id, result.name, plan.Id, started,

@@ -169,7 +169,7 @@ namespace ESportsClub.Club
         private void RefreshForm(Member member)
         {
             int days = Research.Days(level), cost = Research.Cost(level);
-            string coach = league.Coach?.Staff.Name ?? "尚无教练";
+            string coach = league.CoachesOn(day).FirstOrDefault().Staff?.Name ?? "尚无教练";
             formInfo.text = $"{TargetName(target)}\n{league.Communication.HeroUnderstanding(member.Id, target)} 理解可用 · 消耗 {cost}\n{days} 天 · {Research.RequiredStars(level):0.#} 星门槛\n指导教练 {coach}";
             for (int i = 0; i < targetRows.Length; i++)
             {

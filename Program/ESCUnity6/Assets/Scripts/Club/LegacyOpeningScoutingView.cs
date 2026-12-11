@@ -142,7 +142,7 @@ namespace ESportsClub.Club
                 selectedObserver = 0;
             int analystId = SelectedObserverId();
             int active = scouting.ActiveCountFor(date, analystId);
-            observer.text = "分析师 · " + observerSlots[selectedObserver].Staff.Name;
+            observer.text = observerSlots.Length == 0 ? "没有在任分析师" : "分析师 · " + observerSlots[selectedObserver].Staff.Name;
             selectObserver.gameObject.SetActive(observerSlots.Length > 1);
             candidate.text = member.Draft.PlayerIdentity.Nickname + " · " + team.Name;
             knowledge.text = "当前能力了解 " + Percent(report.Current) + "   潜力了解 " + Percent(report.Potential);
@@ -166,7 +166,8 @@ namespace ESportsClub.Club
             }
         }
 
-        private int SelectedObserverId() => selectedObserver == 0 ? 0 : league.ObserversOn(date).ElementAt(selectedObserver).Staff.Id;
+        private int SelectedObserverId() => selectedObserver == 0 ? league.DefaultObserverId(date) :
+            league.ObserversOn(date).ElementAt(selectedObserver).Staff.Id;
 
         private void NextObserver()
         {

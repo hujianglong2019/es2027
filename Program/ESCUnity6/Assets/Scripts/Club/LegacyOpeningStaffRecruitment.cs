@@ -12,7 +12,7 @@ using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningStaffRecruitment
+    internal sealed partial class LegacyOpeningStaffRecruitment
     {
         internal sealed class Method
         {
@@ -61,6 +61,7 @@ namespace ESportsClub.Club
         {
             public Campaign[] campaigns;
             public Offer[] offers;
+            public SavedContracts contracts;
         }
 
         [Serializable]
@@ -78,7 +79,7 @@ namespace ESportsClub.Club
         internal struct Offer
         {
             public long campaign, day;
-            public int methodId, staff, salary, seasons, penalty;
+            public int methodId, staff, salary, seasons, penalty, order;
             public bool accepted;
             internal Date Day => new(day);
         }
@@ -149,6 +150,7 @@ namespace ESportsClub.Club
                 if (campaign.delivered && league.Settings.IsEmailAutoConfirmed(Email.StaffRecruitResult))
                     campaign.read = campaign.finished = true;
             }
+            AdvanceContracts(day);
         }
 
         private int[] DrawCandidates(Campaign campaign)
@@ -181,11 +183,7 @@ namespace ESportsClub.Club
             return staff;
         }
 
-        internal IEnumerable<Staff.Appointment> ActiveHires(Date day) =>
-            hires.Where(item => item.StartDate <= day.Date && day.Date < item.EndDate.Date);
-
         internal Role RoleFor(int id) => Methods.First(method => method.Pool.Contains(id)).Role;
-        internal Staff StaffById(int id) => hires.FirstOrDefault(item => item.Staff.Id == id).Staff;
         internal bool IsHired(int id, Date day) => league.StaffOn(RoleFor(id), day).Any(item => item.Staff.Id == id);
 
         internal float[] Options(int clause) => config.Contracts.FreeAgentOffers.Choices[clause];
@@ -196,7 +194,9 @@ namespace ESportsClub.Club
         internal int Patience(Staff staff, Date day)
         {
             Date window = league.GetCareerSeasonStart(day);
-            return staff.Patience - offers.Count(item => item.staff == staff.Id && !item.accepted && item.Day >= window && item.Day <= day.Date);
+            return staff.Patience - offers.Count(item => item.staff == staff.Id && !item.accepted && item.Day >= window && item.Day <= day.Date) -
+                contractChanges.Count(item => item.staffId == staff.Id && !item.dismissed && !item.accepted &&
+                    item.Day >= window && item.Day <= day.Date);
         }
 
         internal string SignBlock(Campaign report, int id, Date day)
@@ -207,6 +207,8 @@ namespace ESportsClub.Club
             var method = MethodFor(report);
             if (league.StaffOn(method.Role, day).Count() >= league.StaffCapacity(method.Role, day))
                 return method.RoleName + "席位已满。";
+            if (RecentlyDeparted(id, day))
+                return "该职员刚刚离职，暂不接受报价。";
             var staff = Candidate(id);
             if (!MeetsTeamClaims(staff, day))
                 return "俱乐部未达到职员的联赛要求。";
@@ -232,7 +234,7 @@ namespace ESportsClub.Club
             var staff = Candidate(id);
             bool accepted = Accepts(staff, salary, seasons, penalty);
             offers.Add(new Offer { campaign = report.started, methodId = MethodFor(report).Id, day = day.Date.Ticks, staff = id,
-                salary = salary, seasons = seasons, penalty = penalty, accepted = accepted });
+                salary = salary, seasons = seasons, penalty = penalty, accepted = accepted, order = ++mutationOrder });
             if (accepted)
             {
                 Sign(staff, day.Date, salary, seasons, penalty);
@@ -268,12 +270,13 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal Saved Capture() => campaigns.Count == 0 ? null : new Saved
-            { campaigns = campaigns.ToArray(), offers = offers.ToArray() };
+        internal Saved Capture() => new()
+            { campaigns = campaigns.ToArray(), offers = offers.ToArray(), contracts = CaptureContracts() };
 
         internal void Restore(Saved saved, Date day)
         {
             league.SetStaffPayDate(day);
+            var changes = RestoreContractHeader(saved?.contracts, day);
             if (saved == null)
                 return;
             Date previous = league.OpeningDate;
@@ -298,24 +301,32 @@ namespace ESportsClub.Club
             }
 
             previous = league.OpeningDate;
+            int changeIndex = 0;
             foreach (var item in saved.offers ?? Array.Empty<Offer>())
             {
+                while (changeIndex < changes.Length && (changes[changeIndex].Day < item.Day ||
+                    (changes[changeIndex].Day == item.Day && changes[changeIndex].order < item.order)))
+                    RestoreContractChange(changes[changeIndex++], day);
                 var method = FindMethod(item.methodId);
                 var report = campaigns.FirstOrDefault(entry => entry.started == item.campaign && MethodFor(entry) == method);
                 if (report == null || !report.delivered || item.Day != item.Day.Date || item.Day < previous ||
                     item.Day < EndsOn(report) || item.Day > day.Date || report.candidates?.Contains(item.staff) != true ||
-                    !ValidOptions(item.salary, item.seasons, item.penalty))
+                    !ValidOptions(item.salary, item.seasons, item.penalty) || (item.order != 0 && item.order <= mutationOrder))
                     throw new InvalidDataException("Invalid saved staff offer.");
                 var staff = Candidate(item.staff);
                 if (Patience(staff, item.Day) <= 0 || IsHired(item.staff, item.Day) || !MeetsTeamClaims(staff, item.Day) ||
                     league.StaffOn(method.Role, item.Day).Count() >= league.StaffCapacity(method.Role, item.Day) ||
-                    item.accepted != Accepts(staff, item.salary, item.seasons, item.penalty))
+                    item.accepted != Accepts(staff, item.salary, item.seasons, item.penalty) || (item.order != 0 && RecentlyDeparted(item.staff, item.Day)))
                     throw new InvalidDataException("A saved staff offer cannot be settled.");
                 offers.Add(item);
                 if (item.accepted)
                     Sign(staff, item.Day, item.salary, item.seasons, item.penalty);
+                mutationOrder = Math.Max(mutationOrder, item.order);
                 previous = item.Day;
             }
+            while (changeIndex < changes.Length)
+                RestoreContractChange(changes[changeIndex++], day);
+            RestoreContractNotices(saved.contracts, day);
         }
     }
 
@@ -324,7 +335,7 @@ namespace ESportsClub.Club
         private LegacyOpeningStaffRecruitment staffRecruitment;
         internal LegacyOpeningStaffRecruitment StaffRecruitment =>
             staffRecruitment ??= new LegacyOpeningStaffRecruitment(this, config, gameSeed);
-        internal LegacyOpeningStaffRecruitment.Saved CaptureStaffRecruitment() => staffRecruitment?.Capture();
+        internal LegacyOpeningStaffRecruitment.Saved CaptureStaffRecruitment() => StaffRecruitment.Capture();
 
         internal int StaffLeagueLevel(Date day) =>
             LeagueOptions.Single(option => option.Id == GetEnrolledLeagueId(day)).Level;
@@ -363,26 +374,26 @@ namespace ESportsClub.Club
             };
         }
 
-        internal IEnumerable<Staff.Appointment> StaffOn(Role role, Date day)
-        {
-            if ((role == Role.Coach ? Coach : Observer) is { } primary)
-                yield return primary;
-            if (staffRecruitment != null)
-                foreach (var appointment in staffRecruitment.ActiveHires(day)
-                    .Where(item => staffRecruitment.RoleFor(item.Staff.Id) == role))
-                    yield return appointment;
-        }
+        internal IEnumerable<Staff.Appointment> StaffOn(Role role, Date day) =>
+            StaffRecruitment.AppointmentsOn(role, day);
 
         internal IEnumerable<Staff.Appointment> ObserversOn(Date day) => StaffOn(Role.Observer, day);
         internal IEnumerable<Staff.Appointment> CoachesOn(Date day) => StaffOn(Role.Coach, day);
+        internal IEnumerable<Staff.Appointment> CoachesBeforeDismissalOn(Date day) =>
+            StaffRecruitment.AppointmentsOn(Role.Coach, day, beforeDismissal: true);
         internal Date StaffDate => staffPayDate == default ? OpeningDate : staffPayDate;
         internal Staff GetOriginalStaff(int id) => coaches.Concat(observers).FirstOrDefault(staff => staff.Id == id);
-        internal Staff TrainingCoach(int id) => id == 0 ? null : Coach?.Staff.Id == id ? Coach.Value.Staff : staffRecruitment?.StaffById(id);
+        internal Staff TrainingCoach(int id) => id == 0 ? null : StaffRecruitment.ContractStaff(id);
 
         internal void SetStaffPayDate(Date day) => staffPayDate = day.Date;
 
-        internal Staff.Appointment? ObserverOn(int id, Date day) => id == 0 || id == Observer?.Staff.Id
-            ? Observer : ObserversOn(day).Where(item => item.Staff.Id == id)
-                .Select(item => (Staff.Appointment?)item).FirstOrDefault();
+        internal Staff.Appointment? ObserverOn(int id, Date day) => ObserversOn(day)
+            .Where(item => item.Staff.Id == (id == 0 ? Observer?.Staff.Id : id))
+            .Select(item => (Staff.Appointment?)item).FirstOrDefault();
+        internal int DefaultObserverId(Date day)
+        {
+            int id = ObserversOn(day).FirstOrDefault().Staff?.Id ?? 0;
+            return id == Observer?.Staff.Id ? 0 : id;
+        }
     }
 }

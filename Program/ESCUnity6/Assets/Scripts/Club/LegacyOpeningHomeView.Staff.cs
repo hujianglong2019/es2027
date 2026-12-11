@@ -37,5 +37,11 @@ namespace ESportsClub.Club
                 return;
             GetStaffCenter().OpenOffer(league, currentDate, recruitment, staffId);
         }
+
+        private void OpenStaffContractProfile(int staffId)
+        {
+            if (advancing == null && !DraftOpen)
+                GetStaffCenter().OpenProfile(league, currentDate, staffId);
+        }
     }
 }

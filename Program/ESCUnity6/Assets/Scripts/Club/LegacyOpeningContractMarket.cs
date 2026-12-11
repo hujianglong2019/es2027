@@ -395,7 +395,7 @@ namespace ESportsClub.Club
                 "MemberNation" => league.AllPlayerMembers.Count(other => other.Draft.PlayerIdentity.Nation == Nation()) >= Count(1),
                 "ClubLevel" => league.Construction.GetLevel(fields[0]) >= Count(1),
                 "MemberFans" => member.Draft.Fans >= Count(0),
-                "CoachAbility" => Count(0) <= 1 && league.Coach.Value.Staff.Abilities.Average() >= Stars(1) * 20f,
+                "CoachAbility" => league.CoachesOn(day).Count(item => item.Staff.Abilities.Average() >= Stars(1) * 20f) >= Count(0),
                 "MemberAbility" => CountQualifyingTeammates(Count(2), Stars(1)) >= Count(0),
                 "DonotLeave" => member.TeamId == league.PlayerTeam.Id,
                 _ => false

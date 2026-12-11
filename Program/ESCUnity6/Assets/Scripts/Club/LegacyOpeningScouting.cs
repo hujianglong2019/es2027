@@ -73,7 +73,7 @@ namespace ESportsClub.Club
                 .SelectMany(team => team.Members).Select(member => member.Id).ToHashSet();
         }
 
-        internal int ActiveCount(DateTime date) => ActiveCountFor(date, 0);
+        internal int ActiveCount(DateTime date) => ActiveCountFor(date, league.DefaultObserverId(date));
 
         internal int ActiveCountFor(DateTime date, int observerId)
         {
@@ -84,11 +84,11 @@ namespace ESportsClub.Club
         private bool IsActive(Assignment item, int day) =>
             item.startedDay <= day && day - item.startedDay < rules.Days && AssignedObserverOn(item, day) != null;
 
-        private LegacyOpeningStaff.Appointment? AssignedObserverOn(Assignment item, int day)
+        private LegacyOpeningStaff.Appointment? AssignedObserverOn(Assignment item, int day, bool reportWasDue = false)
         {
             var appointment = league.ObserverOn(item.observerId, league.OpeningDate.AddDays(item.startedDay));
-            if (item.observerId != 0 && appointment is { } original &&
-                league.OpeningDate.AddDays(day).Date >= original.EndDate.Date)
+            if (appointment is { } original && !league.StaffRecruitment.StaysEmployed(original.Staff.Id,
+                league.OpeningDate.AddDays(item.startedDay), league.OpeningDate.AddDays(day), reportWasDue))
                 return null;
             return appointment;
         }
@@ -117,7 +117,7 @@ namespace ESportsClub.Club
                     if (IsActive(item, day))
                         remaining = rules.Days - elapsed;
                 }
-                else if (AssignedObserverOn(item, item.startedDay + rules.Days) is { } analyst)
+                else if (AssignedObserverOn(item, item.startedDay + rules.Days, reportWasDue: true) is { } analyst)
                 {
                     currentGain += analyst.Staff.Abilities[0] / 100f;
                     potentialGain += analyst.Staff.Abilities[1] / 100f;
@@ -134,7 +134,7 @@ namespace ESportsClub.Club
             return new Report(current, potential, remaining, completed);
         }
 
-        internal bool CanAssign(int memberId, DateTime date) => CanAssignTo(memberId, date, 0);
+        internal bool CanAssign(int memberId, DateTime date) => CanAssignTo(memberId, date, league.DefaultObserverId(date));
 
         internal bool CanAssignTo(int memberId, DateTime date, int observerId)
         {
@@ -143,7 +143,7 @@ namespace ESportsClub.Club
                 ActiveCountFor(date, observerId) < Capacity;
         }
 
-        internal bool TryAssign(int memberId, DateTime date) => TryAssignTo(memberId, date, 0);
+        internal bool TryAssign(int memberId, DateTime date) => TryAssignTo(memberId, date, league.DefaultObserverId(date));
 
         internal bool TryAssignTo(int memberId, DateTime date, int observerId)
         {
@@ -175,15 +175,24 @@ namespace ESportsClub.Club
                 targets.Add(joined);
         }
 
+        internal void OnObserverDismissed(int observerId, DateTime date)
+        {
+            int day = Day(date);
+            bool primary = observerId == league.Observer?.Staff.Id;
+            assignments.RemoveAll(item => (item.observerId == observerId || (primary && item.observerId == 0)) &&
+                item.startedDay <= day && day - item.startedDay < rules.Days);
+        }
+
         internal Assignment[] Capture() => assignments.ToArray();
 
-        internal IEnumerable<(int MemberId, int Remaining)> RecentTasks(DateTime date) => TasksFor(date, 0);
+        internal IEnumerable<(int MemberId, int Remaining)> RecentTasks(DateTime date) => TasksFor(date, league.DefaultObserverId(date));
 
         internal IEnumerable<(int MemberId, int Remaining)> TasksFor(DateTime date, int observerId)
         {
             int today = Day(date);
             return assignments.Where(item => item.startedDay <= today && item.observerId == observerId &&
-                AssignedObserverOn(item, Math.Min(today, item.startedDay + rules.Days)) != null)
+                AssignedObserverOn(item, Math.Min(today, item.startedDay + rules.Days),
+                    reportWasDue: today >= item.startedDay + rules.Days) != null)
                 .GroupBy(item => item.memberId)
                 .Select(group => (MemberId: group.Key, Due: group.Max(item => item.startedDay) + rules.Days))
                 .OrderByDescending(item => item.Due > today)

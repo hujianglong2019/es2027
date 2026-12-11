@@ -126,6 +126,8 @@ namespace ESportsClub.Club
                 HideRetirementMail();
             if (shownStaffRecruitment == null || staffRecruitmentGroups[shownStaffRecruitment] != source)
                 HideStaffRecruitmentPaper();
+            if (shownStaffContract == null || staffContractGroups[shownStaffContract] != source)
+                HideStaffContractNotice();
             if (shownMemberEvent == null || memberEventGroups[shownMemberEvent.Id] != source)
                 HideMemberEvent();
             var shownResults = shownLeagueResult?.Id ?? shownSeasonResult?.Id;
@@ -243,6 +245,9 @@ namespace ESportsClub.Club
             foreach (var (campaign, group) in staffRecruitmentGroups)
                 if (group.gameObject.activeSelf)
                     Add(group, league.StaffRecruitment.EndsOn(campaign), TransferCategory, () => !campaign.finished);
+            foreach (var (notice, group) in staffContractGroups)
+                if (group.gameObject.activeSelf)
+                    Add(group, notice.Day, TransferCategory);
 
             // The source mailbox inserts new mail at the front; category-specific journals retain their actual dates.
             var sorted = mailRows.OrderByDescending(entry => entry.Day).ToArray();

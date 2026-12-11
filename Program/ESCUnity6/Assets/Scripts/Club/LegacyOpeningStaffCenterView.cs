@@ -10,7 +10,7 @@ using static ESportsClub.Club.LegacyOpeningCareerMenu;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningStaffCenterView
+    internal sealed partial class LegacyOpeningStaffCenterView
     {
         private readonly RectTransform root;
         private readonly Font font;
@@ -52,10 +52,16 @@ namespace ESportsClub.Club
 
         internal void OpenOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id)
         {
+            ShowOffer(state, date, from, id, false);
+        }
+
+        private void ShowOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id, bool renew)
+        {
             league = state;
             day = date.Date;
             report = from;
-            candidate = league.StaffRecruitment.Candidate(id);
+            renewing = renew;
+            candidate = renew ? league.StaffRecruitment.ContractStaff(id) : league.StaffRecruitment.Candidate(id);
             contract ??= CreateOffer();
             Activate(contract);
             var tr = contract.transform;
@@ -63,6 +69,8 @@ namespace ESportsClub.Club
             tr.Find("Player/contract/value").GetComponent<Text>().text = "身价 " + Money(candidate.Value);
             tr.Find("Player/contract").GetComponentsInChildren<Text>(true)
                 .Where(label => label.name is "salary" or "salaryUnitl").ToList().ForEach(label => label.text = "");
+            if (renew && league.StaffRecruitment.TermsFor(id, day) is { } current)
+                tr.Find("Player/contract/salaryUnitl").GetComponent<Text>().text = SalaryLine(current);
             ResetOfferResult();
             for (int clause = 0; clause < terms.Length; clause++)
             {
@@ -83,6 +91,8 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(false);
             if (expense != null)
                 expense.SetActive(false);
+            if (dismissal != null)
+                dismissal.SetActive(false);
         }
 
         private void Activate(GameObject panel)
@@ -93,6 +103,8 @@ namespace ESportsClub.Club
                 recruitment.SetActive(recruitment == panel);
             if (contract != null)
                 contract.SetActive(contract == panel);
+            if (staffProfile != null)
+                staffProfile.SetActive(staffProfile == panel);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             panel.SetActive(true);
@@ -163,7 +175,11 @@ namespace ESportsClub.Club
                 var head = slot.Find(headPath);
                 head.gameObject.SetActive(occupied);
                 if (occupied)
-                    ShowStaffHead(head, staff[indexInRoster++].Staff);
+                {
+                    var person = staff[indexInRoster++].Staff;
+                    ShowStaffHead(head, person);
+                    BindStaffProfileCard(head, person.Id);
+                }
                 slot.Find("Recruiting")?.gameObject.SetActive(false);
             }
         }
@@ -315,8 +331,8 @@ namespace ESportsClub.Club
             terms[2].name = "Staff Contract Penalty";
             offer = Bind(panel.transform, "BtnOffer", "Submit Staff Contract", SubmitOffer);
             offer.GetComponentInChildren<Text>(true).text = "提交报价";
-            Bind(panel.transform, "BtnCancel", "Close Staff Contract", Close).GetComponentInChildren<Text>(true).text = "取消";
-            Bind(panel.transform, "ResultPanel/AgreePanel/Button", "Acknowledge Staff Signing", Close);
+            Bind(panel.transform, "BtnCancel", "Close Staff Contract", CloseOffer).GetComponentInChildren<Text>(true).text = "取消";
+            Bind(panel.transform, "ResultPanel/AgreePanel/Button", "Acknowledge Staff Signing", CloseOffer);
             Bind(panel.transform, "ResultPanel/RefusePanel/Button", "Acknowledge Staff Offer Refusal", () =>
             {
                 ResetOfferResult();
@@ -334,7 +350,8 @@ namespace ESportsClub.Club
 
         private void RefreshOffer()
         {
-            string block = league.StaffRecruitment.SignBlock(report, candidate.Id, day);
+            string block = renewing ? league.StaffRecruitment.RenewalBlock(candidate.Id, day) :
+                league.StaffRecruitment.SignBlock(report, candidate.Id, day);
             contract.transform.Find("Warning").GetComponent<Text>().text = block;
             offer.interactable = block.Length == 0;
             foreach (var choice in terms)
@@ -345,7 +362,9 @@ namespace ESportsClub.Club
         {
             if (!offer.interactable)
                 return;
-            bool signed = league.StaffRecruitment.TryOffer(report, candidate.Id, terms[0].value, terms[1].value, terms[2].value, day);
+            bool signed = renewing
+                ? league.StaffRecruitment.TryRenew(candidate.Id, terms[0].value, terms[1].value, terms[2].value, day)
+                : league.StaffRecruitment.TryOffer(report, candidate.Id, terms[0].value, terms[1].value, terms[2].value, day);
             var result = contract.transform.Find(signed ? "ResultPanel/AgreePanel" : "ResultPanel/RefusePanel");
             result.parent.gameObject.SetActive(true);
             result.gameObject.SetActive(true);

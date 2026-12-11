@@ -110,10 +110,26 @@ namespace ESportsClub.Club
 
         internal void RefreshStaffEdits()
         {
-            coach.Show(league.Coach.Value.Staff, viewDate);
-            observer.Show(league.Observer.Value.Staff, viewDate);
+            StaffCard(coach, Detail.Coach);
+            StaffCard(observer, Detail.Observer);
             if (selectedDetail != Detail.Player)
                 ShowStaff(selectedDetail);
+        }
+
+        private LegacyOpeningStaff.Appointment? StaffFor(Detail role)
+        {
+            if (league.Stage == LegacyOpeningLeague.OpeningStage.TeamSetup)
+                return role == Detail.Coach ? league.Coach : league.Observer;
+            var candidates = role == Detail.Coach ? league.CoachesOn(viewDate) : league.ObserversOn(viewDate);
+            return candidates.Select(item => (LegacyOpeningStaff.Appointment?)item).FirstOrDefault();
+        }
+
+        private void StaffCard(LegacyRosterCard card, Detail role)
+        {
+            var appointment = StaffFor(role);
+            card.gameObject.SetActive(appointment.HasValue);
+            if (appointment is { } current)
+                card.Show(current.Staff, viewDate);
         }
 
         private void ShowMembers()
@@ -166,7 +182,11 @@ namespace ESportsClub.Club
         {
             selectedDetail = role;
             bool isCoach = role == Detail.Coach;
-            var appointment = isCoach ? league.Coach.Value : league.Observer.Value;
+            if (StaffFor(role) is not { } appointment)
+            {
+                ShowMemberDetail(selectedMember);
+                return;
+            }
             playerDetail.SetVisible(false);
             staffDetail.Show(appointment, viewDate, isCoach);
         }

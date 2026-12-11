@@ -109,6 +109,25 @@ namespace ESportsClub.Club
         }
 
         public int GetDayCount(DateTime date, int seasons)
+            => GetDayCount(date, seasons, starts.Contains(date.DayOfYear));
+
+        internal DateTime StaffRenewalStart(DateTime signed, DateTime expires)
+        {
+            if (signed == expires)
+                return signed;
+            DateTime start = signed;
+            while (!starts.Contains(start.DayOfYear))
+                start = start.AddDays(1);
+            return start;
+        }
+
+        internal int StaffRenewalDays(DateTime start, DateTime signed, int seasons)
+        {
+            // EMStaff.NewContract computes the complete-season flag from the signing day.
+            return GetDayCount(start, seasons, starts.Contains(signed.DayOfYear));
+        }
+
+        private int GetDayCount(DateTime date, int seasons, bool complete)
         {
             if (seasons < 1 || seasons > 4)
                 throw new ArgumentOutOfRangeException(nameof(seasons));
@@ -116,9 +135,9 @@ namespace ESportsClub.Club
             int year = date.Year;
             int last = starts.Count - 1;
             int index = 0;
-            while (index < last && day >= starts[index + 1])
+            while (index < last && (complete ? day >= starts[index + 1] : day > starts[index + 1]))
                 index++;
-            if (day == starts[index])
+            if (complete)
                 return CompleteSeasons(year, index, seasons);
 
             int remaining;

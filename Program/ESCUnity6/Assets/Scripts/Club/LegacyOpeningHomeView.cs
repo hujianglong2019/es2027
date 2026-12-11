@@ -329,8 +329,8 @@ namespace ESportsClub.Club
                 if (!isFps && (currentDate.Day == 1 || currentDate.Month == 1))
                     league.CupSponsors.ProcessCalendarDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
-                league.Training.AdvanceThrough(currentDate);
                 league.StaffRecruitment.AdvanceThrough(currentDate);
+                league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessContractDepartures(currentDate);
                 league.AdvanceOutgoingSales(currentDate);
@@ -670,6 +670,7 @@ namespace ESportsClub.Club
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.StaffRecruitmentChanged += OnClubMailSettlement;
                 mailbox.StaffCandidateRequested += OpenStaffCandidateContract;
+                mailbox.StaffContractProfileRequested += OpenStaffContractProfile;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
                 mailbox.RetiredProfileRequested += OpenRetiredProfile;

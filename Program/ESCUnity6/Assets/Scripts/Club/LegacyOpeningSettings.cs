@@ -14,6 +14,7 @@ namespace ESportsClub.Club
             ClubPublicityResult = 202,
             ClubEndorsementResult = 204,
             StaffRecruitResult = 302,
+            StaffEmail = 400,
             PlayerRenewal = 402,
             PlayerInjury = 403,
             PlayerTrainingResult = 404,

@@ -85,7 +85,7 @@ namespace ESportsClub.Club
             var member = FindMember(memberId);
             if (member == null)
                 return "该选手已离队。";
-            if (!league.Coach.HasValue)
+            if (!league.CoachesOn(league.StaffDate).Any())
                 return "需要在任教练指导。";
             if (projects.Any(project => project.MemberId == memberId && project.Status == State.Running))
                 return "该选手有研发正在进行。";
@@ -106,7 +106,12 @@ namespace ESportsClub.Club
             var effects = Original.Value.Effects[type];
             var random = For(id, day.Date, memberId);
             var member = FindMember(memberId);
-            var coach = league.Coach.Value.Staff;
+            var coach = league.CoachesOn(day).FirstOrDefault().Staff;
+            if (coach == null)
+            {
+                error = "需要在任教练指导。";
+                return false;
+            }
             var skill = new HeroSkill(type, level, effects[Next(random, 0, effects.Length)],
                 Math.Max(target, 0), target < 0 ? Roles[-target] : "", 5);
             if (!league.Communication.TrySpendUnderstanding(memberId, target, Cost(level)))
@@ -128,7 +133,7 @@ namespace ESportsClub.Club
             {
                 if (project.Status == State.Running)
                 {
-                    if (FindMember(project.MemberId) == null || league.Coach?.Staff.Id != project.CoachId)
+                    if (FindMember(project.MemberId) == null || !league.StaffRecruitment.StaysEmployed(project.CoachId, project.StartedOn, latest))
                         project.Status = State.Interrupted;
                     else if (project.DueOn <= latest)
                         project.Status = State.Ready;
