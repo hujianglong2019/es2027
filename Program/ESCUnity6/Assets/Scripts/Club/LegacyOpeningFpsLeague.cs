@@ -40,6 +40,7 @@ namespace ESportsClub.Club
         }
 
         private FpsSeasonPhase[] fpsSeasonPhases;
+        private int nextFpsSeasonToAdvance;
         private FpsSeasonPhase[] FpsSeasonPhases => fpsSeasonPhases ??= new FpsSeasonPhase[]
         {
             new(NextSeasonStartDate, WinterSeasonStartDate, GetWinterMembership,
@@ -49,10 +50,18 @@ namespace ESportsClub.Club
             new(Summer2018StartDate, Spring2019StartDate, GetSpring2019Membership,
                 day => GetSummer2018PlayoffDate(day).HasValue ? summer2018Exchanges : null),
             new(Spring2019StartDate, Summer2019StartDate, GetSummer2019Membership, GetSpring2019Exchanges),
-            new(Summer2019StartDate, Spring2020StartDate, GetSpring2020Membership, GetSummer2019Exchanges)
+            new(Summer2019StartDate, Spring2020StartDate, GetSpring2020Membership, GetSummer2019Exchanges),
+            new(Spring2020StartDate, Summer2020StartDate, GetSummer2020Membership, GetSpring2020Exchanges),
+            new(Summer2020StartDate, Spring2021StartDate, GetSpring2021Membership, GetSummer2020Exchanges),
+            new(Spring2021StartDate, Summer2021StartDate, GetSummer2021Membership, GetSpring2021Exchanges),
+            new(Summer2021StartDate, Spring2022StartDate, GetSpring2022Membership, GetSummer2021Exchanges),
+            new(Spring2022StartDate, Summer2022StartDate, GetSummer2022Membership, GetSpring2022Exchanges),
+            new(Summer2022StartDate, Spring2023StartDate, GetSpring2023Membership, GetSummer2022Exchanges),
+            new(Spring2023StartDate, Summer2023StartDate, GetSummer2023Membership, GetSpring2023Exchanges),
+            new(Summer2023StartDate, FirstCareerSeasonStartDate, GetFollowingCareerMembership, GetSummer2023Exchanges)
         };
 
-        internal DateTime FpsCareerEndExclusive => Spring2020StartDate;
+        internal DateTime FpsCareerEndExclusive => FirstCareerSeasonStartDate;
         private DateTime FpsPostseasonClose => PromotionPlayoffDate(GetMiddleRoster()).Date;
 
         private FpsSeasonPhase GetFpsSeasonPhase(DateTime day) => day < FpsCareerEndExclusive
@@ -238,13 +247,19 @@ namespace ESportsClub.Club
         private int AdvanceFpsAiMatchesThrough(DateTime day)
         {
             int counted = AdvanceFpsAiMatchesThrough(RegularFixtures, day);
-            foreach (var phase in FpsSeasonPhases)
+            for (int i = nextFpsSeasonToAdvance; i < FpsSeasonPhases.Length; i++)
             {
+                var phase = FpsSeasonPhases[i];
                 if (day < phase.Start)
                     break;
                 var end = day < phase.NextStart ? day : phase.NextStart.AddDays(-1);
                 counted += AdvanceFpsSeasonMatches(phase.Start, end);
-                AdvanceDomesticPlayoffs(phase.Playoffs(end), end);
+                var playoffs = phase.Playoffs(end);
+                AdvanceDomesticPlayoffs(playoffs, end);
+                if (day < phase.NextStart || playoffs == null ||
+                    (GetDomesticPlayerPlayoff(playoffs) is { } playerMatch && GetFpsMatchResult(playerMatch) == null))
+                    break;
+                nextFpsSeasonToAdvance = i + 1;
             }
             return counted;
         }

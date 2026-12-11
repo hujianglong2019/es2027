@@ -16,8 +16,13 @@ namespace ESportsClub.Club
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
-            health ??= new LegacyOpeningHealthView(transform, funds.font, () => health.Close());
-            health.Show(league);
+            health ??= new LegacyOpeningHealthView(transform, funds.font, () => health.Close(), () =>
+            {
+                RefreshBalance();
+                UpdateUnread();
+                CheckpointChanged?.Invoke(currentDate);
+            });
+            health.Show(league, currentDate);
         }
 
         private void OpenTraining()

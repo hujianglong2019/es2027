@@ -87,13 +87,15 @@ namespace ESportsClub.Club
             contractDepartures.Where(item => item.Day <= day.Date && item.RecyclesOn > day.Date &&
                 !WasHiddenFreeAgentSigned(item.Member.Id, day, item.Day));
 
-        internal int SpecialReleasedFreeAgentsAtRefill(DateTime day)
+        internal int SpecialReleasedFreeAgentsAtRefill(DateTime day, int grade = 0)
         {
             var records = contractDepartureReplay.Length != 0 ? contractDepartureReplay : contractDepartures.Select(item => item.Record);
             var eligible = records.Where(item => item.special && item.recycleDays != 0 && item.Day <= day.Date &&
                 item.RecyclesOn >= day.Date && !WasHiddenFreeAgentSigned(item.memberId, day, item.Day)).ToArray();
             if (eligible.Length == 0)
                 return 0;
+            if (grade != 0)
+                return eligible.Count(item => PublicMarketLeagueGrade(item.poolLeague == 0 ? GetEnrolledLeagueId(item.Day) : item.poolLeague) == grade);
             int leagueId = GetEnrolledLeagueId(day);
             return eligible.Count(item => item.poolLeague == leagueId);
         }

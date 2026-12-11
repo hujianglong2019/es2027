@@ -12,7 +12,7 @@ using Random = UnityEngine.Random;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningInjuries
+    internal sealed partial class LegacyOpeningInjuries
     {
         internal enum InjuryChannel { None, Mental, Physical }
         internal enum NoticeType { Deteriorated, Injured, Recovered }
@@ -27,11 +27,12 @@ namespace ESportsClub.Club
             internal float TrainingFactor { get; }
             internal float MatchAbilityFactor { get; }
             internal int RecoveryDays { get; }
+            internal bool Treated { get; }
 
             internal Health(float mental, float physical, InjuryChannel channel, int id, string name,
-                float training, float ability, int days) => (Mental, Physical, Channel, InjuryId, InjuryName,
-                    TrainingFactor, MatchAbilityFactor, RecoveryDays) =
-                (mental, physical, channel, id, name, training, ability, days);
+                float training, float ability, int days, bool treated = false) => (Mental, Physical, Channel, InjuryId, InjuryName,
+                    TrainingFactor, MatchAbilityFactor, RecoveryDays, Treated) =
+                (mental, physical, channel, id, name, training, ability, days, treated);
         }
 
         internal sealed class Notice
@@ -72,9 +73,10 @@ namespace ESportsClub.Club
             public InjuryChannel channel;
             public float mental, physical;
             public bool mentalWarningArmed, physicalWarningArmed, playedToday;
+            public long treatedTicks;
 
             internal PlayerState(int id) => (memberId, injuryId, channel, mental, physical, mentalWarningArmed,
-                physicalWarningArmed, playedToday) = (id, 0, InjuryChannel.None, 100f, 100f, false, false, false);
+                physicalWarningArmed, playedToday, treatedTicks) = (id, 0, InjuryChannel.None, 100f, 100f, false, false, false, 0L);
         }
 
         [Serializable]
@@ -98,6 +100,7 @@ namespace ESportsClub.Club
             public long openDayTicks;
             public PlayerState[] players;
             public NoticeState[] notices;
+            public Treatment[] treatments;
         }
 
         private sealed class OriginalRules
@@ -291,7 +294,7 @@ namespace ESportsClub.Club
             float dailyRecovery = (mental ? rules.MentalRecovery : rules.PhysicalRecovery) * rules.RecoveryMultiplier(finance);
             return new Health(state.mental, state.physical, state.channel, state.injuryId,
                 rules.Name(state.channel, state.injuryId), injury.Training, rules.InjuryAbility(state.channel),
-                (int)Math.Ceiling(missing / dailyRecovery));
+                (int)Math.Ceiling(missing / dailyRecovery), state.treatedTicks != 0);
         }
 
         internal void RecordSeries(LegacyOpeningLeague.PlayerFixture fixture)
@@ -356,13 +359,7 @@ namespace ESportsClub.Club
                 float recover = rules.RecoveryMultiplier(finance);
                 state.mental = Math.Min(100f, state.mental + rules.MentalRecovery * recover);
                 state.physical = Math.Min(100f, state.physical + rules.PhysicalRecovery * recover);
-                if ((state.channel == InjuryChannel.Mental && state.mental >= 100f) ||
-                    (state.channel == InjuryChannel.Physical && state.physical >= 100f))
-                {
-                    AddNotice(member, delivery, NoticeType.Recovered, state.channel, state.injuryId);
-                    state.channel = InjuryChannel.None;
-                    state.injuryId = 0;
-                }
+                RecoverIfReady(member, ref state, delivery);
             }
 
             if (state.mentalWarningArmed && rules.PoorCondition(InjuryChannel.Mental, state.mental))
@@ -378,6 +375,18 @@ namespace ESportsClub.Club
             state.mentalWarningArmed |= state.mental > 90f;
             state.physicalWarningArmed |= state.physical > 90f;
             state.playedToday = false;
+        }
+
+        private void RecoverIfReady(Member member, ref PlayerState state, DateTime day)
+        {
+            if ((state.channel == InjuryChannel.Mental && state.mental >= 100f) ||
+                (state.channel == InjuryChannel.Physical && state.physical >= 100f))
+            {
+                AddNotice(member, day, NoticeType.Recovered, state.channel, state.injuryId);
+                state.channel = InjuryChannel.None;
+                state.injuryId = 0;
+                state.treatedTicks = 0;
+            }
         }
 
         private void CheckMatchInjury(Member member, ref PlayerState state, DateTime delivery)
@@ -428,14 +437,16 @@ namespace ESportsClub.Club
             openDayTicks = openDay.Ticks,
             players = league.AllPlayerMembers.Select(member => member.Id).Where(players.ContainsKey).OrderBy(id => id)
                 .Select(id => players[id]).ToArray(),
-            notices = notices.Select(notice => new NoticeState(notice)).ToArray()
+            notices = notices.Select(notice => new NoticeState(notice)).ToArray(),
+            treatments = treatments.ToArray()
         };
 
         internal void Restore(Saved saved, DateTime day)
         {
-            if (players.Count != 0 || notices.Count != 0 || openDay != league.OpeningDate)
+            if (players.Count != 0 || notices.Count != 0 || treatments.Count != 0 || openDay != league.OpeningDate)
                 throw new InvalidOperationException("Restore player conditions into a fresh opening club.");
-            if (saved == null || (saved.openDayTicks == 0 && (saved.players?.Length ?? 0) == 0 && (saved.notices?.Length ?? 0) == 0))
+            if (saved == null || (saved.openDayTicks == 0 && (saved.players?.Length ?? 0) == 0 &&
+                (saved.notices?.Length ?? 0) == 0 && (saved.treatments?.Length ?? 0) == 0))
             {
                 openDay = day.Date;
                 return;
@@ -446,6 +457,7 @@ namespace ESportsClub.Club
             {
                 if (!roster.Contains(row.memberId) || !ValidCondition(row.mental) || !ValidCondition(row.physical) ||
                     !ValidInjury(row.channel, row.injuryId, row.channel == InjuryChannel.None) ||
+                    (row.treatedTicks != 0 && row.injuryId == 0) ||
                     !players.TryAdd(row.memberId, row))
                     throw new InvalidDataException("Invalid saved player condition.");
             }
@@ -462,6 +474,7 @@ namespace ESportsClub.Club
                 notices.Add(new Notice(delivered, row.memberId, row.memberName, row.type, row.channel, row.injuryId)
                     { IsRead = row.read, IsAcknowledged = row.acknowledged });
             }
+            RestoreTreatments(saved.treatments);
         }
 
         private DateTime SavedDay(long ticks, DateTime latest)

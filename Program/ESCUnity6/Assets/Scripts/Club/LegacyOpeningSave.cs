@@ -190,6 +190,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeague.ContractReminder[] contractReminders;
             public LegacyOpeningLeague.SavedOutgoingSale[] outgoingSales;
             public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
+            public long publicFreeMarketPhaseTicks;
             public LegacyOpeningLeague.SavedAiFreeAgentSigning[] aiFreeAgentSignings;
             public LegacyOpeningLeague.SavedAiReserveDeal[] aiReserveDeals;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
@@ -438,6 +439,7 @@ namespace ESportsClub.Club
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
+                league.RestoreAiPublicMarketPhases(publicFreeMarketPhaseTicks, day);
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
                 if (recruitment is { Length: > 0 })
@@ -539,10 +541,9 @@ namespace ESportsClub.Club
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
+                league.RestoreAiPublicMarketPhases(publicFreeMarketPhaseTicks, day);
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
-                if (recruitment is { Length: > 0 })
-                    league.Recruitment.Restore(recruitment, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
                 RestoreFpsSeasonJournals(league, day);
                 league.FinishAiRetirementReplay(day);
@@ -575,11 +576,18 @@ namespace ESportsClub.Club
             private void RestoreFpsSeasonJournals(LegacyOpeningLeague league, DateTime day)
             {
                 var transfers = contractMarket ?? Array.Empty<LegacyOpeningContractMarket.Record>();
-                int consumed = 0;
+                var signings = recruitment ?? Array.Empty<LegacyOpeningRecruitment.Entry>();
+                int consumed = 0, signed = 0;
 
                 DateTime ReplayRosterThrough(DateTime last)
                 {
                     DateTime end = day < last ? day : last;
+                    int firstSigning = signed;
+                    while (signed < signings.Length && signings[signed].signedTicks <= end.Ticks)
+                        signed++;
+                    if (signed > firstSigning)
+                        league.Recruitment.Restore(signings[firstSigning..signed], end);
+
                     int first = consumed;
                     while (consumed < transfers.Length && transfers[consumed].dayTicks <= end.Ticks)
                         consumed++;
@@ -606,9 +614,17 @@ namespace ESportsClub.Club
                 RestoreSeason(league.WinterSeasonStartDate, league.Summer2018StartDate, spring2018Playoffs, league.RestoreSpring2018Playoffs);
                 RestoreSeason(league.Summer2018StartDate, league.Spring2019StartDate, summer2018Playoffs, league.RestoreSummer2018Playoffs);
                 RestoreSeason(league.Spring2019StartDate, league.Summer2019StartDate, spring2019Playoffs, league.RestoreSpring2019Playoffs);
-                RestoreSeason(league.Summer2019StartDate, league.FpsCareerEndExclusive, summer2019Playoffs, league.RestoreSummer2019Playoffs);
-                if (consumed != transfers.Length)
-                    throw new InvalidDataException("An FPS transfer or renewal is outside the saved calendar.");
+                RestoreSeason(league.Summer2019StartDate, league.Spring2020StartDate, summer2019Playoffs, league.RestoreSummer2019Playoffs);
+                RestoreSeason(league.Spring2020StartDate, league.Summer2020StartDate, spring2020Playoffs, league.RestoreSpring2020Playoffs);
+                RestoreSeason(league.Summer2020StartDate, league.Spring2021StartDate, summer2020Playoffs, league.RestoreSummer2020Playoffs);
+                RestoreSeason(league.Spring2021StartDate, league.Summer2021StartDate, spring2021Playoffs, league.RestoreSpring2021Playoffs);
+                RestoreSeason(league.Summer2021StartDate, league.Spring2022StartDate, summer2021Playoffs, league.RestoreSummer2021Playoffs);
+                RestoreSeason(league.Spring2022StartDate, league.Summer2022StartDate, spring2022Playoffs, league.RestoreSpring2022Playoffs);
+                RestoreSeason(league.Summer2022StartDate, league.Spring2023StartDate, summer2022Playoffs, league.RestoreSummer2022Playoffs);
+                RestoreSeason(league.Spring2023StartDate, league.Summer2023StartDate, spring2023Playoffs, league.RestoreSpring2023Playoffs);
+                RestoreSeason(league.Summer2023StartDate, league.FpsCareerEndExclusive, summer2023Playoffs, league.RestoreSummer2023Playoffs);
+                if (consumed != transfers.Length || signed != signings.Length)
+                    throw new InvalidDataException("An FPS signing, transfer or renewal is outside the saved calendar.");
             }
         }
 
@@ -639,6 +655,14 @@ namespace ESportsClub.Club
                     summer2018Playoffs = league.CaptureSummer2018Playoffs(day),
                     spring2019Playoffs = league.CaptureSpring2019Playoffs(day),
                     summer2019Playoffs = league.CaptureSummer2019Playoffs(day),
+                    spring2020Playoffs = league.CaptureSpring2020Playoffs(day),
+                    summer2020Playoffs = league.CaptureSummer2020Playoffs(day),
+                    spring2021Playoffs = league.CaptureSpring2021Playoffs(day),
+                    summer2021Playoffs = league.CaptureSummer2021Playoffs(day),
+                    spring2022Playoffs = league.CaptureSpring2022Playoffs(day),
+                    summer2022Playoffs = league.CaptureSummer2022Playoffs(day),
+                    spring2023Playoffs = league.CaptureSpring2023Playoffs(day),
+                    summer2023Playoffs = league.CaptureSummer2023Playoffs(day),
                     contractReminders = league.CaptureContractReminders(),
                     contractMarket = league.CaptureContractMarket(),
                     outgoingSales = league.CaptureOutgoingSales(),
@@ -647,6 +671,7 @@ namespace ESportsClub.Club
                     contractDepartures = league.CaptureContractDepartures(),
                     retirementReports = league.CaptureRetirementReports(),
                     aiRetirements = league.CaptureAiRetirements(),
+                    publicFreeMarketPhaseTicks = league.CaptureAiPublicMarketPhases(),
                     aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                     aiReserveDeals = league.CaptureAiReserveDeals(),
                     matchMail = league.MatchMail.Capture(),
@@ -683,6 +708,7 @@ namespace ESportsClub.Club
                 retiredPlayers = league.CaptureRetiredPlayers(),
                 contractDepartures = league.CaptureContractDepartures(),
                 aiRetirements = league.CaptureAiRetirements(),
+                publicFreeMarketPhaseTicks = league.CaptureAiPublicMarketPhases(),
                 aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                 aiReserveDeals = league.CaptureAiReserveDeals(),
                 retirementReports = league.CaptureRetirementReports(),

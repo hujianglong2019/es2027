@@ -12,7 +12,7 @@ namespace ESportsClub.Club
         {
             Sponsorship, TournamentPrize, DiplomacyIncome,
             Payroll, Construction, Transfer, DiplomacyExpense,
-            MediaExpense, ProductRevenue, TransferIncome
+            MediaExpense, ProductRevenue, TransferIncome, Treatment
         }
 
         [Serializable]
@@ -79,6 +79,7 @@ namespace ESportsClub.Club
             Kind.MediaExpense => "媒体宣传",
             Kind.ProductRevenue => "周边收入",
             Kind.TransferIncome => "转会收入",
+            Kind.Treatment => "选手治疗",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 

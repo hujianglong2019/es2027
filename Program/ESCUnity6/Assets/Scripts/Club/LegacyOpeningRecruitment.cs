@@ -12,6 +12,10 @@ namespace ESportsClub.Club
         internal const int RosterLimit = 10;
         private const int SpecialMarketTarget = 5;
         internal const int FirstRetirementProspectSequence = 2000000;
+        // Separate from legacy opening, youth, retirement and reserve auction identities.
+        private const int AdditionalPoolSequence = 40000000;
+        private const int MarketGradeSequenceCapacity = 1000000;
+        private const int MarketGradeCount = 4;
 
         [Serializable]
         internal struct Entry
@@ -125,19 +129,32 @@ namespace ESportsClub.Club
         }
 
         private readonly LegacyOpeningLeague league;
+        private readonly LegacyOpeningConfig config;
         private readonly LegacyOpeningContracts contracts;
-        private readonly LegacyStarterRoster generator;
+        private readonly int gameSeed, unitySeed;
+        private readonly Pool primary;
+        private Pool[] gradePools;
         private readonly float salaryMultiplier;
         internal int PlayerImpression { get; }
         internal float SalaryMultiplier => salaryMultiplier;
-        private readonly List<Candidate> available = new();
-        private readonly Dictionary<int, Candidate> issuedMarket = new();
+        private readonly Dictionary<int, (Candidate Candidate, Pool Pool)> issuedMarket = new();
         private readonly List<Candidate> undiscoveredYouth = new();
         private readonly HashSet<int> generatedRetirementYouth = new();
         private readonly List<LegacyOpeningLeague.LeagueMember> reserves = new();
         private readonly List<Entry> signed = new();
         private DateTime marketDay;
-        private int nextCandidate;
+        private DateTime openAiDay;
+
+        private sealed class Pool
+        {
+            internal readonly LegacyStarterRoster Generator;
+            internal readonly List<Candidate> Available = new();
+            internal int Grade;
+            internal int NextSequence;
+
+            internal Pool(LegacyStarterRoster generator, int grade, int nextSequence) =>
+                (Generator, Grade, NextSequence) = (generator, grade, nextSequence);
+        }
 
         internal IReadOnlyList<LegacyOpeningLeague.LeagueMember> Reserves => reserves;
         internal OfferRules Rules => contracts.FreeAgentOffers;
@@ -148,31 +165,67 @@ namespace ESportsClub.Club
         internal LegacyOpeningRecruitment(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
         {
             this.league = league;
+            this.config = config;
+            this.gameSeed = gameSeed;
+            this.unitySeed = unitySeed;
             contracts = config.Contracts;
             PlayerImpression = contracts.FreeAgentOffers.OpeningImpression(new Random(gameSeed ^ 0x213997));
             salaryMultiplier = OfferRules.OpeningMultiplier(PlayerImpression);
             // Keep market visits and replenishment independent of the persisted opening lineup and match seeds.
-            generator = new LegacyStarterRoster(config, gameSeed ^ 0x2999999, unitySeed ^ 0x19999);
+            primary = new Pool(new LegacyStarterRoster(config, gameSeed ^ 0x2999999, unitySeed ^ 0x19999), 0, 0);
             marketDay = league.OpeningDate;
-            Refill();
+            Refill(primary, marketDay);
         }
 
         internal IReadOnlyList<Candidate> Market(DateTime day)
         {
             AdvanceThrough(day.Date);
-            return available;
+            return PoolForDay(day.Date, league.PublicMarketGrade(day)).Available;
         }
 
-        internal Candidate ResolveAiMarketCandidate(int sequence, DateTime since, DateTime day)
+        internal void BeginAiMarketDay(DateTime day)
         {
-            if (day >= marketDay)
-                AdvanceThrough(day);
-            return issuedMarket.TryGetValue(sequence, out var candidate) && candidate.AvailableSince == since &&
-                candidate.Expires > day && !signed.Any(entry => entry.candidate == sequence)
-                ? candidate : null;
+            if (!league.UsesAiPublicMarketPhases(day))
+                return;
+            if (openAiDay == day)
+                return;
+            if (openAiDay != default || marketDay >= day)
+                throw new InvalidOperationException("The daily AI market phase must run before the public market is refreshed.");
+            AdvanceThrough(day.AddDays(-1));
+            EnsureGradePools();
+            openAiDay = day;
         }
 
-        internal void RemoveAiMarketCandidate(Candidate candidate) => available.Remove(candidate);
+        internal IReadOnlyList<Candidate> MarketForAi(DateTime day, int grade)
+        {
+            if (!league.UsesAiPublicMarketPhases(day))
+                return grade == league.PublicMarketGrade(day) ? Market(day) : Array.Empty<Candidate>();
+            BeginAiMarketDay(day);
+            return PoolForDay(day, grade).Available;
+        }
+
+        internal void FinishAiMarketDay(DateTime day)
+        {
+            if (openAiDay != day)
+                return;
+            openAiDay = default;
+            AdvanceThrough(day);
+        }
+
+        internal Candidate ResolveAiMarketCandidate(int sequence, DateTime since, DateTime day, int grade)
+        {
+            bool phased = league.UsesAiPublicMarketPhases(day);
+            if (openAiDay != day && day >= marketDay)
+                AdvanceThrough(day);
+            if (!issuedMarket.TryGetValue(sequence, out var issued) || issued.Candidate.AvailableSince != since ||
+                signed.Any(entry => entry.candidate == sequence))
+                return null;
+            return phased
+                ? since < day && issued.Pool.Grade == grade && issued.Candidate.Expires >= day ? issued.Candidate : null
+                : issued.Candidate.Expires > day ? issued.Candidate : null;
+        }
+
+        internal void RemoveAiMarketCandidate(Candidate candidate) => issuedMarket[candidate.Sequence].Pool.Available.Remove(candidate);
 
         internal IReadOnlyList<Candidate> UndiscoveredYouth(DateTime day)
         {
@@ -185,22 +238,64 @@ namespace ESportsClub.Club
         {
             if (day < marketDay)
                 throw new InvalidOperationException("The free market date cannot move backwards.");
+            if (openAiDay != default && day >= openAiDay)
+                throw new InvalidOperationException("The public market can be refreshed after the daily AI phase finishes.");
             while (marketDay < day)
             {
-                marketDay = marketDay.AddDays(1);
+                DateTime next = marketDay.AddDays(1);
+                bool phased = league.UsesAiPublicMarketPhases(next);
+                if (phased)
+                    EnsureGradePools();
+                marketDay = next;
                 AddRetirementYouth();
-                // EMTransferManager replenishes before removing candidates whose recycle timer is up.
-                Refill();
-                RemoveUnavailableMarketCandidates();
+                if (phased)
+                    foreach (var pool in gradePools)
+                    {
+                        // The preloaded AI journal consumes these before the original post-AI refill.
+                        RemoveAiClaims(pool, marketDay);
+                        Refill(pool, marketDay);
+                        Expire(pool, marketDay);
+                    }
+                else
+                {
+                    // Preserve previously recorded candidate sequences by replaying the old order.
+                    Refill(primary, marketDay);
+                    Expire(primary, marketDay);
+                    RemoveAiClaims(primary, marketDay);
+                }
                 undiscoveredYouth.RemoveAll(candidate => candidate.Expires <= marketDay ||
                     league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay));
             }
             AddRetirementYouth();
-            RemoveUnavailableMarketCandidates();
+            if (gradePools == null)
+                RemoveAiClaims(primary, marketDay);
         }
 
-        private void RemoveUnavailableMarketCandidates() => available.RemoveAll(candidate => candidate.Expires <= marketDay ||
-            league.WasPublicFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay));
+        private void RemoveAiClaims(Pool pool, DateTime day) => pool.Available.RemoveAll(candidate =>
+            league.WasPublicFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), day));
+
+        private static void Expire(Pool pool, DateTime day) => pool.Available.RemoveAll(candidate => candidate.Expires <= day);
+
+        private Pool PoolForDay(DateTime day, int grade) =>
+            !league.UsesAiPublicMarketPhases(day) ? primary :
+            grade >= 1 && grade <= MarketGradeCount ? gradePools[grade - 1] :
+            throw new ArgumentOutOfRangeException(nameof(grade));
+
+        private void EnsureGradePools()
+        {
+            if (gradePools != null)
+                return;
+            // A pre-cutover save has one continuous pool. Preserve it for its last visible grade.
+            primary.Grade = league.PublicMarketGrade(marketDay);
+            gradePools = new Pool[MarketGradeCount];
+            for (int grade = 1; grade <= gradePools.Length; grade++)
+            {
+                int seed = grade * 397;
+                gradePools[grade - 1] = grade == primary.Grade ? primary :
+                    new Pool(new LegacyStarterRoster(config, gameSeed ^ 0x2999999 ^ seed, unitySeed ^ 0x19999 ^ seed),
+                        grade, AdditionalPoolSequence + grade * MarketGradeSequenceCapacity);
+            }
+        }
 
         private void AddRetirementYouth()
         {
@@ -215,17 +310,18 @@ namespace ESportsClub.Club
             }
         }
 
-        private void Refill()
+        private void Refill(Pool pool, DateTime day)
         {
-            int special = available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999 &&
-                !league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay)) +
-                league.SpecialReleasedFreeAgentsAtRefill(marketDay);
+            int special = pool.Available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999 &&
+                (pool.Grade == 0 || league.PublicMarketGrade(candidate.AvailableSince) == pool.Grade) &&
+                !league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), day)) +
+                league.SpecialReleasedFreeAgentsAtRefill(day, pool.Grade);
             while (special < SpecialMarketTarget)
             {
-                var (player, lifetime) = generator.CreateFreeAgent();
-                var candidate = new Candidate(nextCandidate++, player, marketDay, marketDay.AddDays(lifetime));
-                issuedMarket.Add(candidate.Sequence, candidate);
-                available.Add(candidate);
+                var (player, lifetime) = pool.Generator.CreateFreeAgent();
+                var candidate = new Candidate(pool.NextSequence++, player, day, day.AddDays(lifetime));
+                issuedMarket.Add(candidate.Sequence, (candidate, pool));
+                pool.Available.Add(candidate);
                 special++;
             }
         }
@@ -262,7 +358,7 @@ namespace ESportsClub.Club
                 league.PlayerTeam.Id, player, offer.Terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
                 new Dictionary<int, float>());
             league.RegisterPlayerRecruit(member);
-            available.Remove(candidate);
+            RemoveAiMarketCandidate(candidate);
             completedSignings.Add(new LegacyOpeningTransferHistory.Entry(member, day, null, offer.SigningFee));
             signed.Add(new Entry
             {
@@ -282,7 +378,7 @@ namespace ESportsClub.Club
         {
             if (entries == null || entries.Length == 0)
                 return;
-            if (entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedDepartureCapacity(day))
+            if (signed.Count + entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedDepartureCapacity(day))
                 throw new InvalidDataException("The saved opening roster exceeds the original team limit.");
             foreach (Entry entry in entries)
             {

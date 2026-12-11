@@ -91,10 +91,34 @@ namespace ESportsClub.Editor
             return (league, delivery, member.Id);
         }
 
-        private static (LegacyOpeningLeague League, LegacyOpeningLeague.LeagueMember Member,
-            DateTime MatchDay, DateTime NextMatch, string Channel, int Seed) PlayNativeFixture()
+        internal static (LegacyOpeningLeague League, DateTime Day, int MemberId, DateTime Followup) CreateHealthTreatmentFixture(DateTime earliest)
         {
-            var scenario = FindNaturalInjuryFixture();
+            var (league, member, matchDay, _, _, seed) = PlayNativeFixture(earliest);
+            DateTime delivery = matchDay.AddDays(1);
+            Invoke(Read(league, "Injuries"), "AdvanceTo", delivery);
+            return (league, delivery, member.Id, GetFollowupInjuryMatch(league, member.Id, matchDay, seed));
+        }
+
+        internal static DateTime PlayFollowupHealthTreatmentFixture(LegacyOpeningLeague league, DateTime day, int memberId)
+        {
+            var injuries = Read(league, "Injuries");
+            Invoke(injuries, "AdvanceTo", day);
+            var players = (IDictionary)Read(injuries, "players");
+            var row = players[memberId];
+            var rowType = row.GetType();
+            rowType.GetField("mental").SetValue(row, 12f);
+            rowType.GetField("physical").SetValue(row, 12f);
+            players[memberId] = row;
+            PlayHealthFixture(league, day);
+            var delivery = day.AddDays(1);
+            Invoke(injuries, "AdvanceTo", delivery);
+            return delivery;
+        }
+
+        private static (LegacyOpeningLeague League, LegacyOpeningLeague.LeagueMember Member,
+            DateTime MatchDay, DateTime NextMatch, string Channel, int Seed) PlayNativeFixture(DateTime? earliest = null)
+        {
+            var scenario = FindNaturalInjuryFixture(earliest);
             var (league, member, matchDay, _, _, _) = scenario;
             var injuries = Read(league, "Injuries");
             var healthy = Invoke(injuries, "GetHealth", member.Id);
@@ -102,13 +126,7 @@ namespace ESportsClub.Editor
                 Read<float>(healthy, "MatchAbilityFactor") == 1f, "A new career must start healthy.");
             SeedLowCondition(injuries, member.Id, matchDay);
 
-            var input = DraftInput(league, matchDay);
-            LegacyOpeningMobaMatchRunResult? result = null;
-            var runner = LegacyMobaNativeRunner.Run(input, completed => result = completed);
-            while (runner.MoveNext()) { }
-            Require(result.HasValue && result.Value.Statistics != null &&
-                league.TryRecordMobaResult(input, result.Value.Clock, result.Value.Player, result.Value.Opponent, result.Value.Statistics),
-                "Use a completed native fixture to update the health model.");
+            var (input, result) = PlayHealthFixture(league, matchDay);
             var afterMatch = Invoke(injuries, "GetHealth", member.Id);
             float ageFactor = Math.Max(0f, 1f - 0.2f * Math.Max(0, matchDay.Year - member.Draft.PlayerIdentity.BirthDate.Year - 23));
             float Remaining(float endurance) => Math.Max(0f, 12f - (4f + 6f * (100f - ageFactor * endurance) / 100f));
@@ -116,9 +134,22 @@ namespace ESportsClub.Editor
                 Close(Read<float>(afterMatch, "Physical"), Remaining(member.Draft.BodyEndurance)) &&
                 Read<int>(afterMatch, "InjuryId") == 0,
                 "A settled level-two BO1 spends the original age-adjusted health cost without rolling during the match.");
-            Require(!league.TryRecordMobaResult(input, result.Value.Clock, result.Value.Player, result.Value.Opponent, result.Value.Statistics),
+            Require(!league.TryRecordMobaResult(input, result.Clock, result.Player, result.Opponent, result.Statistics),
                 "A repeat completion must not spend health twice.");
             return scenario;
+        }
+
+        private static (LegacyOpeningMobaMatchInput, LegacyOpeningMobaMatchRunResult) PlayHealthFixture(
+            LegacyOpeningLeague league, DateTime matchDay)
+        {
+            var input = DraftInput(league, matchDay);
+            LegacyOpeningMobaMatchRunResult? result = null;
+            var runner = LegacyMobaNativeRunner.Run(input, completed => result = completed);
+            while (runner.MoveNext()) { }
+            Require(result.HasValue && result.Value.Statistics != null &&
+                league.TryRecordMobaResult(input, result.Value.Clock, result.Value.Player, result.Value.Opponent, result.Value.Statistics),
+                "Use a completed native fixture to update the health model.");
+            return (input, result.Value);
         }
 
         private static void VerifyTraining(LegacyOpeningLeague league, int memberId, DateTime day, float expectedFactor)
@@ -143,14 +174,14 @@ namespace ESportsClub.Editor
         }
 
         private static (LegacyOpeningLeague League, LegacyOpeningLeague.LeagueMember Member,
-            DateTime MatchDay, DateTime NextMatch, string Channel, int Seed) FindNaturalInjuryFixture()
+            DateTime MatchDay, DateTime NextMatch, string Channel, int Seed) FindNaturalInjuryFixture(DateTime? earliest)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Injury Validation", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var state = Random.state;
             try
             {
-                for (int seed = 38467; seed < 38475; seed++)
+                for (int seed = 38467; seed < (earliest.HasValue ? 38520 : 38475); seed++)
                 {
                     var league = new LegacyOpeningLeague(config, identity, 17729, seed);
                     league.SelectLeague(config.LeagueId);
@@ -160,12 +191,13 @@ namespace ESportsClub.Editor
                     for (int round = 0; round < rounds.Length - 1; round++)
                         foreach (var member in roster)
                         {
-                            int ordinal = (rounds[round] - league.OpeningDate).Days;
-                            Random.InitState(unchecked(seed * 397 ^ member.Id * 1664525 ^ ordinal * 1013904223));
-                            if (Random.Range(0f, 1f) < 1f / 60f)
-                                return (league, member, rounds[round], rounds[round + 1], "Mental", seed);
-                            if (Random.Range(0f, 1f) < 1f / 60f)
-                                return (league, member, rounds[round], rounds[round + 1], "Physical", seed);
+                            if (earliest.HasValue && rounds[round] < earliest.Value)
+                                continue;
+
+                            string channel = InjuryRoll(league, member.Id, rounds[round], seed);
+                            if (channel != null && (!earliest.HasValue ||
+                                GetFollowupInjuryMatch(league, member.Id, rounds[round], seed) != default))
+                                return (league, member, rounds[round], rounds[round + 1], channel, seed);
                         }
                 }
             }
@@ -174,6 +206,29 @@ namespace ESportsClub.Editor
                 Random.state = state;
             }
             throw new InvalidOperationException("No scheduled fixture exercises the original low-condition injury probability.");
+        }
+
+        private static DateTime GetFollowupInjuryMatch(LegacyOpeningLeague league, int memberId, DateTime first, int seed)
+        {
+            var state = Random.state;
+            try
+            {
+                return league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct().FirstOrDefault(day =>
+                    day >= first.AddDays(40) && InjuryRoll(league, memberId, day, seed) != null);
+            }
+            finally
+            {
+                Random.state = state;
+            }
+        }
+
+        private static string InjuryRoll(LegacyOpeningLeague league, int memberId, DateTime day, int seed)
+        {
+            int ordinal = (day - league.OpeningDate).Days;
+            Random.InitState(unchecked(seed * 397 ^ memberId * 1664525 ^ ordinal * 1013904223));
+            if (Random.Range(0f, 1f) < 1f / 60f)
+                return "Mental";
+            return Random.Range(0f, 1f) < 1f / 60f ? "Physical" : null;
         }
 
         private static void SeedLowCondition(object injuries, int memberId, DateTime day)

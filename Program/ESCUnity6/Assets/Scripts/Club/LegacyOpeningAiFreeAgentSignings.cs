@@ -12,7 +12,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct SavedAiFreeAgentSigning
         {
-            public int clubId, replacementId, memberId;
+            public int clubId, replacementId, memberId, poolGrade;
             public long dayTicks, freeSinceTicks, price;
             public bool youth;
             public AiFreeAgentSource source;
@@ -36,10 +36,17 @@ namespace ESportsClub.Club
             day = day.Date;
             if (Stage != OpeningStage.Confirmed || day <= OpeningDate || day <= aiPublicSigningChecksThrough)
                 return;
-            aiPublicSigningChecksThrough = day;
+            var market = UsesAiPublicMarketPhases(day) ? Recruitment : null;
+            market?.BeginAiMarketDay(day);
             AdvanceDailyAiPublicSignings(day);
-            if (!TryGetClosedWindow(day, out var window))
-                return;
+            if (TryGetClosedWindow(day, out var window))
+                FillAiClosingVacancies(day, window);
+            market?.FinishAiMarketDay(day);
+            aiPublicSigningChecksThrough = day;
+        }
+
+        private void FillAiClosingVacancies(DateTime day, DateTime window)
+        {
             var seats = AiMarketVacancies(window, day).GroupBy(item => item.ClubId).ToArray();
             if (seats.Length == 0)
                 return;
@@ -57,20 +64,26 @@ namespace ESportsClub.Club
                 int competition = RegisteredTransferLeague(club.Key, day);
                 if (competition == 0)
                     continue;
+                int grade = PublicMarketLeagueGrade(competition);
                 int boughtFromPlayer = outgoingSales.Count(item => item.Sold && item.buyerId == club.Key && item.closedTicks >= window.Ticks);
-                var roster = GetAiRosterOn(GetMatchTeam(club.Key), day);
-                foreach (var vacancy in club.Where(item => roster.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == item.PlayerId) &&
-                    !IsAiPendingRetirement(item.PlayerId, day)).Skip(boughtFromPlayer))
+                var team = GetMatchTeam(club.Key);
+                bool HasReserve(int memberId) => GetAiRosterOn(team, day).Members
+                    .Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == memberId);
+                var vacancies = club.Where(item => HasReserve(item.PlayerId) &&
+                    !IsAiPendingRetirement(item.PlayerId, day)).Skip(boughtFromPlayer).ToArray();
+                foreach (var vacancy in vacancies)
                 {
-                    var eligible = pool.Where(item => item.League == competition).ToArray();
-                    var publicPool = IsSamePublicMarketGrade(club.Key, day)
-                        ? Recruitment.Market(day).ToArray() : Array.Empty<LegacyOpeningRecruitment.Candidate>();
-                    if (eligible.Length + publicPool.Length == 0)
+                    // An earlier closing signing may have promoted this reserve to the starting lineup.
+                    if (!HasReserve(vacancy.PlayerId))
+                        continue;
+                    var eligible = pool.Where(item => IsFreeAgentPoolForClub(item.League, competition, day)).ToArray();
+                    var publicPool = Recruitment.MarketForAi(day, grade);
+                    if (eligible.Length + publicPool.Count == 0)
                         break;
-                    int index = LegacyStarterRoster.Next(random, 0, eligible.Length + publicPool.Length);
+                    int index = LegacyStarterRoster.Next(random, 0, eligible.Length + publicPool.Count);
                     if (index >= eligible.Length)
                     {
-                        SignPublicAiCandidate(club.Key, vacancy.PlayerId, publicPool[index - eligible.Length], day,
+                        SignPublicAiCandidate(club.Key, vacancy.PlayerId, publicPool[index - eligible.Length], day, grade,
                             AiFreeAgentSource.PublicClosing);
                     }
                     else
@@ -129,7 +142,7 @@ namespace ESportsClub.Club
                 DiscardReplayedPlayerRegistration(memberId);
                 departure = contractDepartures[^1];
             }
-            if (departure.RecyclesOn < day || ReleasedLeague(departure) != competition)
+            if (departure.RecyclesOn < day || !IsFreeAgentPoolForClub(ReleasedLeague(departure), competition, day))
                 throw new InvalidDataException("The released player is no longer in the signing club's free-agent pool.");
             return departure.Member;
         }
@@ -145,7 +158,8 @@ namespace ESportsClub.Club
                         item.ClubId == entry.clubId && item.PlayerId == entry.replacementId) ||
                         !GetAiRosterOn(GetMatchTeam(entry.clubId), day).Members.Skip(LegacyOpeningMobaTactics.StarterCount)
                             .Any(member => member.Id == entry.replacementId))))
-                throw new InvalidDataException("The saved free-agent signing does not match an AI reserve vacancy.");
+                throw new InvalidDataException($"The {entry.source} signing for club {entry.clubId} on {day:yyyy-MM-dd} " +
+                    $"does not match reserve vacancy {entry.replacementId} for candidate {entry.memberId}.");
 
             int seasons = new Random(unchecked(unitySeed ^ entry.memberId ^ (int)entry.dayTicks)).Next(1, 5);
             var contracts = GetTransferSellerConfig(entry.clubId).Contracts;
@@ -153,8 +167,11 @@ namespace ESportsClub.Club
             LegacyOpeningRecruitment.Candidate publicCandidate = null;
             if (entry.source != AiFreeAgentSource.Hidden)
             {
-                publicCandidate = Recruitment.ResolveAiMarketCandidate(entry.memberId - RecruitedMemberId(0), since, day);
-                if (publicCandidate == null || !IsSamePublicMarketGrade(entry.clubId, day) ||
+                bool phased = UsesAiPublicMarketPhases(day);
+                int grade = PublicMarketLeagueGrade(competition);
+                publicCandidate = Recruitment.ResolveAiMarketCandidate(entry.memberId - RecruitedMemberId(0), since, day, grade);
+                if (publicCandidate == null || (phased ? entry.poolGrade != grade :
+                        entry.poolGrade != 0 || grade != PublicMarketGrade(day)) ||
                     entry.price != contracts.PlayerValue(publicCandidate.Player) / 2)
                     throw new InvalidDataException("The saved AI signing does not match an available public free agent.");
                 var draft = publicCandidate.Player;
@@ -163,7 +180,8 @@ namespace ESportsClub.Club
             }
             else if (entry.youth)
             {
-                var source = YouthPool().FirstOrDefault(item => item.Id == entry.memberId && item.Day == since && item.League == competition);
+                var source = YouthPool().FirstOrDefault(item => item.Id == entry.memberId && item.Day == since &&
+                    IsFreeAgentPoolForClub(item.League, competition, day));
                 if (source.Id == 0)
                     throw new InvalidDataException("The saved AI signing does not match a regenerated player.");
                 var (draft, lifetime) = GeneratePlayerRetirementYouth(source.Origin, source.Template, since);
@@ -202,7 +220,8 @@ namespace ESportsClub.Club
                     !Enum.IsDefined(typeof(AiFreeAgentSource), item.source) ||
                     !claimed.Add((item.memberId, item.freeSinceTicks)) ||
                     (daily ? item.replacementId != 0 : item.replacementId <= 0 || !seats.Add(item.replacementId)) ||
-                    (item.source == AiFreeAgentSource.Hidden ? item.price != 0 : item.youth || item.price < 0) ||
+                    (item.source == AiFreeAgentSource.Hidden ? item.price != 0 || item.poolGrade != 0 :
+                        item.youth || item.price < 0 || item.poolGrade is < 0 or > 4) ||
                     item.dayTicks < previous || item.dayTicks > checkpoint.Ticks || item.dayTicks % TimeSpan.TicksPerDay != 0 ||
                     item.freeSinceTicks < OpeningDate.Ticks || item.freeSinceTicks > item.dayTicks ||
                     item.freeSinceTicks % TimeSpan.TicksPerDay != 0)

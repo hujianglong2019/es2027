@@ -87,8 +87,9 @@ namespace ESportsClub.Editor
             var course = InvokeRetirement(training, "GetActive", memberId);
             var plan = (LegacyOpeningCoachOptions.TrainingPlan)RetireProperty(course, "Definition");
             var font = parent.GetComponentInChildren<Text>()?.font ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var healthView = ConstructPlayerStatusPanel("LegacyOpeningHealthView", parent, font, (Action)(() => { }));
-            InvokeRetirement(healthView, "Show", league);
+            var healthView = ConstructPlayerStatusPanel("LegacyOpeningHealthView", parent, font,
+                (Action)(() => { }), (Action)(() => { }));
+            InvokeRetirement(healthView, "Show", league, day);
             var diagnosis = parent.GetComponentsInChildren<Text>().Single(label => label.name == "Health Injury Name");
             var recovery = parent.GetComponentsInChildren<Text>().Single(label => label.name == "Health Recovery Days");
             Require(diagnosis.text == injuryName && recovery.text == recoveryDays + "天",
@@ -103,7 +104,7 @@ namespace ESportsClub.Editor
                 "The active plan must display its exact source atlas sprite after reload.");
             Require((bool)InvokeRetirement(training, "TryStop", memberId, day), "The active course can be stopped.");
             InvokeRetirement(injuries, "AdvanceTo", day.AddDays(recoveryDays));
-            InvokeRetirement(healthView, "Show", league);
+            InvokeRetirement(healthView, "Show", league, day.AddDays(recoveryDays));
             InvokeRetirement(trainingView, "Show", league, day.AddDays(recoveryDays));
             parent.GetComponentsInChildren<Button>().Single(button => button.name == $"Training Member {memberIndex}").onClick.Invoke();
             Require(!diagnosis.gameObject.activeInHierarchy && !recovery.gameObject.activeInHierarchy && !icon.gameObject.activeInHierarchy,

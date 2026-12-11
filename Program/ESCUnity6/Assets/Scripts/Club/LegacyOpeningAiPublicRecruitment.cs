@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using ESportsClub.Configuration;
 using UnityEngine;
@@ -12,6 +13,20 @@ namespace ESportsClub.Club
         private static readonly string[] MobaStarterRoles = { "Top", "Jungle", "Mid", "Adc", "Support" };
         private static readonly Lazy<((float MaximumLoss, float Chance)[] Levels, float MinimumDifference)> PublicRecruitmentRules =
             new(LoadAiPublicRecruitmentRules);
+        private DateTime? aiPublicMarketPhasesFrom;
+        private DateTime AiPublicMarketPhasesFrom => aiPublicMarketPhasesFrom ?? OpeningDate.AddDays(1);
+
+        internal long CaptureAiPublicMarketPhases() => AiPublicMarketPhasesFrom.Ticks;
+
+        internal void RestoreAiPublicMarketPhases(long savedTicks, DateTime checkpoint)
+        {
+            if (savedTicks != 0 && (savedTicks <= OpeningDate.Ticks || savedTicks > checkpoint.Date.AddDays(1).Ticks ||
+                savedTicks % TimeSpan.TicksPerDay != 0))
+                throw new InvalidDataException("Invalid public free-agent market phase date.");
+            aiPublicMarketPhasesFrom = savedTicks == 0 ? checkpoint.Date.AddDays(1) : new DateTime(savedTicks);
+        }
+
+        internal bool UsesAiPublicMarketPhases(DateTime day) => day.Date >= AiPublicMarketPhasesFrom;
 
         private static ((float MaximumLoss, float Chance)[] Levels, float MinimumDifference) LoadAiPublicRecruitmentRules()
         {
@@ -31,25 +46,24 @@ namespace ESportsClub.Club
             return (levels, (float)LegacyOpeningConfig.Number(minimum, "value", path));
         }
 
-        private int PublicMarketGrade(DateTime day) =>
-            LeagueOptions.FirstOrDefault(option => option.Id == GetEnrolledLeagueId(day))?.Level ?? 0;
+        internal int PublicMarketGrade(DateTime day) => PublicMarketLeagueGrade(GetEnrolledLeagueId(day));
 
-        private bool IsSamePublicMarketGrade(int clubId, DateTime day)
-        {
-            int competition = RegisteredTransferLeague(clubId, day);
-            int grade = PublicMarketGrade(day);
-            return grade > 0 && AiRetirementLeagues().Any(league =>
-                league.Definition.LeagueId == competition && league.Definition.Level == grade);
-        }
+        private int PublicMarketLeagueGrade(int competition) =>
+            LeagueOptions.FirstOrDefault(option => option.Id == competition)?.Level ??
+            AiRetirementLeagues().FirstOrDefault(league => league.Definition.LeagueId == competition).Definition?.Level ?? 0;
 
-        private IEnumerable<(LeagueTeam Team, DateTime Baseline)> DailyAiPublicClubs(DateTime day)
+        private bool IsFreeAgentPoolForClub(int poolLeague, int clubLeague, DateTime day) =>
+            UsesAiPublicMarketPhases(day)
+                ? PublicMarketLeagueGrade(poolLeague) == PublicMarketLeagueGrade(clubLeague)
+                : poolLeague == clubLeague;
+
+        private IEnumerable<(LeagueTeam Team, DateTime Baseline, int Grade)> DailyAiPublicClubs(DateTime day)
         {
             int grade = PublicMarketGrade(day);
-            if (grade <= 0)
-                yield break;
+            bool phased = UsesAiPublicMarketPhases(day);
             foreach (var (division, world) in AiRetirementLeagues())
             {
-                if (division.Level != grade)
+                if (!phased && division.Level != grade)
                     continue;
                 var schedule = GetAiRetirementFixtures(division, world, day);
                 var clubs = GetSignedClubIds(schedule).ToArray();
@@ -60,14 +74,14 @@ namespace ESportsClub.Club
                     continue;
                 int season = schedule[0].SeasonId / 1000 % 1000;
                 DateTime baseline = new DateTime(day.Year, 1, 1).AddDays(division.SeasonStartDays[season] - 1);
-                yield return (team, baseline);
+                yield return (team, baseline, division.Level);
             }
         }
 
         private void AdvanceDailyAiPublicSignings(DateTime day)
         {
             var rules = PublicRecruitmentRules.Value;
-            foreach (var (team, baseline) in DailyAiPublicClubs(day))
+            foreach (var (team, baseline, grade) in DailyAiPublicClubs(day))
             {
                 // The original uses a fresh random source here. Use a stable daily sample for career replay.
                 var random = AuctionRandom(day, team.Id ^ 0x563);
@@ -82,25 +96,26 @@ namespace ESportsClub.Club
                     float chance = rules.Levels.FirstOrDefault(entry => loss <= entry.MaximumLoss).Chance;
                     if (chance <= 0 || random.NextDouble() > chance)
                         continue;
-                    var candidate = Recruitment.Market(day)
+                    var candidate = Recruitment.MarketForAi(day, grade)
                         .Where(item => item.Player.Positions[0] == current.Positions[0])
                         .Select(item => (Candidate: item, Difference: AiPlayerDifference(item.Player, current)))
                         .Where(item => item.Difference >= rules.MinimumDifference)
                         .OrderByDescending(item => item.Difference).FirstOrDefault().Candidate;
                     if (candidate != null)
-                        SignPublicAiCandidate(team.Id, 0, candidate, day, AiFreeAgentSource.PublicDaily);
+                        SignPublicAiCandidate(team.Id, 0, candidate, day, grade, AiFreeAgentSource.PublicDaily);
                 }
             }
         }
 
         private void SignPublicAiCandidate(int clubId, int replacement, LegacyOpeningRecruitment.Candidate candidate,
-            DateTime day, AiFreeAgentSource source)
+            DateTime day, int grade, AiFreeAgentSource source)
         {
             var contracts = GetTransferSellerConfig(clubId).Contracts;
             RegisterAiFreeAgentSigning(new SavedAiFreeAgentSigning
             {
                 clubId = clubId, replacementId = replacement, memberId = RecruitedMemberId(candidate.Sequence),
                 dayTicks = day.Ticks, freeSinceTicks = candidate.AvailableSince.Ticks, source = source,
+                poolGrade = UsesAiPublicMarketPhases(day) ? grade : 0,
                 // A generated free agent has no listing fee. EMTeam records player value / 2 + TransactionFee.
                 price = contracts.PlayerValue(candidate.Player) / 2
             });

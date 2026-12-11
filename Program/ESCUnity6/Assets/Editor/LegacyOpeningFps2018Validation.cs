@@ -16,6 +16,8 @@ namespace ESportsClub.Editor
             ValidateContinuedFpsSeason(2019);
         }
 
+        public static void ValidateFps2020To2023() => ValidateContinuedFpsSeason(2023);
+
         private static void ValidateContinuedFpsSeason(int year)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
@@ -24,9 +26,9 @@ namespace ESportsClub.Editor
             league.SelectLeague(config.LeagueId);
             league.ConfirmTeam();
             DateTime winter = new(year, 1, 1);
-            DateTime summer = new(year, 7, 1);
-            DateTime springClose = new(year, 5, 29);
-            DateTime summerClose = new(year, 11, 26);
+            DateTime summer = winter.AddDays(181);
+            DateTime springClose = winter.AddDays(148);
+            DateTime summerClose = summer.AddDays(148);
             DateTime finalDay = new(year, 12, 31);
             int springId = year * 1000000 + 11;
             int summerId = springId + 1000;
@@ -44,12 +46,17 @@ namespace ESportsClub.Editor
                 if (next != null)
                     Require(league.TryRecordFpsMatch(next, 443, 16, 9), "The scheduled FPS fixture must accept an ordinary BO1 result.");
 
+                if (year == 2023 && day == league.NextSeasonStartDate)
+                {
+                    league = ValidateFpsPromotedMarket(league, day);
+                }
+
                 if (day == winter)
                 {
                     var schedule = (System.Collections.Generic.IReadOnlyList<LegacyRegularSchedule.Fixture>)
                         InvokeRetirement(league, "GetActiveRegularFixtures", day);
                     Require(league.GetEnrolledLeagueId(day) == 11 && schedule.Count == 132 && schedule[0].SeasonId == springId &&
-                        schedule[0].Date == new DateTime(year, 2, 3, 8, 0, 0) && schedule[^1].Date.Date == springClose.AddDays(-1),
+                        schedule[0].Date == winter.AddDays(33).AddHours(8) && schedule[^1].Date.Date == springClose.AddDays(-1),
                         "The winter exchange must produce the original spring FPS schedule in the club's registered division.");
                 }
                 if (day == winter.AddDays(1))
@@ -74,7 +81,7 @@ namespace ESportsClub.Editor
                     (league, _) = Reload(league, day);
                     AssertFpsCompletedTable(league, day, springId);
                 }
-                if (day == new DateTime(year, 6, 5))
+                if (day == springClose.AddDays(7))
                     Require((DateTime)InvokeRetirement(league, "GetCalendarEndDate", day) == summer,
                         "The spring retirement report milestone must allow the player to reach the summer transfer window.");
                 if (day == summer)
@@ -82,8 +89,17 @@ namespace ESportsClub.Editor
                     var schedule = (System.Collections.Generic.IReadOnlyList<LegacyRegularSchedule.Fixture>)
                         InvokeRetirement(league, "GetActiveRegularFixtures", day);
                     Require(league.GetEnrolledLeagueId(day) == 11 && schedule.Count == 132 && schedule[0].SeasonId == summerId &&
-                        schedule[0].Date == new DateTime(year, 8, 3, 8, 0, 0) && schedule[^1].Date.Date == summerClose.AddDays(-1),
+                        schedule[0].Date == summer.AddDays(33).AddHours(8) && schedule[^1].Date.Date == summerClose.AddDays(-1),
                         "The original summer double round-robin must use the registered clubs and kickoff dates.");
+                }
+                if (day == new DateTime(2020, 6, 30))
+                {
+                    (league, _) = Reload(league, day);
+                    var leapSchedule = league.GetSummer2020Fixtures(11, day);
+                    var market = RetireProperty(league, "ContractMarket");
+                    Require(leapSchedule.Count == 132 && leapSchedule[0].Date == new DateTime(2020, 8, 2, 8, 0, 0) &&
+                        (DateTime?)InvokeRetirement(market, "WindowStart", day) == day,
+                        "The original leap-year summer starts on ordinal 182 and must retain its own registration and window.");
                 }
             }
 
@@ -97,9 +113,14 @@ namespace ESportsClub.Editor
                 "FPS free-agent signings must preserve candidate identities across the season journals.");
             AssertFpsCompletedTable(restored, springClose, springId);
             AssertFpsCompletedTable(restored, summerClose, summerId);
-            var membership = year == 2018 ? restored.GetSpring2019Membership(date) : restored.GetSpring2020Membership(date);
+            var membership = year switch
+            {
+                2018 => restored.GetSpring2019Membership(date),
+                2019 => restored.GetSpring2020Membership(date),
+                _ => (LegacyOpeningLeague.NextSeasonMembership?)InvokeRetirement(restored, "GetFollowingCareerMembership", date)
+            };
             Require(deals.Length > 0 && (DateTime)InvokeRetirement(league, "GetCalendarEndDate", finalDay) ==
-                (year == 2018 ? nextDay : finalDay), "The career must settle the current windows and stop only at the last supported year.");
+                (year < 2023 ? nextDay : finalDay), "The career must settle the current windows and stop only at the last supported year.");
             Require(date == finalDay && membership is { LeagueId: 11 } && membership.Value.StartsOn == nextDay &&
                 ((IEnumerable)RetireProperty(restored, "AllPlayerMembers")).Cast<LegacyOpeningLeague.LeagueMember>()
                     .Any(player => player.Id == acquired) && ReserveDeals(restored).Length == ReserveDeals(league).Length,
@@ -112,7 +133,44 @@ namespace ESportsClub.Editor
             Require(HistoryItems(HistoryField(winterTransfers, "Incoming"))
                 .Any(item => ((LegacyOpeningLeague.LeagueMember)HistoryField(item, "Member")).Id == acquired),
                 "The migrated FPS winter signing must appear in the matching transfer history season.");
-            Debug.Log($"FPS {year} validation passed for 44 player matches, 220 AI matches, a winter purchase and checkpoints across both seasons.");
+            if (year == 2023)
+            {
+                for (int archived = 2020; archived <= year; archived++)
+                {
+                    DateTime first = new(archived, 1, 1);
+                    int season = archived * 1000000 + 11;
+                    AssertFpsCompletedTable(restored, first.AddDays(148), season);
+                    AssertFpsCompletedTable(restored, first.AddDays(329), season + 1000);
+                }
+                Debug.Log("FPS 2020–2023 validation passed for eight completed seasons, 176 player matches, 880 AI matches and the 2024 registration.");
+            }
+            else
+                Debug.Log($"FPS {year} validation passed for 44 player matches, 220 AI matches, a winter purchase and checkpoints across both seasons.");
+        }
+
+        private static LegacyOpeningLeague ValidateFpsPromotedMarket(LegacyOpeningLeague league, DateTime day)
+        {
+            Require(league.GetEnrolledLeagueId(day) == 21 &&
+                (int)InvokeRetirement(league, "PublicMarketGrade", day) != (int)InvokeRetirement(league, "PublicMarketGrade", league.OpeningDate),
+                "The first summer window must follow the promoted club's change of grade.");
+            var market = RetireProperty(league, "Recruitment");
+            var choice = Activator.CreateInstance(market.GetType().GetNestedType("Choice", System.Reflection.BindingFlags.NonPublic),
+                Internal, null, new object[] { 3, 0, 0, 0 }, null);
+            var candidates = HistoryItems(InvokeRetirement(market, "Market", day)).ToArray();
+            Require(candidates.Length > 0 && candidates.All(candidate => (int)HistoryField(candidate, "Sequence") >= 40000000),
+                "The promoted club must see newly separated upper-grade candidates.");
+            var bought = candidates.FirstOrDefault(candidate => (bool)InvokeRetirement(market, "TrySign", candidate, day, choice));
+            Require(bought != null, "The new tier's public candidates must support an ordinary player signing.");
+            int sequence = (int)HistoryField(bought, "Sequence");
+            int memberId = (int)InvokeRetirement(league, "RecruitedMemberId", sequence);
+            var (restored, restoredDay) = Reload(league, day);
+            Require(restoredDay == day && restored.GetEnrolledLeagueId(day) == 21 &&
+                HistoryItems(RetireProperty(restored, "AllPlayerMembers")).Cast<LegacyOpeningLeague.LeagueMember>()
+                    .Any(member => member.Id == memberId) &&
+                HistoryItems(InvokeRetirement(RetireProperty(restored, "Recruitment"), "Market", day))
+                    .All(candidate => (int)HistoryField(candidate, "Sequence") != sequence),
+                "A save on the first promoted day must restore the right tier and its newly signed free agent.");
+            return restored;
         }
 
         private static void ValidateFpsPublicFreeAgent()
