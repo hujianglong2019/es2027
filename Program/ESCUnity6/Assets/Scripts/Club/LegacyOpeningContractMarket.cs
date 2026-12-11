@@ -147,6 +147,7 @@ namespace ESportsClub.Club
         private readonly Dictionary<DateTime, List<Listing>> listings = new();
         private readonly Dictionary<int, List<Terms>> renewals = new();
         private readonly List<Record> records = new();
+        private readonly List<(DateTime Day, int ClubId, int PlayerId)> reserveReplacements = new();
         private int transferCount;
 
         internal LegacyOpeningContractMarket(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
@@ -254,6 +255,7 @@ namespace ESportsClub.Club
             league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day), day);
             listings[WindowStart(day.Date).Value].Remove(listing);
             records.Add(new Record { operation = Operation.Transfer, memberId = listing.Player.Id, dayTicks = day.Date.Ticks });
+            reserveReplacements.Add((day.Date, listing.Seller.Id, replacement.Id));
             transferCount++;
             return true;
         }
@@ -264,6 +266,8 @@ namespace ESportsClub.Club
             if (renewals.TryGetValue(member.Id, out var renewalsForMember))
                 foreach (var next in renewalsForMember)
                 {
+                    if (next.StartDate < member.Contract.StartDate)
+                        continue;
                     if (day.Date <= current.EndDate || day.Date < next.StartDate)
                         break;
                     current = next;
@@ -278,9 +282,13 @@ namespace ESportsClub.Club
             return null;
         }
 
-        internal Terms? PreviousSignedContract(Member member) => renewals.TryGetValue(member.Id, out var chain)
-            ? chain.Count == 1 ? member.Contract : chain[^2]
-            : null;
+        internal Terms? PreviousSignedContract(Member member)
+        {
+            if (!renewals.TryGetValue(member.Id, out var chain))
+                return null;
+            var currentTenure = chain.Where(contract => contract.StartDate >= member.Contract.StartDate).TakeLast(2).ToArray();
+            return currentTenure.Length switch { 0 => null, 1 => member.Contract, _ => currentTenure[0] };
+        }
 
         internal int PatienceRemaining(Member member, DateTime day)
         {
@@ -412,6 +420,9 @@ namespace ESportsClub.Club
         internal bool JoinedAfterAgingOn(int memberId, DateTime day) => records.Any(entry =>
             entry.operation == Operation.Transfer && entry.memberId == memberId && entry.dayTicks >= day.Date.Ticks);
 
+        internal IEnumerable<(DateTime Day, int ClubId, int PlayerId)> ReplacementReserves(DateTime start, DateTime close) =>
+            reserveReplacements.Where(item => item.Day >= start && item.Day < close);
+
         internal Record[] Capture() => records.ToArray();
 
         internal void Restore(Record[] saved, DateTime day)
@@ -423,8 +434,7 @@ namespace ESportsClub.Club
                 if (changed < previous || changed > day.Date || changed != changed.Date)
                     throw new InvalidDataException("Invalid transfer or renewal date in checkpoint.");
                 previous = changed;
-                league.ApplyOutgoingSalesReplayThrough(changed);
-                league.ApplyAiRetirementReplayThrough(changed);
+                league.ApplyAiRosterReplayThrough(changed);
                 bool applied;
                 if (entry.operation == Operation.Transfer)
                 {

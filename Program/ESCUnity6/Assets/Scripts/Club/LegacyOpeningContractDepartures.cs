@@ -84,19 +84,21 @@ namespace ESportsClub.Club
         }
 
         internal IEnumerable<ContractDeparture> ReleasedFreeAgents(DateTime day) =>
-            contractDepartures.Where(item => item.Day <= day.Date && item.RecyclesOn > day.Date);
+            contractDepartures.Where(item => item.Day <= day.Date && item.RecyclesOn > day.Date &&
+                !WasHiddenFreeAgentSigned(item.Member.Id, day, item.Day));
 
         internal int SpecialReleasedFreeAgentsAtRefill(DateTime day)
         {
             var records = contractDepartureReplay.Length != 0 ? contractDepartureReplay : contractDepartures.Select(item => item.Record);
-            var eligible = records.Where(item => item.special && item.recycleDays != 0 && item.Day <= day.Date && item.RecyclesOn >= day.Date).ToArray();
+            var eligible = records.Where(item => item.special && item.recycleDays != 0 && item.Day <= day.Date &&
+                item.RecyclesOn >= day.Date && !WasHiddenFreeAgentSigned(item.memberId, day, item.Day)).ToArray();
             if (eligible.Length == 0)
                 return 0;
             int leagueId = GetEnrolledLeagueId(day);
             return eligible.Count(item => item.poolLeague == leagueId);
         }
 
-        internal SavedContractDeparture[] CaptureContractDepartures() => contractDepartures.Select(item =>
+        internal SavedContractDeparture[] CaptureContractDepartures() => contractDepartures.OrderBy(item => item.Day).Select(item =>
         {
             var record = item.Record;
             record.read = item.Read;
@@ -108,11 +110,11 @@ namespace ESportsClub.Club
             if (saved == null)
                 return;
 
-            var ids = new HashSet<int>();
+            var ids = new HashSet<(int, long)>();
             long previous = OpeningDate.Ticks;
             foreach (var item in saved)
             {
-                if (item.memberId <= 0 || !ids.Add(item.memberId) || item.dayTicks < previous ||
+                if (item.memberId <= 0 || !ids.Add((item.memberId, item.dayTicks)) || item.dayTicks < previous ||
                     item.dayTicks > checkpoint.Date.Ticks || item.dayTicks % TimeSpan.TicksPerDay != 0 ||
                     (item.recycleDays != 0 && (item.recycleDays is < 30 or > 89 || !LeagueOptions.Any(option => option.Id == item.poolLeague))))
                     throw new InvalidDataException("Invalid contract departure in the club journal.");
@@ -126,6 +128,8 @@ namespace ESportsClub.Club
             foreach (var item in contractDepartureReplay)
             {
                 DateTime day = new(item.dayTicks);
+                if (contractDepartures.Any(departure => departure.Member.Id == item.memberId && departure.Day == day))
+                    continue;
                 var member = AllPlayerMembers.FirstOrDefault(player => player.Id == item.memberId);
                 if (member == null || lineup.Contains(item.memberId) || !IsContractEnding(member, day))
                     throw new InvalidDataException("The saved player departure does not match an expired club contract.");

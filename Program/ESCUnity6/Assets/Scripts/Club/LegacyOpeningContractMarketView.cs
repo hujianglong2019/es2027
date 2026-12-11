@@ -12,8 +12,8 @@ namespace ESportsClub.Club
     {
         private const int PageSize = 10;
         private readonly Font font;
-        private readonly Action changed;
-        private readonly RectTransform root, entries, clauses;
+        private readonly Action changed, returned;
+        private readonly RectTransform root, panel, entries, clauses;
         private readonly Text heading, details, costs, feedback, pages;
         private readonly Text[] selections = new Text[5];
         private readonly Button previous, next, offer, confirm;
@@ -29,9 +29,10 @@ namespace ESportsClub.Club
         {
             this.font = font;
             this.changed = changed;
+            this.returned = returned;
             root = Rect("Opening Contract Market", parent, 0f, 0f, 1f, 1f);
             Tint(root, new Color(0.035f, 0.05f, 0.08f, 0.96f));
-            var panel = Rect("Contract Market Panel", root, 0.07f, 0.09f, 0.93f, 0.91f);
+            panel = Rect("Contract Market Panel", root, 0.07f, 0.09f, 0.93f, 0.91f);
             Tint(panel, new Color(0.10f, 0.15f, 0.23f));
             heading = Label("Contract Market Heading", panel, "", 27, 0.025f, 0.90f, 0.70f, 0.985f);
             Button("Close Contract Market", panel, "返回市场", () => { Close(); returned(); }, 0.87f, 0.9f, 0.975f, 0.96f);
@@ -67,6 +68,8 @@ namespace ESportsClub.Club
             date = today.Date;
             page = 0;
             renewing = renew;
+            directListing = false;
+            panel.gameObject.SetActive(true);
             Select(null, null);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);

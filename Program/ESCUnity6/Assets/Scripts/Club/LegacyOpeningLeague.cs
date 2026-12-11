@@ -573,7 +573,11 @@ namespace ESportsClub.Club
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
             if (GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                if (day >= NextSeasonStartDate)
+                    return GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day, out fixture) ? fixture : null;
                 return day > RegularSeasonEndDate && day == FpsPostseasonClose ? GetPromotionPlayoff() : null;
+            }
             if (day >= FirstCareerSeasonStartDate)
                 return GetCareerSeasonPlayerFixture(day);
             if (day >= Summer2023StartDate)

@@ -259,7 +259,7 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningFreeMarketView recruitment;
         private LegacyOpeningContractMarketView contractMarketView;
-        private bool returnToRenewalMail;
+        private bool returnToRenewalMail, returnToRosterListing;
 
         private void OpenRecruitment()
         {
@@ -293,8 +293,24 @@ namespace ESportsClub.Club
             contractMarketView.SelectRenewalMember(player);
         }
 
+        private void OpenListingFromRoster(LegacyOpeningLeague.LeagueMember player)
+        {
+            if (advancing != null || DraftOpen || league.OutgoingListingBlock(player, currentDate).Length != 0)
+                return;
+            returnToRosterListing = true;
+            OpenContractMarket(true);
+            contractMarketView.SelectRenewalMember(player);
+            contractMarketView.OpenSelectedListing();
+        }
+
         private void ReturnFromContractMarket()
         {
+            if (returnToRosterListing)
+            {
+                returnToRosterListing = false;
+                roster.RefreshPlayerEdits();
+                return;
+            }
             if (returnToRenewalMail)
             {
                 returnToRenewalMail = false;
@@ -307,6 +323,7 @@ namespace ESportsClub.Club
         private void CloseRecruitment()
         {
             returnToRenewalMail = false;
+            returnToRosterListing = false;
             contractMarketView?.Close();
             recruitment?.Close();
         }

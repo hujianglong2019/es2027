@@ -287,7 +287,13 @@ namespace ESportsClub.Club
         internal int ReplayedDepartureCapacity(DateTime day) => ReplayedDeparturesOn(day).Count();
 
         internal int ReplayedDepartureCount(DateTime day) =>
-            ReplayedDeparturesOn(day).Count(id => AllPlayerMembers.Any(member => member.Id == id));
+            retirementReplay.Where(item => item.dayTicks <= day.Date.Ticks).Select(item => item.memberId)
+                .Concat(contractDepartureReplay.Where(item => item.dayTicks <= day.Date.Ticks &&
+                    !contractDepartures.Any(archive => archive.Member.Id == item.memberId && archive.Day.Ticks == item.dayTicks))
+                    .Select(item => item.memberId))
+                .Concat(outgoingSaleMovements.Skip(nextOutgoingSaleMovement).Where(item => item.closedTicks <= day.Date.Ticks)
+                    .Select(item => item.memberId))
+                .Distinct().Count(id => AllPlayerMembers.Any(member => member.Id == id));
 
         internal void FinishRetirementReplay(SavedRetirementReport[] reports, DateTime checkpoint, int[] lineup)
         {

@@ -11,7 +11,7 @@ namespace ESportsClub.Club
     {
         private const string RetirementReportTitle = "本赛季已经结束，以下选手已经正式宣布退役：";
         private readonly Dictionary<(int MemberId, DateTime Day), LegacyOpeningMailGroup> retirementGroups = new();
-        private readonly Dictionary<int, LegacyOpeningMailGroup> contractDepartureGroups = new();
+        private readonly Dictionary<(int Member, DateTime Day), LegacyOpeningMailGroup> contractDepartureGroups = new();
         private LegacyOpeningMailGroup selectedRetirement;
         private RectTransform retirementPaper, retirementReportPaper;
         private LegacyOpeningRetirementMailTable retirementTable;
@@ -87,7 +87,8 @@ namespace ESportsClub.Club
 
             foreach (var notice in league.ContractDepartures.Where(item => item.Day <= currentDate.Date))
             {
-                if (!contractDepartureGroups.TryGetValue(notice.Member.Id, out var group))
+                var key = (notice.Member.Id, notice.Day);
+                if (!contractDepartureGroups.TryGetValue(key, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
                     group.name = "Contract Departure Mail";
@@ -97,7 +98,7 @@ namespace ESportsClub.Club
                     group.Initialize("转会", () => OpenRetirementMail(row, notice.Read,
                         "我的合同已经结束，成为自由选手。很感谢这段时间，战队给了我很大帮助，希望大家可以继续加油！",
                         () => notice.Read = true));
-                    contractDepartureGroups.Add(notice.Member.Id, group);
+                    contractDepartureGroups.Add(key, group);
                 }
                 var identity = notice.Member.Draft.PlayerIdentity;
                 var portrait = string.IsNullOrEmpty(identity.CustomFigure)

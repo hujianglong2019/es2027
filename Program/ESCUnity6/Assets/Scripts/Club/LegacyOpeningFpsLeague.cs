@@ -60,8 +60,9 @@ namespace ESportsClub.Club
             if (GameType != LegacyOpeningConfig.Game.FPS || fixture == null ||
                 !GetScheduledPlayerFixtures(fixture.Date).Contains(fixture))
                 throw new ArgumentException("The fixture does not belong to the current FPS league.", nameof(fixture));
-            return (Array.AsReadOnly(GetMatchTeam(fixture.Team1Id).Members.Take(5).ToArray()),
-                Array.AsReadOnly(GetMatchTeam(fixture.Team2Id).Members.Take(5).ToArray()));
+            var opponent = GetAiRosterOn(GetMatchTeam(fixture.Team2Id), fixture.Date);
+            return (Array.AsReadOnly(PlayerTeam.Members.Take(5).ToArray()),
+                Array.AsReadOnly(opponent.Members.Take(5).ToArray()));
         }
 
         public LegacyOpeningFpsMatchResult GetFpsMatchResult(PlayerFixture fixture) =>
@@ -112,10 +113,22 @@ namespace ESportsClub.Club
             .Where(result => result.Fixture.Date.Date <= day.Date).OrderBy(result => result.Fixture.Date)
             .Select(result => new SavedFpsMatch(result)).ToArray();
 
-        internal void RestoreFpsMatches(SavedFpsMatch[] results, DateTime day)
+        internal void RestoreFpsOpeningMatches(SavedFpsMatch[] results, DateTime day)
+        {
+            AdvanceFpsAiMatchesThrough(RegularFixtures, day);
+            RestoreFpsPlayerResults(results, day, summer: false);
+        }
+
+        internal void RestoreFpsSummerMatches(SavedFpsMatch[] results, DateTime day)
         {
             AdvanceFpsAiMatchesThrough(day);
-            foreach (var saved in (results ?? Array.Empty<SavedFpsMatch>()).OrderBy(item => item.fixtureTicks))
+            RestoreFpsPlayerResults(results, day, summer: true);
+        }
+
+        private void RestoreFpsPlayerResults(SavedFpsMatch[] results, DateTime day, bool summer)
+        {
+            foreach (var saved in (results ?? Array.Empty<SavedFpsMatch>())
+                .Where(item => (item.fixtureTicks >= NextSeasonStartDate.Ticks) == summer).OrderBy(item => item.fixtureTicks))
             {
                 var fixture = FindScheduledPlayerFixture(new DateTime(saved.fixtureTicks), saved.season, saved.match);
                 int mapId = saved.mapId == 0 ? OriginalFpsTrainMapId : saved.mapId;
@@ -129,44 +142,60 @@ namespace ESportsClub.Club
 
         private int AdvanceFpsAiMatchesThrough(DateTime day)
         {
+            int counted = AdvanceFpsAiMatchesThrough(RegularFixtures, day);
+            var active = GetNextSeasonFixtures(day);
+            if (active.Count == 0)
+                return counted;
+            foreach (var schedule in GetSummerWorldSchedules(day))
+            {
+                int advanced = AdvanceFpsAiMatchesThrough(schedule, day);
+                if (ReferenceEquals(active, schedule))
+                    counted += advanced;
+            }
+            return counted;
+        }
+
+        private int AdvanceFpsAiMatchesThrough(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime day)
+        {
             int count = 0;
-            foreach (var fixture in RegularFixtures)
+            foreach (var fixture in schedule)
             {
                 if (fixture.Date.Date > day.Date)
                     break;
                 if (!IsAiFixture(fixture) || fpsAiWinners.ContainsKey(fixture))
                     continue;
 
+                DateTime rosterDay = fixture.Date.Date.AddDays(-1);
+                var first = GetAiRosterOn(ResolveFixtureClub(fixture.ScheduledClub1Id), rosterDay);
+                var second = GetAiRosterOn(ResolveFixtureClub(fixture.ScheduledClub2Id), rosterDay);
                 var previous = UnityRandom.state;
                 int winner;
                 try
                 {
                     // EMMatch.EndAIMatch rolls the two starting lineups' aggregate abilities to the fourth power.
                     UnityRandom.InitState(unchecked((unitySeed * 397 ^ fixture.SeasonId ^ (fixture.MatchId + 1)) & int.MaxValue));
-                    float first = AiStrength(ResolveFixtureClub(fixture.ScheduledClub1Id), fixture.Date);
-                    float second = AiStrength(ResolveFixtureClub(fixture.ScheduledClub2Id), fixture.Date);
-                    int winnerClub = UnityRandom.Range(0f, first + second) < first ? fixture.ScheduledClub1Id : fixture.ScheduledClub2Id;
-                    winner = ResolveFixtureClub(winnerClub).Id;
+                    float firstStrength = AiStrength(first, fixture.Date);
+                    float secondStrength = AiStrength(second, fixture.Date);
+                    winner = UnityRandom.Range(0f, firstStrength + secondStrength) < firstStrength ? first.Id : second.Id;
                 }
                 finally
                 {
                     UnityRandom.state = previous;
                 }
                 fpsAiWinners.Add(fixture, winner);
-                fpsAiKda.Add(fixture, SimulateFpsAiKda(fixture));
+                fpsAiKda.Add(fixture, SimulateFpsAiKda(fixture, first.Members, second.Members));
                 count++;
             }
             return count;
         }
 
-        private (int MemberId, int Kills, int Deaths, int Assists)[] SimulateFpsAiKda(LegacyRegularSchedule.Fixture fixture)
+        private (int MemberId, int Kills, int Deaths, int Assists)[] SimulateFpsAiKda(LegacyRegularSchedule.Fixture fixture,
+            IReadOnlyList<LeagueMember> first, IReadOnlyList<LeagueMember> second)
         {
             var random = new LegacyMobaRandom(unchecked((gameSeed * 397 ^ fixture.SeasonId ^ (fixture.MatchId + 1)) & int.MaxValue));
             // EndAIMatch consumes the losing map score and the BO1 victory category before the FPS K/D/A rolls.
             random.Next();
             random.Next();
-            var first = ResolveFixtureClub(fixture.ScheduledClub1Id).Members;
-            var second = ResolveFixtureClub(fixture.ScheduledClub2Id).Members;
             var players = new (int, int, int, int)[10];
             (int, int, int, int) Roll(LeagueMember player) =>
                 (player.Id, 10 + random.Next() % 30, random.Next() % 30, random.Next() % 20);

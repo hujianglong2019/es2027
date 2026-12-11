@@ -332,6 +332,7 @@ namespace ESportsClub.Club
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessContractDepartures(currentDate);
                 league.AdvanceOutgoingSales(currentDate);
+                league.BackfillAiTransferReserves(currentDate);
                 league.CheckAiRetirementRequests(currentDate);
                 if (!isFps)
                     league.ProcessWinterTransferWindow(currentDate);
@@ -758,6 +759,7 @@ namespace ESportsClub.Club
             {
                 roster = Instantiate(rosterPrefab, transform, false);
                 roster.Back += CloseRosterFromBack;
+                roster.ListingRequested += OpenListingFromRoster;
             }
             returnToRetirementMail = showMailProfile != null;
             roster.transform.SetAsLastSibling();

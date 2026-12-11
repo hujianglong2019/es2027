@@ -11,7 +11,7 @@ namespace ESportsClub.Club
     {
         internal const int RosterLimit = 10;
         private const int SpecialMarketTarget = 5;
-        private const int FirstRetirementProspectSequence = 2000000;
+        internal const int FirstRetirementProspectSequence = 2000000;
 
         [Serializable]
         internal struct Entry
@@ -163,6 +163,7 @@ namespace ESportsClub.Club
         internal IReadOnlyList<Candidate> UndiscoveredYouth(DateTime day)
         {
             AdvanceThrough(day.Date);
+            undiscoveredYouth.RemoveAll(candidate => league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), day));
             return undiscoveredYouth;
         }
 
@@ -177,7 +178,8 @@ namespace ESportsClub.Club
                 // EMTransferManager replenishes before removing candidates whose recycle timer is up.
                 Refill();
                 available.RemoveAll(candidate => candidate.Expires <= marketDay);
-                undiscoveredYouth.RemoveAll(candidate => candidate.Expires <= marketDay);
+                undiscoveredYouth.RemoveAll(candidate => candidate.Expires <= marketDay ||
+                    league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay));
             }
             AddRetirementYouth();
         }
@@ -197,7 +199,8 @@ namespace ESportsClub.Club
 
         private void Refill()
         {
-            int special = available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999) +
+            int special = available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999 &&
+                !league.WasHiddenFreeAgentSigned(league.RecruitedMemberId(candidate.Sequence), marketDay)) +
                 league.SpecialReleasedFreeAgentsAtRefill(marketDay);
             while (special < SpecialMarketTarget)
             {
@@ -312,8 +315,23 @@ namespace ESportsClub.Club
                 int previous = Array.FindIndex(PlayerTeam.Members.ToArray(), member => member.Id == lineup[slot]);
                 if (previous >= 0)
                     ExchangeMobaStarters(slot, previous);
-                else if (!TryStartReserve(Reserves.FirstOrDefault(member => member.Id == lineup[slot]), slot))
-                    throw new InvalidDataException("The saved starters do not match the signed roster.");
+                else
+                {
+                    var reserve = Reserves.FirstOrDefault(member => member.Id == lineup[slot]);
+                    if (reserve == null)
+                        throw new InvalidDataException("The saved starters do not match the signed roster.");
+                    if (slot < PlayerTeam.Members.Count)
+                    {
+                        if (!TryStartReserve(reserve, slot))
+                            throw new InvalidDataException("The saved starter could not be moved from the reserve roster.");
+                    }
+                    else
+                    {
+                        // Replaying recruitments before departures can put a future starter in the reserves.
+                        Recruitment.RemoveReserve(reserve.Id);
+                        RegisterPlayerRecruit(reserve);
+                    }
+                }
             }
         }
     }

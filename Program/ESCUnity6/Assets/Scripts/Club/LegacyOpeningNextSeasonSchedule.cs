@@ -122,7 +122,10 @@ namespace ESportsClub.Club
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
             if (GameType == LegacyOpeningConfig.Game.FPS)
-                return RegularFixtures;
+            {
+                var summer = GetNextSeasonFixtures(day);
+                return summer.Count > 0 ? summer : RegularFixtures;
+            }
             if (ResolveCareerSeason(day) is { } career)
                 return career.ActiveFixtures;
             var summer2023 = GetSummer2023ActiveFixtures(day);
@@ -172,7 +175,9 @@ namespace ESportsClub.Club
                 if (day < RegularSeasonEndDate || !GetClosingResult().HasValue)
                     return RegularSeasonEndDate;
                 DateTime retirementClose = FpsPostseasonClose.AddDays(5);
-                return day < retirementClose ? retirementClose : ContractMarket.WindowCloses(NextSeasonStartDate).Value.AddDays(1);
+                if (day < retirementClose)
+                    return retirementClose;
+                return GetSummerSeasonEndDate(day) ?? NextSeasonStartDate;
             }
             if (ResolveCareerSeason(day) is { } career)
                 return CareerSeasonExchanges(career, day) == null ? career.RegularEnd :

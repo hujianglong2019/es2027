@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -27,6 +28,7 @@ namespace ESportsClub.Club
         internal event Action Confirmed;
         internal event Action<int> EditPlayer;
         internal event Action<LegacyOpeningStaff.Role> EditStaff;
+        internal event Action<LegacyOpeningLeague.LeagueMember> ListingRequested;
 
         private void Awake()
         {
@@ -34,6 +36,7 @@ namespace ESportsClub.Club
             start.interactable = true;
             start.onClick.AddListener(() => Confirmed?.Invoke());
             playerDetail.BindEdit(() => EditPlayer?.Invoke(selectedMember));
+            playerDetail.BindListing(member => ListingRequested?.Invoke(member));
             staffDetail.BindEdit(role => EditStaff?.Invoke(role));
             coach.BindSelection(() => ShowStaff(Detail.Coach));
             observer.BindSelection(() => ShowStaff(Detail.Observer));
@@ -90,7 +93,7 @@ namespace ESportsClub.Club
             playerDetail.SetEditVisible(!readOnly);
             staffDetail.SetEditVisible(!readOnly);
             if (league.GameType == LegacyOpeningConfig.Game.FPS)
-                competition = league.LeagueOptions[0].Abbreviation;
+                competition = league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(day)).Abbreviation;
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, badgePalette);
             staffDetail.SetClub(league.PlayerClub, badgePalette);
             ShowMembers();

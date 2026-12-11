@@ -214,7 +214,7 @@ namespace ESportsClub.Club
             }
             foreach (var notice in league.ContractDepartures)
             {
-                if (contractDepartureGroups.TryGetValue(notice.Member.Id, out var group) && group.gameObject.activeSelf)
+                if (contractDepartureGroups.TryGetValue((notice.Member.Id, notice.Day), out var group) && group.gameObject.activeSelf)
                     Add(group, notice.Day, TransferCategory, () => !notice.Read);
             }
             foreach (var notice in league.ContractReminders)

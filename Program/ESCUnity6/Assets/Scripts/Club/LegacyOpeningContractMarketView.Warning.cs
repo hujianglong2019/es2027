@@ -81,7 +81,7 @@ namespace ESportsClub.Club
             warningTemplate.gameObject.SetActive(false);
             var cancel = panel.Find("btn/BtnCancel").GetComponent<Button>();
             cancel.GetComponentInChildren<Text>(true).text = "取消";
-            cancel.onClick.AddListener(() => listingWarning.SetActive(false));
+            cancel.onClick.AddListener(CloseListingDialog);
             var confirm = panel.Find("btn/BtnOK").GetComponent<Button>();
             confirm.GetComponentInChildren<Text>(true).text = "确认";
             confirm.onClick.AddListener(() =>

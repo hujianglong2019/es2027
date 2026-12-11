@@ -131,6 +131,30 @@ namespace ESportsClub.Editor
                 warning.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
                 Require(!warning.activeSelf && ((GameObject)priceDialog.GetValue(view)).activeInHierarchy,
                     "Confirm must open the native four-tier listing dialog.");
+
+                InvokeRetirement(home, "CloseRecruitment");
+                InvokeRetirement(home, "OpenRoster");
+                var roster = (LegacyTeamInitView)home.GetType().GetField("roster", Internal).GetValue(home);
+                InvokeRetirement(roster, "Awake");
+                int slot = Array.FindIndex(RetirementLineup(league), player => player.Id == seller.Id);
+                InvokeRetirement(roster, "ShowMemberDetail", slot);
+                var detail = roster.GetType().GetField("playerDetail", Internal).GetValue(roster);
+                var listingButton = (Button)detail.GetType().GetField("contractListingButton", Internal).GetValue(detail);
+                var tip = (Text)detail.GetType().GetField("contractListingTip", Internal).GetValue(detail);
+                Require(listingButton.gameObject.activeInHierarchy && listingButton.IsInteractable() && !tip.gameObject.activeSelf,
+                    "The original contract section must offer the listing action for this player.");
+                listingButton.onClick.Invoke();
+                var marketPanel = (RectTransform)view.GetType().GetField("panel", Internal).GetValue(view);
+                Require(!marketPanel.gameObject.activeSelf && warning.activeInHierarchy,
+                    "The roster button opens the warning and dialog without showing the market overview.");
+                warning.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
+                var nativeDialog = (GameObject)priceDialog.GetValue(view);
+                nativeDialog.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
+                Require(tip.gameObject.activeInHierarchy && !nativeDialog.activeInHierarchy,
+                    "Completing the native dialog returns to the dossier with the listing badge active.");
+                listingButton.onClick.Invoke();
+                nativeDialog.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
+                Require(!tip.gameObject.activeSelf, "Withdrawing the listing removes its native status badge immediately.");
             }
             finally
             {
@@ -142,7 +166,7 @@ namespace ESportsClub.Editor
         {
             DateTime window = league.NextSeasonStartDate;
             DateTime close = window.AddDays(30);
-            Require((DateTime)InvokeRetirement(league, "GetCalendarEndDate", retirementReport) == close &&
+            Require((DateTime)InvokeRetirement(league, "GetCalendarEndDate", retirementReport) == window &&
                 league.GetEnrolledLeagueId(window) == 21,
                 "The managed FPS club must enter the promoted summer transfer window after retirement.");
             var schedule = (System.Collections.Generic.IReadOnlyList<LegacyRegularSchedule.Fixture>)InvokeRetirement(league,
@@ -163,6 +187,7 @@ namespace ESportsClub.Editor
             Require((int)RetireProperty(league, "UnpaidOutgoingSaleReceipts") > 0 &&
                 RetirementLineup(league).All(member => sold.All(item => (int)SaleField(item, "memberId") != member.Id)),
                 "Completed FPS outgoing sales and pending receipts must restore.");
+            ValidateFpsSummerSeason(league, window);
         }
     }
 }

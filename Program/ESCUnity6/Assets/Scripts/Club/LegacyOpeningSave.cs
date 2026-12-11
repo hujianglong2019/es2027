@@ -190,6 +190,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeague.ContractReminder[] contractReminders;
             public LegacyOpeningLeague.SavedOutgoingSale[] outgoingSales;
             public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
+            public LegacyOpeningLeague.SavedAiFreeAgentSigning[] aiFreeAgentSignings;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
@@ -436,6 +437,7 @@ namespace ESportsClub.Club
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
+                league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 if (earnedCupPoints < 0)
@@ -444,7 +446,7 @@ namespace ESportsClub.Club
                 league.BeginAiRetirementReplay(aiRetirements, day);
                 if (contractMarket is { Length: > 0 })
                     league.ContractMarket.Restore(contractMarket, day);
-                league.ApplyOutgoingSalesReplayThrough(day);
+                league.ApplyAiRosterReplayThrough(day);
                 league.FinishAiRetirementReplay(day);
                 league.Scouting.Restore(scouting, day);
                 league.FinishOutgoingSalesReplay();
@@ -525,7 +527,7 @@ namespace ESportsClub.Club
                 var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
                 var day = league.OpeningDate.AddDays(days);
                 league.RestoreAiAging(aiAgingStartsOnTicks, day);
-                league.RestoreFpsMatches(fpsResults, day);
+                league.RestoreFpsOpeningMatches(fpsResults, day);
                 if (day > league.GetCalendarEndDate(day))
                     throw new InvalidDataException("The saved FPS opening date is outside its schedule.");
                 league.AdvancePromotionThrough(day);
@@ -533,14 +535,16 @@ namespace ESportsClub.Club
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
+                league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
                 if (contractMarket is { Length: > 0 })
                     league.ContractMarket.Restore(contractMarket, day);
-                league.ApplyOutgoingSalesReplayThrough(day);
+                league.ApplyAiRosterReplayThrough(day);
                 league.FinishAiRetirementReplay(day);
                 league.FinishOutgoingSalesReplay();
+                league.RestoreFpsSummerMatches(fpsResults, day);
                 league.RestoreStartingLineup(lineup);
                 league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
@@ -593,6 +597,7 @@ namespace ESportsClub.Club
                     contractDepartures = league.CaptureContractDepartures(),
                     retirementReports = league.CaptureRetirementReports(),
                     aiRetirements = league.CaptureAiRetirements(),
+                    aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                     matchMail = league.MatchMail.Capture(),
                     scouting = league.Scouting.Capture(),
                     training = league.Training.Capture(day),
@@ -627,6 +632,7 @@ namespace ESportsClub.Club
                 retiredPlayers = league.CaptureRetiredPlayers(),
                 contractDepartures = league.CaptureContractDepartures(),
                 aiRetirements = league.CaptureAiRetirements(),
+                aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                 retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),
                 contractReminders = league.CaptureContractReminders(),

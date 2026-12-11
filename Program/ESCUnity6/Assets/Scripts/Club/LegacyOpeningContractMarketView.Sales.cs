@@ -12,6 +12,25 @@ namespace ESportsClub.Club
         private Button[] priceButtons;
         private GameObject priceControls;
         private int priceTier;
+        private bool directListing;
+
+        internal void OpenSelectedListing()
+        {
+            directListing = true;
+            panel.gameObject.SetActive(false);
+            OpenListing();
+        }
+
+        private void CloseListingDialog()
+        {
+            listingDialog?.SetActive(false);
+            listingWarning?.SetActive(false);
+            if (directListing)
+            {
+                Close();
+                returned();
+            }
+        }
 
         private void RefreshListing()
         {
@@ -74,7 +93,7 @@ namespace ESportsClub.Club
             }
             var cancel = pane.Find("btn/BtnCancel").GetComponent<Button>();
             cancel.GetComponentInChildren<Text>().text = "取消";
-            cancel.onClick.AddListener(() => listingDialog.SetActive(false));
+            cancel.onClick.AddListener(CloseListingDialog);
             var confirmListing = pane.Find("btn/BtnOK").GetComponent<Button>();
             confirmListing.GetComponentInChildren<Text>().text = "确认";
             confirmListing.onClick.AddListener(ConfirmListing);
@@ -94,7 +113,7 @@ namespace ESportsClub.Club
             bool applied = posting ? league.TryPostListing(member, date, priceTier) : league.TryWithdrawListing(member, date);
             if (!applied)
                 return;
-            listingDialog.SetActive(false);
+            CloseListingDialog();
             accepted = false;
             feedback.text = posting ? "已挂牌。" : "挂牌已撤销。";
             Refresh();
