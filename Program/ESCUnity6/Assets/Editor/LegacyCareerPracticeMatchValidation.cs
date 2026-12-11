@@ -106,7 +106,7 @@ namespace ESportsClub.Editor
         }
 
         internal static (List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)> Events, int Moves, int Attacks)
-            ResolveMatch(object match)
+            ResolveMatch(object match, Action<LegacyCareerChessBoard> observeBoard = null)
         {
             var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
             var events = new List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)>();
@@ -128,6 +128,7 @@ namespace ESportsClub.Editor
                 Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome),
                     $"Practice must resolve the board's actual outcome at tick {field.TickCount}.");
                 events.Add((outcome.Kind, field.TickCount, request.IsLateTeamfight));
+                observeBoard?.Invoke(board);
             }
             return (events, playerMoves, playerAttacks);
         }

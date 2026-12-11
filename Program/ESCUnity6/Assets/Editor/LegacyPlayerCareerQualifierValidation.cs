@@ -25,6 +25,9 @@ namespace ESportsClub.Editor
         private static readonly Type Match = Gameplay.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true);
         private static readonly DateTime MatchDate = new(2017, 4, 15);
         // The shipped Unity 5 role bundle sets all five FFG players to level three.
+        internal const int VictoryDraftSeed = 110656;
+        internal const int VictoryRandomState = 64;
+        private const int VictorySimulationSeed = 512996334;
         private const int FfgRoleLevel = 3;
         private const int MaximumRewardedLevel = FfgRoleLevel + 5;
         private const float VictoryExperiencePool = 5 * 6.05f;
@@ -162,8 +165,8 @@ namespace ESportsClub.Editor
                 Do(career, "ConfirmPracticeLineup");
                 VerifyDraftMethods(career);
                 Do(career, "EnterPracticeTutorial");
-                int randomSeed = won ? 24 : 1;
-                int draftSeed = randomSeed * 1729;
+                int randomSeed = won ? VictoryRandomState : 1;
+                int draftSeed = won ? VictoryDraftSeed : 1729;
                 Do(career, "BeginPracticeDraft", draftSeed);
                 for (int turn = 0; turn < 16; turn++)
                     Do(career, "AdvancePracticeDraft");
@@ -175,15 +178,22 @@ namespace ESportsClub.Editor
                 Do(career, "AdvancePracticePreparation");
                 int seed = (int)Call(career, "PreparePracticeSimulationSeed");
                 career = Reload();
-                Require(seed == (won ? 1917169512 : 1543501229) && (int)Call(career, "PreparePracticeSimulationSeed") == seed,
+                Require(seed == (won ? VictorySimulationSeed : 1543501229) && (int)Call(career, "PreparePracticeSimulationSeed") == seed,
                     "The formal match's original setup and simulation seed must resume before kickoff.");
                 var native = OpenMatch(career, seed);
                 VerifyKickoff(native);
-                var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(native);
+                var castTalents = new HashSet<uint>();
+                var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(native, board =>
+                {
+                    if (board.LastTalent is { Side: 1 } cast)
+                        castTalents.Add(cast.TalentId);
+                });
                 var finish = Read<LegacyMobaMatchClock.Finish>(native, "Result");
                 Require(encounters.Count > 0 && !(bool)Call(native, "AdvanceTick"),
                     "FFG must progress through actual chess encounters to a terminal BO1.");
                 Require((finish.WinnerSide == 0) == won, "The fixed original match must take its witnessed outcome route.");
+                Require(castTalents.Count != 0 && castTalents.All(id => id is 30001 or 20001 or 10001 or 40003 or 50004),
+                    "FFG must actually cast its equipped original talents during the formal match.");
 
                 int before = Read<int>(career, "Money");
                 int hero = Read<int>(career, "PracticeRewardHero");
@@ -232,7 +242,8 @@ namespace ESportsClub.Editor
                         $"Role {lineup[seat]} must retain exactly the settled qualifier experience.");
                 }
                 Debug.Log($"April 15 FFG actual {(won ? "victory" : "defeat")}: draft seed {draftSeed}, simulation seed {seed}, {encounters.Count} chess encounters, " +
-                    $"{finish.Reason} at tick {Read<int>(native, "TickCount")}; formal payout and reload verified.");
+                    $"{finish.Reason} at tick {Read<int>(native, "TickCount")}; cast talents {string.Join(", ", castTalents.OrderBy(id => id))}; " +
+                    $"formal payout and reload verified.");
                 if (won)
                 {
                     Require((int)Call(career, "SettledMemberLevel", 0) == levels[Array.IndexOf(lineup, 0)] + 1 &&
