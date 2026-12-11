@@ -26,4 +26,5 @@
 - 复用 `UITeamMemberBeforeListingOrFire.prefab`。只有挂牌会导致原本满足的队友主位置星级诉求失效时才显示警告。取消返回合同页，确认进入四档报价。
 - FPS 首季退役窗口后进入夏窗，买家按升降级后的归属匹配。2017 夏季常规赛复用原赛程和赛前、观战及赛果入口。通过了晋级后 22 场玩家比赛、110 场 AI 比赛和闭季积分榜读档。
 - 提交 `7104b65` 通过续约提醒、自由池回收、挂牌警告、MOBA 成交、FPS 夏窗及财务台账回归。`Builds/Win64-P03-Renewals/ESportsClub.exe` 构建和 Direct3D 11 启动检查通过。
+- 提交 `d9804df` 通过资料页挂牌与撤销、离队选手和再生新秀两条 AI 补签路径，以及 FPS 夏季完整常规赛与读档。`Builds/Win64-P03-Summer/ESportsClub.exe` 构建和 Direct3D 11 启动检查通过。
 - 原版 `UITeamMember/contractSelf` 下的挂牌按钮和挂牌中标记已接到选手资料。警告、报价和撤销均可从资料页直接操作。截图逐像素比对与原版队员卡的动态状态图标仍待核对。
