@@ -667,7 +667,9 @@ namespace ESportsClub.Club
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
                 mailbox.RetiredProfileRequested += OpenRetiredProfile;
-                mailbox.SoldProfileRequested += player => OpenRosterPanel(() => roster.ShowSoldMemberDetail(player));
+                mailbox.SoldProfileRequested += OpenMailPlayerProfile;
+                mailbox.ReminderProfileRequested += OpenMailPlayerProfile;
+                mailbox.ReminderRenewalRequested += OpenRenewalFromMail;
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.MatchMailFpsResultRequested += result => ShowSavedFpsResult(result);
@@ -733,6 +735,9 @@ namespace ESportsClub.Club
 
         private void OpenRetiredProfile(LegacyOpeningLeague.RetirementNotice notice) =>
             OpenRosterPanel(() => roster.ShowRetiredMemberDetail(notice));
+
+        private void OpenMailPlayerProfile(LegacyOpeningLeague.LeagueMember player) =>
+            OpenRosterPanel(() => roster.ShowMailMemberDetail(player));
 
         private bool returnToRetirementMail;
 

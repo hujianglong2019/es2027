@@ -13,6 +13,7 @@ namespace ESportsClub.Club
             ClubFacilityRomeLevelUp = 201,
             ClubPublicityResult = 202,
             ClubEndorsementResult = 204,
+            PlayerRenewal = 402,
             PlayerInjury = 403,
             PlayerTrainingResult = 404,
             PlayerResearch = 406,

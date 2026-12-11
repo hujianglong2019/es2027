@@ -74,7 +74,8 @@ namespace ESportsClub.Club
         public int GetEnrolledLeagueId(DateTime day)
         {
             if (GameType == LegacyOpeningConfig.Game.FPS)
-                return config.LeagueId;
+                return day.Date >= NextSeasonStartDate && GetNextSeasonMembership(day) is { } fpsMembership
+                    ? fpsMembership.LeagueId : config.LeagueId;
             if (GetCareerSeasonMembership(day) is { } career)
                 return career.LeagueId;
             if (day.Date >= Summer2023StartDate && GetSummer2023Membership(day) is { } summer2023)

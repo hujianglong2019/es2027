@@ -197,7 +197,8 @@ namespace ESportsClub.Club
 
         private void Refill()
         {
-            int special = available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999);
+            int special = available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999) +
+                league.SpecialReleasedFreeAgentsAtRefill(marketDay);
             while (special < SpecialMarketTarget)
             {
                 var (player, lifetime) = generator.CreateFreeAgent();

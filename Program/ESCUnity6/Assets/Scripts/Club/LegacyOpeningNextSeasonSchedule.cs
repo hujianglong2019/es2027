@@ -168,7 +168,12 @@ namespace ESportsClub.Club
         internal DateTime GetCalendarEndDate(DateTime day)
         {
             if (GameType == LegacyOpeningConfig.Game.FPS)
-                return day < RegularSeasonEndDate || !GetClosingResult().HasValue ? RegularSeasonEndDate : FpsPostseasonClose.AddDays(5);
+            {
+                if (day < RegularSeasonEndDate || !GetClosingResult().HasValue)
+                    return RegularSeasonEndDate;
+                DateTime retirementClose = FpsPostseasonClose.AddDays(5);
+                return day < retirementClose ? retirementClose : ContractMarket.WindowCloses(NextSeasonStartDate).Value.AddDays(1);
+            }
             if (ResolveCareerSeason(day) is { } career)
                 return CareerSeasonExchanges(career, day) == null ? career.RegularEnd :
                     career.NextStart <= LastCareerCalendarDate ? career.NextStart : LastCareerCalendarDate;

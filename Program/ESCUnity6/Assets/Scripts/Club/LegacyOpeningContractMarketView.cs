@@ -75,7 +75,18 @@ namespace ESportsClub.Club
         internal void Close()
         {
             listingDialog?.SetActive(false);
+            listingWarning?.SetActive(false);
             root.gameObject.SetActive(false);
+        }
+
+        internal void SelectRenewalMember(Member player)
+        {
+            int index = Array.IndexOf(league.AllPlayerMembers.ToArray(), player);
+            if (renewing && index >= 0)
+            {
+                page = index / PageSize;
+                Select(player, null);
+            }
         }
 
         private void ChangePage(int direction)

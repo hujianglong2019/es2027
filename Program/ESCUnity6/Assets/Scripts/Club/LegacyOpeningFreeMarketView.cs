@@ -76,7 +76,7 @@ namespace ESportsClub.Club
             Array.Clear(options, 0, options.Length);
             negotiated = false;
             status.text = league.NeedsStartingPlayers ? "战队需要最少5人" : "";
-            listedTransfers.interactable = renewals.interactable = league.GameType == LegacyOpeningConfig.Game.MOBA;
+            listedTransfers.interactable = league.GameType == LegacyOpeningConfig.Game.MOBA;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Refresh();
@@ -259,6 +259,7 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningFreeMarketView recruitment;
         private LegacyOpeningContractMarketView contractMarketView;
+        private bool returnToRenewalMail;
 
         private void OpenRecruitment()
         {
@@ -278,12 +279,34 @@ namespace ESportsClub.Club
             {
                 RefreshBalance();
                 CheckpointChanged?.Invoke(currentDate);
-            }, () => recruitment.Show(league, currentDate));
+            }, ReturnFromContractMarket);
             contractMarketView.Show(league, currentDate, renew);
+        }
+
+        private void OpenRenewalFromMail(LegacyOpeningLeague.LeagueMember player)
+        {
+            if (advancing != null || DraftOpen || !league.AllPlayerMembers.Contains(player))
+                return;
+            returnToRenewalMail = true;
+            mailbox.gameObject.SetActive(false);
+            OpenContractMarket(true);
+            contractMarketView.SelectRenewalMember(player);
+        }
+
+        private void ReturnFromContractMarket()
+        {
+            if (returnToRenewalMail)
+            {
+                returnToRenewalMail = false;
+                mailbox.gameObject.SetActive(true);
+                return;
+            }
+            recruitment?.Show(league, currentDate);
         }
 
         private void CloseRecruitment()
         {
+            returnToRenewalMail = false;
             contractMarketView?.Close();
             recruitment?.Close();
         }

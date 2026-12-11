@@ -217,6 +217,11 @@ namespace ESportsClub.Club
                 if (contractDepartureGroups.TryGetValue(notice.Member.Id, out var group) && group.gameObject.activeSelf)
                     Add(group, notice.Day, TransferCategory, () => !notice.Read);
             }
+            foreach (var notice in league.ContractReminders)
+            {
+                if (contractReminderGroups.TryGetValue((notice.memberId, notice.dayTicks), out var group) && group.gameObject.activeSelf)
+                    Add(group, notice.Day, ReminderCategory(notice), () => !notice.confirmed);
+            }
             foreach (var batch in league.OutgoingSaleReceipts)
             {
                 if (outgoingSaleGroups.TryGetValue(batch.Key, out var group) && group.gameObject.activeSelf)

@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -82,8 +83,9 @@ namespace ESportsClub.Club
             nationFlag.sprite = flag;
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
             fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
-            bool owned = member.TeamId == league.PlayerTeam.Id;
-            lineup.text = retired ? "已退役" : owned ? startingLabel : "已转会";
+            bool memberOfClub = member.TeamId == league.PlayerTeam.Id;
+            bool owned = memberOfClub && (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || league.AllPlayerMembers.Contains(member));
+            lineup.text = retired ? "已退役" : owned ? startingLabel : member.TeamId == 0 || memberOfClub ? "自由选手" : "已转会";
             if (!retired && owned && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
             {
                 var health = league.Injuries.GetHealth(member.Id);

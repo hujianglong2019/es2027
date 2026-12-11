@@ -187,6 +187,7 @@ namespace ESportsClub.Club
             public LegacyOpeningRecruitment.Entry[] recruitment;
             public LegacyOpeningLeague.SavedRetirement[] retiredPlayers;
             public LegacyOpeningLeague.SavedContractDeparture[] contractDepartures;
+            public LegacyOpeningLeague.ContractReminder[] contractReminders;
             public LegacyOpeningLeague.SavedOutgoingSale[] outgoingSales;
             public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
@@ -450,6 +451,7 @@ namespace ESportsClub.Club
                 league.RestoreStartingLineup(lineup);
                 league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
+                league.RestoreContractReminders(contractReminders, day);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
@@ -530,13 +532,19 @@ namespace ESportsClub.Club
                 league.BeginFinanceReplay();
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
+                league.BeginOutgoingSalesReplay(outgoingSales, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
+                if (contractMarket is { Length: > 0 })
+                    league.ContractMarket.Restore(contractMarket, day);
+                league.ApplyOutgoingSalesReplayThrough(day);
                 league.FinishAiRetirementReplay(day);
+                league.FinishOutgoingSalesReplay();
                 league.RestoreStartingLineup(lineup);
                 league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
+                league.RestoreContractReminders(contractReminders, day);
                 league.Scouting.Restore(scouting, day);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
@@ -577,6 +585,9 @@ namespace ESportsClub.Club
                     managerTutorial = league.ManagerTutorial.Capture(),
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    contractReminders = league.CaptureContractReminders(),
+                    contractMarket = league.CaptureContractMarket(),
+                    outgoingSales = league.CaptureOutgoingSales(),
                     recruitment = league.CaptureRecruitment(),
                     retiredPlayers = league.CaptureRetiredPlayers(),
                     contractDepartures = league.CaptureContractDepartures(),
@@ -618,6 +629,7 @@ namespace ESportsClub.Club
                 aiRetirements = league.CaptureAiRetirements(),
                 retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),
+                contractReminders = league.CaptureContractReminders(),
                 outgoingSales = league.CaptureOutgoingSales(),
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),

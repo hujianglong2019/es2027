@@ -182,6 +182,8 @@ namespace ESportsClub.Club
                 retirementReportPaper.gameObject.SetActive(false);
             if (outgoingSalePaper != null)
                 outgoingSalePaper.gameObject.SetActive(false);
+            if (contractReminderPaper != null)
+                contractReminderPaper.gameObject.SetActive(false);
         }
     }
 }

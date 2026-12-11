@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         internal string OutgoingListingBlock(LeagueMember member, DateTime day)
         {
-            if (GameType != LegacyOpeningConfig.Game.MOBA || !AllPlayerMembers.Contains(member) || RunningMobaDraft != null)
+            if (!AllPlayerMembers.Contains(member) || RunningMobaDraft != null)
                 return "当前无法操作该选手的挂牌。";
             var contract = ContractAt(member, day);
             if (contract.EndDate.Date < day.Date)

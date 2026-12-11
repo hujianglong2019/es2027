@@ -12,6 +12,7 @@
 
 ## 合同和转会邮件
 
+- `PlayerRenewal` 复用 `Content_PlayerRenewal` 的头像、资料和续约按钮。到期前 90 天归入转会分类，未续约者到期前一天的提醒归入选手分类。邮件确认独立存档，点击续约时保留确认状态。
 - 到期离队按 `EMEmail.SendContractOver` 进入转会分类，正文复用原版 `Content_OnlyText`，发件人为离队选手。
 - 同日完成的挂牌交易由秘书发一封转会确认信，明细从原版 `Email_Content/Content_HistoryTransfers` 提取，支持原表头排序和选手资料跳转。确认控件复用 `Content_PlayerSale`。玩家确认后按挂牌金额入账，重载已确认的邮件仍可查询。
 

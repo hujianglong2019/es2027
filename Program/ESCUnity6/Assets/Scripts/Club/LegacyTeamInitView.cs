@@ -149,12 +149,13 @@ namespace ESportsClub.Club
             playerDetail.Show(notice.Member, league, PositionLabel, notice.Day, retired: true);
         }
 
-        internal void ShowSoldMemberDetail(LegacyOpeningLeague.LeagueMember member)
+        internal void ShowMailMemberDetail(LegacyOpeningLeague.LeagueMember member)
         {
             selectedDetail = Detail.Player;
             staffDetail.gameObject.SetActive(false);
             playerDetail.SetVisible(true);
-            playerDetail.SetPlayerClub(league.GetMatchTeam(member.TeamId), league.IdentityEditConfig.Colors);
+            var club = member.TeamId == 0 ? league.PlayerTeam : league.GetMatchTeam(member.TeamId);
+            playerDetail.SetPlayerClub(club, league.IdentityEditConfig.Colors);
             playerDetail.Show(member, league, PositionLabel, viewDate);
         }
 

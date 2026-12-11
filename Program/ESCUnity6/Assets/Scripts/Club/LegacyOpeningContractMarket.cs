@@ -378,12 +378,35 @@ namespace ESportsClub.Club
                 "ClubLevel" => league.Construction.GetLevel(fields[0]) >= Count(1),
                 "MemberFans" => member.Draft.Fans >= Count(0),
                 "CoachAbility" => Count(0) <= 1 && league.Coach.Value.Staff.Abilities.Average() >= Stars(1) * 20f,
-                "MemberAbility" => league.AllPlayerMembers.Count(other =>
-                    other.Draft.Positions[0] == ((LegacyOpeningMobaMatchInput.Position)Count(2)).ToString() &&
-                    other.Draft.GetOverallRating(config.Contracts.RatingMagnification) >= Stars(1) * 20f) >= Count(0),
+                "MemberAbility" => CountQualifyingTeammates(Count(2), Stars(1)) >= Count(0),
                 "DonotLeave" => member.TeamId == league.PlayerTeam.Id,
                 _ => false
             };
+        }
+
+        private enum FpsPrimaryPosition { EntryFragger, Support, Lurker, IGL, Sniper }
+
+        private string PrimaryPosition(int index) => config.GameType == Game.FPS
+            ? ((FpsPrimaryPosition)index).ToString() : ((LegacyOpeningMobaMatchInput.Position)index).ToString();
+
+        private int CountQualifyingTeammates(int position, float minimumStars, Member excluding = null) =>
+            league.AllPlayerMembers.Count(member => member != excluding && member.Draft.Positions[0] == PrimaryPosition(position) &&
+                member.Draft.GetOverallRating(config.Contracts.RatingMagnification) >= minimumStars * 20f);
+
+        internal IEnumerable<(Member Teammate, int Count, float Stars, string Position)> ListingWarnings(Member leaving)
+        {
+            foreach (var teammate in league.AllPlayerMembers.Where(player => player != leaving))
+            foreach (int claim in teammate.TeamClaims)
+            {
+                var (type, values) = config.ContractMarketRules.Claim(claim);
+                if (type != "MemberAbility")
+                    continue;
+                int count = int.Parse(values[0], CultureInfo.InvariantCulture);
+                float stars = float.Parse(values[1], CultureInfo.InvariantCulture);
+                int position = int.Parse(values[2], CultureInfo.InvariantCulture);
+                if (CountQualifyingTeammates(position, stars) >= count && CountQualifyingTeammates(position, stars, leaving) < count)
+                    yield return (teammate, count, stars, PrimaryPosition(position));
+            }
         }
 
         internal bool JoinedAfterAgingOn(int memberId, DateTime day) => records.Any(entry =>

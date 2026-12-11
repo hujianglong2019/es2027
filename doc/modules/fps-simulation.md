@@ -57,7 +57,7 @@ Unity 6 `ESportsClub.Editor.LegacyLeaguePreviewValidation.RunFpsPresentation` �
 
 Unity 6 `ESportsClub.Editor.LegacyFpsTacticsValidation.Run` 验证真实选用与购买生效、中场换边、同一模拟步覆盖命令和完整指令回放。`ESportsClub.Editor.LegacyOpeningFpsReplayValidation.Run` 以 Mirage 的 16–13 对局验证开赛阵容快照、1,681 步读档重放，及旧比分档兼容。
 
-Unity 6 `ValidateRetirementEndFlows` 验证亚洲乙级首季亚军按上级联赛原日程进入 BO1 升降级附加赛。赛前预览读取附加赛并显示赛事阶段，比赛结果、退役窗口和赛季归属可读档恢复。转会中心已接原版五个特价自由选手席位。
+Unity 6 `ValidateRetirementEndFlows` 验证亚洲乙级首季亚军按上级联赛原日程进入 BO1 升降级附加赛。赛前预览读取附加赛并显示赛事阶段，比赛结果、退役窗口和赛季归属可读档恢复。转会中心已接原版五个特价自由选手席位。验证还覆盖首个休赛期推进到夏季转会窗、晋级甲级后的挂牌、同联赛成交以及闭窗后的存档恢复。夏季正赛赛历仍待迁移。
 
 ## 待迁移
 

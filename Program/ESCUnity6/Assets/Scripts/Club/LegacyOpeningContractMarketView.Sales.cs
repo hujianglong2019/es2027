@@ -28,6 +28,13 @@ namespace ESportsClub.Club
 
         private void OpenListing()
         {
+            if (league.ActiveListing(member.Id) == null && ShowListingWarnings())
+                return;
+            ShowListingDialog();
+        }
+
+        private void ShowListingDialog()
+        {
             if (listingDialog == null)
                 CreateListingDialog();
             var posted = league.ActiveListing(member.Id);

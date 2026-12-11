@@ -88,6 +88,7 @@ namespace ESportsClub.Editor
             Require(date == report && scheduled == null && postseason.GetPromotionExchanges(report).Count == 2 &&
                 postseason.GetNextSeasonMembership(report)?.LeagueId == 21,
                 "The FPS playoff result and retirement calendar must survive a save after season close.");
+            ValidateFpsSummerSales(postseason, report);
         }
 
         private static void ValidateRosterVacancy()
