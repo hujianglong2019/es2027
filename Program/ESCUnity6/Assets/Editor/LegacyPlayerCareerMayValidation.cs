@@ -80,8 +80,10 @@ namespace ESportsClub.Editor
                 Reach(path, ref career, May9.AddDays(1), "evening3:free");
                 Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), originalXP + 4),
                     "The next original training day must post only regular training experience.");
-                Require(!(bool)Call(career, "TryAdvanceEveningCalendar"),
-                    "The date after the last authored and migrated day must remain unavailable.");
+                Do(career, "TryAdvanceEveningCalendar");
+                career = Load(path);
+                Require(Read<DateTime>(career, "Date") == May9.AddDays(2) && Node(career, "id") == "calendar:day:transition",
+                    "A save from the original May 10 boundary must now continue to May 11.");
                 Debug.Log("May 1–10 player career passed. Interview, ladder unlock, training, perfect and zero exams, and reloading.");
             }
             finally
@@ -152,12 +154,12 @@ namespace ESportsClub.Editor
                         float expected = (float)Call(career, "AprilTrainingReward", 0);
                         float initial = (float)Call(career, "AccumulatedExperience", 0);
                         Do(career, "SettleTraining");
-                        Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0) - initial, expected),
+                        Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), initial + expected),
                             $"Training on {date:MM/dd} must post the actual assigned bonus exactly once.");
-                        if (date.Month == 5 && date.Day is 2 or 4)
+                        if (date.Month == 5 && date.Day is 2 or 4 or 12)
                             Require(expected == 4f, "Regular May training must have no special bonus.");
                         object trained = career;
-                        if (date.Month == 5 && date.Day is 3 or 5 or 8)
+                        if (date.Month == 5 && date.Day is 3 or 5 or 8 or 11)
                             Require(Enumerable.Range(0, 22).Any(member =>
                                     Mathf.Approximately((float)Call(trained, "AprilTrainingReward", member), 7.2f)),
                                 "An original special-training answer must give its selected trainee the 80% bonus.");

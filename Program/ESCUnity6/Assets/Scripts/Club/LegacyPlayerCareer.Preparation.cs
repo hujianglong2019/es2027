@@ -149,7 +149,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.setupUnlocked = PracticeSetupUnlocked;
-            string prefix = IsAprilPrelimMatchNode(Node.id) ? AprilPrelimPrefix : IsQualifierMatch ? QualifierPrefix : IsEveningPractice ? "evening3:" : "practice:";
+            string prefix = IsMayKnockoutMatchNode(Node.id) ? MayKnockoutPrefix : IsAprilPrelimMatchNode(Node.id) ? AprilPrelimPrefix : IsQualifierMatch ? QualifierPrefix : IsEveningPractice ? "evening3:" : "practice:";
             Commit(next, prefix + (stage switch { 1 => "duty", 2 => "talents", _ => "tactics" }));
             return true;
         }
@@ -172,7 +172,8 @@ namespace ESportsClub.Club
             int seed;
             do
                 seed = UnityEngine.Random.Range(1, int.MaxValue);
-            while (IsFollowUpMatch && (seed == current.qualifier.seed || EveningPracticeReceipts.Any(receipt => receipt.seed == seed)));
+            while (IsFollowUpMatch && (seed == current.qualifier.seed || seed == current.april.preliminary.seed ||
+                seed == current.may.knockout.seed || EveningPracticeReceipts.Any(receipt => receipt.seed == seed)));
             return seed;
         }
 
@@ -244,11 +245,11 @@ namespace ESportsClub.Club
 
         private static int SetupStage(string node) => node switch
         {
-            "practice:duty" or "evening3:duty" or "qualifier:duty" or "april:prelim:duty" => FirstSetupStage,
-            "practice:talents" or "evening3:talents" or "qualifier:talents" or "april:prelim:talents" => 2,
-            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" or "april:prelim:tactics" => LastSetupStage,
+            "practice:duty" or "evening3:duty" or "qualifier:duty" or "april:prelim:duty" or MayKnockoutPrefix + "duty" => FirstSetupStage,
+            "practice:talents" or "evening3:talents" or "qualifier:talents" or "april:prelim:talents" or MayKnockoutPrefix + "talents" => 2,
+            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" or "april:prelim:tactics" or MayKnockoutPrefix + "tactics" => LastSetupStage,
             "practice:chess" or "practice:result" or "evening3:chess" or "evening3:result" or
-                "qualifier:chess" or "qualifier:result" or "april:prelim:chess" or AprilPrelimResult => ChessStage,
+                "qualifier:chess" or "qualifier:result" or "april:prelim:chess" or AprilPrelimResult or MayKnockoutPrefix + "chess" or MayKnockoutResult => ChessStage,
             _ when IsThirdDay(node) && !IsFollowUpMatchNode(node) => ChessStage,
             _ => 0
         };

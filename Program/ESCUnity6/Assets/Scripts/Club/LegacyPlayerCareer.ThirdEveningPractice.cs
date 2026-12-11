@@ -41,7 +41,7 @@ namespace ESportsClub.Club
             id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes).Concat(MayKnockoutMatchNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
@@ -65,6 +65,8 @@ namespace ESportsClub.Club
                 return QualifierOpponent;
             if (id == AprilPrelimOpponentId)
                 return AprilPrelimSource.Value;
+            if (id == MayKnockoutOpponentId)
+                return MayKnockoutSource.Value.opponent;
             eveningPracticeDefinitions ??= AllEveningPracticeTeams.ToDictionary(team => team.id, team => new PracticeDefinition
             {
                 id = team.id, bestOf = 1, name = team.name, logo = Practice.logo, squad = Practice.squad,

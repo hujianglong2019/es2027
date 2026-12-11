@@ -28,6 +28,9 @@ namespace ESportsClub.Club
         {
             // The battle started with all preceding ladder stress. Its actual ending stress
             // replaces that portion; only later ladder settlements add new stress.
+            if (save.may.knockout.seed != 0 &&
+                (save.eveningPractice.receipts is not { Length: > 0 } later || later[^1].dayOffset <= MayKnockoutDay))
+                return save.may.knockout.result.playerStress - save.may.knockout.priorLadderGames * LadderStressCost;
             if (save.april.preliminary.seed != 0 &&
                 (save.eveningPractice.receipts is not { Length: > 0 } all || all[^1].dayOffset <= AprilPrelimDay))
                 return ApplyMayInterviewStress(save, save.april.preliminary.result.playerStress -

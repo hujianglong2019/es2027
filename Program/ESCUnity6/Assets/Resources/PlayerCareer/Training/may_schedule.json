@@ -48,6 +48,25 @@
       "offset": 30,
       "entry": "calendar:train:start00",
       "train": true
+    },
+    {
+      "offset": 31,
+      "entry": "may:training:07:intro:2",
+      "exercise": "may:training:07:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 32,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 33,
+      "entry": "may:knockout:morning:6"
+    },
+    {
+      "offset": 34,
+      "entry": "april:weekend:morning"
     }
   ],
   "story": [
@@ -1050,6 +1069,898 @@
       ],
       "blackout": true,
       "action": "MayExamScore"
+    },
+    {
+      "id": "may:training:07:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:4"
+      ],
+      "actor": 17,
+      "text": "教练还没到……"
+    },
+    {
+      "id": "may:training:07:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:6"
+      ],
+      "actor": 17,
+      "text": "要不然，今天我们练习对敌方的输出配合吧……"
+    },
+    {
+      "id": "may:training:07:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:8"
+      ],
+      "actor": 17,
+      "text": "既然这样。IceSword，一起组队训练吧。"
+    },
+    {
+      "id": "may:training:07:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:10"
+      ],
+      "actor": 18,
+      "text": "嗯嗯，不过我们两个都是单线上的，要不要让{player:nickname}担任打野或者下路位置呢？"
+    },
+    {
+      "id": "may:training:07:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:12"
+      ],
+      "actor": 17,
+      "text": "好！那{player；nickname}就负责下路的辅助位置吧，到时候开团也能控制一下队伍的整体状态。"
+    },
+    {
+      "id": "may:training:07:intro:12",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:14"
+      ],
+      "actor": 16,
+      "text": "今天你们……"
+    },
+    {
+      "id": "may:training:07:intro:14",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:16"
+      ],
+      "actor": 16,
+      "text": "原来都已经讨论起来了吗？你们商量好要训练什么了吗？"
+    },
+    {
+      "id": "may:training:07:intro:16",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:18"
+      ],
+      "actor": 18,
+      "text": "我们打算练习团战输出的集火配合，教练你看这样的方向可行吗？"
+    },
+    {
+      "id": "may:training:07:intro:18",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:20"
+      ],
+      "actor": 16,
+      "text": "嗯——"
+    },
+    {
+      "id": "may:training:07:intro:20",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:22"
+      ],
+      "actor": 17,
+      "text": "看样子教练对这个方向不是很满意呢。"
+    },
+    {
+      "id": "may:training:07:intro:22",
+      "scene": 2,
+      "next": [
+        "may:training:07:intro:24"
+      ],
+      "actor": 17,
+      "text": "不，你们就先按照这个方向训练吧，我觉得还可以。"
+    },
+    {
+      "id": "may:training:07:intro:24",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 18,
+      "text": "哦！赶紧训练，练完好休息了！"
+    },
+    {
+      "id": "may:training:07:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:4"
+      ],
+      "actor": 17,
+      "text": "中路准备开团！集合集合！"
+    },
+    {
+      "id": "may:training:07:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:6"
+      ],
+      "actor": 18,
+      "text": "我来了、我来了、我来了！"
+    },
+    {
+      "id": "may:training:07:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:8"
+      ],
+      "actor": 18,
+      "text": "诶你别抢我人头啊！"
+    },
+    {
+      "id": "may:training:07:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:10"
+      ],
+      "actor": 17,
+      "text": "谁稀得跟你抢啊，不是说要练习集火吗？"
+    },
+    {
+      "id": "may:training:07:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:12"
+      ],
+      "actor": 17,
+      "text": "嘿，你别卡我走位啊。"
+    },
+    {
+      "id": "may:training:07:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:14"
+      ],
+      "actor": 16,
+      "text": "……果然。"
+    },
+    {
+      "id": "may:training:07:exercise:14",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:16"
+      ],
+      "actor": 16,
+      "text": "{player:nickname}，这种情况下你应该知道怎么做吧？"
+    },
+    {
+      "id": "may:training:07:exercise:16",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:22",
+        "may:training:07:exercise:31"
+      ],
+      "choices": [
+        "提示两人注意走位",
+        "帮助IceSword集火目标"
+      ]
+    },
+    {
+      "id": "may:training:07:exercise:22",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:24"
+      ],
+      "actor": 0,
+      "text": "大家的站位逐渐理想起来，扰乱了敌方AOE技能的释放，同时也增加了输出空间。"
+    },
+    {
+      "id": "may:training:07:exercise:24",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:07:exercise:29",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:07:exercise:31",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:33"
+      ],
+      "actor": 0,
+      "text": "合理的帮助下，IceSword拿到了本局的ACE。感觉对集火方面的控制有了很大的提升。"
+    },
+    {
+      "id": "may:training:07:exercise:33",
+      "scene": 2,
+      "next": [
+        "may:training:07:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "may:knockout:morning:6",
+      "scene": 4,
+      "next": [
+        "may:knockout:morning:8"
+      ],
+      "actor": 0,
+      "text": "今天赛场的人虽然不是很多，但仍然有一些观众在看台上看着。"
+    },
+    {
+      "id": "may:knockout:morning:8",
+      "scene": 4,
+      "next": [
+        "may:knockout:morning:10"
+      ],
+      "actor": 0,
+      "text": "稍微有些紧张……"
+    },
+    {
+      "id": "may:knockout:morning:10",
+      "scene": 4,
+      "next": [
+        "may:knockout:morning:12"
+      ],
+      "actor": 16,
+      "text": "别紧张……"
+    },
+    {
+      "id": "may:knockout:morning:12",
+      "scene": 4,
+      "next": [
+        "may:knockout:morning:14"
+      ],
+      "actor": 0,
+      "text": "{npc:16:name}稍微安抚了一下大家的情绪，然后走出了玻璃房。"
+    },
+    {
+      "id": "may:knockout:morning:14",
+      "scene": 4,
+      "next": [
+        "may:knockout:morning:16"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:knockout:morning:16",
+      "scene": 4,
+      "next": [
+        "may:knockout:lineup"
+      ],
+      "actor": 0,
+      "text": "随着倒计时的终止，比赛开始了。"
+    },
+    {
+      "id": "may:knockout:win:6",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:8"
+      ],
+      "actor": 0,
+      "text": "敌方的水晶承受不住最后的进攻，轰然倒塌……"
+    },
+    {
+      "id": "may:knockout:win:8",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:10"
+      ],
+      "actor": 0,
+      "text": "比赛胜利！"
+    },
+    {
+      "id": "may:knockout:win:10",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:12"
+      ],
+      "actor": 0,
+      "text": "赢了！{playerteam:name}赢了！"
+    },
+    {
+      "id": "may:knockout:win:12",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:14"
+      ],
+      "actor": 0,
+      "text": "大家都很兴奋，互相拥抱着庆祝胜利……"
+    },
+    {
+      "id": "may:knockout:win:14",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:16"
+      ],
+      "actor": 16,
+      "text": "好了，大家稍微冷静一下。"
+    },
+    {
+      "id": "may:knockout:win:16",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:18"
+      ],
+      "actor": 16,
+      "text": "出去和对手握手吧。"
+    },
+    {
+      "id": "may:knockout:win:18",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:20"
+      ],
+      "actor": 0,
+      "text": "和对手握手之后，经过短暂的颁奖仪式……"
+    },
+    {
+      "id": "may:knockout:win:20",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:22"
+      ],
+      "actor": 0,
+      "text": "比赛便落幕了。"
+    },
+    {
+      "id": "may:knockout:win:22",
+      "scene": 4,
+      "next": [
+        "may:knockout:win:24"
+      ],
+      "actor": 25,
+      "text": "嗯，今天的胜利很难得，说明我们的努力没有白费。"
+    },
+    {
+      "id": "may:knockout:win:24",
+      "scene": 4,
+      "next": [
+        "may:knockout:noon"
+      ],
+      "actor": 25,
+      "text": "今天晚上就庆祝一下吧。"
+    },
+    {
+      "id": "may:knockout:loss:2",
+      "scene": 4,
+      "next": [
+        "may:knockout:loss:4"
+      ],
+      "actor": 0,
+      "text": "比赛输了……"
+    },
+    {
+      "id": "may:knockout:loss:4",
+      "scene": 4,
+      "next": [
+        "may:knockout:loss:6"
+      ],
+      "actor": 0,
+      "text": "赛场上的大家情绪都不是很好……"
+    },
+    {
+      "id": "may:knockout:loss:6",
+      "scene": 4,
+      "next": [
+        "may:knockout:loss:12"
+      ],
+      "actor": 0,
+      "text": "所有人都默默地回到了基地。"
+    },
+    {
+      "id": "may:knockout:loss:12",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:14"
+      ],
+      "actor": 0,
+      "text": "回到基地后，所有人都坐在之前训练的座位上……"
+    },
+    {
+      "id": "may:knockout:loss:14",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:16"
+      ],
+      "actor": 0,
+      "text": "因为{npc:25:name}之前说过，输了一次比赛俱乐部就会解散。"
+    },
+    {
+      "id": "may:knockout:loss:16",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:18"
+      ],
+      "actor": 0,
+      "text": "所以这样一来就全都结束了……"
+    },
+    {
+      "id": "may:knockout:loss:18",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:20"
+      ],
+      "actor": 25,
+      "text": "……"
+    },
+    {
+      "id": "may:knockout:loss:20",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:22"
+      ],
+      "actor": 25,
+      "text": "最终还是输了……"
+    },
+    {
+      "id": "may:knockout:loss:22",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:24"
+      ],
+      "actor": 25,
+      "text": "所以，战队肯定要如期解散了，毕竟我们没能够拿到晋级的名额。"
+    },
+    {
+      "id": "may:knockout:loss:24",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:26"
+      ],
+      "actor": 17,
+      "text": "唉！还是输掉了！"
+    },
+    {
+      "id": "may:knockout:loss:26",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:28"
+      ],
+      "actor": 17,
+      "text": "都怪我……要是之前能……"
+    },
+    {
+      "id": "may:knockout:loss:28",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:30"
+      ],
+      "actor": 18,
+      "text": "这会丧气有什么用啊。"
+    },
+    {
+      "id": "may:knockout:loss:30",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:32"
+      ],
+      "actor": 18,
+      "text": "对了，你接下来打算怎么办？"
+    },
+    {
+      "id": "may:knockout:loss:32",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:34"
+      ],
+      "actor": 17,
+      "text": "回家吧……"
+    },
+    {
+      "id": "may:knockout:loss:34",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:36"
+      ],
+      "actor": 18,
+      "text": "那你呢，{npc:21:nickname}？"
+    },
+    {
+      "id": "may:knockout:loss:36",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:38"
+      ],
+      "actor": 21,
+      "text": "我？回去上学吧。"
+    },
+    {
+      "id": "may:knockout:loss:38",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:40"
+      ],
+      "actor": 19,
+      "text": "嗯……我打算再去别的战队试试。"
+    },
+    {
+      "id": "may:knockout:loss:40",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:42"
+      ],
+      "actor": 19,
+      "text": "{npc:18:nickname}，你总问别人，自己是怎么打算的？"
+    },
+    {
+      "id": "may:knockout:loss:42",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:44"
+      ],
+      "actor": 18,
+      "text": "随便啊，我再去找份工作就好了，就像以前一样。"
+    },
+    {
+      "id": "may:knockout:loss:44",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:46"
+      ],
+      "actor": 20,
+      "text": "嗯，大家都有自己的决定就好。"
+    },
+    {
+      "id": "may:knockout:loss:46",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:48"
+      ],
+      "actor": 20,
+      "text": "我接下来也要回到老家了，毕竟都这个年纪了……"
+    },
+    {
+      "id": "may:knockout:loss:48",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:50"
+      ],
+      "actor": 0,
+      "text": "看来大家都有自己的打算了……"
+    },
+    {
+      "id": "may:knockout:loss:50",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:52"
+      ],
+      "actor": 0,
+      "text": "这个时候，教练走了进来。"
+    },
+    {
+      "id": "may:knockout:loss:52",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:54"
+      ],
+      "actor": 16,
+      "text": "这次比赛可惜了……"
+    },
+    {
+      "id": "may:knockout:loss:54",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:56"
+      ],
+      "actor": 16,
+      "text": "不过这个战队也因此告一段落了。"
+    },
+    {
+      "id": "may:knockout:loss:56",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:58"
+      ],
+      "actor": 16,
+      "text": "嗯……{player:nickname}有什么打算吗？"
+    },
+    {
+      "id": "may:knockout:loss:58",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:60"
+      ],
+      "actor": 0,
+      "text": "和{npc:16:name}说了自己的想法……"
+    },
+    {
+      "id": "may:knockout:loss:60",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:62"
+      ],
+      "actor": 16,
+      "text": "好吧，自己做的决定就不要放弃，以后加油吧。"
+    },
+    {
+      "id": "may:knockout:loss:62",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:69"
+      ],
+      "actor": 0,
+      "text": "俱乐部就这样解散了……"
+    },
+    {
+      "id": "may:knockout:loss:69",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:71"
+      ],
+      "actor": 0,
+      "text": "再接下来，就是另外一个故事了……"
+    },
+    {
+      "id": "may:knockout:loss:71",
+      "scene": 2,
+      "next": [
+        "may:knockout:loss:options"
+      ],
+      "actor": 0,
+      "text": "游戏结束"
+    },
+    {
+      "id": "may:knockout:loss:options",
+      "action": "QualifierEndingOptions",
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ],
+      "next": [
+        "may:knockout:loss:options",
+        "may:knockout:loss:options",
+        "may:knockout:loss:options"
+      ],
+      "scene": 2,
+      "blackout": true
+    },
+    {
+      "id": "may:knockout:noon",
+      "action": "CareerCalendarTransition",
+      "next": []
+    },
+    {
+      "id": "may:knockout:meal:6",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:8"
+      ],
+      "actor": 0,
+      "text": "比赛结束后，一众人来到了烧烤摊这里庆祝今天比赛的胜利。"
+    },
+    {
+      "id": "may:knockout:meal:8",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:10"
+      ],
+      "actor": 16,
+      "text": "{npc:25:name}今天有些事情没有来，来吧，我敬大家一杯。"
+    },
+    {
+      "id": "may:knockout:meal:10",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:12"
+      ],
+      "actor": 16,
+      "text": "今天的比赛辛苦了——当然以后也要再接再厉才是。"
+    },
+    {
+      "id": "may:knockout:meal:12",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:14"
+      ],
+      "actor": 20,
+      "text": "那是当然，毕竟我们还有很长远的目标不是吗？"
+    },
+    {
+      "id": "may:knockout:meal:14",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:16"
+      ],
+      "actor": 0,
+      "text": "作为队长说点什么吗？"
+    },
+    {
+      "id": "may:knockout:meal:16",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:24",
+        "may:knockout:meal:52",
+        "may:knockout:meal:60"
+      ],
+      "choices": [
+        "是啊，{npc:20:nickname}也想拿个冠军不是吗？",
+        "对啊，而且最近{npc:19:nickname}还挺努力的。",
+        "嗯，比赛前{npc:18:nickname}都不怎么去网吧了。"
+      ]
+    },
+    {
+      "id": "may:knockout:meal:24",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:26"
+      ],
+      "actor": 0,
+      "text": "{npc:20:nickname}笑了笑没说话，能感觉到他很高兴。"
+    },
+    {
+      "id": "may:knockout:meal:26",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:30"
+      ],
+      "action": "MayKnockoutRelation",
+      "award": 20
+    },
+    {
+      "id": "may:knockout:meal:30",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:32"
+      ],
+      "actor": 0,
+      "text": "气氛打开后，所有人便开始推杯换盏……"
+    },
+    {
+      "id": "may:knockout:meal:32",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:34"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:knockout:meal:34",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:36"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:knockout:meal:36",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:38"
+      ],
+      "actor": 16,
+      "text": "要我说啊……"
+    },
+    {
+      "id": "may:knockout:meal:38",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:40"
+      ],
+      "actor": 16,
+      "text": "你们这些年轻……嗝……人就是沉不住气。"
+    },
+    {
+      "id": "may:knockout:meal:40",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:42"
+      ],
+      "actor": 16,
+      "text": "其实今天你们……"
+    },
+    {
+      "id": "may:knockout:meal:42",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:44"
+      ],
+      "actor": 0,
+      "text": "很少能看到{npc:16:name}喝酒，没想到喝醉后他话还挺多的……"
+    },
+    {
+      "id": "may:knockout:meal:44",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:46"
+      ],
+      "actor": 0,
+      "text": "当然了，这也付出了全桌人都喝趴下的代价。"
+    },
+    {
+      "id": "may:knockout:meal:46",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:48"
+      ],
+      "actor": 0,
+      "text": "还好身为有作为队长的觉悟，打车把所有人都送回了家。"
+    },
+    {
+      "id": "may:knockout:meal:48",
+      "scene": 7,
+      "next": [
+        "calendar:day:transition"
+      ],
+      "action": "MayKnockoutNextDay"
+    },
+    {
+      "id": "may:knockout:meal:52",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:54"
+      ],
+      "actor": 19,
+      "text": "嘿嘿，是吗？我最近还感觉自己胖了呢。"
+    },
+    {
+      "id": "may:knockout:meal:54",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:58"
+      ],
+      "action": "MayKnockoutRelation",
+      "award": 19
+    },
+    {
+      "id": "may:knockout:meal:58",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:30"
+      ],
+      "actor": 0,
+      "text": "这之后{npc:19:nickname}喝了不少，能感觉到他很高兴。"
+    },
+    {
+      "id": "may:knockout:meal:60",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:62"
+      ],
+      "actor": 18,
+      "text": "哈哈……那倒不是，我晚上偶尔还是会去的。"
+    },
+    {
+      "id": "may:knockout:meal:62",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:66"
+      ],
+      "action": "MayKnockoutRelation",
+      "award": 18
+    },
+    {
+      "id": "may:knockout:meal:66",
+      "scene": 7,
+      "next": [
+        "may:knockout:meal:30"
+      ],
+      "actor": 0,
+      "text": "说完这句话后，{npc:18:nickname}的喝酒速度加快了……看来他今天晚上是不打算去网吧了。"
     }
   ],
   "goals": [

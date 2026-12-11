@@ -44,7 +44,7 @@ namespace ESportsClub.Club
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
             !HasPendingLadder && (CareerDayOffset < QualifierDayOffset ||
                 CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
-                CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayCalendarLastDay);
+                CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -101,6 +101,7 @@ namespace ESportsClub.Club
                 "calendar:day:transition" => CareerCalendar.authoredDays[CareerDayOffset - 1],
                 "qualifier:win:noon" => "qualifier:win:noon:story",
                 "april:prelim:noon" => "april:prelim:meal:6",
+                MayKnockoutPrefix + "noon" => MayKnockoutPrefix + "meal:6",
                 "calendar:noon:transition" => "calendar:noon:free",
                 "calendar:evening:transition" when CareerDayOffset == MayInterviewDay => MayLadderEntry,
                 "calendar:evening:transition" => "evening3:free",
@@ -196,7 +197,11 @@ namespace ESportsClub.Club
                 if (calendar.dayOffset == AprilPrelimDay)
                     return calendar.training.Equals(default(TrainingProgress)) &&
                         (save.node == "calendar:day:transition" || save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal));
-                if (save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal))
+                if (calendar.dayOffset == MayKnockoutDay)
+                    return calendar.training.Equals(default(TrainingProgress)) &&
+                        (save.node == "calendar:day:transition" || save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal));
+                if (save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) ||
+                    save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal))
                     return false;
                 if (!AprilTrainingDay(calendar.dayOffset))
                     return calendar.training.Equals(default(TrainingProgress)) && (save.node is "calendar:day:transition" or

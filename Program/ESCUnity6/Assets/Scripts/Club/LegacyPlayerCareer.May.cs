@@ -7,18 +7,19 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareer
     {
-        private const int MayInterviewDay = 21, MayExamDay = 29, MayCalendarLastDay = 30;
+        private const int MayInterviewDay = 21, MayExamDay = 29, MayCalendarLastDay = 34;
         private const string MayPrefix = "may:", MayExamPrefix = "may:exam:";
         private const string MayExamEntry = MayExamPrefix + "10";
         private const string MayLadderEntry = "may:ladder:2";
-        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28 };
+        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31 };
 
         [Serializable]
         internal struct MayProgress
         {
             public InterviewProgress interview;
             public int[] trainingAwards, examAnswers;
-            public int ladderHistoryBeforeUnlock;
+            public int ladderHistoryBeforeUnlock, knockoutCompanion;
+            public QualifierProgress knockout;
         }
 
         [Serializable]
@@ -41,13 +42,13 @@ namespace ESportsClub.Club
         private static bool IsMayExamNode(string node) => node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
         internal bool HasMayLadderGoals => current.thirdEvening.mayUnlocked;
         private (DateTime Date, string Team, string Top) CareerUpcomingFixture => CareerDayOffset > AprilPrelimDay
-            ? (new DateTime(2017, 5, 13), "KingBilil", "Dip")
+            ? (new DateTime(2017, 5, 13), MayKnockoutSource.Value.opponent.name, MayKnockoutSource.Value.opponent.opponents[0].nickname)
             : (new DateTime(2017, 4, 29), "CrazyPink", "MaHao");
 
         private static bool HasMayTrainingAward(Checkpoint save, int day, int member)
         {
             int index = Array.IndexOf(MaySpecialTrainingDays, day);
-            return index >= 0 && save.may.trainingAwards is { Length: 3 } &&
+            return index >= 0 && index < (save.may.trainingAwards?.Length ?? 0) &&
                 (save.may.trainingAwards[index] & (1 << member)) != 0;
         }
 
@@ -132,10 +133,16 @@ namespace ESportsClub.Club
 
         private bool ApplyMayStoryAction(ref Checkpoint next, AprilStoryNode node)
         {
+            if (node.action == "MayKnockoutRelation")
+            {
+                next.may.knockoutCompanion = node.award;
+                return true;
+            }
             if (node.action != "MayTrainingBonus")
                 return false;
             int index = Array.IndexOf(MaySpecialTrainingDays, next.calendar.dayOffset);
-            var awards = next.may.trainingAwards is { Length: 3 } ? (int[])next.may.trainingAwards.Clone() : new int[3];
+            var awards = new int[MaySpecialTrainingDays.Length];
+            next.may.trainingAwards?.CopyTo(awards, 0);
             awards[index] = node.award;
             next.may.trainingAwards = awards;
             return true;
@@ -168,12 +175,12 @@ namespace ESportsClub.Club
                 IsEveningPracticeNode(save.node) || may.ladderHistoryBeforeUnlock != 0)
                 return false;
 
-            if (awards.Length != 0 && awards.Length != MaySpecialTrainingDays.Length)
+            if (awards.Length is not (0 or 3) && awards.Length != MaySpecialTrainingDays.Length)
                 return false;
             for (int index = 0; index < MaySpecialTrainingDays.Length; index++)
             {
                 int day = MaySpecialTrainingDays[index];
-                int award = awards.Length == 0 ? 0 : awards[index];
+                int award = index < awards.Length ? awards[index] : 0;
                 if (award == 0)
                 {
                     if (date > day || date == day && save.calendar.training.charged)

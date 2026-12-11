@@ -135,6 +135,10 @@ namespace ESportsClub.Club
 
             if (node.id.StartsWith("may:ladder:", StringComparison.Ordinal) && destination == "evening3:free")
                 UnlockMayLadder(ref next);
+            if (destination == MayKnockoutLineup)
+                return BeginMayKnockout();
+            if (story[destination].action == "MayKnockoutNextDay")
+                return AdvanceCalendarDay(next);
             if (destination == "april:prelim:lineup")
                 return BeginAprilPreliminary();
             if (story[destination] is AprilStoryNode { action: "AprilPrelimRelations" } dinner)

@@ -30,7 +30,8 @@ namespace ESportsClub.Club
 
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] AbilityNames = { "对线", "团战", "补刀", "意识", "判断" };
-        private readonly Team team;
+        private readonly Team openingTeam;
+        private Team team;
         private readonly GameObject root;
         private readonly Transform rolePanel, abilityPanel, heroPanel, talentPanel;
         private readonly Text name, nickname, club, position, level, experience, spirit, spiritLimit, stress, stressLimit;
@@ -46,7 +47,7 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerCoachRosterView(Transform parent, Font font, Action close)
         {
             this.close = close;
-            team = JsonUtility.FromJson<Team>(Resources.Load<TextAsset>("PlayerCareer/CoachScout/team_9902").text);
+            openingTeam = JsonUtility.FromJson<Team>(Resources.Load<TextAsset>("PlayerCareer/CoachScout/team_9902").text);
             root = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/CoachScout/roster", parent, "Original Player Career Coach Roster", font);
             if (root.GetComponent<CanvasGroup>() is { } canvas && canvas != null)
                 canvas.alpha = 1f;
@@ -69,7 +70,7 @@ namespace ESportsClub.Club
             radar = abilityPanel.Find("Ability/abilityValue").gameObject.AddComponent<LegacyRosterAbilityPolygon>();
             radar.color = new Color32(95, 188, 183, 168);
             radar.raycastTarget = false;
-            var silhouette = Resources.Load<Sprite>(team.portrait);
+            var silhouette = Resources.Load<Sprite>(openingTeam.portrait);
             rolePanel.Find("Role").GetComponent<Image>().sprite = silhouette;
             panel.Find("Bg/RoleBg").GetComponent<Image>().sprite = silhouette;
             Read(panel, "Bg/Title").text = "选手资料";
@@ -95,8 +96,23 @@ namespace ESportsClub.Club
         internal bool IsOpen => root.activeInHierarchy;
         internal int CurrentMemberId => team.members[memberIndex].id;
 
-        internal void Show()
+        internal void Show(LegacyPlayerCareer.PracticeDefinition opponent = null)
         {
+            team = opponent == null ? openingTeam : new Team
+            {
+                id = opponent.id,
+                name = opponent.name,
+                members = opponent.opponents.Select(member =>
+                {
+                    var role = LegacyPlayerCareerDraftRules.GetRole(member.role);
+                    return new Member
+                    {
+                        id = member.id, position = member.position, level = member.level, name = member.name,
+                        nickname = member.nickname, ability = member.ability, spirit = member.spirit,
+                        stressLimit = member.stressLimit, skills = role.skills, talents = role.talents
+                    };
+                }).ToArray()
+            };
             root.transform.SetAsLastSibling();
             root.SetActive(true);
             memberIndex = 0;

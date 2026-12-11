@@ -1,0 +1,593 @@
+{
+  "opponent": {
+    "id": 9903,
+    "name": "KingBilil",
+    "title": "城市8强",
+    "logo": "PlayerCareer/Qualifier/teamlogo_13",
+    "bestOf": 1,
+    "opponents": [
+      {
+        "id": -9003001,
+        "role": 9003001,
+        "position": 0,
+        "level": 13,
+        "name": "Dip",
+        "nickname": "Dip",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          16.919999599456787,
+          18.040000200271606,
+          13.529999732971191,
+          16.919999599456787,
+          13.529999732971191
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 2,
+            "level": 1,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 3,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 5,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9003002,
+        "role": 9003002,
+        "position": 1,
+        "level": 13,
+        "name": "Krad",
+        "nickname": "Krad",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          13.649999856948853,
+          13.649999856948853,
+          14.800000190734863,
+          17.069999933242798,
+          14.800000190734863
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 4,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 4,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 6,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 2,
+            "level": 1,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9003003,
+        "role": 9003003,
+        "position": 2,
+        "level": 13,
+        "name": "Faty",
+        "nickname": "Faty",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          14.949999809265137,
+          13.800000190734863,
+          13.800000190734863,
+          12.649999856948853,
+          13.800000190734863
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 2,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 14,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 11,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 12,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9003004,
+        "role": 9003004,
+        "position": 3,
+        "level": 13,
+        "name": "Nav",
+        "nickname": "Nav",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          8.379999995231628,
+          13.190000057220459,
+          13.190000057220459,
+          9.589999914169312,
+          9.589999914169312
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 24,
+            "level": 1,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 23,
+            "level": 1,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 8,
+            "level": 1,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 16,
+            "level": 1,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9003005,
+        "role": 9003005,
+        "position": 4,
+        "level": 13,
+        "name": "EMAG",
+        "nickname": "EMAG",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          11.5,
+          11.5,
+          13.800000190734863,
+          16.100000143051147,
+          16.100000143051147
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 22,
+            "level": 1,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 9,
+            "level": 1,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 10,
+            "level": 1,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 17,
+            "level": 1,
+            "skill": 402,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      }
+    ]
+  },
+  "roles": [
+    {
+      "id": 9003001,
+      "talents": [
+        {
+          "id": 25202,
+          "name": "雨嚎哭碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9003002,
+      "talents": [
+        {
+          "id": 25201,
+          "name": "乱嚎哭碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9003003,
+      "talents": [
+        {
+          "id": 10001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 14,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9003004,
+      "talents": [
+        {
+          "id": 40003,
+          "name": "污泥刻痕",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 23,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 16,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9003005,
+      "talents": [
+        {
+          "id": 50004,
+          "name": "默默欢歌",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 30
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 10,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 17,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 1
+        }
+      ]
+    }
+  ]
+}

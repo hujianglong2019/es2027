@@ -17,23 +17,30 @@ namespace ESportsClub.Club
         {
             var team = JsonUtility.FromJson<PracticeDefinition>(
                 Resources.Load<TextAsset>("PlayerCareer/Qualifier/preliminary_team").text);
+            ConfigureScheduledMatch(team);
+            return team;
+        });
+
+        private static void ConfigureScheduledMatch(PracticeDefinition team)
+        {
             team.squad = Practice.squad;
             team.preferenceNotes = Practice.preferenceNotes;
             team.banSides = Practice.banSides;
             team.pickOrder = Practice.pickOrder;
-            return team;
-        });
+        }
 
-        private static readonly StoryNode[] AprilPrelimMatchNodes =
+        private static readonly StoryNode[] AprilPrelimMatchNodes = CreateScheduledMatchNodes(AprilPrelimPrefix);
+
+        private static StoryNode[] CreateScheduledMatchNodes(string prefix) => new[]
         {
-            PracticeNode("lineup", "PracticeLineup", "preferences", AprilPrelimPrefix),
-            PracticeNode("preferences", "PracticePreferences", "draft", AprilPrelimPrefix),
-            PracticeNode("draft", "PracticeTutorial", "duty", AprilPrelimPrefix),
-            PracticeNode("duty", "PracticeDuty", "talents", AprilPrelimPrefix),
-            PracticeNode("talents", "PracticeTalents", "tactics", AprilPrelimPrefix),
-            PracticeNode("tactics", "PracticeTactics", "chess", AprilPrelimPrefix),
-            PracticeNode("chess", "PracticeChess", "result", AprilPrelimPrefix),
-            PracticeNode("result", "PracticeResult", "win:6", AprilPrelimPrefix)
+            PracticeNode("lineup", "PracticeLineup", "preferences", prefix),
+            PracticeNode("preferences", "PracticePreferences", "draft", prefix),
+            PracticeNode("draft", "PracticeTutorial", "duty", prefix),
+            PracticeNode("duty", "PracticeDuty", "talents", prefix),
+            PracticeNode("talents", "PracticeTalents", "tactics", prefix),
+            PracticeNode("tactics", "PracticeTactics", "chess", prefix),
+            PracticeNode("chess", "PracticeChess", "result", prefix),
+            PracticeNode("result", "PracticeResult", "win:6", prefix)
         };
 
         private static bool IsAprilPrelimMatchNode(string node) =>
@@ -53,9 +60,15 @@ namespace ESportsClub.Club
 
         private void ArchiveAprilPrelim(Checkpoint next)
         {
+            next.april.preliminary = CaptureScheduledMatch(next);
+            RestoreOpeningMatch(next, next.april.preliminary.result.Won ? AprilPrelimWin : AprilPrelimLoss);
+        }
+
+        private QualifierProgress CaptureScheduledMatch(Checkpoint next)
+        {
             var result = next.practiceResult;
             var starters = next.practice.lineup.Take(5).ToArray();
-            next.april.preliminary = new QualifierProgress
+            return new QualifierProgress
             {
                 result = result,
                 seed = next.practice.simulationSeed,
@@ -64,7 +77,6 @@ namespace ESportsClub.Club
                 priorLadderGames = LadderHistory.Count,
                 experience = result.Won ? starters.Select(PracticeExperienceReward).ToArray() : new float[starters.Length]
             };
-            RestoreOpeningMatch(next, result.Won ? AprilPrelimWin : AprilPrelimLoss);
         }
 
         private bool RetryAprilPrelim()
@@ -85,11 +97,17 @@ namespace ESportsClub.Club
                 node.StartsWith(AprilPrelimPrefix + "meal:", StringComparison.Ordinal) ||
                 node is "april:prelim:noon" or "april:prelim:next";
             bool lostStage = node.StartsWith(AprilPrelimPrefix + "loss:", StringComparison.Ordinal);
+            return ValidScheduledMatch(save, match, AprilPrelimDay, wonStage, lostStage, () => AprilPrelimSource.Value);
+        }
+
+        private static bool ValidScheduledMatch(Checkpoint save, QualifierProgress match, int day,
+            bool wonStage, bool lostStage, Func<PracticeDefinition> opponent)
+        {
             if (!wonStage && !lostStage)
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
                     (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
                     (match.allocatedAbility?.Length ?? 0) == 0 && match.result.Equals(default(PracticeResultProgress));
-            if (save.calendar.dayOffset < AprilPrelimDay || match.result.Won != wonStage ||
+            if (save.calendar.dayOffset < day || match.result.Won != wonStage ||
                 !ValidFinishedPractice(match.result, match.seed, QualifierSquad.playerStressLimit) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
                 match.starters is not { Length: 5 } || match.starters.Distinct().Count() != 5 ||
@@ -102,7 +120,7 @@ namespace ESportsClub.Club
             var awards = match.experience.Where(value => value > 0).ToArray();
             return match.experience.All(value => value >= 0 && value <= float.MaxValue) &&
                 (awards.Length == 0 || awards.All(value =>
-                    Mathf.Approximately(value, PracticeExperiencePool(AprilPrelimSource.Value, true) / awards.Length)));
+                    Mathf.Approximately(value, PracticeExperiencePool(opponent(), true) / awards.Length)));
         }
     }
 }

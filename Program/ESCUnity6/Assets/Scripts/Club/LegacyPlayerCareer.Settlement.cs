@@ -24,7 +24,8 @@ namespace ESportsClub.Club
             ? (OpeningPracticeResult.Won && OpeningPracticeResult.tick > 0 ? 100 : 0) +
                 EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 +
                 (QualifiedForPreliminaries ? QualifierMoney : 0) +
-                (current.april.preliminary.seed != 0 && current.april.preliminary.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? CareerSalary : 0) : 0);
+                (current.april.preliminary.seed != 0 && current.april.preliminary.result.Won ? QualifierMoney : 0) +
+                (current.may.knockout.seed != 0 && current.may.knockout.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? CareerSalary : 0) : 0);
 
         internal int PracticeRewardHero
         {
@@ -105,7 +106,7 @@ namespace ESportsClub.Club
             float openingXp = firstResult.tick != 0
                 ? PracticeExperienceFor(Practice, firstResult.Won, opening, member, id => OriginalMemberLevel(save, id)) : 0f;
             return openingXp + EveningPracticeExperience(save, member) + QualifierExperience(save.qualifier, member) +
-                QualifierExperience(save.april.preliminary, member);
+                QualifierExperience(save.april.preliminary, member) + QualifierExperience(save.may.knockout, member);
         }
 
         private static int OriginalMemberLevel(Checkpoint save, int id) =>
@@ -144,13 +145,13 @@ namespace ESportsClub.Club
         {
             var result = save.practiceResult;
             bool followUp = IsFollowUpMatchNode(save.node);
-            bool needsResult = followUp ? save.node is "evening3:result" or "qualifier:result" or AprilPrelimResult
+            bool needsResult = followUp ? save.node is "evening3:result" or "qualifier:result" or AprilPrelimResult or MayKnockoutResult
                 : save.node == "practice:result" || IsThirdDay(save.node);
             if (!needsResult)
                 return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
                     result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
 
-            return (save.node is not ("qualifier:result" or AprilPrelimResult) || result.Won) &&
+            return (save.node is not ("qualifier:result" or AprilPrelimResult or MayKnockoutResult) || result.Won) &&
                 ValidFinishedPractice(result, save.practice.simulationSeed, followUp ? float.MaxValue : Training.startingStressLimit);
         }
 
