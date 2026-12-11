@@ -43,7 +43,8 @@ namespace ESportsClub.Club
         internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder;
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
             !HasPendingLadder && (CareerDayOffset < QualifierDayOffset ||
-                CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay);
+                CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
+                CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayCalendarLastDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -89,7 +90,7 @@ namespace ESportsClub.Club
         {
             if (Node.action != "CareerCalendarTransition")
                 return false;
-            if (Node.id == "calendar:day:transition" && CareerDayOffset == InterviewDayOffset)
+            if (Node.id == "calendar:day:transition" && CareerDayOffset is InterviewDayOffset or MayInterviewDay)
                 return StartCareerInterview();
             string next = Node.id switch
             {
@@ -101,6 +102,7 @@ namespace ESportsClub.Club
                 "qualifier:win:noon" => "qualifier:win:noon:story",
                 "april:prelim:noon" => "april:prelim:meal:6",
                 "calendar:noon:transition" => "calendar:noon:free",
+                "calendar:evening:transition" when CareerDayOffset == MayInterviewDay => MayLadderEntry,
                 "calendar:evening:transition" => "evening3:free",
                 _ => null
             };
@@ -168,7 +170,7 @@ namespace ESportsClub.Club
                     calendar.ladderBaseline == 0 && calendar.trainingReward == 0 && history.Length == 0 &&
                     calendar.training.Equals(default(TrainingProgress));
 
-            if (calendar.dayOffset < 1 || calendar.dayOffset > AprilAfterPrelimDay ||
+            if (calendar.dayOffset < 1 || calendar.dayOffset > MayCalendarLastDay ||
                 calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
                 calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
                 history.Length != PriorCalendarTrainingCount(calendar.dayOffset) ||
@@ -199,11 +201,12 @@ namespace ESportsClub.Club
                 if (!AprilTrainingDay(calendar.dayOffset))
                     return calendar.training.Equals(default(TrainingProgress)) && (save.node is "calendar:day:transition" or
                         "calendar:noon:transition" or "calendar:noon:free" or "calendar:evening:transition" or "evening3:free" ||
-                        IsEveningPracticeNode(save.node) || CalendarEveningState(save.node) || IsAprilStory(save.node));
-                if (IsAprilStory(save.node))
+                        IsEveningPracticeNode(save.node) || CalendarEveningState(save.node) || IsAprilStory(save.node) || IsMayStory(save.node) ||
+                        calendar.dayOffset == MayInterviewDay && IsInterviewNode(save.node));
+                if (IsAprilStory(save.node) || IsMayStory(save.node))
                 {
                     string prefix = AprilDay(calendar.dayOffset)?.entry;
-                    if (prefix == null || !prefix.StartsWith("april:training:", StringComparison.Ordinal))
+                    if (prefix == null || !prefix.StartsWith("april:training:", StringComparison.Ordinal) && !prefix.StartsWith("may:training:", StringComparison.Ordinal))
                         return false;
                     return save.node.Contains(":intro:", StringComparison.Ordinal) ? calendar.training.Equals(default(TrainingProgress)) :
                         calendar.training.plan == Training.plan.id && Training.heroes.Any(hero => hero.id == calendar.training.hero) &&

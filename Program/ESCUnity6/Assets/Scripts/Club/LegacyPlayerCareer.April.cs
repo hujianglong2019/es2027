@@ -55,17 +55,18 @@ namespace ESportsClub.Club
         private static readonly Lazy<AprilScheduleDefinition> AprilScheduleSource = new(() => JsonUtility.FromJson<AprilScheduleDefinition>(
             Resources.Load<TextAsset>("PlayerCareer/Training/april_schedule").text));
         private static IEnumerable<StoryNode> AprilStoryNodes => AprilScheduleSource.Value.story;
-        private static AprilScheduleDay AprilDay(int offset) => AprilScheduleSource.Value.days.FirstOrDefault(day => day.offset == offset);
+        private static AprilScheduleDay AprilDay(int offset) => (offset >= MayInterviewDay ? MaySource.Value.days : AprilScheduleSource.Value.days).FirstOrDefault(day => day.offset == offset);
         private static bool IsAprilStory(string node) => node.StartsWith(AprilPrefix, StringComparison.Ordinal);
         internal bool IsAprilNarrative => Node is AprilStoryNode;
         internal int AprilCompanionRelation(int memberId) =>
             memberId > 0 && current.april.dinnerCompanion == memberId ? 20 : 0;
         private static bool AprilTrainingDay(int offset) => offset == SalaryDayOffset || AprilDay(offset)?.train == true;
         private static int PriorCalendarTrainingCount(int offset) => Math.Min(offset - 1, CareerCalendar.authoredDays.Length) +
-            (offset > SalaryDayOffset ? 1 : 0) + AprilScheduleSource.Value.days.Count(day => day.train && day.offset < offset);
+            (offset > SalaryDayOffset ? 1 : 0) + AprilScheduleSource.Value.days.Count(day => day.train && day.offset < offset) +
+            MaySource.Value.days.Count(day => day.train && day.offset < offset);
 
         internal float AprilTrainingReward(int memberId) => Training.plan.exp * (1f +
-            (HasAprilTrainingAward(current, CareerDayOffset, memberId) ? .8f : 0f));
+            (HasAprilTrainingAward(current, CareerDayOffset, memberId) || HasMayTrainingAward(current, CareerDayOffset, memberId) ? .8f : 0f));
 
         private static bool HasAprilTrainingAward(Checkpoint save, int day, int member)
         {
@@ -98,6 +99,8 @@ namespace ESportsClub.Club
 
         private bool AdvanceApril(AprilStoryNode node, int choice)
         {
+            if (IsMayExamNode(node.id))
+                return AdvanceMayExam(node, choice);
             if (node.action == "AprilPrelimNextDay")
                 return AdvanceCalendarDay();
             if ((uint)choice >= node.next.Length)
@@ -130,6 +133,8 @@ namespace ESportsClub.Club
                     break;
             }
 
+            if (node.id.StartsWith("may:ladder:", StringComparison.Ordinal) && destination == "evening3:free")
+                UnlockMayLadder(ref next);
             if (destination == "april:prelim:lineup")
                 return BeginAprilPreliminary();
             if (story[destination] is AprilStoryNode { action: "AprilPrelimRelations" } dinner)
@@ -147,6 +152,8 @@ namespace ESportsClub.Club
         {
             if (story[destination] is not AprilStoryNode node)
                 return false;
+            if (IsMayStory(destination))
+                return ApplyMayStoryAction(ref next, node);
             if (node.action == "AprilContinue")
                 return true;
             if (node.action == "AprilTrainingBonus")

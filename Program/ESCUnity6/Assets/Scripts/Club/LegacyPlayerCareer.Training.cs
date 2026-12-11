@@ -66,7 +66,7 @@ namespace ESportsClub.Club
             float training = completed * Training.plan.exp;
             return !IsThirdDay(save.node) ? training : training + SettledPracticeExperience(save, memberId) +
                 (save.ladder.history?.Sum(receipt => receipt.experience) ?? 0f) +
-                CalendarTrainingExperience(save.calendar, memberId) + AprilExperience(save, memberId);
+                CalendarTrainingExperience(save.calendar, memberId) + AprilExperience(save, memberId) + MayExperience(save, memberId);
         }
 
         internal int HeroUnderstanding(int heroId) => GrossHeroUnderstanding(current, heroId) - SpecificResearchSpent(heroId);

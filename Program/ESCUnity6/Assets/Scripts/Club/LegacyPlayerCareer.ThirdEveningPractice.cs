@@ -41,13 +41,13 @@ namespace ESportsClub.Club
             id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
 
         private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) ||
-            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node) || IsAprilStory(node);
+            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node) || IsAprilStory(node) || IsMayStory(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
         internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
             CanVisitEveningCoach && DailyPracticeRemaining > 0;
@@ -65,7 +65,7 @@ namespace ESportsClub.Club
                 return QualifierOpponent;
             if (id == AprilPrelimOpponentId)
                 return AprilPrelimSource.Value;
-            eveningPracticeDefinitions ??= ThirdEvening.practiceTeams.ToDictionary(team => team.id, team => new PracticeDefinition
+            eveningPracticeDefinitions ??= AllEveningPracticeTeams.ToDictionary(team => team.id, team => new PracticeDefinition
             {
                 id = team.id, bestOf = 1, name = team.name, logo = Practice.logo, squad = Practice.squad,
                 preferenceNotes = Practice.preferenceNotes, tutorial = Array.Empty<string>(), banSides = Practice.banSides,
@@ -75,6 +75,10 @@ namespace ESportsClub.Club
                     name = member.name, nickname = member.nickname, portrait = "PlayerCareer/Training/blackRoleHead",
                     ability = member.baseAbility.Select((value, index) =>
                         value + member.addAbilityPerLevel[index] * (member.level - 1)).ToArray(),
+                    spirit = MaySource.Value.practiceTeams.Any(source => source.id == team.id)
+                        ? member.spiritBase + member.spiritPerLevel * (member.level - 1) : 0,
+                    stressLimit = MaySource.Value.practiceTeams.Any(source => source.id == team.id)
+                        ? member.stressBase + member.stressPerLevel * (member.level - 1) : 0,
                     skills = member.skills
                 }).ToArray()
             });
@@ -213,6 +217,7 @@ namespace ESportsClub.Club
                 return false;
 
             var rewardState = UnlockThirdEvening(default);
+            rewardState.mayUnlocked = save.thirdEvening.mayUnlocked;
             var distinctSeeds = new HashSet<int>();
             var allowed = Original.roster.Append(0).ToHashSet();
             int previousLadderGames = 0;
@@ -226,7 +231,8 @@ namespace ESportsClub.Club
                     return false;
                 previousLadderGames = receipt.priorLadderGames;
                 previousDay = receipt.dayOffset;
-                if (!ThirdEvening.practiceTeams.Any(team => team.id == receipt.opponent) ||
+                if (!AllEveningPracticeTeams.Any(team => team.id == receipt.opponent) ||
+                    receipt.dayOffset < MayInterviewDay && MaySource.Value.practiceTeams.Any(team => team.id == receipt.opponent) ||
                     receipt.seed <= 0 || !distinctSeeds.Add(receipt.seed) ||
                     receipt.starters == null || receipt.starters.Length != 5 ||
                     !receipt.starters.All(allowed.Contains) || receipt.starters.Distinct().Count() != 5 ||

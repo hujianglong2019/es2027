@@ -172,7 +172,7 @@ namespace ESportsClub.Club
                 .Sum(receipt => ExperienceFor(receipt, 0)) ?? 0;
             int trainingDays = (save.calendar.priorTrainingHeroes?.Length ?? 0) + (save.calendar.training.settled ? 1 : 0);
             float afterLaterTraining = Math.Max(0, trainingDays - CareerCalendar.authoredDays.Length) * Training.plan.exp +
-                AprilExperience(save, 0);
+                AprilExperience(save, 0) + MayExperience(save, 0);
             float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining -
                 QualifierExperience(save.april.preliminary, 0);
             return LevelAfterExperience(startingLevel, afterMatch) > LevelAfterExperience(startingLevel, afterMatch - matchExperience);

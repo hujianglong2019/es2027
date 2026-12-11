@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         internal static bool IsThirdDay(string node) =>
             node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node) ||
-            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node) || IsAprilStory(node);
+            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node) || IsAprilStory(node) || IsMayStory(node);
 
         internal bool RecordPracticeResult(LegacyCareerPracticeMatch match)
         {

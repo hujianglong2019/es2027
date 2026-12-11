@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        private const int MayInterviewDay = 21, MayExamDay = 29, MayCalendarLastDay = 30;
+        private const string MayPrefix = "may:", MayExamPrefix = "may:exam:";
+        private const string MayExamEntry = MayExamPrefix + "10";
+        private const string MayLadderEntry = "may:ladder:2";
+        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28 };
+
+        [Serializable]
+        internal struct MayProgress
+        {
+            public InterviewProgress interview;
+            public int[] trainingAwards, examAnswers;
+            public int ladderHistoryBeforeUnlock;
+        }
+
+        [Serializable]
+        private sealed class MayDefinition
+        {
+            public AprilScheduleDay[] days;
+            public AprilStoryNode[] story;
+            public ThirdEveningGoal[] goals;
+            public ThirdEveningPracticeTeam[] practiceTeams;
+            public LegacyPlayerCareerDraftRules.SourceRole[] roles;
+        }
+
+        private static readonly Lazy<MayDefinition> MaySource = new(() => JsonUtility.FromJson<MayDefinition>(
+            Resources.Load<TextAsset>("PlayerCareer/Training/may_schedule").text));
+        private static readonly Lazy<Dictionary<string, AprilStoryNode>> MayExamGraph = new(() => MaySource.Value.story
+            .Where(node => IsMayExamNode(node.id)).ToDictionary(node => node.id));
+        private static IEnumerable<StoryNode> MayStoryNodes => MaySource.Value.story;
+        internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> MayDraftRoles => MaySource.Value.roles;
+        private static bool IsMayStory(string node) => node.StartsWith(MayPrefix, StringComparison.Ordinal);
+        private static bool IsMayExamNode(string node) => node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
+        internal bool HasMayLadderGoals => current.thirdEvening.mayUnlocked;
+        private (DateTime Date, string Team, string Top) CareerUpcomingFixture => CareerDayOffset > AprilPrelimDay
+            ? (new DateTime(2017, 5, 13), "KingBilil", "Dip")
+            : (new DateTime(2017, 4, 29), "CrazyPink", "MaHao");
+
+        private static bool HasMayTrainingAward(Checkpoint save, int day, int member)
+        {
+            int index = Array.IndexOf(MaySpecialTrainingDays, day);
+            return index >= 0 && save.may.trainingAwards is { Length: 3 } &&
+                (save.may.trainingAwards[index] & (1 << member)) != 0;
+        }
+
+        private static float MayExperience(Checkpoint save, int member)
+        {
+            int boosted = MaySpecialTrainingDays.Count(day => (day < save.calendar.dayOffset ||
+                day == save.calendar.dayOffset && save.calendar.training.settled) && HasMayTrainingAward(save, day, member));
+            return boosted * Training.plan.exp * .8f + (member == 0 ? MayExamExperience(save) : 0);
+        }
+
+        private static int MayExamExperience(Checkpoint save)
+        {
+            if (save.calendar.dayOffset < MayExamDay)
+                return 0;
+            return TraceMayExam(save.may.examAnswers, IsMayExamNode(save.node) ? save.node : InterviewEnd,
+                out _, out int experience) ? experience : 0;
+        }
+
+        private static bool TraceMayExam(int[] saved, string stop, out int score, out int experience)
+        {
+            var answers = saved ?? Array.Empty<int>();
+            string cursor = MayExamEntry;
+            int answered = 0;
+            score = experience = 0;
+            while (MayExamGraph.Value.TryGetValue(cursor, out var node))
+            {
+                if (node.action == "MayExamExperience")
+                    experience = node.award;
+                if (cursor == stop)
+                    return answered == answers.Length;
+                int choice = 0;
+                if (node.action == "MayExamAnswer")
+                {
+                    if (answered == answers.Length || (uint)answers[answered] >= node.next.Length)
+                        return false;
+                    choice = answers[answered++];
+                }
+                cursor = ResolveMayExamActions(node.next[choice], ref score);
+            }
+            return cursor == stop && answered == answers.Length;
+        }
+
+        private static string ResolveMayExamActions(string destination, ref int score)
+        {
+            while (MayExamGraph.Value.TryGetValue(destination, out var node))
+            {
+                switch (node.action)
+                {
+                    case "MayExamScore":
+                        score += 20;
+                        destination = node.next.Single();
+                        continue;
+                    case "MayExamResult":
+                        destination = node.next[(100 - score) / 20];
+                        continue;
+                    case "MayExamEnd":
+                        return InterviewEnd;
+                    default:
+                        break;
+                }
+                break;
+            }
+            return destination;
+        }
+
+        private bool AdvanceMayExam(AprilStoryNode node, int choice)
+        {
+            if ((uint)choice >= node.next.Length || !TraceMayExam(current.may.examAnswers, node.id, out int score, out _))
+                return false;
+            var next = current;
+            if (node.action == "MayExamAnswer")
+                next.may.examAnswers = (next.may.examAnswers ?? Array.Empty<int>()).Append(choice).ToArray();
+            Commit(next, ResolveMayExamActions(node.next[choice], ref score));
+            return true;
+        }
+
+        private static void UnlockMayLadder(ref Checkpoint next)
+        {
+            next.thirdEvening.mayUnlocked = true;
+            next.may.ladderHistoryBeforeUnlock = next.ladder.history?.Length ?? 0;
+        }
+
+        private bool ApplyMayStoryAction(ref Checkpoint next, AprilStoryNode node)
+        {
+            if (node.action != "MayTrainingBonus")
+                return false;
+            int index = Array.IndexOf(MaySpecialTrainingDays, next.calendar.dayOffset);
+            var awards = next.may.trainingAwards is { Length: 3 } ? (int[])next.may.trainingAwards.Clone() : new int[3];
+            awards[index] = node.award;
+            next.may.trainingAwards = awards;
+            return true;
+        }
+
+        private static bool ValidMay(Checkpoint save)
+        {
+            int date = save.calendar.dayOffset;
+            var may = save.may;
+            var awards = may.trainingAwards ?? Array.Empty<int>();
+            bool noExamAnswers = (may.examAnswers?.Length ?? 0) == 0;
+            if (date < MayInterviewDay)
+                return !IsMayStory(save.node) && EmptyInterview(may.interview) && !save.thirdEvening.mayUnlocked &&
+                    may.ladderHistoryBeforeUnlock == 0 && awards.Length == 0 && noExamAnswers;
+            if (date == MayInterviewDay && save.node == "calendar:day:transition")
+                return EmptyInterview(may.interview) && !save.thirdEvening.mayUnlocked &&
+                    may.ladderHistoryBeforeUnlock == 0 && awards.Length == 0 && noExamAnswers;
+            if (!TraceInterview(may.interview, date == MayInterviewDay && IsInterviewNode(save.node) ? save.node : InterviewEnd,
+                out _, out _) || may.interview.ladderBefore < 0 || may.interview.ladderBefore > save.calendar.ladderBaseline ||
+                date == MayInterviewDay && may.interview.ladderBefore != save.calendar.ladderBaseline)
+                return false;
+
+            if (save.thirdEvening.mayUnlocked)
+            {
+                if (may.ladderHistoryBeforeUnlock < may.interview.ladderBefore ||
+                    may.ladderHistoryBeforeUnlock > (save.ladder.history?.Length ?? 0))
+                    return false;
+            }
+            else if (date > MayInterviewDay || save.node is "evening3:free" or FriendlyOpponentNode or FriendlyCloseNode ||
+                IsEveningPracticeNode(save.node) || may.ladderHistoryBeforeUnlock != 0)
+                return false;
+
+            if (awards.Length != 0 && awards.Length != MaySpecialTrainingDays.Length)
+                return false;
+            for (int index = 0; index < MaySpecialTrainingDays.Length; index++)
+            {
+                int day = MaySpecialTrainingDays[index];
+                int award = awards.Length == 0 ? 0 : awards[index];
+                if (award == 0)
+                {
+                    if (date > day || date == day && save.calendar.training.charged)
+                        return false;
+                    continue;
+                }
+                string exercise = AprilDay(day).exercise;
+                string prefix = exercise[..exercise.LastIndexOf(':')];
+                if (date < day || !MaySource.Value.story.Any(node => node.action == "MayTrainingBonus" && node.award == award &&
+                    node.id.StartsWith(prefix, StringComparison.Ordinal)))
+                    return false;
+            }
+
+            if (date < MayExamDay || date == MayExamDay && save.node == "calendar:day:transition")
+                return noExamAnswers && !IsMayExamNode(save.node);
+            string examStop = IsMayExamNode(save.node) ? save.node : InterviewEnd;
+            return (date == MayExamDay || !IsMayExamNode(save.node)) &&
+                TraceMayExam(may.examAnswers, examStop, out _, out _);
+        }
+    }
+}

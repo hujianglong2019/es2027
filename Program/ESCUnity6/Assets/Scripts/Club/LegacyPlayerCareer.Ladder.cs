@@ -142,7 +142,7 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal static IEnumerable<ThirdEveningReward> RewardsFromFlags(int flags) => ThirdEvening.goals
+        internal static IEnumerable<ThirdEveningReward> RewardsFromFlags(int flags) => ExtendedLadderGoals.Value
             .Where((_, index) => (flags & (1 << index)) != 0)
             .SelectMany(goal => goal.rewards);
 
@@ -177,9 +177,13 @@ namespace ESportsClub.Club
             var phase = save.thirdEvening;
             phase.claimedGoals = 0;
             int score = Original.ladderScore;
-            foreach (var result in history)
-                if (!ReceiptValid(result, ref phase, ref score))
+            for (int index = 0; index < history.Length; index++)
+            {
+                phase.mayUnlocked = save.thirdEvening.mayUnlocked && index >= save.may.ladderHistoryBeforeUnlock;
+                if (!ReceiptValid(history[index], ref phase, ref score))
                     return false;
+            }
+            phase.mayUnlocked = save.thirdEvening.mayUnlocked;
             if (phase.claimedGoals != save.thirdEvening.claimedGoals)
                 return false;
             var attempt = ladder.attempt;

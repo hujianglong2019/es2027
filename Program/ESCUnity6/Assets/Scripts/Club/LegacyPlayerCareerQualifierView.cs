@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareer lastCareer;
         private float blackoutTarget;
         private readonly Button advance;
-        private Text stressAmount;
+        private Text stressAmount, effectTitle;
         private readonly Button[] choices = new Button[6];
 
         internal LegacyPlayerCareerQualifierView(Transform parent, Font font, Action<int> move)
@@ -67,6 +67,7 @@ namespace ESportsClub.Club
                 graphic.raycastTarget = false;
             value.Find("Title").GetComponent<Text>().text = "压力增加";
             stressAmount = value.Find("Value").GetComponent<Text>();
+            effectTitle = value.Find("Title").GetComponent<Text>();
 
             var input = Rect("Advance Player Career Qualifier Story", root, Vector2.zero, Vector2.one);
             var hit = input.gameObject.AddComponent<Image>();
@@ -85,6 +86,11 @@ namespace ESportsClub.Club
             var april = node as LegacyPlayerCareer.AprilStoryNode;
             bool hasChoices = node.choices is { Length: > 0 };
             bool stress = node is LegacyPlayerCareer.InterviewNode { stress: > 0 } || april?.stress == true;
+            bool experience = april?.action == "MayExamExperience";
+            if (stress || experience)
+                effectTitle.text = experience ? "经验增加" : "压力增加";
+            if (experience)
+                stressAmount.text = "+" + april.award;
             if (stress)
                 stressAmount.text = april?.stress == true ? "+20" : "+" + ((LegacyPlayerCareer.InterviewNode)node).stress;
             blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } || april?.blackout == true ? 1 : 0;
@@ -117,8 +123,8 @@ namespace ESportsClub.Club
             portrait.gameObject.SetActive(portrait.sprite != null);
             text.supportRichText = node.id == "salary:notice";
             text.text = career.Substitute(node.text);
-            stressReceipt.SetActive(stress);
-            subtitlesPanel.SetActive(!stress && (!hasChoices || !string.IsNullOrEmpty(node.text)));
+            stressReceipt.SetActive(stress || experience);
+            subtitlesPanel.SetActive(!stress && !experience && (!hasChoices || !string.IsNullOrEmpty(node.text)));
             arrow.SetActive(!hasChoices);
             advance.gameObject.SetActive(!hasChoices);
             optionPanel.SetActive(hasChoices);

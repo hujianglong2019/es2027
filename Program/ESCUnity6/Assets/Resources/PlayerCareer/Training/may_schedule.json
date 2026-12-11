@@ -1,0 +1,3125 @@
+{
+  "days": [
+    {
+      "offset": 21,
+      "entry": "may:interview"
+    },
+    {
+      "offset": 22,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 23,
+      "entry": "may:training:05:intro:2",
+      "exercise": "may:training:05:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 24,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 25,
+      "entry": "may:training:22:intro:2",
+      "exercise": "may:training:22:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 26,
+      "entry": "april:weekend:morning"
+    },
+    {
+      "offset": 27,
+      "entry": "april:weekend:morning"
+    },
+    {
+      "offset": 28,
+      "entry": "may:training:06:intro:2",
+      "exercise": "may:training:06:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 29,
+      "entry": "may:exam:10"
+    },
+    {
+      "offset": 30,
+      "entry": "calendar:train:start00",
+      "train": true
+    }
+  ],
+  "story": [
+    {
+      "id": "may:training:05:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:4"
+      ],
+      "actor": 21,
+      "text": "那个……FFFire，还有，{player:nickname}麻烦过来一下吧。"
+    },
+    {
+      "id": "may:training:05:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:6"
+      ],
+      "actor": 17,
+      "text": "仏仏仏、你磕巴吗？"
+    },
+    {
+      "id": "may:training:05:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:8"
+      ],
+      "actor": 21,
+      "text": "啊？你不是叫……FFFire吗？"
+    },
+    {
+      "id": "may:training:05:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:10"
+      ],
+      "actor": 17,
+      "text": "哈哈……我和你开玩笑呢，别紧张。"
+    },
+    {
+      "id": "may:training:05:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:12"
+      ],
+      "actor": 21,
+      "text": "嗯，是这样吗……"
+    },
+    {
+      "id": "may:training:05:intro:12",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:14"
+      ],
+      "actor": 21,
+      "text": "啊，对了，教练他说让我们三个一组，训练一下中期的……"
+    },
+    {
+      "id": "may:training:05:intro:14",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:16"
+      ],
+      "actor": 17,
+      "text": "我知道了！教练让我们三个比一比谁在线上的补兵多是吧！"
+    },
+    {
+      "id": "may:training:05:intro:16",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:18"
+      ],
+      "actor": 21,
+      "text": "不是这样的……教练说，让{player:nickname}辅助我在前期尽快成长起来。"
+    },
+    {
+      "id": "may:training:05:intro:18",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:20"
+      ],
+      "actor": 17,
+      "text": "中期和你在上路汇合或者你从上路下来和我们汇合给对方的单条线造成压力。"
+    },
+    {
+      "id": "may:training:05:intro:20",
+      "scene": 2,
+      "next": [
+        "may:training:05:intro:22"
+      ],
+      "actor": 17,
+      "text": "净扯，这么一来不是差了一条线的经济吗！"
+    },
+    {
+      "id": "may:training:05:intro:22",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 21,
+      "text": "总、总之，我们先开始练习吧。"
+    },
+    {
+      "id": "may:training:05:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:4"
+      ],
+      "actor": 17,
+      "text": "哎哎哎，你们什么时候上来啊，我这边都拿了对面四个人头了，再不来我就直接自己推了啊。"
+    },
+    {
+      "id": "may:training:05:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:6"
+      ],
+      "actor": 17,
+      "text": "我去！怎么这藏了一万个人！{player:nickname}，救命啊！"
+    },
+    {
+      "id": "may:training:05:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:8"
+      ],
+      "actor": 21,
+      "text": "我们要不要去帮……啊，对面的打野下来推塔了，小心！"
+    },
+    {
+      "id": "may:training:05:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:16",
+        "may:training:05:exercise:28",
+        "may:training:05:exercise:38"
+      ],
+      "choices": [
+        "和Anword一起解决对面打野",
+        "和Anword一起上去帮助FFFire",
+        "和Anword夺取下线优势，推掉下路"
+      ]
+    },
+    {
+      "id": "may:training:05:exercise:16",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:18"
+      ],
+      "actor": 0,
+      "text": "迅速解决了对方打野，但FFFire交了人头，顶着上路失守的压力，险胜赛局。感觉自己的抗压能力提升了。"
+    },
+    {
+      "id": "may:training:05:exercise:18",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:26"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 2097152
+    },
+    {
+      "id": "may:training:05:exercise:26",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:05:exercise:28",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:30"
+      ],
+      "actor": 0,
+      "text": "FFFire的危机解除，但下路却被对方的人推掉，只好围魏救赵，成功扳回优势。"
+    },
+    {
+      "id": "may:training:05:exercise:30",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:26"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 131072
+    },
+    {
+      "id": "may:training:05:exercise:38",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:40"
+      ],
+      "actor": 0,
+      "text": "因为没有注意对方打野交了一次人头，但Anword的超常发挥拿到了下路的三个人头。"
+    },
+    {
+      "id": "may:training:05:exercise:40",
+      "scene": 2,
+      "next": [
+        "may:training:05:exercise:26"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:22:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:4"
+      ],
+      "actor": 17,
+      "text": "那是教练自己的想法，就不要强加在别人身上好吗！"
+    },
+    {
+      "id": "may:training:22:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:6"
+      ],
+      "actor": 16,
+      "text": "我只是表示你现在身为职业选手不能被感情左右状态，所以……"
+    },
+    {
+      "id": "may:training:22:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:8"
+      ],
+      "actor": 17,
+      "text": "我知道，但是感情这种事情说不准的啊。"
+    },
+    {
+      "id": "may:training:22:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:10"
+      ],
+      "actor": 16,
+      "text": "所以说不准就暂时不要谈，我不是说了……"
+    },
+    {
+      "id": "may:training:22:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:12"
+      ],
+      "actor": 17,
+      "text": "不谈不就错过了吗……"
+    },
+    {
+      "id": "may:training:22:intro:12",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:14"
+      ],
+      "actor": 17,
+      "text": "唉，真不知道教练你有没有谈过恋爱……"
+    },
+    {
+      "id": "may:training:22:intro:14",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:16"
+      ],
+      "actor": 16,
+      "text": "……"
+    },
+    {
+      "id": "may:training:22:intro:16",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:18"
+      ],
+      "actor": 16,
+      "text": "少废话，你们赶紧训练。"
+    },
+    {
+      "id": "may:training:22:intro:18",
+      "scene": 2,
+      "next": [
+        "may:training:22:intro:20"
+      ],
+      "actor": 16,
+      "text": "今天FFFire和{player:nickname}一起练习单线。"
+    },
+    {
+      "id": "may:training:22:intro:20",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 17,
+      "text": "哼……"
+    },
+    {
+      "id": "may:training:22:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:22:exercise:4"
+      ],
+      "actor": 17,
+      "text": "{player:nickname}，这次要不要试试协同进攻，对他们的中路和上路同时施压？"
+    },
+    {
+      "id": "may:training:22:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:22:exercise:10",
+        "may:training:22:exercise:19"
+      ],
+      "choices": [
+        "专注自身，放弃协同。",
+        "尝试协同，向对方施压。"
+      ]
+    },
+    {
+      "id": "may:training:22:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:22:exercise:12"
+      ],
+      "actor": 0,
+      "text": "专注了自身的提升，赢得了战局。"
+    },
+    {
+      "id": "may:training:22:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:22:exercise:17"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:22:exercise:17",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:22:exercise:19",
+      "scene": 2,
+      "next": [
+        "may:training:22:exercise:21"
+      ],
+      "actor": 0,
+      "text": "和FFFire一起配合，让对方应接不暇。"
+    },
+    {
+      "id": "may:training:22:exercise:21",
+      "scene": 2,
+      "next": [
+        "may:training:22:exercise:17"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 131072
+    },
+    {
+      "id": "may:training:06:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:4"
+      ],
+      "actor": 16,
+      "text": "IceSword、Anword……对了，还有{player:nickname}你们三个过来一下。"
+    },
+    {
+      "id": "may:training:06:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:6"
+      ],
+      "actor": 16,
+      "text": "今天的训练内容是配合IceSword支援中路，在每一次小规模团战时掌握对中路的优势或者防止中路劣势的进一步扩散。"
+    },
+    {
+      "id": "may:training:06:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:8"
+      ],
+      "actor": 16,
+      "text": "……喂，IceSword，你今天怎么没什么精神？"
+    },
+    {
+      "id": "may:training:06:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:10"
+      ],
+      "actor": 18,
+      "text": "啊，教练，我昨天熬了个通宵……"
+    },
+    {
+      "id": "may:training:06:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:12"
+      ],
+      "actor": 16,
+      "text": "都跟你们说过多少回了，该训练的时候训练，该休息的时候……"
+    },
+    {
+      "id": "may:training:06:intro:12",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:14"
+      ],
+      "actor": 18,
+      "text": "通宵打游戏来着……"
+    },
+    {
+      "id": "may:training:06:intro:14",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:16"
+      ],
+      "actor": 16,
+      "text": "唉……怎么说你好呢。总之，训练你也不能落下。"
+    },
+    {
+      "id": "may:training:06:intro:16",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:18"
+      ],
+      "actor": 16,
+      "text": "以后你可给我少熬点夜，你说今天要是有比赛不就全耽误了。"
+    },
+    {
+      "id": "may:training:06:intro:18",
+      "scene": 2,
+      "next": [
+        "may:training:06:intro:20"
+      ],
+      "actor": 18,
+      "text": "唉，麻烦……知道了知道了，今天不是没有比赛吗。"
+    },
+    {
+      "id": "may:training:06:intro:20",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 16,
+      "text": "那你也得给我……行了，训练吧！"
+    },
+    {
+      "id": "may:training:06:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:4"
+      ],
+      "actor": 18,
+      "text": "呼叫Anword！呼叫{player:nickname}！"
+    },
+    {
+      "id": "may:training:06:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:6"
+      ],
+      "actor": 18,
+      "text": "中路顶不住了！请求支援！"
+    },
+    {
+      "id": "may:training:06:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:8"
+      ],
+      "actor": 21,
+      "text": "我们马上过去……"
+    },
+    {
+      "id": "may:training:06:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:10"
+      ],
+      "actor": 21,
+      "text": "{player:nickname}要不……我们先帮打野把这个buff收掉吧？"
+    },
+    {
+      "id": "may:training:06:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:18",
+        "may:training:06:exercise:27",
+        "may:training:06:exercise:37"
+      ],
+      "choices": [
+        "专注自身",
+        "前往中路帮助IceSword",
+        "前往野区和Anword收掉buff"
+      ]
+    },
+    {
+      "id": "may:training:06:exercise:18",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:20"
+      ],
+      "actor": 0,
+      "text": "留在下路不断收掉兵线提供了坚实的经济收入。感觉对经济收入的理解和实行有了提升。"
+    },
+    {
+      "id": "may:training:06:exercise:20",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:25"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:06:exercise:25",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:06:exercise:27",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:29"
+      ],
+      "actor": 0,
+      "text": "中路一塔被打掉之前，驱逐了敌人，并主动开团打开局面，让IceSword拿到了五杀。"
+    },
+    {
+      "id": "may:training:06:exercise:29",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:25"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "may:training:06:exercise:37",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:39"
+      ],
+      "actor": 0,
+      "text": "虽然IceSword被卖，但中路的损失赢得了更多的打野机会，收掉了双方所有野区。"
+    },
+    {
+      "id": "may:training:06:exercise:39",
+      "scene": 2,
+      "next": [
+        "may:training:06:exercise:25"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 2097152
+    },
+    {
+      "id": "may:ladder:2",
+      "scene": 2,
+      "next": [
+        "may:ladder:4"
+      ],
+      "actor": 16,
+      "text": "注意一下，这个月我给大家设立了新的天梯目标。"
+    },
+    {
+      "id": "may:ladder:4",
+      "scene": 2,
+      "next": [
+        "evening3:free"
+      ],
+      "actor": 16,
+      "text": "希望大家能够努力训练早日达成。"
+    },
+    {
+      "id": "may:exam:10",
+      "scene": 2,
+      "next": [
+        "may:exam:12"
+      ],
+      "actor": 25,
+      "text": "来来来，大家集合一下！"
+    },
+    {
+      "id": "may:exam:12",
+      "scene": 2,
+      "next": [
+        "may:exam:14"
+      ],
+      "actor": 25,
+      "text": "最近罗涵联系我说……"
+    },
+    {
+      "id": "may:exam:14",
+      "scene": 2,
+      "next": [
+        "may:exam:16"
+      ],
+      "actor": 25,
+      "text": "电子竞技协会出台了一些考核项目，需要职业选手参加。"
+    },
+    {
+      "id": "may:exam:16",
+      "scene": 2,
+      "next": [
+        "may:exam:18"
+      ],
+      "actor": 25,
+      "text": "我现在给大家发下去考核须知，了解之后我们就开始进行考试吧。"
+    },
+    {
+      "id": "may:exam:18",
+      "scene": 2,
+      "next": [
+        "may:exam:20"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:exam:20",
+      "scene": 2,
+      "next": [
+        "may:exam:26"
+      ],
+      "actor": 0,
+      "text": "稍微看了一下协会发来的考核须知……然后就开始准备考试了。"
+    },
+    {
+      "id": "may:exam:26",
+      "scene": 2,
+      "next": [
+        "may:exam:28"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "“电子竞技协会职业道德考核试卷”"
+    },
+    {
+      "id": "may:exam:28",
+      "scene": 2,
+      "next": [
+        "may:exam:30"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "第一题……"
+    },
+    {
+      "id": "may:exam:30",
+      "scene": 2,
+      "next": [
+        "may:exam:32"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "罗宁是一名职业选手，在一次职业比赛中，他赢得了比赛冠军并且直接在台上拿起了奖杯。"
+    },
+    {
+      "id": "may:exam:32",
+      "scene": 2,
+      "next": [
+        "may:exam:34"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "赛后，罗宁被战队经理警示了以后要遵守赛场道德。请问罗宁违反了怎样的电子竞技的赛场道德？"
+    },
+    {
+      "id": "may:exam:34",
+      "scene": 2,
+      "next": [
+        "may:exam:40",
+        "may:exam:152"
+      ],
+      "blackout": true,
+      "choices": [
+        "没有等待赛方通知，直接在台上拿起奖杯。",
+        "没有与对手进行握手，直接在台上拿起奖杯。"
+      ],
+      "action": "MayExamAnswer"
+    },
+    {
+      "id": "may:exam:40",
+      "scene": 2,
+      "next": [
+        "may:exam:42"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "第二题……"
+    },
+    {
+      "id": "may:exam:42",
+      "scene": 2,
+      "next": [
+        "may:exam:44"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "周元在比赛当中遇到了严重的网络延时干扰，请问他应该怎样做？"
+    },
+    {
+      "id": "may:exam:44",
+      "scene": 2,
+      "next": [
+        "may:exam:52",
+        "may:exam:56",
+        "may:exam:56"
+      ],
+      "blackout": true,
+      "choices": [
+        "申请暂停游戏，并联系裁判进行调试。",
+        "直接和身后的裁判申请进行调试。",
+        "和对手交流后，待停止比赛联系裁判进行调试。"
+      ],
+      "action": "MayExamAnswer"
+    },
+    {
+      "id": "may:exam:52",
+      "scene": 2,
+      "next": [
+        "may:exam:56"
+      ],
+      "blackout": true,
+      "action": "MayExamScore"
+    },
+    {
+      "id": "may:exam:56",
+      "scene": 2,
+      "next": [
+        "may:exam:58"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "第三题……"
+    },
+    {
+      "id": "may:exam:58",
+      "scene": 2,
+      "next": [
+        "may:exam:60"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "电子竞技的竞技性为怎样的社会活动提供了机会？"
+    },
+    {
+      "id": "may:exam:60",
+      "scene": 2,
+      "next": [
+        "may:exam:66",
+        "may:exam:70"
+      ],
+      "blackout": true,
+      "choices": [
+        "人际交往",
+        "团结互助"
+      ],
+      "action": "MayExamAnswer"
+    },
+    {
+      "id": "may:exam:66",
+      "scene": 2,
+      "next": [
+        "may:exam:70"
+      ],
+      "blackout": true,
+      "action": "MayExamScore"
+    },
+    {
+      "id": "may:exam:70",
+      "scene": 2,
+      "next": [
+        "may:exam:72"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "第四题……"
+    },
+    {
+      "id": "may:exam:72",
+      "scene": 2,
+      "next": [
+        "may:exam:74"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "日常训练当中，可以在游戏中使用外挂辅助软件来获得胜利吗？"
+    },
+    {
+      "id": "may:exam:74",
+      "scene": 2,
+      "next": [
+        "may:exam:80",
+        "may:exam:148"
+      ],
+      "blackout": true,
+      "choices": [
+        "可以。",
+        "不可以。"
+      ],
+      "action": "MayExamAnswer"
+    },
+    {
+      "id": "may:exam:80",
+      "scene": 2,
+      "next": [
+        "may:exam:82"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "第五题……"
+    },
+    {
+      "id": "may:exam:82",
+      "scene": 2,
+      "next": [
+        "may:exam:84"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "日常训练当中，遇到水平不好的队友应该怎样对待？"
+    },
+    {
+      "id": "may:exam:84",
+      "scene": 2,
+      "next": [
+        "may:exam:94",
+        "may:exam:144"
+      ],
+      "blackout": true,
+      "choices": [
+        "通过提示、提醒引导队友。",
+        "语言激励队友。"
+      ],
+      "action": "MayExamAnswer"
+    },
+    {
+      "id": "may:exam:94",
+      "scene": 2,
+      "next": [
+        "may:exam:96"
+      ],
+      "actor": 0,
+      "text": "考试结束了……"
+    },
+    {
+      "id": "may:exam:96",
+      "scene": 2,
+      "next": [
+        "may:exam:98"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:exam:98",
+      "scene": 2,
+      "next": [
+        "may:exam:100"
+      ],
+      "actor": 0,
+      "text": "考试结果出来了。"
+    },
+    {
+      "id": "may:exam:100",
+      "scene": 2,
+      "next": [
+        "may:exam:120",
+        "may:exam:132",
+        "may:exam:134",
+        "may:exam:136",
+        "may:exam:140",
+        "may:exam:142"
+      ],
+      "action": "MayExamResult"
+    },
+    {
+      "id": "may:exam:120",
+      "scene": 2,
+      "next": [
+        "may:exam:122"
+      ],
+      "actor": 0,
+      "text": "成绩是100分！"
+    },
+    {
+      "id": "may:exam:122",
+      "scene": 2,
+      "next": [
+        "may:exam:124"
+      ],
+      "actor": 0,
+      "text": "及格了，考试通过了！"
+    },
+    {
+      "id": "may:exam:124",
+      "scene": 2,
+      "next": [
+        "may:exam:128"
+      ],
+      "action": "MayExamExperience",
+      "award": 420
+    },
+    {
+      "id": "may:exam:128",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "action": "MayExamEnd"
+    },
+    {
+      "id": "may:exam:132",
+      "scene": 2,
+      "next": [
+        "may:exam:122"
+      ],
+      "actor": 0,
+      "text": "成绩是80分！"
+    },
+    {
+      "id": "may:exam:134",
+      "scene": 2,
+      "next": [
+        "may:exam:122"
+      ],
+      "actor": 0,
+      "text": "成绩是60分！"
+    },
+    {
+      "id": "may:exam:136",
+      "scene": 2,
+      "next": [
+        "may:exam:138"
+      ],
+      "actor": 0,
+      "text": "成绩是40分……"
+    },
+    {
+      "id": "may:exam:138",
+      "scene": 2,
+      "next": [
+        "may:exam:128"
+      ],
+      "actor": 0,
+      "text": "没及格……"
+    },
+    {
+      "id": "may:exam:140",
+      "scene": 2,
+      "next": [
+        "may:exam:138"
+      ],
+      "actor": 0,
+      "text": "成绩是20分……"
+    },
+    {
+      "id": "may:exam:142",
+      "scene": 2,
+      "next": [
+        "may:exam:138"
+      ],
+      "actor": 0,
+      "text": "成绩竟然是0分……"
+    },
+    {
+      "id": "may:exam:144",
+      "scene": 2,
+      "next": [
+        "may:exam:94"
+      ],
+      "blackout": true,
+      "action": "MayExamScore"
+    },
+    {
+      "id": "may:exam:148",
+      "scene": 2,
+      "next": [
+        "may:exam:80"
+      ],
+      "blackout": true,
+      "action": "MayExamScore"
+    },
+    {
+      "id": "may:exam:152",
+      "scene": 2,
+      "next": [
+        "may:exam:40"
+      ],
+      "blackout": true,
+      "action": "MayExamScore"
+    }
+  ],
+  "goals": [
+    {
+      "score": 3250,
+      "rewards": [
+        {
+          "kind": 21,
+          "amount": 1,
+          "itemId": 40409015,
+          "name": "透视之眼"
+        },
+        {
+          "kind": 110,
+          "amount": 1,
+          "itemId": 10201,
+          "name": "天梯训练方案3"
+        }
+      ]
+    },
+    {
+      "score": 3500,
+      "rewards": [
+        {
+          "kind": 30,
+          "amount": 10,
+          "common": true,
+          "character": 1
+        },
+        {
+          "kind": 30,
+          "amount": 10,
+          "common": true,
+          "character": 2
+        },
+        {
+          "kind": 30,
+          "amount": 10,
+          "common": true,
+          "character": 3
+        },
+        {
+          "kind": 30,
+          "amount": 10,
+          "common": true,
+          "character": 4
+        },
+        {
+          "kind": 30,
+          "amount": 10,
+          "common": true,
+          "character": 5
+        },
+        {
+          "kind": 30,
+          "amount": 10,
+          "common": true,
+          "character": 6
+        }
+      ]
+    },
+    {
+      "score": 3750,
+      "rewards": [
+        {
+          "kind": 110,
+          "amount": 1,
+          "itemId": 10202,
+          "name": "天梯训练方案4"
+        }
+      ]
+    },
+    {
+      "score": 4000,
+      "rewards": [
+        {
+          "kind": 30,
+          "amount": 15,
+          "common": true,
+          "character": 1
+        },
+        {
+          "kind": 30,
+          "amount": 15,
+          "common": true,
+          "character": 2
+        },
+        {
+          "kind": 30,
+          "amount": 15,
+          "common": true,
+          "character": 3
+        },
+        {
+          "kind": 30,
+          "amount": 15,
+          "common": true,
+          "character": 4
+        },
+        {
+          "kind": 30,
+          "amount": 15,
+          "common": true,
+          "character": 5
+        },
+        {
+          "kind": 30,
+          "amount": 15,
+          "common": true,
+          "character": 6
+        }
+      ]
+    }
+  ],
+  "practiceTeams": [
+    {
+      "id": 104,
+      "name": "PiGaming",
+      "title": "",
+      "members": [
+        {
+          "id": 1004001,
+          "position": 0,
+          "level": 16,
+          "name": "PigHa",
+          "nickname": "PigHa",
+          "baseAbility": [
+            8.399999618530273,
+            10.079999923706055,
+            6.720000267028809,
+            10.079999923706055,
+            6.720000267028809
+          ],
+          "addAbilityPerLevel": [
+            0.6000000238418579,
+            0.7200000286102295,
+            0.47999998927116394,
+            0.7200000286102295,
+            0.47999998927116394
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 4,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 1,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            20001
+          ]
+        },
+        {
+          "id": 1004002,
+          "position": 1,
+          "level": 16,
+          "name": "Moun",
+          "nickname": "Moun",
+          "baseAbility": [
+            7.399999618530273,
+            6.949999809265137,
+            7.399999618530273,
+            7.960000038146973,
+            7.399999618530273
+          ],
+          "addAbilityPerLevel": [
+            0.6000000238418579,
+            0.550000011920929,
+            0.6000000238418579,
+            0.6399999856948853,
+            0.6000000238418579
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 7,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            29001
+          ]
+        },
+        {
+          "id": 1004003,
+          "position": 2,
+          "level": 16,
+          "name": "Teedie",
+          "nickname": "Teedie",
+          "baseAbility": [
+            10.079999923706055,
+            7.840000152587891,
+            7.840000152587891,
+            8.399999618530273,
+            7.840000152587891
+          ],
+          "addAbilityPerLevel": [
+            0.7200000286102295,
+            0.5600000023841858,
+            0.5600000023841858,
+            0.6000000238418579,
+            0.5600000023841858
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 11,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 12,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 3,
+              "level": 1,
+              "skill": 101,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 30,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            10001
+          ]
+        },
+        {
+          "id": 1004004,
+          "position": 3,
+          "level": 16,
+          "name": "NestCry",
+          "nickname": "NestCry",
+          "baseAbility": [
+            6.390000343322754,
+            8.519999504089355,
+            8.519999504089355,
+            6.949999809265137,
+            6.949999809265137
+          ],
+          "addAbilityPerLevel": [
+            0.5099999904632568,
+            0.6800000071525574,
+            0.6800000071525574,
+            0.550000011920929,
+            0.550000011920929
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 24,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 25,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 8,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 16,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            49001
+          ]
+        },
+        {
+          "id": 1004005,
+          "position": 4,
+          "level": 16,
+          "name": "Gggg",
+          "nickname": "Gggg",
+          "baseAbility": [
+            4.980000019073486,
+            4.980000019073486,
+            6.800000190734863,
+            8.640000343322754,
+            8.640000343322754
+          ],
+          "addAbilityPerLevel": [
+            0.5099999904632568,
+            0.5099999904632568,
+            0.6000000238418579,
+            0.6800000071525574,
+            0.6800000071525574
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 22,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 18,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 9,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            59001
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": false,
+          "character": 2,
+          "level": 2
+        },
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": false,
+          "character": 1,
+          "level": 2
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "name": "FoxGaming",
+      "title": "",
+      "members": [
+        {
+          "id": 1005001,
+          "position": 0,
+          "level": 16,
+          "name": "Pool",
+          "nickname": "Pool",
+          "baseAbility": [
+            8.399999618530273,
+            10.079999923706055,
+            7.28000020980835,
+            10.079999923706055,
+            6.159999847412109
+          ],
+          "addAbilityPerLevel": [
+            0.6000000238418579,
+            0.7200000286102295,
+            0.5199999809265137,
+            0.7200000286102295,
+            0.4399999976158142
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 1,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 4,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 5,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            29002
+          ]
+        },
+        {
+          "id": 1005002,
+          "position": 1,
+          "level": 16,
+          "name": "Dayi",
+          "nickname": "Dayi",
+          "baseAbility": [
+            7.399999618530273,
+            6.949999809265137,
+            7.399999618530273,
+            7.960000038146973,
+            7.399999618530273
+          ],
+          "addAbilityPerLevel": [
+            0.6000000238418579,
+            0.550000011920929,
+            0.6000000238418579,
+            0.6399999856948853,
+            0.6000000238418579
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 5,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 7,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            20001
+          ]
+        },
+        {
+          "id": 1005003,
+          "position": 2,
+          "level": 16,
+          "name": "Mahou",
+          "nickname": "Mahou",
+          "baseAbility": [
+            7.960000038146973,
+            7.399999618530273,
+            7.399999618530273,
+            6.949999809265137,
+            7.399999618530273
+          ],
+          "addAbilityPerLevel": [
+            0.6399999856948853,
+            0.6000000238418579,
+            0.6000000238418579,
+            0.550000011920929,
+            0.6000000238418579
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 15,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 11,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 12,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 13,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            19001
+          ]
+        },
+        {
+          "id": 1005004,
+          "position": 3,
+          "level": 16,
+          "name": "Quest",
+          "nickname": "Quest",
+          "baseAbility": [
+            6.720000267028809,
+            9.519999504089355,
+            9.519999504089355,
+            8.960000038146973,
+            7.28000020980835
+          ],
+          "addAbilityPerLevel": [
+            0.47999998927116394,
+            0.6800000071525574,
+            0.6800000071525574,
+            0.6399999856948853,
+            0.5199999809265137
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 23,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 8,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 24,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 25,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            40001
+          ]
+        },
+        {
+          "id": 1005005,
+          "position": 4,
+          "level": 16,
+          "name": "Yao",
+          "nickname": "Yao",
+          "baseAbility": [
+            6.390000343322754,
+            6.390000343322754,
+            7.399999618530273,
+            8.519999504089355,
+            8.519999504089355
+          ],
+          "addAbilityPerLevel": [
+            0.5099999904632568,
+            0.5099999904632568,
+            0.6000000238418579,
+            0.6800000071525574,
+            0.6800000071525574
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 9,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 17,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 22,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 27,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            59001
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": false,
+          "character": 4,
+          "level": 2
+        },
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": false,
+          "character": 3,
+          "level": 2
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "name": "LaoNaNa",
+      "title": "",
+      "members": [
+        {
+          "id": 1006001,
+          "position": 0,
+          "level": 16,
+          "name": "Tims",
+          "nickname": "Tims",
+          "baseAbility": [
+            7.960000038146973,
+            7.399999618530273,
+            6.949999809265137,
+            8.519999504089355,
+            6.390000343322754
+          ],
+          "addAbilityPerLevel": [
+            0.6399999856948853,
+            0.6000000238418579,
+            0.550000011920929,
+            0.6800000071525574,
+            0.5099999904632568
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 13,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 1,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 14,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            29003
+          ]
+        },
+        {
+          "id": 1006002,
+          "position": 1,
+          "level": 16,
+          "name": "Eonb",
+          "nickname": "Eonb",
+          "baseAbility": [
+            7.399999618530273,
+            6.949999809265137,
+            7.399999618530273,
+            7.960000038146973,
+            7.399999618530273
+          ],
+          "addAbilityPerLevel": [
+            0.6000000238418579,
+            0.550000011920929,
+            0.6000000238418579,
+            0.6399999856948853,
+            0.6000000238418579
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 3,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 2,
+              "level": 1,
+              "skill": 302,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 6,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 7,
+              "level": 1,
+              "skill": 301,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            29001
+          ]
+        },
+        {
+          "id": 1006003,
+          "position": 2,
+          "level": 16,
+          "name": "Goipi",
+          "nickname": "Goipi",
+          "baseAbility": [
+            9.519999504089355,
+            7.840000152587891,
+            7.840000152587891,
+            8.960000038146973,
+            7.840000152587891
+          ],
+          "addAbilityPerLevel": [
+            0.6800000071525574,
+            0.5600000023841858,
+            0.5600000023841858,
+            0.6399999856948853,
+            0.5600000023841858
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 11,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 12,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 15,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 13,
+              "level": 1,
+              "skill": 102,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            10001
+          ]
+        },
+        {
+          "id": 1006004,
+          "position": 3,
+          "level": 16,
+          "name": "MQ",
+          "nickname": "MQ",
+          "baseAbility": [
+            6.720000267028809,
+            9.519999504089355,
+            8.960000038146973,
+            9.519999504089355,
+            7.28000020980835
+          ],
+          "addAbilityPerLevel": [
+            0.47999998927116394,
+            0.6800000071525574,
+            0.6399999856948853,
+            0.6800000071525574,
+            0.5199999809265137
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 24,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 25,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 8,
+              "level": 1,
+              "skill": 201,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 26,
+              "level": 1,
+              "skill": 202,
+              "effect": 40409501,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            40001
+          ]
+        },
+        {
+          "id": 1006005,
+          "position": 4,
+          "level": 16,
+          "name": "PingNone",
+          "nickname": "PingNone",
+          "baseAbility": [
+            6.390000343322754,
+            6.390000343322754,
+            7.399999618530273,
+            8.519999504089355,
+            8.519999504089355
+          ],
+          "addAbilityPerLevel": [
+            0.5099999904632568,
+            0.5099999904632568,
+            0.6000000238418579,
+            0.6800000071525574,
+            0.6800000071525574
+          ],
+          "spiritBase": 50.0,
+          "spiritPerLevel": 0.0,
+          "stressBase": 90.0,
+          "stressPerLevel": 0.0,
+          "skillLimit": 100.0,
+          "skills": [
+            {
+              "hero": 22,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 18,
+              "level": 1,
+              "skill": 402,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 9,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            },
+            {
+              "hero": 27,
+              "level": 1,
+              "skill": 401,
+              "effect": 40409503,
+              "character": 1,
+              "isCommon": false
+            }
+          ],
+          "talents": [
+            59001
+          ]
+        }
+      ],
+      "rewards": [
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": false,
+          "character": 5,
+          "level": 2
+        },
+        {
+          "kind": 23,
+          "amount": 1,
+          "common": false,
+          "character": 6,
+          "level": 2
+        }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": 1004001,
+      "talents": [
+        {
+          "id": 20001,
+          "name": "迟缓碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1004002,
+      "talents": [
+        {
+          "id": 29001,
+          "name": "急幽咽碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 7,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1004003,
+      "talents": [
+        {
+          "id": 10001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 101,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 30,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1004004,
+      "talents": [
+        {
+          "id": 49001,
+          "name": "倾斜刺痛",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 25,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 16,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1004005,
+      "talents": [
+        {
+          "id": 59001,
+          "name": "持续的嘲笑",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 18,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1005001,
+      "talents": [
+        {
+          "id": 29002,
+          "name": "乱幽咽碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1005002,
+      "talents": [
+        {
+          "id": 20001,
+          "name": "迟缓碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 7,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1005003,
+      "talents": [
+        {
+          "id": 19001,
+          "name": "怒目冲击",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 15,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 13,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1005004,
+      "talents": [
+        {
+          "id": 40001,
+          "name": "丑小鸭的刺痛",
+          "characters": [
+            2
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 23,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 25,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1005005,
+      "talents": [
+        {
+          "id": 59001,
+          "name": "持续的嘲笑",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 17,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 27,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1006001,
+      "talents": [
+        {
+          "id": 29003,
+          "name": "灼热烦扰",
+          "characters": [
+            2
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 13,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 14,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1006002,
+      "talents": [
+        {
+          "id": 29001,
+          "name": "急幽咽碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 3,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 7,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1006003,
+      "talents": [
+        {
+          "id": 10001,
+          "name": "暴力突刺",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 15,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 1,
+          "character": 1,
+          "hero": 13,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1006004,
+      "talents": [
+        {
+          "id": 40001,
+          "name": "丑小鸭的刺痛",
+          "characters": [
+            2
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 25,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 1,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 202,
+          "level": 1,
+          "character": 1,
+          "hero": 26,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "远程魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 1006005,
+      "talents": [
+        {
+          "id": 59001,
+          "name": "持续的嘲笑",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 2,
+          "id": 402,
+          "level": 1,
+          "character": 1,
+          "hero": 18,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 1
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 401,
+          "level": 1,
+          "character": 1,
+          "hero": 27,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        }
+      ]
+    }
+  ]
+}
