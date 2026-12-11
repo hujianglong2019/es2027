@@ -15,7 +15,8 @@ namespace ESportsClub.Club
 
         private readonly Dictionary<RiskNotice, LegacyOpeningMailGroup> financeRiskGroups = new();
         private RiskNotice shownFinanceRisk;
-        private RectTransform financeRiskPaper, financeRiskBody;
+        private RectTransform financeRiskPaper;
+        private ScrollRect financeRiskScroll;
         private Text financeRiskDescription, financeRiskProfit, financeRiskOpening, financeRiskCapital;
         private Button confirmFinanceRisk;
         private GameObject bankruptcyDialog;
@@ -60,11 +61,11 @@ namespace ESportsClub.Club
             financeRiskDescription.text = notice.ended ? BankruptcyBody :
                 $"抱歉，你已陷入财政危机。若欠账到达{Money(notice.limit)}，本次游戏将结束。请尽快填补空缺。\n" +
                 "Tip1:建设设施，解锁周边室可以给您带来收入\nTip2:合理转会，控制战队选手工资结构";
-            SetRiskAmount(financeRiskProfit, notice.profit);
-            SetRiskAmount(financeRiskOpening, notice.opening);
-            SetRiskAmount(financeRiskCapital, notice.capital);
+            SetFinanceAmount(financeRiskProfit, notice.profit);
+            SetFinanceAmount(financeRiskOpening, notice.opening);
+            SetFinanceAmount(financeRiskCapital, notice.capital);
             financeRiskPaper.gameObject.SetActive(true);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(financeRiskBody);
+            ResetFinanceMailScroll(financeRiskScroll);
             bool changed = league.FinanceLedger.ReadRiskNotice(notice);
             RefreshFinanceRiskConfirmation();
             if (changed)
@@ -74,36 +75,14 @@ namespace ESportsClub.Club
         private void CreateFinanceRiskPaper()
         {
             financeRiskPaper = CreateMailPaper("Original Finance Risk Content");
-            financeRiskBody = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_finance_risk",
-                financeRiskPaper, "Original Content_Finance 102", sender.font).transform;
-            financeRiskDescription = financeRiskBody.Find("information").GetComponent<Text>();
-            financeRiskBody.Find("title/Text").GetComponent<Text>().text = "财务状况报表";
-            var items = financeRiskBody.Find("Items");
+            financeRiskScroll = CreateFinanceMailScroll(financeRiskPaper, "Original Content_Finance 102");
+            financeRiskDescription = financeRiskScroll.content.Find("information").GetComponent<Text>();
+            var items = financeRiskScroll.content.Find("Items");
             var original = items.Find("item");
-            financeRiskProfit = SetLine(original, "盈/亏");
-            financeRiskOpening = SetLine(Instantiate(original, items, false), "赛季开始时的资金");
-            financeRiskCapital = SetLine(Instantiate(original, items, false), "目前的资金");
-
-            var footer = LoadSponsorPart("SponsorMailControls", financeRiskPaper);
-            footer.anchorMin = Vector2.zero;
-            footer.anchorMax = Vector2.right;
-            footer.sizeDelta = new Vector2(0, 50);
-            footer.anchoredPosition = new Vector2(0, -50.5f);
-            confirmFinanceRisk = footer.GetComponentInChildren<Button>();
-            confirmFinanceRisk.name = "Confirm Finance Risk Mail";
-            confirmFinanceRisk.onClick.AddListener(ConfirmFinanceRisk);
-        }
-
-        private static Text SetLine(Transform line, string name)
-        {
-            line.Find("title").GetComponent<Text>().text = name;
-            return line.Find("value").GetComponent<Text>();
-        }
-
-        private static void SetRiskAmount(Text target, long value)
-        {
-            target.text = Money(value);
-            target.color = value > 0 ? new Color32(166, 240, 101, 255) : new Color32(253, 110, 110, 255);
+            financeRiskProfit = SetFinanceLine(original, "盈/亏");
+            financeRiskOpening = SetFinanceLine(Instantiate(original, items, false), "赛季开始时的资金");
+            financeRiskCapital = SetFinanceLine(Instantiate(original, items, false), "目前的资金");
+            confirmFinanceRisk = CreateFinanceMailConfirmation(financeRiskPaper, "Confirm Finance Risk Mail", ConfirmFinanceRisk);
         }
 
         private void ConfirmFinanceRisk()
@@ -121,9 +100,7 @@ namespace ESportsClub.Club
 
         private void RefreshFinanceRiskConfirmation()
         {
-            confirmFinanceRisk.interactable = shownFinanceRisk.Pending;
-            confirmFinanceRisk.transform.GetChild(0).GetComponent<Text>().text = shownFinanceRisk.Pending ? "确认" : "已确认";
-            confirmFinanceRisk.transform.GetChild(1).gameObject.SetActive(shownFinanceRisk.Pending);
+            SetFinanceMailConfirmation(confirmFinanceRisk, shownFinanceRisk.Pending);
             financeRiskGroups[shownFinanceRisk].SetReadState(read: true, selected: true);
             RefreshUnreadCount();
         }

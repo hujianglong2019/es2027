@@ -14,4 +14,4 @@
 - F01／F02 验收工资与经营金额能对账，旧档接续区分已知余额与缺失的历史分类。Unity 入口 LegacyOpeningFinanceLedgerValidation.Run。
 - 2026-12-08，财务专项和外交回归已通过，覆盖真实工资、建设、转会签约、杯赛奖金、赞助和外交入账，以及跨季报表与旧档余额调整。
 - B04 对照原 `EMFinance`、`EMEmail`、原邮件布局和 Steam 发行包的 `CfgGlobalParam.breakup`。`LegacyOpeningFinanceRiskValidation.Run` 通过实际工资扣款和受控工资账单覆盖两档余额、零信用开档、原 102 确认、等于欠款线、旧档和读档后的终局拦截。
-- B05 的设施维护费仍待接入结算。
+- B05 已接每月 15 日的原 101 设施维护费。确认后计入该日的设施建设费用分类；邮件与账目可分别查阅。[俱乐部设施](facility.md)

@@ -330,6 +330,7 @@ namespace ESportsClub.Club
                 if (!isFps && (currentDate.Day == 1 || currentDate.Month == 1))
                     league.CupSponsors.ProcessCalendarDay(currentDate);
                 league.Construction.AdvanceThrough(currentDate);
+                league.FacilityMaintenance.ProcessDay(currentDate);
                 league.StaffRecruitment.AdvanceThrough(currentDate);
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
@@ -664,6 +665,7 @@ namespace ESportsClub.Club
                 mailbox = Instantiate(mailboxPrefab, transform, false);
                 mailbox.PayrollChanged += OnClubMailSettlement;
                 mailbox.FinanceRiskChanged += OnClubMailSettlement;
+                mailbox.FacilityMaintenanceChanged += OnClubMailSettlement;
                 mailbox.BankruptcyExitRequested += () => leaveBankruptCareer?.Invoke();
                 mailbox.CupRewardsChanged += OnClubMailSettlement;
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;

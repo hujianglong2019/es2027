@@ -47,7 +47,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningFacilityCatalog catalog = new();
         private readonly Dictionary<string, int> levels = new(StringComparer.Ordinal);
         private readonly List<Order> orders = new();
-        private readonly List<DateTime> trainingRoomUpgrades = new();
+        private readonly List<Project> completedProjects = new();
         private readonly LegacyOpeningLeague league;
 
         internal event Action LevelsChanged;
@@ -64,18 +64,17 @@ namespace ESportsClub.Club
         internal int GetLevel(string roomId) => levels.TryGetValue(roomId, out int level) ? level : 0;
         internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffect(int level) => catalog.GetTrainingEffect(level);
 
-        internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffectOn(DateTime date)
-        {
-            int installed = catalog.InitialLevel(LegacyOpeningFacilityCatalog.TrainingRoom)
-                + trainingRoomUpgrades.Count(completed => completed <= date.Date);
-            return catalog.GetTrainingEffect(installed);
-        }
+        internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffectOn(DateTime date) =>
+            catalog.GetTrainingEffect(LevelOn(LegacyOpeningFacilityCatalog.TrainingRoom, date));
 
-        internal long MonthlyFee(string roomId)
-        {
-            int level = GetLevel(roomId);
-            return level > 0 ? catalog.GetLevel(roomId, level).MonthlyFee : 0;
-        }
+        internal int LevelOn(string roomId, DateTime date) =>
+            completedProjects.LastOrDefault(project => project.Quote.RoomId == roomId && project.CompletionDay <= date.Date)
+                ?.Quote.Level ?? catalog.InitialLevel(roomId);
+
+        internal long MonthlyFee(string roomId) => MonthlyFee(roomId, GetLevel(roomId));
+
+        internal long MonthlyFee(string roomId, int level) =>
+            level > 0 ? catalog.GetLevel(roomId, level).MonthlyFee : 0;
 
         internal Quote GetQuote(string roomId)
         {
@@ -126,8 +125,7 @@ namespace ESportsClub.Club
                 return;
             LastCompleted = Active;
             levels[Active.Quote.RoomId] = Active.Quote.Level;
-            if (Active.Quote.RoomId == LegacyOpeningFacilityCatalog.TrainingRoom)
-                trainingRoomUpgrades.Add(Active.CompletionDay);
+            completedProjects.Add(Active);
             Active = null;
             LevelsChanged?.Invoke();
         }

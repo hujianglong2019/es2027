@@ -35,6 +35,7 @@ namespace ESportsClub.Club
             public Entry[] entries;
             public long legacyBalance, legacyDayTicks;
             public RiskNotice[] riskNotices;
+            public LegacyOpeningFacilityMaintenance.Entry[] maintenance;
         }
 
         internal sealed class SeasonReport
@@ -128,7 +129,7 @@ namespace ESportsClub.Club
         internal Saved Capture() => new()
         {
             entries = entries.ToArray(), legacyBalance = legacyBalance, legacyDayTicks = legacyDay.Ticks,
-            riskNotices = riskNotices.ToArray()
+            riskNotices = riskNotices.ToArray(), maintenance = league.FacilityMaintenance.Capture()
         };
 
         internal void Restore(Saved saved, DateTime day, long recoveredLegacyBalance)
@@ -209,6 +210,8 @@ namespace ESportsClub.Club
 
         internal void RestoreFinanceLedger(LegacyOpeningFinanceLedger.Saved saved, DateTime day)
         {
+            if (saved?.maintenance is { Length: > 0 } maintenance)
+                FacilityMaintenance.Restore(maintenance, day);
             long adjustment = Communication.RestoreTradeCash();
             Balance = checked(Balance + adjustment);
             FinanceLedger.Restore(saved, day, adjustment);

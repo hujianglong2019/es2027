@@ -135,6 +135,8 @@ namespace ESportsClub.Club
                 HideLeagueResultMail();
             if (shownFinanceRisk == null || financeRiskGroups[shownFinanceRisk] != source)
                 HideFinanceRisk();
+            if (showingMaintenance == null || maintenanceGroups[showingMaintenance] != source)
+                HideFacilityMaintenance();
             UseCommonBody(payrollLetter);
             UseCommonBody(registrationPanel);
             UseCommonBody(cupRewardPanel);
@@ -181,6 +183,9 @@ namespace ESportsClub.Club
             foreach (var notice in league.FinanceLedger.RiskNotices(currentDate))
                 if (financeRiskGroups.TryGetValue(notice, out var riskGroup))
                     Add(riskGroup, notice.Day, FinanceCategory, () => notice.Pending);
+            foreach (var (statement, group) in maintenanceGroups)
+                if (group.gameObject.activeSelf)
+                    Add(group, statement.Day, FinanceCategory, () => !statement.IsPaid);
             foreach (var (statement, group) in payrollGroups)
                 Add(group, statement.Day, FinanceCategory, () => !statement.IsPaid);
             foreach (var (award, group) in cupRewardGroups)
