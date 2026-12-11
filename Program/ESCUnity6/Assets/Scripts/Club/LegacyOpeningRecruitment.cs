@@ -11,6 +11,7 @@ namespace ESportsClub.Club
     {
         internal const int RosterLimit = 10;
         private const int SpecialMarketTarget = 5;
+        private const int FirstRetirementProspectSequence = 2000000;
 
         [Serializable]
         internal struct Entry
@@ -128,6 +129,8 @@ namespace ESportsClub.Club
         internal int PlayerImpression { get; }
         internal float SalaryMultiplier => salaryMultiplier;
         private readonly List<Candidate> available = new();
+        private readonly List<Candidate> undiscoveredYouth = new();
+        private readonly HashSet<int> generatedRetirementYouth = new();
         private readonly List<LegacyOpeningLeague.LeagueMember> reserves = new();
         private readonly List<Entry> signed = new();
         private DateTime marketDay;
@@ -157,6 +160,12 @@ namespace ESportsClub.Club
             return available;
         }
 
+        internal IReadOnlyList<Candidate> UndiscoveredYouth(DateTime day)
+        {
+            AdvanceThrough(day.Date);
+            return undiscoveredYouth;
+        }
+
         private void AdvanceThrough(DateTime day)
         {
             if (day < marketDay)
@@ -164,18 +173,36 @@ namespace ESportsClub.Club
             while (marketDay < day)
             {
                 marketDay = marketDay.AddDays(1);
+                AddRetirementYouth();
                 // EMTransferManager replenishes before removing candidates whose recycle timer is up.
                 Refill();
                 available.RemoveAll(candidate => candidate.Expires <= marketDay);
+                undiscoveredYouth.RemoveAll(candidate => candidate.Expires <= marketDay);
+            }
+            AddRetirementYouth();
+        }
+
+        private void AddRetirementYouth()
+        {
+            foreach (var (memberId, templateId) in league.RetirementYouthOn(marketDay))
+            {
+                if (!generatedRetirementYouth.Add(memberId))
+                    continue;
+                var (youth, lifetime) = league.GeneratePlayerRetirementYouth(memberId, templateId, marketDay);
+                // Retirement happens before transfer processing, so that day uses one day of the free-agent lifetime.
+                int sequence = checked(FirstRetirementProspectSequence + generatedRetirementYouth.Count - 1);
+                undiscoveredYouth.Add(new Candidate(sequence, youth, marketDay.AddDays(lifetime - 1)));
             }
         }
 
         private void Refill()
         {
-            while (available.Count < SpecialMarketTarget)
+            int special = available.Count + undiscoveredYouth.Count(candidate => candidate.Player.TemplateId is 1999999 or 2999999);
+            while (special < SpecialMarketTarget)
             {
                 var (player, lifetime) = generator.CreateFreeAgent();
                 available.Add(new Candidate(nextCandidate++, player, marketDay.AddDays(lifetime)));
+                special++;
             }
         }
 

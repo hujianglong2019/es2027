@@ -54,7 +54,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct SavedRetirement
         {
-            public int memberId, age, endurance;
+            public int memberId, age, endurance, youthTemplateId;
             public long dayTicks;
             public bool read;
             public float experience;
@@ -73,11 +73,14 @@ namespace ESportsClub.Club
         {
             internal readonly LeagueMember Member;
             internal readonly DateTime Day;
-            internal readonly int Age;
+            internal readonly int Age, YouthTemplateId;
             internal bool Read;
 
-            internal RetirementNotice(LeagueMember member, DateTime day, int age, bool read) =>
-                (Member, Day, Age, Read) = (member, day, age, read);
+            internal RetirementNotice(LeagueMember member, DateTime day, int age, bool read)
+                : this(member, day, age, read, youthTemplateId: 0) { }
+
+            internal RetirementNotice(LeagueMember member, DateTime day, int age, bool read, int youthTemplateId) =>
+                (Member, Day, Age, Read, YouthTemplateId) = (member, day, age, read, youthTemplateId);
         }
 
         internal sealed class RetirementReport
@@ -139,7 +142,7 @@ namespace ESportsClub.Club
                         continue;
                     if (!RemoveRetiringPlayer(member))
                         continue;
-                    retiredPlayers.Add(new RetirementNotice(member, day, age, read: false));
+                    retiredPlayers.Add(new RetirementNotice(member, day, age, read: false, youthTemplateId: draft.TemplateId));
                 }
             }
 
@@ -225,7 +228,7 @@ namespace ESportsClub.Club
         {
             memberId = item.Member.Id, dayTicks = item.Day.Ticks, age = item.Age, read = item.Read,
             endurance = item.Member.Draft.Endurance, experience = item.Member.Experience,
-            abilities = item.Member.Draft.Abilities.ToArray()
+            abilities = item.Member.Draft.Abilities.ToArray(), youthTemplateId = item.YouthTemplateId
         }).ToArray();
 
         internal SavedRetirementReport[] CaptureRetirementReports() => retirementReports.Select(item => new SavedRetirementReport
@@ -250,6 +253,32 @@ namespace ESportsClub.Club
             retirementReplay = saved;
         }
 
+        internal IEnumerable<(int MemberId, int Template)> RetirementYouthOn(DateTime day)
+        {
+            if (retirementReplay.Length != 0)
+            {
+                foreach (var record in retirementReplay)
+                    if (record.dayTicks == day.Date.Ticks && record.youthTemplateId > 0)
+                        yield return (record.memberId, record.youthTemplateId);
+            }
+            else
+            {
+                foreach (var notice in retiredPlayers)
+                    if (notice.Day == day.Date && notice.YouthTemplateId > 0)
+                        yield return (notice.Member.Id, notice.YouthTemplateId);
+            }
+        }
+
+        internal (LegacyStarterRoster.Starter Player, int Lifetime) GeneratePlayerRetirementYouth(int memberId, int templateId, DateTime day)
+        {
+            var definition = config.StarterRules.HasTemplate(templateId) ? config :
+                DomesticRetirementLeagues().FirstOrDefault(division => division.StarterRules.HasTemplate(templateId));
+            if (definition == null)
+                throw new InvalidDataException($"No original player template {templateId} is available for retirement regeneration.");
+            var youth = new LegacyStarterRoster(definition, gameSeed ^ memberId, unitySeed ^ (int)(day.Ticks / TimeSpan.TicksPerDay));
+            return youth.CreateRetirementYouth(templateId, day);
+        }
+
         internal int ReplayedRetirementCapacity(DateTime day) => retirementReplay.Count(item => item.dayTicks <= day.Date.Ticks);
 
         internal int ReplayedRetirementCount(DateTime day) =>
@@ -265,6 +294,7 @@ namespace ESportsClub.Club
                 if (member == null || lineup.Contains(item.memberId) || day.Year - member.Draft.PlayerIdentity.BirthDate.Year != item.age ||
                     item.abilities == null || item.abilities.Length != member.Draft.Abilities.Count ||
                     item.abilities.Any(value => !float.IsFinite(value) || value < 0f) ||
+                    (item.youthTemplateId != 0 && item.youthTemplateId != member.Draft.TemplateId) ||
                     !float.IsFinite(item.experience) || item.experience < 0f || item.experience > member.Draft.Growth.ExperienceMax ||
                     item.endurance < 0 || item.endurance > member.Draft.Growth.Endurance)
                     throw new InvalidDataException("The saved retired player does not match the registered team history.");
@@ -273,7 +303,8 @@ namespace ESportsClub.Club
                 var team = PlayerTeam;
                 if (team.Members.Any(player => player.Id == item.memberId))
                     slots[config.PlayerSlotIndex] = team.WithMembers(team.Members.Where(player => player.Id != item.memberId).ToArray());
-                retiredPlayers.Add(new RetirementNotice(member.WithDevelopment(item.experience, draft), day, item.age, item.read));
+                retiredPlayers.Add(new RetirementNotice(member.WithDevelopment(item.experience, draft), day, item.age,
+                    item.read, item.youthTemplateId));
             }
             if (!PlayerTeam.Members.Select(member => member.Id).SequenceEqual(lineup))
                 throw new InvalidDataException("The saved lineup does not match the registered players after retirement.");

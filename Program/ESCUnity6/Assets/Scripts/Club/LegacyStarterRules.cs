@@ -39,7 +39,12 @@ namespace ESportsClub.Club
             }
         }
 
+        private readonly Dictionary<int, Template> templates = new();
+
         internal readonly Template FreeAgent;
+
+        internal bool HasTemplate(int id) => templates.ContainsKey(id);
+        internal Template GetTemplate(int id) => templates[id];
         internal readonly FreeAgentNation[][] FreeAgentDivisions;
         public readonly Template[] Initial;
         public readonly Template[][] LeagueTeams;
@@ -65,7 +70,6 @@ namespace ESportsClub.Club
             BadgeColors = colors.Length;
             if (BadgeShapes <= 0 || BadgePatterns <= 0 || BadgeLogos <= 0 || BadgeColors < 3 * 17)
                 throw new InvalidDataException("CfgClubIcon has incomplete original icon distributions.");
-            var templates = new Dictionary<int, Template>();
             Template LoadTemplate(int id)
             {
                 if (!templates.TryGetValue(id, out Template template))

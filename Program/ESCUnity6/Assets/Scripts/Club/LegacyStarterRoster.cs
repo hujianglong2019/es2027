@@ -264,6 +264,12 @@ namespace ESportsClub.Club
             return (player, config.Contracts.CreateAi(player, day));
         });
 
+        internal (Starter Player, int Lifetime) CreateRetirementYouth(int templateId, DateTime day) => WithUnityRandom(() =>
+        {
+            var player = Draw(rules.GetTemplate(templateId), null, null, out int lifetime, day.Year);
+            return (player, lifetime);
+        });
+
         private static string DrawRegion(string[] regions) => regions[UnityRandom.Range(0, regions.Length)];
 
         internal float DrawTeammatePersonality(float captain)

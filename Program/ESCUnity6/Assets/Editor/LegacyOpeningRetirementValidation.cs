@@ -86,6 +86,7 @@ namespace ESportsClub.Editor
             var archived = (LegacyOpeningLeague.LeagueMember)notice.GetType().GetField("Member", Internal).GetValue(notice);
             Require(archived.Id == id && archived.Draft.Abilities.Sum() == 0f,
                 "The retirement archive must preserve the departing player's attributes.");
+            ValidateRegenYouth(league, restored, window, archived);
             read.SetValue(notice, true);
             InvokeRetirement(restored, "AdvanceRetirements", window.AddDays(2));
             var (second, _) = Reload(restored, window.AddDays(2));
@@ -94,6 +95,27 @@ namespace ESportsClub.Editor
                 "The read receipt must persist and the original report queue must consume a lone entry before delivery.");
             ValidateRetirementTable(second, RetireProperty(second, "RetirementHistory"), id);
             ValidateLegacyRetirementReport(restored, window.AddDays(2), id);
+        }
+
+        private static void ValidateRegenYouth(LegacyOpeningLeague league, LegacyOpeningLeague restored, DateTime day,
+            LegacyOpeningLeague.LeagueMember former)
+        {
+            object market = RetireProperty(league, "Recruitment");
+            object restoredMarket = RetireProperty(restored, "Recruitment");
+            object youth = ((IEnumerable)InvokeRetirement(market, "UndiscoveredYouth", day)).Cast<object>().Single();
+            object reloaded = ((IEnumerable)InvokeRetirement(restoredMarket, "UndiscoveredYouth", day)).Cast<object>().Single();
+            var candidate = (LegacyStarterRoster.Starter)youth.GetType().GetField("Player", Internal).GetValue(youth);
+            var actual = (LegacyStarterRoster.Starter)reloaded.GetType().GetField("Player", Internal).GetValue(reloaded);
+            var expires = (DateTime)reloaded.GetType().GetField("Expires", Internal).GetValue(reloaded);
+            Require(candidate.TemplateId == former.Draft.TemplateId && actual.PlayerIdentity.Name == candidate.PlayerIdentity.Name &&
+                actual.PlayerIdentity.BirthDate == candidate.PlayerIdentity.BirthDate && actual.Abilities.SequenceEqual(candidate.Abilities) &&
+                (expires - day).Days is >= 29 and <= 88,
+                "The saved retirement must regenerate the same unscouted free agent from the original template.");
+            Require(!((IEnumerable)InvokeRetirement(restoredMarket, "Market", day)).Cast<object>().Contains(reloaded),
+                "New retirement youth remain unlisted in the player-facing market until discovered.");
+            Require(((IEnumerable)InvokeRetirement(restoredMarket, "UndiscoveredYouth", expires.AddDays(-1))).Cast<object>().Contains(reloaded) &&
+                !((IEnumerable)InvokeRetirement(restoredMarket, "UndiscoveredYouth", expires)).Cast<object>().Any(),
+                "Unscouted retirement youth must recycle on the original free-agent expiry day.");
         }
 
         private static void ValidateLegacyRetirementReport(LegacyOpeningLeague league, DateTime date, int memberId)
