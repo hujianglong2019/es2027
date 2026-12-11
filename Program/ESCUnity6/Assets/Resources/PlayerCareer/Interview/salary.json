@@ -1,0 +1,35 @@
+{
+  "story": [
+    {
+      "id": "salary:morning",
+      "next": [
+        "salary:notice"
+      ],
+      "actor": 25,
+      "text": "今天是发薪日。工资已经发到大家账户上了，大家检查一下。"
+    },
+    {
+      "id": "salary:notice",
+      "next": [
+        "salary:pay"
+      ],
+      "actor": 0,
+      "text": "获得工资{salary:all}。其中基本工资{salary:base}，社交等级奖励{salary:sns}。"
+    },
+    {
+      "id": "salary:pay",
+      "next": [
+        "salary:thanks"
+      ],
+      "action": "CareerSalaryReceipt"
+    },
+    {
+      "id": "salary:thanks",
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 25,
+      "text": "大家继续努力！"
+    }
+  ]
+}
