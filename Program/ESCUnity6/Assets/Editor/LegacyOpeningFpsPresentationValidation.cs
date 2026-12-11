@@ -317,6 +317,8 @@ namespace ESportsClub.Editor
                 var speed = spectator.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
                 Click(speed);
                 Require(speed.GetComponentInChildren<Text>().text == "X2", "Playback uses the original speed steps.");
+                for (int step = 0; step < 3; step++)
+                    Click(speed);
                 var firstRow = spectator.Find("Player 1-1");
                 var secondRow = spectator.Find("Player 2-1");
                 Require(firstRow.gameObject.activeSelf && secondRow.gameObject.activeSelf,
@@ -340,6 +342,42 @@ namespace ESportsClub.Editor
                     review.Find("GameScoreBoard/txt_round").GetComponent<Text>().text == "第1回合",
                     "Normal playback must stop on the completed round and display its original scorecard.");
                 var round = simulation.Rounds[0];
+                var matchSounds = spectator.Find("FPS Match Sounds");
+                string winnerSound = (round.WinnerSide == 0) == round.FirstOnDefense ? "CT_WIN" : "T_WIN";
+                var winVoice = matchSounds.Find(winnerSound)?.GetComponent<AudioSource>();
+                var shotVoices = matchSounds.GetComponentsInChildren<AudioSource>()
+                    .Where(voice => voice.name is "USP" or "Glock18" or "P250" or "Tec9" or "FN57" or "DesertEagle")
+                    .ToArray();
+                Require(winVoice?.clip != null && winVoice.clip.name == winnerSound && shotVoices.Length != 0 &&
+                    shotVoices.All(voice => voice.clip != null && Mathf.Approximately(voice.volume, winVoice.volume * .1f)),
+                    "Real first-round shots and the winning side must select the original audio and shot-volume multiplier at X1.");
+                var p250Voice = matchSounds.Find("P250")?.GetComponent<AudioSource>();
+                if (p250Voice != null)
+                    Require(p250Voice.clip.name == "p90-1", "The published original maps P250 shots to its shared p90 clip.");
+                Debug.Log($"FPS spectator played {shotVoices.Length} original first-round weapon sounds and {winnerSound} at X1.");
+                var roundBackground = spectator.Find("FPS Round Background")?.GetComponent<RawImage>();
+                Require(roundBackground?.texture is RenderTexture && !roundBackground.raycastTarget &&
+                    roundBackground.transform.GetSiblingIndex() < review.GetSiblingIndex(),
+                    "The original review must remain sharp and clickable above the blurred match HUD.");
+                var blur = (RenderTexture)roundBackground.texture;
+                var canvasSize = spectator.GetComponentInParent<Canvas>().rootCanvas.pixelRect.size;
+                Require(blur.width == (int)canvasSize.x / 2 && blur.height == (int)canvasSize.y / 2,
+                    "The original FastBlur must downsample the rendered spectator background by half.");
+                var pixels = new Texture2D(blur.width, blur.height, TextureFormat.RGB24, false);
+                var previousTarget = RenderTexture.active;
+                try
+                {
+                    RenderTexture.active = blur;
+                    pixels.ReadPixels(new Rect(0, 0, blur.width, blur.height), 0, 0);
+                    Require(pixels.GetPixels32().Distinct().Take(64).Count() == 64,
+                        "The capture camera must render the actual colorful FPS HUD under the review.");
+                }
+                finally
+                {
+                    RenderTexture.active = previousTarget;
+                    Object.Destroy(pixels);
+                }
+                Debug.Log($"FPS round review rendered a {blur.width}x{blur.height} blurred spectator HUD with the original shader.");
                 var teamLabels = review.Find("GameScoreBoard").GetComponentsInChildren<Text>(true);
                 Require(teamLabels.Any(label => label.text == league.PlayerClub.Name) &&
                     teamLabels.Any(label => label.text == opponent.Name),
@@ -394,7 +432,8 @@ namespace ESportsClub.Editor
                 PointerClick(equipment.Find("Panel/BtnConfirm").GetComponent<Button>());
                 PointerClick(tactics.Find("BuyTendency_Setting/ECO").GetComponent<Button>());
                 PointerClick(tactics.Find("Btn_Finish").GetComponent<Button>());
-                Require(!tactics.gameObject.activeSelf && !review.gameObject.activeSelf && play.IsInteractable(),
+                Require(!tactics.gameObject.activeSelf && !review.gameObject.activeSelf &&
+                    !roundBackground.gameObject.activeSelf && play.IsInteractable(),
                     "Confirming next-round tactics must dismiss the review and restore playback.");
                 yield return null;
                 for (int step = 0; step < 50 && spectator.Find("FPS Round Review") == null; step++)
@@ -405,6 +444,9 @@ namespace ESportsClub.Editor
                 AdvanceSpectator(5f);
                 Require(!autoReview.gameObject.activeSelf && simulation.Rounds.Count == 2,
                     "The five-second review should continue automatically without advancing two rounds at once.");
+                Click(speed);
+                Require(matchSounds.GetComponentsInChildren<AudioSource>().All(voice => !voice.isPlaying),
+                    "Accelerated playback must stop match sounds.");
                 Click(spectator.Find("Btn_Finish").GetComponent<Button>());
                 Require(spectator.Find("UIFinishMatch") != null, "The original finish panel must show the quick simulation.");
                 deadline = Time.realtimeSinceStartup + 15;
@@ -434,8 +476,16 @@ namespace ESportsClub.Editor
                     yield return null;
                 Require(ReplayFrame().Round == instruction.Round && ReplayFrame().FirstTactic == chosenName,
                     "Seeking to the next round must reproduce the recorded tactic.");
+                var replaySounds = replay.Find("FPS Match Sounds");
+                Require(replaySounds.childCount == 0, "Seeking through older frames must keep the replay silent.");
                 PointerClick(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
                 Require(ReplayFrame().Round == 1, "Previous round must restart the earlier round without a live match.");
+                Click(replay.Find("GameController/Btn_Play").GetComponent<Button>());
+                var replaySpectator = ReadRegionalCup(home, "fpsSpectator");
+                for (int tick = 0; tick < 160 && replaySounds.childCount == 0; tick++)
+                    InvokeRegionalCup(replaySpectator, "Advance", .25f);
+                Require(replaySounds.GetComponentsInChildren<AudioSource>().Any(voice => voice.clip != null),
+                    "Playing an existing recording at X1 must play its actual weapon effects.");
                 Click(replay.Find("Btn_Finish").GetComponent<Button>());
                 Require(page.gameObject.activeSelf && ReferenceEquals(result, league.GetFpsMatchResult(fixture)),
                     "Exiting the replay must return to the same result without another settlement.");

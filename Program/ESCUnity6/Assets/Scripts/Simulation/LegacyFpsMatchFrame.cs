@@ -153,9 +153,10 @@ namespace ESportsClub.Simulation
         public int TargetSide { get; }
         public int TargetSlot { get; }
         public LegacyFpsTacticCommand Plan { get; }
+        public string WeaponName { get; }
 
         internal LegacyFpsMatchEvent(LegacyFpsMatchEventKind kind, int side, int slot, int x, int y,
-            int targetSide = -1, int targetSlot = -1, LegacyFpsTacticCommand plan = null)
+            int targetSide = -1, int targetSlot = -1, LegacyFpsTacticCommand plan = null, string weaponName = null)
         {
             Kind = kind;
             Side = side;
@@ -165,6 +166,7 @@ namespace ESportsClub.Simulation
             TargetSide = targetSide;
             TargetSlot = targetSlot;
             Plan = plan;
+            WeaponName = weaponName;
         }
     }
 

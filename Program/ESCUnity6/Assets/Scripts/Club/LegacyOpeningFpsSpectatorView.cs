@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningFpsMatchResult archive;
         private LegacyOpeningFpsReplayPlayback playback;
         private readonly GameObject root;
+        private readonly LegacyOpeningFpsSpectatorAudio audio;
         private readonly Text[] scores = new Text[2], sides = new Text[2];
         private readonly Graphic[] teamHeaders = new Graphic[2];
         private readonly RosterRow[,] rows = new RosterRow[2, TeamSize];
@@ -44,6 +45,7 @@ namespace ESportsClub.Club
         private bool paused, skipping, replayFailed;
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
         private LegacyOpeningFpsRoundReviewView roundReview;
+        private LegacyOpeningFpsRoundBackground roundBackground;
         private readonly Action<LegacyFpsMatchFrame> openRoundReview;
 
         private bool IsReplay => archive != null;
@@ -71,6 +73,7 @@ namespace ESportsClub.Club
             root.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             root.name = IsReplay ? "FPS Replay" : "FPS Spectator";
             var hud = root.transform;
+            audio = new LegacyOpeningFpsSpectatorAudio(hud);
             var background = Overlay("Scene Background", hud);
             background.color = new Color32(35, 35, 35, 255);
             background.transform.SetAsFirstSibling();
@@ -172,6 +175,8 @@ namespace ESportsClub.Club
             {
                 rate = rate % 4 + 1;
                 speedLabel.text = $"X{rate}";
+                if (rate != 1)
+                    audio.Stop();
             });
             tacticButton = hud.Find("Btn_Setting").GetComponent<Button>();
             tacticButton.gameObject.SetActive(!IsReplay);
@@ -212,6 +217,7 @@ namespace ESportsClub.Club
                     {
                         roundReview.Dispose();
                         roundReview = null;
+                        CloseRoundBackground();
                         if (frame.WinnerSide.HasValue)
                             Finish(frame);
                         else
@@ -219,6 +225,7 @@ namespace ESportsClub.Club
                     }
 
                     SetControls(false);
+                    roundBackground = LegacyOpeningFpsRoundBackground.Capture(hud);
                     roundReview = new LegacyOpeningFpsRoundReviewView(hud, league, liveTeams, liveMembers, frame,
                         simulation.Rounds, FpsSprite, () =>
                         {
@@ -246,6 +253,7 @@ namespace ESportsClub.Club
                     if (skipping || tacticsPanel != null || roundReview != null)
                         return;
                     skipping = true;
+                    audio.Stop();
                     finishTransition = LegacyOpeningMobaFinishView.OpenFps(hud, mainClock.font, league, fixture, first, second, seed);
                     finishTransition.ShowFpsProgress(0, simulation.Capture());
                     play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
@@ -305,7 +313,7 @@ namespace ESportsClub.Club
                 if (!Step())
                     return;
                 frame = CaptureFrame();
-                logChanged |= Record(frame);
+                logChanged |= Record(frame, audible: rate == 1 && !skipping);
                 if (frame.WinnerSide.HasValue || !IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
                     break;
             }
@@ -369,6 +377,7 @@ namespace ESportsClub.Club
         {
             if (seekRound != 0 || replayFailed)
                 return;
+            audio.Stop();
             if (rewind)
             {
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
@@ -427,11 +436,13 @@ namespace ESportsClub.Club
             }
         }
 
-        private bool Record(LegacyFpsMatchFrame frame)
+        private bool Record(LegacyFpsMatchFrame frame, bool audible = false)
         {
             int before = messages.Count;
             foreach (var entry in frame.Events)
             {
+                if (audible)
+                    audio.PlayEvent(entry);
                 if (entry.Kind == LegacyFpsMatchEventKind.Kill)
                     Log(frame.Round, $"{Name(frame, entry.Side, entry.Slot)} 击倒 {Name(frame, entry.TargetSide, entry.TargetSlot)}");
                 else if (entry.Kind == LegacyFpsMatchEventKind.BombPlanted)
@@ -446,6 +457,8 @@ namespace ESportsClub.Club
             bool roundEnded = frame.LastRound is { } settled && settled.Round != lastReportedRound;
             if (roundEnded)
             {
+                if (audible)
+                    audio.PlayRoundWin(frame.LastRound);
                 lastReportedRound = frame.LastRound.Round;
                 Log(frame.LastRound.Round, $"{teamNames[frame.LastRound.WinnerSide]} 赢得本回合");
             }
@@ -518,8 +531,15 @@ namespace ESportsClub.Club
 
         internal void Dispose()
         {
+            CloseRoundBackground();
             root.SetActive(false);
             UnityEngine.Object.Destroy(root);
+        }
+
+        private void CloseRoundBackground()
+        {
+            roundBackground?.Dispose();
+            roundBackground = null;
         }
 
         private static Sprite FpsSprite(string name)

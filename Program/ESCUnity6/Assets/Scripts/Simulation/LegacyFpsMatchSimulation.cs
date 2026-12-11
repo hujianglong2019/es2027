@@ -467,7 +467,7 @@ namespace ESportsClub.Simulation
 
             Weapon weapon = attacker.Weapon.Price > 0 ? attacker.Weapon : attacker.Secondary;
             attacker.NextShotTick = roundTick + weapon.AttackTicks;
-            Log(LegacyFpsMatchEventKind.Shot, attacker, attacker.Position, target);
+            Log(LegacyFpsMatchEventKind.Shot, attacker, attacker.Position, target, weapon.Name);
             attacker.Shots++;
             attacker.ShotStreak = attacker.LastTarget == target ? attacker.ShotStreak + 1 : 1;
             attacker.LastTarget = target;
@@ -664,9 +664,10 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private void Log(LegacyFpsMatchEventKind kind, Player player, Vector2Int position, Player target = null) =>
+        private void Log(LegacyFpsMatchEventKind kind, Player player, Vector2Int position, Player target = null,
+            string weaponName = null) =>
             events.Add(new LegacyFpsMatchEvent(kind, player.Side, player.Slot, position.x, position.y,
-                target?.Side ?? -1, target?.Slot ?? -1));
+                target?.Side ?? -1, target?.Slot ?? -1, weaponName: weaponName));
 
         private static void Award(Player player, int amount) => player.Money = Math.Min(MaxMoney, player.Money + amount);
 
