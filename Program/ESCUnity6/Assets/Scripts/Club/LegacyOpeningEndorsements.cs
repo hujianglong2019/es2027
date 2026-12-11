@@ -326,6 +326,9 @@ namespace ESportsClub.Club
         private LegacyOpeningEndorsements endorsements;
         internal LegacyOpeningEndorsements Endorsements => endorsements ??= new LegacyOpeningEndorsements(this);
         internal int SpentEndorsementCredit => endorsements?.SpentCredit ?? 0;
+
+        partial void ApplyCurrentSalaryValuationFans(LeagueMember member, DateTime day, ref int fans) =>
+            fans = Endorsements.Fans(member, day);
     }
 
     internal sealed partial class LegacyOpeningTeamRelations

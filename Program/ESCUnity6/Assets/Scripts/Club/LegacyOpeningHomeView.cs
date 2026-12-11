@@ -861,9 +861,15 @@ namespace ESportsClub.Club
             leagueBusiness?.Close();
             publicityView?.Close();
             endorsementView ??= new LegacyOpeningEndorsementView(transform, funds.font, OnBusinessChanged,
-                () => OpenBusiness(null), OpenPublicity, CloseBusiness);
+                () => OpenBusiness(null), OpenPublicity, CloseBusiness, OpenEndorserProfile);
             endorsementView.Show(league, currentDate);
             businessNav.SetSelected(true);
+        }
+
+        private void OpenEndorserProfile(LegacyOpeningLeague.LeagueMember player)
+        {
+            OpenRosterPanel(() => roster.ShowMailMemberDetail(player));
+            returnToRetirementMail = false;
         }
 
         private void OnBusinessChanged()

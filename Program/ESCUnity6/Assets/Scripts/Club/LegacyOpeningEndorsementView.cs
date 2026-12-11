@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private readonly Transform players;
         private readonly List<Transform> playerCards = new();
         private readonly Action changed;
+        private readonly Action<Member> openPlayer;
         private readonly Button start, spend;
         private readonly Font font;
         private LegacyOpeningLeague league;
@@ -32,10 +33,11 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
-        internal LegacyOpeningEndorsementView(Transform parent, Font font, Action change, Action sponsors, Action publicity, Action close)
+        internal LegacyOpeningEndorsementView(Transform parent, Font font, Action change, Action sponsors, Action publicity, Action close, Action<Member> openPlayer)
         {
             this.font = font;
             changed = change;
+            this.openPlayer = openPlayer;
             var overlay = new GameObject("Original Business Endorsements", typeof(RectTransform), typeof(Image));
             root = overlay.transform;
             root.SetParent(parent, false);
@@ -269,7 +271,12 @@ namespace ESportsClub.Club
                 FillPlayer(row.Find("head"), player, font);
                 row.Find("Bg/select").gameObject.SetActive(member == player.Id);
                 row.name = $"Endorser {player.Id}";
-                SetClick(row.GetComponent<Button>(), () => { member = player.Id; RefreshAssign(); });
+                SetClick(row.GetComponent<Button>(), () =>
+                {
+                    member = player.Id;
+                    RefreshAssign();
+                    openPlayer(player);
+                });
             }
         }
 
