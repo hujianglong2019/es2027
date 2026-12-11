@@ -193,7 +193,7 @@ namespace ESportsClub.Club
             selectedSponsor = notice.Signed?.selected ?? (choices.Count == 0 ? 0 : choices[0].Key);
             var instructions = sponsorLeagueContent.Find("description").GetComponent<Text>();
             instructions.text = notice.Signed == null ? "以下赞助商发出了赞助邀请，请选择其中一赞助" :
-                $"和赞助商{SponsorName(choices.Single(offer => offer.Key == selectedSponsor).SponsorId)}签订了赞助合同：获得：{Money(sponsors.SigningAmount(choices.Single(offer => offer.Key == selectedSponsor)))}的资金。";
+                $"和赞助商{SponsorName(choices.Single(offer => offer.Key == selectedSponsor).SponsorId)}签订了赞助合同：获得：{Money(sponsors.SigningAmountOn(choices.Single(offer => offer.Key == selectedSponsor), notice.Day))}的资金。";
             sponsorLeagueContent.Find("sponsors/item2").gameObject.SetActive(choices.Count > 3);
             for (int i = 0; i < sponsorChoices.Length; i++)
             {
@@ -213,7 +213,7 @@ namespace ESportsClub.Club
                 var badge = product.Cast<Transform>().Single(child => child.name.StartsWith("true", StringComparison.Ordinal));
                 badge.gameObject.SetActive(offer.SponsorId > 100);
 
-                var (baseAmount, influence) = sponsors.OfferSigningAmounts(offer);
+                var (baseAmount, influence) = sponsors.OfferSigningAmounts(offer, notice.Day);
                 card.Find("Image1/money").GetComponent<Text>().text = "每赛季赞助金额";
                 card.Find("Image1/money/moneyValue").GetComponent<Text>().text =
                     Money(baseAmount) + (influence > 0 ? FormattableString.Invariant($"(+{influence})") : "");

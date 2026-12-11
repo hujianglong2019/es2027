@@ -103,9 +103,6 @@ namespace ESportsClub.Club
             internal int OpeningImpression(Random random) =>
                 LegacyStarterRoster.Next(random, impressionRange[0], impressionRange[1]);
 
-            // CfgMediaPublicity.CfgImpressionLevel, the three bands possible at opening.
-            internal static float OpeningMultiplier(int impression) => impression < 0 ? 1.15f : impression < 10 ? 1f : 0.95f;
-
             internal Offer Quote(LegacyOpeningContracts contracts, Candidate candidate, DateTime day, Choice choice,
                 float salaryMultiplier) => Quote(contracts, candidate.Player, day, choice, salaryMultiplier, false);
 
@@ -134,9 +131,7 @@ namespace ESportsClub.Club
         private readonly int gameSeed, unitySeed;
         private readonly Pool primary;
         private Pool[] gradePools;
-        private readonly float salaryMultiplier;
-        internal int PlayerImpression { get; }
-        internal float SalaryMultiplier => salaryMultiplier;
+        internal int PlayerImpression => league.Publicity.Impression(LegacyOpeningPublicity.Audience.Player, league.OpeningDate);
         private readonly Dictionary<int, (Candidate Candidate, Pool Pool)> issuedMarket = new();
         private readonly List<Candidate> undiscoveredYouth = new();
         private readonly HashSet<int> generatedRetirementYouth = new();
@@ -169,8 +164,6 @@ namespace ESportsClub.Club
             this.gameSeed = gameSeed;
             this.unitySeed = unitySeed;
             contracts = config.Contracts;
-            PlayerImpression = contracts.FreeAgentOffers.OpeningImpression(new Random(gameSeed ^ 0x213997));
-            salaryMultiplier = OfferRules.OpeningMultiplier(PlayerImpression);
             // Keep market visits and replenishment independent of the persisted opening lineup and match seeds.
             primary = new Pool(new LegacyStarterRoster(config, gameSeed ^ 0x2999999, unitySeed ^ 0x19999), 0, 0);
             marketDay = league.OpeningDate;
@@ -327,7 +320,7 @@ namespace ESportsClub.Club
         }
 
         internal Offer Quote(Candidate candidate, DateTime day, Choice choice) =>
-            Rules.Quote(contracts, candidate, day.Date, choice, salaryMultiplier);
+            Rules.Quote(contracts, candidate, day.Date, choice, league.Publicity.PlayerSalary(day));
 
         internal bool CanAfford(Offer offer) => league.CanAffordCash(offer.SigningFee);
 

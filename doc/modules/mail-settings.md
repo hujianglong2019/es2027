@@ -16,6 +16,10 @@
 - 到期离队按 `EMEmail.SendContractOver` 进入转会分类，正文复用原版 `Content_OnlyText`，发件人为离队选手。
 - 同日完成的挂牌交易由秘书发一封转会确认信，明细从原版 `Email_Content/Content_HistoryTransfers` 提取，支持原表头排序和选手资料跳转。确认控件复用 `Content_PlayerSale`。玩家确认后按挂牌金额入账，重载已确认的邮件仍可查询。
 
+## 媒体宣传结果
+
+- 202“本次宣传结果”归在媒体宣传分类，由秘书发送，复用原 `Content_PublicityResult` 四列好感度图。确认后播放变化，继续日期的门禁解除。邮件允许屏蔽或自动确认，设置及已读状态可重载。[财务与商业](finance-business.md)
+
 ## FPS 赛果
 
 - 原版 `EMEmail.SendMatchResult` 和 `EMMatch` 的玩家赛后分支让友谊赛与联赛都在结算日发送 801，并要求回应。原邮件标题使用系列赛比分，`UIClubMatchResultItem` 在正文显示 FPS 实际回合比分。

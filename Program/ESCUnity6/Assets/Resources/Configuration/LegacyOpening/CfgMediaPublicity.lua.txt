@@ -1,3 +1,128 @@
+--[[
+	媒体配置表
+
+
+
+]]
+
+
+
+
+
+
+CfgMediaPublicity={
+	[1]={
+		id=1,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA1",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA1DESC",
+		lockLevel=0,
+		cost=3000,
+		userFactor ={0.1,0.2,0.2,0.1},
+		profit={1,5},
+		icon="Defenseof the Esports"
+
+	},
+	[2]={
+		id=2,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA2",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA2DESC",
+		lockLevel=1,
+		cost=8000,
+		userFactor ={0.2,0.1,0.1,0.6},
+		profit={1,5},
+		icon="E-league"
+
+	},
+	[3]={
+		id=3,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA3",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA3DESC",
+		lockLevel=1,
+		cost=8000,
+		userFactor ={0.2,0.1,0.6,0.1},
+		profit={1,5},
+		icon="Esports Club"
+
+	},
+	[4]={
+		id=4,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA4",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA4DESC",
+		lockLevel=2,
+		cost=23000,
+		userFactor ={0.3,0.7,0.8,0.1},
+		profit={3,5},
+		icon="Esports Daily column"
+
+	},
+	[5]={
+		id=5,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA5",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA5DESC",
+		lockLevel=2,
+		cost=23000,
+		userFactor ={0.1,0.2,0.8,0.9},
+		profit={3,5},
+		icon="Esports Fantasy"
+
+	},
+	[6]={
+		id=6,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA6",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA6DESC",
+		lockLevel=3,
+		cost=48000,
+		userFactor ={0.7,0.3,0.9,0.6},
+		profit={3,7},
+		icon="Esports world"
+
+	},
+	[7]={
+		id=7,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA7",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA7DESC",
+		lockLevel=3,
+		cost=48000,
+		userFactor ={0.7,0.8,0.9,0.3},
+		profit={3,7},
+		icon="Gaming hero newspaper"
+
+	},
+	[8]={
+		id=8,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA8",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA8DESC",
+		lockLevel=4,
+		cost=83000,
+		userFactor ={0.3,0.8,0.5,0.9},
+		profit={4,7},
+		icon="Gaming star"
+
+	},
+	[9]={
+		id=9,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA9",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA9DESC",
+		lockLevel=4,
+		cost=83000,
+		userFactor ={0.2,0.8,0.9,0.6},
+		profit={4,7},
+		icon="Global Esports"
+
+	},
+	[10]={
+		id=10,
+		name="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA10",
+		description="STRINGS.CONFIG.MEDIAPUBLICITY.MEDIA10DESC",
+		lockLevel=5,
+		cost=128000,
+		userFactor ={1,1,1,1},
+		profit={5,7},
+		icon="Kinggdom of Esport"
+
+	}
+}
+
 CfgImpressionLevel={
 	[1]={
 		impressionLevel=1,
@@ -102,6 +227,58 @@ CfgImpressionLevel={
 		followAdd=2.125,
 		productAdd=100,
 		effectDescArray={"STRINGS.CONFIG.MEDIAPUBLICITY.NAME1EFFECTDESC7","STRINGS.CONFIG.MEDIAPUBLICITY.NAME2EFFECTDESC7","STRINGS.CONFIG.MEDIAPUBLICITY.NAME3EFFECTDESC7","STRINGS.CONFIG.MEDIAPUBLICITY.NAME4EFFECTDESC7","STRINGS.CONFIG.MEDIAPUBLICITY.NAME5EFFECTDESC7"}
+
+	}
+}
+
+CfgProfit={
+	[1]={
+		id=1,
+		profitMin=0,
+		profitMax=0,
+		description="word.ad_effect01"
+
+	},
+	[2]={
+		id=2,
+		profitMin=1,
+		profitMax=5,
+		description="word.ad_effect02"
+
+	},
+	[3]={
+		id=3,
+		profitMin=6,
+		profitMax=9,
+		description="word.ad_effect03"
+
+	}
+}
+
+CfgProfitDebuf={
+	[1]={
+		id=1,
+		value=1
+
+	},
+	[2]={
+		id=2,
+		value=0.8
+
+	},
+	[3]={
+		id=3,
+		value=0.7
+
+	},
+	[4]={
+		id=4,
+		value=0.6
+
+	},
+	[5]={
+		id=5,
+		value=0.5
 
 	}
 }

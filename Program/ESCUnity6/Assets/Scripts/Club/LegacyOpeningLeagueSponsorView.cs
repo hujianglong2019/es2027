@@ -51,6 +51,13 @@ namespace ESportsClub.Club
             Close();
         }
 
+        internal void BindPublicity(Font font, Action open)
+        {
+            var panel = root.GetChild(0);
+            AddButton("Open Business Publicity", panel, font, "公关推广", new Vector2(0.48f, 0.86f),
+                new Vector2(0.62f, 0.95f), () => open());
+        }
+
         internal void Show(LegacyOpeningLeague state, DateTime date)
         {
             league = state;

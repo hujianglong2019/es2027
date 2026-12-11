@@ -102,6 +102,7 @@ namespace ESportsClub.Club
             public long dayTicks;
             public int contract, seasonId;
             public bool paid, mailRead;
+            public float impressionBonus;
         }
 
         [Serializable]
@@ -125,7 +126,7 @@ namespace ESportsClub.Club
         private static readonly Lazy<Rules> Original = new(() => new Rules());
         private readonly LegacyOpeningLeague league;
         private readonly LegacyOpeningConfig config;
-        private readonly int seed, impression;
+        private readonly int seed;
         private readonly List<Entry> entries = new();
         private readonly List<SignedOfferMail> signedMail = new();
         private DateTime issued;
@@ -135,11 +136,13 @@ namespace ESportsClub.Club
         internal LegacyOpeningLeagueSponsors(LegacyOpeningLeague league, LegacyOpeningConfig config, int seed)
         {
             (this.league, this.config, this.seed) = (league, config, seed);
-            impression = config.Contracts.FreeAgentOffers.OpeningImpression(new System.Random(seed ^ 0x19b553));
         }
 
-        private (int Low, int High, int Offers, float WeightAdd, float BonusAdd) Impression =>
-            Original.Value.Impressions.Single(row => row.Low <= impression && impression <= row.High);
+        private (int Low, int High, int Offers, float WeightAdd, float BonusAdd) Impression(DateTime day)
+        {
+            int value = league.Publicity.Impression(LegacyOpeningPublicity.Audience.Sponsor, day);
+            return Original.Value.Impressions.Single(row => row.Low <= value && value <= row.High);
+        }
         private float FinanceWeight => Original.Value.Difficulty[(int)config.FinanceLevel];
 
         private Entry? SigningOn(DateTime day) => entries.LastOrDefault(entry =>
@@ -165,7 +168,7 @@ namespace ESportsClub.Club
                 var (division, rank) = league.LeagueSponsorRank(day);
                 var rules = Original.Value;
                 var rows = rules.Weights[(division, rank)];
-                var impressionRow = Impression;
+                var impressionRow = Impression(day);
                 var random = new System.Random(unchecked(seed ^ day.Date.DayOfYear ^ (day.Year * 397) ^ 0x75312));
                 var options = new List<int>();
                 for (int i = 0; i < impressionRow.Offers; i++)
@@ -197,10 +200,13 @@ namespace ESportsClub.Club
             return offers.Select(key => Original.Value.Contracts[key]).ToArray();
         }
 
-        internal long SigningAmount(Offer offer) => Convert.ToInt64((FinanceWeight + Impression.BonusAdd) * offer.Money);
+        internal long SigningAmount(Offer offer) => SigningAmountOn(offer, issued);
 
-        internal (long Base, int Impression) OfferSigningAmounts(Offer offer) =>
-            (Convert.ToInt64(FinanceWeight * offer.Money), (int)(Impression.BonusAdd * offer.Money));
+        internal long SigningAmountOn(Offer offer, DateTime date) =>
+            Convert.ToInt64((FinanceWeight + Impression(date).BonusAdd) * offer.Money);
+
+        internal (long Base, int Impression) OfferSigningAmounts(Offer offer, DateTime day) =>
+            (Convert.ToInt64(FinanceWeight * offer.Money), (int)(Impression(day).BonusAdd * offer.Money));
 
         internal long OfferPromotionAmount(Offer offer) => Convert.ToInt64(FinanceWeight * offer.PromotionBonus);
 
@@ -208,7 +214,11 @@ namespace ESportsClub.Club
         {
             if (!OffersOn(day).Any(offer => offer.Key == key))
                 return false;
-            var entry = new Entry { kind = Funding.Signing, dayTicks = day.Date.Ticks, contract = key, paid = true };
+            var entry = new Entry
+            {
+                kind = Funding.Signing, dayTicks = day.Date.Ticks, contract = key, paid = true,
+                impressionBonus = Impression(issued).BonusAdd
+            };
             Add(entry);
             signedMail.Add(new SignedOfferMail
             {
@@ -263,7 +273,7 @@ namespace ESportsClub.Club
             var offer = Original.Value.Contracts[entry.contract];
             return entry.kind switch
             {
-                Funding.Signing => SigningAmount(offer),
+                Funding.Signing => Convert.ToInt64((FinanceWeight + entry.impressionBonus) * offer.Money),
                 Funding.NextSeason => Convert.ToInt64(FinanceWeight * offer.Money),
                 _ => offer.PromotionBonus
             };
@@ -399,6 +409,8 @@ namespace ESportsClub.Club
                 var date = new DateTime(entry.dayTicks);
                 if (date < league.OpeningDate || date > day.Date || date != date.Date || entry.dayTicks < lastDate ||
                     !Original.Value.Contracts.ContainsKey(entry.contract) || !Enum.IsDefined(typeof(Funding), entry.kind) ||
+                    !Original.Value.Impressions.Any(row => row.BonusAdd == entry.impressionBonus) ||
+                    (entry.kind != Funding.Signing && entry.impressionBonus != 0f) ||
                     (entry.kind == Funding.Signing ? !entry.paid || entry.seasonId != 0 ||
                         (SigningOn(date) is { } previous && Expires(previous) >= date) :
                         entry.seasonId <= 0 || SigningOn(date)?.contract != entry.contract ||

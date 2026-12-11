@@ -152,7 +152,7 @@ namespace ESportsClub.Club
                 return $"距到期 {RenewalDays} 天内才可协商。";
             if (!restoring && league.Balance < 0)
                 return "财务赤字，职员暂不续约。";
-            if (league.Recruitment.PlayerImpression < MinimumImpression)
+            if (league.Publicity.Impression(LegacyOpeningPublicity.Audience.Player, day) < MinimumImpression)
                 return "选手舆论好感度过低，职员暂不续约。";
             if (!MeetsTeamClaims(terms.Staff, day))
                 return "俱乐部未达到职员的联赛要求。";

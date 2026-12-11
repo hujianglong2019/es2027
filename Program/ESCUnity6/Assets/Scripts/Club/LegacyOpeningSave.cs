@@ -430,6 +430,8 @@ namespace ESportsClub.Club
                     (day >= league.Summer2023StartDate && !league.GetSummer2023EndDate(day).HasValue))
                     throw new InvalidDataException("The saved next season does not match the settled competition.");
                 league.BeginFinanceReplay();
+                if (financeLedger?.publicity is { Length: > 0 } campaigns)
+                    league.Publicity.Restore(campaigns, day);
                 league.RestoreCupSponsors(cupSponsors, day);
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (cupRewards is { Length: > 0 })
@@ -543,6 +545,8 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The saved FPS matches are outside the supported calendar.");
                 league.RestoreAiAging(aiAgingStartsOnTicks, day);
                 league.BeginFinanceReplay();
+                if (financeLedger?.publicity is { Length: > 0 } campaigns)
+                    league.Publicity.Restore(campaigns, day);
                 league.EarnCupPoints(earnedCupPoints);
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);

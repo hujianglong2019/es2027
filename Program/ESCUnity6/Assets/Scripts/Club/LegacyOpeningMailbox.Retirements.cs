@@ -181,6 +181,7 @@ namespace ESportsClub.Club
                 retirementPaper.gameObject.SetActive(false);
             if (retirementReportPaper != null)
                 retirementReportPaper.gameObject.SetActive(false);
+            HidePublicityMail();
             if (outgoingSalePaper != null)
                 outgoingSalePaper.gameObject.SetActive(false);
             if (contractReminderPaper != null)

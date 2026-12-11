@@ -143,7 +143,6 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningLeague league;
         private readonly LegacyOpeningConfig config;
         private readonly int gameSeed, unitySeed;
-        private readonly float clubMultiplier;
         private readonly Dictionary<DateTime, List<Listing>> listings = new();
         private readonly Dictionary<int, List<Terms>> renewals = new();
         private readonly List<Record> records = new();
@@ -160,9 +159,6 @@ namespace ESportsClub.Club
             this.config = config;
             this.gameSeed = gameSeed;
             this.unitySeed = unitySeed;
-            var impression = new Random(gameSeed ^ 0x213997);
-            config.Contracts.FreeAgentOffers.OpeningImpression(impression); // Existing player-impression stream.
-            clubMultiplier = OfferRules.OpeningMultiplier(config.Contracts.FreeAgentOffers.OpeningImpression(impression));
         }
 
         internal bool WindowOpen(DateTime day) => WindowStart(day.Date) != null;
@@ -199,7 +195,7 @@ namespace ESportsClub.Club
                     var listed = league.GetAiAgedMember(player, window);
                     long value = listed == player ? player.Contract.PlayerValue : config.Contracts.PlayerValue(listed.Draft);
                     pool.Add(config.ContractMarketRules.Quote(team, level, player, ResolveAiContract(player, window),
-                        value, listed.Draft.GetOverallRating(config.Contracts.RatingMagnification), clubMultiplier));
+                        value, listed.Draft.GetOverallRating(config.Contracts.RatingMagnification), league.Publicity.TransferCost(window)));
                 }
             }
             listings.Add(window, pool);
@@ -327,7 +323,7 @@ namespace ESportsClub.Club
                 return $"距到期 90 天内才可协商。{current.RenewalWindowStart:yyyy-MM-dd} 开始。";
             if (!restoring && league.Balance < 0)
                 return "财务赤字，选手暂不续约。";
-            if (league.Recruitment.PlayerImpression < RenewalImpressionMinimum)
+            if (league.Publicity.Impression(LegacyOpeningPublicity.Audience.Player, day) < RenewalImpressionMinimum)
                 return "选手舆论好感度过低，暂不续约。";
             if (PatienceRemaining(member, day) <= 0)
                 return "本转会期的协商机会已用完。";
@@ -340,7 +336,7 @@ namespace ESportsClub.Club
         {
             DateTime start = config.Contracts.RenewalStart(day.Date, ContractAt(member, day));
             return config.Contracts.FreeAgentOffers.Quote(config.Contracts, member.Draft, start, choice,
-                league.Recruitment.SalaryMultiplier, starter);
+                league.Publicity.PlayerSalary(day), starter);
         }
 
         internal bool TryOfferRenewal(Member member, DateTime day, Choice choice, bool starter)

@@ -134,6 +134,7 @@ namespace ESportsClub.Club
                 facilityGroup.gameObject.SetActive(false);
             RefreshFinanceRiskGroups();
             RefreshFacilityMaintenanceGroups();
+            RefreshPublicityGroups();
             RefreshPayrollGroups();
             RefreshCupRewardGroups();
             RefreshRegistrationGroups();

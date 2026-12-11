@@ -45,6 +45,7 @@ namespace ESportsClub.Club
         private LegacyMobaPlayback mobaPlayback;
         private LegacyOpeningScoutingView scouting;
         private LegacyOpeningBusinessView business;
+        private LegacyOpeningPublicityView publicityView;
         private LegacyOpeningLeagueSponsorView leagueBusiness;
         private LegacyOpeningHomeNav businessNav;
         private CanvasGroup draftInputLock;
@@ -66,7 +67,7 @@ namespace ESportsClub.Club
             (pregame != null && pregame.gameObject.activeInHierarchy) ||
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
-            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+            recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true ||
             training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || appearanceDialogue?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
@@ -258,7 +259,7 @@ namespace ESportsClub.Club
             if (fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
-                leagueBusiness?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
+                leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
                 return;
             if (ResumeDraft())
                 return;
@@ -325,6 +326,7 @@ namespace ESportsClub.Club
                     league.AdvancePromotionThrough(currentDate);
                 league.AdvanceRetirements(currentDate);
                 league.MatchMail.AdvanceThrough(currentDate);
+                league.Publicity.Advance(currentDate);
                 league.AdvanceLeagueSponsors(currentDate);
                 league.IssueLeagueSponsorOffer(currentDate);
                 if (!isFps && (currentDate.Day == 1 || currentDate.Month == 1))
@@ -679,6 +681,7 @@ namespace ESportsClub.Club
                 mailbox.StaffContractProfileRequested += OpenStaffContractProfile;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
+                mailbox.PublicityMailChanged += OnClubMailSettlement;
                 mailbox.RetiredProfileRequested += OpenRetiredProfile;
                 mailbox.SoldProfileRequested += OpenMailPlayerProfile;
                 mailbox.ReminderProfileRequested += OpenMailPlayerProfile;
@@ -810,8 +813,13 @@ namespace ESportsClub.Club
             }
 
             leagueBusiness?.Close();
-            business ??= new LegacyOpeningBusinessView(transform, funds.font,
-                OnBusinessChanged, CloseBusiness, OpenLeagueSponsors);
+            publicityView?.Close();
+            if (business == null)
+            {
+                business = new LegacyOpeningBusinessView(transform, funds.font,
+                    OnBusinessChanged, CloseBusiness, OpenLeagueSponsors);
+                business.BindPublicity(funds.font, OpenPublicity);
+            }
             businessNav.SetSelected(fixture == null);
             business.Show(league, currentDate, fixture);
         }
@@ -819,11 +827,26 @@ namespace ESportsClub.Club
         private void OpenLeagueSponsors()
         {
             business?.Close();
-            leagueBusiness ??= new LegacyOpeningLeagueSponsorView(transform, funds.font,
-                OnBusinessChanged, league.GameType == LegacyOpeningConfig.Game.FPS ? CloseBusiness : () => OpenBusiness(null),
-                CloseBusiness);
+            publicityView?.Close();
+            if (leagueBusiness == null)
+            {
+                leagueBusiness = new LegacyOpeningLeagueSponsorView(transform, funds.font,
+                    OnBusinessChanged, league.GameType == LegacyOpeningConfig.Game.FPS ? CloseBusiness : () => OpenBusiness(null),
+                    CloseBusiness);
+                leagueBusiness.BindPublicity(funds.font, OpenPublicity);
+            }
             leagueBusiness.Show(league, currentDate);
             CheckpointChanged?.Invoke(currentDate);
+        }
+
+        private void OpenPublicity()
+        {
+            business?.Close();
+            leagueBusiness?.Close();
+            publicityView ??= new LegacyOpeningPublicityView(transform, funds.font, OnBusinessChanged,
+                () => OpenBusiness(null), CloseBusiness);
+            publicityView.Show(league, currentDate);
+            businessNav.SetSelected(true);
         }
 
         private void OnBusinessChanged()
@@ -836,6 +859,7 @@ namespace ESportsClub.Club
         {
             business?.Close();
             leagueBusiness?.Close();
+            publicityView?.Close();
             businessNav?.SetSelected(false);
         }
 
