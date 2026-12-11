@@ -118,6 +118,9 @@ namespace ESportsClub.Club
             ShowAbility(!abilityTab.interactable);
         }
 
+        internal void SetPlayerClub(LegacyOpeningLeague.LeagueTeam club, Color[] badgePalette) =>
+            badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
+
         internal void SetClubAndLeague(LegacyOpeningLeague.ClubIdentity club, string competition, Color[] badgePalette)
         {
             badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);

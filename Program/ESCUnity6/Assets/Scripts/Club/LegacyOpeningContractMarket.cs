@@ -169,8 +169,9 @@ namespace ESportsClub.Club
             foreach (var (team, level) in league.GetTransferSellers(window))
             {
                 int count = config.ContractMarketRules.ListingCount(random, team.Members.Count);
-                var reserves = team.Members.Skip(MinimumMatchStarters).ToList();
-                for (int selected = 0; selected < count; selected++)
+                var reserves = team.Members.Skip(MinimumMatchStarters)
+                    .Where(member => !league.IsAiPendingRetirement(member.Id, window)).ToList();
+                for (int selected = 0; selected < count && reserves.Count > 0; selected++)
                 {
                     int index = LegacyStarterRoster.Next(random, 0, reserves.Count);
                     var player = reserves[index];
@@ -185,7 +186,7 @@ namespace ESportsClub.Club
             return pool;
         }
 
-        private Terms ResolveAiContract(Member member, DateTime window)
+        internal Terms ResolveAiContract(Member member, DateTime window)
         {
             var contract = member.Contract;
             // AI players sign a new original-duration contract on their old contract's expiry day.
@@ -201,7 +202,9 @@ namespace ESportsClub.Club
         }
 
         internal string TransferBlock(Listing listing, DateTime date) =>
-            !WindowOpen(date) || !Listings(date).Contains(listing) ? "选手未在当前窗口挂牌。" :
+            !WindowOpen(date) || !Listings(date).Contains(listing) || league.IsAiPendingRetirement(listing.Player.Id, date) ||
+                !league.GetAiRosterOn(listing.Seller, date).Members.Any(member => member.Id == listing.Player.Id)
+                ? "选手未在当前窗口挂牌。" :
             league.Recruitment.IsFullOn(date) ? "队伍已达 10 人。" :
             league.RunningMobaDraft != null ? "比赛期间阵容已锁定。" :
             !ClaimAchieved(listing.Player, Math.Clamp(listing.SellerLevel + 9999, 10001, 10003), date)
@@ -232,7 +235,7 @@ namespace ESportsClub.Club
                     "购买选手 · " + listing.Player.Draft.PlayerIdentity.Nickname))
                 return false;
             var incoming = PlayerAfterAgingOn(listing.Player, day);
-            league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day));
+            league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day), day);
             listings[WindowStart(day.Date).Value].Remove(listing);
             records.Add(new Record { operation = Operation.Transfer, memberId = listing.Player.Id, dayTicks = day.Date.Ticks });
             transferCount++;
@@ -377,6 +380,7 @@ namespace ESportsClub.Club
                 if (changed < previous || changed > day.Date || changed != changed.Date)
                     throw new InvalidDataException("Invalid transfer or renewal date in checkpoint.");
                 previous = changed;
+                league.ApplyAiRetirementReplayThrough(changed);
                 bool applied;
                 if (entry.operation == Operation.Transfer)
                 {
@@ -423,31 +427,17 @@ namespace ESportsClub.Club
             if (window.Date < Spring2019StartDate)
             {
                 foreach (var team in Teams.Where(team => team.Id != PlayerTeam.Id))
-                    yield return (team, config.Level);
+                    yield return (GetAiRosterOn(team, window), config.Level);
                 yield break;
             }
 
-            Func<int, DateTime, IReadOnlyList<LegacyRegularSchedule.Fixture>> getFixtures = window.Date switch
-            {
-                var day when day >= FirstCareerSeasonStartDate => GetCareerSeasonFixtures,
-                var day when day >= Summer2023StartDate => GetSummer2023Fixtures,
-                var day when day >= Spring2023StartDate => GetSpring2023Fixtures,
-                var day when day >= Summer2022StartDate => GetSummer2022Fixtures,
-                var day when day >= Spring2022StartDate => GetSpring2022Fixtures,
-                var day when day >= Summer2021StartDate => GetSummer2021Fixtures,
-                var day when day >= Spring2021StartDate => GetSpring2021Fixtures,
-                var day when day >= Summer2020StartDate => GetSummer2020Fixtures,
-                var day when day >= Spring2020StartDate => GetSpring2020Fixtures,
-                var day when day >= Summer2019StartDate => GetSummer2019Fixtures,
-                _ => GetSpring2019Fixtures
-            };
-            var schedules = GetDomesticRegularSchedules(getFixtures, window);
+            var schedules = GetDomesticRegularSchedules(GetDomesticFixturesOn, window);
             foreach (var schedule in schedules)
             {
                 int leagueId = schedule[0].SeasonId % 1000;
                 int level = LeagueOptions.Single(option => option.Id == leagueId).Level;
                 foreach (var team in GetSignedClubIds(schedule).Select(ResolveFixtureClub).Where(team => team.Id != PlayerTeam.Id))
-                    yield return (team, level);
+                    yield return (GetAiRosterOn(team, window), level);
             }
         }
 
@@ -466,14 +456,9 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningConfig GetTransferSellerConfig(int teamId) => GetTransferRoster(teamId).Definition;
 
-        internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points)
+        internal void MoveTransfer(Member outgoing, Terms contract, Member replacement, int points, DateTime day)
         {
-            var sellerRoster = GetTransferRoster(outgoing.TeamId).Teams;
-            int sellerIndex = Array.FindIndex(sellerRoster, team => team.Id == outgoing.TeamId);
-            var seller = sellerRoster[sellerIndex];
-            sellerRoster[sellerIndex] = seller.WithMembers(seller.Members.Where(member => member.Id != outgoing.Id)
-                .Append(replacement).ToArray());
-            Scouting.OnTransferred(outgoing.Id, replacement.Id);
+            RecordAiRosterChange(outgoing.TeamId, day, outgoing.Id, replacement);
             Recruitment.AddTransferredReserve(new Member(outgoing.Id, PlayerTeam.Id, outgoing.Draft, contract,
                 outgoing.Experience, outgoing.Personality, outgoing.TeamClaims, outgoing.Relations));
             CupPoints -= points;

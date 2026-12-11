@@ -90,12 +90,34 @@ namespace ESportsClub.Editor
             InvokeRetirement(restored, "AdvanceRetirements", window.AddDays(2));
             var (second, _) = Reload(restored, window.AddDays(2));
             Require(!(bool)RetireProperty(second, "HasPendingRetirementMail") &&
-                ((IEnumerable)RetireProperty(second, "RetirementReports")).Cast<object>().Count() == 1,
-                "Reading the club notice and receiving the season list must persist independently.");
-            ValidateRetirementTable(second, window.AddDays(2), id);
+                !((IEnumerable)RetireProperty(second, "RetirementReports")).Cast<object>().Any(),
+                "The read receipt must persist and the original report queue must consume a lone entry before delivery.");
+            ValidateRetirementTable(second, RetireProperty(second, "RetirementHistory"), id);
+            ValidateLegacyRetirementReport(restored, window.AddDays(2), id);
         }
 
-        private static void ValidateRetirementTable(LegacyOpeningLeague league, DateTime date, int memberId)
+        private static void ValidateLegacyRetirementReport(LegacyOpeningLeague league, DateTime date, int memberId)
+        {
+            var checkpoint = InvokeRetirement(league, "CaptureCheckpoint", date);
+            var type = checkpoint.GetType();
+            var reportsField = type.GetField("retirementReports");
+            var reportType = reportsField.FieldType.GetElementType();
+            var report = Activator.CreateInstance(reportType);
+            reportType.GetField("dayTicks").SetValue(report, date.Ticks);
+            var oldReports = Array.CreateInstance(reportType, 1);
+            oldReports.SetValue(report, 0);
+            reportsField.SetValue(checkpoint, oldReports);
+            var json = JsonUtility.ToJson(checkpoint).Replace(",\"memberIds\":[]", "");
+            var saved = JsonUtility.FromJson(json, type);
+            var (restored, _) = ((LegacyOpeningLeague, DateTime))InvokeRetirement(saved, "Restore");
+            var restoredReport = ((IEnumerable)RetireProperty(restored, "RetirementReports")).Cast<object>().Single();
+            var notices = (IEnumerable)restoredReport.GetType().GetField("Members", Internal).GetValue(restoredReport);
+            var notice = notices.Cast<object>().Single();
+            var member = (LegacyOpeningLeague.LeagueMember)notice.GetType().GetField("Member", Internal).GetValue(notice);
+            Require(member.Id == memberId, "Previously delivered retirement mail must remain readable when its save predates member snapshots.");
+        }
+
+        private static void ValidateRetirementTable(LegacyOpeningLeague league, object members, int memberId)
         {
             var panel = new GameObject("Retirement Table Test", typeof(RectTransform));
             try
@@ -112,7 +134,7 @@ namespace ESportsClub.Editor
                 {
                     (RectTransform)panel.transform, league, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), "退役名单", open
                 }, null);
-                InvokeRetirement(table, "Show", date);
+                InvokeRetirement(table, "Show", members);
                 var content = panel.transform.GetChild(0);
                 var sorted = content.Find("title/age");
                 sorted.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();

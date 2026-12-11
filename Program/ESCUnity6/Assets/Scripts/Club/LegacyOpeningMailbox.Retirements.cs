@@ -51,7 +51,7 @@ namespace ESportsClub.Club
                         retirementTable = new LegacyOpeningRetirementMailTable(retirementReportPaper, league, sender.font,
                             RetirementReportTitle, member => RetiredProfileRequested?.Invoke(member));
                     }
-                    retirementTable.Show(report.Day);
+                    retirementTable.Show(report.Members);
                     bool wasRead = report.Read;
                     report.Read = true;
                     RefreshRetirementReadState(wasRead);

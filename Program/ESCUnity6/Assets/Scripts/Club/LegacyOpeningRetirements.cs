@@ -66,6 +66,7 @@ namespace ESportsClub.Club
         {
             public long dayTicks;
             public bool read;
+            public int[] memberIds;
         }
 
         internal sealed class RetirementNotice
@@ -82,9 +83,11 @@ namespace ESportsClub.Club
         internal sealed class RetirementReport
         {
             internal readonly DateTime Day;
+            internal readonly IReadOnlyList<RetirementNotice> Members;
             internal bool Read;
 
-            internal RetirementReport(DateTime day, bool read) => (Day, Read) = (day, read);
+            internal RetirementReport(DateTime day, RetirementNotice[] members, bool read) =>
+                (Day, Members, Read) = (day, Array.AsReadOnly(members), read);
         }
 
         private readonly List<RetirementNotice> retiredPlayers = new();
@@ -114,6 +117,7 @@ namespace ESportsClub.Club
             if (GameType != LegacyOpeningConfig.Game.MOBA || Stage != OpeningStage.Confirmed || day <= retirementsThrough)
                 return;
             retirementsThrough = day;
+            SettleAiRetirements(day);
             if (IsRetirementWindow(day, 3))
             {
                 // Removing a member shifts the original list. The original loop then increments its index.
@@ -136,9 +140,39 @@ namespace ESportsClub.Club
                 }
             }
 
-            if (retiredPlayers.Count != 0 && Settings.IsEmailEnabled(Email.LeagueSeasonRetirement) &&
-                IsRetirementWindow(day, 5) && !retirementReports.Any(item => item.Day == day))
-                retirementReports.Add(new RetirementReport(day, read: false));
+            if (RetirementHistory.Any() && Settings.IsEmailEnabled(Email.LeagueSeasonRetirement) && IsRetirementWindow(day, 5))
+            {
+                var members = CollectRetirementReportMembers(day);
+                if (members.Length != 0)
+                    retirementReports.Add(new RetirementReport(day, members, read: false));
+            }
+        }
+
+        private RetirementNotice[] CollectRetirementReportMembers(DateTime delivery)
+        {
+            // SimTeamMember consumes the original retirement queue after competition mail has been sent.
+            var queue = new Queue<RetirementNotice>();
+            DateTime previous = OpeningDate;
+            foreach (var group in RetirementHistory.Where(item => item.Day <= delivery).OrderBy(item => item.Day).GroupBy(item => item.Day))
+            {
+                DrainThrough(group.Key);
+                foreach (var notice in group)
+                    queue.Enqueue(notice);
+            }
+            DrainThrough(delivery);
+            return queue.ToArray();
+
+            void DrainThrough(DateTime next)
+            {
+                while (previous < next && queue.Count != 0)
+                {
+                    int count = queue.Count / 365 + 1;
+                    for (int index = 0; index < count; index++)
+                        queue.Dequeue();
+                    previous = previous.AddDays(1);
+                }
+                previous = next;
+            }
         }
 
         private float RetirementSample(DateTime day, int memberId)
@@ -187,7 +221,7 @@ namespace ESportsClub.Club
 
         internal SavedRetirementReport[] CaptureRetirementReports() => retirementReports.Select(item => new SavedRetirementReport
         {
-            dayTicks = item.Day.Ticks, read = item.Read
+            dayTicks = item.Day.Ticks, read = item.Read, memberIds = item.Members.Select(member => member.Member.Id).ToArray()
         }).ToArray();
 
         internal void BeginRetirementReplay(SavedRetirement[] saved, DateTime checkpoint)
@@ -236,10 +270,15 @@ namespace ESportsClub.Club
             foreach (var report in reports ?? Array.Empty<SavedRetirementReport>())
             {
                 if (report.dayTicks <= previous || report.dayTicks > checkpoint.Date.Ticks ||
-                    report.dayTicks % TimeSpan.TicksPerDay != 0 || !IsRetirementWindow(new DateTime(report.dayTicks), 5) ||
-                    !retiredPlayers.Any(item => item.Day.Ticks <= report.dayTicks))
+                    report.dayTicks % TimeSpan.TicksPerDay != 0 || !IsRetirementWindow(new DateTime(report.dayTicks), 5))
                     throw new InvalidDataException("Invalid season retirement report.");
-                retirementReports.Add(new RetirementReport(new DateTime(report.dayTicks), report.read));
+                var byId = RetirementHistory.Where(item => item.Day.Ticks <= report.dayTicks)
+                    .ToDictionary(item => item.Member.Id);
+                // Older reports displayed the available history. Keep those messages readable.
+                int[] ids = report.memberIds is { Length: > 0 } ? report.memberIds : byId.Keys.ToArray();
+                if (ids.Length == 0 || ids.Distinct().Count() != ids.Length || ids.Any(id => !byId.ContainsKey(id)))
+                    throw new InvalidDataException("Invalid list of retired players in the report.");
+                retirementReports.Add(new RetirementReport(new DateTime(report.dayTicks), ids.Select(id => byId[id]).ToArray(), report.read));
                 previous = report.dayTicks;
             }
         }

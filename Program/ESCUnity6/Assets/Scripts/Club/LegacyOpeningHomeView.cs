@@ -324,7 +324,10 @@ namespace ESportsClub.Club
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 if (!isFps)
+                {
+                    league.CheckAiRetirementRequests(currentDate);
                     league.ProcessWinterTransferWindow(currentDate);
+                }
                 league.TeamRelations.AdvanceThrough(currentDate);
                 if (!isFps)
                 {

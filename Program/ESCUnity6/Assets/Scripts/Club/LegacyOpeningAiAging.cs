@@ -72,6 +72,8 @@ namespace ESportsClub.Club
 
         internal LeagueTeam GetAiAgedTeam(LeagueTeam team, DateTime kickoff)
         {
+            // Competition fixtures start before that day's retirement and transfer events.
+            team = GetAiRosterOn(team, kickoff.Date.AddDays(-1));
             LeagueMember[] projected = null;
             for (int index = 0; index < team.Members.Count; index++)
             {

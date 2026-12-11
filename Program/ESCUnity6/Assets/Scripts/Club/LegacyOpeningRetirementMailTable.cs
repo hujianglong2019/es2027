@@ -58,9 +58,9 @@ namespace ESportsClub.Club
             scroll.movementType = ScrollRect.MovementType.Clamped;
         }
 
-        internal void Show(DateTime day)
+        internal void Show(IEnumerable<Notice> reportMembers)
         {
-            members = league.RetiredPlayers.Where(item => item.Day <= day).ToArray();
+            members = reportMembers.ToArray();
             sortBy = null;
             panel.gameObject.SetActive(true);
             Sort("potential");
@@ -73,7 +73,7 @@ namespace ESportsClub.Club
                 "potential" => item => item.Member.Draft.Potential,
                 "id" => item => item.Member.Draft.PlayerIdentity.Nickname,
                 "age" => item => item.Age,
-                "club" => _ => league.PlayerClub.Name,
+                "club" => item => league.GetMatchTeam(item.Member.TeamId).Name,
                 "nation" => item => item.Member.Draft.PlayerIdentity.Nation,
                 "value" => item => league.RetiredMarketValue(item.Member),
                 _ => null
@@ -123,8 +123,9 @@ namespace ESportsClub.Club
             LegacyRosterPortraits.TryFindNationFlag(identity.Nation, out var sprite);
             flag.sprite = sprite;
             flag.enabled = sprite != null;
+            var team = league.GetMatchTeam(item.Member.TeamId);
             row.Find("clubicon").GetComponent<LegacyClubBadgeView>().ShowNamedBadge(
-                league.PlayerClub.Name, league.PlayerClub.BadgeFigure, league.IdentityEditConfig.Colors);
+                team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
             row.GetComponentInChildren<LegacyRosterStars>(true).Show(player.GetPotentialRating(league.RatingMagnification),
                 player.GetOverallRating(league.RatingMagnification));
             BindTags(row.Find("Position"), player.Positions, LegacyOpeningCoachView.TrainingPositionName);

@@ -131,6 +131,7 @@ namespace ESportsClub.Club
             selectedDetail = Detail.Player;
             staffDetail.gameObject.SetActive(false);
             playerDetail.SetVisible(true);
+            playerDetail.SetPlayerClub(league.PlayerTeam, league.IdentityEditConfig.Colors);
             playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel, viewDate);
         }
 
@@ -139,6 +140,7 @@ namespace ESportsClub.Club
             selectedDetail = Detail.Player;
             staffDetail.gameObject.SetActive(false);
             playerDetail.SetVisible(true);
+            playerDetail.SetPlayerClub(league.GetMatchTeam(notice.Member.TeamId), league.IdentityEditConfig.Colors);
             playerDetail.Show(notice.Member, league, PositionLabel, notice.Day, retired: true);
         }
 

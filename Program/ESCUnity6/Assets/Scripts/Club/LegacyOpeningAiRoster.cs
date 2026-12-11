@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningLeague
+    {
+        private sealed class AiRosterTimeline
+        {
+            internal readonly LeagueTeam Initial;
+            internal readonly List<(DateTime Day, LeagueTeam Roster)> Changes = new();
+
+            internal AiRosterTimeline(LeagueTeam initial) => Initial = initial;
+        }
+
+        private readonly Dictionary<int, AiRosterTimeline> aiRosterTimelines = new();
+
+        internal LeagueTeam GetAiRosterOn(LeagueTeam team, DateTime day)
+        {
+            if (!aiRosterTimelines.TryGetValue(team.Id, out var timeline))
+                return team;
+            for (int index = timeline.Changes.Count - 1; index >= 0; index--)
+                if (timeline.Changes[index].Day <= day.Date)
+                    return timeline.Changes[index].Roster;
+            return timeline.Initial;
+        }
+
+        private void RecordAiRosterChange(int teamId, DateTime day, int departure, LeagueMember arrival)
+        {
+            var clubs = GetTransferRoster(teamId).Teams;
+            int clubIndex = Array.FindIndex(clubs, team => team.Id == teamId);
+            var before = clubs[clubIndex];
+            if (!before.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure) ||
+                before.Members.Any(member => member.Id == arrival.Id))
+                throw new InvalidOperationException("An AI roster change must replace a registered reserve.");
+
+            if (!aiRosterTimelines.TryGetValue(teamId, out var timeline))
+                aiRosterTimelines.Add(teamId, timeline = new AiRosterTimeline(before));
+            if (timeline.Changes.Count > 0 && day.Date < timeline.Changes[^1].Day)
+                throw new InvalidOperationException("AI roster events must be applied in date order.");
+
+            var updated = before.WithMembers(before.Members.Where(member => member.Id != departure).Append(arrival).ToArray());
+            timeline.Changes.Add((day.Date, updated));
+            clubs[clubIndex] = updated;
+            Scouting.OnTransferred(departure, arrival.Id);
+        }
+    }
+}

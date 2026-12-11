@@ -256,6 +256,14 @@ namespace ESportsClub.Club
             return (player, config.Contracts.CreateAi(player, day));
         });
 
+        internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateRetirementReplacement(
+            Starter outgoing, DateTime day) => WithUnityRandom(() =>
+        {
+            var template = rules.LeagueTeams.SelectMany(team => team).First(row => row.Id == outgoing.TemplateId);
+            var player = Draw(template, null, null, out _, day.Year);
+            return (player, config.Contracts.CreateAi(player, day));
+        });
+
         private static string DrawRegion(string[] regions) => regions[UnityRandom.Range(0, regions.Length)];
 
         internal float DrawTeammatePersonality(float captain)
@@ -339,8 +347,9 @@ namespace ESportsClub.Club
             Draw(template, existing, null, out _);
 
         private Starter Draw(LegacyStarterRules.Template template, Identity? existing,
-            LegacyStarterRules.FreeAgentNation[] freeNations, out int lifetime)
+            LegacyStarterRules.FreeAgentNation[] freeNations, out int lifetime, int? generationYear = null)
         {
+            int year = generationYear ?? LegacyOpeningConfig.StartDate.Year;
             // The original uses Unity for ability rolls, a per-member System.Random for age and fans,
             // and the game System.Random for names and portraits.
             lifetime = UnityRandom.Range(30, 90);
@@ -360,17 +369,17 @@ namespace ESportsClub.Club
             float body = UnityRandom.Range(template.BodyEndurance.Min, template.BodyEndurance.Max);
             float mental = UnityRandom.Range(template.MentalEndurance.Min, template.MentalEndurance.Max);
 
-            Identity identity = existing ?? DrawIdentity(memberRandom, template.Age, freeNations);
+            Identity identity = existing ?? DrawIdentity(memberRandom, template.Age, freeNations, year);
             int fans = Next(memberRandom, template.Fans[0], template.Fans[1]);
             Growth growth = template.Growth.Roll(memberRandom, position.Roles, potential, abilities.Length);
             Specialization development = template.Development.Roll(memberRandom, positionIndex,
-                LegacyOpeningConfig.StartDate.Year - identity.BirthDate.Year, abilities.Length);
+                year - identity.BirthDate.Year, abilities.Length);
             return new Starter(identity, template.Id, position.Roles, abilities, potential, fans, body, mental, growth, development);
         }
 
-        private Identity DrawIdentity(Random random, int[] age, LegacyStarterRules.FreeAgentNation[] freeNations)
+        private Identity DrawIdentity(Random random, int[] age, LegacyStarterRules.FreeAgentNation[] freeNations, int generationYear)
         {
-            int year = LegacyOpeningConfig.StartDate.Year - Next(random, age[0], age[1] + 1);
+            int year = generationYear - Next(random, age[0], age[1] + 1);
             int month = Next(random, 1, 13);
             int day = Next(random, 1, DateTime.DaysInMonth(year, month) + 1);
             string nation;

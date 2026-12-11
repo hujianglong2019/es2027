@@ -186,6 +186,7 @@ namespace ESportsClub.Club
             public LegacyOpeningWinterTransfer.Saved winterTransfer;
             public LegacyOpeningRecruitment.Entry[] recruitment;
             public LegacyOpeningLeague.SavedRetirement[] retiredPlayers;
+            public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
             public LegacyOpeningContractMarket.Record[] contractMarket;
             public int earnedCupPoints;
@@ -435,8 +436,10 @@ namespace ESportsClub.Club
                 if (earnedCupPoints < 0)
                     throw new InvalidDataException("Invalid earned cup points in checkpoint.");
                 league.EarnCupPoints(earnedCupPoints);
+                league.BeginAiRetirementReplay(aiRetirements, day);
                 if (contractMarket is { Length: > 0 })
                     league.ContractMarket.Restore(contractMarket, day);
+                league.FinishAiRetirementReplay(day);
                 league.Scouting.Restore(scouting, day);
                 league.RestoreStartingLineup(lineup);
                 league.FinishRetirementReplay(retirementReports, day);
@@ -590,6 +593,7 @@ namespace ESportsClub.Club
                 winterTransfer = league.CaptureWinterTransfer(),
                 recruitment = league.CaptureRecruitment(),
                 retiredPlayers = league.CaptureRetiredPlayers(),
+                aiRetirements = league.CaptureAiRetirements(),
                 retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),
                 earnedCupPoints = league.EarnedCupPoints,

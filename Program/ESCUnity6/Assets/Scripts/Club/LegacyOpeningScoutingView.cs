@@ -62,7 +62,8 @@ namespace ESportsClub.Club
                 league = state;
                 teamIndex = memberIndex = 0;
             }
-            opponents = league.Teams.Where(team => team.ClubId != league.PlayerTeam.ClubId).ToArray();
+            opponents = league.Teams.Where(team => team.ClubId != league.PlayerTeam.ClubId)
+                .Select(team => league.GetAiRosterOn(team, currentDate)).ToArray();
             date = currentDate.Date;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);

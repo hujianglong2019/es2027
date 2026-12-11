@@ -83,7 +83,11 @@ namespace ESportsClub.Club
                 return (companion?.Teams ?? Teams).Reverse();
 
             int leagueId = companion?.Config.LeagueId ?? config.LeagueId;
-            var fixtures = day.Date >= FirstCareerSeasonStartDate ? GetCareerSeasonFixtures(leagueId, day) :
+            return GetSignedClubIds(GetDomesticFixturesOn(leagueId, day)).Select(ResolveFixtureClub);
+        }
+
+        private IReadOnlyList<LegacyRegularSchedule.Fixture> GetDomesticFixturesOn(int leagueId, DateTime day) =>
+            day.Date >= FirstCareerSeasonStartDate ? GetCareerSeasonFixtures(leagueId, day) :
                 day.Date >= Summer2023StartDate ? GetSummer2023Fixtures(leagueId, day) :
                 day.Date >= Spring2023StartDate ? GetSpring2023Fixtures(leagueId, day) :
                 day.Date >= Summer2022StartDate ? GetSummer2022Fixtures(leagueId, day) :
@@ -95,9 +99,10 @@ namespace ESportsClub.Club
                 day.Date >= Summer2019StartDate ? GetSummer2019Fixtures(leagueId, day) :
                 day.Date >= Spring2019StartDate ? GetSpring2019Fixtures(leagueId, day) :
                 day.Date >= Summer2018StartDate ? GetSummer2018Fixtures(leagueId, day) :
-                day.Date >= WinterSeasonStartDate ? GetSpring2018Fixtures(leagueId, day) : GetSummerRegularFixtures(leagueId, day);
-            return GetSignedClubIds(fixtures).Select(ResolveFixtureClub);
-        }
+                day.Date >= WinterSeasonStartDate ? GetSpring2018Fixtures(leagueId, day) :
+                day.Date >= NextSeasonStartDate ? GetSummerRegularFixtures(leagueId, day) :
+                leagueId == config.LeagueId ? RegularFixtures :
+                leagueId == GetMiddleRoster().Config.LeagueId ? GetMiddleRoster().Fixtures : GetTopRoster().Fixtures;
 
         private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSummerWorldSchedules(DateTime day) =>
             GetDomesticRegularSchedules(GetSummerRegularFixtures, day);

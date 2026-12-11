@@ -246,6 +246,8 @@ namespace ESportsClub.Club
 
         private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture, LeagueTeam first, LeagueTeam second)
         {
+            first = GetAiRosterOn(first, fixture.Date.Date.AddDays(-1));
+            second = GetAiRosterOn(second, fixture.Date.Date.AddDays(-1));
             // Isolate the migrated season's random streams from UI and match-player random draws.
             int FixtureSeed(int seed) => unchecked((seed * 397 ^ fixture.SeasonId ^ (fixture.MatchId + 1)) & int.MaxValue);
             var gameRandom = new LegacyMobaRandom(FixtureSeed(gameSeed));
