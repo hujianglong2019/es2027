@@ -69,10 +69,11 @@
 - `ESportsClub.Editor.LegacyPlayerCareerInterviewValidation.Run` 从真实 FFG 胜档进入采访，实点三套回答路径、逐题重载、验证粉丝 300／100 或压力 30→90，以及次日工资 4600／4600／4500G 和训练回执。压力测试先完成两场周末天梯。
 - `LegacyPlayerCareerAprilValidation.Run` 从实际 FFG 胜利档继续，覆盖三场特训、直播的奖励与读档。使用原始队伍跑完 4 月 29 日败局并从赛前重试，编辑器专项用同一生涯此前 FFG 的有效胜局赛果测试胜利回执、500G 奖金、聚餐关系值和 4 月 30 日读档。CrazyPink 原阵容的实际胜局仍待复验。
 - `LegacyPlayerCareerMayValidation.Run` 从 4 月底继续，验证独立采访、原天梯目标、新对手的原生训练赛、五月特训、笔试满分和零分分支，以及读档继续至 5 月 10 日。
-- `LegacyPlayerCareerMayKnockoutValidation.Run` 验证 5 月 10 日旧训练格式可跨日，按原 KingBilil 阵容跑完正式 BO1 的败局并重试。胜利回执、关系奖励和 5 月 14 日推进沿用已实证的 FFG 终局作独立夹具。KingBilil 原阵容的实战胜局仍待核验。
+- `LegacyPlayerCareerMayKnockoutValidation.Run` 验证 5 月 10 日旧训练格式可跨日，按原 KingBilil 阵容跑完正式 BO1 的败局并重试。胜利回执、关系奖励和 5 月 14 日推进沿用已实证的 FFG 终局作独立夹具。KingBilil 原阵容的实战胜局仍待核验。用本人 Lv.16、队友 Lv.6 的验证档完成 276 场原生 BO1，覆盖换位、自定义禁选、不同模拟种子和 FFG 合法所得点数；当次最佳击杀比为 6–9。
 - `ESportsClub.Editor.LegacyCareerChessTalentValidation.Run` 验证五项天赋数值、精神储备和行动顺序。资格赛专项在真实胜负对局中观察到 AI 施放，`LegacyCareerChessViewValidation.Run` 实点天赋按钮与目标棋格。
 
 ## 待迁移
 
 - 5 月 15 日起的赛历和其余自由时间场景仍待迁移。5 月新增训练赛队伍中部分高级专属天赋仍待迁入棋盘。运行包 4 月 12 日和 14 日的附加晨练对白仍待补齐。
+- 原训练、正赛和天梯的结算均会在跨级时弹出加点，目前已有的加点页由 FFG 胜后剧情打开。后续接入原三个结算入口，并继续用实战验证五月队伍的成长。
 - 采访引起的社交升级通知、其余棋盘天赋、后续天梯训练方案、局内棋步存档和时间上限终局的完整 UI 对照仍待迁移。天梯中途读档从同一种子重开。
