@@ -112,7 +112,7 @@ namespace ESportsClub.Club
             var report = showingTraining;
             var completion = report.Completions[traineeIndex];
             var names = LegacyOpeningCoachView.TrainingAbilityNames;
-            var plan = league.Training.FindPlan(completion.PlanId);
+            var plan = league.Training.FindPlanOn(completion.PlanId, completion.Started);
             var planName = plan == null ? FormattableString.Invariant($"训练计划 {completion.PlanId}") :
                 LegacyOpeningCoachView.TrainingPlanName(plan);
             trainingReportMember.text = $"{completion.MemberName}  ·  {planName}";

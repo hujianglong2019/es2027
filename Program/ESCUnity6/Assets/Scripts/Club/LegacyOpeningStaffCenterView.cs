@@ -3,6 +3,8 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
+using Method = ESportsClub.Club.LegacyOpeningStaffRecruitment.Method;
+using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
 using Staff = ESportsClub.Club.LegacyOpeningStaff;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
 
@@ -18,8 +20,10 @@ namespace ESportsClub.Club
         private DateTime day;
         private Campaign report;
         private Staff candidate;
-        private Button recruit, postRecruitment, confirmCost, offer;
-        private Image cityIcon;
+        private Button recruit, recruitCoach, postRecruitment, confirmCost, offer;
+        private RectTransform recruitRows, recruitTemplate;
+        private Method selectedMethod;
+        private Role recruitmentRole;
         private Dropdown[] terms;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
@@ -111,21 +115,14 @@ namespace ESportsClub.Club
         {
             var panel = LoadPane("staff_center", "Original Staff Center");
             Bind(panel.transform, "UICenter/Btn_Close", "Close Staff Center", Close);
-            recruit = Bind(panel.transform, "List/Observer/RecruitBtn", "Open City Observer Recruitment", OpenRecruitment);
+            recruit = Bind(panel.transform, "List/Observer/RecruitBtn", "Open City Observer Recruitment",
+                () => OpenRecruitment(Role.Observer));
             recruit.GetComponentInChildren<Text>(true).text = "招聘分析师";
             var search = Bind(panel.transform, "List/Observer/SeekBtn", "Open Staff Scouting", () => { Close(); scout(); });
             search.GetComponentInChildren<Text>(true).text = "考察";
             var coach = panel.transform.Find("List/Coach");
-            coach.Find("RecruitBtn").gameObject.SetActive(false);
-            coach.Find("Recruiting").gameObject.SetActive(false);
-            coach.Find("Coach1/Empty").gameObject.SetActive(false);
-            coach.Find("Coach1/Lock").gameObject.SetActive(false);
-            coach.Find("Coach1/Recruiting").gameObject.SetActive(false);
-            coach.Find("Coach1/Coach").gameObject.SetActive(true);
-            coach.Find("Coach2/Empty").gameObject.SetActive(false);
-            coach.Find("Coach2/Coach").gameObject.SetActive(false);
-            coach.Find("Coach2/Recruiting").gameObject.SetActive(false);
-            coach.Find("Coach2/Lock").gameObject.SetActive(true);
+            recruitCoach = Bind(coach, "RecruitBtn", "Open Coach Recruitment", () => OpenRecruitment(Role.Coach));
+            recruitCoach.GetComponentInChildren<Text>(true).text = "招聘教练";
             coach.Find("Coach2/Lock/Text").GetComponent<Text>().text = "获得一个城市级杯赛冠军";
             panel.transform.Find("List/Secretary/Text").GetComponent<Text>().text = "秘书";
             coach.Find("Text").GetComponent<Text>().text = "教练";
@@ -140,80 +137,140 @@ namespace ESportsClub.Club
             secretary.Find("name").GetComponent<Text>().text = league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName
                 ? "幻月" : league.Secretary.Name;
             secretary.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(league.Secretary.Portrait);
-            ShowStaffHead(list.Find("Coach/Coach1/Coach"), league.Coach.Value.Staff);
+            var coachPanel = list.Find("Coach");
             var observerPanel = list.Find("Observer");
-            var observers = league.ObserversOn(day).ToArray();
-            int available = league.StaffObserverCapacity(day);
-            for (int index = 0; index < 5; index++)
+            RefreshSlots(coachPanel, Role.Coach, "Coach", "Coach", "Lock", 2);
+            RefreshSlots(observerPanel, Role.Observer, "O", "ObserverHead", "Locked", 5);
+            string[] observerRequirements = { "战队进行3场比赛", "战队获得5场比赛的胜利",
+                "战队进入甲级联赛", "战队进入超级联赛" };
+            for (int index = 0; index < observerRequirements.Length; index++)
+                observerPanel.Find("O" + (index + 2) + "/Locked/Text").GetComponent<Text>().text = observerRequirements[index];
+            RefreshRecruiting(coachPanel, recruitCoach, Role.Coach);
+            RefreshRecruiting(observerPanel, recruit, Role.Observer);
+        }
+
+        private void RefreshSlots(Transform panel, Role role, string prefix, string headPath, string lockPath, int count)
+        {
+            var staff = league.StaffOn(role, day).ToArray();
+            int indexInRoster = 0;
+            for (int index = 0; index < count; index++)
             {
-                var slot = observerPanel.Find("O" + (index + 1));
-                bool occupied = index < observers.Length;
-                bool locked = index >= available;
-                slot.Find("Empty").gameObject.SetActive(!occupied && !locked);
-                slot.Find("Locked").gameObject.SetActive(locked);
-                var head = slot.Find("ObserverHead");
+                var slot = panel.Find(prefix + (index + 1));
+                bool unlocked = league.IsStaffSlotUnlocked(role, index, day);
+                bool occupied = unlocked && indexInRoster < staff.Length;
+                slot.Find("Empty").gameObject.SetActive(unlocked && !occupied);
+                slot.Find(lockPath).gameObject.SetActive(!unlocked);
+                var head = slot.Find(headPath);
                 head.gameObject.SetActive(occupied);
                 if (occupied)
-                    ShowStaffHead(head, observers[index].Staff);
-            }
-            observerPanel.Find("O2/Locked/Text").GetComponent<Text>().text = "战队进行3场比赛";
-
-            var model = league.StaffRecruitment;
-            var active = model.Active;
-            var recruiting = observerPanel.Find("Recruiting");
-            recruiting.gameObject.SetActive(active != null);
-            recruit.gameObject.SetActive(active == null);
-            if (active != null)
-            {
-                int remaining = (model.EndsOn(active) - day).Days;
-                recruiting.Find("Text").GetComponent<Text>().text = "招聘中";
-                recruiting.Find("Time").GetComponent<Text>().text = $"剩余 {remaining} 天";
-                recruiting.Find("Bg/Progress").localScale = new Vector3(1f - remaining / (float)model.City.Days, 1, 1);
+                    ShowStaffHead(head, staff[indexInRoster++].Staff);
+                slot.Find("Recruiting")?.gameObject.SetActive(false);
             }
         }
 
-        private void OpenRecruitment()
+        private void RefreshRecruiting(Transform panel, Button button, Role role)
         {
-            if (league.StaffRecruitment.Active != null)
+            var model = league.StaffRecruitment;
+            var active = model.ActiveFor(role);
+            var recruiting = panel.Find("Recruiting");
+            recruiting.gameObject.SetActive(active != null);
+            button.gameObject.SetActive(active == null);
+            if (active == null)
+                return;
+            int remaining = (model.EndsOn(active) - day).Days;
+            recruiting.Find("Text").GetComponent<Text>().text = "招聘中";
+            recruiting.Find("Time").GetComponent<Text>().text = $"剩余 {remaining} 天";
+            recruiting.Find("Bg/Progress").localScale = new Vector3(1f - remaining / (float)model.MethodFor(active).Days, 1, 1);
+        }
+
+        private void OpenRecruitment(Role role)
+        {
+            var model = league.StaffRecruitment;
+            if (model.ActiveFor(role) != null)
                 return;
             recruitment ??= CreateRecruitment();
-            var model = league.StaffRecruitment;
+            recruitmentRole = role;
+            selectedMethod = null;
             Activate(recruitment);
-            cityIcon.sprite = Resources.LoadAll<Sprite>("UI/common2").First(sprite => sprite.name == model.City.Icon);
-            var icon = cityIcon.transform;
-            icon.Find("Name").GetComponent<Text>().text =
-                (league.GameType == LegacyOpeningConfig.Game.FPS ? "FPS" : "MOBA") + "分析师城市招聘";
-            icon.Find("Desc").GetComponent<Text>().text = "在当地城市范围内展开针对分析师岗位的招聘，能找到一些可用的人才";
-            icon.Find("Cost").GetComponent<Text>().text = Money(model.City.Cost);
-            icon.Find("Time").GetComponent<Text>().text = model.City.Days + " 天";
+            string roleName = role == Role.Coach ? "教练" : "分析师";
+            var view = recruitment.transform.Find("Recruit");
+            view.Find("Target").GetComponent<Text>().text = roleName;
+            view.Find("TargetTitle").GetComponent<Text>().text = roleName;
+            postRecruitment.name = role == Role.Coach ? "Post Coach Recruitment" : "Post City Observer Recruitment";
             postRecruitment.interactable = false;
+            for (int index = recruitRows.childCount - 1; index >= 0; index--)
+            {
+                var child = recruitRows.GetChild(index).gameObject;
+                child.SetActive(false);
+                if (Application.isPlaying)
+                    UnityEngine.Object.Destroy(child);
+                else
+                    UnityEngine.Object.DestroyImmediate(child);
+            }
+
+            var icons = Resources.LoadAll<Sprite>("UI/common2");
+            int rowIndex = 0;
+            foreach (var method in model.Methods.Where(entry => entry.Role == role))
+            {
+                string tier = method.Tier;
+                bool unlocked = model.IsAvailable(method, day);
+                var row = UnityEngine.Object.Instantiate(recruitTemplate, recruitRows, false);
+                row.name = "Select " + (method.Icon == "icon_city" ? "City" : method.Icon == "icon_region" ? "Regional" : "Global") +
+                    (role == Role.Coach ? " Coach Recruitment" : " Observer Recruitment");
+                row.anchorMin = row.anchorMax = row.pivot = new Vector2(0.5f, 1);
+                row.anchoredPosition = new Vector2(0, -rowIndex++ * (recruitTemplate.sizeDelta.y + 10));
+                var icon = row.Find("Bg/Icon").GetComponent<Image>();
+                icon.sprite = icons.First(sprite => sprite.name == method.Icon);
+                icon.transform.Find("Name").GetComponent<Text>().text = league.GameType + roleName + tier + "招聘";
+                icon.transform.Find("Desc").GetComponent<Text>().text =
+                    method.Icon == "icon_city" ? $"在当地城市范围内展开针对{roleName}岗位的招聘，能找到一些可用的人才" :
+                    method.Icon == "icon_region" ? $"在整个地区范围内展开针对{roleName}岗位的招聘，能找到一些有经验的人才" :
+                    $"在全球范围内展开针对{roleName}岗位的招聘，能找到最优秀的人才";
+                icon.transform.Find("Cost").GetComponent<Text>().text = Money(method.Cost);
+                icon.transform.Find("Time").GetComponent<Text>().text = method.Days + " 天";
+                row.Find("Locked").gameObject.SetActive(!unlocked);
+                row.Find("Text").GetComponent<Text>().text = unlocked ? "" : model.MethodRequirement(method);
+                var pick = row.GetComponent<Button>() ?? row.gameObject.AddComponent<Button>();
+                pick.targetGraphic = row.Find("Bg").GetComponent<Image>();
+                pick.targetGraphic.GetComponent<CanvasGroup>().alpha = unlocked ? 1f : 0.5f;
+                pick.interactable = unlocked;
+                pick.onClick.AddListener(() => SelectMethod(method, pick));
+                row.gameObject.SetActive(true);
+            }
+            recruitRows.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowIndex * (recruitTemplate.sizeDelta.y + 10));
+        }
+
+        private void SelectMethod(Method method, Button button)
+        {
+            if (method.Role != recruitmentRole || !league.StaffRecruitment.IsAvailable(method, day))
+                return;
+            var normal = new Color(0.3254902f, 0.5921569f, 0.85882354f, 0.19607843f);
+            foreach (var row in recruitRows.GetComponentsInChildren<Button>())
+                row.targetGraphic.color = normal;
+            button.targetGraphic.color = new Color(0.15686275f, 0.49019608f, 0.6039216f, 0.3019608f);
+            selectedMethod = method;
+            postRecruitment.interactable = true;
         }
 
         private GameObject CreateRecruitment()
         {
             var panel = LoadPane("staff_city_recruit", "Original Staff Recruitment");
-            Bind(panel.transform, "UICenter/Btn_Close", "Close City Observer Recruitment", () => { Activate(center); ShowCenter(); });
+            void Back() { Activate(center); ShowCenter(); }
+            Bind(panel.transform, "UICenter/Btn_Close", "Close City Observer Recruitment", Back);
             var view = panel.transform.Find("Recruit");
-            view.Find("Target").GetComponent<Text>().text = "分析师";
+            Bind(view, "CancelBtn", "Cancel Staff Recruitment", Back);
             postRecruitment = Bind(view, "OKButton", "Post City Observer Recruitment", OpenExpense);
             postRecruitment.GetComponentInChildren<Text>(true).text = "确认";
-            var row = (RectTransform)view.Find("Item");
-            var scroll = view.Find("Scroll View").GetComponent<ScrollRect>();
-            row.SetParent(scroll.content, false);
-            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0.5f, 1);
-            row.anchoredPosition = Vector2.zero;
-            row.gameObject.SetActive(true);
-            row.Find("Locked").gameObject.SetActive(false);
-            var pick = row.GetComponent<Button>() ?? row.gameObject.AddComponent<Button>();
-            pick.targetGraphic = row.Find("Bg").GetComponent<Image>();
-            row.name = "Select City Observer Recruitment";
-            pick.onClick.AddListener(() => postRecruitment.interactable = true);
-            cityIcon = row.Find("Bg/Icon").GetComponent<Image>();
+            recruitTemplate = (RectTransform)view.Find("Item");
+            recruitTemplate.gameObject.SetActive(false);
+            recruitRows = view.Find("Scroll View").GetComponent<ScrollRect>().content;
             return panel;
         }
 
         private void OpenExpense()
         {
+            if (selectedMethod == null)
+                return;
             if (expense == null)
             {
                 expense = Instantiate("UI/Club/health_treatment_expense", root, "Staff Recruitment Expense", font);
@@ -223,19 +280,19 @@ namespace ESportsClub.Club
             }
             var pane = expense.transform.Find("Panel");
             var row = pane.Find("detailMultiple/Scroll View/Viewport/Content/detailDouble");
-            string fee = Money(-league.StaffRecruitment.City.Cost);
+            string fee = Money(-selectedMethod.Cost);
             row.Find("name").GetComponent<Text>().text = "招聘分析师";
             row.Find("cost").GetComponent<Text>().text = fee;
             pane.Find("total/cost").GetComponent<Text>().text = fee;
             pane.Find("current/finance").GetComponent<Text>().text = Money(league.Balance);
-            confirmCost.interactable = league.StaffRecruitment.CanStart(day);
+            confirmCost.interactable = league.StaffRecruitment.CanStartMethod(selectedMethod, day);
             expense.transform.SetAsLastSibling();
             expense.SetActive(true);
         }
 
         private void ConfirmRecruitment()
         {
-            if (!expense.activeSelf || !league.StaffRecruitment.TryStart(day))
+            if (!expense.activeSelf || !league.StaffRecruitment.TryStartMethod(selectedMethod, day))
                 return;
             expense.SetActive(false);
             Activate(center);

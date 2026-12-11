@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
@@ -91,10 +92,8 @@ namespace ESportsClub.Club
             }
 
             int coachIndex = LegacyOpeningMobaTactics.StarterCount;
-            names[coachIndex].text = "教练 · " + league.Coach.Value.Staff.Name;
-            salaries[coachIndex].text = Dollars(league.Coach.Value.MonthlySalary);
-            names[coachIndex + 1].text = "分析师 · " + league.Observer.Value.Staff.Name;
-            salaries[coachIndex + 1].text = Dollars(league.Observer.Value.MonthlySalary);
+            SetStaffPayroll(coachIndex, "教练", league.CoachesOn(day));
+            SetStaffPayroll(coachIndex + 1, "分析师", league.ObserversOn(day));
             bool hasReserves = league.Reserves.Count > 0;
             reserveLabel.gameObject.SetActive(hasReserves);
             reserveSalary.gameObject.SetActive(hasReserves);
@@ -102,6 +101,13 @@ namespace ESportsClub.Club
             total.text = Dollars(monthly);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
+        }
+
+        private void SetStaffPayroll(int index, string label, IEnumerable<LegacyOpeningStaff.Appointment> staff)
+        {
+            var roster = staff.ToArray();
+            names[index].text = roster.Length == 1 ? label + " · " + roster[0].Staff.Name : label + " × " + roster.Length;
+            salaries[index].text = Dollars(roster.Sum(appointment => appointment.MonthlySalary));
         }
 
         internal void Close() => root.SetActive(false);

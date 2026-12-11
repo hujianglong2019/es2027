@@ -38,6 +38,7 @@ namespace ESportsClub.Club
         internal readonly int Id, BaseDay, FirstYear, RepeatYears;
         internal readonly int PlayerSlot;
         internal readonly string Name;
+        internal readonly bool IsCityCup;
         internal readonly int[] Days, Systems;
         internal readonly bool ReseedSemifinals;
         internal readonly Invitation[] Invitations;
@@ -53,6 +54,7 @@ namespace ESportsClub.Club
             string context = $"CfgCup[{id}]";
             using var cup = Table(cups, id, "CfgCup");
             Name = cup.Get<string>("nameCN");
+            IsCityCup = cup.Get<string>("type") == "MINI";
             BaseDay = Integer(cup, "date", context);
             var cycle = Integers(cup, "cycle", context);
             if (string.IsNullOrWhiteSpace(Name) || cycle.Length != 2 || cycle[1] < 1 ||

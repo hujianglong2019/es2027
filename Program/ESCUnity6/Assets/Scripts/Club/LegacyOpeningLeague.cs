@@ -235,7 +235,7 @@ namespace ESportsClub.Club
             (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0) + RetirementUnread + UnreadContractDepartures + UnpaidOutgoingSaleReceipts + UnconfirmedContractReminders;
 
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
-            Coach.Value.MonthlySalary + ObserversOn(staffPayDate).Sum(observer => observer.MonthlySalary);
+            CoachesOn(staffPayDate).Concat(ObserversOn(staffPayDate)).Sum(staff => staff.MonthlySalary);
         private DateTime staffPayDate = LegacyOpeningConfig.StartDate;
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;

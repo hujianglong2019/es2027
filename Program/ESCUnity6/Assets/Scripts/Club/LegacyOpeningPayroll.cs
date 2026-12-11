@@ -70,9 +70,8 @@ namespace ESportsClub.Club
 
             var salaries = league.AllPlayerMembers.Select(member =>
                 new Line(member.Draft.PlayerIdentity.Nickname, league.SalaryOn(member, day))).ToList();
-            var coach = league.Coach.Value;
-            salaries.Add(new Line(coach.Staff.Name, coach.MonthlySalary));
-            salaries.AddRange(league.ObserversOn(day).Select(observer => new Line(observer.Staff.Name, observer.MonthlySalary)));
+            salaries.AddRange(league.CoachesOn(day).Concat(league.ObserversOn(day))
+                .Select(staff => new Line(staff.Staff.Name, staff.MonthlySalary)));
             statements.Add(new Statement(day, salaries.ToArray()));
         }
 
@@ -106,7 +105,8 @@ namespace ESportsClub.Club
                 if (day != day.Date || day < league.OpeningDate || day > checkpointDay.Date ||
                     day.Day != DateTime.DaysInMonth(day.Year, day.Month) || !days.Add(day) ||
                     entry.salaries == null || entry.salaries.Length < 2 ||
-                    entry.salaries.Length > LegacyOpeningRecruitment.RosterLimit + 1 + league.StaffObserverCapacity(day) ||
+                    entry.salaries.Length > LegacyOpeningRecruitment.RosterLimit +
+                        league.StaffCapacity(LegacyOpeningStaff.Role.Coach, day) + league.StaffObserverCapacity(day) ||
                     entry.salaries.Any(line => string.IsNullOrWhiteSpace(line.name) || line.salary < 0) ||
                     (entry.paid && !entry.read))
                     throw new InvalidDataException("Invalid opening payroll journal.");

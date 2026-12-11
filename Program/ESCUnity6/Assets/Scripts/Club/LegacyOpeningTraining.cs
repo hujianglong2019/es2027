@@ -87,12 +87,13 @@ namespace ESportsClub.Club
             internal Plan Definition { get; }
             internal DateTime Started { get; }
             internal DateTime EndsOn => Started.AddDays(Definition.Days);
-            internal bool WithCoach { get; }
+            internal int CoachId { get; set; }
+            internal bool WithCoach => CoachId != 0;
             internal IReadOnlyList<float> Before { get; }
             internal float EventMultiplier { get; set; } = 1f;
 
-            internal ActivePlan(int memberId, Plan plan, DateTime started, bool withCoach, IReadOnlyList<float> before) =>
-                (MemberId, Definition, Started, WithCoach, Before) = (memberId, plan, started, withCoach, before);
+            internal ActivePlan(int memberId, Plan plan, DateTime started, int coachId, IReadOnlyList<float> before) =>
+                (MemberId, Definition, Started, CoachId, Before) = (memberId, plan, started, coachId, before);
         }
 
         internal sealed class Completion
@@ -145,7 +146,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct CourseEntry
         {
-            public int id, planId;
+            public int id, planId, coachId;
             public long startedTicks;
             public bool withCoach;
             public float[] before;
@@ -173,16 +174,16 @@ namespace ESportsClub.Club
         private readonly int gameSeed;
         private readonly Dictionary<int, ActivePlan> active = new();
         private readonly List<Report> reports = new();
-        private IReadOnlyList<Plan> plans;
         private DateTime through;
         private int recovery;
 
         internal LegacyOpeningTraining(LegacyOpeningLeague league, int gameSeed) =>
             (this.league, this.gameSeed, through) = (league, gameSeed, league.OpeningDate);
 
-        internal IReadOnlyList<Plan> Plans => plans ??= Array.AsReadOnly(TrainingRules.Value.Initial
-            .Concat(league.Coach?.Staff.TrainingPlans ?? Array.Empty<Plan>()).GroupBy(plan => plan.Id)
-            .Select(group => group.First()).ToArray());
+        internal IReadOnlyList<Plan> Plans => PlansOn(league.StaffDate);
+        internal IReadOnlyList<Plan> PlansOn(DateTime day) => TrainingRules.Value.Initial
+            .Concat(league.CoachesOn(day).SelectMany(coach => coach.Staff.TrainingPlans))
+            .GroupBy(plan => plan.Id).Select(group => group.First()).ToArray();
         internal int GuidedCount => active.Values.Count(plan => plan.WithCoach);
         internal int UnreadCount => reports.Count(report => !report.IsRead);
         internal bool HasPending => reports.Any(report => !report.IsAcknowledged);
@@ -194,8 +195,12 @@ namespace ESportsClub.Club
                 course.EventMultiplier = multiplier;
         }
         internal Plan FindPlan(int planId) => Plans.FirstOrDefault(plan => plan.Id == planId);
+        internal Plan FindPlanOn(int planId, DateTime day) => PlansOn(day).FirstOrDefault(plan => plan.Id == planId);
 
-        internal string StartBlock(int memberId, int planId, bool withCoach, DateTime day)
+        internal string StartBlock(int memberId, int planId, bool withCoach, DateTime day) =>
+            StartBlockWithCoach(memberId, planId, withCoach ? league.Coach?.Staff.Id ?? -1 : 0, day);
+
+        internal string StartBlockWithCoach(int memberId, int planId, int coachId, DateTime day)
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through)
                 return "当前无法安排特训";
@@ -208,11 +213,11 @@ namespace ESportsClub.Club
                 return "比赛进行中";
             if (member.Draft.GetOverallAbility() >= member.Draft.Potential)
                 return "选手能力已达到当前潜力";
-            var plan = FindPlan(planId);
+            var plan = FindPlanOn(planId, day);
             if (plan == null)
                 return "此特训方案尚未解锁";
-            if (withCoach && league.Coach == null)
-                return "俱乐部当前没有教练";
+            if (coachId != 0 && !league.CoachesOn(day).Any(coach => coach.Staff.Id == coachId))
+                return "此教练当前无法指导";
             if (member.Draft.Endurance < plan.EnduranceCost)
                 return "选手体力不足";
             if (member.Experience < plan.ExperienceCost)
@@ -220,18 +225,21 @@ namespace ESportsClub.Club
             return string.Empty;
         }
 
-        internal bool TryStart(int memberId, int planId, bool withCoach, DateTime day)
+        internal bool TryStart(int memberId, int planId, bool withCoach, DateTime day) =>
+            TryStartWithCoach(memberId, planId, withCoach ? league.Coach?.Staff.Id ?? -1 : 0, day);
+
+        internal bool TryStartWithCoach(int memberId, int planId, int coachId, DateTime day)
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date < through)
                 return false;
             AdvanceThrough(day);
-            if (StartBlock(memberId, planId, withCoach, day).Length != 0)
+            if (StartBlockWithCoach(memberId, planId, coachId, day).Length != 0)
                 return false;
             var member = league.AllPlayerMembers.First(player => player.Id == memberId);
-            var plan = FindPlan(planId);
+            var plan = FindPlanOn(planId, day);
             league.ReplaceTrainingMember(member, member.Experience - plan.ExperienceCost, member.Draft.Abilities,
                 member.Draft.Endurance - plan.EnduranceCost);
-            active.Add(memberId, new ActivePlan(memberId, plan, day.Date, withCoach, member.Draft.Abilities));
+            active.Add(memberId, new ActivePlan(memberId, plan, day.Date, coachId, member.Draft.Abilities));
             return true;
         }
 
@@ -257,6 +265,10 @@ namespace ESportsClub.Club
                 var members = league.AllPlayerMembers.OrderBy(member => member.Id).ToArray();
                 foreach (int id in active.Keys.Except(members.Select(member => member.Id)).ToArray())
                     active.Remove(id);
+                var availableCoaches = league.CoachesOn(through).Select(item => item.Staff.Id).ToHashSet();
+                foreach (var course in active.Values)
+                    if (course.WithCoach && !availableCoaches.Contains(course.CoachId))
+                        course.CoachId = 0;
 
                 bool recover = --recovery <= 0;
                 if (recover)
@@ -346,9 +358,9 @@ namespace ESportsClub.Club
                 traits += rules.TraitBonus.GetValueOrDefault(trait);
             float coach = 0f;
             int position = Array.IndexOf(Positions, draft.Positions[0]);
-            if (course.WithCoach && position >= 0 && league.Coach is { } appointment)
-                coach = Math.Clamp(appointment.Staff.Abilities[position] * 0.003f
-                    - 0.06f * Math.Max(0, GuidedCount - 1), 0f, 0.3f);
+            if (position >= 0 && league.TrainingCoach(course.CoachId) is { } instructor)
+                coach = Math.Clamp(instructor.Abilities[position] * 0.003f
+                    - 0.06f * Math.Max(0, active.Values.Count(item => item.CoachId == course.CoachId) - 1), 0f, 0.3f);
             float[] abilities = draft.Abilities.ToArray();
             for (int index = 0; index < abilities.Length; index++)
             {
@@ -441,7 +453,8 @@ namespace ESportsClub.Club
                     .Select(course => new CourseEntry
                     {
                         id = course.MemberId, planId = course.PlanId, startedTicks = course.Started.Ticks,
-                        withCoach = course.WithCoach, before = course.Before.ToArray(), eventMultiplier = course.EventMultiplier
+                        withCoach = course.WithCoach, coachId = course.CoachId,
+                        before = course.Before.ToArray(), eventMultiplier = course.EventMultiplier
                     }).ToArray(),
                 reports = reports.Select(report => new ReportEntry
                 {
@@ -483,12 +496,13 @@ namespace ESportsClub.Club
             }
             foreach (var entry in saved.courses ?? Array.Empty<CourseEntry>())
             {
-                var plan = FindPlan(entry.planId);
                 DateTime started = SavedDay(entry.startedTicks, restoredThrough);
+                var plan = FindPlanOn(entry.planId, started);
+                int coachId = entry.coachId == 0 && entry.withCoach ? league.Coach?.Staff.Id ?? -1 : entry.coachId;
                 if (!owned.ContainsKey(entry.id) || plan == null || started.AddDays(plan.Days) <= restoredThrough ||
-                    (entry.withCoach && league.Coach == null) ||
+                    (coachId != 0 && !league.CoachesOn(started).Any(coach => coach.Staff.Id == coachId)) ||
                     !float.IsFinite(entry.eventMultiplier) || entry.eventMultiplier < 0f ||
-                    !active.TryAdd(entry.id, new ActivePlan(entry.id, plan, started, entry.withCoach, SavedAbilities(entry.before))
+                    !active.TryAdd(entry.id, new ActivePlan(entry.id, plan, started, coachId, SavedAbilities(entry.before))
                     { EventMultiplier = entry.eventMultiplier == 0f ? 1f : entry.eventMultiplier }))
                     throw new InvalidDataException("Invalid opening training course.");
             }
@@ -502,8 +516,8 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Invalid opening training report.");
                 var completions = entry.completions.Select(result =>
                 {
-                    var plan = FindPlan(result.planId);
                     DateTime started = SavedDay(result.startedTicks, delivered);
+                    var plan = FindPlanOn(result.planId, started);
                     if (plan == null || started.AddDays(plan.Days) != delivered || string.IsNullOrWhiteSpace(result.name))
                         throw new InvalidDataException("Invalid opening training completion.");
                     return new Completion(result.id, result.name, plan.Id, started,

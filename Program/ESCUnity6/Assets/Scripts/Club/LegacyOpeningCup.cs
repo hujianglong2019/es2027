@@ -189,6 +189,7 @@ namespace ESportsClub.Club
             internal int Year { get; }
             internal int SeasonId => checked(Year * 1000000 + Id);
             internal string Name => definition.Name;
+            internal bool IsCityCup => definition.IsCityCup;
             internal DateTime RegistrationOpen { get; }
             internal DateTime FirstDay => rounds[0].Date;
             internal DateTime LastDay => rounds[^1].Date;

@@ -163,8 +163,9 @@ namespace ESportsClub.Club
             private const string NationOrder = "AFG ARG AUS AUT BLR BEL BIH BRA CAN CHI CHN COL CRO CZE DEN EGY FIN FRA GER GRE HKG HUN IND IDN IRE ISR ITA JPN JOR KAZ PRK KOR MEX MGL NED NZL NOR PER PHI POL POR ROU RUS KSA SVK ESP RSA SIN SWE SUI TUN TPE THA TUR UKR UAE UK USA URU VIE";
             private static readonly string[] Divisions = { "NONE", "CN", "AS", "KR", "EU", "AFME", "WC", "NASA", "NA" };
             private readonly (string Nation, string[] Regions)[] nations;
-            private readonly Candidate[] coaches, observers, cityCandidates;
-            internal readonly LegacyOpeningStaffRecruitment.Method CityRecruitment;
+            private readonly Candidate[] coaches, observers;
+            private readonly Dictionary<int, (Candidate Candidate, bool Observer)> recruits;
+            internal readonly IReadOnlyList<LegacyOpeningStaffRecruitment.Method> Recruitment;
             private readonly Dictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions;
             private readonly LegacyOpeningCoachOptions.Catalog coachOptions;
 
@@ -199,16 +200,28 @@ namespace ESportsClub.Club
                 coaches = ReadPool(RequiredIds(opening, "coach", "CfgPlayerStaffRandom"), "Coach", 5);
                 observers = ReadPool(RequiredIds(opening, "observer", "CfgPlayerStaffRandom"), "Observer", 2);
                 using var recruitment = Table(scope, "CfgStaffRecruit", "CfgStaff.lua");
-                int cityId = config.GameType == Game.MOBA ? 1 : 11;
-                using var city = Table(recruitment, cityId, "CfgStaffRecruit");
                 using var attitudes = Table(scope, "CfgStaffContractAttitude", "CfgStaff.lua");
-                CityRecruitment = new LegacyOpeningStaffRecruitment.Method(cityId, city, attitudes);
-                cityCandidates = ReadPool(CityRecruitment.Pool, "Observer", 2);
+                var methods = new List<LegacyOpeningStaffRecruitment.Method>();
+                recruitment.ForEach<int, LuaTable>((id, row) =>
+                {
+                    using (row)
+                        if (row.Get<string>("game") == config.GameType.ToString())
+                            methods.Add(new LegacyOpeningStaffRecruitment.Method(id, row, attitudes));
+                });
+                Recruitment = methods.OrderBy(method => method.Id).ToArray();
+                var coachRecruits = ReadPool(Recruitment.Where(method => method.Role == Role.Coach)
+                    .SelectMany(method => method.Pool).Distinct(), "Coach", 5);
+                var observerRecruits = ReadPool(Recruitment.Where(method => method.Role == Role.Observer)
+                    .SelectMany(method => method.Pool).Distinct(), "Observer", 2);
+                recruits = coachRecruits.Select(candidate => (Candidate: candidate, Observer: false))
+                    .Concat(observerRecruits.Select(candidate => (Candidate: candidate, Observer: true)))
+                    .ToDictionary(entry => entry.Candidate.Id);
                 if (config.GameType == Game.MOBA)
                     coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
-                        coaches.SelectMany(coach => coach.Skills), coaches.SelectMany(coach => coach.Functions));
+                        coaches.Concat(coachRecruits).SelectMany(coach => coach.Skills),
+                        coaches.Concat(coachRecruits).SelectMany(coach => coach.Functions));
                 scoutingCompetitions = ReadScoutingCompetitions(competitions, config.GameType,
-                    observers.Concat(cityCandidates).SelectMany(observer => observer.Functions).ToHashSet());
+                    observers.Concat(observerRecruits).SelectMany(observer => observer.Functions).ToHashSet());
 
                 Candidate[] ReadPool(IEnumerable<int> ids, string type, int abilityCount) =>
                     ids.Select(id =>
@@ -275,8 +288,12 @@ namespace ESportsClub.Club
                 return (GeneratePool(coaches, false), GeneratePool(observers, true));
             }
 
-            internal LegacyOpeningStaff GenerateRecruit(int id, int seed) =>
-                new(cityCandidates.Single(candidate => candidate.Id == id), nations, new Random(seed), scoutingCompetitions, null);
+            internal LegacyOpeningStaff GenerateRecruit(int id, int seed)
+            {
+                var (candidate, observer) = recruits[id];
+                return new LegacyOpeningStaff(candidate, nations, new Random(seed),
+                    observer ? scoutingCompetitions : null, observer ? null : coachOptions);
+            }
 
             private static Dictionary<int, (int Id, string NameKey, string Icon)> ReadScoutingCompetitions(
                 LuaTable competitions, Game game, HashSet<int> functions)

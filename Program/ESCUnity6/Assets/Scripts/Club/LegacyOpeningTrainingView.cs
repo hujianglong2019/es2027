@@ -26,7 +26,7 @@ namespace ESportsClub.Club
         private DateTime day;
         private Member[] members;
         private int memberIndex, planIndex, memberPage, planPage;
-        private bool withCoach;
+        private int coachIndex;
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
         internal LegacyOpeningTrainingView(Transform parent, Font font, Action changed, Action close, Action openResearch = null)
@@ -94,7 +94,7 @@ namespace ESportsClub.Club
             progress = Line("Active Training Progress", 18, 0.35f, 0.43f);
             restriction = Line("Training Restriction", 18, 0.14f, 0.25f);
             guide = AddButton("Toggle Training Coach", details, font, "", new Vector2(0.055f, 0.26f),
-                new Vector2(0.945f, 0.34f), () => { withCoach = !withCoach; Refresh(); });
+                new Vector2(0.945f, 0.34f), SelectNextCoach);
             start = AddButton("Start Player Training", details, font, "开始训练", new Vector2(0.055f, 0.035f),
                 new Vector2(0.945f, 0.125f), Start);
             stop = AddButton("Stop Player Training", details, font, "停止训练", new Vector2(0.055f, 0.035f),
@@ -107,7 +107,7 @@ namespace ESportsClub.Club
             league = state;
             day = currentDay.Date;
             memberIndex = planIndex = memberPage = planPage = 0;
-            withCoach = false;
+            coachIndex = 0;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Refresh();
@@ -118,11 +118,12 @@ namespace ESportsClub.Club
         private void Refresh()
         {
             members = league.AllPlayerMembers.ToArray();
-            var plans = league.Training.Plans;
+            var plans = league.Training.PlansOn(day);
+            var coach = SelectedCoach();
             var member = members[memberIndex];
             var active = league.Training.GetActive(member.Id);
             var selected = plans[planIndex];
-            var displayed = active == null ? selected : plans.First(plan => plan.Id == active.PlanId);
+            var displayed = active?.Definition ?? selected;
             for (int index = 0; index < memberRows.Length; index++)
             {
                 int entry = memberPage * memberRows.Length + index;
@@ -170,22 +171,32 @@ namespace ESportsClub.Club
             planDetails.text = FormattableString.Invariant(
                 $"{displayed.Days} 天  ·  {displayed.EnduranceCost} 体力  ·  {displayed.ExperienceCost} 经验\n{positions}  ·  {displayed.MinAge}–{displayed.MaxAge} 岁");
             progress.text = active == null ? "" : FormattableString.Invariant(
-                $"{LegacyTitleGameSettings.FormatShortDate(active.Started)}–{LegacyTitleGameSettings.FormatShortDate(active.EndsOn)}  ·  {(active.WithCoach ? "教练指导" : "自主训练")}");
-            string reason = active != null ? "" : league.Training.StartBlock(member.Id, selected.Id, withCoach, day);
+                $"{LegacyTitleGameSettings.FormatShortDate(active.Started)}–{LegacyTitleGameSettings.FormatShortDate(active.EndsOn)}  ·  {(active.WithCoach ? league.TrainingCoach(active.CoachId)?.Name : "自主训练")}");
+            string reason = active != null ? "" : league.Training.StartBlockWithCoach(member.Id, selected.Id, coach?.Id ?? 0, day);
             restriction.text = reason;
             guide.gameObject.SetActive(active == null);
-            guide.interactable = league.Coach.HasValue;
-            guide.GetComponentInChildren<Text>().text = withCoach
-                ? $"教练指导 · {league.Coach?.Staff.Name}"
+            guide.interactable = league.CoachesOn(day).Any();
+            guide.GetComponentInChildren<Text>().text = coach != null
+                ? $"教练指导 · {coach.Name}"
                 : "选择教练指导";
             start.gameObject.SetActive(active == null);
             start.interactable = active == null && reason.Length == 0;
             stop.gameObject.SetActive(active != null);
         }
 
+        private LegacyOpeningStaff SelectedCoach() =>
+            league.CoachesOn(day).Select(appointment => appointment.Staff).Prepend(null).ElementAtOrDefault(coachIndex);
+
+        private void SelectNextCoach()
+        {
+            coachIndex = (coachIndex + 1) % (league.CoachesOn(day).Count() + 1);
+            Refresh();
+        }
+
         private void Start()
         {
-            if (league.Training.TryStart(members[memberIndex].Id, league.Training.Plans[planIndex].Id, withCoach, day))
+            if (league.Training.TryStartWithCoach(members[memberIndex].Id, league.Training.PlansOn(day)[planIndex].Id,
+                SelectedCoach()?.Id ?? 0, day))
                 changed();
             Refresh();
         }

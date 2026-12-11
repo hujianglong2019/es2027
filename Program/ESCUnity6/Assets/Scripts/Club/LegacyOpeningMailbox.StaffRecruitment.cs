@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         private const string StaffRecruitmentSubject = "职员招聘结果";
         private readonly Dictionary<Campaign, LegacyOpeningMailGroup> staffRecruitmentGroups = new();
         private RectTransform staffRecruitmentPaper, staffRecruitmentRows;
+        private ScrollRect staffRecruitmentScroll;
         private Transform staffRecruitmentTemplate;
         private GameObject finishStaffRecruitmentDialog;
         private Button finishStaffRecruitment;
@@ -31,7 +32,8 @@ namespace ESportsClub.Club
                 if (!staffRecruitmentGroups.TryGetValue(campaign, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
-                    group.name = "Staff Recruitment Mail";
+                    group.name = league.StaffRecruitment.MethodFor(campaign).Role == LegacyOpeningStaff.Role.Coach
+                        ? "Coach Recruitment Mail" : "Staff Recruitment Mail";
                     var row = (RectTransform)group.transform;
                     row.anchorMin = row.anchorMax = row.pivot = Vector2.up;
                     group.Initialize("转会", () => OpenStaffRecruitmentMail(campaign));
@@ -66,8 +68,19 @@ namespace ESportsClub.Club
         private void CreateStaffRecruitmentPaper()
         {
             staffRecruitmentPaper = CreateMailPaper("Staff Recruitment Result Paper");
+            var viewport = new GameObject("Staff Recruitment Mail Viewport", typeof(RectTransform), typeof(Image),
+                typeof(RectMask2D)).GetComponent<RectTransform>();
+            viewport.SetParent(staffRecruitmentPaper, false);
+            FitBody(viewport);
+            viewport.GetComponent<Image>().color = Color.clear;
+            staffRecruitmentScroll = staffRecruitmentPaper.gameObject.AddComponent<ScrollRect>();
+            staffRecruitmentScroll.viewport = viewport;
+            staffRecruitmentScroll.horizontal = false;
+            staffRecruitmentScroll.movementType = ScrollRect.MovementType.Clamped;
+            staffRecruitmentScroll.scrollSensitivity = 24;
             var panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate(
-                "UI/Club/staff_recruitment_result", staffRecruitmentPaper, "Original Staff Recruitment Result", sender.font).transform;
+                "UI/Club/staff_recruitment_result", viewport, "Original Staff Recruitment Result", sender.font).transform;
+            staffRecruitmentScroll.content = panel;
             panel.Find("msg").GetComponentInChildren<Text>(true).text =
                 "经过许久的招聘，我们获得了以下一些职员的信息，请挑选适合的职员进行进一步谈判";
             staffRecruitmentRows = (RectTransform)panel.Find("Items");
@@ -131,6 +144,7 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(true);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)staffRecruitmentRows.parent);
+            staffRecruitmentScroll.verticalNormalizedPosition = 1;
             finishStaffRecruitment.interactable = !campaign.finished;
             finishStaffRecruitment.GetComponentInChildren<Text>(true).text = campaign.finished ? "确定" : "结束招聘";
             finishStaffRecruitment.transform.GetChild(1).gameObject.SetActive(!campaign.finished);

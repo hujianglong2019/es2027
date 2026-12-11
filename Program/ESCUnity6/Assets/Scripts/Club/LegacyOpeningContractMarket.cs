@@ -554,6 +554,7 @@ namespace ESportsClub.Club
         }
 
         internal long MonthlyPayrollOn(DateTime day) =>
-            AllPlayerMembers.Sum(member => SalaryOn(member, day)) + Coach.Value.MonthlySalary + Observer.Value.MonthlySalary;
+            AllPlayerMembers.Sum(member => SalaryOn(member, day)) +
+            CoachesOn(day).Concat(ObserversOn(day)).Sum(staff => staff.MonthlySalary);
     }
 }

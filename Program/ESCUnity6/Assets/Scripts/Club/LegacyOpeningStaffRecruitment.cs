@@ -6,6 +6,7 @@ using System.Linq;
 using XLua;
 using static ESportsClub.Club.LegacyOpeningConfig;
 using Staff = ESportsClub.Club.LegacyOpeningStaff;
+using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
 using Date = System.DateTime;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
@@ -15,14 +16,24 @@ namespace ESportsClub.Club
     {
         internal sealed class Method
         {
-            internal readonly int Id, Days, Cost, Minimum, Maximum;
+            internal readonly int Id, Days, Cost, Minimum, Maximum, UnlockClaim;
             internal readonly int[] Pool;
             internal readonly string Icon;
+            internal readonly Role Role;
+            internal string Tier => Icon switch { "icon_city" => "城市", "icon_region" => "地区", _ => "全球" };
+            internal string RoleName => Role == Staff.Role.Coach ? "教练" : "分析师";
             private readonly Dictionary<int, int[][]> attitudes = new();
 
             internal Method(int id, LuaTable row, LuaTable responses)
             {
                 Id = id;
+                UnlockClaim = Integer(row, "unlockWay", "CfgStaffRecruit");
+                Role = row.Get<string>("type") switch
+                {
+                    "Coach" => Staff.Role.Coach,
+                    "Observer" => Staff.Role.Observer,
+                    _ => throw new InvalidDataException("Invalid original staff recruitment role.")
+                };
                 Days = Integer(row, "time", "CfgStaffRecruit");
                 Cost = Integer(row, "cost", "CfgStaffRecruit");
                 Minimum = Integer(row, "min", "CfgStaffRecruit");
@@ -30,8 +41,9 @@ namespace ESportsClub.Club
                 Pool = Integers(row, "staffPool", "CfgStaffRecruit");
                 Icon = row.Get<string>("icon");
                 if (Days <= 0 || Cost <= 0 || Minimum <= 0 || Maximum < Minimum || Maximum > Pool.Length ||
-                    Pool.Any(staff => staff <= 0) || Pool.Distinct().Count() != Pool.Length || string.IsNullOrWhiteSpace(Icon))
-                    throw new InvalidDataException("Invalid original city observer recruitment configuration.");
+                    Pool.Any(staff => staff <= 0) || Pool.Distinct().Count() != Pool.Length ||
+                    Icon is not ("icon_city" or "icon_region" or "icon_global"))
+                    throw new InvalidDataException("Invalid original staff recruitment configuration.");
                 responses.ForEach<int, LuaTable>((key, staff) =>
                 {
                     using (staff)
@@ -55,6 +67,7 @@ namespace ESportsClub.Club
         internal sealed class Campaign
         {
             public long started;
+            public int methodId;
             public int[] candidates;
             public bool completed, delivered, read, finished;
 
@@ -65,7 +78,7 @@ namespace ESportsClub.Club
         internal struct Offer
         {
             public long campaign, day;
-            public int staff, salary, seasons, penalty;
+            public int methodId, staff, salary, seasons, penalty;
             public bool accepted;
             internal Date Day => new(day);
         }
@@ -78,50 +91,75 @@ namespace ESportsClub.Club
         private readonly List<Staff.Appointment> hires = new();
         private readonly Dictionary<int, Staff> candidates = new();
 
-        internal Method City => config.Staff.CityRecruitment;
-        internal Campaign Active => campaigns.LastOrDefault(item => !item.completed);
+        internal Method City => Methods.First(method => method.Role == Role.Observer);
+        internal IReadOnlyList<Method> Methods => config.Staff.Recruitment;
+        internal Method MethodFor(Campaign campaign) => FindMethod(campaign.methodId);
+        private Method FindMethod(int id) => id == 0 ? City : Methods.SingleOrDefault(method => method.Id == id);
+        internal Campaign Active => ActiveFor(Role.Observer);
+        internal Campaign ActiveFor(Role role) => campaigns.LastOrDefault(item => !item.completed && MethodFor(item).Role == role);
         internal bool HasPending => campaigns.Any(item => item.delivered && !item.finished);
         internal int Unread => campaigns.Count(item => item.delivered && !item.read);
         internal IEnumerable<Campaign> Visible(Date day) => campaigns.Where(item => item.delivered && EndsOn(item) <= day.Date)
-            .OrderByDescending(item => item.started);
+            .OrderByDescending(item => EndsOn(item)).ThenBy(item => MethodFor(item).Role);
 
         internal LegacyOpeningStaffRecruitment(LegacyOpeningLeague league, LegacyOpeningConfig config, int seed) =>
             (this.league, this.config, this.seed) = (league, config, seed);
 
-        internal Date EndsOn(Campaign campaign) => campaign.Start.AddDays(City.Days);
+        internal Date EndsOn(Campaign campaign) => campaign.Start.AddDays(MethodFor(campaign).Days);
 
-        internal bool CanStart(Date day) => league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && day.Date >= league.OpeningDate &&
-            Active == null && (campaigns.Count == 0 || day.Date >= EndsOn(campaigns[^1])) && league.CanAffordCash(City.Cost);
-
-        internal bool TryStart(Date day)
+        internal bool CanStart(Date day) => CanStartMethod(City, day);
+        internal bool IsAvailable(Method method, Date day)
         {
-            if (!CanStart(day) || !league.TrySpend(City.Cost, day.Date, LegacyOpeningFinanceLedger.Kind.Transfer, "招聘分析师"))
+            var (kind, values) = config.ContractMarketRules.Claim(method.UnlockClaim);
+            return kind == "LeagueIn" && league.StaffLeagueLevel(day) >= int.Parse(values[0], CultureInfo.InvariantCulture);
+        }
+
+        internal string MethodRequirement(Method method) => method.Tier switch
+        {
+            "城市" => "战队进入乙级联赛",
+            "地区" => "战队进入甲级联赛",
+            _ => "战队进入超级联赛"
+        };
+
+        internal bool CanStartMethod(Method method, Date day) => league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
+            day.Date >= league.OpeningDate && ActiveFor(method.Role) == null && IsAvailable(method, day) &&
+            !campaigns.Any(campaign => MethodFor(campaign).Role == method.Role && EndsOn(campaign) > day.Date) &&
+            league.CanAffordCash(method.Cost);
+
+        internal bool TryStart(Date day) => TryStartMethod(City, day);
+
+        internal bool TryStartMethod(Method method, Date day)
+        {
+            if (!CanStartMethod(method, day) ||
+                !league.TrySpend(method.Cost, day.Date, LegacyOpeningFinanceLedger.Kind.Transfer, "招聘" + method.RoleName))
                 return false;
-            campaigns.Add(new Campaign { started = day.Date.Ticks });
+            campaigns.Add(new Campaign { started = day.Date.Ticks, methodId = method.Id });
             return true;
         }
 
         internal void AdvanceThrough(Date day)
         {
             league.SetStaffPayDate(day);
-            var campaign = Active;
-            if (campaign == null || EndsOn(campaign) > day.Date)
-                return;
-            campaign.candidates = DrawCandidates(campaign);
-            campaign.completed = true;
-            campaign.delivered = league.Settings.IsEmailEnabled(Email.StaffRecruitResult);
-            if (campaign.delivered && league.Settings.IsEmailAutoConfirmed(Email.StaffRecruitResult))
-                campaign.read = campaign.finished = true;
+            foreach (var campaign in campaigns.Where(item => !item.completed && EndsOn(item) <= day.Date)
+                .OrderBy(EndsOn).ThenBy(item => MethodFor(item).Role))
+            {
+                campaign.candidates = DrawCandidates(campaign);
+                campaign.completed = true;
+                campaign.delivered = league.Settings.IsEmailEnabled(Email.StaffRecruitResult);
+                if (campaign.delivered && league.Settings.IsEmailAutoConfirmed(Email.StaffRecruitResult))
+                    campaign.read = campaign.finished = true;
+            }
         }
 
         private int[] DrawCandidates(Campaign campaign)
         {
             int day = (campaign.Start - league.OpeningDate).Days;
-            var random = new Random(unchecked(seed * 397 ^ City.Id * 18749 ^ day));
-            int spread = City.Maximum - City.Minimum;
-            int amount = spread == 0 ? City.Minimum : City.Minimum + random.Next() % spread;
-            var employed = league.ObserversOn(EndsOn(campaign)).Select(item => item.Staff.Id).ToHashSet();
-            var pool = City.Pool.Where(id => !employed.Contains(id)).ToList();
+            var method = MethodFor(campaign);
+            var random = new Random(unchecked(seed * 397 ^ method.Id * 18749 ^ day));
+            int spread = method.Maximum - method.Minimum;
+            int amount = spread == 0 ? method.Minimum : method.Minimum + random.Next() % spread;
+            var employed = league.StaffOn(method.Role, EndsOn(campaign)).Select(item => item.Staff.Id).ToHashSet();
+            var pool = method.Pool.Where(id => !employed.Contains(id)).ToList();
             var result = new List<int>(amount);
             while (result.Count < amount && pool.Count > 0)
             {
@@ -135,17 +173,20 @@ namespace ESportsClub.Club
         internal Staff Candidate(int id)
         {
             if (!candidates.TryGetValue(id, out var staff))
-                candidates.Add(id, staff = config.Staff.GenerateRecruit(id, unchecked(seed * 397 ^ id)));
+            {
+                staff = (RoleFor(id) == Role.Coach ? league.GetOriginalStaff(id) : null) ??
+                    config.Staff.GenerateRecruit(id, unchecked(seed * 397 ^ id));
+                candidates.Add(id, staff);
+            }
             return staff;
         }
 
         internal IEnumerable<Staff.Appointment> ActiveHires(Date day) =>
             hires.Where(item => item.StartDate <= day.Date && day.Date < item.EndDate.Date);
 
-        internal Staff.Appointment? HistoricalHire(int id, Date day) =>
-            ActiveHires(day).Where(item => item.Staff.Id == id).Select(item => (Staff.Appointment?)item).FirstOrDefault();
-
-        internal bool IsHired(int id, Date day) => league.ObserversOn(day).Any(item => item.Staff.Id == id);
+        internal Role RoleFor(int id) => Methods.First(method => method.Pool.Contains(id)).Role;
+        internal Staff StaffById(int id) => hires.FirstOrDefault(item => item.Staff.Id == id).Staff;
+        internal bool IsHired(int id, Date day) => league.StaffOn(RoleFor(id), day).Any(item => item.Staff.Id == id);
 
         internal float[] Options(int clause) => config.Contracts.FreeAgentOffers.Choices[clause];
 
@@ -163,18 +204,25 @@ namespace ESportsClub.Club
             if (report == null || !campaigns.Contains(report) || !report.delivered || report.finished ||
                 EndsOn(report) > day.Date || report.candidates == null || !report.candidates.Contains(id) || IsHired(id, day))
                 return "当前无法签约。";
-            int capacity = league.StaffObserverCapacity(day);
-            if (league.ObserversOn(day).Count() >= capacity)
-                return "分析师席位已满。";
+            var method = MethodFor(report);
+            if (league.StaffOn(method.Role, day).Count() >= league.StaffCapacity(method.Role, day))
+                return method.RoleName + "席位已满。";
             var staff = Candidate(id);
-            int level = league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(day)).Level;
+            if (!MeetsTeamClaims(staff, day))
+                return "俱乐部未达到职员的联赛要求。";
+            return Patience(staff, day) <= 0 ? "谈判耐心已用尽。" : "";
+        }
+
+        private bool MeetsTeamClaims(Staff staff, Date day)
+        {
+            int level = league.StaffLeagueLevel(day);
             foreach (int requirement in staff.TeamClaims)
             {
                 var (type, values) = config.ContractMarketRules.Claim(requirement);
                 if (type != "LeagueIn" || level < int.Parse(values[0], CultureInfo.InvariantCulture))
-                    return "俱乐部未达到职员的联赛要求。";
+                    return false;
             }
-            return Patience(staff, day) <= 0 ? "谈判耐心已用尽。" : "";
+            return true;
         }
 
         internal bool TryOffer(Campaign report, int id, int salary, int seasons, int penalty, Date day)
@@ -183,7 +231,7 @@ namespace ESportsClub.Club
                 return false;
             var staff = Candidate(id);
             bool accepted = Accepts(staff, salary, seasons, penalty);
-            offers.Add(new Offer { campaign = report.started, day = day.Date.Ticks, staff = id,
+            offers.Add(new Offer { campaign = report.started, methodId = MethodFor(report).Id, day = day.Date.Ticks, staff = id,
                 salary = salary, seasons = seasons, penalty = penalty, accepted = accepted });
             if (accepted)
             {
@@ -229,32 +277,38 @@ namespace ESportsClub.Club
             if (saved == null)
                 return;
             Date previous = league.OpeningDate;
+            var nextByRole = new Dictionary<Role, Date>();
             foreach (var item in saved.campaigns ?? Array.Empty<Campaign>())
             {
-                if (item == null || item.Start != item.Start.Date || item.Start < previous || item.Start > day.Date ||
+                var method = item == null ? null : FindMethod(item.methodId);
+                if (method == null || item.Start != item.Start.Date || item.Start < previous || item.Start > day.Date ||
+                    item.Start < nextByRole.GetValueOrDefault(method.Role, league.OpeningDate) ||
+                    (item.methodId != 0 && !IsAvailable(method, item.Start)) ||
                     item.completed != (EndsOn(item) <= day.Date) ||
                     (item.completed ? item.candidates == null : (item.candidates?.Length ?? 0) != 0) ||
                     (item.delivered && !item.completed) || (item.finished && !item.read) ||
                     (item.read && !item.delivered) ||
-                    (item.candidates != null && (item.candidates.Length > City.Maximum ||
-                        item.candidates.Any(id => !City.Pool.Contains(id)) || item.candidates.Distinct().Count() != item.candidates.Length)))
+                    (item.candidates != null && (item.candidates.Length > method.Maximum ||
+                        item.candidates.Any(id => !method.Pool.Contains(id)) || item.candidates.Distinct().Count() != item.candidates.Length)))
                     throw new InvalidDataException("Invalid saved staff recruitment campaign.");
                 campaigns.Add(item);
-                previous = EndsOn(item);
-                league.PostCash(item.Start, LegacyOpeningFinanceLedger.Kind.Transfer, -City.Cost, "招聘分析师");
+                nextByRole[method.Role] = EndsOn(item);
+                previous = item.Start;
+                league.PostCash(item.Start, LegacyOpeningFinanceLedger.Kind.Transfer, -method.Cost, "招聘" + method.RoleName);
             }
 
             previous = league.OpeningDate;
             foreach (var item in saved.offers ?? Array.Empty<Offer>())
             {
-                var report = campaigns.FirstOrDefault(entry => entry.started == item.campaign);
+                var method = FindMethod(item.methodId);
+                var report = campaigns.FirstOrDefault(entry => entry.started == item.campaign && MethodFor(entry) == method);
                 if (report == null || !report.delivered || item.Day != item.Day.Date || item.Day < previous ||
                     item.Day < EndsOn(report) || item.Day > day.Date || report.candidates?.Contains(item.staff) != true ||
                     !ValidOptions(item.salary, item.seasons, item.penalty))
                     throw new InvalidDataException("Invalid saved staff offer.");
                 var staff = Candidate(item.staff);
-                if (Patience(staff, item.Day) <= 0 || IsHired(item.staff, item.Day) ||
-                    league.ObserversOn(item.Day).Count() >= league.StaffObserverCapacity(item.Day) ||
+                if (Patience(staff, item.Day) <= 0 || IsHired(item.staff, item.Day) || !MeetsTeamClaims(staff, item.Day) ||
+                    league.StaffOn(method.Role, item.Day).Count() >= league.StaffCapacity(method.Role, item.Day) ||
                     item.accepted != Accepts(staff, item.salary, item.seasons, item.penalty))
                     throw new InvalidDataException("A saved staff offer cannot be settled.");
                 offers.Add(item);
@@ -272,25 +326,63 @@ namespace ESportsClub.Club
             staffRecruitment ??= new LegacyOpeningStaffRecruitment(this, config, gameSeed);
         internal LegacyOpeningStaffRecruitment.Saved CaptureStaffRecruitment() => staffRecruitment?.Capture();
 
-        internal int StaffObserverCapacity(Date day)
+        internal int StaffLeagueLevel(Date day) =>
+            LeagueOptions.Single(option => option.Id == GetEnrolledLeagueId(day)).Level;
+
+        internal bool ReachedStaffLeagueLevel(Date day, int level)
         {
-            IEnumerable<PlayerFixture> settled = GameType == Game.MOBA
-                ? matchResults.Keys : fpsPlayerResults.Keys;
-            return settled.Count(item => item.Date.Date <= day.Date) >= 3 ? 2 : 1;
+            for (Date date = day.Date; date >= OpeningDate; date = GetCareerSeasonStart(date).AddDays(-1))
+            {
+                if (StaffLeagueLevel(date) >= level)
+                    return true;
+            }
+            return false;
         }
 
-        internal IEnumerable<Staff.Appointment> ObserversOn(Date day)
+        internal int StaffObserverCapacity(Date day) => StaffCapacity(Role.Observer, day);
+        internal int StaffCapacity(Role role, Date day) => Enumerable.Range(0, role == Role.Coach ? 2 : 5)
+            .Count(index => IsStaffSlotUnlocked(role, index, day));
+
+        internal bool IsStaffSlotUnlocked(Role role, int index, Date day)
         {
-            if (Observer is { } primary)
+            if (index == 0)
+                return true;
+            if (role == Role.Coach)
+                return index == 1 && openingCups.Values.Any(cup => cup.Entered && cup.IsCityCup &&
+                    cup.LastDay.Date <= day.Date && cup.FinalRank() == 1);
+            return index switch
+            {
+                1 => GameType == Game.MOBA ? matchResults.Keys.Count(item => item.Date.Date <= day.Date) >= 3 :
+                    fpsPlayerResults.Keys.Count(item => item.Date.Date <= day.Date) >= 3,
+                2 => GameType == Game.MOBA ? matchResults.Values.Count(item => item.Fixture.Date.Date <= day.Date &&
+                    item.WinnerTeamId == PlayerTeam.Id) >= 5 : fpsPlayerResults.Values.Count(item =>
+                        item.Fixture.Date.Date <= day.Date && item.WinnerTeamId == PlayerTeam.Id) >= 5,
+                3 => ReachedStaffLeagueLevel(day, 3),
+                4 => ReachedStaffLeagueLevel(day, 4),
+                _ => false
+            };
+        }
+
+        internal IEnumerable<Staff.Appointment> StaffOn(Role role, Date day)
+        {
+            if ((role == Role.Coach ? Coach : Observer) is { } primary)
                 yield return primary;
             if (staffRecruitment != null)
-                foreach (var appointment in staffRecruitment.ActiveHires(day))
+                foreach (var appointment in staffRecruitment.ActiveHires(day)
+                    .Where(item => staffRecruitment.RoleFor(item.Staff.Id) == role))
                     yield return appointment;
         }
+
+        internal IEnumerable<Staff.Appointment> ObserversOn(Date day) => StaffOn(Role.Observer, day);
+        internal IEnumerable<Staff.Appointment> CoachesOn(Date day) => StaffOn(Role.Coach, day);
+        internal Date StaffDate => staffPayDate == default ? OpeningDate : staffPayDate;
+        internal Staff GetOriginalStaff(int id) => coaches.Concat(observers).FirstOrDefault(staff => staff.Id == id);
+        internal Staff TrainingCoach(int id) => id == 0 ? null : Coach?.Staff.Id == id ? Coach.Value.Staff : staffRecruitment?.StaffById(id);
 
         internal void SetStaffPayDate(Date day) => staffPayDate = day.Date;
 
         internal Staff.Appointment? ObserverOn(int id, Date day) => id == 0 || id == Observer?.Staff.Id
-            ? Observer : staffRecruitment?.HistoricalHire(id, day);
+            ? Observer : ObserversOn(day).Where(item => item.Staff.Id == id)
+                .Select(item => (Staff.Appointment?)item).FirstOrDefault();
     }
 }

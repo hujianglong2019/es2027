@@ -16,10 +16,222 @@ namespace ESportsClub.Editor
     {
         [MenuItem("Tools/ESports Club/Validate Observer Recruitment")]
         public static void Run() => LegacyOpeningRegularSeasonValidation.ValidateStaffRecruitment();
+
+        [MenuItem("Tools/ESports Club/Validate Coach and Recruitment Tiers")]
+        public static void RunCoach() => LegacyOpeningRegularSeasonValidation.ValidateCoachRecruitment();
+
+        [MenuItem("Tools/ESports Club/Validate Higher Staff Recruitment Tiers")]
+        public static void RunOptions() => LegacyOpeningRegularSeasonValidation.ValidateStaffRecruitmentTiers();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        internal static void ValidateStaffRecruitmentTiers()
+        {
+            var league = CreateLeague();
+            league = ValidateStaffTier(league, league.OpeningDate, 2);
+            SettleControlledSeason(league, league.RegularFixtures, 1);
+            var (promoted, july) = Reload(league, league.NextSeasonStartDate);
+            promoted = ValidateStaffTier(promoted, july, 3);
+            SettleControlledSeason(promoted, promoted.GetNextSeasonFixtures(july), 1);
+            var (superLeague, january) = Reload(promoted, promoted.WinterSeasonStartDate);
+            ValidateStaffTier(superLeague, january, 4);
+
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("Recruiting Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var fps = new LegacyOpeningLeague(config, identity, gameSeed: 1729, unitySeed: 1729);
+            fps.SelectLeague(config.LeagueId);
+            fps.ConfirmTeam();
+            fps = ValidateStaffTier(fps, fps.OpeningDate, 2);
+            var summer = fps.NextSeasonStartDate;
+            DateTime winter = new(2018, 1, 1);
+            for (DateTime day = fps.OpeningDate; day <= winter; day = day.AddDays(1))
+            {
+                fps.AdvanceAiMatchesThrough(day);
+                InvokeRetirement(fps, "AdvancePromotionThrough", day);
+                var next = fps.GetDuePlayerFixture(day, _ => false);
+                if (next != null)
+                    Require(fps.TryRecordFpsMatch(next, 443, 16, 9), "The official FPS fixture must accept the controlled win.");
+                if (day == summer)
+                    fps = ValidateStaffTier(fps, day, 3);
+            }
+            ValidateStaffTier(fps, winter, 4);
+            Debug.Log("Staff tiers passed: original promotions in both games, rank gates, cash, duration, candidate pools and v1.");
+        }
+
+        private static LegacyOpeningLeague ValidateStaffTier(LegacyOpeningLeague league, DateTime posted, int level)
+        {
+            var model = RetireProperty(league, "StaffRecruitment");
+            var options = ((IEnumerable)RetireProperty(model, "Methods")).Cast<object>().ToArray();
+            Require(options.Length == 6, "Both jobs must report the original three recruitment tiers.");
+            foreach (var option in options)
+            {
+                int cost = (int)RecruitmentField(option, "Cost");
+                int tier = cost == 3000 ? 2 : cost == 8000 ? 3 : cost == 15000 ? 4 : 0;
+                Require(tier != 0 && (int)RecruitmentField(option, "Days") == (tier - 1) * 2 &&
+                    (bool)InvokeRetirement(model, "IsAvailable", option, posted) == (level >= tier),
+                    "The campaign rules, charges and actual league gates must agree for each game.");
+            }
+            var selected = options.Where(option => (int)RecruitmentField(option, "Cost") ==
+                (level == 2 ? 3000 : level == 3 ? 8000 : 15000)).ToArray();
+            long funds = league.Balance;
+            foreach (var option in selected)
+                Require((bool)InvokeRetirement(model, "TryStartMethod", option, posted),
+                    "An eligible league must be able to post both campaigns.");
+            int charge = selected.Sum(option => (int)RecruitmentField(option, "Cost"));
+            var due = posted.AddDays((level - 1) * 2);
+            InvokeRetirement(model, "AdvanceThrough", due.AddDays(-1));
+            Require(!(bool)RetireProperty(model, "HasPending"), "No new campaign should deliver before the configured duration.");
+            InvokeRetirement(model, "AdvanceThrough", due);
+            var (restored, _) = Reload(league, due);
+            var recovered = RetireProperty(restored, "StaffRecruitment");
+            var reports = ((IEnumerable)InvokeRetirement(recovered, "Visible", due)).Cast<object>()
+                .Where(report => new DateTime((long)RecruitmentField(report, "started")) == posted.Date).ToArray();
+            Require(reports.Length == 2 && restored.Balance == funds - charge,
+                "Both roles must recover their notices and the correct original charge.");
+            foreach (var report in reports)
+            {
+                var method = InvokeRetirement(recovered, "MethodFor", report);
+                var pool = (int[])RecruitmentField(method, "Pool");
+                var candidates = (int[])RecruitmentField(report, "candidates");
+                Require(candidates.Length >= (int)RecruitmentField(method, "Minimum") &&
+                    candidates.Length < (int)RecruitmentField(method, "Maximum") &&
+                    candidates.Distinct().Count() == candidates.Length && candidates.All(pool.Contains),
+                    "Candidate draws must preserve each original method's distinct pool and exclusive maximum.");
+                foreach (int candidate in candidates)
+                    Require(((Staff)InvokeRetirement(recovered, "Candidate", candidate)).Abilities.Count > 0,
+                        "The actual candidate identity and attributes must resolve in every original pool.");
+                Require((bool)InvokeRetirement(recovered, "Finish", report), "Each completed hiring report must allow a reply.");
+            }
+            return restored;
+        }
+
+        internal static void ValidateCoachRecruitment()
+        {
+            const int cityCup = 6;
+            var league = CreateLeague();
+            var coachRole = Staff.Role.Coach;
+            var model = RetireProperty(league, "StaffRecruitment");
+            Require((int)InvokeRetirement(league, "StaffCapacity", coachRole, league.OpeningDate) == 1,
+                "The original second coach slot must start locked.");
+            foreach (var game in league.FriendlyFixtures)
+                SettleStaffFixture(league, game.Date);
+            var registration = new DateTime(2017, 2, 1);
+            RegisterRegionalCup(league, registration, cityCup);
+            var competitionDay = RegionalCupFirstMatch(league, 2017, cityCup).Date;
+            OpenRegionalCupRound(league, competitionDay);
+            PlayRegionalGame(league, competitionDay, native: false, win: true);
+            Require((int)InvokeRetirement(league, "StaffCapacity", coachRole, competitionDay) == 1,
+                "Winning the first round of a city cup must not unlock the seat.");
+            PlayRegionalGame(league, competitionDay, native: false, win: true);
+            DateTime posted = competitionDay.AddDays(1);
+            Require((int)InvokeRetirement(league, "StaffCapacity", coachRole, posted) == 2,
+                "The real city cup champion must unlock the second seat.");
+
+            var canvas = new GameObject("Staff Coach QA", typeof(Canvas), typeof(GraphicRaycaster));
+            try
+            {
+                var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
+                home.gameObject.SetActive(true);
+                if (!Application.isPlaying)
+                    InvokeRetirement(home, "Awake");
+                SetStaffHome(home, league, posted);
+                InvokeRetirement(home, "CreateNavigation");
+                InvokeRetirement(home, "OpenManagerStaff");
+                SaleButton(home, "Open Coach Recruitment").onClick.Invoke();
+                Require(!SaleButton(home, "Select Regional Coach Recruitment").interactable &&
+                    !SaleButton(home, "Select Global Coach Recruitment").interactable,
+                    "The three original tiers must be visible but the higher methods require the real league tiers.");
+                SaleButton(home, "Select City Coach Recruitment").onClick.Invoke();
+                SaleButton(home, "Post Coach Recruitment").onClick.Invoke();
+                long beforePosting = league.Balance;
+                SaleButton(home, "Confirm Staff Recruitment Expense").onClick.Invoke();
+                SaleButton(home, "Open City Observer Recruitment").onClick.Invoke();
+                SaleButton(home, "Select City Observer Recruitment").onClick.Invoke();
+                SaleButton(home, "Post City Observer Recruitment").onClick.Invoke();
+                SaleButton(home, "Confirm Staff Recruitment Expense").onClick.Invoke();
+                Require(league.Balance == beforePosting - 6000,
+                    "Both distinct roles must permit original parallel city searches and charge only once each.");
+                SaleButton(home, "Close Staff Center").onClick.Invoke();
+
+                var (restored, _) = Reload(league, posted.AddDays(1));
+                league = restored;
+                model = RetireProperty(league, "StaffRecruitment");
+                Require(InvokeRetirement(model, "ActiveFor", Staff.Role.Coach) != null &&
+                    InvokeRetirement(model, "ActiveFor", Staff.Role.Observer) != null &&
+                    league.Balance == beforePosting - 6000, "Parallel campaigns must round-trip independently through v1.");
+                var delivery = posted.AddDays(2);
+                InvokeRetirement(model, "AdvanceThrough", delivery);
+                SetStaffHome(home, league, delivery);
+                var mailbox = TestStaffMailbox(home);
+                mailbox.Show(league, delivery);
+                var coachMail = mailbox.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                    .Single(group => group.name == "Coach Recruitment Mail");
+                InvokeRetirement(coachMail, "Open");
+                var campaign = ((IEnumerable)InvokeRetirement(model, "Visible", delivery)).Cast<object>()
+                    .Single(item => (Staff.Role)RecruitmentField(InvokeRetirement(model, "MethodFor", item), "Role") == coachRole);
+                var candidates = (int[])RecruitmentField(campaign, "candidates");
+                Require(candidates.Length == 2 && candidates.All(id => id is >= 10001 and <= 10010 && id != league.Coach.Value.Staff.Id),
+                    "City coaching must draw two available people from the original city coach pool.");
+                mailbox.GetComponentsInChildren<Button>().First(button => button.name == "Open Staff Candidate Contract").onClick.Invoke();
+                var salary = StaffDropdown(home, "Staff Contract Salary");
+                var seasons = StaffDropdown(home, "Staff Contract Duration");
+                var penalty = StaffDropdown(home, "Staff Contract Penalty");
+                salary.value = salary.options.Count - 1;
+                seasons.value = RecruitAttitude(model, candidates[0]) == 3 ? 0 : seasons.options.Count - 1;
+                penalty.value = penalty.options.Count - 1;
+                SaleButton(home, "Submit Staff Contract").onClick.Invoke();
+                SaleButton(home, "Acknowledge Staff Signing").onClick.Invoke();
+                SaleButton(mailbox, "Finish Staff Recruitment").onClick.Invoke();
+                SaleButton(mailbox, "Confirm Finish Staff Recruitment").onClick.Invoke();
+                var coaches = ((IEnumerable)InvokeRetirement(league, "CoachesOn", delivery)).Cast<Staff.Appointment>().ToArray();
+                Require(coaches.Length == 2 && coaches[1].Staff.Id == candidates[0] &&
+                    (bool)RetireProperty(model, "HasPending"),
+                    "Only the replied coach mail should close, leaving the independent analyst result pending.");
+                var training = RetireProperty(league, "Training");
+                var plans = ((IEnumerable)InvokeRetirement(training, "PlansOn", delivery)).Cast<object>().ToArray();
+                var plansById = plans.Select(plan => (int)RecruitmentField(plan, "Id")).ToHashSet();
+                Require(coaches[1].Staff.TrainingPlans.Count > 0 &&
+                    coaches[1].Staff.TrainingPlans.All(plan => plansById.Contains(plan.Id)),
+                    "The hired coach's original techniques must appear in the available training plans.");
+                int trainee = 0, planId = 0;
+                foreach (var member in league.Teams.Single(team => team.Id == coaches[0].TeamId).Members)
+                {
+                    var available = plansById.FirstOrDefault(id =>
+                        (string)InvokeRetirement(training, "StartBlockWithCoach", member.Id, id, coaches[1].Staff.Id, delivery) == "");
+                    if (available != 0)
+                    {
+                        trainee = member.Id;
+                        planId = available;
+                        break;
+                    }
+                }
+                Require(planId != 0 && (bool)InvokeRetirement(training, "TryStartWithCoach", trainee, planId, coaches[1].Staff.Id, delivery),
+                    "The second coach must be selectable for a real eligible course.");
+                long monthly = (long)InvokeRetirement(league, "MonthlyPayrollOn", delivery);
+                (league, _) = Reload(league, delivery);
+                var course = InvokeRetirement(RetireProperty(league, "Training"), "GetActive", trainee);
+                Require((int)RetireProperty(course, "CoachId") == coaches[1].Staff.Id &&
+                    (long)InvokeRetirement(league, "MonthlyPayrollOn", delivery) == monthly &&
+                    league.Balance == beforePosting - 6000,
+                    "The signed coach, wage, campaign fee and assigned course must survive the same v1 checkpoint.");
+                DateTime monthEnd = new(delivery.Year, delivery.Month, DateTime.DaysInMonth(delivery.Year, delivery.Month));
+                var payroll = RetireProperty(league, "Payroll");
+                InvokeRetirement(payroll, "ProcessDay", monthEnd);
+                var statement = ((IEnumerable)InvokeRetirement(payroll, "VisibleStatements", monthEnd)).Cast<object>().Single();
+                var salaries = ((IEnumerable)RetireProperty(statement, "Salaries")).Cast<object>();
+                Require(salaries.Any(line => (string)RecruitmentField(line, "name") == coaches[1].Staff.Name &&
+                    (long)RecruitmentField(line, "salary") == coaches[1].MonthlySalary) &&
+                    (long)RetireProperty(statement, "Amount") == monthly,
+                    "The actual month-end wage statement must contain the named second coach and their agreed wage.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+            }
+            Debug.Log("Coach recruitment passed: actual city cup, original controls and 302, two campaigns, wage, training and v1.");
+        }
+
         internal static void ValidateStaffRecruitment()
         {
             var league = CreateLeague();
@@ -108,7 +320,11 @@ namespace ESportsClub.Editor
                 var statement = ((IEnumerable)InvokeRetirement(payroll, "VisibleStatements", payrollDay)).Cast<object>().Single();
                 Require((long)RetireProperty(statement, "Amount") == (long)RetireProperty(league, "MonthlyPayroll"),
                     "The staff appointment and the month-end payroll must share the agreed salary.");
-                var (restored, _) = Reload(league, payrollDay);
+                var checkpoint = InvokeRetirement(league, "CaptureCheckpoint", payrollDay);
+                string oldFormat = JsonUtility.ToJson(checkpoint).Replace("\"methodId\":1,", "");
+                Require(!oldFormat.Contains("\"methodId\""), "This replay must represent the previous analyst-only v1 format.");
+                var decoded = JsonUtility.FromJson(oldFormat, checkpoint.GetType());
+                var (restored, _) = ((LegacyOpeningLeague, DateTime))InvokeRetirement(decoded, "Restore");
                 var restoredObserver = ((IEnumerable)InvokeRetirement(restored, "ObserversOn", signing)).Cast<Staff.Appointment>().Last();
                 Require(restoredObserver.Staff.Id == pool[0] && restoredObserver.MonthlySalary == observers[1].MonthlySalary &&
                     restored.Balance == before - 3000 &&
