@@ -8,7 +8,7 @@ namespace ESportsClub.Club
         internal const string SettlementLevelUpAction = "SettlementLevelUp";
         private const string AllocatePointsAction = "QualifierAllocatePoints";
 
-        internal enum AllocationSource { None, Training, OpeningMatch, FriendlyMatch, AprilPreliminary, MayKnockout, Ladder, MayAcGame, MayStream }
+        internal enum AllocationSource { None, Training, OpeningMatch, FriendlyMatch, AprilPreliminary, MayKnockout, Ladder, MayAcGame, MayStream, JuneIBox }
 
         [Serializable]
         internal struct AbilityAllocationProgress
@@ -107,7 +107,7 @@ namespace ESportsClub.Club
             {
                 case AllocationSource.Training:
                     if (save.node is "calendar:train:stamina" or "calendar:train:end03" && save.calendar.training.settled)
-                        return Training.plan.exp * (HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||
+                        return TrainingPlanFor(save.calendar.training.plan).exp * (HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||
                             HasMayTrainingAward(save, save.calendar.dayOffset, 0) ? 1.8f : 1f);
                     return (save.node is "training:stamina" or "training:end03" && save.training.settled) ||
                         (save.node is "morning3:stamina" or "morning3:end03" && save.morningTraining.settled) ? Training.plan.exp : 0f;
@@ -123,6 +123,8 @@ namespace ESportsClub.Club
                     return QualifierExperience(save.may.knockout, 0);
                 case AllocationSource.MayAcGame when save.node == MayAcGameWin:
                     return QualifierExperience(save.may.acGame, 0);
+                case AllocationSource.JuneIBox when save.node == JuneIBoxWin:
+                    return QualifierExperience(save.may.june.ibox, 0);
                 case AllocationSource.MayStream when save.node == MayStreamTrainingReceipt && save.may.stream.trainingPaid:
                     return MayStreamTrainingExperience;
                 case AllocationSource.Ladder when save.node == "evening3:free" &&

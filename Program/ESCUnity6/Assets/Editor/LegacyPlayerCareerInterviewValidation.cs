@@ -349,6 +349,22 @@ namespace ESportsClub.Editor
                     "Confirming the visible official lineup must persist the correct pre-draft route.");
                 Debug.Log("Original May 23 stream and May 27 ACGame Play Mode passed, including real pointer clicks, reward and lineup reload.");
 
+                LegacyPlayerCareerJuneValidation.WriteAdvancedPlanSlot(directory);
+                OpenSlot();
+                yield return null;
+                Require(Read<DateTime>(Career(), "Date") == new DateTime(2017, 6, 2) &&
+                    host.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Select Player Career Training Plan ", StringComparison.Ordinal)) == 3,
+                    "The original training panel must show both ladder plans beside the starting plan.");
+                PointerClick("Select Player Career Training Plan 10301");
+                PointerClick("Confirm Player Career Training Plan");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("action") == "TrainingHero" &&
+                    Read<int>(Read<object>(Career(), "ActiveCareerTrainingPlan"), "id") == 10301,
+                    "A genuine pointer must select and confirm the original 4250 plan and load the same plan in hero selection.");
+                Debug.Log("June training plans Play Mode passed with original cards and pointer-confirmed plan on reload.");
+
                 object Career() => Read<object>(view, "career");
                 string Node(string field) => Read<string>(Read<object>(Career(), "Node"), field);
                 int Roll() => Read<int>(Read<object>(Read<object>(Career(), "current"), "interview"), "roll");

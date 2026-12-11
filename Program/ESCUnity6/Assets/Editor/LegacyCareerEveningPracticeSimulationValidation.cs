@@ -123,6 +123,8 @@ namespace ESportsClub.Editor
                     float pressure = (float)Read(reloaded, "Stress");
                     if (id == 101)
                     {
+                        Do(reloaded, "TryAdvanceEveningCalendar");
+                        ReachEvening(reloaded);
                         var repeat = OpenMatch(reloaded, Prepare(reloaded, id, 8130));
                         var repeatMap = (LegacyMobaBattlefield)Read(repeat, "Battlefield");
                         var repeatPlayer = repeatMap.GetPlayers(0).Cast<LegacyMobaHeroActor>().Single(hero => hero.MemberId == 0);
@@ -174,6 +176,9 @@ namespace ESportsClub.Editor
         {
             for (int action = 0; action < 50; action++)
             {
+                if ((bool)Read(career, "HasPendingSettlementAllocation") &&
+                    LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career))
+                    continue;
                 var node = Read(career, "Node");
                 string id = (string)node.GetType().GetField("id", Instance).GetValue(node);
                 if (id == "evening3:free")
@@ -185,6 +190,7 @@ namespace ESportsClub.Editor
                     case "PracticeNextMorning":
                     case "PracticeNextNoon":
                     case "PracticeNextEvening": Do(career, "ContinueThirdDayTransition"); break;
+                    case "CareerCalendarTransition": Do(career, "TryContinueCareerCalendarTransition"); break;
                     case "TrainingPlan": Do(career, "ChooseTrainingPlan", 10001); break;
                     case "TrainingHero": Do(career, "ChooseTrainingHero", 28); break;
                     case "TrainingResult": Do(career, "SettleTraining"); break;

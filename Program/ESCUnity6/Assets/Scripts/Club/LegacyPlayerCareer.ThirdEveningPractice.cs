@@ -41,7 +41,7 @@ namespace ESportsClub.Club
             id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes).Concat(MayKnockoutMatchNodes).Concat(MayAcGameMatchNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes).Concat(MayKnockoutMatchNodes).Concat(MayAcGameMatchNodes).Concat(JuneIBoxMatchNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
@@ -65,6 +65,8 @@ namespace ESportsClub.Club
                 return QualifierOpponent;
             if (id == AprilPrelimOpponentId)
                 return AprilPrelimSource.Value;
+            if (id == JuneIBoxOpponentId)
+                return JuneSource.Value.opponent;
             if (id == MayAcGameOpponentId)
                 return MayNextOpponent.Value.opponent;
             if (id == MayKnockoutOpponentId)
@@ -222,6 +224,7 @@ namespace ESportsClub.Club
 
             var rewardState = UnlockThirdEvening(default);
             rewardState.mayUnlocked = save.thirdEvening.mayUnlocked;
+            rewardState.juneUnlocked = save.thirdEvening.juneUnlocked;
             var distinctSeeds = new HashSet<int>();
             var allowed = Original.roster.Append(0).ToHashSet();
             int previousLadderGames = 0;
@@ -230,13 +233,14 @@ namespace ESportsClub.Club
             {
                 if (receipt.priorLadderGames < previousLadderGames ||
                     receipt.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
-                    receipt.dayOffset < 0 || receipt.dayOffset == QualifierDayOffset || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
+                    receipt.dayOffset < 0 || receipt.dayOffset is QualifierDayOffset or AprilPrelimDay or MayKnockoutDay or MayAcGameDay or JuneIBoxDay || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
                     receipt.dayOffset > 0 && receipt.dayOffset == previousDay)
                     return false;
                 previousLadderGames = receipt.priorLadderGames;
                 previousDay = receipt.dayOffset;
                 if (!AllEveningPracticeTeams.Any(team => team.id == receipt.opponent) ||
                     receipt.dayOffset < MayInterviewDay && MaySource.Value.practiceTeams.Any(team => team.id == receipt.opponent) ||
+                    receipt.dayOffset < JuneLadderDay && JuneSource.Value.practiceTeams.Any(team => team.id == receipt.opponent) ||
                     receipt.seed <= 0 || !distinctSeeds.Add(receipt.seed) ||
                     receipt.starters == null || receipt.starters.Length != 5 ||
                     !receipt.starters.All(allowed.Contains) || receipt.starters.Distinct().Count() != 5 ||

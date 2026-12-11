@@ -81,13 +81,13 @@ namespace ESportsClub.Club
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/draft_roles").text).roles);
         private static readonly Lazy<SourceRole[]> PreliminaryRoles = new(() =>
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/preliminary_roles").text).roles);
-        internal static Talent QualifierTalent(uint id) => QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles).SelectMany(role => role.talents)
+        internal static Talent QualifierTalent(uint id) => QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles).Concat(LegacyPlayerCareer.JuneDraftRoles).SelectMany(role => role.talents)
             .FirstOrDefault(talent => talent.id == id);
 
         private static Dictionary<int, SourceRole> roleCatalog;
         internal static SourceRole GetRole(int id) => (roleCatalog ??= Original.roles.Concat(
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Practice/evening_draft").text).roles)
-            .Concat(QualifierRoles.Value).Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles)
+            .Concat(QualifierRoles.Value).Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles).Concat(LegacyPlayerCareer.JuneDraftRoles)
             .ToDictionary(role => role.id))[id];
 
         internal static IReadOnlyList<Decision> Play(int seed, IReadOnlyList<int> lineup, int playerRoleId, int turns) =>

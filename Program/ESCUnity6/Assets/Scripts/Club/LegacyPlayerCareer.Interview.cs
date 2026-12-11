@@ -60,7 +60,7 @@ namespace ESportsClub.Club
 
         private static bool IsInterviewNode(string node) => node.StartsWith("interview:", StringComparison.Ordinal);
         private static bool IsSalaryNode(string node) => node.StartsWith("salary:", StringComparison.Ordinal);
-        private static bool IsInterviewDay(int day) => day is InterviewDayOffset or MayInterviewDay or MaySecondInterviewDay;
+        private static bool IsInterviewDay(int day) => day is InterviewDayOffset or MayInterviewDay or MaySecondInterviewDay or JuneInterviewDay;
         private static bool IsSalaryDay(int day) => day is SalaryDayOffset or MaySalaryDay;
 
         internal bool IsInterviewNarrative => Node is InterviewNode || IsSalaryNode(Node.id);
@@ -71,7 +71,7 @@ namespace ESportsClub.Club
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
 
         private static int TotalCareerFans(Checkpoint save) => InterviewReward(save, InterviewDayOffset).Fans +
-            StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans;
+            StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans + InterviewReward(save, JuneInterviewDay).Fans;
 
         private static int SalaryForFans(int fans) => Original.salary +
             Array.FindLastIndex(FanSalaryThresholds, threshold => fans >= threshold) * 100;
@@ -98,7 +98,9 @@ namespace ESportsClub.Club
                 return ref save.interview;
             if (day == MayInterviewDay)
                 return ref save.may.interview;
-            return ref save.may.secondInterview;
+            if (day == MaySecondInterviewDay)
+                return ref save.may.secondInterview;
+            return ref save.may.june.interview;
         }
 
         private bool StartCareerInterview()
@@ -194,7 +196,7 @@ namespace ESportsClub.Club
             if ((IsInterviewNode(save.node) && !IsInterviewDay(day)) ||
                 (IsSalaryNode(save.node) && (!IsSalaryDay(day) || save.node == "salary:pay")) ||
                 !ValidScheduledInterview(save, InterviewDayOffset) || !ValidScheduledInterview(save, MayInterviewDay) ||
-                !ValidScheduledInterview(save, MaySecondInterviewDay) || save.salaryPaid != SalaryPostedBy(save, SalaryDayOffset))
+                !ValidScheduledInterview(save, MaySecondInterviewDay) || !ValidScheduledInterview(save, JuneInterviewDay) || save.salaryPaid != SalaryPostedBy(save, SalaryDayOffset))
                 return false;
             return SalaryPostedBy(save, MaySalaryDay)
                 ? save.may.salaryFans >= 0 && save.may.salaryPaidAmount == SalaryForFans(save.may.salaryFans) &&

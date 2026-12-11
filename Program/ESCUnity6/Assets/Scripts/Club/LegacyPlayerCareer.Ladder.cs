@@ -142,7 +142,7 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal static IEnumerable<ThirdEveningReward> RewardsFromFlags(int flags) => ExtendedLadderGoals.Value
+        internal static IEnumerable<ThirdEveningReward> RewardsFromFlags(int flags) => JuneLadderGoals.Value
             .Where((_, index) => (flags & (1 << index)) != 0)
             .SelectMany(goal => goal.rewards);
 
@@ -162,7 +162,7 @@ namespace ESportsClub.Club
             if (ladder.attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt)) && history.Length == 0)
                 return true;
             bool trainedToday = save.calendar.dayOffset > 0 ? save.calendar.training.charged : save.morningTraining.charged;
-            int trainingStamina = trainedToday ? Training.plan.stamina : 0;
+            int trainingStamina = trainedToday ? TrainingPlanFor(save.calendar.dayOffset > 0 ? save.calendar.training.plan : save.morningTraining.plan).stamina : 0;
             int playedToday = history.Length - save.calendar.ladderBaseline;
             int trainedDailyMaximum = (Original.startingStamina - Training.plan.stamina) / LadderStaminaCost;
             int priorUntrainedDays = save.calendar.dayOffset > SalaryDayOffset
@@ -170,6 +170,9 @@ namespace ESportsClub.Club
                 : 0;
             int priorMaximum = trainedDailyMaximum * (save.calendar.dayOffset - priorUntrainedDays) +
                 Original.startingStamina / LadderStaminaCost * priorUntrainedDays;
+            if (save.calendar.priorTrainingPlans is { Length: > 0 } plans)
+                priorMaximum += plans.Sum(id =>
+                    (Original.startingStamina - TrainingPlanFor(id).stamina) / LadderStaminaCost - trainedDailyMaximum);
             if (!EveningUnlockedAt(save.node) || !save.thirdEvening.unlocked ||
                 save.calendar.ladderBaseline > priorMaximum ||
                 playedToday > (Original.startingStamina - trainingStamina) / LadderStaminaCost)
@@ -180,10 +183,12 @@ namespace ESportsClub.Club
             for (int index = 0; index < history.Length; index++)
             {
                 phase.mayUnlocked = save.thirdEvening.mayUnlocked && index >= save.may.ladderHistoryBeforeUnlock;
+                phase.juneUnlocked = save.thirdEvening.juneUnlocked && index >= save.may.june.ladderHistoryBeforeUnlock;
                 if (!ReceiptValid(history[index], ref phase, ref score))
                     return false;
             }
             phase.mayUnlocked = save.thirdEvening.mayUnlocked;
+            phase.juneUnlocked = save.thirdEvening.juneUnlocked;
             if (phase.claimedGoals != save.thirdEvening.claimedGoals)
                 return false;
             var attempt = ladder.attempt;

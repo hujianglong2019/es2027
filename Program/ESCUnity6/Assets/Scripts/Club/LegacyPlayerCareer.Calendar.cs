@@ -15,7 +15,7 @@ namespace ESportsClub.Club
             public int dayOffset, ladderBaseline, trainingReward;
             public TrainingProgress training;
             public bool friendlyReserved;
-            public int[] priorTrainingHeroes;
+            public int[] priorTrainingHeroes, priorTrainingPlans;
             public CoachProgress coach;
         }
 
@@ -45,7 +45,8 @@ namespace ESportsClub.Club
             !HasPendingLadder && !HasPendingSettlementAllocation && (CareerDayOffset < QualifierDayOffset ||
                 CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
                 CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay ||
-                CareerDayOffset > MayKnockoutDay && CareerDayOffset < MayAcGameDay);
+                CareerDayOffset > MayKnockoutDay && CareerDayOffset < MayAcGameDay ||
+                CareerDayOffset > MayAcGameDay && CareerDayOffset < JuneIBoxDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -79,7 +80,14 @@ namespace ESportsClub.Club
         {
             var previousDays = next.calendar.priorTrainingHeroes ?? Array.Empty<int>();
             if (next.calendar.training.settled)
+            {
+                var priorPlans = next.calendar.priorTrainingPlans;
+                int plan = next.calendar.training.plan;
+                if (priorPlans is { Length: > 0 } || plan != Training.plan.id)
+                    next.calendar.priorTrainingPlans = (priorPlans is { Length: > 0 } ? priorPlans :
+                        Enumerable.Repeat(Training.plan.id, previousDays.Length)).Append(plan).ToArray();
                 next.calendar.priorTrainingHeroes = previousDays.Append(next.calendar.training.hero).ToArray();
+            }
             next.calendar.dayOffset++;
             next.calendar.training = default;
             next.calendar.ladderBaseline = LadderHistory.Count;
@@ -104,8 +112,10 @@ namespace ESportsClub.Club
                 "april:prelim:noon" => "april:prelim:meal:6",
                 MayKnockoutPrefix + "noon" => MayKnockoutPrefix + "meal:6",
                 MayAcGamePrefix + "noon" => MayAcGamePrefix + "meal:6",
+                JuneIBoxPrefix + "noon" => JuneIBoxPrefix + "meal:6",
                 "calendar:noon:transition" => "calendar:noon:free",
                 "calendar:evening:transition" when CareerDayOffset == MayInterviewDay => MayLadderEntry,
+                "calendar:evening:transition" when CareerDayOffset == JuneLadderDay => JuneLadderEntry,
                 "calendar:evening:transition" => "evening3:free",
                 _ => null
             };
@@ -149,17 +159,36 @@ namespace ESportsClub.Club
                 next.calendar.training.charged = true;
         }
 
-        private static float CalendarTrainingExperience(CareerCalendarProgress calendar, int memberId)
+        private static TrainingPlan PriorTrainingPlan(CareerCalendarProgress calendar, int index) =>
+            calendar.priorTrainingPlans is { Length: > 0 } plans ? TrainingPlanFor(plans[index]) : Training.plan;
+
+        private static int CalendarTrainingPlanExperience(CareerCalendarProgress calendar, int firstDay = 0)
         {
-            int days = (calendar.priorTrainingHeroes?.Length ?? 0) + (calendar.training.settled ? 1 : 0);
-            return days * Training.plan.exp + (calendar.trainingReward == memberId + 1 ? 20 : 0);
+            int count = calendar.priorTrainingHeroes?.Length ?? 0;
+            int experience = 0;
+            for (int index = firstDay; index < count; index++)
+                experience += PriorTrainingPlan(calendar, index).exp;
+            if (calendar.training.settled && firstDay <= count)
+                experience += TrainingPlanFor(calendar.training.plan).exp;
+            return experience;
         }
+
+        private static float CalendarTrainingExperience(CareerCalendarProgress calendar, int memberId) =>
+            CalendarTrainingPlanExperience(calendar) + (calendar.trainingReward == memberId + 1 ? 20 : 0);
 
         private int CalendarTrainingUnderstanding(int heroId) => CalendarTrainingUnderstanding(current, heroId);
 
-        private static int CalendarTrainingUnderstanding(Checkpoint save, int heroId) =>
-            (save.calendar.priorTrainingHeroes?.Count(hero => hero == heroId) ?? 0) * Training.plan.understand +
-            (save.calendar.training.settled && save.calendar.training.hero == heroId ? Training.plan.understand : 0);
+        private static int CalendarTrainingUnderstanding(Checkpoint save, int heroId)
+        {
+            var calendar = save.calendar;
+            var heroes = calendar.priorTrainingHeroes ?? Array.Empty<int>();
+            int understanding = 0;
+            for (int index = 0; index < heroes.Length; index++)
+                if (heroes[index] == heroId)
+                    understanding += PriorTrainingPlan(calendar, index).understand;
+            return understanding + (calendar.training.settled && calendar.training.hero == heroId ?
+                TrainingPlanFor(calendar.training.plan).understand : 0);
+        }
 
         private static bool ValidCareerCalendar(Checkpoint save)
         {
@@ -171,13 +200,18 @@ namespace ESportsClub.Club
             if (calendar.dayOffset == 0)
                 return !IsQualifierStory(save.node) && (!IsCareerCalendarNode(save.node) || CalendarEveningState(save.node)) &&
                     calendar.ladderBaseline == 0 && calendar.trainingReward == 0 && history.Length == 0 &&
+                    (calendar.priorTrainingPlans?.Length ?? 0) == 0 &&
                     calendar.training.Equals(default(TrainingProgress));
 
             if (calendar.dayOffset < 1 || calendar.dayOffset > MayCalendarLastDay ||
                 calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
                 calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
                 history.Length != PriorCalendarTrainingCount(calendar.dayOffset) ||
-                history.Any(id => !Training.heroes.Any(hero => hero.id == id)))
+                history.Any(id => !Training.heroes.Any(hero => hero.id == id)) ||
+                calendar.priorTrainingPlans is { Length: > 0 } plans &&
+                (plans.Length != history.Length || plans.Select((plan, index) => (plan, index)).Any(item =>
+                    item.plan != Training.plan.id &&
+                    (item.index < PriorCalendarTrainingCount(JuneLadderDay + 1) || !TrainingPlanAvailable(save, item.plan)))))
                 return false;
 
             if (calendar.dayOffset == QualifierDayOffset)
@@ -205,7 +239,10 @@ namespace ESportsClub.Club
                 if (calendar.dayOffset == MayAcGameDay)
                     return calendar.training.Equals(default(TrainingProgress)) &&
                         (save.node == "calendar:day:transition" || save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal));
-                if (save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal) ||
+                if (calendar.dayOffset == JuneIBoxDay)
+                    return calendar.training.Equals(default(TrainingProgress)) &&
+                        (save.node == "calendar:day:transition" || save.node.StartsWith(JuneIBoxPrefix, StringComparison.Ordinal));
+                if (save.node.StartsWith(JuneIBoxPrefix, StringComparison.Ordinal) || save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal) ||
                     save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) ||
                     save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal))
                     return false;
@@ -217,10 +254,13 @@ namespace ESportsClub.Club
                 if (IsAprilStory(save.node) || IsMayStory(save.node))
                 {
                     string prefix = AprilDay(calendar.dayOffset)?.entry;
+                    if (calendar.dayOffset == JuneLadderDay && save.node.StartsWith("may:june:ladder:", StringComparison.Ordinal))
+                        return calendar.training.charged && calendar.training.settled &&
+                            calendar.training.plan == Training.plan.id && Training.heroes.Any(hero => hero.id == calendar.training.hero);
                     if (prefix == null || !prefix.StartsWith("april:training:", StringComparison.Ordinal) && !prefix.StartsWith("may:training:", StringComparison.Ordinal))
                         return false;
                     return save.node.Contains(":intro:", StringComparison.Ordinal) ? calendar.training.Equals(default(TrainingProgress)) :
-                        calendar.training.plan == Training.plan.id && Training.heroes.Any(hero => hero.id == calendar.training.hero) &&
+                        TrainingPlanAvailable(save, calendar.training.plan) && Training.heroes.Any(hero => hero.id == calendar.training.hero) &&
                         !calendar.training.charged && !calendar.training.settled;
                 }
             }
@@ -232,7 +272,7 @@ namespace ESportsClub.Club
                 return false;
 
             var training = calendar.training;
-            bool plan = training.plan == Training.plan.id;
+            bool plan = TrainingPlanAvailable(save, training.plan);
             bool selected = plan && Training.heroes.Any(hero => hero.id == training.hero);
             if (save.node is "calendar:day:transition" or "calendar:train:plan" or "calendar:train:start00" or
                 "calendar:train:start01" || save.node.StartsWith("calendar:digA:", StringComparison.Ordinal))

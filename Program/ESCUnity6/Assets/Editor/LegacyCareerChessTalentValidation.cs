@@ -23,7 +23,8 @@ namespace ESportsClub.Editor
             CheckAcGameDefense();
             CheckAcGameShift(15301, 3, 6);
             CheckAcGameShift(15302, 2, 8);
-            Debug.Log("Original FFG, CrazyPink, and ACGame chess talents passed, including defense and kill-triggered action reset.");
+            CheckIBoxTalents();
+            Debug.Log("Original FFG, CrazyPink, ACGame and IBOX chess talents passed, including defense, action effects and kill reset.");
         }
 
         private static void CheckDefense()
@@ -214,6 +215,34 @@ namespace ESportsClub.Editor
                 lethal.Piece(0).ActionValue == 80 && lethal.Board.Outcome?.WinnerSide == 0 &&
                 lethal.Random.Floats == 2 && lethal.Random.Integers == 0,
                 "Killing with the original shift talent must reset the caster to 80 without an extra random roll.");
+        }
+
+        private static void CheckIBoxTalents()
+        {
+            var caster = new Fixture(Player(2, 45301), Player(14, 0));
+            caster.ArrangeAdjacent(Vector2Int.one);
+            caster.Activate(0);
+            Require(!caster.Board.TryUseTalent(caster.Piece(1).Location), "IBOX talent 45301 must reject a diagonal outside range 1.");
+            caster.ArrangeAdjacent(Vector2Int.right);
+            caster.Health(1, 5000);
+            caster.Action(1, 35);
+            Require(caster.Board.TryUseTalent(caster.Piece(1).Location) && caster.Piece(0).Spirit == 0 &&
+                caster.Piece(1).ActionValue == 25 && caster.Random.Floats == 2,
+                "45301 must spend 50 spirit and apply its distinct -10 action effect.");
+            CheckDamage(caster, 45301, 8 * 1.5f, baseDamage: 125);
+
+            var support = new Fixture(Player(9, 55301), Player(14, 0), Player(5, 0, slot: 1));
+            var (ally, source) = support.AdjacentPair(new Vector2Int(5, 0));
+            support.Place(0, source);
+            support.Place(1, ally);
+            support.Place(2, support.GroundCells.First(cell => cell != source && cell != ally));
+            support.Activate(0);
+            support.Action(1, 20);
+            support.Action(2, 60);
+            Require(support.Board.TryUseTalent(ally) && support.Piece(0).Spirit == 0 &&
+                support.Piece(1).ActionValue == 84 && support.Piece(2).ActionValue == 60 &&
+                support.Random.Floats == 2 && support.Board.LastAttack == null,
+                "55301 must give each living ally support rating x8 action, without hitting the opposing side or applying damage.");
         }
 
         private static void CheckDamage(Fixture test, uint talent, float roleFactor, int target = 1, float baseDamage = 50)

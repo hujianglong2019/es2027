@@ -125,7 +125,7 @@ namespace ESportsClub.Editor
                     "Confirming advances to the original City Top 4 rank and records 500G once.");
                 Reach(path, ref career, MatchDay.AddDays(1), "evening3:free");
                 Require((int)Call(career, "MayAcGameCompanionRelation", 19) == 20 &&
-                    Read<int>(career, "Money") == money + 500 && !(bool)Call(career, "TryAdvanceEveningCalendar"),
+                    Read<int>(career, "Money") == money + 500 && Read<bool>(career, "CanAdvanceEveningCalendar"),
                     "The original May 27 meal should preserve its relationship effect and advance to May 28 rest.");
                 Debug.Log($"ACGame 2017-05-27 native seed {seed}: winner side {finish.WinnerSide}, {encounters.Count} board events, " +
                     $"{finish.Reason}. May 19 old save through May 28 passed; " +

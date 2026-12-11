@@ -40,7 +40,8 @@ namespace ESportsClub.Club
         private static readonly StoryNode[] MayKnockoutMatchNodes = CreateScheduledMatchNodes(MayKnockoutPrefix);
 
         internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> MayKnockoutDraftRoles => MayKnockoutSource.Value.roles;
-        internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset > MayKnockoutDay ? MayNextOpponent.Value.opponent :
+        internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset > MayAcGameDay ? JuneSource.Value.opponent :
+            CareerDayOffset > MayKnockoutDay ? MayNextOpponent.Value.opponent :
             CareerDayOffset > AprilPrelimDay ? MayKnockoutSource.Value.opponent : null;
 
         internal static LegacyPlayerCareerDraftRules.SourceRole CoachScoutRole(int team, int role) =>

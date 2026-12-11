@@ -28,8 +28,10 @@ namespace ESportsClub.Club
         {
             // The battle started with all preceding ladder stress. Its actual ending stress
             // replaces that portion; only later ladder settlements add new stress.
+            if (save.may.june.ibox.seed != 0 && (save.eveningPractice.receipts is not { Length: > 0 } afterIBox || afterIBox[^1].dayOffset <= JuneIBoxDay))
+                return save.may.june.ibox.result.playerStress - save.may.june.ibox.priorLadderGames * LadderStressCost;
             if (save.may.acGame.seed != 0 && (save.eveningPractice.receipts is not { Length: > 0 } afterAcGame || afterAcGame[^1].dayOffset <= MayAcGameDay))
-                return save.may.acGame.result.playerStress - save.may.acGame.priorLadderGames * LadderStressCost;
+                return ApplyPostMatchStoryStress(save, save.may.acGame.result.playerStress - save.may.acGame.priorLadderGames * LadderStressCost, MayAcGameDay);
             if (save.may.knockout.seed != 0 &&
                 (save.eveningPractice.receipts is not { Length: > 0 } later || later[^1].dayOffset <= MayKnockoutDay))
                 return ApplyPostMatchStoryStress(save,
@@ -62,7 +64,9 @@ namespace ESportsClub.Club
                 stress = ApplyInterviewStress(save, MayInterviewDay, stress);
             if (matchDay < MaySecondInterviewDay)
                 stress = ApplyInterviewStress(save, MaySecondInterviewDay, stress);
-            return matchDay < MayStreamDay ? ApplyMayStreamStress(save, stress) : stress;
+            if (matchDay < MayStreamDay)
+                stress = ApplyMayStreamStress(save, stress);
+            return matchDay < JuneInterviewDay ? ApplyInterviewStress(save, JuneInterviewDay, stress) : stress;
         }
 
         internal bool UseRoomExit()

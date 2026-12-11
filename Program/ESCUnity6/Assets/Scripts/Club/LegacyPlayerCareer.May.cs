@@ -7,11 +7,11 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareer
     {
-        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38, MayCalendarLastDay = 48;
+        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38, MayCalendarLastDay = 62;
         private const string MayPrefix = "may:", MayExamPrefix = "may:exam:";
         private const string MayExamEntry = MayExamPrefix + "10";
         private const string MayLadderEntry = "may:ladder:2";
-        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31, 37, 42, 45 };
+        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31, 37, 42, 45, 50, 53, 56, 59 };
 
         [Serializable]
         internal struct MayProgress
@@ -22,6 +22,7 @@ namespace ESportsClub.Club
             public QualifierProgress knockout, acGame;
             public int acGameCompanion;
             public MayStreamProgress stream;
+            public JuneProgress june;
         }
 
         [Serializable]
@@ -32,16 +33,19 @@ namespace ESportsClub.Club
             public ThirdEveningGoal[] goals;
             public ThirdEveningPracticeTeam[] practiceTeams;
             public LegacyPlayerCareerDraftRules.SourceRole[] roles;
+            public TrainingPlan[] plans;
+            public PracticeDefinition opponent;
         }
 
         private static readonly Lazy<MayDefinition> MaySource = new(() => JsonUtility.FromJson<MayDefinition>(
             Resources.Load<TextAsset>("PlayerCareer/Training/may_schedule").text));
-        private static readonly Lazy<Dictionary<string, AprilStoryNode>> MayExamGraph = new(() => MaySource.Value.story
+        private static readonly Lazy<Dictionary<string, AprilStoryNode>> MayExamGraph = new(() => MaySource.Value.story.Concat(JuneSource.Value.story)
             .Where(node => IsMayExamNode(node.id)).ToDictionary(node => node.id));
-        private static IEnumerable<StoryNode> MayStoryNodes => MaySource.Value.story;
+        private static IEnumerable<AprilStoryNode> MayStoryNodes => MaySource.Value.story.Concat(JuneSource.Value.story);
         internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> MayDraftRoles => MaySource.Value.roles;
         private static bool IsMayStory(string node) => node.StartsWith(MayPrefix, StringComparison.Ordinal);
-        private static bool IsMayExamNode(string node) => node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
+        private static bool IsMayExamNode(string node) => node.StartsWith(MayExamPrefix, StringComparison.Ordinal) ||
+            node.StartsWith(JuneExamPrefix, StringComparison.Ordinal);
         internal bool HasMayLadderGoals => current.thirdEvening.mayUnlocked;
         private (DateTime Date, string Team, string Top) CareerUpcomingFixture
         {
@@ -50,7 +54,9 @@ namespace ESportsClub.Club
                 if (CareerDayOffset <= AprilPrelimDay)
                     return (new DateTime(2017, 4, 29), "CrazyPink", "MaHao");
                 var opponent = UpcomingScoutOpponent;
-                return (new DateTime(2017, 5, CareerDayOffset > MayKnockoutDay ? 27 : 13), opponent.name, opponent.opponents[0].nickname);
+                DateTime date = CareerDayOffset > MayAcGameDay ? new DateTime(2017, 6, 10) :
+                    new DateTime(2017, 5, CareerDayOffset > MayKnockoutDay ? 27 : 13);
+                return (date, opponent.name, opponent.opponents[0].nickname);
             }
         }
 
@@ -63,23 +69,29 @@ namespace ESportsClub.Club
 
         private static float MayExperience(Checkpoint save, int member)
         {
-            int boosted = MaySpecialTrainingDays.Count(day => (day < save.calendar.dayOffset ||
-                day == save.calendar.dayOffset && save.calendar.training.settled) && HasMayTrainingAward(save, day, member));
-            return boosted * Training.plan.exp * .8f + (member == 0 ? MayExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) : 0);
+            int boostedExperience = MaySpecialTrainingDays.Where(day => (day < save.calendar.dayOffset ||
+                day == save.calendar.dayOffset && save.calendar.training.settled) && HasMayTrainingAward(save, day, member))
+                .Sum(day => day == save.calendar.dayOffset ? TrainingPlanFor(save.calendar.training.plan).exp :
+                    PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(day)).exp);
+            return boostedExperience * .8f + (member == 0 ? MayExamExperience(save) + JuneExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) : 0);
         }
 
         private static int MayExamExperience(Checkpoint save)
         {
             if (save.calendar.dayOffset < MayExamDay)
                 return 0;
-            return TraceMayExam(save.may.examAnswers, IsMayExamNode(save.node) ? save.node : InterviewEnd,
+            return TraceScheduledExam(MayExamEntry, save.may.examAnswers, save.node.StartsWith(MayExamPrefix, StringComparison.Ordinal) ? save.node : InterviewEnd,
                 out _, out int experience) ? experience : 0;
         }
 
-        private static bool TraceMayExam(int[] saved, string stop, out int score, out int experience)
+        private static int JuneExamExperience(Checkpoint save) => save.calendar.dayOffset >= JuneExamDay &&
+            TraceScheduledExam(JuneExamPrefix + "10", save.may.june.examAnswers,
+                save.node.StartsWith(JuneExamPrefix, StringComparison.Ordinal) ? save.node : InterviewEnd, out _, out int xp) ? xp : 0;
+
+        private static bool TraceScheduledExam(string entry, int[] saved, string stop, out int score, out int experience)
         {
             var answers = saved ?? Array.Empty<int>();
-            string cursor = MayExamEntry;
+            string cursor = entry;
             int answered = 0;
             score = experience = 0;
             while (MayExamGraph.Value.TryGetValue(cursor, out var node))
@@ -125,11 +137,20 @@ namespace ESportsClub.Club
 
         private bool AdvanceMayExam(AprilStoryNode node, int choice)
         {
-            if ((uint)choice >= node.next.Length || !TraceMayExam(current.may.examAnswers, node.id, out int score, out _))
+            bool june = node.id.StartsWith(JuneExamPrefix, StringComparison.Ordinal);
+            var answers = june ? current.may.june.examAnswers : current.may.examAnswers;
+            if ((uint)choice >= node.next.Length || !TraceScheduledExam(june ? JuneExamPrefix + "10" : MayExamEntry,
+                answers, node.id, out int score, out _))
                 return false;
             var next = current;
             if (node.action == "MayExamAnswer")
-                next.may.examAnswers = (next.may.examAnswers ?? Array.Empty<int>()).Append(choice).ToArray();
+            {
+                answers = (answers ?? Array.Empty<int>()).Append(choice).ToArray();
+                if (june)
+                    next.may.june.examAnswers = answers;
+                else
+                    next.may.examAnswers = answers;
+            }
             Commit(next, ResolveMayExamActions(node.next[choice], ref score));
             return true;
         }
@@ -150,6 +171,11 @@ namespace ESportsClub.Club
             if (node.action == "MayAcGameRelation")
             {
                 next.may.acGameCompanion = node.award;
+                return true;
+            }
+            if (node.action == "JuneIBoxRelation")
+            {
+                next.may.june.mealRelations |= node.award;
                 return true;
             }
             if (node.action != "MayTrainingBonus")
@@ -184,7 +210,7 @@ namespace ESportsClub.Club
                 IsEveningPracticeNode(save.node) || may.ladderHistoryBeforeUnlock != 0)
                 return false;
 
-            if (awards.Length is not (0 or 3 or 4 or 5 or 6 or 7))
+            if (awards.Length is 1 or 2 || awards.Length > MaySpecialTrainingDays.Length)
                 return false;
             for (int index = 0; index < MaySpecialTrainingDays.Length; index++)
             {
@@ -198,16 +224,16 @@ namespace ESportsClub.Club
                 }
                 string exercise = AprilDay(day).exercise;
                 string prefix = exercise[..exercise.LastIndexOf(':')];
-                if (date < day || !MaySource.Value.story.Any(node => node.action == "MayTrainingBonus" && node.award == award &&
+                if (date < day || !MayStoryNodes.Any(node => node.action == "MayTrainingBonus" && node.award == award &&
                     node.id.StartsWith(prefix, StringComparison.Ordinal)))
                     return false;
             }
 
             if (date < MayExamDay || date == MayExamDay && save.node == "calendar:day:transition")
-                return noExamAnswers && !IsMayExamNode(save.node);
-            string examStop = IsMayExamNode(save.node) ? save.node : InterviewEnd;
-            return (date == MayExamDay || !IsMayExamNode(save.node)) &&
-                TraceMayExam(may.examAnswers, examStop, out _, out _);
+                return noExamAnswers && !save.node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
+            bool mayExamNode = save.node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
+            return (date == MayExamDay || !mayExamNode) &&
+                TraceScheduledExam(MayExamEntry, may.examAnswers, mayExamNode ? save.node : InterviewEnd, out _, out _);
         }
     }
 }

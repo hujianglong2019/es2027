@@ -20,7 +20,7 @@ namespace ESportsClub.Simulation
     public sealed partial class LegacyCareerChessBoard
     {
         // Equipment in the opening qualifier and elimination rounds comes from the original career_data assets.
-        private enum TalentTarget { Self, Enemy, AllAllies }
+        private enum TalentTarget { Self, Enemy, AllAllies, AllEnemies, EnemyArea }
         private enum TalentRole { Fighter = 1, Caster = 2, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
         private readonly struct Talent
         {
@@ -29,11 +29,11 @@ namespace ESportsClub.Simulation
             internal readonly float Range;
             internal readonly TalentTarget Target;
             internal readonly TalentRole Role;
-            internal readonly float DamageFactor, BaseDamage;
+            internal readonly float DamageFactor, BaseDamage, Area;
 
             internal Talent(uint id, int cost, float range, TalentTarget target, TalentRole role,
-                float damageFactor = 0, float baseDamage = 50) =>
-                (Id, Cost, Range, Target, Role, DamageFactor, BaseDamage) = (id, cost, range, target, role, damageFactor, baseDamage);
+                float damageFactor = 0, float baseDamage = 50, float area = 0) =>
+                (Id, Cost, Range, Target, Role, DamageFactor, BaseDamage, Area) = (id, cost, range, target, role, damageFactor, baseDamage, area);
         }
         private static readonly Dictionary<uint, Talent> Talents = new[]
         {
@@ -46,7 +46,16 @@ namespace ESportsClub.Simulation
             new Talent(25202, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1.2f, baseDamage: 100),
             new Talent(35301, 50, 1f, TalentTarget.Self, TalentRole.Tank),
             new Talent(15301, 50, 3f, TalentTarget.Enemy, TalentRole.Assassin, 1.8f, baseDamage: 250),
-            new Talent(15302, 50, 3f, TalentTarget.Enemy, TalentRole.Caster, 1.8f, baseDamage: 250)
+            new Talent(15302, 50, 3f, TalentTarget.Enemy, TalentRole.Caster, 1.8f, baseDamage: 250),
+            new Talent(45301, 50, 1f, TalentTarget.Enemy, TalentRole.Caster, 1.5f, baseDamage: 125),
+            new Talent(55301, 50, 4f, TalentTarget.AllAllies, TalentRole.Support),
+            new Talent(19001, 50, 2.5f, TalentTarget.Enemy, TalentRole.Assassin, 1f, baseDamage: 30),
+            new Talent(29001, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 0.75f, baseDamage: 30),
+            new Talent(29002, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 0.75f, baseDamage: 30),
+            new Talent(29003, 50, 1.5f, TalentTarget.AllEnemies, TalentRole.Caster, 0.75f, baseDamage: 30),
+            new Talent(40001, 50, 2.5f, TalentTarget.EnemyArea, TalentRole.Caster, 0.8f, area: 1.5f),
+            new Talent(49001, 50, 2.5f, TalentTarget.Enemy, TalentRole.Shooter, 0.75f, baseDamage: 30),
+            new Talent(59001, 50, 3f, TalentTarget.Enemy, TalentRole.Support)
         }.ToDictionary(talent => talent.Id);
 
         private static readonly Lazy<Dictionary<int, RoleScores>> TalentRoles = new(() =>
@@ -112,7 +121,8 @@ namespace ESportsClub.Simulation
                 TalentTarget.Self => caster == target,
                 // TalentTargetCount.All bypasses the authored range and includes the caster.
                 TalentTarget.AllAllies => target.Side == caster.Side,
-                TalentTarget.Enemy => target.Side != caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
+                TalentTarget.AllEnemies => target.Side != caster.Side,
+                TalentTarget.Enemy or TalentTarget.EnemyArea => target.Side != caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
                 _ => false
             });
 
@@ -133,21 +143,30 @@ namespace ESportsClub.Simulation
 
         private bool LaunchTalent(Actor caster, Actor target, Talent talent)
         {
-            Actor[] targets = talent.Target == TalentTarget.AllAllies
-                ? actors.Where(actor => actor.Side == caster.Side && actor.IsAlive).ToArray() : new[] { target };
+            Actor[] targets = talent.Target switch
+            {
+                TalentTarget.AllAllies => actors.Where(actor => actor.IsAlive && actor.Side == caster.Side).ToArray(),
+                TalentTarget.AllEnemies => actors.Where(actor => actor.IsAlive && actor.Side != caster.Side).ToArray(),
+                TalentTarget.EnemyArea => actors.Where(actor => actor.IsAlive && actor.Side != caster.Side &&
+                    (actor.Location - target.Location).sqrMagnitude <= talent.Area * talent.Area).ToArray(),
+                _ => new[] { target }
+            };
             LastTalent = new LegacyCareerChessTalentUse(talent.Id, caster.Side, caster.Participant.Position,
                 talent.Cost, targets.Select(actor => actor.Location).ToArray());
             int score = TalentRoles.Value[caster.Participant.HeroId].scores[(int)talent.Role];
 
-            if (talent.DamageFactor != 0 && TalentSucceeded())
-            {
-                var stats = caster.Participant.Combat;
-                float power = talent.BaseDamage + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
-                float damage = ScaleChessDamage(caster, target, power, stats.IsMagic, 1f);
-                bool killed = ApplyDamage(caster, target, damage);
-                LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
-                    target.Side, target.Participant.Position, target.Location, talent.Id, damage, killed);
-            }
+            if (talent.DamageFactor != 0)
+                foreach (Actor recipient in targets)
+                {
+                    if (!TalentSucceeded())
+                        continue;
+                    var stats = caster.Participant.Combat;
+                    float power = talent.BaseDamage + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
+                    float damage = ScaleChessDamage(caster, recipient, power, stats.IsMagic, 1f);
+                    bool killed = ApplyDamage(caster, recipient, damage);
+                    LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
+                        recipient.Side, recipient.Participant.Position, recipient.Location, talent.Id, damage, killed);
+                }
 
             foreach (Actor recipient in targets)
             {
@@ -169,6 +188,7 @@ namespace ESportsClub.Simulation
                 switch (talent.Id)
                 {
                     case 35301: AddTalentBuff(caster, new TalentBuff(3, 30 + score * 10)); break;
+                    case 19001:
                     case 15301:
                     case 15302:
                         ShiftNextTo(caster, recipient);
@@ -178,8 +198,21 @@ namespace ESportsClub.Simulation
                     case 10001: ShiftNextTo(caster, recipient); break;
                     case 40003: AddTalentBuff(caster, new TalentBuff(speedMultiplier: -0.3f)); break;
                     case 50004: recipient.Action += score * 4; break;
+                    case 55301: recipient.Action += score * 8; break;
+                    case 45301: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 10); break;
+                    case 29001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 35); break;
+                    case 29002: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 15); break;
+                    case 29003:
+                    case 40001:
+                        recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 20);
+                        break;
+                    case 49001: caster.TalentReset = 20; break;
+                    case 59001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - score * 15); break;
                 }
             }
+
+            if (talent.Id == 29002 && TalentSucceeded())
+                AddTalentBuff(target, new TalentBuff(1, -20));
 
             // The original target-death rider sets the caster's next initial action value for one finish.
             if ((talent.Id is 15301 or 15302) && !target.IsAlive)

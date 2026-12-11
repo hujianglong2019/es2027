@@ -149,7 +149,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.practice.setupUnlocked = PracticeSetupUnlocked;
-            string prefix = IsMayAcGameMatchNode(Node.id) ? MayAcGamePrefix :
+            string prefix = IsJuneIBoxMatchNode(Node.id) ? JuneIBoxPrefix : IsMayAcGameMatchNode(Node.id) ? MayAcGamePrefix :
                 IsMayKnockoutMatchNode(Node.id) ? MayKnockoutPrefix : IsAprilPrelimMatchNode(Node.id) ? AprilPrelimPrefix : IsQualifierMatch ? QualifierPrefix : IsEveningPractice ? "evening3:" : "practice:";
             Commit(next, prefix + (stage switch { 1 => "duty", 2 => "talents", _ => "tactics" }));
             return true;
@@ -174,7 +174,7 @@ namespace ESportsClub.Club
             do
                 seed = UnityEngine.Random.Range(1, int.MaxValue);
             while (IsFollowUpMatch && (seed == current.qualifier.seed || seed == current.april.preliminary.seed ||
-                seed == current.may.knockout.seed || seed == current.may.acGame.seed || EveningPracticeReceipts.Any(receipt => receipt.seed == seed)));
+                seed == current.may.knockout.seed || seed == current.may.acGame.seed || seed == current.may.june.ibox.seed || EveningPracticeReceipts.Any(receipt => receipt.seed == seed)));
             return seed;
         }
 
@@ -246,11 +246,11 @@ namespace ESportsClub.Club
 
         private static int SetupStage(string node) => node switch
         {
-            "practice:duty" or "evening3:duty" or "qualifier:duty" or "april:prelim:duty" or MayKnockoutPrefix + "duty" or MayAcGamePrefix + "duty" => FirstSetupStage,
-            "practice:talents" or "evening3:talents" or "qualifier:talents" or "april:prelim:talents" or MayKnockoutPrefix + "talents" or MayAcGamePrefix + "talents" => 2,
-            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" or "april:prelim:tactics" or MayKnockoutPrefix + "tactics" or MayAcGamePrefix + "tactics" => LastSetupStage,
+            "practice:duty" or "evening3:duty" or "qualifier:duty" or "april:prelim:duty" or MayKnockoutPrefix + "duty" or MayAcGamePrefix + "duty" or JuneIBoxPrefix + "duty" => FirstSetupStage,
+            "practice:talents" or "evening3:talents" or "qualifier:talents" or "april:prelim:talents" or MayKnockoutPrefix + "talents" or MayAcGamePrefix + "talents" or JuneIBoxPrefix + "talents" => 2,
+            "practice:tactics" or "evening3:tactics" or "qualifier:tactics" or "april:prelim:tactics" or MayKnockoutPrefix + "tactics" or MayAcGamePrefix + "tactics" or JuneIBoxPrefix + "tactics" => LastSetupStage,
             "practice:chess" or "practice:result" or "evening3:chess" or "evening3:result" or
-                "qualifier:chess" or "qualifier:result" or "april:prelim:chess" or AprilPrelimResult or MayKnockoutPrefix + "chess" or MayKnockoutResult or MayAcGamePrefix + "chess" or MayAcGameResult => ChessStage,
+                "qualifier:chess" or "qualifier:result" or "april:prelim:chess" or AprilPrelimResult or MayKnockoutPrefix + "chess" or MayKnockoutResult or MayAcGamePrefix + "chess" or MayAcGameResult or JuneIBoxPrefix + "chess" or JuneIBoxResult => ChessStage,
             _ when IsThirdDay(node) && !IsFollowUpMatchNode(node) => ChessStage,
             _ => 0
         };

@@ -48,7 +48,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct ThirdEveningProgress
         {
-            public bool unlocked, mayUnlocked;
+            public bool unlocked, mayUnlocked, juneUnlocked;
             public int claimedGoals, defeatedTeams;
         }
 
@@ -78,8 +78,8 @@ namespace ESportsClub.Club
             if (progress.unlocked != expectedUnlocked)
                 return false;
             if (!progress.unlocked)
-                return !progress.mayUnlocked && progress.claimedGoals == 0 && progress.defeatedTeams == 0;
-            return ValidFlags(progress.claimedGoals, LadderGoals(progress).Count) &&
+                return !progress.mayUnlocked && !progress.juneUnlocked && progress.claimedGoals == 0 && progress.defeatedTeams == 0;
+            return (!progress.juneUnlocked || progress.mayUnlocked) && ValidFlags(progress.claimedGoals, LadderGoals(progress).Count) &&
                 (progress.claimedGoals & (progress.claimedGoals + 1)) == 0 &&
                 ValidFlags(progress.defeatedTeams, ThirdEveningPracticeTeams(progress).Count);
         }
@@ -89,15 +89,19 @@ namespace ESportsClub.Club
         private static readonly Lazy<ThirdEveningPracticeTeam[]> ExtendedEveningPracticeTeams = new(() =>
             ThirdEvening.practiceTeams.Concat(MaySource.Value.practiceTeams).ToArray());
 
-        private static IReadOnlyList<ThirdEveningPracticeTeam> AllEveningPracticeTeams => ExtendedEveningPracticeTeams.Value;
+        private static readonly Lazy<ThirdEveningGoal[]> JuneLadderGoals = new(() =>
+            ExtendedLadderGoals.Value.Concat(JuneSource.Value.goals).ToArray());
+        private static readonly Lazy<ThirdEveningPracticeTeam[]> JunePracticeTeams = new(() =>
+            ExtendedEveningPracticeTeams.Value.Concat(JuneSource.Value.practiceTeams).ToArray());
+        private static IReadOnlyList<ThirdEveningPracticeTeam> AllEveningPracticeTeams => JunePracticeTeams.Value;
 
         internal static IReadOnlyList<ThirdEveningGoal> LadderGoals(ThirdEveningProgress progress) =>
             !progress.unlocked ? Array.Empty<ThirdEveningGoal>() :
-                progress.mayUnlocked ? ExtendedLadderGoals.Value : ThirdEvening.goals;
+                progress.juneUnlocked ? JuneLadderGoals.Value : progress.mayUnlocked ? ExtendedLadderGoals.Value : ThirdEvening.goals;
 
         internal static IReadOnlyList<ThirdEveningPracticeTeam> ThirdEveningPracticeTeams(ThirdEveningProgress progress) =>
             !progress.unlocked ? Array.Empty<ThirdEveningPracticeTeam>() :
-                progress.mayUnlocked ? AllEveningPracticeTeams : ThirdEvening.practiceTeams;
+                progress.juneUnlocked ? AllEveningPracticeTeams : progress.mayUnlocked ? ExtendedEveningPracticeTeams.Value : ThirdEvening.practiceTeams;
 
         internal static ThirdEveningGoal NextThirdEveningLadderGoal(ThirdEveningProgress progress)
         {

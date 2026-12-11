@@ -52,9 +52,22 @@ namespace ESportsClub.Club
 
         private TrainingProgress ActiveTraining => HasCalendarDay ? CalendarTraining :
             IsThirdDay(Node.id) ? current.morningTraining : current.training;
+        private static TrainingPlan TrainingPlanFor(int id) => id == 0 || id == Training.plan.id ? Training.plan :
+            JuneSource.Value.plans.FirstOrDefault(plan => plan.id == id);
+
+        private static bool TrainingPlanAvailable(Checkpoint save, int id) => id == Training.plan.id ||
+            save.calendar.dayOffset > JuneLadderDay && TrainingPlanFor(id) != null &&
+            RewardsFromFlags(save.thirdEvening.claimedGoals).Any(reward =>
+                reward.kind == ThirdEveningRewardKind.TrainingPlan && reward.itemId == id);
+
+        internal IReadOnlyList<TrainingPlan> AvailableCareerTrainingPlans => JuneSource.Value.plans
+            .Where(plan => TrainingPlanAvailable(current, plan.id)).Append(Training.plan)
+            .OrderByDescending(plan => plan.level).ToArray();
+        internal TrainingPlan ActiveCareerTrainingPlan => TrainingPlanFor(ActiveTraining.plan);
+
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
-        internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? Training.plan.stamina : 0) - LadderSpentStamina;
+        internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? ActiveCareerTrainingPlan.stamina : 0) - LadderSpentStamina;
         internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
         internal float AccumulatedExperience(int memberId) => AccumulatedExperience(current, memberId);
 
@@ -100,8 +113,8 @@ namespace ESportsClub.Club
 
         internal bool ChooseTrainingPlan(int planId)
         {
-            var plan = Training.plan;
-            if (Node.action != "TrainingPlan" || plan.id != planId || Stamina < plan.stamina)
+            var plan = TrainingPlanFor(planId);
+            if (Node.action != "TrainingPlan" || !TrainingPlanAvailable(current, planId) || Stamina < plan.stamina)
                 return false;
             var session = ActiveTraining;
             session.plan = planId;
@@ -120,7 +133,7 @@ namespace ESportsClub.Club
         internal bool ChooseTrainingHero(int heroId)
         {
             var session = ActiveTraining;
-            if (Node.action != "TrainingHero" || session.plan != Training.plan.id ||
+            if (Node.action != "TrainingHero" || !TrainingPlanAvailable(current, session.plan) ||
                 !Training.heroes.Any(hero => hero.id == heroId))
                 return false;
             session.hero = heroId;

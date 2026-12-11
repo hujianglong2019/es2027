@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
@@ -17,16 +18,22 @@ namespace ESportsClub.Club
         private readonly Button selectPlan, confirmResult;
         private readonly Transform resultRows, resultTemplate;
         private readonly List<GameObject> shownRows = new();
+        private readonly RectTransform planList;
+        private readonly List<Button> planCards = new();
+        private LegacyPlayerCareer.TrainingPlan selectedPlan;
         private LegacyPlayerCareer career;
 
         internal LegacyPlayerCareerTrainingView(Transform parent, Font font, Action<Func<bool>> act, Action close)
         {
             plan = Load("plan", parent);
-            BindPlan();
+            planList = (RectTransform)plan.Find("Left/Scroll View/Viewport/Content");
+            var card = (RectTransform)planList.Find("Item");
+            planCards.Add(BindPlanCard(card));
+            BindPlanLabels();
             stamina = TextAt(plan, "Left/StaminaText/StaminaCurrent");
             selectPlan = plan.Find("Buttons/BtnConfirm").GetComponent<Button>();
             selectPlan.gameObject.name = "Confirm Player Career Training Plan";
-            selectPlan.onClick.AddListener(() => act(() => career.ChooseTrainingPlan(rules.plan.id)));
+            selectPlan.onClick.AddListener(() => act(() => career.ChooseTrainingPlan(selectedPlan.id)));
             var leavePlan = plan.Find("Buttons/BtnBack").GetComponent<Button>();
             leavePlan.gameObject.SetActive(true);
             leavePlan.gameObject.name = "Leave Player Career Training Plan";
@@ -83,7 +90,7 @@ namespace ESportsClub.Club
                     plan.gameObject.SetActive(true);
                     stamina.text = $"{state.Stamina}/";
                     TextAt(plan, "Left/StressText/StressCurrent").text = $"{state.Stress:0.#}/";
-                    selectPlan.interactable = state.Stamina >= rules.plan.stamina;
+                    BindPlans(state.AvailableCareerTrainingPlans);
                     break;
                 case "TrainingHero":
                     heroes.Show(state);
@@ -102,14 +109,65 @@ namespace ESportsClub.Club
             }
         }
 
-        private void BindPlan()
+        private Button BindPlanCard(RectTransform card)
         {
-            var card = plan.Find("Left/Scroll View/Viewport/Content/Item");
-            card.gameObject.SetActive(true);
-            card.Find("Selected").gameObject.SetActive(true);
-            card.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(rules.plan.icon);
-            TextAt(card, "Name").text = rules.plan.name;
-            TextAt(card, "Level").text = $"Lv. {rules.plan.level}";
+            var button = card.GetComponent<Button>() ?? card.gameObject.AddComponent<Button>();
+            button.targetGraphic = card.GetComponent<Image>() ?? card.Find("Bg")?.GetComponent<Image>() ??
+                card.Find("Icon").GetComponent<Image>();
+            button.targetGraphic.raycastTarget = true;
+            button.onClick.AddListener(() =>
+            {
+                var options = career.AvailableCareerTrainingPlans;
+                int index = planCards.IndexOf(button);
+                if (index >= 0 && index < options.Count)
+                    SelectPlan(options[index], index);
+            });
+            return button;
+        }
+
+        private void BindPlans(IReadOnlyList<LegacyPlayerCareer.TrainingPlan> options)
+        {
+            while (planCards.Count < options.Count)
+            {
+                var copy = Object.Instantiate((RectTransform)planCards[0].transform, planList, false);
+                var button = copy.GetComponent<Button>();
+                button.onClick.RemoveAllListeners();
+                planCards.Add(BindPlanCard(copy));
+            }
+            for (int index = 0; index < planCards.Count; index++)
+            {
+                var card = planCards[index];
+                card.gameObject.SetActive(index < options.Count);
+                if (index >= options.Count)
+                    continue;
+                var option = options[index];
+                card.name = $"Select Player Career Training Plan {option.id}";
+                card.transform.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(option.icon);
+                TextAt(card.transform, "Name").text = option.name;
+                TextAt(card.transform, "Level").text = $"Lv. {option.level}";
+            }
+            int selected = options.ToList().FindIndex(option => option == selectedPlan);
+            selected = Mathf.Max(0, selected);
+            SelectPlan(options[selected], selected);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(planList);
+        }
+
+        private void SelectPlan(LegacyPlayerCareer.TrainingPlan choice, int index)
+        {
+            selectedPlan = choice;
+            for (int i = 0; i < planCards.Count; i++)
+                planCards[i].transform.Find("Selected").gameObject.SetActive(i == index);
+            selectPlan.interactable = career.Stamina >= choice.stamina;
+            var info = plan.Find("Right/Detail");
+            TextAt(info, "Exp/Value").text = $"+ {choice.exp}";
+            TextAt(info, "Hero/Value").text = choice.heroCount.ToString();
+            TextAt(info, "Understand/Value").text = $"+ {choice.understand}";
+            TextAt(info, "Stamina/Value").text = $"- {choice.stamina}";
+            info.Find("Stamina/Warning").gameObject.SetActive(!selectPlan.interactable);
+        }
+
+        private void BindPlanLabels()
+        {
             TextAt(plan, "Left/StaminaText").text = "当前行动力 / 上限";
             TextAt(plan, "Left/StressText").text = "当前压力 / 上限";
             TextAt(plan, "Left/StaminaText/StaminaCurrent/StaminaLimit").text = LegacyPlayerCareer.Original.startingStamina.ToString();
@@ -118,12 +176,7 @@ namespace ESportsClub.Club
             plan.Find("Left/Sort").gameObject.SetActive(false);
             var info = plan.Find("Right/Detail");
             TextAt(info, "Exp/Info").text = "选手经验";
-            TextAt(info, "Exp/Value").text = $"+ {rules.plan.exp}";
-            TextAt(info, "Hero/Value").text = rules.plan.heroCount.ToString();
             TextAt(info, "Understand/Info").text = "专用英雄理解";
-            TextAt(info, "Understand/Value").text = $"+ {rules.plan.understand}";
-            TextAt(info, "Stamina/Value").text = $"- {rules.plan.stamina}";
-            info.Find("Stamina/Warning").gameObject.SetActive(false);
             info.Find("Fans").gameObject.SetActive(false);
             info.Find("Character").gameObject.SetActive(false);
             info.Find("Stress").gameObject.SetActive(false);
@@ -185,7 +238,7 @@ namespace ESportsClub.Club
                     continue;
                 var specific = panel.Find("Hero/Specific");
                 specific.gameObject.SetActive(true);
-                TextAt(specific, "Understand").text = $"+ {rules.plan.understand}";
+                TextAt(specific, "Understand").text = $"+ {career.ActiveCareerTrainingPlan.understand}";
                 var trained = career.TrainedHero;
                 TextAt(specific, "Hero/Name").text = trained.name;
                 specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(trained.portrait);
