@@ -15,6 +15,150 @@ namespace ESportsClub.Editor
             ValidatePublicPoolGradesAndExpiry();
         }
 
+        public static void ValidateAiHiddenDailyAndClosingRegeneration()
+        {
+            ValidateAiDailyHiddenRecruitment();
+            ValidateAiClosingRegeneration();
+        }
+
+        private static void ValidateAiDailyHiddenRecruitment()
+        {
+            var league = CreateLeague(gameSeed: 18194);
+            var market = RetireProperty(league, "Recruitment");
+            var choice = Activator.CreateInstance(market.GetType().GetNestedType("Choice", Internal), Internal,
+                null, new object[] { 3, 0, 0, 0 }, null);
+            var open = league.OpeningDate;
+            var original = Market(market, open);
+            foreach (var candidate in original)
+                InvokeRetirement(market, "TrySign", candidate, open, choice);
+            SettleControlledSeason(league, league.RegularFixtures, 12);
+            DateTime summer = league.NextSeasonStartDate;
+            var reserves = ((IEnumerable)RetireProperty(league, "Reserves")).Cast<LegacyOpeningLeague.LeagueMember>().ToArray();
+            Require(reserves.Length > 0, "The original special-market contracts must create players who can become hidden.");
+            for (int index = 0; index < reserves.Length; index++)
+            {
+                var reserve = reserves[index];
+                // Make the released player strictly better than the alternative stock for this regression.
+                InvokeRetirement(league, "ReplaceTrainingMember", reserve, reserve.Experience,
+                    Enumerable.Repeat(82f + index, reserve.Draft.Abilities.Count).ToArray(), reserve.Draft.Endurance);
+            }
+            InvokeRetirement(league, "ProcessContractDepartures", summer.AddDays(-1));
+            Require(((IEnumerable)InvokeRetirement(league, "ReleasedFreeAgents", summer)).Cast<object>().Any(),
+                "The actual expiry must register available hidden players before any AI prospecting.");
+
+            int rotations = 0, eligibleRoles = 0;
+            for (DateTime day = summer.AddDays(14); day < summer.AddDays(45); day = day.AddDays(1))
+            {
+                int playerGrade = (int)InvokeRetirement(league, "PublicMarketGrade", day);
+                var clubsToday = ((IEnumerable)InvokeRetirement(league, "DailyAiPublicClubs", day))
+                    .Cast<(LegacyOpeningLeague.LeagueTeam Team, DateTime Baseline, int Grade)>()
+                    .Where(item => item.Grade == playerGrade).Select(item => (item.Team, item.Baseline, item.Grade,
+                        Roll: ((System.Random)InvokeRetirement(league, "AuctionRandom", day, item.Team.Id ^ 0x563)).NextDouble()))
+                    .Where(item => item.Roll <= .15).ToArray();
+                if (clubsToday.Length == 0)
+                    continue;
+                rotations += clubsToday.Length;
+                var visible = AiMorningMarket(market, day, playerGrade);
+                var released = ((IEnumerable)InvokeRetirement(league, "ReleasedFreeAgents", day)).Cast<object>()
+                    .Select(item => (LegacyOpeningLeague.LeagueMember)item.GetType().GetField("Member", Internal).GetValue(item))
+                    .ToArray();
+                foreach (var (team, baseline, grade, roll) in clubsToday)
+                for (int seat = 0; seat < 5; seat++)
+                {
+                    var roster = team.Members.ToArray();
+                    var target = released.Where(member => member.Draft.Positions[0] == roster[seat].Draft.Positions[0])
+                        .OrderByDescending(member => member.Draft.Abilities.Sum()).FirstOrDefault();
+                    if (target == null)
+                        continue;
+                    eligibleRoles++;
+                    for (int index = 0; index < 5; index++)
+                    {
+                        var draft = index == seat ? target.Draft : roster[index].Draft;
+                        if (index == seat)
+                            draft = (LegacyStarterRoster.Starter)InvokeRetirement(draft, "WithTraining",
+                                draft.Abilities.Select(value => value + 2f).ToArray(), draft.Endurance);
+                        roster[index] = (LegacyOpeningLeague.LeagueMember)InvokeRetirement(roster[index], "WithDraft",
+                            WithAnnualDecline(draft, index == seat ? 14f : 0f));
+                    }
+                    var adjusted = ((LegacyOpeningLeague.LeagueMember)InvokeRetirement(league, "GetAiAgedMember", roster[seat], day.AddDays(1))).Draft;
+                    var initial = ((LegacyOpeningLeague.LeagueMember)InvokeRetirement(league, "GetAiAgedMember", roster[seat], baseline)).Draft;
+                    float loss = (initial.Abilities.Sum() - adjusted.Abilities.Sum()) / adjusted.Abilities.Count;
+                    if (loss <= .95f || loss > 2.95f || (loss <= 1.95f && roll > .1) || Difference(target.Draft, adjusted) < -5f ||
+                        visible.Where(candidate => PublicDraft(candidate).Positions[0] == adjusted.Positions[0])
+                            .Any(candidate => Difference(PublicDraft(candidate), adjusted) >= Difference(target.Draft, adjusted)) ||
+                        released.Any(member => member.Id != target.Id && member.Draft.Positions[0] == adjusted.Positions[0] &&
+                            Difference(member.Draft, adjusted) >= Difference(target.Draft, adjusted)))
+                        continue;
+                    var clubs = ((ValueTuple<LegacyOpeningLeague.LeagueTeam[], LegacyOpeningConfig>)
+                        InvokeRetirement(league, "GetTransferRoster", team.Id)).Item1;
+                    clubs[Array.FindIndex(clubs, club => club.Id == team.Id)] = (LegacyOpeningLeague.LeagueTeam)
+                        InvokeRetirement(team, "WithMembers", (object)roster);
+                    Require(visible.All(item => (int)InvokeRetirement(league, "RecruitedMemberId", Sequence(item)) != target.Id),
+                        "The actual released member must be hidden from the player-facing special offers.");
+                    InvokeRetirement(league, "BackfillAiTransferReserves", day);
+                    InvokeRetirement(league, "BackfillAiTransferReserves", day);
+                    var entry = Signings(league).Single(item => (int)SaleField(item, "memberId") == target.Id);
+                    Require(SaleField(entry, "source").ToString() == "HiddenDaily" &&
+                        (int)SaleField(entry, "clubId") == team.Id && (int)SaleField(entry, "replacementId") == 0 &&
+                        (int)SaleField(entry, "poolGrade") == grade && (long)SaleField(entry, "price") > 0,
+                        "The strongest eligible undiscovered candidate must sign once in daily strengthening.");
+                    var (restored, _) = Reload(league, day);
+                    Require(MembersOf(restored, team.Id).Single(member => member.Id == target.Id).Contract.StartDate == day &&
+                        !((IEnumerable)InvokeRetirement(restored, "ReleasedFreeAgents", day)).Cast<object>().Any(item =>
+                            ((LegacyOpeningLeague.LeagueMember)item.GetType().GetField("Member", Internal).GetValue(item)).Id == target.Id),
+                        "Reload must remove the hidden candidate from the pool and preserve the original dated ownership.");
+                    Debug.Log($"Hidden AI daily strengthening passed on {day:yyyy-MM-dd}: club {team.Id}, member {target.Id}.");
+                    return;
+                }
+                InvokeRetirement(market, "FinishAiMarketDay", day);
+            }
+            throw new InvalidOperationException($"No deterministic original aging date selected a released hidden free agent. " +
+                $"Rotations {rotations}, eligible roles {eligibleRoles}, original contracts {reserves.Length}.");
+        }
+
+        private static float Difference(LegacyStarterRoster.Starter candidate, LegacyStarterRoster.Starter current) =>
+            candidate.Abilities.Zip(current.Abilities, (next, previous) => (next - previous) * previous).Sum();
+
+        private static void ValidateAiClosingRegeneration()
+        {
+            var league = CreateLeague();
+            SettleControlledSeason(league, league.RegularFixtures, 12);
+            DateTime window = league.NextSeasonStartDate;
+            DateTime close = window.AddDays(30);
+            var club = BuyAiReserveForBackfill(league, window, close);
+            var market = RetireProperty(league, "Recruitment");
+            int grade = (int)InvokeRetirement(league, "PublicMarketGrade", close);
+            // Exercise exhaustion with a real purchased roster seat and the original morning market.
+            // Remove the finite morning stock to isolate the rare zero-inventory branch.
+            var stock = AiMorningMarket(market, close, grade);
+            Require(stock.Length > 0, "The closing regeneration fixture must begin with a real grade pool.");
+            foreach (var player in stock)
+                InvokeRetirement(market, "RemoveAiMarketCandidate", player);
+            Require(AiMorningMarket(market, close, grade).Length == 0 &&
+                !((IEnumerable)InvokeRetirement(league, "HiddenFreeAgentsForAi", close)).Cast<object>().Any(),
+                "The closing AI must have no generated public or undiscovered alternatives left.");
+            InvokeRetirement(league, "BackfillAiTransferReserves", close);
+            InvokeRetirement(league, "BackfillAiTransferReserves", close);
+            var receipt = Signings(league).Single(item => (int)SaleField(item, "clubId") == club.Id);
+            int memberId = (int)SaleField(receipt, "memberId");
+            int seat = (int)SaleField(receipt, "replacementId");
+            var signed = MembersOf(league, club.Id).Single(player => player.Id == memberId);
+            var definition = (LegacyOpeningConfig)InvokeRetirement(league, "GetTransferSellerConfig", club.Id);
+            var slot = definition.ClubSlots.Single(item => item.ClubId == club.OriginalSlotClubId);
+            Require(SaleField(receipt, "source").ToString() == "ClosingRegen" && (int)SaleField(receipt, "poolGrade") == grade &&
+                (long)SaleField(receipt, "price") == 0 && MembersOf(league, club.Id).All(player => player.Id != seat) &&
+                slot.RandomMembers.Any(template => template.Id == signed.Draft.TemplateId) && signed.Contract.StartDate == close &&
+                Market(market, close).Length == 5,
+                "The exhausted club must use its own original template and replace the seat before today's public refill.");
+            var (restored, _) = Reload(league, close);
+            var replayed = MembersOf(restored, club.Id).Single(player => player.Id == memberId);
+            Require(replayed.Draft.PlayerIdentity.Nickname == signed.Draft.PlayerIdentity.Nickname &&
+                replayed.Draft.Abilities.SequenceEqual(signed.Draft.Abilities) && replayed.Contract.EndDate == signed.Contract.EndDate &&
+                Signings(restored).Select(item => JsonUtility.ToJson(item)).SequenceEqual(Signings(league).Select(item => JsonUtility.ToJson(item))),
+                "The regenerated player's identity, abilities, contract and distinct journal source must survive reload.");
+            Debug.Log($"AI closing regeneration passed on {close:yyyy-MM-dd}: club {club.Id}, template {signed.Draft.TemplateId}, member {memberId}.");
+        }
+
         private static void ValidateAiPublicClosingSigning(bool legacyClosing)
         {
             var league = CreateLeague();

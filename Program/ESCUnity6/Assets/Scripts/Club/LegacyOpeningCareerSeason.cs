@@ -158,7 +158,8 @@ namespace ESportsClub.Club
 
                 foreach (var schedule in season.Fixtures.Values)
                 {
-                    int advanced = AdvanceAiMatchesThrough(schedule, day);
+                    int advanced = GameType == LegacyOpeningConfig.Game.FPS ? AdvanceFpsAiMatchesThrough(schedule, day) :
+                        AdvanceAiMatchesThrough(schedule, day);
                     if (day.Date < season.NextStart && ReferenceEquals(schedule, season.ActiveFixtures))
                         counted += advanced;
                 }

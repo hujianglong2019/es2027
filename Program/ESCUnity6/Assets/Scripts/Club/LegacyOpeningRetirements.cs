@@ -115,7 +115,7 @@ namespace ESportsClub.Club
                 {
                     if (close != GetFpsPostseasonClose(GetEnrolledLeagueId(close), close))
                         return false;
-                    return GetFpsSeasonPhase(close)?.NextMembership(close) != null;
+                    return GetFpsPostseason(close, close).Membership.HasValue;
                 }
                 return close > RegularSeasonEndDate && close == FpsPostseasonClose && GetClosingResult().HasValue &&
                     (GetPromotionPlayoff() is not { } playoff || GetFpsMatchResult(playoff) != null);

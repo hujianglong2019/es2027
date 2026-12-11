@@ -81,6 +81,8 @@ namespace ESportsClub.Club
         private void AdvanceDailyAiPublicSignings(DateTime day)
         {
             var rules = PublicRecruitmentRules.Value;
+            var hidden = new Lazy<(int Id, DateTime Day, int League, bool Youth, LegacyStarterRoster.Starter Draft)[]>(
+                () => HiddenFreeAgentsForAi(day).ToArray());
             foreach (var (team, baseline, grade) in DailyAiPublicClubs(day))
             {
                 // The original uses a fresh random source here. Use a stable daily sample for career replay.
@@ -96,13 +98,35 @@ namespace ESportsClub.Club
                     float chance = rules.Levels.FirstOrDefault(entry => loss <= entry.MaximumLoss).Chance;
                     if (chance <= 0 || random.NextDouble() > chance)
                         continue;
-                    var candidate = Recruitment.MarketForAi(day, grade)
+                    var available = Recruitment.MarketForAi(day, grade)
                         .Where(item => item.Player.Positions[0] == current.Positions[0])
                         .Select(item => (Candidate: item, Difference: AiPlayerDifference(item.Player, current)))
                         .Where(item => item.Difference >= rules.MinimumDifference)
-                        .OrderByDescending(item => item.Difference).FirstOrDefault().Candidate;
-                    if (candidate != null)
-                        SignPublicAiCandidate(team.Id, 0, candidate, day, grade, AiFreeAgentSource.PublicDaily);
+                        .OrderByDescending(item => item.Difference).FirstOrDefault();
+                    if (UsesAiPublicMarketPhases(day))
+                    {
+                        var undiscovered = hidden.Value.Where(item => PublicMarketLeagueGrade(item.League) == grade &&
+                                item.Draft.Positions[0] == current.Positions[0] && !WasHiddenFreeAgentSigned(item.Id, day, item.Day))
+                            .Select(item => (Candidate: item, Difference: AiPlayerDifference(item.Draft, current)))
+                            .Where(item => item.Difference >= rules.MinimumDifference)
+                            .OrderByDescending(item => item.Difference).ThenBy(item => item.Candidate.Day).FirstOrDefault();
+                        if (undiscovered.Candidate.Id != 0 && (available.Candidate == null ||
+                            undiscovered.Difference > available.Difference ||
+                            (undiscovered.Difference == available.Difference &&
+                                undiscovered.Candidate.Day < available.Candidate.AvailableSince)))
+                        {
+                            var candidate = undiscovered.Candidate;
+                            RegisterAiFreeAgentSigning(new SavedAiFreeAgentSigning
+                            {
+                                clubId = team.Id, memberId = candidate.Id, poolGrade = grade, dayTicks = day.Ticks,
+                                freeSinceTicks = candidate.Day.Ticks, source = AiFreeAgentSource.HiddenDaily,
+                                youth = candidate.Youth, price = GetTransferSellerConfig(team.Id).Contracts.PlayerValue(candidate.Draft) / 2
+                            });
+                            continue;
+                        }
+                    }
+                    if (available.Candidate != null)
+                        SignPublicAiCandidate(team.Id, 0, available.Candidate, day, grade, AiFreeAgentSource.PublicDaily);
                 }
             }
         }

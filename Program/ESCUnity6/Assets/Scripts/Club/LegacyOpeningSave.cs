@@ -529,7 +529,7 @@ namespace ESportsClub.Club
                     !Enum.IsDefined(typeof(Finance), financeLevel))
                     throw new InvalidDataException("Unsupported or incomplete FPS checkpoint.");
                 var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
-                if (days >= (league.FpsCareerEndExclusive - league.OpeningDate).Days)
+                if (days > (league.LastCareerCalendarDate - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved FPS date is outside the supported calendar.");
                 var day = league.OpeningDate.AddDays(days);
                 if (fpsResults?.Any(result => result.fixtureTicks < league.OpeningDate.Ticks ||
@@ -622,7 +622,20 @@ namespace ESportsClub.Club
                 RestoreSeason(league.Spring2022StartDate, league.Summer2022StartDate, spring2022Playoffs, league.RestoreSpring2022Playoffs);
                 RestoreSeason(league.Summer2022StartDate, league.Spring2023StartDate, summer2022Playoffs, league.RestoreSummer2022Playoffs);
                 RestoreSeason(league.Spring2023StartDate, league.Summer2023StartDate, spring2023Playoffs, league.RestoreSpring2023Playoffs);
-                RestoreSeason(league.Summer2023StartDate, league.FpsCareerEndExclusive, summer2023Playoffs, league.RestoreSummer2023Playoffs);
+                RestoreSeason(league.Summer2023StartDate, league.FirstCareerSeasonStartDate, summer2023Playoffs, league.RestoreSummer2023Playoffs);
+
+                var postseason = (careerPlayoffs ?? Array.Empty<LegacyOpeningAiMatchResult.Saved>())
+                    .ToLookup(result => result.seasonId / 1000);
+                var boundaries = league.CareerSeasonBoundaries(day).ToArray();
+                var validSeasons = boundaries.Select(split => split.SeasonKey).ToHashSet();
+                if (postseason.Any(season => !validSeasons.Contains(season.Key)))
+                    throw new InvalidDataException("An FPS career playoff result is outside the saved calendar.");
+                foreach (var (start, nextStart, seasonKey) in boundaries)
+                {
+                    var end = ReplayRosterThrough(nextStart.AddDays(-1));
+                    league.RestoreFpsSeasonMatches(fpsResults, end, start, nextStart);
+                    league.RestoreCareerPlayoffs(start, postseason[seasonKey].ToArray(), end);
+                }
                 if (consumed != transfers.Length || signed != signings.Length)
                     throw new InvalidDataException("An FPS signing, transfer or renewal is outside the saved calendar.");
             }
@@ -663,6 +676,7 @@ namespace ESportsClub.Club
                     summer2022Playoffs = league.CaptureSummer2022Playoffs(day),
                     spring2023Playoffs = league.CaptureSpring2023Playoffs(day),
                     summer2023Playoffs = league.CaptureSummer2023Playoffs(day),
+                    careerPlayoffs = league.CaptureCareerPlayoffs(day),
                     contractReminders = league.CaptureContractReminders(),
                     contractMarket = league.CaptureContractMarket(),
                     outgoingSales = league.CaptureOutgoingSales(),

@@ -121,14 +121,14 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyRegularSchedule.Fixture> GetActiveRegularFixtures(DateTime day)
         {
+            if (ResolveCareerSeason(day) is { } career)
+                return career.ActiveFixtures;
             if (GameType == LegacyOpeningConfig.Game.FPS)
             {
                 var fpsSchedule = GetFpsSeasonPhase(day) == null ? RegularFixtures :
                     GetDomesticFixturesOn(GetFpsEnrolledLeagueId(day), day);
                 return fpsSchedule.Count > 0 ? fpsSchedule : RegularFixtures;
             }
-            if (ResolveCareerSeason(day) is { } career)
-                return career.ActiveFixtures;
             var summer2023 = GetSummer2023ActiveFixtures(day);
             if (summer2023.Count > 0)
                 return summer2023;

@@ -266,6 +266,15 @@ namespace ESportsClub.Club
                 return (player, config.Contracts.CreateAi(player, day));
             });
 
+        internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateClosingReplacement(int originalSlotId, DateTime day) =>
+            WithUnityRandom(() =>
+            {
+                int club = config.ClubSlots.Select((slot, index) => (slot, index)).Single(item => item.slot.ClubId == originalSlotId).index;
+                var templates = rules.LeagueTeams[club];
+                var player = Draw(Pick(gameRandom, templates), null, null, out _, day.Year);
+                return (player, config.Contracts.CreateAi(player, day));
+            });
+
         internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateRetirementReplacement(
             Starter outgoing, DateTime day) => WithUnityRandom(() =>
         {

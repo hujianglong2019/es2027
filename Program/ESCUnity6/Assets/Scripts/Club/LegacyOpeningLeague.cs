@@ -574,8 +574,6 @@ namespace ESportsClub.Club
                 return fixture;
             if (GameType == LegacyOpeningConfig.Game.FPS && day < NextSeasonStartDate)
                 return day > RegularSeasonEndDate && day == FpsPostseasonClose ? GetPromotionPlayoff() : null;
-            if (GameType == LegacyOpeningConfig.Game.FPS && day >= FpsCareerEndExclusive)
-                return null;
             if (day >= FirstCareerSeasonStartDate)
                 return GetCareerSeasonPlayerFixture(day);
             if (day >= Summer2023StartDate)
