@@ -1,0 +1,248 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using ESportsClub.Simulation;
+using UnityEngine;
+
+namespace ESportsClub.Editor
+{
+    public static class LegacyCareerChessTalentValidation
+    {
+        private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        public static void Run()
+        {
+            CheckDefense();
+            CheckActionLossAndReserve();
+            CheckShiftAndEviction();
+            CheckSpeedBuff();
+            CheckAllies();
+            Debug.Log("Original FFG chess talents passed: 30001 defense, 20001 damage/action, 10001 shift/eviction, 40003 speed, 50004 all allies, and spirit reserves.");
+        }
+
+        private static void CheckDefense()
+        {
+            var test = new Fixture(Player(14, 30001), Player(4, 0, slot: 3));
+            test.ArrangeAdjacent(Vector2Int.right);
+            test.Activate(0);
+            var caster = test.Piece(0);
+            Require(test.Board.ActiveTalentId == 30001 && test.Board.ActiveTalentCost == 50 &&
+                test.Board.GetLegalTalentTargets().SequenceEqual(new[] { caster.Location }) &&
+                !test.Board.TryUseTalent(test.Piece(1).Location) && test.Random.Floats == 0,
+                "30001 must be self-only, with no spirit or additional RNG consumed for a rejected target.");
+            Require(test.Board.TryUseTalent(caster.Location) && test.Piece(0).Spirit == 0 && test.Random.Floats == 1 &&
+                test.Board.Capture().ActivePiece == null,
+                "30001 must consume 50 spirit, one success draw and the current action.");
+
+            float first = Attack();
+            test.Activate(0);
+            Require(test.Board.EndTurn(), "The defended caster must be able to pass its next turn.");
+            float second = Attack();
+            test.Activate(0);
+            Require(test.Board.EndTurn(), "The armor buff's second turn must finish.");
+            float after = Attack();
+            float defense = Stat(test.Piece(0), 3);
+            float expected = after * (100 + defense) / (100 + defense + 20 + 7 * 10);
+            Require(first > 0 && Mathf.Abs(second - first) < 0.001f && Mathf.Abs(expected - first) < 0.001f,
+                "The original hero-14 tank rating 7 must add 90 physical defense, then expire before its second turn.");
+
+            float Attack()
+            {
+                test.Activate(1);
+                Require(test.Board.TryAttack(test.Piece(0).Location), "The reference physical attack must reach the caster.");
+                return test.Board.LastAttack.Damage;
+            }
+        }
+
+        private static void CheckActionLossAndReserve()
+        {
+            var manual = new Fixture(Player(4, 20001, reserve: 60), Player(14, 0));
+            manual.ArrangeAdjacent(Vector2Int.one);
+            manual.Activate(0);
+            manual.Action(1, 10f);
+            Require(manual.Board.TryUseTalent(manual.Piece(1).Location) && manual.Piece(1).ActionValue == -25 &&
+                manual.Piece(0).Spirit == 0 && manual.Random.Floats == 2,
+                "Manual 20001 must deal damage and reduce action by 60, clamped at -25. The AI reserve must not block manual use.");
+            CheckDamage(manual, 20001, 6);
+
+            var reserved = new Fixture(Player(4, 20001, isManual: false, reserve: 40), Player(14, 0));
+            reserved.ArrangeAdjacent(Vector2Int.right);
+            reserved.Activate(0);
+            Require(reserved.Board.GetLegalTalentTargets().Count == 0 && reserved.Board.TryAutoTurn() &&
+                reserved.Board.LastTalent == null && reserved.Board.LastAttack is { SkillId: 401 } &&
+                reserved.Piece(0).Spirit == 50, "NPC 20001 must fall back to its genuine attack while keeping the reserved spirit.");
+
+            var late = new Fixture(Player(4, 20001, isManual: false), Player(14, 0));
+            late.ArrangeAdjacent(Vector2Int.right);
+            late.Activate(0);
+            late.Action(1, 80);
+            Require(late.Board.TryAutoTurn() && late.Board.LastTalent is { TalentId: 20001, SpiritCost: 50 } &&
+                late.Piece(1).ActionValue == 20 && late.Piece(0).Spirit == 0,
+                "NPC 20001 must prioritize its first legal talent once the late-game reserve drops to zero.");
+            CheckDamage(late, 20001, 6);
+        }
+
+        private static void CheckShiftAndEviction()
+        {
+            var test = new Fixture(Player(3, 10001), Player(14, 0), Player(5, 0, slot: 1));
+            (Vector2Int enemy, Vector2Int from) = test.AdjacentPair(new Vector2Int(2, 0));
+            Vector2Int firstShiftCell = new[] { new Vector2Int(-1, 1), Vector2Int.up, Vector2Int.one, new Vector2Int(1, -1),
+                Vector2Int.down, new Vector2Int(-1, -1), Vector2Int.left }.Select(offset => enemy + offset).First(test.Ground);
+            test.Place(0, from);
+            test.Place(1, firstShiftCell);
+            test.Place(2, enemy);
+            test.Activate(0);
+            Require(!test.Board.TryUseTalent(firstShiftCell) && test.Board.TryUseTalent(enemy),
+                "10001 must target the actual enemy in 2.5 range, never the ally in the destination cell.");
+            CheckDamage(test, 10001, 6 * 1.5f, target: 2);
+            Require(test.Piece(0).Location == firstShiftCell && test.Piece(1).Location != firstShiftCell &&
+                test.Ground(test.Piece(1).Location) && test.Piece(1).Location != enemy &&
+                test.Random.Floats == 2 && test.Random.Integers == 2,
+                "10001 must shift in the original square order and displace the blocker to legal ground.");
+        }
+
+        private static void CheckSpeedBuff()
+        {
+            var test = new Fixture(Player(8, 40003), Player(28, 0));
+            test.ArrangeAdjacent(new Vector2Int(3, 0));
+            test.Activate(0);
+            Require(test.Board.TryUseTalent(test.Piece(1).Location) && test.Random.Floats == 2,
+                "40003 must reach its enemy three tiles away and sample both authored effects.");
+            CheckDamage(test, 40003, 7 * 1.5f);
+            Require(test.Speed(0) == 30 && test.Speed(1) == 30, "Original OnStart computes speed before adding the self buff.");
+            test.Activate(0);
+            Require(test.Speed(0) == 30 && test.Board.EndTurn(), "The first preparation tick must retain the original cached speed.");
+            test.Activate(0);
+            Require(test.Speed(0) == 21 && test.Speed(1) == 30,
+                "Original OnEnd computes the caster's 70% speed before removing the buff at the second preparation.");
+        }
+
+        private static void CheckAllies()
+        {
+            var test = new Fixture(Player(9, 50004, spirit: 30), Player(14, 0), Player(5, 0, slot: 1));
+            (Vector2Int ally, Vector2Int caster) = test.AdjacentPair(new Vector2Int(4, 0));
+            test.Place(0, caster);
+            test.Place(1, ally);
+            test.Place(2, test.Piece(2).Location != ally && test.Piece(2).Location != caster
+                ? test.Piece(2).Location : test.GroundCells.First(cell => cell != caster && cell != ally));
+            test.Activate(0);
+            test.Action(1, 22);
+            test.Action(2, 73);
+            Require(test.Board.GetLegalTalentTargets().Contains(ally) && test.Board.TryUseTalent(ally) &&
+                test.Board.LastTalent.Targets.Count == 2 && test.Piece(0).Spirit == 0 && test.Piece(0).ActionValue == 0
+                && test.Piece(1).ActionValue == 54 && test.Piece(2).ActionValue == 73 && test.Random.Floats == 2,
+                "50004 must affect every living ally, even beyond 3.5 tiles. Support rating 8 adds 32, and the caster ends its action.");
+            test.Activate(0);
+            Require(!test.Board.TryUseTalent(ally) && test.Board.GetLegalTalentTargets().Count == 0 && test.Random.Floats == 2,
+                "50004 must not cast again with no available spirit.");
+        }
+
+        private static void CheckDamage(Fixture test, uint talent, float roleFactor, int target = 1)
+        {
+            var caster = test.Piece(0);
+            var enemy = test.Piece(target);
+            bool magic = (bool)typeof(LegacyCareerChessCombatStats).GetProperty("IsMagic", Instance)
+                .GetValue(caster.Participant.Combat);
+            float power = 50 + (Stat(caster, 1) + Stat(caster, 2)) * roleFactor;
+            float damage = power * (100 / (100 + Stat(enemy, magic ? 4 : 3) * (1 - Stat(caster, magic ? 6 : 5))));
+            Require(test.Board.LastAttack is { } hit && hit.SkillId == talent && Mathf.Abs(hit.Damage - damage) < 0.001f,
+                $"Talent {talent} must use its own authored total-attack formula and ordinary physical/magic mitigation without type restraint.");
+        }
+
+        private static float Stat(LegacyCareerChessPiece piece, int index) =>
+            (float)typeof(LegacyCareerChessCombatStats).GetMethod("Ability", Instance)
+                .Invoke(piece.Participant.Combat, new object[] { index, piece.HeroLevel });
+
+        private static LegacyCareerChessParticipant Player(int hero, uint talent, int slot = 0, bool isManual = true,
+            float spirit = 50, float reserve = 0)
+        {
+            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, 401, 0, 0);
+            return new LegacyCareerChessParticipant(hero, hero, slot, new[] { 0, 0, 0, 100, 0, 0 }, 0, 0,
+                0, 0, 30, combat.MoveRange, combat.MaximumHealth, isManual, combat,
+                talent, spirit, spiritReserve: reserve);
+        }
+
+        private sealed class Fixture
+        {
+            internal readonly LegacyCareerChessBoard Board;
+            internal readonly AuditRandom Random = new();
+            private readonly IList actors;
+            internal readonly Vector2Int[] GroundCells;
+
+            internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
+                LegacyCareerChessParticipant otherAlly = null)
+            {
+                Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Teamfight,
+                    0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly }, new[] { enemy }));
+                var frame = Board.Capture();
+                actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
+                GroundCells = Enumerable.Range(0, frame.Width * frame.Height)
+                    .Where(index => frame.Tiles[index] == LegacyCareerChessTile.Ground)
+                    .Select(index => new Vector2Int(index % frame.Width, index / frame.Width)).ToArray();
+                Random.Running = true;
+            }
+
+            internal bool Ground(Vector2Int location) => GroundCells.Contains(location);
+            internal LegacyCareerChessPiece Piece(int index) => Board.Capture().Pieces[index];
+            internal void Place(int index, Vector2Int location) => Set(index, "Location", location);
+            internal void Action(int index, float value) => Set(index, "Action", value);
+            internal float Speed(int index) => (float)Field(index, "ActionSpeed").GetValue(actors[index]);
+
+            internal (Vector2Int Target, Vector2Int Origin) AdjacentPair(Vector2Int offset)
+            {
+                Vector2Int target = GroundCells.First(cell => Ground(cell + offset));
+                return (target, target + offset);
+            }
+
+            internal void ArrangeAdjacent(Vector2Int offset)
+            {
+                var (target, origin) = AdjacentPair(offset);
+                Place(0, origin);
+                Place(1, target);
+            }
+
+            internal void Activate(int index)
+            {
+                for (int position = 0; position < actors.Count; position++)
+                    Action(position, position == index ? 100 : 0);
+                for (int step = 0; step < 3 && Board.Capture().ActivePiece == null; step++)
+                    Board.Advance(0);
+                Require(Board.Capture().ActiveIndex == index, "The test fixture could not enter the actual action queue.");
+            }
+
+            private FieldInfo Field(int index, string name) => actors[index].GetType().GetField(name, Instance);
+            private void Set(int index, string name, object value) => Field(index, name).SetValue(actors[index], value);
+        }
+
+        private sealed class AuditRandom : System.Random
+        {
+            internal bool Running;
+            internal int Floats;
+            internal int Integers;
+
+            internal AuditRandom() : base(1729) { }
+            public override int Next()
+            {
+                if (!Running)
+                    return base.Next();
+                Integers++;
+                return 0;
+            }
+
+            public override double NextDouble()
+            {
+                if (!Running)
+                    return base.NextDouble();
+                Floats++;
+                return 0.25;
+            }
+        }
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition)
+                throw new InvalidOperationException(message);
+        }
+    }
+}
