@@ -138,10 +138,13 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void OnTransferred(int departure, int arrival)
+        internal void OnTransferred(int? departure, int arrival)
         {
-            assignments.RemoveAll(item => item.memberId == departure);
-            targets.Remove(departure);
+            if (departure is int departed)
+            {
+                assignments.RemoveAll(item => item.memberId == departed);
+                targets.Remove(departed);
+            }
             targets.Add(arrival);
         }
 

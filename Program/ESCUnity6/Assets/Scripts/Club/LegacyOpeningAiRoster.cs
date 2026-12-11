@@ -26,12 +26,12 @@ namespace ESportsClub.Club
             return timeline.Initial;
         }
 
-        private void RecordAiRosterChange(int teamId, DateTime day, int departure, LeagueMember arrival)
+        private void RecordAiRosterChange(int teamId, DateTime day, int? departure, LeagueMember arrival)
         {
             var clubs = GetTransferRoster(teamId).Teams;
             int clubIndex = Array.FindIndex(clubs, team => team.Id == teamId);
             var before = clubs[clubIndex];
-            if (!before.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure) ||
+            if ((departure.HasValue && !before.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure)) ||
                 before.Members.Any(member => member.Id == arrival.Id))
                 throw new InvalidOperationException("An AI roster change must replace a registered reserve.");
 

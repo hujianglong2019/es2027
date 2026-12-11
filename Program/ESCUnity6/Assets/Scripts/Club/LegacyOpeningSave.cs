@@ -187,6 +187,7 @@ namespace ESportsClub.Club
             public LegacyOpeningRecruitment.Entry[] recruitment;
             public LegacyOpeningLeague.SavedRetirement[] retiredPlayers;
             public LegacyOpeningLeague.SavedContractDeparture[] contractDepartures;
+            public LegacyOpeningLeague.SavedOutgoingSale[] outgoingSales;
             public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
             public LegacyOpeningContractMarket.Record[] contractMarket;
@@ -433,6 +434,7 @@ namespace ESportsClub.Club
                 }
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
+                league.BeginOutgoingSalesReplay(outgoingSales, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 if (earnedCupPoints < 0)
@@ -441,8 +443,10 @@ namespace ESportsClub.Club
                 league.BeginAiRetirementReplay(aiRetirements, day);
                 if (contractMarket is { Length: > 0 })
                     league.ContractMarket.Restore(contractMarket, day);
+                league.ApplyOutgoingSalesReplayThrough(day);
                 league.FinishAiRetirementReplay(day);
                 league.Scouting.Restore(scouting, day);
+                league.FinishOutgoingSalesReplay();
                 league.RestoreStartingLineup(lineup);
                 league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
@@ -614,6 +618,7 @@ namespace ESportsClub.Club
                 aiRetirements = league.CaptureAiRetirements(),
                 retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),
+                outgoingSales = league.CaptureOutgoingSales(),
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),
                 cupSponsors = league.CaptureCupSponsors(),

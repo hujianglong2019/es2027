@@ -173,12 +173,15 @@ namespace ESportsClub.Club
 
         private void HideRetirementMail()
         {
-            selectedRetirement?.SetReadState(read: true, selected: false);
+            if (selectedRetirement != null)
+                selectedRetirement.SetReadState(selectedRetirement.Read, selected: false);
             selectedRetirement = null;
             if (retirementPaper != null)
                 retirementPaper.gameObject.SetActive(false);
             if (retirementReportPaper != null)
                 retirementReportPaper.gameObject.SetActive(false);
+            if (outgoingSalePaper != null)
+                outgoingSalePaper.gameObject.SetActive(false);
         }
     }
 }

@@ -12,7 +12,7 @@ namespace ESportsClub.Club
         {
             Sponsorship, TournamentPrize, DiplomacyIncome,
             Payroll, Construction, Transfer, DiplomacyExpense,
-            MediaExpense, ProductRevenue
+            MediaExpense, ProductRevenue, TransferIncome
         }
 
         [Serializable]
@@ -65,7 +65,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningFinanceLedger(LegacyOpeningLeague league) => this.league = league;
 
         internal static bool IncomeKind(Kind kind) =>
-            kind is Kind.Sponsorship or Kind.TournamentPrize or Kind.DiplomacyIncome or Kind.ProductRevenue;
+            kind is Kind.Sponsorship or Kind.TournamentPrize or Kind.DiplomacyIncome or Kind.ProductRevenue or Kind.TransferIncome;
 
         internal static string Category(Kind kind) => kind switch
         {
@@ -78,6 +78,7 @@ namespace ESportsClub.Club
             Kind.DiplomacyExpense => "外交支出",
             Kind.MediaExpense => "媒体宣传",
             Kind.ProductRevenue => "周边收入",
+            Kind.TransferIncome => "转会收入",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 

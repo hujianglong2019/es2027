@@ -10,6 +10,11 @@
 - Unity 入口 `RunLeagueSponsorMail`、`LegacyOpeningMailboxTimelineValidation.Run` 与 `RunMemberEvent` 覆盖赞助、混排、队员事件和重载。既有 `RunClubSocial`、`RunPlayerTraining` 和 `RunWorldCup2023` 验证延期、完成确认与赛程阻塞。
 - 新增邮件时测试屏蔽、可用时的自动确认、同日多邮件，以及重载后的未读和日期状态。
 
+## 合同和转会邮件
+
+- 到期离队按 `EMEmail.SendContractOver` 进入转会分类，正文复用原版 `Content_OnlyText`，发件人为离队选手。
+- 同日完成的挂牌交易由秘书发一封转会确认信，明细从原版 `Email_Content/Content_HistoryTransfers` 提取，支持原表头排序和选手资料跳转。确认控件复用 `Content_PlayerSale`。玩家确认后按挂牌金额入账，重载已确认的邮件仍可查询。
+
 ## FPS 赛果
 
 - 原版 `EMEmail.SendMatchResult` 和 `EMMatch` 的玩家赛后分支让友谊赛与联赛都在结算日发送 801，并要求回应。原邮件标题使用系列赛比分，`UIClubMatchResultItem` 在正文显示 FPS 实际回合比分。

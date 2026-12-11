@@ -281,7 +281,8 @@ namespace ESportsClub.Club
 
         private IEnumerable<int> ReplayedDeparturesOn(DateTime day) =>
             retirementReplay.Where(item => item.dayTicks <= day.Date.Ticks).Select(item => item.memberId)
-                .Concat(contractDepartureReplay.Where(item => item.dayTicks <= day.Date.Ticks).Select(item => item.memberId));
+                .Concat(contractDepartureReplay.Where(item => item.dayTicks <= day.Date.Ticks).Select(item => item.memberId))
+                .Concat(outgoingSalesReplay.Where(item => item.Sold && item.closedTicks <= day.Date.Ticks).Select(item => item.memberId));
 
         internal int ReplayedDepartureCapacity(DateTime day) => ReplayedDeparturesOn(day).Count();
 

@@ -82,8 +82,9 @@ namespace ESportsClub.Club
             nationFlag.sprite = flag;
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
             fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
-            lineup.text = retired ? "已退役" : startingLabel;
-            if (!retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            bool owned = member.TeamId == league.PlayerTeam.Id;
+            lineup.text = retired ? "已退役" : owned ? startingLabel : "已转会";
+            if (!retired && owned && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
             {
                 var health = league.Injuries.GetHealth(member.Id);
                 if (health.InjuryId != 0)
@@ -98,12 +99,12 @@ namespace ESportsClub.Club
                     positions[i].text = positionLabel(member.Draft.Positions[i]);
             }
 
-            var contract = league.ContractAt(member, date);
+            var contract = owned ? league.ContractAt(member, date) : member.Contract;
             salaryAndExpiration.text = retired ? LegacyTitleGameSettings.FormatDate(date) + " 退役" :
                 string.Format(CultureInfo.InvariantCulture, salaryFormat,
                     Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
             playerValue.text = valueLabel + " " + Dollars(retired ? league.RetiredMarketValue(member) : contract.PlayerValue);
-            if (!retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            if (!retired && owned && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
             {
                 if (league.ContractMarket.PendingContract(member, date) is { } pending)
                     salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {LegacyTitleGameSettings.FormatDate(pending.StartDate)} 生效 · {Dollars(pending.MonthlySalary)}/月");

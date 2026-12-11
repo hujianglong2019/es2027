@@ -14,7 +14,7 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningContractMarket
     {
-        private const int WindowDays = 30;
+        internal const int WindowDays = 30;
         private const int RenewalImpressionMinimum = -5;
         private const int MinimumMatchStarters = LegacyOpeningMobaTactics.StarterCount;
 
@@ -57,12 +57,20 @@ namespace ESportsClub.Club
             private readonly (float Minimum, float Maximum) listingPrice, listingAmount;
             private readonly (float Star, float A, int B)[] points;
             private readonly Dictionary<int, (string Type, string[] Parameters)> claims = new();
+            internal readonly float[] SalePrices, SaleChances;
+            internal readonly int SaleUnlockDays;
 
             internal Rules(LuaTable transfer, LuaTable claimRows)
             {
                 using var settings = Table(transfer, "CfgTransferSetting", "CfgTransferSetting.lua");
                 listingPrice = ReadRange(settings, "aiListingPrice");
                 listingAmount = ReadRange(settings, "ailListingAmount");
+                SalePrices = ReadValues(settings, "factorLisingPrice");
+                SaleChances = ReadValues(settings, "factorLisingPricePercent");
+                SaleUnlockDays = checked((int)ReadValues(settings, "transferUnlockTime").Single());
+                if (SalePrices.Length != 4 || SalePrices.Length != SaleChances.Length || SaleUnlockDays < 0 ||
+                    SalePrices.Concat(SaleChances).Any(value => value <= 0 || value > 1 || float.IsNaN(value)))
+                    throw new InvalidDataException("Invalid player listing rules.");
                 using var rows = Table(transfer, "CfgTransferCupPoints", "CfgTransferSetting.lua");
                 var brackets = new List<(float Star, float A, int B)>();
                 rows.ForEach<double, LuaTable>((_, row) =>
@@ -112,6 +120,13 @@ namespace ESportsClub.Club
 
             private static float Roll(Random random, (float Minimum, float Maximum) range) =>
                 range.Minimum + (float)random.NextDouble() * (range.Maximum - range.Minimum);
+
+            private static float[] ReadValues(LuaTable settings, string key)
+            {
+                using var row = Table(settings, key, "CfgTransferSetting");
+                using var values = Table(row, "value", $"CfgTransferSetting.{key}");
+                return Enumerable.Range(1, values.Length).Select(index => (float)Number(values, index, key)).ToArray();
+            }
 
             private static (float, float) ReadRange(LuaTable settings, string key)
             {
@@ -263,6 +278,10 @@ namespace ESportsClub.Club
             return null;
         }
 
+        internal Terms? PreviousSignedContract(Member member) => renewals.TryGetValue(member.Id, out var chain)
+            ? chain.Count == 1 ? member.Contract : chain[^2]
+            : null;
+
         internal int PatienceRemaining(Member member, DateTime day)
         {
             var reset = new DateTime(day.Year, 1, 1).AddDays(config.SeasonStartDays.Last(start => start <= day.DayOfYear) - 1);
@@ -381,6 +400,7 @@ namespace ESportsClub.Club
                 if (changed < previous || changed > day.Date || changed != changed.Date)
                     throw new InvalidDataException("Invalid transfer or renewal date in checkpoint.");
                 previous = changed;
+                league.ApplyOutgoingSalesReplayThrough(changed);
                 league.ApplyAiRetirementReplayThrough(changed);
                 bool applied;
                 if (entry.operation == Operation.Transfer)

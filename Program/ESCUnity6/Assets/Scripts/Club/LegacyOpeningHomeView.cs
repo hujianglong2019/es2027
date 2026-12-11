@@ -331,6 +331,7 @@ namespace ESportsClub.Club
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessContractDepartures(currentDate);
+                league.AdvanceOutgoingSales(currentDate);
                 league.CheckAiRetirementRequests(currentDate);
                 if (!isFps)
                     league.ProcessWinterTransferWindow(currentDate);
@@ -666,6 +667,7 @@ namespace ESportsClub.Club
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
                 mailbox.RetiredProfileRequested += OpenRetiredProfile;
+                mailbox.SoldProfileRequested += player => OpenRosterPanel(() => roster.ShowSoldMemberDetail(player));
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.MatchMailFpsResultRequested += result => ShowSavedFpsResult(result);
@@ -729,11 +731,12 @@ namespace ESportsClub.Club
 
         private void OpenRoster() => OpenRosterPanel(null);
 
-        private void OpenRetiredProfile(LegacyOpeningLeague.RetirementNotice notice) => OpenRosterPanel(notice);
+        private void OpenRetiredProfile(LegacyOpeningLeague.RetirementNotice notice) =>
+            OpenRosterPanel(() => roster.ShowRetiredMemberDetail(notice));
 
         private bool returnToRetirementMail;
 
-        private void OpenRosterPanel(LegacyOpeningLeague.RetirementNotice notice)
+        private void OpenRosterPanel(Action showMailProfile)
         {
             if (advancing != null || DraftOpen)
                 return;
@@ -751,11 +754,11 @@ namespace ESportsClub.Club
                 roster = Instantiate(rosterPrefab, transform, false);
                 roster.Back += CloseRosterFromBack;
             }
-            returnToRetirementMail = notice != null;
+            returnToRetirementMail = showMailProfile != null;
             roster.transform.SetAsLastSibling();
             roster.ShowConfirmedRoster(league, "LTPL", currentDate);
-            if (notice != null)
-                roster.ShowRetiredMemberDetail(notice);
+            if (showMailProfile != null)
+                showMailProfile();
             else
                 roster.ShowManagerTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
         }

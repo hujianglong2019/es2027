@@ -8,7 +8,7 @@ using Choice = ESportsClub.Club.LegacyOpeningRecruitment.Choice;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningContractMarketView
+    internal sealed partial class LegacyOpeningContractMarketView
     {
         private const int PageSize = 10;
         private readonly Font font;
@@ -45,7 +45,9 @@ namespace ESportsClub.Club
             offer = Button("Submit Renewal Offer", panel, "提交续约报价", Submit, 0.44f, 0.18f, 0.68f, 0.255f);
             confirm = Button("Confirm Contract Transaction", panel, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f);
 
-            clauses = Rect("Renewal Clauses", panel, 0.44f, 0.40f, 0.975f, 0.70f);
+            sale = Button("Manage Player Listing", panel, "挂牌出售", OpenListing,
+                0.44f, 0.39f, 0.68f, 0.44f);
+            clauses = Rect("Renewal Clauses", panel, 0.44f, 0.46f, 0.975f, 0.70f);
             string[] labels = { "阵容承诺", "月薪", "合同长度", "违约金", "签字费" };
             for (int i = 0; i < selections.Length; i++)
             {
@@ -70,7 +72,11 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            listingDialog?.SetActive(false);
+            root.gameObject.SetActive(false);
+        }
 
         private void ChangePage(int direction)
         {
@@ -111,12 +117,15 @@ namespace ESportsClub.Club
                 string source = renewing
                     ? $" · {LegacyTitleGameSettings.FormatShortDate(league.ContractAt(row.Player, date).EndDate)} 到期"
                     : $" · {row.Listing.Seller.Name} · {market.CupPointsFor(row.Listing, date)} 分";
+                if (renewing && league.ActiveListing(row.Player.Id) != null)
+                    source += " · 已挂牌";
                 var button = Button("Contract Candidate", entries, row.Player.Draft.PlayerIdentity.Nickname + source,
                     () => Select(row.Player, row.Listing), 0, top - 0.092f, 1, top);
                 if (member == row.Player)
                     button.image.color = new Color(0.18f, 0.38f, 0.53f);
             }
 
+            RefreshListing();
             offer.gameObject.SetActive(renewing && member != null);
             clauses.gameObject.SetActive(renewing && member != null);
             confirm.gameObject.SetActive(member != null);
@@ -266,10 +275,14 @@ namespace ESportsClub.Club
 
         private static void Clear(Transform list)
         {
-            foreach (Transform row in list)
+            for (int index = list.childCount - 1; index >= 0; index--)
             {
-                row.gameObject.SetActive(false);
-                UnityEngine.Object.Destroy(row.gameObject);
+                var row = list.GetChild(index).gameObject;
+                row.SetActive(false);
+                if (Application.isPlaying)
+                    UnityEngine.Object.Destroy(row);
+                else
+                    UnityEngine.Object.DestroyImmediate(row);
             }
         }
     }
