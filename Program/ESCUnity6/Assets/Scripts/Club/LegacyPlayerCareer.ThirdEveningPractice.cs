@@ -41,12 +41,13 @@ namespace ESportsClub.Club
             id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
 
-        private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) || IsCareerCalendarNode(node) || IsQualifierStory(node);
+        private static bool EveningUnlockedAt(string node) => node == "evening3:free" || IsEveningPracticeNode(node) ||
+            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node);
         internal bool IsEveningPractice => IsEveningPracticeNode(Node.id);
         internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
             CanVisitEveningCoach && DailyPracticeRemaining > 0;

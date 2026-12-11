@@ -37,6 +37,7 @@ namespace ESportsClub.Club
             if (!root.gameObject.activeInHierarchy)
                 return;
             settlement?.Tick(delta);
+            qualifierStory?.Tick(delta);
             bedroom?.Tick(delta);
             if (practiceMatchStopped)
                 return;

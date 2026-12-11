@@ -19,7 +19,7 @@ namespace ESportsClub.Club
 
         private const float BedroomStressRelief = 20f;
 
-        internal float Stress => !IsThirdDay(Node.id) ? 0f : IsThirdEvening(Node.id) || IsCareerCalendarNode(Node.id) || IsQualifierStory(Node.id)
+        internal float Stress => !IsThirdDay(Node.id) ? 0f : EveningUnlockedAt(Node.id) || IsThirdEvening(Node.id)
             ? ThirdEveningBaseStress(current) + LadderAccumulatedStress
             : Mathf.Max(0f, OpeningPracticeResult.playerStress -
                 (Node.id is "noon3:rest-stress" or "noon3:rest-time" ? BedroomStressRelief : 0f));
@@ -30,9 +30,13 @@ namespace ESportsClub.Club
             // replaces that portion; only later ladder settlements add new stress.
             if (save.eveningPractice.receipts is { Length: > 0 } receipts &&
                 (save.qualifier.seed == 0 || receipts[^1].dayOffset > QualifierDayOffset))
-                return receipts[^1].result.playerStress - receipts[^1].priorLadderGames * LadderStressCost;
+            {
+                var latest = receipts[^1];
+                float baseStress = latest.result.playerStress - latest.priorLadderGames * LadderStressCost;
+                return latest.dayOffset >= InterviewDayOffset ? baseStress : ApplyInterviewStress(save, baseStress);
+            }
             if (save.qualifier.seed != 0)
-                return save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost;
+                return ApplyInterviewStress(save, save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost);
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
             return Mathf.Max(0f, opening.playerStress - BedroomStressRelief);
         }

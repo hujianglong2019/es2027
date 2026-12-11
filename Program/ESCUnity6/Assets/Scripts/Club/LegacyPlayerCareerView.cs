@@ -408,7 +408,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (career.IsQualifierNarrative)
+            if (career.IsQualifierNarrative || career.IsInterviewNarrative)
             {
                 SetPanel(null);
                 qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
@@ -426,6 +426,8 @@ namespace ESportsClub.Club
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
                 $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{role.level}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {career.LadderScore}";
+            if (career.Date >= new DateTime(2017, 4, 17))
+                profile.text += $"   粉丝 {career.CareerFans}";
             if (career.GameExperience(0) > 0)
             {
                 profile.text += $"\n选手经验 {career.GameExperience(0)}";

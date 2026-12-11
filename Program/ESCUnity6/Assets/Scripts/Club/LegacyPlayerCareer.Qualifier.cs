@@ -160,7 +160,8 @@ namespace ESportsClub.Club
             float afterLaterLadder = save.ladder.history?.Skip(save.qualifier.priorLadderGames).Sum(receipt => receipt.experience) ?? 0;
             float afterLaterFriendlies = save.eveningPractice.receipts?.Where(receipt => receipt.dayOffset > QualifierDayOffset)
                 .Sum(receipt => ExperienceFor(receipt, 0)) ?? 0;
-            float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies;
+            float afterLaterTraining = save.calendar.dayOffset == SalaryDayOffset && save.calendar.training.settled ? Training.plan.exp : 0;
+            float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining;
             return LevelAfterExperience(startingLevel, afterMatch) > LevelAfterExperience(startingLevel, afterMatch - matchExperience);
         }
 

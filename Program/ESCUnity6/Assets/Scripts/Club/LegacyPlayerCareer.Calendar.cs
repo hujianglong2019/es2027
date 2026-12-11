@@ -42,7 +42,8 @@ namespace ESportsClub.Club
         internal TrainingProgress CalendarTraining => current.calendar.training;
         internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder;
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
-            !HasPendingLadder && current.calendar.dayOffset < QualifierDayOffset;
+            !HasPendingLadder && (CareerDayOffset < QualifierDayOffset ||
+                CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < SalaryDayOffset);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -87,10 +88,13 @@ namespace ESportsClub.Club
         {
             if (Node.action != "CareerCalendarTransition")
                 return false;
+            if (Node.id == "calendar:day:transition" && CareerDayOffset == InterviewDayOffset)
+                return StartCareerInterview();
             string next = Node.id switch
             {
                 "calendar:day:transition" when CareerDayOffset == QualifierDayOffset => QualifierMorning,
                 "calendar:day:transition" when CareerDayOffset == QualifierWeekendOffset => "qualifier:next-morning",
+                "calendar:day:transition" when CareerDayOffset == SalaryDayOffset => SalaryMorning,
                 "calendar:day:transition" => CareerCalendar.authoredDays[CareerDayOffset - 1],
                 "qualifier:win:noon" => "qualifier:win:noon:story",
                 "calendar:noon:transition" => "calendar:noon:free",
@@ -161,7 +165,7 @@ namespace ESportsClub.Club
                     calendar.ladderBaseline == 0 && calendar.trainingReward == 0 && history.Length == 0 &&
                     calendar.training.Equals(default(TrainingProgress));
 
-            if (calendar.dayOffset < 1 || calendar.dayOffset > QualifierWeekendOffset ||
+            if (calendar.dayOffset < 1 || calendar.dayOffset > SalaryDayOffset ||
                 calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
                 calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
                 history.Length != Math.Min(calendar.dayOffset - 1, CareerCalendar.authoredDays.Length) ||
@@ -172,11 +176,16 @@ namespace ESportsClub.Club
                 return calendar.training.Equals(default(TrainingProgress)) && (save.node == "calendar:day:transition" ||
                     IsQualifierStory(save.node) && !save.node.StartsWith("qualifier:next-", StringComparison.Ordinal));
 
-            if (calendar.dayOffset == QualifierWeekendOffset)
+            if (calendar.dayOffset is QualifierWeekendOffset or InterviewDayOffset)
                 return calendar.training.Equals(default(TrainingProgress)) &&
-                    (save.node.StartsWith("qualifier:next-", StringComparison.Ordinal) || IsEveningPracticeNode(save.node) ||
-                     CalendarEveningState(save.node) || save.node is "calendar:day:transition" or "calendar:noon:transition" or
-                         "calendar:noon:free" or "calendar:evening:transition" or "evening3:free");
+                    (IsEveningPracticeNode(save.node) || CalendarEveningState(save.node) ||
+                     save.node is "calendar:day:transition" or "calendar:noon:transition" or "calendar:noon:free" or
+                         "calendar:evening:transition" or "evening3:free" ||
+                     (calendar.dayOffset == QualifierWeekendOffset
+                         ? save.node.StartsWith("qualifier:next-", StringComparison.Ordinal) : IsInterviewNode(save.node)));
+
+            if (calendar.dayOffset == SalaryDayOffset && IsSalaryNode(save.node))
+                return calendar.training.Equals(default(TrainingProgress));
 
             if (!IsCareerCalendarNode(save.node) && save.node != "evening3:free" && !IsEveningPracticeNode(save.node))
                 return false;

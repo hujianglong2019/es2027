@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         internal int Money => Original.startingMoney + (IsThirdDay(Node.id)
             ? (OpeningPracticeResult.Won && OpeningPracticeResult.tick > 0 ? 100 : 0) +
                 EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 +
-                (QualifiedForPreliminaries ? QualifierMoney : 0) : 0);
+                (QualifiedForPreliminaries ? QualifierMoney : 0) + (current.salaryPaid ? CareerSalary : 0) : 0);
 
         internal int PracticeRewardHero
         {
@@ -36,7 +36,7 @@ namespace ESportsClub.Club
 
         internal static bool IsThirdDay(string node) =>
             node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node) ||
-            IsCareerCalendarNode(node) || IsQualifierStory(node);
+            IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node);
 
         internal bool RecordPracticeResult(LegacyCareerPracticeMatch match)
         {

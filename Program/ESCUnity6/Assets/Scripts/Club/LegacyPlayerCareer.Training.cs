@@ -199,7 +199,7 @@ namespace ESportsClub.Club
                     plan && hero && !progress.charged && !progress.settled,
                 "morning3:result" => plan && hero && progress.charged && !progress.settled,
                 "morning3:stamina" or "morning3:end03" => plan && hero && progress.charged && progress.settled,
-                _ when IsThirdNoon(node) || IsThirdEvening(node) || IsCareerCalendarNode(node) || IsQualifierStory(node) => plan && hero && progress.charged && progress.settled,
+                _ when IsThirdDay(node) && !node.StartsWith("morning3:", StringComparison.Ordinal) => plan && hero && progress.charged && progress.settled,
                 _ => progress.plan == 0 && progress.hero == 0 && !progress.charged && !progress.settled
             };
         }

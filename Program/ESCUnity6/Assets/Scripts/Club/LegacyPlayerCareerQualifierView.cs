@@ -12,7 +12,10 @@ namespace ESportsClub.Club
         private readonly RawImage backdrop;
         private readonly Image portrait;
         private readonly Text name, text;
-        private readonly GameObject namePanel, arrow, optionPanel;
+        private readonly GameObject namePanel, arrow, optionPanel, subtitlesPanel, stressReceipt;
+        private readonly CanvasGroup blackout;
+        private LegacyPlayerCareer lastCareer;
+        private float blackoutTarget;
         private readonly Button advance;
         private readonly Button[] choices = new Button[3];
 
@@ -21,9 +24,15 @@ namespace ESportsClub.Club
             root = Rect("Original Player Career Qualifier Dialogue", parent, Vector2.zero, Vector2.one);
             backdrop = Rect("Original Career Qualifier Scene", root, Vector2.zero, Vector2.one).gameObject.AddComponent<RawImage>();
             backdrop.raycastTarget = false;
+            var blackScreen = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Interview/black_screen", root,
+                "Original Career Interview Black Screen", font);
+            blackout = blackScreen.AddComponent<CanvasGroup>();
+            blackout.blocksRaycasts = false;
+            blackout.alpha = 0;
             var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", root,
                 "Original Career Qualifier Subtitles", font).transform;
             var subtitles = dialogue.Find("SubtitlesGroup");
+            subtitlesPanel = subtitles.gameObject;
             namePanel = subtitles.Find("NameBG").gameObject;
             name = namePanel.transform.Find("Name").GetComponent<Text>();
             text = subtitles.Find("Speech").GetComponent<Text>();
@@ -48,6 +57,16 @@ namespace ESportsClub.Club
             foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = Array.Exists(choices, button => button.targetGraphic == graphic);
 
+            stressReceipt = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/rest_effect", root,
+                "Original Career Interview Stress Result", font);
+            var value = stressReceipt.transform.Find("Value");
+            foreach (Transform section in stressReceipt.transform)
+                section.gameObject.SetActive(section == value);
+            foreach (var graphic in stressReceipt.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            value.Find("Title").GetComponent<Text>().text = "压力增加";
+            value.Find("Value").GetComponent<Text>().text = "+70";
+
             var input = Rect("Advance Player Career Qualifier Story", root, Vector2.zero, Vector2.one);
             var hit = input.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
@@ -61,10 +80,17 @@ namespace ESportsClub.Club
         internal void Show(LegacyPlayerCareer career)
         {
             var node = career.Node;
-            bool ending = node.action == "QualifierEndingOptions";
+            bool interview = career.IsInterviewNarrative;
+            bool hasChoices = node.choices is { Length: > 0 };
+            bool stress = node is LegacyPlayerCareer.InterviewNode { stress: > 0 };
+            blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } ? 1 : 0;
+            if (lastCareer != career || !interview)
+                blackout.alpha = blackoutTarget;
+            lastCareer = career;
+            advance.name = interview ? "Advance Player Career Interview" : "Advance Player Career Qualifier Story";
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
-            string scene = node.id switch
+            string scene = interview ? "PlayerCareer/Coach/base" : node.id switch
             {
                 var id when id.StartsWith("qualifier:win:noon:", StringComparison.Ordinal) => "PlayerCareer/Qualifier/scene_7",
                 var id when id.StartsWith("qualifier:win:base:", StringComparison.Ordinal) => "PlayerCareer/Coach/base",
@@ -78,17 +104,29 @@ namespace ESportsClub.Club
             string actorArt = node.actor == 16 ? "PlayerCareer/Coach/portrait" : $"PlayerCareer/Qualifier/actor_{node.actor}";
             portrait.sprite = node.actor == 0 ? null : Resources.Load<Sprite>(actorArt);
             portrait.gameObject.SetActive(portrait.sprite != null);
-            text.text = ending ? "" : node.action == "QualifierNextDay" ? "" : career.Substitute(node.text ?? "");
-            arrow.SetActive(!ending);
-            advance.gameObject.SetActive(!ending);
-            optionPanel.SetActive(ending);
+            text.supportRichText = node.id == "salary:notice";
+            text.text = career.Substitute(node.text);
+            stressReceipt.SetActive(stress);
+            subtitlesPanel.SetActive(!stress && (!hasChoices || !string.IsNullOrEmpty(node.text)));
+            arrow.SetActive(!hasChoices);
+            advance.gameObject.SetActive(!hasChoices);
+            optionPanel.SetActive(hasChoices);
             for (int index = 0; index < choices.Length; index++)
             {
-                choices[index].gameObject.SetActive(ending);
-                if (ending)
-                    choices[index].GetComponentInChildren<Text>(true).text = node.choices[index];
+                var button = choices[index];
+                button.name = interview ? $"Player Career Interview Answer {index}" : $"Player Career Qualifier Ending Choice {index}";
+                bool available = index < (node.choices?.Length ?? 0);
+                button.gameObject.SetActive(available);
+                if (available)
+                    button.GetComponentInChildren<Text>(true).text = career.Substitute(node.choices[index]);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
+        }
+
+        internal void Tick(float delta)
+        {
+            if (root.gameObject.activeInHierarchy)
+                blackout.alpha = Mathf.MoveTowards(blackout.alpha, blackoutTarget, 2 * delta);
         }
 
         internal bool TryConfirm()
