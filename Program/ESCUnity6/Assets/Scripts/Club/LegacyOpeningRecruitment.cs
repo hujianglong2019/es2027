@@ -124,7 +124,7 @@ namespace ESportsClub.Club
                 long penalty = Convert.ToInt64(Choices[2][choice.Penalty] * baseSalary);
                 bool special = player.TemplateId is 1999999 or 2999999;
                 long fee = choice.Fee == 0 && special ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
-                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty), fee, points > 0);
+                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty, starting), fee, points > 0);
             }
         }
 

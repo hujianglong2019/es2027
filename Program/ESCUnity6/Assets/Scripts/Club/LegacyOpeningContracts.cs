@@ -14,8 +14,9 @@ namespace ESportsClub.Club
             public readonly DateTime StartDate;
             public readonly int Seasons, DayCount;
             public readonly long PlayerValue, MonthlySalary, Penalty;
+            public readonly bool IsStarting;
 
-            internal Terms(DateTime startDate, int seasons, int days, long value, long salary, long penalty)
+            internal Terms(DateTime startDate, int seasons, int days, long value, long salary, long penalty, bool starting = true)
             {
                 StartDate = startDate;
                 Seasons = seasons;
@@ -23,6 +24,7 @@ namespace ESportsClub.Club
                 PlayerValue = value;
                 MonthlySalary = salary;
                 Penalty = penalty;
+                IsStarting = starting;
             }
 
             public DateTime EndDate => StartDate.AddDays(DayCount);
@@ -95,8 +97,8 @@ namespace ESportsClub.Club
             return (long)((Math.Min(gameWorth, 100f) + Math.Min(businessWorth, 20f)) * 10000);
         }
 
-        internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty) =>
-            new(day, seasons, GetDayCount(day, seasons), baseTerms.PlayerValue, salary, penalty);
+        internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty, bool starting) =>
+            new(day, seasons, GetDayCount(day, seasons), baseTerms.PlayerValue, salary, penalty, starting);
 
         internal DateTime RenewalStart(DateTime signed, Terms current)
         {

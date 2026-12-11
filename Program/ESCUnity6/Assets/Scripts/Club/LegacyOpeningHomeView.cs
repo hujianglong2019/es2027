@@ -67,7 +67,7 @@ namespace ESportsClub.Club
             (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
-            training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || DraftOpen || advancing != null;
+            training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || appearanceDialogue?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -991,7 +991,10 @@ namespace ESportsClub.Club
             return pregame;
         }
 
-        private void UpdateUnread() =>
+        private void UpdateUnread()
+        {
             email.SetUnreadCount(league.UnreadMailCount);
+            RefreshAppearanceDialogue();
+        }
     }
 }

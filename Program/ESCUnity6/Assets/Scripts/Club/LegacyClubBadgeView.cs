@@ -19,6 +19,17 @@ namespace ESportsClub.Club
 
         private static readonly Dictionary<string, Sprite> Sprites = new();
 
+        internal static LegacyClubBadgeView BindOriginal(Transform root)
+        {
+            var badge = root.GetComponent<LegacyClubBadgeView>() ?? root.gameObject.AddComponent<LegacyClubBadgeView>();
+            badge._di = root.GetComponent<Image>();
+            badge._kuang = root.Find("kuang").GetComponent<Image>();
+            badge._di2 = root.Find("di2").GetComponent<Image>();
+            badge._logo = root.Find("logo").GetComponent<Image>();
+            badge._name = root.Find("name").GetComponent<Text>();
+            return badge;
+        }
+
         internal void ShowFrame(int frame)
         {
             string key = $"club_icon_frame_{frame}";

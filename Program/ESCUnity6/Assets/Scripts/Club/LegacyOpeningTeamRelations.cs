@@ -24,6 +24,7 @@ namespace ESportsClub.Club
             internal readonly Activity[] Initial;
             internal readonly Dictionary<int, Activity> Activities = new();
             internal readonly (int Above, int Morale)[] Endurance;
+            internal readonly float StarterAppearance, ReserveAppearance;
 
             internal Rules()
             {
@@ -38,6 +39,10 @@ namespace ESportsClub.Club
                         Activities.Add(id, new Activity(id, row));
                 });
                 Initial = Integers(initial, "value", "initialTeamBuilding").Select(id => Activities[id]).ToArray();
+                using var starter = Table(common, "memberStartAppearRate", "CfgCommon");
+                using var reserve = Table(common, "memberBenchAppearRate", "CfgCommon");
+                StarterAppearance = (float)Number(starter, "value", "memberStartAppearRate");
+                ReserveAppearance = (float)Number(reserve, "value", "memberBenchAppearRate");
                 using var members = LuaConfigLoader.LoadScope(lua, Asset("Configuration/LegacyOpening/CfgTeamMember.lua"));
                 const string key = "CfgTeamMemberEnduranceMorale";
                 using var bands = Table(members, key, "CfgTeamMember.lua");
@@ -279,6 +284,7 @@ namespace ESportsClub.Club
             {
                 through = through.AddDays(1);
                 var available = ActivitiesOn(through).Select(activity => activity.Id).ToHashSet();
+                UpdateAppearanceConcerns(owned);
                 ExpireConcerns();
                 for (int index = plans.Count - 1; index >= 0; index--)
                 {

@@ -30,7 +30,8 @@ namespace ESportsClub.Club
             internal EmotionState emotion = EmotionState.Calm;
             internal long moodUntilTicks, waitingUntilTicks, discontentUntilTicks;
             internal Concern concern;
-            internal bool angry;
+            internal bool angry, appearancePending, appearancePromise;
+            internal long appearanceComplaintTicks;
             internal int successfulMediations;
         }
 
@@ -52,7 +53,8 @@ namespace ESportsClub.Club
             public float baseMorale, salaryDemand;
             public EmotionState emotion;
             public Concern concern;
-            public bool angry;
+            public bool angry, appearancePending, appearancePromise;
+            public long appearanceComplaintTicks;
             public long moodUntilTicks, waitingUntilTicks, discontentUntilTicks;
             public long[] moraleJoins;
         }
@@ -101,6 +103,7 @@ namespace ESportsClub.Club
                         player.discontentUntilTicks != 0 && player.discontentUntilTicks <= through.Ticks))
                 {
                     player.waitingUntilTicks = 0;
+                    player.appearancePromise = false;
                     player.angry = true;
                 }
         }
@@ -130,10 +133,7 @@ namespace ESportsClub.Club
             if (greatChance > 0f && Roll(random, greatChance))
             {
                 outcome.GreatSuccess = true;
-                player.concern = Concern.None;
-                player.waitingUntilTicks = player.discontentUntilTicks = 0;
-                player.salaryDemand = player.successfulMediations = 0;
-                player.angry = false;
+                ClearConcern(player);
                 return true;
             }
             if (player.concern == Concern.Salary)
@@ -190,6 +190,8 @@ namespace ESportsClub.Club
                         moodUntilTicks = player.moodUntilTicks, concern = player.concern,
                         waitingUntilTicks = player.waitingUntilTicks, discontentUntilTicks = player.discontentUntilTicks,
                         angry = player.angry, salaryDemand = player.salaryDemand, successfulMediations = player.successfulMediations,
+                        appearanceComplaintTicks = player.appearanceComplaintTicks, appearancePending = player.appearancePending,
+                        appearancePromise = player.appearancePromise,
                         moraleJoins = player.moraleJoins.Where(joined => (through - joined).Days < 5).Select(joined => joined.Ticks).ToArray()
                     };
                 }).ToArray(),
@@ -239,6 +241,14 @@ namespace ESportsClub.Club
                 player.angry = entry.angry;
                 player.salaryDemand = entry.salaryDemand;
                 player.successfulMediations = entry.successfulMediations;
+                if (entry.appearanceComplaintTicks != 0)
+                    player.appearanceComplaintTicks = SavedDay(entry.appearanceComplaintTicks, through).Ticks;
+                if ((entry.appearancePending || entry.appearancePromise) &&
+                    (entry.concern != Concern.Appearance || player.appearanceComplaintTicks == 0 ||
+                     (entry.appearancePending && entry.appearancePromise)))
+                    throw new InvalidDataException("Invalid appearance dialogue in checkpoint.");
+                player.appearancePending = entry.appearancePending;
+                player.appearancePromise = entry.appearancePromise;
                 foreach (long joined in entry.moraleJoins ?? Array.Empty<long>())
                     player.moraleJoins.Add(SavedDay(joined, through));
             }
