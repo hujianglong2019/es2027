@@ -110,7 +110,7 @@ namespace ESportsClub.Editor
                     yield return null;
                     Require(Read<DateTime>(Career(), "Date") == Weekend && Node("id") == "qualifier:next-morning" &&
                         Read<bool>(Career(), "QualifiedForPreliminaries"), "The live FFG victory must load at the original April 16 rest day.");
-                    float startingStress = Read<float>(Career(), "Stress");
+
                     int startingMoney = Read<int>(Career(), "Money");
                     Require(Read<int>(Career(), "CareerFans") == 0, "The three interview runs must all begin with the same zero-fan winner.");
                     for (int steps = 0; Node("id") != "evening3:free"; steps++)
@@ -122,6 +122,23 @@ namespace ESportsClub.Editor
                             PointerClick(Node("id").StartsWith("qualifier:", StringComparison.Ordinal) ? QualifierAdvance : StoryAdvance);
                         yield return null;
                     }
+                    if (fixture.Stress != 0)
+                    {
+                        var career = Career();
+                        var control = Enum.Parse(career.GetType().GetNestedType("LadderControl", BindingFlags.NonPublic), "Automatic");
+                        var resolve = typeof(LegacyCareerPracticeMatchValidation).GetMethod("ResolveAiBoard", Static);
+                        for (int game = 0; game < 3 && Read<float>(career, "Stress") <= 20; game++)
+                        {
+                            Do(career, "TrySelectLadderHero", 28, 183 + game);
+                            var board = Call(career, "TryStartLadderBoard", control);
+                            Require(resolve.Invoke(null, new[] { board }) != null, "A real weekend ladder must resolve before the interview.");
+                            Do(career, "TryRecordLadderResult", board);
+                            Do(career, "TryConfirmLadderResult");
+                        }
+                        OpenSlot();
+                        yield return null;
+                    }
+                    float startingStress = Read<float>(Career(), "Stress");
                     PointerClick(StoryAdvance);
                     Require(Read<DateTime>(Career(), "Date") == InterviewDay && Node("id") == "calendar:day:transition",
                         "Continuing after the real rest day must save April 17.");
@@ -178,7 +195,7 @@ namespace ESportsClub.Editor
                     }
                     float expectedStress = Mathf.Min(90, startingStress + fixture.Stress);
                     Require(fixture.Stress == 0 || startingStress + fixture.Stress > 90,
-                        "The witnessed FFG win must supply enough pressure to exercise the interview's actual cap.");
+                        "The witnessed weekend ladders must supply enough pressure to exercise the interview cap.");
                     Require(sawStressReceipt == (fixture.Stress != 0) && Read<int>(Career(), "CareerFans") == fixture.Fans &&
                         Read<int>(Career(), "Money") == startingMoney &&
                         Mathf.Approximately(Read<float>(Career(), "Stress"), expectedStress),
