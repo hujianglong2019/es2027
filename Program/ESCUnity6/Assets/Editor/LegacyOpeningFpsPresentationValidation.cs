@@ -198,6 +198,19 @@ namespace ESportsClub.Editor
                 PointerClick(choice);
                 int chosenTactic = int.Parse(choice.name.Substring("Tactic ".Length));
                 string chosenName = choice.transform.Find("Text").GetComponent<Text>().text;
+                PointerClick(tactics.Find("BuyTendency_Setting/Custom").GetComponent<Button>());
+                yield return null;
+                var equipment = spectator.Find("FPS Custom Equipment");
+                var wallet = equipment.Find("Panel/Player/Player1/money/money").GetComponent<Text>();
+                var p250 = equipment.Find("Panel/Store/Scroll View/Viewport/Content/Store P250");
+                int openingWallet = int.Parse(wallet.text.Substring(1));
+                ExecuteEvents.Execute(p250.gameObject, new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
+                    ExecuteEvents.pointerClickHandler);
+                Require(int.Parse(wallet.text.Substring(1)) == openingWallet - 300 &&
+                    equipment.Find("Panel/Player/Player1/Other/Secondary/Weapon").GetComponent<Image>().sprite.name == "P250" &&
+                    simulation.Rounds.Count == 1,
+                    "The original buy prefab must update the chosen player's planned loadout and wallet while the match is frozen.");
+                PointerClick(equipment.Find("Panel/BtnConfirm").GetComponent<Button>());
                 PointerClick(tactics.Find("BuyTendency_Setting/ECO").GetComponent<Button>());
                 PointerClick(tactics.Find("Btn_Finish").GetComponent<Button>());
                 Require(!tactics.gameObject.activeSelf && !review.gameObject.activeSelf && play.IsInteractable(),

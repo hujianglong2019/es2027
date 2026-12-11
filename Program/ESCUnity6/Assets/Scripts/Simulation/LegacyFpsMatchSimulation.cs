@@ -72,6 +72,7 @@ namespace ESportsClub.Simulation
             tactics[0, 1] = Battlefield.GetTactic(false, input.FirstOffenseTacticId);
             tactics[1, 0] = Battlefield.GetTactic(true, input.SecondDefenseTacticId);
             tactics[1, 1] = Battlefield.GetTactic(false, input.SecondOffenseTacticId);
+            InitializeTacticPower(input);
 
             for (int slot = 0; slot < 5; slot++)
             {
@@ -151,6 +152,12 @@ namespace ESportsClub.Simulation
                 equipment += player.Helmet ? 1000 : 650;
             if (player.DefuseKit)
                 equipment += 400;
+            if (player.Flashbangs != 0)
+                equipment += player.Flashbangs * LegacyFpsEquipmentDraft.Item(LegacyFpsEquipmentDraft.Flash).price;
+            if (player.Grenade)
+                equipment += LegacyFpsEquipmentDraft.Item(LegacyFpsEquipmentDraft.Grenade).price;
+            if (player.Smoke)
+                equipment += LegacyFpsEquipmentDraft.Item(LegacyFpsEquipmentDraft.Smoke).price;
             return equipment;
         }
 
@@ -205,7 +212,15 @@ namespace ESportsClub.Simulation
                 IReadOnlyList<Vector2Int> spawns = Battlefield.GetSpawns(defense);
                 LegacyFpsTacticCommand plan = ApplyRoundPlan(side);
                 LegacyFpsBattlefield.Tactic tactic = ResolveTactic(side, defense, plan?.TacticId);
+                LegacyFpsEquipmentDraft custom = null;
+                if (plan?.Equipment != null)
+                {
+                    custom = CaptureEquipmentDraft(side, defense, resetEconomy);
+                    if (!custom.TryReplace(plan.Equipment))
+                        throw new InvalidOperationException("The frozen FPS loadout no longer matches the round's inventory.");
+                }
                 tacticNames[side] = tactic.name;
+                UseTacticPower(side, tactic.id);
                 startingEquipment[side] = 0;
                 foreach (Player player in teams[side])
                 {
@@ -231,11 +246,19 @@ namespace ESportsClub.Simulation
                     player.RoundKills = 0;
                     player.Moving = false;
                     Array.Clear(player.AttackerDamage, 0, player.AttackerDamage.Length);
+                    if (custom != null)
+                        continue;
                     int cashBeforeBuy = player.Money;
                     BuyRoundEquipment(player, defense, resetEconomy, plan?.BuyMode ?? LegacyFpsBuyMode.Auto);
                     player.RoundSpend = cashBeforeBuy - player.Money;
                     player.TotalSpend += player.RoundSpend;
                     startingEquipment[side] += EquipmentValue(player);
+                }
+                if (custom != null)
+                {
+                    ApplyCustomEquipment(side, defense, custom);
+                    foreach (var player in teams[side])
+                        startingEquipment[side] += EquipmentValue(player);
                 }
             }
         }
@@ -582,7 +605,7 @@ namespace ESportsClub.Simulation
             }
             rounds.Add(new LegacyFpsRoundResult(rounds.Count + 1, winningSide, score[0], score[1], overtime,
                 defenseSide == 0, reason, startingEquipment[0] / 5f, startingEquipment[1] / 5f,
-                mvp?.Slot ?? -1, mvp?.RoundKills ?? 0, mvpObjective));
+                mvp?.Slot ?? -1, mvp?.RoundKills ?? 0, mvpObjective, roundTacticPower[0], roundTacticPower[1]));
             if (stageScore[winningSide] > StageLength / 2)
                 winner = winningSide;
         }
@@ -594,6 +617,9 @@ namespace ESportsClub.Simulation
             player.Armor = 0;
             player.Helmet = false;
             player.DefuseKit = false;
+            player.Flashbangs = 0;
+            player.Grenade = false;
+            player.Smoke = false;
         }
 
         private static void BuyEquipment(Player player, bool defense, bool resetEconomy)
@@ -664,6 +690,9 @@ namespace ESportsClub.Simulation
             internal int NextShotTick;
             internal bool Helmet;
             internal bool DefuseKit;
+            internal int Flashbangs;
+            internal bool Grenade;
+            internal bool Smoke;
             internal bool Moving;
             internal Weapon Weapon;
             internal Weapon Secondary;

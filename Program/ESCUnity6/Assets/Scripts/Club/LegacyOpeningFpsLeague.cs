@@ -218,6 +218,7 @@ namespace ESportsClub.Club
                 !GetScheduledPlayerFixtures(fixture.Date).Contains(fixture) ||
                 !TryStoreFpsMatch(fixture, seed, playerRounds, opponentRounds, mapId, replay, statistics))
                 return false;
+            FpsTactics.AwardMapExperience(fixture, seed, mapId);
             MatchMail.RecordResult(fixture);
             return true;
         }

@@ -56,13 +56,14 @@ namespace ESportsClub.Club
         }
 
         internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningLeague.PlayerFixture fixture, Action start)
+            LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed)
         {
             var page = Load("fps_pregame", parent);
             page.name = "FPS Match Preparation";
             var overview = Load("fps_overview", page.transform.Find("content")).transform;
             overview.name = "FPS Overview";
             overview.localPosition = Vector3.zero;
+            BindTacticTabs(page.transform, overview, league, changed);
             var button = page.transform.Find("Btn_StartMatch").GetComponent<Button>();
             button.gameObject.SetActive(start != null);
             if (start != null)
@@ -102,6 +103,44 @@ namespace ESportsClub.Club
             BindHistory(overview.Find("PastRecords/PastRecord"), league, fixture);
             BindMaps(overview.Find("Map/maps/Scroll View/Viewport/Content"));
             return page;
+        }
+
+        private static void BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed)
+        {
+            var tabs = (RectTransform)Load("fps_pregame_tabs", page).transform;
+            var selected = (RectTransform)tabs.Find("Btn_Select");
+            for (int index = 2; index < 5; index++)
+                tabs.Find($"1 ({index})").gameObject.SetActive(false);
+            var overviewButton = tabs.Find("1 (0)").GetComponent<Button>();
+            var tacticsButton = tabs.Find("1 (1)").GetComponent<Button>();
+            overviewButton.name = "FPS Overview Tab";
+            tacticsButton.name = "FPS Tactic Tab";
+            Label(overviewButton.transform, "Text").text = "总览";
+            Label(tacticsButton.transform, "Text").text = "战术";
+            if (selected.GetComponent<LayoutElement>() is not { } layout)
+                layout = selected.gameObject.AddComponent<LayoutElement>();
+            layout.ignoreLayout = true;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(tabs);
+            LegacyOpeningFpsTacticManagerView manager = null;
+            overviewButton.onClick.AddListener(() => ShowTactics(false));
+            tacticsButton.onClick.AddListener(() => ShowTactics(true));
+            ShowTactics(false);
+
+            void ShowTactics(bool show)
+            {
+                if (show)
+                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed);
+                overview.gameObject.SetActive(!show);
+                if (manager != null)
+                {
+                    manager.Root.SetActive(show);
+                    if (show)
+                        manager.Refresh();
+                }
+                var active = (RectTransform)(show ? tacticsButton.transform : overviewButton.transform);
+                selected.anchoredPosition = active.anchoredPosition;
+                selected.sizeDelta = active.sizeDelta;
+            }
         }
 
         private static void BindMedia(Transform root, (string MediaKey, string DescriptionKey, bool PrefersPlayer) prediction,

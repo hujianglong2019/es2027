@@ -55,10 +55,13 @@ namespace ESportsClub.Club
             LegacyOpeningFpsPresentation.Label(panel, "txt_roundDesc").text = "";
 
             var scorePanel = panel.Find("Score");
-            ShowComparison(scorePanel, 1, null, null, 100, colors);
+            float firstRating = AverageRating(members[0], league);
+            float secondRating = AverageRating(members[1], league);
+            ShowComparison(scorePanel, 1, round.FirstTacticPower * 100, round.SecondTacticPower * 100, 100, colors);
             ShowComparison(scorePanel, 2, round.FirstStartingEquipment, round.SecondStartingEquipment, 16000, colors);
-            ShowComparison(scorePanel, 3, AverageRating(members[0], league), AverageRating(members[1], league), 100, colors);
-            ShowComparison(scorePanel, 4, null, null, 100, colors);
+            ShowComparison(scorePanel, 3, firstRating, secondRating, 100, colors);
+            ShowComparison(scorePanel, 4, Overall(firstRating, round.FirstStartingEquipment, round.FirstTacticPower),
+                Overall(secondRating, round.SecondStartingEquipment, round.SecondTacticPower), 100, colors);
             ShowMvp(panel.Find("Mvp"), league, teams, members, round);
             ShowHistory(panel.Find("RoundHistory"), history, sprite);
             panel.Find("Tutoria").gameObject.SetActive(false);
@@ -115,6 +118,9 @@ namespace ESportsClub.Club
 
         private static float AverageRating(IReadOnlyList<LegacyOpeningLeague.LeagueMember> members, LegacyOpeningLeague league) =>
             members.Take(5).Average(member => member.Draft.GetOverallRating(league.RatingMagnification));
+
+        private static float? Overall(float rating, float equipment, float? power) =>
+            (rating / 100 + equipment / 16000 + power) / 3f * 100;
 
         private static void ShowComparison(Transform panel, int row, float? first, float? second, int scale, Color[] colors)
         {

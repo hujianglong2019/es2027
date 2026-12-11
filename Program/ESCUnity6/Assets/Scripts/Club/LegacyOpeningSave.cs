@@ -156,6 +156,7 @@ namespace ESportsClub.Club
             public string game;
             public int financeLevel;
             public LegacyOpeningLeague.SavedFpsMatch[] fpsResults;
+            public LegacyOpeningFpsTactics.Saved fpsTactics;
             public LegacyOpeningLeague.OpeningCup.Saved openingCup;
             public LegacyOpeningLeague.OpeningCup.Saved[] openingCups;
             public SetupStep[] setup;
@@ -548,6 +549,7 @@ namespace ESportsClub.Club
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
                 RestoreFpsSeasonJournals(league, day);
+                league.RestoreFpsTactics(fpsTactics);
                 league.FinishAiRetirementReplay(day);
                 league.FinishOutgoingSalesReplay();
                 if (day > league.GetCalendarEndDate(day) ||
@@ -665,6 +667,7 @@ namespace ESportsClub.Club
                     managerTutorial = league.ManagerTutorial.Capture(),
                     lineup = team.Members.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    fpsTactics = league.CaptureFpsTactics(),
                     earnedCupPoints = league.EarnedCupPoints,
                     winterPlayoffs = league.CaptureWinterPlayoffs(day),
                     spring2018Playoffs = league.CaptureSpring2018Playoffs(day),

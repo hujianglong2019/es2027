@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -10,6 +11,88 @@ namespace ESportsClub.Editor
 {
     public static class LegacyOpeningFpsReplayValidation
     {
+        public static void RunCustomEquipment()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("FPS Equipment", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(31);
+            league.ConfirmTeam();
+            var fixture = league.GetDuePlayerFixture(league.FriendlyFixtures[0].Date, _ => false);
+            var (first, second) = league.GetFpsLineups(fixture);
+            var input = new LegacyFpsMatchInput(102729, Input(first), Input(second));
+            var sim = new LegacyFpsMatchSimulation(input);
+            Require(!sim.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Custom, Array.Empty<LegacyFpsEquipmentOrder>()),
+                "A live round cannot open frozen equipment editing.");
+            var trace = new Trace();
+            trace.Add(sim.Capture());
+            while (sim.Rounds.Count == 0)
+            {
+                sim.AdvanceTick();
+                trace.Add(sim.Capture());
+            }
+            var froze = sim.Capture();
+            var draft = Invoke(sim, "CreateNextRoundEquipmentDraft", 0);
+            bool Buy(int item, int buyer, int receiver) => (bool)Invoke(draft, "TryBuy", item, buyer, receiver);
+            Require(draft != null && !Buy(202, 0, 1) && !Buy(601, 0, 1) && !Buy(1001, 0, 1),
+                "A CT buyer cannot purchase a T gun, overdraw a wallet, or give body armor to a teammate.");
+            Require(Buy(402, 0, 2) && Buy(1001, 0, 0) && Buy(1002, 0, 0) && Buy(1003, 1, 2) &&
+                Buy(10001, 2, 3) && Buy(10001, 2, 3) && !Buy(10001, 2, 3),
+                "The original team equipment edit must allow gifts, vest upgrades, and a two-flash limit.");
+            var orders = ((IEnumerable)draft.GetType().GetProperty("Orders", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(draft)).Cast<LegacyFpsEquipmentOrder>().ToArray();
+            Require(sim.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Custom, orders) && sim.Capture().Players[0].Money == froze.Players[0].Money,
+                "Confirming an equipment edit must not spend until the next real round starts.");
+            sim.AdvanceTick();
+            var next = sim.Capture();
+            trace.Add(next);
+            Require(next.Round == 2 && next.Players[0].RoundSpend == 1300 && next.Players[0].HasHelmet &&
+                next.Players[0].Money == froze.Players[0].Money - 1300 && next.Players[1].RoundSpend == 400 &&
+                next.Players[2].SecondaryWeapon == "P250" && next.Players[2].HasDefuseKit && next.Players[2].RoundSpend == 400 &&
+                next.Players[3].EquipmentValue == 600,
+                "The next playable round must receive the real givens, carry two flashes, and charge only the paying players.");
+            while (!next.WinnerSide.HasValue && sim.ElapsedTicks < 60000)
+            {
+                if (sim.Rounds.Count == 15 && (bool)sim.GetType().GetProperty("CanEditNextRoundEquipment",
+                    BindingFlags.Instance | BindingFlags.NonPublic).GetValue(sim))
+                {
+                    draft = Invoke(sim, "CreateNextRoundEquipmentDraft", 0);
+                    Require(sim.NextRoundResetsEconomy && !sim.IsNextRoundDefense(0) &&
+                        Enumerable.Range(0, 5).All(slot => (int)Invoke(draft, "StartingMoney", slot) == 800) &&
+                        !Buy(1003, 0, 1) && Buy(402, 0, 1),
+                        "Halftime must switch shop sides, release previous gear and reset each buyer to $800.");
+                    var secondHalf = ((IEnumerable)draft.GetType().GetProperty("Orders", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .GetValue(draft)).Cast<LegacyFpsEquipmentOrder>().ToArray();
+                    Require(secondHalf.Length == 1 && sim.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Custom, secondHalf),
+                        "The new half must start with only its own purchased loadout.");
+                }
+                sim.AdvanceTick();
+                next = sim.Capture();
+                trace.Add(next);
+            }
+            Require(next.WinnerSide.HasValue, "The custom-equipped game must settle using actual FPS simulation.");
+            var teamA = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team1Id);
+            var teamB = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team2Id);
+            var recording = LegacyOpeningFpsReplay.Capture(input, teamA, teamB, sim.TacticCommands, sim.ElapsedTicks);
+            Require(league.TryRecordFpsMatch(fixture, input.Seed, next.FirstScore, next.SecondScore, input.MapId, recording),
+                "The native result with custom equipment must enter the career archive.");
+            var saved = Invoke(league, "CaptureCheckpoint", fixture.Date.Date);
+            var (loaded, day) = Reload(saved, JsonUtility.ToJson(saved));
+            var result = Result(loaded, day);
+            Require(result.Replay.Commands.Count == 2 && result.Replay.Commands[0].Equipment.SequenceEqual(orders),
+                "The original buyer and recipient assignments must persist, including the halftime reset.");
+            var playback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
+            var replayed = new Trace();
+            replayed.Add(playback.Capture());
+            while (playback.ElapsedTicks < result.Replay.FinishedTick)
+            {
+                playback.AdvanceTick();
+                replayed.Add(playback.Capture());
+            }
+            Require(replayed.Hash == trace.Hash, "The whole saved FPS custom equipment trace must replay exactly.");
+            Debug.Log($"FPS CUSTOM EQUIPMENT VERIFIED {next.FirstScore}-{next.SecondScore} at {sim.ElapsedTicks}, digest {trace.Hash:X16}.");
+        }
+
         public static void Run()
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
@@ -17,8 +100,12 @@ namespace ESportsClub.Editor
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);
             league.SelectLeague(31);
             var edits = league.CapturePlayerEdits();
-            var edit = edits[0];
-            edits[0] = new LegacyOpeningLeague.PlayerEdit("FPS Archive", edit.FirstName, edit.LastName, edit.Nation, "1.png");
+            for (int slot = 0; slot < edits.Length; slot++)
+            {
+                var edit = edits[slot];
+                edits[slot] = new LegacyOpeningLeague.PlayerEdit(slot == 0 ? "FPS Archive" : $"Archive {slot}",
+                    $"Morgan{slot}", $"Lark{slot}", edit.Nation, slot == 0 ? "1.png" : edit.CustomFigure);
+            }
             Require(league.ApplyPlayerEdits(edits) == LegacyOpeningLeague.PlayerEditRejection.None, "The match must use the live custom player portrait.");
             league.ConfirmTeam();
 

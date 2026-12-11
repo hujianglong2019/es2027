@@ -60,7 +60,8 @@ namespace ESportsClub.Club
             this.close = close;
             this.archive = archive;
             input = IsReplay ? archive.Replay.Input :
-                new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId);
+                new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId,
+                    tacticRatings: league.FpsMatchTacticRatings(fixture, mapId));
             if (IsReplay)
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
             else

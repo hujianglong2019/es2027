@@ -66,7 +66,8 @@ namespace ESportsClub.Club
             foreach (var command in copied)
             {
                 if (command == null || command.Tick < 0 || command.Tick < previousTick || command.Tick >= finishedTick ||
-                    command.Round < 2 || command.Side is not (0 or 1) || !Enum.IsDefined(typeof(LegacyFpsBuyMode), command.BuyMode))
+                    command.Round < 2 || command.Side is not (0 or 1) || !Enum.IsDefined(typeof(LegacyFpsBuyMode), command.BuyMode) ||
+                    ((command.BuyMode == LegacyFpsBuyMode.Custom) != (command.Equipment != null)))
                     throw new ArgumentException("FPS replay round instructions must be valid and in accepted tick order.", nameof(commands));
                 previousTick = command.Tick;
             }
@@ -113,6 +114,7 @@ namespace ESportsClub.Club
             second = new SavedTeam(SecondTeam, Input.Second),
             tactics = new[] { Encode(Input.FirstDefenseTacticId), Encode(Input.FirstOffenseTacticId),
                 Encode(Input.SecondDefenseTacticId), Encode(Input.SecondOffenseTacticId) },
+            tacticRatings = Input.TacticRatings.ToArray(),
             commands = Commands.Select(command => new SavedCommand(command)).ToArray()
         };
 
@@ -125,6 +127,7 @@ namespace ESportsClub.Club
             public int version, rules, finishedTick;
             public SavedTeam first, second;
             public int[] tactics;
+            public LegacyFpsTacticRating[] tacticRatings;
             public SavedCommand[] commands;
 
             internal LegacyOpeningFpsReplay Restore(int seed, int mapId)
@@ -137,7 +140,7 @@ namespace ESportsClub.Club
                 try
                 {
                     var input = new LegacyFpsMatchInput(seed, first.RestoreStarters(), second.RestoreStarters(),
-                        Decode(tactics[0]), Decode(tactics[1]), Decode(tactics[2]), Decode(tactics[3]), mapId);
+                        Decode(tactics[0]), Decode(tactics[1]), Decode(tactics[2]), Decode(tactics[3]), mapId, tacticRatings);
                     return new LegacyOpeningFpsReplay(input, first.RestoreAppearance(), second.RestoreAppearance(),
                         (commands ?? Array.Empty<SavedCommand>()).Select(command => command.Restore()).ToArray(), finishedTick);
                 }
@@ -186,11 +189,19 @@ namespace ESportsClub.Club
             public int tick, round, side, tacticId;
             public bool defense;
             public LegacyFpsBuyMode buyMode;
+            public LegacyFpsEquipmentOrder[] equipment;
 
-            internal SavedCommand(LegacyFpsTacticCommand command) => (tick, round, side, tacticId, defense, buyMode) =
-                (command.Tick, command.Round, command.Side, Encode(command.TacticId), command.IsDefense, command.BuyMode);
+            internal SavedCommand(LegacyFpsTacticCommand command) => (tick, round, side, tacticId, defense, buyMode, equipment) =
+                (command.Tick, command.Round, command.Side, Encode(command.TacticId), command.IsDefense, command.BuyMode,
+                    command.Equipment?.ToArray());
 
-            internal LegacyFpsTacticCommand Restore() => new(tick, round, side, defense, Decode(tacticId), buyMode);
+            internal LegacyFpsTacticCommand Restore()
+            {
+                if (buyMode != LegacyFpsBuyMode.Custom && equipment is { Length: > 0 })
+                    throw new InvalidDataException("A non-custom FPS instruction contains an equipment assignment.");
+                return new LegacyFpsTacticCommand(tick, round, side, defense, Decode(tacticId), buyMode,
+                    buyMode == LegacyFpsBuyMode.Custom ? equipment ?? Array.Empty<LegacyFpsEquipmentOrder>() : null);
+            }
         }
     }
 
@@ -223,7 +234,7 @@ namespace ESportsClub.Club
             {
                 var command = replay.Commands[nextCommand++];
                 if (simulation.NextRound != command.Round || simulation.IsNextRoundDefense(command.Side) != command.IsDefense ||
-                    !simulation.TrySetNextRoundPlan(command.Side, command.TacticId, command.BuyMode))
+                    !simulation.TrySetNextRoundPlan(command.Side, command.TacticId, command.BuyMode, command.Equipment))
                     throw new InvalidDataException("The saved FPS instruction cannot be applied in this round.");
             }
 

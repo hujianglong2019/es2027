@@ -38,11 +38,12 @@ namespace ESportsClub.Simulation
         public int? FirstOffenseTacticId { get; }
         public int? SecondDefenseTacticId { get; }
         public int? SecondOffenseTacticId { get; }
+        internal IReadOnlyList<LegacyFpsTacticRating> TacticRatings { get; }
 
         public LegacyFpsMatchInput(int seed, IReadOnlyList<LegacyFpsStarter> first, IReadOnlyList<LegacyFpsStarter> second,
             int? firstDefenseTacticId = null, int? firstOffenseTacticId = null,
             int? secondDefenseTacticId = null, int? secondOffenseTacticId = null,
-            int mapId = LegacyFpsBattlefield.DefaultMapId)
+            int mapId = LegacyFpsBattlefield.DefaultMapId, IReadOnlyList<LegacyFpsTacticRating> tacticRatings = null)
         {
             Seed = seed;
             MapId = LegacyFpsBattlefield.GetMapDefinition(mapId).MapId;
@@ -52,6 +53,7 @@ namespace ESportsClub.Simulation
             FirstOffenseTacticId = firstOffenseTacticId;
             SecondDefenseTacticId = secondDefenseTacticId;
             SecondOffenseTacticId = secondOffenseTacticId;
+            TacticRatings = LegacyFpsTacticRating.Copy(tacticRatings);
         }
 
         private static IReadOnlyList<LegacyFpsStarter> Copy(IReadOnlyList<LegacyFpsStarter> team)
@@ -172,13 +174,16 @@ namespace ESportsClub.Simulation
         public LegacyFpsRoundReason Reason { get; }
         public float FirstStartingEquipment { get; }
         public float SecondStartingEquipment { get; }
+        public float? FirstTacticPower { get; }
+        public float? SecondTacticPower { get; }
         public int MvpSlot { get; }
         public int MvpKills { get; }
         public LegacyFpsMatchEventKind? MvpObjective { get; }
 
         internal LegacyFpsRoundResult(int round, int winnerSide, int firstScore, int secondScore,
             int overtime, bool firstOnDefense, LegacyFpsRoundReason reason, float firstStartingEquipment,
-            float secondStartingEquipment, int mvpSlot, int mvpKills, LegacyFpsMatchEventKind? mvpObjective)
+            float secondStartingEquipment, int mvpSlot, int mvpKills, LegacyFpsMatchEventKind? mvpObjective,
+            float? firstTacticPower, float? secondTacticPower)
         {
             Round = round;
             WinnerSide = winnerSide;
@@ -189,6 +194,7 @@ namespace ESportsClub.Simulation
             Reason = reason;
             FirstStartingEquipment = firstStartingEquipment;
             SecondStartingEquipment = secondStartingEquipment;
+            (FirstTacticPower, SecondTacticPower) = (firstTacticPower, secondTacticPower);
             MvpSlot = mvpSlot;
             MvpKills = mvpKills;
             MvpObjective = mvpObjective;

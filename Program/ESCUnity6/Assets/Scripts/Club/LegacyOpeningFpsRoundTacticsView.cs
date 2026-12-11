@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningFpsRoundTacticsView
+    internal sealed partial class LegacyOpeningFpsRoundTacticsView
     {
         private static readonly Color DefenseTint = new Color32(82, 125, 202, 255);
         private static readonly Color AttackTint = new Color32(214, 83, 71, 255);
@@ -72,7 +72,7 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(true);
                 row.name = $"Tactic {options[i].Id}";
                 LegacyOpeningFpsPresentation.Label(row, "Text").text = options[i].Name;
-                row.Find("Effect").gameObject.SetActive(false);
+                ShowTacticRating(row, first, 0, options[i]);
                 tactics[i] = row.GetComponent<Button>();
                 tactics[i].onClick.AddListener(() => SelectTactic(index));
                 if (options[i].Id == current.Id)
@@ -84,10 +84,20 @@ namespace ESportsClub.Club
             var opposing = panel.Find("AI_Tactic/Scroll View/Viewport/Content/Item_ChooseTactic");
             var predicted = simulation.GetNextRoundTactic(1);
             opposing.gameObject.SetActive(true);
-            opposing.Find("Item_Tactic/Effect").gameObject.SetActive(false);
+            ShowTacticRating(opposing.Find("Item_Tactic"), second, 1, predicted);
             opposing.Find("EcoChoose").gameObject.SetActive(false);
             LegacyOpeningFpsPresentation.Label(opposing, "Item_Tactic/Text").text = predicted.Name;
             LegacyOpeningFpsPresentation.Label(panel, "AI_Tactic/Title").text = "对手下一局战术";
+
+            void ShowTacticRating(Transform row, LegacyOpeningLeague.LeagueTeam team, int side, LegacyFpsTacticOption option)
+            {
+                var effect = row.Find("Effect");
+                float? available = simulation.GetCurrentTacticPower(side, option.Id);
+                effect.gameObject.SetActive(available.HasValue);
+                if (available.HasValue)
+                    LegacyOpeningFpsTacticControls.ShowEffect(effect, option.IsDefense,
+                        league.FpsTacticPower(team, simulation.Battlefield.MapId, option.Id), available.Value);
+            }
 
             var buys = panel.Find("BuyTendency_Setting");
             economy = new Button[BuyButtons.Length];
@@ -97,23 +107,30 @@ namespace ESportsClub.Club
                 economy[i] = buys.Find(BuyButtons[i]).GetComponent<Button>();
                 economy[i].onClick.AddListener(() => SelectEconomy(option));
             }
-            buys.Find("Custom").gameObject.SetActive(false);
-            panel.Find("Button_Yellow").gameObject.SetActive(false);
+            BindCustomPurchase(buys.Find("Custom").GetComponent<Button>(), first);
+            var comparison = panel.Find("Button_Yellow").GetComponent<Button>();
+            comparison.gameObject.SetActive(true);
+            LegacyOpeningFpsPresentation.Label(comparison.transform, "Text").text = "战术对比";
+            comparison.onClick.AddListener(() =>
+            {
+                root.SetActive(false);
+                LegacyOpeningFpsTacticComparison.Show(parent, league, first, second, simulation, () => root.SetActive(true));
+            });
             var initialBuyMode = simulation.GetPendingNextRoundPlan(0)?.BuyMode ?? LegacyFpsBuyMode.Auto;
             SelectEconomy(initialBuyMode);
 
             var confirm = panel.Find("Btn_Finish").GetComponent<Button>();
             confirm.onClick.AddListener(() =>
             {
-                if (simulation.TrySetNextRoundPlan(0, options[selected].Id, buyMode))
+                if (SubmitRoundPlan(options[selected].Id))
                     Close(true);
             });
             var cancel = panel.Find("Btn_Back").GetComponent<Button>();
             LegacyOpeningFpsPresentation.Label(cancel.transform, "Text").text = fromReview ? "返回" : "取消";
             cancel.onClick.AddListener(() =>
             {
-                if (!fromReview || selected == initialTactic && buyMode == initialBuyMode ||
-                    simulation.TrySetNextRoundPlan(0, options[selected].Id, buyMode))
+                if (!fromReview || selected == initialTactic && buyMode == initialBuyMode && !customChanged ||
+                    SubmitRoundPlan(options[selected].Id))
                     Close(false);
             });
         }
@@ -139,6 +156,7 @@ namespace ESportsClub.Club
             buyMode = option;
             for (int i = 0; i < economy.Length; i++)
                 economy[i].interactable = i != (int)option;
+            customPurchase.interactable = simulation.CanEditNextRoundEquipment && option != LegacyFpsBuyMode.Custom;
         }
 
         private void Close(bool confirmed)

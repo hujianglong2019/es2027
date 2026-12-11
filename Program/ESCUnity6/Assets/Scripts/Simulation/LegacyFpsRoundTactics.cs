@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ESportsClub.Simulation
 {
@@ -9,7 +10,8 @@ namespace ESportsClub.Simulation
         Eco = 1,
         HalfForceBuy = 2,
         ForceBuy = 3,
-        FullBuy = 4
+        FullBuy = 4,
+        Custom = 5
     }
 
     public sealed class LegacyFpsTacticOption
@@ -34,8 +36,10 @@ namespace ESportsClub.Simulation
         public bool IsDefense { get; }
         public int? TacticId { get; }
         public LegacyFpsBuyMode BuyMode { get; }
+        public IReadOnlyList<LegacyFpsEquipmentOrder> Equipment { get; }
 
-        public LegacyFpsTacticCommand(int tick, int round, int side, bool isDefense, int? tacticId, LegacyFpsBuyMode buyMode)
+        public LegacyFpsTacticCommand(int tick, int round, int side, bool isDefense, int? tacticId, LegacyFpsBuyMode buyMode,
+            IReadOnlyList<LegacyFpsEquipmentOrder> equipment = null)
         {
             Tick = tick;
             Round = round;
@@ -43,6 +47,7 @@ namespace ESportsClub.Simulation
             IsDefense = isDefense;
             TacticId = tacticId;
             BuyMode = buyMode;
+            Equipment = equipment == null ? null : Array.AsReadOnly(equipment.ToArray());
         }
     }
 
@@ -70,8 +75,16 @@ namespace ESportsClub.Simulation
         public IReadOnlyList<LegacyFpsTacticOption> GetNextRoundTactics(int side)
         {
             ValidateSide(side);
-            return CanSetNextRoundPlan ? Battlefield.GetTacticOptions(IsNextRoundDefense(side))
-                : Array.Empty<LegacyFpsTacticOption>();
+            if (!CanSetNextRoundPlan)
+                return Array.Empty<LegacyFpsTacticOption>();
+            var options = Battlefield.GetTacticOptions(IsNextRoundDefense(side));
+            if (currentTacticPowers[side].Count == 0)
+                return options;
+            var trained = new List<LegacyFpsTacticOption>();
+            foreach (var option in options)
+                if (currentTacticPowers[side].ContainsKey(option.Id))
+                    trained.Add(option);
+            return trained.Count > 0 ? trained.AsReadOnly() : options;
         }
 
         public LegacyFpsTacticOption GetNextRoundTactic(int side)
@@ -93,24 +106,30 @@ namespace ESportsClub.Simulation
             return CanSetNextRoundPlan ? nextPlans[side] : null;
         }
 
-        public bool TrySetNextRoundPlan(int side, int? tacticId, LegacyFpsBuyMode buyMode = LegacyFpsBuyMode.Auto)
+        public bool TrySetNextRoundPlan(int side, int? tacticId, LegacyFpsBuyMode buyMode = LegacyFpsBuyMode.Auto,
+            IReadOnlyList<LegacyFpsEquipmentOrder> equipment = null)
         {
             if (!CanSetNextRoundPlan || side < 0 || side >= teams.Length
-                || buyMode < LegacyFpsBuyMode.Auto || buyMode > LegacyFpsBuyMode.FullBuy)
+                || buyMode < LegacyFpsBuyMode.Auto || buyMode > LegacyFpsBuyMode.Custom)
                 return false;
 
             bool defense = IsNextRoundDefense(side);
             if (tacticId.HasValue && Battlefield.FindTactic(defense, tacticId.Value) == null)
                 return false;
+            if (buyMode == LegacyFpsBuyMode.Custom
+                ? CreateNextRoundEquipmentDraft(side)?.TryReplace(equipment) != true
+                : equipment != null)
+                return false;
 
-            var command = new LegacyFpsTacticCommand(ElapsedTicks, NextRound, side, defense, tacticId, buyMode);
+            var command = new LegacyFpsTacticCommand(ElapsedTicks, NextRound, side, defense, tacticId, buyMode, equipment);
             nextPlans[side] = command;
             tacticCommands.Add(command);
             return true;
         }
 
         private LegacyFpsBattlefield.Tactic ResolveTactic(int side, bool defense, int? selectedTacticId) =>
-            selectedTacticId.HasValue ? Battlefield.GetTactic(defense, selectedTacticId) : tactics[side, defense ? 0 : 1];
+            selectedTacticId.HasValue ? Battlefield.GetTactic(defense, selectedTacticId) :
+                PreferredTactic(side, defense) ?? tactics[side, defense ? 0 : 1];
 
         private LegacyFpsTacticCommand ApplyRoundPlan(int side)
         {

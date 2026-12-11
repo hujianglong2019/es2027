@@ -32,7 +32,8 @@ namespace ESportsClub.Club
         private void ShowFpsPregame(LegacyOpeningLeague.PlayerFixture fixture, Action start)
         {
             CloseFpsPregame();
-            fpsPregame = LegacyOpeningFpsPresentation.ShowPregame(transform, league, fixture, start);
+            fpsPregame = LegacyOpeningFpsPresentation.ShowPregame(transform, league, fixture, start,
+                () => CheckpointChanged?.Invoke(currentDate));
         }
 
         private void OpenFpsMapDraft(LegacyOpeningLeague.PlayerFixture fixture)
