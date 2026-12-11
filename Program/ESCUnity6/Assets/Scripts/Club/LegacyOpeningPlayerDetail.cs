@@ -68,7 +68,7 @@ namespace ESportsClub.Club
         internal void SetVisible(bool visible) => scroll.gameObject.SetActive(visible);
 
         internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
-            Func<string, string> positionLabel, DateTime date)
+            Func<string, string> positionLabel, DateTime date, bool retired = false)
         {
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
@@ -82,8 +82,8 @@ namespace ESportsClub.Club
             nationFlag.sprite = flag;
             nationRegion.text = nationLabels[nation].label + "," + person.Region;
             fans.text = member.Draft.Fans.ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
-            lineup.text = startingLabel;
-            if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            lineup.text = retired ? "已退役" : startingLabel;
+            if (!retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
             {
                 var health = league.Injuries.GetHealth(member.Id);
                 if (health.InjuryId != 0)
@@ -99,17 +99,18 @@ namespace ESportsClub.Club
             }
 
             var contract = league.ContractAt(member, date);
-            salaryAndExpiration.text = string.Format(CultureInfo.InvariantCulture, salaryFormat,
-                Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
-            playerValue.text = valueLabel + " " + Dollars(contract.PlayerValue);
-            if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            salaryAndExpiration.text = retired ? LegacyTitleGameSettings.FormatDate(date) + " 退役" :
+                string.Format(CultureInfo.InvariantCulture, salaryFormat,
+                    Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
+            playerValue.text = valueLabel + " " + Dollars(retired ? league.RetiredMarketValue(member) : contract.PlayerValue);
+            if (!retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
             {
                 if (league.ContractMarket.PendingContract(member, date) is { } pending)
                     salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {LegacyTitleGameSettings.FormatDate(pending.StartDate)} 生效 · {Dollars(pending.MonthlySalary)}/月");
                 else
                     salaryAndExpiration.text += FormattableString.Invariant($"\n{LegacyTitleGameSettings.FormatDate(contract.RenewalWindowStart)} 起可协商续约");
             }
-            expiringSoon.SetActive(date.Date >= contract.RenewalWindowStart.Date);
+            expiringSoon.SetActive(!retired && date.Date >= contract.RenewalWindowStart.Date);
             status.Show(member.Draft, league.TeamMoraleAdjustment(member.Id));
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
             hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;

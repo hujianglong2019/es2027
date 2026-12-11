@@ -134,6 +134,14 @@ namespace ESportsClub.Club
             playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel, viewDate);
         }
 
+        internal void ShowRetiredMemberDetail(LegacyOpeningLeague.RetirementNotice notice)
+        {
+            selectedDetail = Detail.Player;
+            staffDetail.gameObject.SetActive(false);
+            playerDetail.SetVisible(true);
+            playerDetail.Show(notice.Member, league, PositionLabel, notice.Day, retired: true);
+        }
+
         private void ShowStaff(Detail role)
         {
             selectedDetail = role;

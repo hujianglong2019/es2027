@@ -95,6 +95,7 @@ namespace ESportsClub.Club
         internal IReadOnlyList<RetirementNotice> RetiredPlayers => retiredPlayers;
         internal IReadOnlyList<RetirementReport> RetirementReports => retirementReports;
         internal bool HasPendingRetirementMail => retiredPlayers.Any(item => !item.Read);
+        internal long RetiredMarketValue(LeagueMember member) => config.Contracts.PlayerValue(member.Draft);
         internal int RetirementUnread => retiredPlayers.Count(item => !item.Read) + retirementReports.Count(item => !item.Read);
 
         private bool IsRetirementWindow(DateTime day, int delay)

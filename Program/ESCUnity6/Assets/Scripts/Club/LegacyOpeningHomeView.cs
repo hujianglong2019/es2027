@@ -655,6 +655,7 @@ namespace ESportsClub.Club
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
+                mailbox.RetiredProfileRequested += OpenRetiredProfile;
                 mailbox.MatchMailChanged += OnClubMailSettlement;
                 mailbox.MatchMailStatisticsRequested += game => ShowMobaResultPage(game, nowPlaying: false, fromMail: true);
                 mailbox.MatchMailFpsResultRequested += result => ShowSavedFpsResult(result);
@@ -716,7 +717,13 @@ namespace ESportsClub.Club
             pregameNav.SetSelected(true);
         }
 
-        private void OpenRoster()
+        private void OpenRoster() => OpenRosterPanel(null);
+
+        private void OpenRetiredProfile(LegacyOpeningLeague.RetirementNotice notice) => OpenRosterPanel(notice);
+
+        private bool returnToRetirementMail;
+
+        private void OpenRosterPanel(LegacyOpeningLeague.RetirementNotice notice)
         {
             if (advancing != null || DraftOpen)
                 return;
@@ -732,11 +739,15 @@ namespace ESportsClub.Club
             if (roster == null)
             {
                 roster = Instantiate(rosterPrefab, transform, false);
-                roster.Back += CloseRoster;
+                roster.Back += CloseRosterFromBack;
             }
+            returnToRetirementMail = notice != null;
             roster.transform.SetAsLastSibling();
             roster.ShowConfirmedRoster(league, "LTPL", currentDate);
-            roster.ShowManagerTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
+            if (notice != null)
+                roster.ShowRetiredMemberDetail(notice);
+            else
+                roster.ShowManagerTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
         }
 
         private void OpenBusiness(LegacyOpeningLeague.PlayerFixture fixture)
@@ -849,8 +860,20 @@ namespace ESportsClub.Club
             }
         }
 
+        private void CloseRosterFromBack()
+        {
+            bool showMail = returnToRetirementMail;
+            CloseRoster();
+            if (showMail && mailbox != null)
+            {
+                mailbox.gameObject.SetActive(true);
+                email.SetSelected(true);
+            }
+        }
+
         private void CloseRoster()
         {
+            returnToRetirementMail = false;
             if (roster != null)
             {
                 roster.gameObject.SetActive(false);

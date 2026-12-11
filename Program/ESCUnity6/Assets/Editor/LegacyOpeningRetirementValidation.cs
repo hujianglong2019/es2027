@@ -24,42 +24,27 @@ namespace ESportsClub.Editor
 
             const BindingFlags internalStatic = BindingFlags.Static | BindingFlags.NonPublic;
             var closeFor = typeof(LegacyOpeningLeague).GetMethod("PromotionPlayoffDate", internalStatic);
-            for (int seed = 17729; seed < 17829; seed++)
-            {
-                var identity = new LegacyOpeningLeague.ClubIdentity("Retirement Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
-                var league = new LegacyOpeningLeague(config, identity, seed, 38467);
-                league.SelectLeague(config.LeagueId);
-                league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
-                league.ConfirmTeam();
-                var close = (DateTime)closeFor.Invoke(null, new[] { InvokeRetirement(league, "GetPromotionLeague") });
-                DateTime window = close.Date.AddDays(3);
-                var market = RetireProperty(league, "Recruitment");
-                var examined = new System.Collections.Generic.HashSet<int>();
-                for (DateTime day = league.OpeningDate; day < league.RegularFixtures[0].Date.Date; day = day.AddDays(1))
-                {
-                    foreach (var candidate in ((IEnumerable)InvokeRetirement(market, "Market", day)).Cast<object>().ToArray())
-                    {
-                        const BindingFlags fields = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-                        var type = candidate.GetType();
-                        int sequence = (int)type.GetField("Sequence", fields).GetValue(candidate);
-                        if (!examined.Add(sequence))
-                            continue;
-                        int id = (int)InvokeRetirement(league, "RecruitedMemberId", sequence);
-                        var player = (LegacyStarterRoster.Starter)type.GetField("Player", fields).GetValue(candidate);
-                        var sample = (float)InvokeRetirement(league, "RetirementSample", window, id);
-                        if (window.Year - player.PlayerIdentity.BirthDate.Year < 23 || sample >= 0.01f)
-                            continue;
-                        var choiceType = market.GetType().GetNestedType("Choice", BindingFlags.NonPublic);
-                        var choice = Activator.CreateInstance(choiceType, Internal, null, new object[] { 3, 3, 0, 0 }, null);
-                        if (!(bool)InvokeRetirement(market, "TrySign", candidate, day, choice))
-                            continue;
-                        ExerciseRetirement(league, id, day, window, player.Positions[0]);
-                        Debug.Log($"Opening retirement validation passed for seed {seed}, member {id} on {window:yyyy-MM-dd}.");
-                        return;
-                    }
-                }
-            }
-            throw new InvalidOperationException("No reproducible natural retirement fixture was found.");
+            const int seed = 17793;
+            var identity = new LegacyOpeningLeague.ClubIdentity("Retirement Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, identity, seed, 38467);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.ConfirmTeam();
+            var close = (DateTime)closeFor.Invoke(null, new[] { InvokeRetirement(league, "GetPromotionLeague") });
+            DateTime window = close.Date.AddDays(3);
+            DateTime signing = league.OpeningDate;
+            var market = RetireProperty(league, "Recruitment");
+            const int sequence = 4;
+            var candidate = ((IEnumerable)InvokeRetirement(market, "Market", signing)).Cast<object>()
+                .Single(item => (int)item.GetType().GetField("Sequence", Internal).GetValue(item) == sequence);
+            int id = (int)InvokeRetirement(league, "RecruitedMemberId", sequence);
+            var player = (LegacyStarterRoster.Starter)candidate.GetType().GetField("Player", Internal).GetValue(candidate);
+            var choiceType = market.GetType().GetNestedType("Choice", BindingFlags.NonPublic);
+            var choice = Activator.CreateInstance(choiceType, Internal, null, new object[] { 3, 3, 0, 0 }, null);
+            Require((bool)InvokeRetirement(market, "TrySign", candidate, signing, choice),
+                "The retirement regression fixture must sign the veteran.");
+            ExerciseRetirement(league, id, signing, window, player.Positions[0]);
+            Debug.Log($"Opening retirement validation passed for seed {seed}, member {id} on {window:yyyy-MM-dd}.");
         }
 
         private static void ExerciseRetirement(LegacyOpeningLeague league, int id, DateTime signing, DateTime window, string position)
@@ -107,6 +92,47 @@ namespace ESportsClub.Editor
             Require(!(bool)RetireProperty(second, "HasPendingRetirementMail") &&
                 ((IEnumerable)RetireProperty(second, "RetirementReports")).Cast<object>().Count() == 1,
                 "Reading the club notice and receiving the season list must persist independently.");
+            ValidateRetirementTable(second, window.AddDays(2), id);
+        }
+
+        private static void ValidateRetirementTable(LegacyOpeningLeague league, DateTime date, int memberId)
+        {
+            var panel = new GameObject("Retirement Table Test", typeof(RectTransform));
+            try
+            {
+                int clicked = 0;
+                const BindingFlags fields = BindingFlags.NonPublic | BindingFlags.Instance;
+                var noticeType = typeof(LegacyOpeningLeague).GetNestedType("RetirementNotice", BindingFlags.NonPublic);
+                var method = typeof(LegacyOpeningRegularSeasonValidation).GetMethod(nameof(RecordRetiredClick),
+                    BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(noticeType);
+                Action<int> record = id => clicked = id;
+                var open = method.CreateDelegate(typeof(Action<>).MakeGenericType(noticeType), record);
+                var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningRetirementMailTable", true);
+                var table = Activator.CreateInstance(type, fields, null, new object[]
+                {
+                    (RectTransform)panel.transform, league, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), "退役名单", open
+                }, null);
+                InvokeRetirement(table, "Show", date);
+                var content = panel.transform.GetChild(0);
+                var sorted = content.Find("title/age");
+                sorted.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                var row = (RectTransform)content.Find("TeamMember").GetChild(1);
+                Require(sorted.GetChild(0).gameObject.activeSelf && row.gameObject.activeSelf && row.rect.height > 0f &&
+                    row.Find("state").GetComponent<UnityEngine.UI.Text>().text == "退役",
+                    "The original retirement report must expose its columns and populated rows.");
+                row.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                Require(clicked == memberId, "Opening a retirement report row must use the archived player.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(panel);
+            }
+        }
+
+        private static void RecordRetiredClick<T>(Action<int> record, T notice)
+        {
+            var member = (LegacyOpeningLeague.LeagueMember)typeof(T).GetField("Member", Internal).GetValue(notice);
+            record(member.Id);
         }
 
         private static LegacyOpeningLeague.LeagueMember[] RetirementLineup(LegacyOpeningLeague league) =>

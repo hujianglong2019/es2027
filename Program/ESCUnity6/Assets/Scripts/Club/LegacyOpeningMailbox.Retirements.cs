@@ -12,11 +12,13 @@ namespace ESportsClub.Club
         private const string RetirementReportTitle = "本赛季已经结束，以下选手已经正式宣布退役：";
         private readonly Dictionary<(int MemberId, DateTime Day), LegacyOpeningMailGroup> retirementGroups = new();
         private LegacyOpeningMailGroup selectedRetirement;
-        private RectTransform retirementPaper;
+        private RectTransform retirementPaper, retirementReportPaper;
+        private LegacyOpeningRetirementMailTable retirementTable;
         private ScrollRect retirementScroll;
         private Text retirementText;
 
         internal event Action RetirementMailChanged;
+        internal event Action<LegacyOpeningLeague.RetirementNotice> RetiredProfileRequested;
 
         private void RefreshRetirementGroups()
         {
@@ -42,10 +44,17 @@ namespace ESportsClub.Club
                 var key = (0, report.Day);
                 ShowRetirementRow(key, RetirementReportTitle, report.Read, () =>
                 {
-                    var names = league.RetiredPlayers.Where(item => item.Day <= report.Day)
-                        .Select(item => $"{item.Member.Draft.PlayerIdentity.Nickname}    {item.Age} 岁");
-                    OpenRetirementMail(retirementGroups[key], report.Read,
-                        RetirementReportTitle + "\n\n" + string.Join("\n", names), () => report.Read = true);
+                    PrepareRetirementMail(retirementGroups[key]);
+                    if (retirementTable == null)
+                    {
+                        retirementReportPaper = CreateMailPaper("Retirement Report");
+                        retirementTable = new LegacyOpeningRetirementMailTable(retirementReportPaper, league, sender.font,
+                            RetirementReportTitle, member => RetiredProfileRequested?.Invoke(member));
+                    }
+                    retirementTable.Show(report.Day);
+                    bool wasRead = report.Read;
+                    report.Read = true;
+                    RefreshRetirementReadState(wasRead);
                 });
             }
         }
@@ -70,6 +79,20 @@ namespace ESportsClub.Club
 
         private void OpenRetirementMail(LegacyOpeningMailGroup group, bool wasRead, string body, Action markRead)
         {
+            PrepareRetirementMail(group);
+            if (retirementPaper == null)
+                CreateRetirementPaper();
+            markRead();
+            retirementText.text = body;
+            retirementPaper.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(retirementScroll.content);
+            retirementScroll.StopMovement();
+            retirementScroll.verticalNormalizedPosition = 1f;
+            RefreshRetirementReadState(wasRead);
+        }
+
+        private void PrepareRetirementMail(LegacyOpeningMailGroup group)
+        {
             HidePlayerReports();
             HideSponsor();
             HideWinterTransfer();
@@ -88,15 +111,11 @@ namespace ESportsClub.Club
                 groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
 
             selectedRetirement = group;
-            if (retirementPaper == null)
-                CreateRetirementPaper();
-            markRead();
-            retirementText.text = body;
-            retirementPaper.gameObject.SetActive(true);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(retirementScroll.content);
-            retirementScroll.StopMovement();
-            retirementScroll.verticalNormalizedPosition = 1f;
-            group.SetReadState(read: true, selected: true);
+        }
+
+        private void RefreshRetirementReadState(bool wasRead)
+        {
+            selectedRetirement.SetReadState(read: true, selected: true);
             RefreshUnreadCount();
             if (!wasRead)
                 RetirementMailChanged?.Invoke();
@@ -125,6 +144,8 @@ namespace ESportsClub.Club
             selectedRetirement = null;
             if (retirementPaper != null)
                 retirementPaper.gameObject.SetActive(false);
+            if (retirementReportPaper != null)
+                retirementReportPaper.gameObject.SetActive(false);
         }
     }
 }

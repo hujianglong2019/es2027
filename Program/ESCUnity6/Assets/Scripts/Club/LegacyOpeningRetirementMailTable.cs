@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using Notice = ESportsClub.Club.LegacyOpeningLeague.RetirementNotice;
+
+namespace ESportsClub.Club
+{
+    internal sealed class LegacyOpeningRetirementMailTable
+    {
+        private static readonly (string Key, string Label)[] Columns =
+        {
+            ("potential", "潜力"), ("id", "ID"), ("age", "年龄"), ("position", "位置"),
+            ("style", "风格"), ("club", "俱乐部"), ("nation", "国籍"), ("value", "身价")
+        };
+
+        private readonly LegacyOpeningLeague league;
+        private readonly RectTransform source, list, panel, content;
+        private readonly float rowHeight;
+        private readonly ScrollRect scroll;
+        private readonly List<RectTransform> rows = new();
+        private readonly Transform headings;
+        private readonly Action<Notice> openMember;
+        private Notice[] members;
+        private string sortBy;
+        private bool ascending;
+
+        internal LegacyOpeningRetirementMailTable(RectTransform panel, LegacyOpeningLeague league, Font font,
+            string description, Action<Notice> openMember)
+        {
+            this.panel = panel;
+            this.league = league;
+            this.openMember = openMember;
+            var prefab = Resources.Load<GameObject>("UI/Club/mail_content_retired_after_season");
+            content = (RectTransform)UnityEngine.Object.Instantiate(prefab, panel, false).transform;
+            foreach (var text in content.GetComponentsInChildren<Text>(true))
+                text.font = font;
+            content.Find("description").GetComponent<Text>().text = description;
+            headings = content.Find("title");
+            foreach (var (key, label) in Columns)
+            {
+                var field = headings.Find(key);
+                field.GetComponent<Text>().text = label;
+                field.GetChild(0).gameObject.SetActive(false);
+                field.GetComponent<Button>().onClick.AddListener(() => Sort(key));
+            }
+
+            list = (RectTransform)content.Find("TeamMember");
+            source = (RectTransform)list.Find("Item");
+            rowHeight = source.sizeDelta.y;
+            panel.gameObject.AddComponent<RectMask2D>();
+            scroll = panel.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = panel;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+        }
+
+        internal void Show(DateTime day)
+        {
+            members = league.RetiredPlayers.Where(item => item.Day <= day).ToArray();
+            sortBy = null;
+            panel.gameObject.SetActive(true);
+            Sort("potential");
+        }
+
+        private void Sort(string column)
+        {
+            Func<Notice, object> value = column switch
+            {
+                "potential" => item => item.Member.Draft.Potential,
+                "id" => item => item.Member.Draft.PlayerIdentity.Nickname,
+                "age" => item => item.Age,
+                "club" => _ => league.PlayerClub.Name,
+                "nation" => item => item.Member.Draft.PlayerIdentity.Nation,
+                "value" => item => league.RetiredMarketValue(item.Member),
+                _ => null
+            };
+            if (value == null)
+                return;
+            ascending = sortBy != column || !ascending;
+            sortBy = column;
+            members = (ascending ? members.OrderBy(value) : members.OrderByDescending(value)).ToArray();
+            foreach (Transform header in headings)
+            {
+                var arrow = header.GetChild(0);
+                arrow.gameObject.SetActive(header.name == sortBy);
+                arrow.localEulerAngles = new Vector3(0f, 0f, ascending ? 90f : -90f);
+            }
+            for (int index = 0; index < members.Length; index++)
+            {
+                if (index == rows.Count)
+                {
+                    var clone = UnityEngine.Object.Instantiate(source, list, false);
+                    var layout = clone.gameObject.AddComponent<LayoutElement>();
+                    layout.preferredWidth = source.sizeDelta.x;
+                    layout.preferredHeight = rowHeight;
+                    rows.Add(clone);
+                }
+                var row = rows[index];
+                Bind(row, members[index], index);
+                row.gameObject.SetActive(true);
+            }
+            for (int index = members.Length; index < rows.Count; index++)
+                rows[index].gameObject.SetActive(false);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 1f;
+        }
+
+        private void Bind(RectTransform row, Notice item, int index)
+        {
+            var player = item.Member.Draft;
+            var identity = player.PlayerIdentity;
+            SetText("nickName", identity.Nickname);
+            SetText("Age", item.Age.ToString(CultureInfo.InvariantCulture));
+            SetText("region", identity.Region);
+            SetText("value", LegacyTitleGameSettings.FormatMoney(league.RetiredMarketValue(item.Member)));
+            SetText("state", "退役");
+            var flag = row.Find("Nation").GetComponent<Image>();
+            LegacyRosterPortraits.TryFindNationFlag(identity.Nation, out var sprite);
+            flag.sprite = sprite;
+            flag.enabled = sprite != null;
+            row.Find("clubicon").GetComponent<LegacyClubBadgeView>().ShowNamedBadge(
+                league.PlayerClub.Name, league.PlayerClub.BadgeFigure, league.IdentityEditConfig.Colors);
+            row.GetComponentInChildren<LegacyRosterStars>(true).Show(player.GetPotentialRating(league.RatingMagnification),
+                player.GetOverallRating(league.RatingMagnification));
+            BindTags(row.Find("Position"), player.Positions, LegacyOpeningCoachView.TrainingPositionName);
+            BindTags(row.Find("Style"), Array.Empty<string>(), key => key);
+            row.Find("follow").gameObject.SetActive(false);
+            row.Find("Dropdown").gameObject.SetActive(false);
+            row.GetComponent<Image>().color = index % 2 == 0 ? new Color(0.4117647f, 0.62352943f, 0.67058825f, 0.2509804f)
+                : new Color(0.30588236f, 0.4117647f, 0.49803922f, 0.2509804f);
+            var button = row.GetComponent<Button>();
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => openMember(item));
+
+            void SetText(string key, string text) => row.Find(key).GetComponent<Text>().text = text;
+        }
+
+        private static void BindTags(Transform root, IReadOnlyList<string> list, Func<string, string> label)
+        {
+            for (int index = 0; index < root.childCount; index++)
+            {
+                var tag = root.Find("Position" + (index + 1));
+                bool active = index < list.Count;
+                tag.gameObject.SetActive(active);
+                if (active)
+                    tag.Find("Text").GetComponent<Text>().text = label(list[index]);
+            }
+        }
+    }
+}
