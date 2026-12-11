@@ -54,6 +54,10 @@ namespace ESportsClub.Club
             }
         }
 
+        private HashSet<int> GetRegisteredAiClubIds(IEnumerable<(LegacyOpeningConfig Definition, WorldAiDivision World)> divisions) =>
+            divisions.SelectMany(entry => entry.Definition.ClubSlots
+                .Select(slot => ResolveAiRetirementClub(entry.World, slot.ClubId).Id)).ToHashSet();
+
         private IReadOnlyList<Fixture> GetAiRetirementFixtures(LegacyOpeningConfig division, WorldAiDivision world, DateTime day) =>
             world == null ? GetDomesticFixturesOn(division.LeagueId, day) : GetWorldRetirementSchedule(world, day);
 
@@ -141,6 +145,9 @@ namespace ESportsClub.Club
                 return close == firstSeasonClose;
             }
 
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                return GetFpsSummerPostseasonClose(leagueId, close) == close;
+
             var exchanges = GetLeagueMailExchanges(close);
             return exchanges != null && exchanges.Where(pair => pair.Key == leagueId || pair.Value.LowerLeagueId == leagueId)
                 .Select(pair => pair.Value.Playoff.Date.Date).DefaultIfEmpty().Max() == close;
@@ -189,7 +196,9 @@ namespace ESportsClub.Club
                 throw new InvalidDataException("The retiring AI reserve is missing from the dated roster.");
             var division = GetTransferSellerConfig(team.Id);
             var regen = new LegacyStarterRoster(division, gameSeed ^ record.replacementId, unitySeed ^ member.Id);
-            var (player, contract) = regen.CreateRetirementReplacement(member.Draft, day);
+            var (player, contract) = division.StarterRules.HasTemplate(member.Draft.TemplateId)
+                ? regen.CreateRetirementReplacement(member.Draft, day)
+                : regen.CreateAuctionReplacement(team.OriginalSlotClubId, team.Nation, day);
             var replacement = new LeagueMember(record.replacementId, team.Id, player, contract,
                 0, player.Growth.Personality, player.Growth.TeamClaims, NoRelations);
             var snapshot = GetAiAgedMember(member, day);
@@ -208,8 +217,7 @@ namespace ESportsClub.Club
 
             long previousMark = OpeningDate.Ticks;
             var divisions = AiRetirementLeagues().ToArray();
-            var clubs = divisions.SelectMany(entry => entry.Definition.ClubSlots
-                .Select(slot => ResolveAiRetirementClub(entry.World, slot.ClubId).Id)).ToHashSet();
+            var clubs = GetRegisteredAiClubIds(divisions);
             foreach (var record in saved)
             {
                 bool pending = record.retiredTicks == 0;

@@ -486,6 +486,7 @@ namespace ESportsClub.Club
                 return;
 
             league.ConfirmTeam();
+            league.AdvanceAiReserveDeals(league.OpeningDate);
             teamInit.gameObject.SetActive(false);
             OpenHome(league.OpeningDate);
             TrySaveCheckpoint(home.CurrentDate);

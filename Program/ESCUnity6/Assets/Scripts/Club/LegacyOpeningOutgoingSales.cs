@@ -126,9 +126,9 @@ namespace ESportsClub.Club
             int buyer = 0, highest = 0;
             foreach (var team in teams)
             {
-                var quotaRandom = new Random(unchecked((gameSeed * 397 ^ team.Id) * 397 ^ (int)(window.Ticks / TimeSpan.TicksPerDay)));
-                int quota = config.ContractMarketRules.ListingCount(quotaRandom, GetAiRosterOn(team, window.AddDays(-1)).Members.Count);
-                int purchased = outgoingSales.Count(sale => sale.buyerId == team.Id && sale.Sold && sale.closedTicks >= window.Ticks);
+                int quota = AiMarketQuota(team, window);
+                int purchased = outgoingSales.Count(sale => sale.buyerId == team.Id && sale.Sold && sale.closedTicks >= window.Ticks) +
+                    AiTradePurchases(team.Id, window, day);
                 if (purchased >= quota)
                     continue;
                 int bid = Convert.ToInt32(value * (0.7f + (float)bids.NextDouble() * 0.5f));

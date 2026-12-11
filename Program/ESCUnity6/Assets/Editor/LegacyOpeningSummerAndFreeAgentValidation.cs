@@ -36,6 +36,8 @@ namespace ESportsClub.Editor
             Require(league.GetFpsLineups(first).Player.Count == 5 && league.GetFpsLineups(first).Opponent.Count == 5,
                 "The first summer fixture must feed both five-player lineups to the existing simulator.");
 
+            var (defender, _) = Reload(league, firstDay);
+            var (challenger, _) = Reload(league, firstDay);
             foreach (var day in schedule.Select(match => match.Date.Date).Distinct())
             {
                 league.AdvanceAiMatchesThrough(day);
@@ -54,7 +56,9 @@ namespace ESportsClub.Editor
                 standings.Rows.Select(row => (row.TeamId, row.Points)).SequenceEqual(result.Rows.Select(row => (row.TeamId, row.Points))) &&
                 restored.GetNextPlayerFixture(end, _ => false) == null,
                 "A closed FPS summer season must restore the exact standings and keep past fixtures settled.");
-            Debug.Log("FPS summer season validation passed for 22 player and 110 AI matches through " + end.ToString("yyyy-MM-dd") + ".");
+            ValidateFpsSummerPlayoff(challenger, schedule, end, defending: false);
+            ValidateFpsSummerPlayoff(defender, schedule, end, defending: true);
+            Debug.Log("FPS summer season validation passed for 22 player and 110 AI matches, promotion and relegation playoffs.");
         }
 
         public static void ValidateAiFreeAgentBackfill()

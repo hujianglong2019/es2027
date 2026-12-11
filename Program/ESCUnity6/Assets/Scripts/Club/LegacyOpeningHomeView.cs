@@ -320,7 +320,10 @@ namespace ESportsClub.Club
                     league.AdvanceWorldCupRewardsThrough(currentDate);
                 }
                 else if (currentDate >= league.RegularSeasonEndDate)
+                {
                     league.AdvancePromotionThrough(currentDate);
+                    league.AdvanceWinterPromotionThrough(currentDate);
+                }
                 league.AdvanceRetirements(currentDate);
                 league.MatchMail.AdvanceThrough(currentDate);
                 league.AdvanceLeagueSponsors(currentDate);
@@ -332,6 +335,7 @@ namespace ESportsClub.Club
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessContractDepartures(currentDate);
                 league.AdvanceOutgoingSales(currentDate);
+                league.AdvanceAiReserveDeals(currentDate);
                 league.BackfillAiTransferReserves(currentDate);
                 league.CheckAiRetirementRequests(currentDate);
                 if (!isFps)

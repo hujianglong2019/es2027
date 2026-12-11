@@ -575,7 +575,11 @@ namespace ESportsClub.Club
             if (GameType == LegacyOpeningConfig.Game.FPS)
             {
                 if (day >= NextSeasonStartDate)
-                    return GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day, out fixture) ? fixture : null;
+                {
+                    if (GetNextSeasonFixtures(day).Count > 0 && secondSeasonPlayerFixtures.TryGetValue(day, out fixture))
+                        return fixture;
+                    return GetWinterPlayoffDate(day)?.Date == day ? GetWinterPlayoff() : null;
+                }
                 return day > RegularSeasonEndDate && day == FpsPostseasonClose ? GetPromotionPlayoff() : null;
             }
             if (day >= FirstCareerSeasonStartDate)

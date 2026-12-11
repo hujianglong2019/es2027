@@ -59,7 +59,11 @@ Unity 6 `ESportsClub.Editor.LegacyFpsTacticsValidation.Run` 验证真实选用�
 
 Unity 6 `ValidateRetirementEndFlows` 验证亚洲乙级首季亚军按上级联赛原日程进入 BO1 升降级附加赛。赛前预览读取附加赛并显示赛事阶段，比赛结果、退役窗口和赛季归属可读档恢复。转会中心已接原版五个特价自由选手席位。验证还覆盖首个休赛期推进到夏窗、晋级甲级后的挂牌、同联赛成交以及闭窗后的存档恢复。
 
-2017 夏季按 `CfgCompetition` 的 FPS `regularRoundDay` 和 `EMCompetition.NewSeason` 的注册顺序生成 22 轮 BO1，并使用既有 FPS 比赛入口和结算。升甲用例实际结算玩家 22 场及 AI 110 场，11 月 26 日收官后的积分榜顺序与积分读档一致。夏季季后阶段与后续赛季待迁移。
+2017 夏季按 `CfgCompetition` 的 FPS `regularRoundDay` 和 `EMCompetition.NewSeason` 的注册顺序生成 22 轮 BO1，并使用既有 FPS 比赛入口和结算。升甲用例实际结算玩家 22 场及 AI 110 场，11 月 26 日收官后的积分榜顺序与积分读档一致。
+
+夏季收官后按原版名次规则安排直接升降级及 BO1 附加赛。上级第 11 名为主队，对阵下级第 2 名，比赛结果决定下季联赛归属。夏季积分榜显示附加赛对手或下季归属。Unity 6 批处理验证甲级升入超级联赛和甲级降入乙级两条路径，覆盖赛前对手、赛果、下季归属和退役窗口的读档恢复。日历覆盖至夏季收官后的退役汇总窗口，2018 年 FPS 常规赛日历待迁移。
+
+`Builds/Win64-P03-Playoffs/ESportsClub.exe` 已完成 Windows x64 构建与 Direct3D 11 启动检查。
 
 ## 待迁移
 

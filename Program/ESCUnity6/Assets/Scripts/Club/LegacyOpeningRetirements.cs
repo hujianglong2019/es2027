@@ -110,8 +110,12 @@ namespace ESportsClub.Club
             if (close < OpeningDate)
                 return false;
             if (GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                if (close >= NextSeasonStartDate)
+                    return GetFpsSummerPostseasonClose(GetEnrolledLeagueId(close), close) == close && GetWinterMembership(close).HasValue;
                 return close > RegularSeasonEndDate && close == FpsPostseasonClose && GetClosingResult().HasValue &&
                     (GetPromotionPlayoff() is not { } playoff || GetFpsMatchResult(playoff) != null);
+            }
             var schedule = GetActiveRegularFixtures(close);
             return schedule.Count != 0 && close > schedule[^1].Date.Date &&
                 GetLeagueMailPostseason(close, schedule[0].SeasonId % 1000).End == close;
@@ -246,11 +250,20 @@ namespace ESportsClub.Club
             {
                 if (item.memberId <= 0 || !ids.Add(item.memberId) || item.dayTicks < previous ||
                     item.dayTicks > checkpoint.Date.Ticks || item.dayTicks % TimeSpan.TicksPerDay != 0 ||
-                    !IsRetirementWindow(new DateTime(item.dayTicks), 3))
+                    !IsSavedRetirementDate(new DateTime(item.dayTicks)))
                     throw new InvalidDataException("Invalid season retirement journal.");
                 previous = item.dayTicks;
             }
             retirementReplay = saved;
+        }
+
+        private bool IsSavedRetirementDate(DateTime day)
+        {
+            var close = day.AddDays(-3);
+            // The FPS save has restored opening results here. Summer results are restored after roster movements.
+            return GameType == LegacyOpeningConfig.Game.FPS && close >= NextSeasonStartDate
+                ? GetFpsSummerPostseasonClose(GetEnrolledLeagueId(close), close) == close
+                : IsRetirementWindow(day, 3);
         }
 
         internal IEnumerable<(int MemberId, int Template)> RetirementYouthOn(DateTime day)
@@ -302,6 +315,7 @@ namespace ESportsClub.Club
                 DateTime day = new(item.dayTicks);
                 var member = AllPlayerMembers.FirstOrDefault(player => player.Id == item.memberId);
                 if (member == null || lineup.Contains(item.memberId) || day.Year - member.Draft.PlayerIdentity.BirthDate.Year != item.age ||
+                    (GameType == LegacyOpeningConfig.Game.FPS && day >= NextSeasonStartDate && !IsRetirementWindow(day, 3)) ||
                     item.abilities == null || item.abilities.Length != member.Draft.Abilities.Count ||
                     item.abilities.Any(value => !float.IsFinite(value) || value < 0f) ||
                     (item.youthTemplateId != 0 && item.youthTemplateId != member.Draft.TemplateId) ||

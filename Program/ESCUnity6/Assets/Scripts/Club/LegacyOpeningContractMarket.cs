@@ -178,7 +178,7 @@ namespace ESportsClub.Club
             if (WindowStart(day.Date) is not { } window)
                 return Array.Empty<Listing>();
             if (listings.TryGetValue(window, out var existing))
-                return existing;
+                return AvailableListings(existing, day);
 
             var pool = new List<Listing>();
             var random = new Random(unchecked(gameSeed ^ (window.Year * 397 + window.DayOfYear)));
@@ -199,8 +199,11 @@ namespace ESportsClub.Club
                 }
             }
             listings.Add(window, pool);
-            return pool;
+            return AvailableListings(pool, day);
         }
+
+        private IReadOnlyList<Listing> AvailableListings(List<Listing> pool, DateTime day) =>
+            league.HasAiReserveDeals ? pool.Where(item => !league.HasAiTradeSold(item.Seller.Id, item.Player.Id, day)).ToArray() : pool;
 
         internal Terms ResolveAiContract(Member member, DateTime window, LegacyOpeningContracts contracts = null)
         {
@@ -245,7 +248,9 @@ namespace ESportsClub.Club
                 return false;
             var sellerConfig = league.GetTransferSellerConfig(listing.Seller.Id);
             var generator = new LegacyStarterRoster(sellerConfig, gameSeed ^ listing.Player.Id, unitySeed ^ listing.Player.Id);
-            var (player, contract) = generator.CreateTransferReplacement(listing.Player.Draft, listing.Seller.Nation, day.Date);
+            var (player, contract) = sellerConfig.StarterRules.HasTemplate(listing.Player.Draft.TemplateId)
+                ? generator.CreateTransferReplacement(listing.Player.Draft, listing.Seller.Nation, day.Date)
+                : generator.CreateAuctionReplacement(listing.Seller.OriginalSlotClubId, listing.Seller.Nation, day.Date);
             var replacement = new Member(league.TransferReplacementId(transferCount), listing.Seller.Id, player, contract,
                 0, player.Growth.Personality, player.Growth.TeamClaims, new Dictionary<int, float>());
             if (listing.Cash > 0 && !league.TrySpend(listing.Cash, day, LegacyOpeningFinanceLedger.Kind.Transfer,

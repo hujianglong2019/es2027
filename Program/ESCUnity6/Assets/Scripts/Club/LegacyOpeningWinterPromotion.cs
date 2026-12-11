@@ -55,10 +55,10 @@ namespace ESportsClub.Club
 
                 if (pair.Value.PlayerMatch is not { } playoff)
                     continue;
-                if (day.Date < playoff.Date.Date || !matchResults.TryGetValue(playoff, out var result))
+                if (day.Date < playoff.Date.Date || OpeningPromotionWinner(playoff) is not { } winner)
                     return null;
 
-                bool playerWon = result.WinnerTeamId == PlayerTeam.Id;
+                bool playerWon = winner == PlayerTeam.Id;
                 if (playerWon != playoff.IsRelegationPlayoff)
                 {
                     int newLeague = playoff.IsRelegationPlayoff ? pair.Value.LowerLeagueId : pair.Key;
@@ -83,9 +83,9 @@ namespace ESportsClub.Club
             bool lowerWon;
             if (exchange.PlayerMatch is { } match)
             {
-                if (!matchResults.TryGetValue(match, out var result))
+                if (OpeningPromotionWinner(match) is not { } winner)
                     return Array.Empty<PromotionExchange>();
-                lowerWon = (result.WinnerTeamId == PlayerTeam.Id) != match.IsRelegationPlayoff;
+                lowerWon = (winner == PlayerTeam.Id) != match.IsRelegationPlayoff;
             }
             else
             {

@@ -26,13 +26,14 @@ namespace ESportsClub.Club
             return timeline.Initial;
         }
 
-        private void RecordAiRosterChange(int teamId, DateTime day, int? departure, LeagueMember arrival)
+        private void RecordAiRosterChange(int teamId, DateTime day, int? departure, LeagueMember arrival, bool notifyScouting = true)
         {
             var clubs = GetTransferRoster(teamId).Teams;
             int clubIndex = Array.FindIndex(clubs, team => team.Id == teamId);
             var before = clubs[clubIndex];
             if ((departure.HasValue && !before.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure)) ||
-                before.Members.Any(member => member.Id == arrival.Id))
+                (arrival != null && before.Members.Any(member => member.Id == arrival.Id)) ||
+                (arrival == null && (!departure.HasValue || before.Members.Count <= LegacyOpeningMobaTactics.StarterCount)))
                 throw new InvalidOperationException("An AI roster change must replace a registered reserve.");
 
             if (!aiRosterTimelines.TryGetValue(teamId, out var timeline))
@@ -40,10 +41,12 @@ namespace ESportsClub.Club
             if (timeline.Changes.Count > 0 && day.Date < timeline.Changes[^1].Day)
                 throw new InvalidOperationException("AI roster events must be applied in date order.");
 
-            var updated = before.WithMembers(before.Members.Where(member => member.Id != departure).Append(arrival).ToArray());
+            var remaining = before.Members.Where(member => member.Id != departure);
+            var updated = before.WithMembers((arrival == null ? remaining : remaining.Append(arrival)).ToArray());
             timeline.Changes.Add((day.Date, updated));
             clubs[clubIndex] = updated;
-            Scouting.OnTransferred(departure, arrival.Id);
+            if (notifyScouting)
+                Scouting.OnTransferred(departure, arrival?.Id);
         }
     }
 }

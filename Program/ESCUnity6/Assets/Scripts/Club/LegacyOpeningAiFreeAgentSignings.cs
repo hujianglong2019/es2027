@@ -28,7 +28,7 @@ namespace ESportsClub.Club
             day = day.Date;
             if (contractMarket == null || !TryGetClosedWindow(day, out var window))
                 return;
-            var seats = contractMarket.ReplacementReserves(window, day).GroupBy(item => item.ClubId).ToArray();
+            var seats = AiMarketVacancies(window, day).GroupBy(item => item.ClubId).ToArray();
             if (seats.Length == 0)
                 return;
 
@@ -73,9 +73,10 @@ namespace ESportsClub.Club
 
         private int RegisteredTransferLeague(int clubId, DateTime day)
         {
-            foreach (var schedule in GetDomesticRegularSchedules(GetDomesticFixturesOn, day))
-                if (schedule.Count > 0 && GetSignedClubIds(schedule).Any(slot => ResolveFixtureClub(slot).Id == clubId))
-                    return schedule[0].SeasonId % 1000;
+            foreach (var (division, world) in AiRetirementLeagues())
+                if (GetSignedClubIds(GetAiRetirementFixtures(division, world, day))
+                    .Any(slot => ResolveAiRetirementClub(world, slot).Id == clubId))
+                    return division.LeagueId;
             return 0;
         }
 
@@ -116,7 +117,7 @@ namespace ESportsClub.Club
             DateTime since = new(entry.freeSinceTicks);
             int competition = RegisteredTransferLeague(entry.clubId, day);
             if (competition == 0 || aiFreeAgentSignings.Any(item => item.memberId == entry.memberId && item.freeSinceTicks == entry.freeSinceTicks) ||
-                !TryGetClosedWindow(day, out var window) || !ContractMarket.ReplacementReserves(window, day).Any(item =>
+                !TryGetClosedWindow(day, out var window) || !AiMarketVacancies(window, day).Any(item =>
                     item.ClubId == entry.clubId && item.PlayerId == entry.replacementId))
                 throw new InvalidDataException("The saved free-agent signing does not match an AI reserve vacancy.");
 
@@ -171,6 +172,7 @@ namespace ESportsClub.Club
             {
                 var entry = aiFreeAgentSigningReplay[nextAiFreeAgentSigning++];
                 DateTime signing = new(entry.dayTicks);
+                ApplyAiReserveDealsReplayThrough(signing);
                 ApplyOutgoingSalesReplayThrough(signing);
                 ApplyAiRetirementReplayThrough(signing);
                 RegisterAiFreeAgentSigning(entry);
@@ -180,6 +182,7 @@ namespace ESportsClub.Club
                 aiFreeAgentSigningReplay = Array.Empty<SavedAiFreeAgentSigning>();
                 nextAiFreeAgentSigning = 0;
             }
+            ApplyAiReserveDealsReplayThrough(day);
             ApplyOutgoingSalesReplayThrough(day);
             ApplyAiRetirementReplayThrough(day);
         }

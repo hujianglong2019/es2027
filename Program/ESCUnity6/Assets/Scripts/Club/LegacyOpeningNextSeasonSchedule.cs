@@ -177,7 +177,11 @@ namespace ESportsClub.Club
                 DateTime retirementClose = FpsPostseasonClose.AddDays(5);
                 if (day < retirementClose)
                     return retirementClose;
-                return GetSummerSeasonEndDate(day) ?? NextSeasonStartDate;
+                if (GetSummerSeasonEndDate(day) is not { } fpsSummerEnd)
+                    return NextSeasonStartDate;
+                if (!GetWinterPlayoffDate(day).HasValue)
+                    return fpsSummerEnd;
+                return GetFpsSummerPostseasonClose(GetEnrolledLeagueId(day), day).Value.AddDays(5);
             }
             if (ResolveCareerSeason(day) is { } career)
                 return CareerSeasonExchanges(career, day) == null ? career.RegularEnd :

@@ -30,6 +30,25 @@ namespace ESportsClub.Club
 
         private DateTime FpsPostseasonClose => PromotionPlayoffDate(GetMiddleRoster()).Date;
 
+        private DateTime? GetFpsSummerPostseasonClose(int leagueId, DateTime day)
+        {
+            DateTime? close = null;
+            var middle = GetMiddleRoster().Config;
+            var top = GetTopRoster().Config;
+            foreach (var (lower, division) in new[] { (config.LeagueId, middle), (middle.LeagueId, top) })
+            {
+                if (leagueId != division.LeagueId && leagueId != lower)
+                    continue;
+                var schedule = GetSummerRegularFixtures(division.LeagueId, day);
+                if (schedule.Count == 0)
+                    return null;
+                DateTime playoff = schedule[^1].Date.Date.AddDays(division.RelegationRoundGaps.Single());
+                if (!close.HasValue || playoff > close.Value)
+                    close = playoff;
+            }
+            return close;
+        }
+
         [Serializable]
         internal struct SavedFpsMatch
         {

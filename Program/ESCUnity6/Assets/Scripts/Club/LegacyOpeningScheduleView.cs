@@ -272,8 +272,22 @@ namespace ESportsClub.Club
                 var table = league.GetStandings(tableDay);
                 if (league.GameType == LegacyOpeningConfig.Game.FPS)
                 {
-                    var final = league.GetRegularSeasonResult(table);
-                    standings.Show(table, null, null, final.HasValue);
+                    bool fpsSummer = table.SeasonId != league.RegularFixtures[0].SeasonId;
+                    bool fpsSummerComplete = fpsSummer && league.GetSummerSeasonEndDate(tableDay) is { } fpsSummerEnd &&
+                        tableDay >= fpsSummerEnd && table.SettledMatches == league.GetNextSeasonFixtures(tableDay).Count;
+                    string fpsNextSeason = null;
+                    if (fpsSummerComplete)
+                    {
+                        if (league.GetWinterMembership(today) is { } fpsWinter)
+                            fpsNextSeason = FormattableString.Invariant(
+                                $"下季 {LegacyTitleGameSettings.FormatDate(fpsWinter.StartsOn)} 参赛 {league.GetDomesticLeagueName(fpsWinter.LeagueId)}");
+                        else if (league.GetWinterPlayoff() is { } fpsPlayoff)
+                            fpsNextSeason = FormattableString.Invariant(
+                                $"{fpsPlayoff.PlayoffName} {LegacyTitleGameSettings.FormatShortDate(fpsPlayoff.Date)} {league.GetMatchTeam(fpsPlayoff.Team2Id).Name}");
+                    }
+                    if (fpsSummer)
+                        title.text = "夏季积分榜";
+                    standings.Show(table, null, fpsNextSeason, fpsSummerComplete || league.GetRegularSeasonResult(table).HasValue);
                     return;
                 }
                 DateTime? careerEnd = league.GetCareerSeasonEndDate(tableDay);

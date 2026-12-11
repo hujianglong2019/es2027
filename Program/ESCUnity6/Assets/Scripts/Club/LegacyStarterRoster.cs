@@ -250,16 +250,26 @@ namespace ESportsClub.Club
         internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateTransferReplacement(
             Starter outgoing, string nation, DateTime day) => WithUnityRandom(() =>
         {
-            var template = rules.LeagueTeams.SelectMany(team => team).First(row => row.Id == outgoing.TemplateId);
+            var template = rules.GetTemplate(outgoing.TemplateId);
             var regions = rules.DivisionNations.First(row => row.Nation == nation).Regions;
             var player = Draw(template, null).AssignClubNation(nation, DrawRegion(regions));
             return (player, config.Contracts.CreateAi(player, day));
         });
 
+        internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateAuctionReplacement(int originalSlotId, string nation, DateTime day) =>
+            WithUnityRandom(() =>
+            {
+                int club = config.ClubSlots.Select((slot, index) => (slot, index)).Single(item => item.slot.ClubId == originalSlotId).index;
+                var templates = rules.LeagueTeams[club];
+                var player = Draw(templates[UnityRandom.Range(0, templates.Length)], null, null, out _, day.Year)
+                    .AssignClubNation(nation, DrawRegion(rules.LeagueClubRegions[club]));
+                return (player, config.Contracts.CreateAi(player, day));
+            });
+
         internal (Starter Player, LegacyOpeningContracts.Terms Contract) CreateRetirementReplacement(
             Starter outgoing, DateTime day) => WithUnityRandom(() =>
         {
-            var template = rules.LeagueTeams.SelectMany(team => team).First(row => row.Id == outgoing.TemplateId);
+            var template = rules.GetTemplate(outgoing.TemplateId);
             var player = Draw(template, null, null, out _, day.Year);
             return (player, config.Contracts.CreateAi(player, day));
         });
