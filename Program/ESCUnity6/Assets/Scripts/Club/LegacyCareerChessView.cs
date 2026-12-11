@@ -102,6 +102,7 @@ namespace ESportsClub.Club
             talentName = originalTalent.transform.Find("Text_NAME").GetComponent<Text>();
             talentCost = originalTalent.transform.Find("Text_SP").GetComponent<Text>();
             talentIcon = originalTalent.transform.Find("icon").GetComponent<Image>();
+            talent.targetGraphic = originalTalent.transform.Find("Image").GetComponent<Image>();
             talent.targetGraphic.raycastTarget = true;
             talent.onClick.AddListener(() => Choose(Selection.Talent));
             HideNode(talent.transform, "Red", "Text_None", "Mark", "Lock");
@@ -349,6 +350,7 @@ namespace ESportsClub.Club
                     talentCost.text = board.ActiveTalentCost.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     talentIcon.sprite = Resources.Load<Sprite>(source.icon);
                     talent.interactable = board.GetLegalTalentTargets().Count > 0;
+                    talentCost.color = active.Spirit >= board.ActiveTalentCost ? new Color32(255, 207, 57, 255) : Color.red;
                 }
                 undo.interactable = board.CanUndoMove;
                 wait.interactable = true;
