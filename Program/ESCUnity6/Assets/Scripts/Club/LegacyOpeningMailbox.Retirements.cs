@@ -11,6 +11,7 @@ namespace ESportsClub.Club
     {
         private const string RetirementReportTitle = "本赛季已经结束，以下选手已经正式宣布退役：";
         private readonly Dictionary<(int MemberId, DateTime Day), LegacyOpeningMailGroup> retirementGroups = new();
+        private readonly Dictionary<int, LegacyOpeningMailGroup> contractDepartureGroups = new();
         private LegacyOpeningMailGroup selectedRetirement;
         private RectTransform retirementPaper, retirementReportPaper;
         private LegacyOpeningRetirementMailTable retirementTable;
@@ -75,6 +76,38 @@ namespace ESportsClub.Club
                 string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - key.Day).Days);
             group.Show(true, date, title, SecretaryName, SecretaryPortrait);
             group.SetReadState(read, selected: false);
+        }
+
+        private void RefreshContractDepartureGroups()
+        {
+            foreach (var existing in contractDepartureGroups.Values)
+                existing.gameObject.SetActive(false);
+            if (category.value is not (0 or TransferCategory))
+                return;
+
+            foreach (var notice in league.ContractDepartures.Where(item => item.Day <= currentDate.Date))
+            {
+                if (!contractDepartureGroups.TryGetValue(notice.Member.Id, out var group))
+                {
+                    group = Instantiate(groupTemplate, list.content, false);
+                    group.name = "Contract Departure Mail";
+                    var rect = (RectTransform)group.transform;
+                    rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+                    var row = group;
+                    group.Initialize("转会", () => OpenRetirementMail(row, notice.Read,
+                        "我的合同已经结束，成为自由选手。很感谢这段时间，战队给了我很大帮助，希望大家可以继续加油！",
+                        () => notice.Read = true));
+                    contractDepartureGroups.Add(notice.Member.Id, group);
+                }
+                var identity = notice.Member.Draft.PlayerIdentity;
+                var portrait = string.IsNullOrEmpty(identity.CustomFigure)
+                    ? LegacyRosterPortraits.ResolveFace(identity.Figure).Head : LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure);
+                string date = notice.Day == currentDate.Date ? todayLabel :
+                    string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
+                group.gameObject.SetActive(true);
+                group.Show(true, date, "选手合同已结束", identity.Name, portrait);
+                group.SetReadState(notice.Read, selected: false);
+            }
         }
 
         private void OpenRetirementMail(LegacyOpeningMailGroup group, bool wasRead, string body, Action markRead)

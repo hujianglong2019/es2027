@@ -186,6 +186,7 @@ namespace ESportsClub.Club
             public LegacyOpeningWinterTransfer.Saved winterTransfer;
             public LegacyOpeningRecruitment.Entry[] recruitment;
             public LegacyOpeningLeague.SavedRetirement[] retiredPlayers;
+            public LegacyOpeningLeague.SavedContractDeparture[] contractDepartures;
             public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
             public LegacyOpeningContractMarket.Record[] contractMarket;
@@ -214,7 +215,7 @@ namespace ESportsClub.Club
                     version != 1 || nation != "CHN" || leagueId != 231 ||
                     setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
-                    lineup == null || lineup.Length is < 1 or > LegacyOpeningMobaTactics.StarterCount ||
+                    lineup == null || lineup.Length > LegacyOpeningMobaTactics.StarterCount ||
                     instructions?.Length != LegacyOpeningMobaTactics.OpeningInstructionCount ||
                     mobaDefenceAttitude is < 0 or > 2 || bans?.Length != 6 || picks?.Length != LegacyOpeningMobaTactics.StarterCount)
                     throw new InvalidDataException("Unsupported or incomplete opening checkpoint.");
@@ -431,6 +432,7 @@ namespace ESportsClub.Club
                         completed.ReportRead = true;
                 }
                 league.BeginRetirementReplay(retiredPlayers, day);
+                league.BeginContractDepartureReplay(contractDepartures, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 if (earnedCupPoints < 0)
@@ -442,6 +444,7 @@ namespace ESportsClub.Club
                 league.FinishAiRetirementReplay(day);
                 league.Scouting.Restore(scouting, day);
                 league.RestoreStartingLineup(lineup);
+                league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
@@ -510,7 +513,7 @@ namespace ESportsClub.Club
             {
                 if (version != 1 || nation != "CHN" || leagueId != 31 || setup == null || setup.Length > 100000 ||
                     blocked == null || automatic == null || lineup == null ||
-                    lineup.Length is < 1 or > LegacyOpeningMobaTactics.StarterCount || days < 0 || days > 365 ||
+                    lineup.Length > LegacyOpeningMobaTactics.StarterCount || days < 0 || days > 365 ||
                     !Enum.IsDefined(typeof(Finance), financeLevel))
                     throw new InvalidDataException("Unsupported or incomplete FPS checkpoint.");
                 var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
@@ -522,11 +525,13 @@ namespace ESportsClub.Club
                 league.AdvancePromotionThrough(day);
                 league.BeginFinanceReplay();
                 league.BeginRetirementReplay(retiredPlayers, day);
+                league.BeginContractDepartureReplay(contractDepartures, day);
                 if (recruitment is { Length: > 0 })
                     league.Recruitment.Restore(recruitment, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
                 league.FinishAiRetirementReplay(day);
                 league.RestoreStartingLineup(lineup);
+                league.FinishContractDepartureReplay(lineup);
                 league.FinishRetirementReplay(retirementReports, day, lineup);
                 league.Scouting.Restore(scouting, day);
                 league.Training.Restore(training, day);
@@ -570,6 +575,7 @@ namespace ESportsClub.Club
                     fpsResults = league.CaptureFpsMatches(day),
                     recruitment = league.CaptureRecruitment(),
                     retiredPlayers = league.CaptureRetiredPlayers(),
+                    contractDepartures = league.CaptureContractDepartures(),
                     retirementReports = league.CaptureRetirementReports(),
                     aiRetirements = league.CaptureAiRetirements(),
                     matchMail = league.MatchMail.Capture(),
@@ -604,6 +610,7 @@ namespace ESportsClub.Club
                 winterTransfer = league.CaptureWinterTransfer(),
                 recruitment = league.CaptureRecruitment(),
                 retiredPlayers = league.CaptureRetiredPlayers(),
+                contractDepartures = league.CaptureContractDepartures(),
                 aiRetirements = league.CaptureAiRetirements(),
                 retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),

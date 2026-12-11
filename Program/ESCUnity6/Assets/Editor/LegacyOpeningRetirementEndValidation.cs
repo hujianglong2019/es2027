@@ -100,7 +100,7 @@ namespace ESportsClub.Editor
             InvokeRetirement(league, "AdvancePromotionThrough", day);
             var retiring = RetirementLineup(league)[1];
             var expected = RetirementLineup(league).Where(member => member.Id != retiring.Id).Select(member => member.Id).ToArray();
-            Require((bool)InvokeRetirement(league, "RemoveRetiringPlayer", retiring),
+            Require((bool)InvokeRetirement(league, "RemoveRegisteredPlayer", retiring),
                 "An eligible departure must remove the starter when there is no reserve.");
             Type noticeType = typeof(LegacyOpeningLeague).GetNestedType("RetirementNotice", BindingFlags.NonPublic);
             var notice = Activator.CreateInstance(noticeType, Internal, null,

@@ -124,7 +124,9 @@ namespace ESportsClub.Club
                 if (active)
                     members[i].Show(lineup[i].Draft, viewDate, league.RatingMagnification, PositionLabel);
             }
-            if (selectedDetail == Detail.Player)
+            if (lineup.Count == 0)
+                playerDetail.SetVisible(false);
+            else if (selectedDetail == Detail.Player)
                 ShowMemberDetail(Math.Min(selectedMember, lineup.Count - 1));
         }
 

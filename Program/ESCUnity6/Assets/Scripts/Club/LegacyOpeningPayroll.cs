@@ -106,7 +106,7 @@ namespace ESportsClub.Club
                 var day = new DateTime(entry.dueTicks);
                 if (day != day.Date || day < league.OpeningDate || day > checkpointDay.Date ||
                     day.Day != DateTime.DaysInMonth(day.Year, day.Month) || !days.Add(day) ||
-                    entry.salaries == null || entry.salaries.Length < 3 ||
+                    entry.salaries == null || entry.salaries.Length < 2 ||
                     entry.salaries.Length > LegacyOpeningRecruitment.RosterLimit + 2 ||
                     entry.salaries.Any(line => string.IsNullOrWhiteSpace(line.name) || line.salary < 0) ||
                     (entry.paid && !entry.read))

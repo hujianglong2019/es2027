@@ -138,6 +138,7 @@ namespace ESportsClub.Club
             RefreshSocialGroups();
             RefreshMemberEventGroups();
             RefreshRetirementGroups();
+            RefreshContractDepartureGroups();
             RefreshMatchMailGroups();
             RefreshLeagueResultGroups();
             CollectMailRows(facilityVisible ? report : null, transfer);

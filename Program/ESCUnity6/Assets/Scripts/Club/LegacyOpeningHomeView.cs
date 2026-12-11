@@ -330,6 +330,7 @@ namespace ESportsClub.Club
                 league.Construction.AdvanceThrough(currentDate);
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
+                league.ProcessContractDepartures(currentDate);
                 league.CheckAiRetirementRequests(currentDate);
                 if (!isFps)
                     league.ProcessWinterTransferWindow(currentDate);

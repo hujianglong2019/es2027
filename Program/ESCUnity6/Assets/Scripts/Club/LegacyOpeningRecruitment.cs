@@ -140,7 +140,7 @@ namespace ESportsClub.Club
         internal OfferRules Rules => contracts.FreeAgentOffers;
         internal bool IsFull => IsFullOn(DateTime.MinValue);
         internal bool IsFullOn(DateTime day) =>
-            league.PlayerTeam.Members.Count + reserves.Count - league.ReplayedRetirementCount(day) >= RosterLimit;
+            league.PlayerTeam.Members.Count + reserves.Count - league.ReplayedDepartureCount(day) >= RosterLimit;
 
         internal LegacyOpeningRecruitment(LegacyOpeningLeague league, LegacyOpeningConfig config, int gameSeed, int unitySeed)
         {
@@ -252,7 +252,7 @@ namespace ESportsClub.Club
         {
             if (entries == null || entries.Length == 0)
                 return;
-            if (entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedRetirementCapacity(day))
+            if (entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedDepartureCapacity(day))
                 throw new InvalidDataException("The saved opening roster exceeds the original team limit.");
             foreach (Entry entry in entries)
             {

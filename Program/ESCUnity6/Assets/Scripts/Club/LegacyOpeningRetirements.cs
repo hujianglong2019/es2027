@@ -140,7 +140,7 @@ namespace ESportsClub.Club
                     if (!config.RetirementRules.WantsToRetire(age, expected, SalaryOn(member, day),
                         RetirementSample(day, member.Id)))
                         continue;
-                    if (!RemoveRetiringPlayer(member))
+                    if (!RemoveRegisteredPlayer(member))
                         continue;
                     retiredPlayers.Add(new RetirementNotice(member, day, age, read: false, youthTemplateId: draft.TemplateId));
                 }
@@ -197,7 +197,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private bool RemoveRetiringPlayer(LeagueMember member)
+        private bool RemoveRegisteredPlayer(LeagueMember member)
         {
             var team = PlayerTeam;
             int slot = Array.IndexOf(team.Members.ToArray(), member);
@@ -279,11 +279,14 @@ namespace ESportsClub.Club
             return youth.CreateRetirementYouth(templateId, day);
         }
 
-        internal int ReplayedRetirementCapacity(DateTime day) => retirementReplay.Count(item => item.dayTicks <= day.Date.Ticks);
+        private IEnumerable<int> ReplayedDeparturesOn(DateTime day) =>
+            retirementReplay.Where(item => item.dayTicks <= day.Date.Ticks).Select(item => item.memberId)
+                .Concat(contractDepartureReplay.Where(item => item.dayTicks <= day.Date.Ticks).Select(item => item.memberId));
 
-        internal int ReplayedRetirementCount(DateTime day) =>
-            retirementReplay.Count(item => item.dayTicks <= day.Date.Ticks &&
-                AllPlayerMembers.Any(member => member.Id == item.memberId));
+        internal int ReplayedDepartureCapacity(DateTime day) => ReplayedDeparturesOn(day).Count();
+
+        internal int ReplayedDepartureCount(DateTime day) =>
+            ReplayedDeparturesOn(day).Count(id => AllPlayerMembers.Any(member => member.Id == id));
 
         internal void FinishRetirementReplay(SavedRetirementReport[] reports, DateTime checkpoint, int[] lineup)
         {
@@ -299,10 +302,7 @@ namespace ESportsClub.Club
                     item.endurance < 0 || item.endurance > member.Draft.Growth.Endurance)
                     throw new InvalidDataException("The saved retired player does not match the registered team history.");
                 var draft = member.Draft.WithTraining(Array.AsReadOnly(item.abilities), item.endurance);
-                Recruitment.RemoveReserve(item.memberId);
-                var team = PlayerTeam;
-                if (team.Members.Any(player => player.Id == item.memberId))
-                    slots[config.PlayerSlotIndex] = team.WithMembers(team.Members.Where(player => player.Id != item.memberId).ToArray());
+                DiscardReplayedPlayerRegistration(item.memberId);
                 retiredPlayers.Add(new RetirementNotice(member.WithDevelopment(item.experience, draft), day, item.age,
                     item.read, item.youthTemplateId));
             }
