@@ -262,7 +262,7 @@
           "characters": [
             4
           ],
-          "icon": "PlayerCareer/Practice/TalentIcons/talent_4",
+          "icon": "PlayerCareer/CoachScout/acgame_talent_4",
           "cost": 50
         }
       ],
@@ -302,7 +302,7 @@
           "characters": [
             3
           ],
-          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "icon": "PlayerCareer/CoachScout/acgame_talent_1",
           "cost": 50
         }
       ],
@@ -390,7 +390,7 @@
           "characters": [
             2
           ],
-          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "icon": "PlayerCareer/CoachScout/acgame_talent_1",
           "cost": 50
         }
       ],
@@ -478,7 +478,7 @@
           "characters": [
             5
           ],
-          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "icon": "PlayerCareer/CoachScout/acgame_talent_3",
           "cost": 50
         }
       ],
@@ -518,7 +518,7 @@
           "characters": [
             6
           ],
-          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "icon": "PlayerCareer/CoachScout/acgame_talent_5",
           "cost": 30
         }
       ],

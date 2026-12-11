@@ -98,14 +98,15 @@ namespace ESportsClub.Club
 
         private static bool IsQualifierStory(string node) => node.StartsWith(QualifierPrefix, StringComparison.Ordinal);
         private static bool IsQualifierMatchNode(string node) =>
-            (IsQualifierStory(node) && QualifierMatchNodes.Any(stage => stage.id == node)) || IsAprilPrelimMatchNode(node) || IsMayKnockoutMatchNode(node);
+            (IsQualifierStory(node) && QualifierMatchNodes.Any(stage => stage.id == node)) || IsAprilPrelimMatchNode(node) || IsMayKnockoutMatchNode(node) || IsMayAcGameMatchNode(node);
         private static bool IsFollowUpMatchNode(string node) => IsEveningPracticeNode(node) || IsQualifierMatchNode(node);
         internal bool IsQualifierMatch => IsQualifierMatchNode(Node.id);
         internal bool IsQualifierNarrative => IsQualifierStory(Node.id) && !IsQualifierMatch;
         internal bool IsFollowUpMatch => IsFollowUpMatchNode(Node.id);
         internal bool QualifiedForPreliminaries => QualifierCompleted && current.qualifier.result.Won;
         internal bool QualifierCompleted => current.qualifier.seed != 0;
-        internal string QualifierTitle => current.may.knockout.seed != 0 ? MayKnockoutSource.Value.opponent.title :
+        internal string QualifierTitle => current.may.acGame.seed != 0 ? MayNextOpponent.Value.opponent.title :
+            current.may.knockout.seed != 0 ? MayKnockoutSource.Value.opponent.title :
             current.april.preliminary.seed != 0 ? AprilPrelimSource.Value.title :
             QualifiedForPreliminaries ? QualifierOpponent.title : "";
 
@@ -123,6 +124,11 @@ namespace ESportsClub.Club
 
         private void ArchiveQualifier(Checkpoint next)
         {
+            if (IsMayAcGameMatchNode(Node.id))
+            {
+                ArchiveMayAcGame(next);
+                return;
+            }
             if (IsMayKnockoutMatchNode(Node.id))
             {
                 ArchiveMayKnockout(next);
@@ -151,6 +157,8 @@ namespace ESportsClub.Club
         {
             if (Node.action != "QualifierEndingOptions")
                 return false;
+            if (Node.id.StartsWith(MayAcGamePrefix, StringComparison.Ordinal))
+                return RetryMayAcGame();
             if (Node.id.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal))
                 return RetryMayKnockout();
             if (Node.id.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal))
@@ -182,7 +190,7 @@ namespace ESportsClub.Club
             float afterLaterTraining = Math.Max(0, trainingDays - CareerCalendar.authoredDays.Length) * Training.plan.exp +
                 AprilExperience(save, 0) + MayExperience(save, 0);
             float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining -
-                QualifierExperience(save.april.preliminary, 0) - QualifierExperience(save.may.knockout, 0);
+                QualifierExperience(save.april.preliminary, 0) - QualifierExperience(save.may.knockout, 0) - QualifierExperience(save.may.acGame, 0);
             return LevelAfterExperience(startingLevel, afterMatch) > LevelAfterExperience(startingLevel, afterMatch - matchExperience);
         }
 
@@ -193,7 +201,8 @@ namespace ESportsClub.Club
         private static int QualifierUnderstanding(Checkpoint save, int hero) =>
             (save.qualifier.seed != 0 && save.qualifier.result.Won && save.qualifier.hero == hero ? 1 : 0) +
             (save.april.preliminary.seed != 0 && save.april.preliminary.result.Won && save.april.preliminary.hero == hero ? 1 : 0) +
-            (save.may.knockout.seed != 0 && save.may.knockout.result.Won && save.may.knockout.hero == hero ? 1 : 0);
+            (save.may.knockout.seed != 0 && save.may.knockout.result.Won && save.may.knockout.hero == hero ? 1 : 0) +
+            (save.may.acGame.seed != 0 && save.may.acGame.result.Won && save.may.acGame.hero == hero ? 1 : 0);
 
         private static bool ValidQualifier(Checkpoint save)
         {

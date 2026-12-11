@@ -8,7 +8,7 @@ namespace ESportsClub.Club
         internal const string SettlementLevelUpAction = "SettlementLevelUp";
         private const string AllocatePointsAction = "QualifierAllocatePoints";
 
-        internal enum AllocationSource { None, Training, OpeningMatch, FriendlyMatch, AprilPreliminary, MayKnockout, Ladder }
+        internal enum AllocationSource { None, Training, OpeningMatch, FriendlyMatch, AprilPreliminary, MayKnockout, Ladder, MayAcGame, MayStream }
 
         [Serializable]
         internal struct AbilityAllocationProgress
@@ -121,6 +121,10 @@ namespace ESportsClub.Club
                     return QualifierExperience(save.april.preliminary, 0);
                 case AllocationSource.MayKnockout when save.node == MayKnockoutWin:
                     return QualifierExperience(save.may.knockout, 0);
+                case AllocationSource.MayAcGame when save.node == MayAcGameWin:
+                    return QualifierExperience(save.may.acGame, 0);
+                case AllocationSource.MayStream when save.node == MayStreamTrainingReceipt && save.may.stream.trainingPaid:
+                    return MayStreamTrainingExperience;
                 case AllocationSource.Ladder when save.node == "evening3:free" &&
                     save.ladder.attempt.hero == 0 && save.ladder.history is { Length: > 0 } played:
                     return played[^1].experience;

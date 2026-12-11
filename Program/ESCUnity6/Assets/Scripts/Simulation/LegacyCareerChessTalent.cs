@@ -19,9 +19,9 @@ namespace ESportsClub.Simulation
 
     public sealed partial class LegacyCareerChessBoard
     {
-        // FFG and CrazyPink use these talents from the original career_data assets.
+        // Equipment in the opening qualifier and elimination rounds comes from the original career_data assets.
         private enum TalentTarget { Self, Enemy, AllAllies }
-        private enum TalentRole { Fighter = 1, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
+        private enum TalentRole { Fighter = 1, Caster = 2, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
         private readonly struct Talent
         {
             internal readonly uint Id;
@@ -43,7 +43,10 @@ namespace ESportsClub.Simulation
             new Talent(40003, 50, 3.5f, TalentTarget.Enemy, TalentRole.Shooter, 1.5f),
             new Talent(50004, 30, 3.5f, TalentTarget.AllAllies, TalentRole.Support),
             new Talent(25201, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1.2f, baseDamage: 100),
-            new Talent(25202, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1.2f, baseDamage: 100)
+            new Talent(25202, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1.2f, baseDamage: 100),
+            new Talent(35301, 50, 1f, TalentTarget.Self, TalentRole.Tank),
+            new Talent(15301, 50, 3f, TalentTarget.Enemy, TalentRole.Assassin, 1.8f, baseDamage: 250),
+            new Talent(15302, 50, 3f, TalentTarget.Enemy, TalentRole.Caster, 1.8f, baseDamage: 250)
         }.ToDictionary(talent => talent.Id);
 
         private static readonly Lazy<Dictionary<int, RoleScores>> TalentRoles = new(() =>
@@ -165,6 +168,11 @@ namespace ESportsClub.Simulation
                     continue;
                 switch (talent.Id)
                 {
+                    case 35301: AddTalentBuff(caster, new TalentBuff(3, 30 + score * 10)); break;
+                    case 15301:
+                    case 15302:
+                        ShiftNextTo(caster, recipient);
+                        break;
                     case 30001: AddTalentBuff(recipient, new TalentBuff(3, 20 + score * 10)); break;
                     case 20001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 60); break;
                     case 10001: ShiftNextTo(caster, recipient); break;
@@ -172,6 +180,10 @@ namespace ESportsClub.Simulation
                     case 50004: recipient.Action += score * 4; break;
                 }
             }
+
+            // The original target-death rider sets the caster's next initial action value for one finish.
+            if ((talent.Id is 15301 or 15302) && !target.IsAlive)
+                caster.TalentReset = 80;
 
             caster.Spirit -= talent.Cost;
             caster.SkillSpiritSpent += talent.Cost;

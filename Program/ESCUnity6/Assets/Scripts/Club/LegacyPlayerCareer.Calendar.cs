@@ -45,7 +45,7 @@ namespace ESportsClub.Club
             !HasPendingLadder && !HasPendingSettlementAllocation && (CareerDayOffset < QualifierDayOffset ||
                 CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
                 CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay ||
-                CareerDayOffset > MayKnockoutDay && CareerDayOffset < MayCalendarLastDay);
+                CareerDayOffset > MayKnockoutDay && CareerDayOffset < MayAcGameDay);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -103,6 +103,7 @@ namespace ESportsClub.Club
                 "qualifier:win:noon" => "qualifier:win:noon:story",
                 "april:prelim:noon" => "april:prelim:meal:6",
                 MayKnockoutPrefix + "noon" => MayKnockoutPrefix + "meal:6",
+                MayAcGamePrefix + "noon" => MayAcGamePrefix + "meal:6",
                 "calendar:noon:transition" => "calendar:noon:free",
                 "calendar:evening:transition" when CareerDayOffset == MayInterviewDay => MayLadderEntry,
                 "calendar:evening:transition" => "evening3:free",
@@ -201,7 +202,11 @@ namespace ESportsClub.Club
                 if (calendar.dayOffset == MayKnockoutDay)
                     return calendar.training.Equals(default(TrainingProgress)) &&
                         (save.node == "calendar:day:transition" || save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal));
-                if (save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) ||
+                if (calendar.dayOffset == MayAcGameDay)
+                    return calendar.training.Equals(default(TrainingProgress)) &&
+                        (save.node == "calendar:day:transition" || save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal));
+                if (save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal) ||
+                    save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) ||
                     save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal))
                     return false;
                 if (!AprilTrainingDay(calendar.dayOffset))

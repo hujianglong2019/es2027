@@ -161,7 +161,7 @@ namespace ESportsClub.Club
                 !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
                 !ValidPracticeDraft(save.node, state) || !ValidPracticePreparation(save))
                 return false;
-            if (save.node is "practice:lineup" or "evening3:lineup" or QualifierLineup or AprilPrelimLineup or MayKnockoutLineup)
+            if (save.node is "practice:lineup" or "evening3:lineup" or QualifierLineup or AprilPrelimLineup or MayKnockoutLineup or MayAcGameLineup)
                 return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
             var picks = state.picks ?? Array.Empty<HeroPreferences>();
             return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
@@ -171,7 +171,8 @@ namespace ESportsClub.Club
         private static bool ValidMatchOpponent(Checkpoint save)
         {
             if (IsQualifierMatchNode(save.node))
-                return save.practice.opponent == (IsMayKnockoutMatchNode(save.node) ? MayKnockoutOpponentId :
+                return save.practice.opponent == (IsMayAcGameMatchNode(save.node) ? MayAcGameOpponentId :
+                    IsMayKnockoutMatchNode(save.node) ? MayKnockoutOpponentId :
                     IsAprilPrelimMatchNode(save.node) ? AprilPrelimOpponentId : QualifierOpponentId);
             if (IsEveningPracticeNode(save.node))
                 return ThirdEveningPracticeTeams(save.thirdEvening).Any(team => team.id == save.practice.opponent);
@@ -217,7 +218,7 @@ namespace ESportsClub.Club
 
         private static bool ValidPracticeDraft(string node, PracticeProgress state) => node switch
         {
-            "practice:tutorial" or "evening3:draft" or "qualifier:draft" or "april:prelim:draft" or MayKnockoutPrefix + "draft" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
+            "practice:tutorial" or "evening3:draft" or "qualifier:draft" or "april:prelim:draft" or MayKnockoutPrefix + "draft" or MayAcGamePrefix + "draft" => state.draftSeed >= 0 && (uint)state.draftTurn < LegacyPlayerCareerDraftRules.TurnCount &&
                 (state.draftTurn == 0 || state.draftSeed > 0),
             _ when SetupStage(node) != 0 => state.draftSeed > 0 && state.draftTurn == LegacyPlayerCareerDraftRules.TurnCount,
             _ => state.draftSeed == 0 && state.draftTurn == 0

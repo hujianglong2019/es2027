@@ -306,6 +306,49 @@ namespace ESportsClub.Editor
                     "The paid follow-up must open the same-day normal training once.");
                 Debug.Log("Original May payroll Play Mode passed. Receipts, 4800G, and same-day training reached by pointer.");
 
+                LegacyPlayerCareerMayAcGameValidation.WriteMayStreamDecision(directory);
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "may:live:10", "The original May 23 livestream must open from a real current-slot save.");
+                PointerClick("Player Career April Choice 1");
+                yield return null;
+                for (int steps = 0; Node("id") != "may:live:59"; steps++)
+                {
+                    Require(steps < 10, "The original May live stream introduction must reach its performance choice.");
+                    PointerClick("Advance Player Career April Story");
+                    yield return null;
+                }
+                int beforeLiveFans = Read<int>(Career(), "CareerFans");
+                PointerClick("Player Career April Choice 0");
+                yield return null;
+                PointerClick("Advance Player Career April Story");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "may:live:90" && Read<int>(Career(), "CareerFans") == beforeLiveFans + 40 &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text == "+40"),
+                    "The actual performance reward overlay must show the persisted 40 fans after a reload.");
+
+                LegacyPlayerCareerMayAcGameValidation.WriteAcGameMorning(directory);
+                OpenSlot();
+                yield return null;
+                for (int steps = 0; Node("id") != "may:acgame:lineup"; steps++)
+                {
+                    Require(steps < 10, "May 27 must reach the official lineup through authored narration.");
+                    PointerClick("Advance Player Career April Story");
+                    yield return null;
+                }
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("ACGame", StringComparison.Ordinal)) &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("KingBi", StringComparison.Ordinal)),
+                    "The visible lineup must show the original opposing club and first starter.");
+                PointerClick("Confirm Player Career Practice Lineup");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "may:acgame:preferences",
+                    "Confirming the visible official lineup must persist the correct pre-draft route.");
+                Debug.Log("Original May 23 stream and May 27 ACGame Play Mode passed, including real pointer clicks, reward and lineup reload.");
+
                 object Career() => Read<object>(view, "career");
                 string Node(string field) => Read<string>(Read<object>(Career(), "Node"), field);
                 int Roll() => Read<int>(Read<object>(Read<object>(Career(), "current"), "interview"), "roll");

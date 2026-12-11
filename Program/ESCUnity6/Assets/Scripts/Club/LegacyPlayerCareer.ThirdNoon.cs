@@ -28,6 +28,8 @@ namespace ESportsClub.Club
         {
             // The battle started with all preceding ladder stress. Its actual ending stress
             // replaces that portion; only later ladder settlements add new stress.
+            if (save.may.acGame.seed != 0 && (save.eveningPractice.receipts is not { Length: > 0 } afterAcGame || afterAcGame[^1].dayOffset <= MayAcGameDay))
+                return save.may.acGame.result.playerStress - save.may.acGame.priorLadderGames * LadderStressCost;
             if (save.may.knockout.seed != 0 &&
                 (save.eveningPractice.receipts is not { Length: > 0 } later || later[^1].dayOffset <= MayKnockoutDay))
                 return ApplyPostMatchStoryStress(save,
@@ -58,7 +60,9 @@ namespace ESportsClub.Club
                 stress = ApplyStreamStress(save, stress);
             if (matchDay < MayInterviewDay)
                 stress = ApplyInterviewStress(save, MayInterviewDay, stress);
-            return matchDay < MaySecondInterviewDay ? ApplyInterviewStress(save, MaySecondInterviewDay, stress) : stress;
+            if (matchDay < MaySecondInterviewDay)
+                stress = ApplyInterviewStress(save, MaySecondInterviewDay, stress);
+            return matchDay < MayStreamDay ? ApplyMayStreamStress(save, stress) : stress;
         }
 
         internal bool UseRoomExit()

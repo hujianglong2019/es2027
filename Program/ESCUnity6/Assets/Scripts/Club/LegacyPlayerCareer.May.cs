@@ -7,11 +7,11 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareer
     {
-        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38, MayCalendarLastDay = 39;
+        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38, MayCalendarLastDay = 48;
         private const string MayPrefix = "may:", MayExamPrefix = "may:exam:";
         private const string MayExamEntry = MayExamPrefix + "10";
         private const string MayLadderEntry = "may:ladder:2";
-        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31, 37 };
+        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31, 37, 42, 45 };
 
         [Serializable]
         internal struct MayProgress
@@ -19,7 +19,9 @@ namespace ESportsClub.Club
             public InterviewProgress interview, secondInterview;
             public int[] trainingAwards, examAnswers;
             public int ladderHistoryBeforeUnlock, knockoutCompanion, salaryPaidAmount, salaryFans;
-            public QualifierProgress knockout;
+            public QualifierProgress knockout, acGame;
+            public int acGameCompanion;
+            public MayStreamProgress stream;
         }
 
         [Serializable]
@@ -63,7 +65,7 @@ namespace ESportsClub.Club
         {
             int boosted = MaySpecialTrainingDays.Count(day => (day < save.calendar.dayOffset ||
                 day == save.calendar.dayOffset && save.calendar.training.settled) && HasMayTrainingAward(save, day, member));
-            return boosted * Training.plan.exp * .8f + (member == 0 ? MayExamExperience(save) : 0);
+            return boosted * Training.plan.exp * .8f + (member == 0 ? MayExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) : 0);
         }
 
         private static int MayExamExperience(Checkpoint save)
@@ -145,6 +147,11 @@ namespace ESportsClub.Club
                 next.may.knockoutCompanion = node.award;
                 return true;
             }
+            if (node.action == "MayAcGameRelation")
+            {
+                next.may.acGameCompanion = node.award;
+                return true;
+            }
             if (node.action != "MayTrainingBonus")
                 return false;
             int index = Array.IndexOf(MaySpecialTrainingDays, next.calendar.dayOffset);
@@ -177,7 +184,7 @@ namespace ESportsClub.Club
                 IsEveningPracticeNode(save.node) || may.ladderHistoryBeforeUnlock != 0)
                 return false;
 
-            if (awards.Length is not (0 or 3 or 4) && awards.Length != MaySpecialTrainingDays.Length)
+            if (awards.Length is not (0 or 3 or 4 or 5 or 6 or 7))
                 return false;
             for (int index = 0; index < MaySpecialTrainingDays.Length; index++)
             {

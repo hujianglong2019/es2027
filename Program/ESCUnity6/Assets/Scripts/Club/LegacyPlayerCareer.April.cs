@@ -99,6 +99,8 @@ namespace ESportsClub.Club
 
         private bool AdvanceApril(AprilStoryNode node, int choice)
         {
+            if (node.id.StartsWith(MayStreamPrefix, StringComparison.Ordinal))
+                return AdvanceMayStream(node, choice);
             if (IsMayExamNode(node.id))
                 return AdvanceMayExam(node, choice);
             if (node.action == "AprilPrelimNextDay")
@@ -135,9 +137,11 @@ namespace ESportsClub.Club
 
             if (node.id.StartsWith("may:ladder:", StringComparison.Ordinal) && destination == "evening3:free")
                 UnlockMayLadder(ref next);
+            if (destination == MayAcGameLineup)
+                return BeginMayAcGame();
             if (destination == MayKnockoutLineup)
                 return BeginMayKnockout();
-            if (story[destination].action == "MayKnockoutNextDay")
+            if (story[destination].action is "MayKnockoutNextDay" or "MayAcGameNextDay")
                 return AdvanceCalendarDay(next);
             if (destination == "april:prelim:lineup")
                 return BeginAprilPreliminary();
@@ -156,6 +160,8 @@ namespace ESportsClub.Club
         {
             if (story[destination] is not AprilStoryNode node)
                 return false;
+            if (destination.StartsWith(MayStreamPrefix, StringComparison.Ordinal))
+                return ApplyMayStreamStoryAction(ref next, node);
             if (IsMayStory(destination))
                 return ApplyMayStoryAction(ref next, node);
             if (node.action == "AprilContinue")

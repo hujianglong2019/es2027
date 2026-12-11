@@ -156,6 +156,11 @@ namespace ESportsClub.Simulation
                 actor.ResetTurns--;
             }
             AdvanceTechniqueBuffs(actor, true, ref reset);
+            if (actor.TalentReset.HasValue)
+            {
+                reset = actor.TalentReset.Value;
+                actor.TalentReset = null;
+            }
             actor.Action = Mathf.Max(MinimumAction, reset);
             actor.MoveRemaining = 0;
             actor.TurnsTaken++;
@@ -282,6 +287,7 @@ namespace ESportsClub.Simulation
             internal Vector2Int Location;
             internal Vector2Int TurnOrigin;
             internal float Action;
+            internal int? TalentReset;
             internal float ActionSpeed;
             internal int Level;
             internal float Health;

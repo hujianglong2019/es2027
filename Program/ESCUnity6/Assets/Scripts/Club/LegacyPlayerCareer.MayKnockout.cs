@@ -29,8 +29,13 @@ namespace ESportsClub.Club
             return definition;
         });
 
-        private static readonly Lazy<MayKnockoutDefinition> MayNextOpponent = new(() => JsonUtility.FromJson<MayKnockoutDefinition>(
-            Resources.Load<TextAsset>("PlayerCareer/CoachScout/team_9904").text));
+        private static readonly Lazy<MayKnockoutDefinition> MayNextOpponent = new(() =>
+        {
+            var definition = JsonUtility.FromJson<MayKnockoutDefinition>(
+                Resources.Load<TextAsset>("PlayerCareer/CoachScout/team_9904").text);
+            ConfigureScheduledMatch(definition.opponent);
+            return definition;
+        });
 
         private static readonly StoryNode[] MayKnockoutMatchNodes = CreateScheduledMatchNodes(MayKnockoutPrefix);
 

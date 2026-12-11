@@ -20,7 +20,10 @@ namespace ESportsClub.Editor
             CheckAllies();
             CheckCrazyPinkCollision(25201, 1, 2, 18);
             CheckCrazyPinkCollision(25202, 3, 4, -18);
-            Debug.Log("Original FFG and CrazyPink chess talents passed, including both collisions and their temporary effects.");
+            CheckAcGameDefense();
+            CheckAcGameShift(15301, 3, 6);
+            CheckAcGameShift(15302, 2, 8);
+            Debug.Log("Original FFG, CrazyPink, and ACGame chess talents passed, including defense and kill-triggered action reset.");
         }
 
         private static void CheckDefense()
@@ -166,6 +169,53 @@ namespace ESportsClub.Editor
                     "The original target attributes must remain affected until the second turn preparation.");
         }
 
+        private static void CheckAcGameDefense()
+        {
+            var test = new Fixture(Player(14, 35301), Player(4, 0));
+            test.ArrangeAdjacent(Vector2Int.right);
+            test.Activate(0);
+            Require(test.Board.GetLegalTalentTargets().SequenceEqual(new[] { test.Piece(0).Location }) &&
+                test.Board.TryUseTalent(test.Piece(0).Location) && test.Piece(0).Spirit == 0 && test.Random.Floats == 1,
+                "ACGame defense must target only the caster and spend 50 spirit, sampling once.");
+            for (int action = 0; action < 2; action++)
+            {
+                Require(test.TalentAbilityChange(0, 3) == 30 + 7 * 10,
+                    "ACGame defense must increase physical defense by the authored tank-rating formula.");
+                test.Activate(0);
+                Require(test.Board.EndTurn(), "The talent caster must be able to take its next action.");
+            }
+            Require(test.TalentAbilityChange(0, 3) == 0 && test.TalentAbilityChange(0, 4) == 0,
+                "The physical defense ends after the original two preparations, with magic resistance unchanged.");
+        }
+
+        private static void CheckAcGameShift(uint talent, int hero, int rating)
+        {
+            var test = new Fixture(Player(hero, talent), Player(14, 0));
+            test.ArrangeAdjacent(new Vector2Int(4, 0));
+            test.Activate(0);
+            Require(!test.Board.TryUseTalent(test.Piece(1).Location), "ACGame shift must reject a target beyond three tiles.");
+            test.ArrangeAdjacent(new Vector2Int(3, 0));
+            test.Health(1, 5000);
+            Vector2Int from = test.Piece(0).Location;
+            bool used = test.Board.TryUseTalent(test.Piece(1).Location);
+            var shifted = test.Piece(0);
+            Require(used && test.Board.LastTalent.TalentId == talent && shifted.Spirit == 0 &&
+                shifted.Location != from && test.Random.Floats == 2 && test.Random.Integers == 1 && shifted.ActionValue == 0,
+                $"Talent {talent} must use both effects without the kill rider. Used {used}, " +
+                $"shifted {from} -> {shifted.Location}, spirit {shifted.Spirit}, rng {test.Random.Floats}/{test.Random.Integers}, " +
+                $"initial action {shifted.ActionValue}.");
+            CheckDamage(test, talent, rating * 1.8f, baseDamage: 250);
+
+            var lethal = new Fixture(Player(hero, talent), Player(14, 0));
+            lethal.ArrangeAdjacent(Vector2Int.right);
+            lethal.Health(1, 1);
+            lethal.Activate(0);
+            Require(lethal.Board.TryUseTalent(lethal.Piece(1).Location) && lethal.Board.LastAttack.Killed &&
+                lethal.Piece(0).ActionValue == 80 && lethal.Board.Outcome?.WinnerSide == 0 &&
+                lethal.Random.Floats == 2 && lethal.Random.Integers == 0,
+                "Killing with the original shift talent must reset the caster to 80 without an extra random roll.");
+        }
+
         private static void CheckDamage(Fixture test, uint talent, float roleFactor, int target = 1, float baseDamage = 50)
         {
             var caster = test.Piece(0);
@@ -215,6 +265,7 @@ namespace ESportsClub.Editor
             internal LegacyCareerChessPiece Piece(int index) => Board.Capture().Pieces[index];
             internal void Place(int index, Vector2Int location) => Set(index, "Location", location);
             internal void Action(int index, float value) => Set(index, "Action", value);
+            internal void Health(int index, float value) => Set(index, "Health", value);
             internal float Speed(int index) => (float)Field(index, "ActionSpeed").GetValue(actors[index]);
             internal float TalentAbilityChange(int index, int ability) =>
                 (float)typeof(LegacyCareerChessBoard).GetMethod("TalentAbilityChange", Instance)

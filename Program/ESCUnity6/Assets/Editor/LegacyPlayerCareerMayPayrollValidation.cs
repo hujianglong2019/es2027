@@ -79,8 +79,8 @@ namespace ESportsClub.Editor
 
                     Reach(path, ref career, Payday.AddDays(1), "evening3:free");
                     Require(Read<int>(career, "Money") == money + fixture.Salary && Read<int>(career, "CareerSalary") == 4600 &&
-                        (float)Call(career, "CareerBattleAbility", 1) == ability && !(bool)Call(career, "TryAdvanceEveningCalendar"),
-                        "Two ordinary trainings and reload must preserve both payments, saved abilities and the May 19 boundary.");
+                        (float)Call(career, "CareerBattleAbility", 1) == ability && (bool)Call(career, "TryAdvanceEveningCalendar"),
+                        "Two ordinary trainings and reload must preserve both payments, saved abilities, then continue from the May 19 save to the authored weekend.");
                     Debug.Log($"May third interview and monthly payroll passed: fans {fixture.Fans}, salary {fixture.Salary}G, " +
                         $"May 17 training bonus member {fixture.RewardMember}.");
                 }

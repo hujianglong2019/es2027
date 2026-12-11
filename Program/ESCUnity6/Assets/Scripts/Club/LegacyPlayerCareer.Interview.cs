@@ -71,7 +71,7 @@ namespace ESportsClub.Club
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
 
         private static int TotalCareerFans(Checkpoint save) => InterviewReward(save, InterviewDayOffset).Fans +
-            StreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans;
+            StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans;
 
         private static int SalaryForFans(int fans) => Original.salary +
             Array.FindLastIndex(FanSalaryThresholds, threshold => fans >= threshold) * 100;

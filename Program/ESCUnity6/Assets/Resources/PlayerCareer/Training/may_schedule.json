@@ -92,6 +92,48 @@
       "offset": 39,
       "entry": "calendar:train:start00",
       "train": true
+    },
+    {
+      "offset": 40,
+      "entry": "april:weekend:morning"
+    },
+    {
+      "offset": 41,
+      "entry": "april:weekend:morning"
+    },
+    {
+      "offset": 42,
+      "entry": "may:training:09:intro:2",
+      "exercise": "may:training:09:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 43,
+      "entry": "may:live:6"
+    },
+    {
+      "offset": 44,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 45,
+      "entry": "may:training:10:intro:2",
+      "exercise": "may:training:10:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 46,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 47,
+      "entry": "may:acgame:morning:6"
+    },
+    {
+      "offset": 48,
+      "entry": "april:weekend:morning"
     }
   ],
   "story": [
@@ -2198,6 +2240,1528 @@
       ],
       "action": "MayTrainingBonus",
       "award": 1
+    },
+    {
+      "id": "may:training:09:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:09:intro:4"
+      ],
+      "actor": 19,
+      "text": "那，今天我们两个继续磨合一下吧，怎么样？"
+    },
+    {
+      "id": "may:training:09:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:09:intro:6"
+      ],
+      "actor": 21,
+      "text": "嗯，好的。"
+    },
+    {
+      "id": "may:training:09:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:09:intro:8"
+      ],
+      "actor": 21,
+      "text": "但是……"
+    },
+    {
+      "id": "may:training:09:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:09:intro:10"
+      ],
+      "actor": 19,
+      "text": "怎么了？"
+    },
+    {
+      "id": "may:training:09:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:09:intro:12"
+      ],
+      "actor": 21,
+      "text": "如果三个人一起训练的话，会不会更好一些？"
+    },
+    {
+      "id": "may:training:09:intro:12",
+      "scene": 2,
+      "next": [
+        "may:training:09:intro:14"
+      ],
+      "actor": 19,
+      "text": "嗯……说得有道理，好，就听你的。"
+    },
+    {
+      "id": "may:training:09:intro:14",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 19,
+      "text": "{player:nickname}麻烦你帮忙和我们一起训练一下吧，你来担当打野，负责全程控场吧。"
+    },
+    {
+      "id": "may:training:09:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:4"
+      ],
+      "actor": 19,
+      "text": "我这没有蓝了，保守一点吧。"
+    },
+    {
+      "id": "may:training:09:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:6"
+      ],
+      "actor": 21,
+      "text": "嗯。"
+    },
+    {
+      "id": "may:training:09:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:8"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:training:09:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:10"
+      ],
+      "actor": 21,
+      "text": "Get……"
+    },
+    {
+      "id": "may:training:09:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:12"
+      ],
+      "actor": 21,
+      "text": "能不能勾引一下对面？"
+    },
+    {
+      "id": "may:training:09:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:14"
+      ],
+      "actor": 19,
+      "text": "卖个破绽吗？好的。"
+    },
+    {
+      "id": "may:training:09:exercise:14",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:16"
+      ],
+      "actor": 19,
+      "text": "{player:nickname}，过来包夹一下吧。"
+    },
+    {
+      "id": "may:training:09:exercise:16",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:18"
+      ],
+      "actor": 21,
+      "text": "其实{player:nickname}可以尝试先抓一下对面打野……万一被对方反抓就不好了。"
+    },
+    {
+      "id": "may:training:09:exercise:18",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:26",
+        "may:training:09:exercise:38",
+        "may:training:09:exercise:48"
+      ],
+      "choices": [
+        "听Get的，包夹对面。",
+        "听Anword的，赶走对方打野。",
+        "先打野区Buff，专注自身。"
+      ]
+    },
+    {
+      "id": "may:training:09:exercise:26",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:28"
+      ],
+      "actor": 0,
+      "text": "虽然Get作为诱饵交了人头，但成功围杀了对方下路的三人。"
+    },
+    {
+      "id": "may:training:09:exercise:28",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:36"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 524288
+    },
+    {
+      "id": "may:training:09:exercise:36",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了"
+    },
+    {
+      "id": "may:training:09:exercise:38",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:40"
+      ],
+      "actor": 0,
+      "text": "合力赶走了对方打野，逐渐控制了对方野区。"
+    },
+    {
+      "id": "may:training:09:exercise:40",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:36"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 2097152
+    },
+    {
+      "id": "may:training:09:exercise:48",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:50"
+      ],
+      "actor": 0,
+      "text": "拿到了Buff，并和Get与Anword一起主动开团，解决了下路危机。"
+    },
+    {
+      "id": "may:training:09:exercise:50",
+      "scene": 2,
+      "next": [
+        "may:training:09:exercise:36"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:10:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:4"
+      ],
+      "actor": 16,
+      "text": "今天Anword有些事情，下路射手先让IceSword替上吧。"
+    },
+    {
+      "id": "may:training:10:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:6"
+      ],
+      "actor": 18,
+      "text": "他又怎么了？看他平常蔫蔫的，是不是家里出什么事情了？"
+    },
+    {
+      "id": "may:training:10:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:8"
+      ],
+      "actor": 16,
+      "text": "没事，不用多想，他就是回家一趟。"
+    },
+    {
+      "id": "may:training:10:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:10"
+      ],
+      "actor": 18,
+      "text": "好——那教练，今天的练习重点是什么？"
+    },
+    {
+      "id": "may:training:10:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:12"
+      ],
+      "actor": 16,
+      "text": "今天练习重点本来想要让Anword和Get继续磨合的……你的话就耐住性子在下线配合Get对线吧。"
+    },
+    {
+      "id": "may:training:10:intro:12",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:14"
+      ],
+      "actor": 16,
+      "text": "记住啊，下线不是你一个人在战斗，多多注意Get的状态，没有补给你的成长也起不来。"
+    },
+    {
+      "id": "may:training:10:intro:14",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:16"
+      ],
+      "actor": 18,
+      "text": "好~知道了！Get你可不要拖后腿啊！"
+    },
+    {
+      "id": "may:training:10:intro:16",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:18"
+      ],
+      "actor": 19,
+      "text": "……我尽量。"
+    },
+    {
+      "id": "may:training:10:intro:18",
+      "scene": 2,
+      "next": [
+        "may:training:10:intro:20"
+      ],
+      "actor": 16,
+      "text": "啊，对了{player:nickname}，他们两个人排rank不是很稳定，你也跟着他们一起训练吧。"
+    },
+    {
+      "id": "may:training:10:intro:20",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 16,
+      "text": "那你们就开始训练吧。"
+    },
+    {
+      "id": "may:training:10:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:4"
+      ],
+      "actor": 18,
+      "text": "Get，帮我加血，我要越塔干掉对面！"
+    },
+    {
+      "id": "may:training:10:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:6"
+      ],
+      "actor": 19,
+      "text": "……"
+    },
+    {
+      "id": "may:training:10:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:8"
+      ],
+      "actor": 18,
+      "text": "Get！扛一下伤害，我后撤一下再组织反攻！"
+    },
+    {
+      "id": "may:training:10:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:10"
+      ],
+      "actor": 18,
+      "text": "……"
+    },
+    {
+      "id": "may:training:10:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:12"
+      ],
+      "actor": 18,
+      "text": "啊……Get你也太慢了！{player:nickname}，过来团战了！我们主动一点！"
+    },
+    {
+      "id": "may:training:10:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:14"
+      ],
+      "actor": 19,
+      "text": "IceSword你有点激进，我们还是保守一点以待后期防守反击好了。"
+    },
+    {
+      "id": "may:training:10:exercise:14",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:22",
+        "may:training:10:exercise:31",
+        "may:training:10:exercise:41"
+      ],
+      "choices": [
+        "继续对线，专注自身",
+        "参加团战，支援IceSword",
+        "收缩战线，准备防守反击。"
+      ]
+    },
+    {
+      "id": "may:training:10:exercise:22",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:24"
+      ],
+      "actor": 0,
+      "text": "奋力对线，稳稳当当赢得了胜利，感觉基础更加夯实了。"
+    },
+    {
+      "id": "may:training:10:exercise:24",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:10:exercise:29",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "STRINGS.CAREER.DAILY_STORY.DAILY_TARIN_100.DIG_08.DAY_TRAIN_WORD_1030"
+    },
+    {
+      "id": "may:training:10:exercise:31",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:33"
+      ],
+      "actor": 0,
+      "text": "支援了IceSword，并且帮助他拿到了下路的双杀。"
+    },
+    {
+      "id": "may:training:10:exercise:33",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "may:training:10:exercise:41",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:43"
+      ],
+      "actor": 0,
+      "text": "埋伏在草丛，趁对方交掉技能的时候三人合力杀出，顺势推掉了对方下路一塔。"
+    },
+    {
+      "id": "may:training:10:exercise:43",
+      "scene": 2,
+      "next": [
+        "may:training:10:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 524288
+    },
+    {
+      "id": "may:live:6",
+      "scene": 2,
+      "next": [
+        "may:live:8"
+      ],
+      "actor": 25,
+      "text": "大家都在吗？"
+    },
+    {
+      "id": "may:live:8",
+      "scene": 2,
+      "next": [
+        "may:live:10"
+      ],
+      "actor": 25,
+      "text": "糊糊牙平台和我联系，希望和我们合作进行一次线上的直播活动，你们今天有空吗？"
+    },
+    {
+      "id": "may:live:10",
+      "scene": 2,
+      "next": [
+        "may:live:16",
+        "may:live:32"
+      ],
+      "choices": [
+        "没空，要进行训练",
+        "有空，今天刚好放松一下"
+      ],
+      "action": "AprilLiveDecision"
+    },
+    {
+      "id": "may:live:16",
+      "scene": 2,
+      "next": [
+        "may:live:18"
+      ],
+      "actor": 25,
+      "text": "恩，确实是要以训练为重。你们继续加油训练"
+    },
+    {
+      "id": "may:live:18",
+      "scene": 2,
+      "next": [
+        "may:live:20"
+      ],
+      "actor": 0,
+      "text": "拒绝了直播的请求。"
+    },
+    {
+      "id": "may:live:20",
+      "scene": 2,
+      "next": [
+        "may:live:22"
+      ],
+      "actor": 0,
+      "text": "整个战队一起进行了训练。效果十分不错。"
+    },
+    {
+      "id": "may:live:22",
+      "scene": 2,
+      "next": [
+        "may:live:24"
+      ],
+      "actor": 0,
+      "text": "整个战队一起进行了训练。效果十分不错。"
+    },
+    {
+      "id": "may:live:24",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "action": "AprilLiveAward",
+      "award": 400
+    },
+    {
+      "id": "may:live:32",
+      "scene": 2,
+      "next": [
+        "may:live:34"
+      ],
+      "actor": 25,
+      "text": "恩，适当的调节也是必要的。好好加油，要让观众对我们战队有个好印象！"
+    },
+    {
+      "id": "may:live:34",
+      "scene": 2,
+      "next": [
+        "may:live:40"
+      ],
+      "actor": 0,
+      "text": "糊糊牙平台工作人员"
+    },
+    {
+      "id": "may:live:40",
+      "scene": 2,
+      "next": [
+        "may:live:42"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:live:42",
+      "scene": 2,
+      "next": [
+        "may:live:52"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "直播开始了。已经有不少观众进入了直播间。"
+    },
+    {
+      "id": "may:live:52",
+      "scene": 2,
+      "next": [
+        "may:live:59"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "接下来准备表演什么呢？"
+    },
+    {
+      "id": "may:live:59",
+      "scene": 2,
+      "next": [
+        "may:live:88",
+        "may:live:101",
+        "may:live:132",
+        "may:live:147",
+        "may:live:162",
+        "may:live:177"
+      ],
+      "blackout": true,
+      "choices": [
+        "聊一聊一些战队趣事",
+        "聊聊近期热点新闻(建议{ability:0}达到2级)",
+        "挑战快速问答(建议{ability:1}达到2级)",
+        "直播运动锻炼(建议{ability:2}达到2级)",
+        "翻唱几首歌曲(建议{ability:3}达到2级)",
+        "展示泡面新吃法(建议{ability:4}达到2级)"
+      ],
+      "action": "AprilLivePerformance"
+    },
+    {
+      "id": "may:live:88",
+      "scene": 2,
+      "next": [
+        "may:live:90"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "直播的效果一般般，增加了一些观众。"
+    },
+    {
+      "id": "may:live:90",
+      "scene": 2,
+      "next": [
+        "may:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 40
+    },
+    {
+      "id": "may:live:95",
+      "scene": 2,
+      "next": [
+        "may:live:52",
+        "may:live:188"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "……",
+      "action": "AprilLiveFinishRound"
+    },
+    {
+      "id": "may:live:101",
+      "scene": 2,
+      "next": [
+        "may:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:live:103",
+      "scene": 2,
+      "next": [
+        "may:live:105"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "因为能力出色，直播的效果很好。直播间的观众增加了！"
+    },
+    {
+      "id": "may:live:105",
+      "scene": 2,
+      "next": [
+        "may:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 100
+    },
+    {
+      "id": "may:live:119",
+      "scene": 2,
+      "next": [
+        "may:live:121"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:live:121",
+      "scene": 2,
+      "next": [
+        "may:live:123"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "因为能力不够，直播搞砸了……直播间的观众减少了！"
+    },
+    {
+      "id": "may:live:123",
+      "scene": 2,
+      "next": [
+        "may:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 20,
+      "stress": true
+    },
+    {
+      "id": "may:live:132",
+      "scene": 2,
+      "next": [
+        "may:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:live:147",
+      "scene": 2,
+      "next": [
+        "may:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:live:162",
+      "scene": 2,
+      "next": [
+        "may:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:live:177",
+      "scene": 2,
+      "next": [
+        "may:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:live:188",
+      "scene": 2,
+      "next": [
+        "may:live:190"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "一段时间后结束了这次直播。"
+    },
+    {
+      "id": "may:live:190",
+      "scene": 2,
+      "next": [
+        "may:live:192"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "糊糊牙平台工作人员"
+    },
+    {
+      "id": "may:live:192",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "blackout": true,
+      "action": "AprilContinue"
+    },
+    {
+      "id": "may:acgame:morning:6",
+      "scene": 4,
+      "next": [
+        "may:acgame:morning:8"
+      ],
+      "actor": 0,
+      "text": "今天赛场的人虽然不是很多，但仍然有一些观众在看台上看着。"
+    },
+    {
+      "id": "may:acgame:morning:8",
+      "scene": 4,
+      "next": [
+        "may:acgame:morning:10"
+      ],
+      "actor": 0,
+      "text": "稍微有些紧张……"
+    },
+    {
+      "id": "may:acgame:morning:10",
+      "scene": 4,
+      "next": [
+        "may:acgame:morning:12"
+      ],
+      "actor": 16,
+      "text": "别紧张……"
+    },
+    {
+      "id": "may:acgame:morning:12",
+      "scene": 4,
+      "next": [
+        "may:acgame:morning:14"
+      ],
+      "actor": 0,
+      "text": "{npc:16:name}稍微安抚了一下大家的情绪，然后走出了玻璃房。"
+    },
+    {
+      "id": "may:acgame:morning:14",
+      "scene": 4,
+      "next": [
+        "may:acgame:morning:16"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:acgame:morning:16",
+      "scene": 4,
+      "next": [
+        "may:acgame:lineup"
+      ],
+      "actor": 0,
+      "text": "随着倒计时的终止，比赛开始了。"
+    },
+    {
+      "id": "may:acgame:win:6",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:8"
+      ],
+      "actor": 0,
+      "text": "敌方的水晶承受不住最后的进攻，轰然倒塌……"
+    },
+    {
+      "id": "may:acgame:win:8",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:10"
+      ],
+      "actor": 0,
+      "text": "比赛胜利！"
+    },
+    {
+      "id": "may:acgame:win:10",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:12"
+      ],
+      "actor": 0,
+      "text": "赢了！{playerteam:name}赢了！"
+    },
+    {
+      "id": "may:acgame:win:12",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:14"
+      ],
+      "actor": 0,
+      "text": "大家都很兴奋，互相拥抱着庆祝胜利……"
+    },
+    {
+      "id": "may:acgame:win:14",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:16"
+      ],
+      "actor": 16,
+      "text": "好了，大家稍微冷静一下。"
+    },
+    {
+      "id": "may:acgame:win:16",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:18"
+      ],
+      "actor": 16,
+      "text": "出去和对手握手吧。"
+    },
+    {
+      "id": "may:acgame:win:18",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:20"
+      ],
+      "actor": 0,
+      "text": "和对手握手之后，经过短暂的颁奖仪式……"
+    },
+    {
+      "id": "may:acgame:win:20",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:22"
+      ],
+      "actor": 0,
+      "text": "比赛便落幕了。"
+    },
+    {
+      "id": "may:acgame:win:22",
+      "scene": 4,
+      "next": [
+        "may:acgame:win:24"
+      ],
+      "actor": 25,
+      "text": "嗯，今天的胜利很难得，说明我们的努力没有白费。"
+    },
+    {
+      "id": "may:acgame:win:24",
+      "scene": 4,
+      "next": [
+        "may:acgame:noon"
+      ],
+      "actor": 25,
+      "text": "今天晚上就庆祝一下吧。"
+    },
+    {
+      "id": "may:acgame:loss:2",
+      "scene": 4,
+      "next": [
+        "may:acgame:loss:4"
+      ],
+      "actor": 0,
+      "text": "比赛输了……"
+    },
+    {
+      "id": "may:acgame:loss:4",
+      "scene": 4,
+      "next": [
+        "may:acgame:loss:6"
+      ],
+      "actor": 0,
+      "text": "赛场上的大家情绪都不是很好……"
+    },
+    {
+      "id": "may:acgame:loss:6",
+      "scene": 4,
+      "next": [
+        "may:acgame:loss:12"
+      ],
+      "actor": 0,
+      "text": "所有人都默默地回到了基地。"
+    },
+    {
+      "id": "may:acgame:loss:12",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:14"
+      ],
+      "actor": 0,
+      "text": "回到基地后，所有人都坐在之前训练的座位上……"
+    },
+    {
+      "id": "may:acgame:loss:14",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:16"
+      ],
+      "actor": 0,
+      "text": "因为{npc:25:name}之前说过，输了一次比赛俱乐部就会解散。"
+    },
+    {
+      "id": "may:acgame:loss:16",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:18"
+      ],
+      "actor": 0,
+      "text": "所以这样一来就全都结束了……"
+    },
+    {
+      "id": "may:acgame:loss:18",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:20"
+      ],
+      "actor": 25,
+      "text": "……"
+    },
+    {
+      "id": "may:acgame:loss:20",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:22"
+      ],
+      "actor": 25,
+      "text": "最终还是输了……"
+    },
+    {
+      "id": "may:acgame:loss:22",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:24"
+      ],
+      "actor": 25,
+      "text": "所以，战队肯定要如期解散了，毕竟我们没能够拿到晋级的名额。"
+    },
+    {
+      "id": "may:acgame:loss:24",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:26"
+      ],
+      "actor": 17,
+      "text": "唉！还是输掉了！"
+    },
+    {
+      "id": "may:acgame:loss:26",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:28"
+      ],
+      "actor": 17,
+      "text": "都怪我……要是之前能……"
+    },
+    {
+      "id": "may:acgame:loss:28",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:30"
+      ],
+      "actor": 18,
+      "text": "这会丧气有什么用啊。"
+    },
+    {
+      "id": "may:acgame:loss:30",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:32"
+      ],
+      "actor": 18,
+      "text": "对了，你接下来打算怎么办？"
+    },
+    {
+      "id": "may:acgame:loss:32",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:34"
+      ],
+      "actor": 17,
+      "text": "回家吧……"
+    },
+    {
+      "id": "may:acgame:loss:34",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:36"
+      ],
+      "actor": 18,
+      "text": "那你呢，{npc:21:nickname}？"
+    },
+    {
+      "id": "may:acgame:loss:36",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:38"
+      ],
+      "actor": 21,
+      "text": "我？回去上学吧。"
+    },
+    {
+      "id": "may:acgame:loss:38",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:40"
+      ],
+      "actor": 19,
+      "text": "嗯……我打算再去别的战队试试。"
+    },
+    {
+      "id": "may:acgame:loss:40",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:42"
+      ],
+      "actor": 19,
+      "text": "{npc:18:nickname}，你总问别人，自己是怎么打算的？"
+    },
+    {
+      "id": "may:acgame:loss:42",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:44"
+      ],
+      "actor": 18,
+      "text": "随便啊，我再去找份工作就好了，就像以前一样。"
+    },
+    {
+      "id": "may:acgame:loss:44",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:46"
+      ],
+      "actor": 20,
+      "text": "嗯，大家都有自己的决定就好。"
+    },
+    {
+      "id": "may:acgame:loss:46",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:48"
+      ],
+      "actor": 20,
+      "text": "我接下来也要回到老家了，毕竟都这个年纪了……"
+    },
+    {
+      "id": "may:acgame:loss:48",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:50"
+      ],
+      "actor": 0,
+      "text": "看来大家都有自己的打算了……"
+    },
+    {
+      "id": "may:acgame:loss:50",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:52"
+      ],
+      "actor": 0,
+      "text": "这个时候，教练走了进来。"
+    },
+    {
+      "id": "may:acgame:loss:52",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:54"
+      ],
+      "actor": 16,
+      "text": "这次比赛可惜了……"
+    },
+    {
+      "id": "may:acgame:loss:54",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:56"
+      ],
+      "actor": 16,
+      "text": "不过这个战队也因此告一段落了。"
+    },
+    {
+      "id": "may:acgame:loss:56",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:58"
+      ],
+      "actor": 16,
+      "text": "嗯……{player:nickname}有什么打算吗？"
+    },
+    {
+      "id": "may:acgame:loss:58",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:60"
+      ],
+      "actor": 0,
+      "text": "和{npc:16:name}说了自己的想法……"
+    },
+    {
+      "id": "may:acgame:loss:60",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:62"
+      ],
+      "actor": 16,
+      "text": "好吧，自己做的决定就不要放弃，以后加油吧。"
+    },
+    {
+      "id": "may:acgame:loss:62",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:69"
+      ],
+      "actor": 0,
+      "text": "俱乐部就这样解散了……"
+    },
+    {
+      "id": "may:acgame:loss:69",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:71"
+      ],
+      "actor": 0,
+      "text": "再接下来，就是另外一个故事了……"
+    },
+    {
+      "id": "may:acgame:loss:71",
+      "scene": 2,
+      "next": [
+        "may:acgame:loss:options"
+      ],
+      "actor": 0,
+      "text": "游戏结束"
+    },
+    {
+      "id": "may:acgame:loss:options",
+      "action": "QualifierEndingOptions",
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ],
+      "next": [
+        "may:acgame:loss:options",
+        "may:acgame:loss:options",
+        "may:acgame:loss:options"
+      ],
+      "scene": 2,
+      "blackout": true
+    },
+    {
+      "id": "may:acgame:noon",
+      "action": "CareerCalendarTransition",
+      "next": []
+    },
+    {
+      "id": "may:acgame:meal:6",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:8"
+      ],
+      "actor": 0,
+      "text": "比赛结束后，一众人来到了烧烤摊。"
+    },
+    {
+      "id": "may:acgame:meal:8",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:10"
+      ],
+      "actor": 0,
+      "text": "烧烤摊老板"
+    },
+    {
+      "id": "may:acgame:meal:10",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:12"
+      ],
+      "actor": 0,
+      "text": "烧烤摊老板"
+    },
+    {
+      "id": "may:acgame:meal:12",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:14"
+      ],
+      "actor": 20,
+      "text": "他们有事情在忙，今天可能就我们来庆祝了。"
+    },
+    {
+      "id": "may:acgame:meal:14",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:16"
+      ],
+      "actor": 0,
+      "text": "烧烤摊老板"
+    },
+    {
+      "id": "may:acgame:meal:16",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:18"
+      ],
+      "actor": 17,
+      "text": "我们可是职业选手，而且以后是要拿世界冠军的！"
+    },
+    {
+      "id": "may:acgame:meal:18",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:20"
+      ],
+      "actor": 17,
+      "text": "对了大叔，既然我们今天庆祝，酌情给我们打个折吧？"
+    },
+    {
+      "id": "may:acgame:meal:20",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:22"
+      ],
+      "actor": 0,
+      "text": "烧烤摊老板"
+    },
+    {
+      "id": "may:acgame:meal:22",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:24"
+      ],
+      "actor": 18,
+      "text": "那是当然，我每次网吧包夜都要来着点些肉串吃~！"
+    },
+    {
+      "id": "may:acgame:meal:24",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:26"
+      ],
+      "actor": 0,
+      "text": "和店长短暂交流后，就下了单。"
+    },
+    {
+      "id": "may:acgame:meal:26",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:28"
+      ],
+      "actor": 0,
+      "text": "在等待烧烤上桌前，照常开了啤酒，先喝一圈再说。"
+    },
+    {
+      "id": "may:acgame:meal:28",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:30"
+      ],
+      "actor": 0,
+      "text": "当然，除了{npc:20:nickname}……"
+    },
+    {
+      "id": "may:acgame:meal:30",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:32"
+      ],
+      "actor": 20,
+      "text": "抱歉，我还是不太能喝……"
+    },
+    {
+      "id": "may:acgame:meal:32",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:34"
+      ],
+      "actor": 18,
+      "text": "唉，少了人生一大乐趣，可惜了。"
+    },
+    {
+      "id": "may:acgame:meal:34",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:36"
+      ],
+      "actor": 20,
+      "text": "哈哈……没办法啊。"
+    },
+    {
+      "id": "may:acgame:meal:36",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:38"
+      ],
+      "actor": 20,
+      "text": "对了，在座的人谁最能喝你们有没有较量过？"
+    },
+    {
+      "id": "may:acgame:meal:38",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:40"
+      ],
+      "actor": 0,
+      "text": "感觉上应该是身材最壮的{npc:19:nickname}最能喝，不是有那么个说法……"
+    },
+    {
+      "id": "may:acgame:meal:40",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:42"
+      ],
+      "actor": 0,
+      "text": "说是脂肪越厚的人身体能储存酒精越多吗？"
+    },
+    {
+      "id": "may:acgame:meal:42",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:44"
+      ],
+      "actor": 0,
+      "text": "……怎么说呢？"
+    },
+    {
+      "id": "may:acgame:meal:44",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:52",
+        "may:acgame:meal:82",
+        "may:acgame:meal:88"
+      ],
+      "choices": [
+        "感觉{npc:19:nickname}最能喝。",
+        "应该是{npc:17:nickname}最能喝吧？",
+        "{npc:18:nickname}应该酒量不错？"
+      ]
+    },
+    {
+      "id": "may:acgame:meal:52",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:54"
+      ],
+      "actor": 19,
+      "text": "我？我还算可以吧，不过最能喝的其实应该是咱们教练才对……"
+    },
+    {
+      "id": "may:acgame:meal:54",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:58"
+      ],
+      "action": "MayAcGameRelation",
+      "award": 19
+    },
+    {
+      "id": "may:acgame:meal:58",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:60"
+      ],
+      "actor": 20,
+      "text": "没事，今天你们可以拼一下酒量啊，反正我不喝酒的，正好能把你们都送回{base}。"
+    },
+    {
+      "id": "may:acgame:meal:60",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:62"
+      ],
+      "actor": 0,
+      "text": "众人互相看了看，最后还是决定稍微拼一拼酒量。"
+    },
+    {
+      "id": "may:acgame:meal:62",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:64"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:acgame:meal:64",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:66"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:acgame:meal:66",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:68"
+      ],
+      "actor": 21,
+      "text": "诶？你们怎么不喝了？"
+    },
+    {
+      "id": "may:acgame:meal:68",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:70"
+      ],
+      "actor": 20,
+      "text": "真没想到啊……"
+    },
+    {
+      "id": "may:acgame:meal:70",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:72"
+      ],
+      "actor": 20,
+      "text": "原来这里酒量最多的竟然是你啊……"
+    },
+    {
+      "id": "may:acgame:meal:72",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:74"
+      ],
+      "actor": 0,
+      "text": "真没想到{npc:21:nickname}的酒量真不错……不过这样想的话，上一次好像教练把所有人都喝趴下了。"
+    },
+    {
+      "id": "may:acgame:meal:74",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:76"
+      ],
+      "actor": 0,
+      "text": "看来最强的还是教练啊……"
+    },
+    {
+      "id": "may:acgame:meal:76",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:78"
+      ],
+      "actor": 0,
+      "text": "最后硬撑着和{npc:21:nickname}、{npc:20:nickname}一起把其他人送回了{base}。"
+    },
+    {
+      "id": "may:acgame:meal:78",
+      "scene": 7,
+      "next": [
+        "calendar:day:transition"
+      ],
+      "action": "MayAcGameNextDay"
+    },
+    {
+      "id": "may:acgame:meal:82",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:84"
+      ],
+      "actor": 17,
+      "text": "哈哈哈，原来{player:nickname}觉得我最能喝吗？"
+    },
+    {
+      "id": "may:acgame:meal:84",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:58"
+      ],
+      "action": "MayAcGameRelation",
+      "award": 17
+    },
+    {
+      "id": "may:acgame:meal:88",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:90"
+      ],
+      "actor": 18,
+      "text": "我应该还可以吧……不过经常上网所以也不能经常喝酒啊。"
+    },
+    {
+      "id": "may:acgame:meal:90",
+      "scene": 7,
+      "next": [
+        "may:acgame:meal:58"
+      ],
+      "action": "MayAcGameRelation",
+      "award": 18
     }
   ],
   "goals": [
