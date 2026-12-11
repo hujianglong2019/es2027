@@ -37,7 +37,7 @@ namespace ESportsClub.Editor
                 var presentation = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsPresentation");
                 int changes = 0;
                 var page = (GameObject)presentation.GetMethod("ShowPregame", BindingFlags.Static | BindingFlags.NonPublic)
-                    .Invoke(null, new object[] { canvas.transform, league, fixture, null, (Action)(() => changes++) });
+                    .Invoke(null, new object[] { canvas.transform, league, fixture, null, (Action)(() => changes++), day });
                 SaleButton(page.transform, "FPS Tactic Tab").onClick.Invoke();
                 SaleButton(page.transform, "Tactic Map 4").onClick.Invoke();
 
@@ -55,15 +55,53 @@ namespace ESportsClub.Editor
                     (int)InvokeRetirement(model, "Experience", mapId) == exp - cost &&
                     (int)InvokeRetirement(model, "Experience", 1) == 1000,
                     "The original tactic tab must improve only its own map and persist exactly one price.");
+                var market = RetireProperty(league, "Recruitment");
+                var choice = Activator.CreateInstance(market.GetType().GetNestedType("Choice", BindingFlags.NonPublic),
+                    Internal, null, new object[] { 3, 0, 0, 0 }, null);
+                Require(HistoryItems(InvokeRetirement(market, "Market", league.OpeningDate))
+                    .Any(candidate => (bool)InvokeRetirement(market, "TrySign", candidate, league.OpeningDate, choice)),
+                    "An opening free-agent signing must supply an actual reserve.");
+                var reserve = HistoryItems(RetireProperty(league, "Reserves")).Cast<LegacyOpeningLeague.LeagueMember>().Single();
+                var role = new[] { "EntryFragger", "Support", "Lurker", "IGL", "Sniper" };
+                int swapSlot = Array.FindIndex(role, position => !reserve.Draft.Positions.Contains(position));
+                Require(swapSlot >= 0, "The reserve must have a position outside its familiar roles.");
+                var slot = SaleButton(page.transform, $"Fps Lineup Slot {swapSlot}");
+                slot.onClick.Invoke();
+                var candidateButton = SaleButton(page.transform, "Fps Lineup Candidate 5");
+                Require(candidateButton.image.color == (Color)new Color32(34, 34, 34, 255) &&
+                    candidateButton.transform.Find("nickname").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
+                    "The original selector must distinguish reserves and show their names.");
+                candidateButton.onClick.Invoke();
+                var profile = page.transform.Find("FPS Lineup Profile");
+                Require(profile.Find("Title/Text").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
+                    "The original side profile must show the newly selected starter.");
+                var starters = league.GetFpsLineups(fixture).Player;
+                Require(starters[swapSlot].Id == reserve.Id && HistoryItems(RetireProperty(league, "Reserves"))
+                    .Cast<LegacyOpeningLeague.LeagueMember>().Single().Id == own[swapSlot].Id &&
+                    slot.transform.parent.Find("positionDebuffer").gameObject.activeSelf && changes == 2,
+                    "Selecting the reserve must trade positions in the match roster and show the off-role warning.");
+                var prepared = (LegacyFpsStarter)typeof(LegacyOpeningLeague)
+                    .GetMethod("CreateFpsStarter", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { reserve, swapSlot });
+                Require(prepared.Abilities.SequenceEqual(reserve.Draft.Abilities.Select(ability => ability * 0.9f)),
+                    "The original 0.9 penalty must apply to all five off-role match abilities.");
                 SaleButton(page.transform, "FPS Overview Tab").onClick.Invoke();
+                var lineup = page.transform.Find($"content/FPS Overview/TeamMembers/Scroll View/Viewport/Content/FPS Overview Starter {swapSlot}");
+                Require(!profile.gameObject.activeSelf &&
+                    lineup.Find("person/Name").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
+                    "Reopening the original overview must show the substituted starter.");
 
                 var ratings = (LegacyFpsTacticRating[])InvokeRetirement(league, "FpsMatchTacticRatings", fixture, mapId);
                 Require(ratings.Length == 20 && Math.Abs(ratings.Single(rating => rating.side == 0 && rating.tacticId == id).power -
                     improvedPower) < 0.00001f, "The live FPS lineup must receive the improved tactical rating.");
                 const int seed = 6289;
-                LegacyFpsStarter[] ToStarters(System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember> lineup) =>
-                    lineup.Select(member => new LegacyFpsStarter(member.Id, "", member.Draft.Abilities)).ToArray();
-                var input = new LegacyFpsMatchInput(seed, ToStarters(own), ToStarters(opponent), mapId: mapId, tacticRatings: ratings);
+                LegacyFpsStarter[] ToStarters(System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember> leagueLineup)
+                {
+                    var create = typeof(LegacyOpeningLeague).GetMethod("CreateFpsStarter", BindingFlags.NonPublic | BindingFlags.Static);
+                    return leagueLineup.Select((member, index) => (LegacyFpsStarter)create.Invoke(null, new object[] { member, index })).ToArray();
+                }
+                first = InvokeRetirement(league, "GetMatchTeam", fixture.Team1Id) as LegacyOpeningLeague.LeagueTeam;
+                var input = new LegacyFpsMatchInput(seed, ToStarters(starters), ToStarters(opponent), mapId: mapId, tacticRatings: ratings);
                 var simulation = new LegacyFpsMatchSimulation(input);
                 var lead = ratings.Where(rating => rating.side == 0 && rating.tacticId >= 10000).OrderByDescending(rating => rating.power).First();
                 Require(Math.Abs(simulation.GetCurrentTacticPower(0, lead.tacticId).Value - lead.power * 0.8f) < 0.00001f,
@@ -75,7 +113,7 @@ namespace ESportsClub.Editor
 
                 var panelType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsRoundTacticsView");
                 Activator.CreateInstance(panelType, BindingFlags.Instance | BindingFlags.NonPublic, null,
-                    new object[] { canvas.transform, league, first, second, simulation, true, (Action<bool>)(_ => {}) }, null);
+                    new object[] { canvas.transform, league, first, second, simulation, true, (Action<bool>)(_ => {}), false }, null);
                 var setting = canvas.transform.Find("FPS Round Tactics");
                 setting.Find("Button_Yellow").GetComponent<Button>().onClick.Invoke();
                 var compare = canvas.transform.Find("FPS Tactic Comparison");
@@ -104,8 +142,9 @@ namespace ESportsClub.Editor
                     InvokeRetirement(loaded, "GetScheduledPlayerFixtures", day);
                 var savedFixture = dayFixtures.Single(match => match.Team2Id == fixture.Team2Id);
                 var history = loaded.GetFpsMatchResult(savedFixture);
-                Require((int)InvokeRetirement(reloaded, "Experience", mapId) == after && history?.Replay != null,
-                    "Reading a checkpoint must restore proficiency and recover the kickoff profile without another reward.");
+                Require((int)InvokeRetirement(reloaded, "Experience", mapId) == after && history?.Replay != null &&
+                    loaded.GetFpsLineups(savedFixture).Player[swapSlot].Id == reserve.Id,
+                    "Reading a checkpoint must restore proficiency, the swapped starter and a single kickoff record.");
                 var playback = history.Replay.CreatePlayback(frame.FirstScore, frame.SecondScore);
                 for (int tick = 0; tick < replay.FinishedTick && !playback.Capture().WinnerSide.HasValue; tick++)
                     playback.AdvanceTick();
@@ -118,7 +157,7 @@ namespace ESportsClub.Editor
                 Object.DestroyImmediate(canvas);
             }
 
-            Debug.Log("FPS tactic progression validation passed for original tabs, upgrades, round consumption, comparison and replay.");
+            Debug.Log("FPS tactic progression validation passed for the original lineup selector, off-role abilities, upgrades, comparison and replay.");
         }
     }
 }

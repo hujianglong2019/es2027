@@ -28,10 +28,10 @@ namespace ESportsClub.Editor
                     button.onClick.Invoke();
                 }
 
-                void PointerClick(Button control)
+                void PointerClick(Selectable control)
                 {
                     Canvas.ForceUpdateCanvases();
-                    var rect = (RectTransform)control.transform;
+                    var rect = (RectTransform)(control is Toggle ? control.transform.Find("Background") : control.transform);
                     var canvas = control.GetComponentInParent<Canvas>();
                     var data = new PointerEventData(EventSystem.current)
                     {
@@ -40,7 +40,7 @@ namespace ESportsClub.Editor
                     };
                     var hits = new System.Collections.Generic.List<RaycastResult>();
                     EventSystem.current.RaycastAll(data, hits);
-                    Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
+                    Require(hits.Count != 0 && hits[0].gameObject.GetComponentInParent<Selectable>() == control,
                         $"Original FPS pointer target {control.name} at {data.position} in {Screen.width}x{Screen.height}, bounds {rect.rect}, parent {((RectTransform)rect.parent).rect}. Hits: {string.Join(", ", hits.Take(5).Select(hit => hit.gameObject.name))}.");
                     ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, data, ExecuteEvents.pointerClickHandler);
                 }
@@ -89,6 +89,22 @@ namespace ESportsClub.Editor
                 foreach (var map in LegacyFpsBattlefield.AvailableMaps)
                     Require(mapGrid.Find($"Map {map.MapId}/Map").GetComponent<Image>().sprite ==
                         Resources.Load<Sprite>(map.TextureResourcePath), "Pregame displays every original map asset.");
+                var originalStarter = league.GetFpsLineups(fixture).Player[0];
+                var secondStarter = league.GetFpsLineups(fixture).Player[1];
+                Button PregameButton(string name) => prep.GetComponentsInChildren<Button>().Single(button => button.name == name);
+                PointerClick(PregameButton("FPS Tactic Tab"));
+                yield return null;
+                PointerClick(PregameButton("Fps Lineup Slot 0"));
+                yield return null;
+                PointerClick(PregameButton("Fps Lineup Candidate 1"));
+                Require(league.GetFpsLineups(fixture).Player[0].Id == secondStarter.Id &&
+                    prep.Find("FPS Lineup Profile/Title/Text").GetComponent<Text>().text == secondStarter.Draft.PlayerIdentity.Nickname,
+                    "The original lineup selector must receive mouse clicks and open the new starter's profile.");
+                yield return null;
+                PointerClick(PregameButton("Fps Lineup Candidate 1"));
+                Require(league.GetFpsLineups(fixture).Player[0].Id == originalStarter.Id,
+                    "The open lineup selector must allow a second mouse selection.");
+                PointerClick(PregameButton("FPS Overview Tab"));
                 Click(prep.Find("Btn_StartMatch").GetComponent<Button>());
                 yield return null;
 
@@ -119,6 +135,12 @@ namespace ESportsClub.Editor
                     cards.Find($"Map {map.MapId}/Pick").gameObject.activeSelf);
                 Require(picked.MapId != LegacyFpsBattlefield.DefaultMapId,
                     "Train was banned so a different authored map must start.");
+                yield return null;
+                var openingToggle = draft.Find("Opening Round Settings").GetComponent<Toggle>();
+                Require(openingToggle.gameObject.activeSelf && !openingToggle.isOn,
+                    "The original pistol-round settings option must default to off after the map is selected.");
+                PointerClick(openingToggle);
+                Require(openingToggle.isOn, "The original opening-round checkbox must accept the pointer.");
                 Click(draft.Find("BtnContinue").GetComponent<Button>());
                 yield return null;
 
@@ -127,6 +149,31 @@ namespace ESportsClub.Editor
                     Resources.Load<Sprite>(picked.TextureResourcePath), "The observer must run the selected authored map.");
                 Require(spectator.Find("GameScoreBoard/clubicon1/logo").GetComponent<Image>().sprite != null,
                     "The original FPS scoreboard must bind the active club badge.");
+                object liveSpectator = ReadRegionalCup(home, "fpsSpectator");
+                void AdvanceSpectator(float seconds) => InvokeRegionalCup(liveSpectator, "Advance", seconds);
+                var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
+                var opening = spectator.Find("FPS Round Tactics");
+                AdvanceSpectator(1f);
+                Require(opening != null && opening.Find("GameScoreBoard/txt_roundTip").GetComponent<Text>().text.Contains(" 1 ") &&
+                    simulation.ElapsedTicks == 0 && !opening.Find("Btn_Back").gameObject.activeSelf,
+                    "Checking the original option must freeze the actual pistol round and display its own tactics.");
+                PointerClick(opening.Find("BuyTendency_Setting/Custom").GetComponent<Button>());
+                yield return null;
+                var openingShop = spectator.Find("FPS Custom Equipment");
+                var openingWallet = openingShop.Find("Panel/Player/Player1/money/money").GetComponent<Text>();
+                Require(openingWallet.text == "$800", "The first-round store must start with the original $800 wallet.");
+                var openingP250 = openingShop.Find("Panel/Store/Scroll View/Viewport/Content/Store P250");
+                ExecuteEvents.Execute(openingP250.gameObject, new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
+                    ExecuteEvents.pointerClickHandler);
+                Require(openingWallet.text == "$500" && simulation.Capture().Players[0].Money == 800,
+                    "Buying a pistol must update the planned wallet while keeping the running simulation frozen.");
+                PointerClick(openingShop.Find("Panel/BtnConfirm").GetComponent<Button>());
+                PointerClick(opening.Find("Btn_Finish").GetComponent<Button>());
+                AdvanceSpectator(.25f);
+                var firstFrame = simulation.Capture();
+                Require(firstFrame.Round == 1 && firstFrame.Players[0].SecondaryWeapon == "P250" &&
+                    firstFrame.Players[0].RoundSpend == 300 && simulation.TacticCommands.Single().Round == 1,
+                    "The purchased pistol must replace the default gun before any ordinary round gameplay.");
                 var play = spectator.Find("GameController/Btn_Play").GetComponent<Button>();
                 Click(play);
                 Require(play.image.sprite.name == "btn_play", "Pausing must show the original play sprite.");
@@ -148,9 +195,6 @@ namespace ESportsClub.Editor
                 Click(play);
                 yield return null;
 
-                object liveSpectator = ReadRegionalCup(home, "fpsSpectator");
-                void AdvanceSpectator(float seconds) => InvokeRegionalCup(liveSpectator, "Advance", seconds);
-                var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
                 for (int step = 0; step < 50 && spectator.Find("FPS Round Review") == null; step++)
                     AdvanceSpectator(3f);
                 yield return null;
@@ -203,10 +247,10 @@ namespace ESportsClub.Editor
                 var equipment = spectator.Find("FPS Custom Equipment");
                 var wallet = equipment.Find("Panel/Player/Player1/money/money").GetComponent<Text>();
                 var p250 = equipment.Find("Panel/Store/Scroll View/Viewport/Content/Store P250");
-                int openingWallet = int.Parse(wallet.text.Substring(1));
+                int roundWallet = int.Parse(wallet.text.Substring(1));
                 ExecuteEvents.Execute(p250.gameObject, new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left },
                     ExecuteEvents.pointerClickHandler);
-                Require(int.Parse(wallet.text.Substring(1)) == openingWallet - 300 &&
+                Require(int.Parse(wallet.text.Substring(1)) == roundWallet - 300 &&
                     equipment.Find("Panel/Player/Player1/Other/Secondary/Weapon").GetComponent<Image>().sprite.name == "P250" &&
                     simulation.Rounds.Count == 1,
                     "The original buy prefab must update the chosen player's planned loadout and wallet while the match is frozen.");
@@ -234,9 +278,11 @@ namespace ESportsClub.Editor
                 Require(page != null && result != null && result.PlayerRounds != result.OpponentRounds &&
                     page.Find("Score1").GetComponent<Text>().text == result.PlayerRounds.ToString(),
                     "Skipping must complete the same live simulation, persist its round score and show the original result.");
-                var instruction = result.Replay?.Commands.Single();
+                var instruction = result.Replay?.Commands.Single(item => item.Round == 2);
                 Require(result.MapId == picked.MapId && instruction?.TacticId == chosenTactic &&
-                    instruction.BuyMode == LegacyFpsBuyMode.Eco, "The result must archive the map and the actual tactic and buy order.");
+                    instruction.BuyMode == LegacyFpsBuyMode.Eco &&
+                    result.Replay.Commands.Single(item => item.Round == 1).BuyMode == LegacyFpsBuyMode.Custom,
+                    "The result must archive the map, original pistol-round purchase and the actual next-round tactic.");
                 PointerClick(page.Find("Watch FPS Replay").GetComponent<Button>());
                 yield return null;
                 var replay = View("FPS Replay");
@@ -292,7 +338,7 @@ namespace ESportsClub.Editor
                     resumed.PlayerRounds == result.PlayerRounds && resumed.OpponentRounds == result.OpponentRounds &&
                     resumed.Replay?.FinishedTick == result.Replay.FinishedTick &&
                     resumed.Statistics?.Players[0].Damage == archivedPlayer.Damage &&
-                    resumed.Replay.Commands.Single().TacticId == chosenTactic,
+                    resumed.Replay.Commands.Single(item => item.Round == 2).TacticId == chosenTactic,
                     "Continuing the FPS slot must restore the settled fixture and original round score.");
                 var rematch = restored.RegularFixtures.Where(item => item.Date > fixture.Date)
                     .Select(item => item.Date.Date).Distinct()

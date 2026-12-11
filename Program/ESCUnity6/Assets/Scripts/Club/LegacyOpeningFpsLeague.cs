@@ -27,6 +27,18 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningLeague
     {
         internal const int OriginalFpsTrainMapId = 4;
+        private const float FpsOffRoleAbilityFactor = 0.9f;
+
+        internal static bool MatchesFpsRole(LeagueMember member, int slot) =>
+            member.Draft.Positions.Contains(LegacyStarterRoster.FpsSlots[slot]);
+
+        internal static LegacyFpsStarter CreateFpsStarter(LeagueMember member, int slot)
+        {
+            var draft = member.Draft;
+            var abilities = MatchesFpsRole(member, slot) ? draft.Abilities :
+                draft.Abilities.Select(ability => ability * FpsOffRoleAbilityFactor).ToArray();
+            return new LegacyFpsStarter(member.Id, draft.PlayerIdentity.Nickname, abilities);
+        }
 
         private sealed class FpsSeasonPhase
         {

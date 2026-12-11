@@ -54,7 +54,7 @@ namespace ESportsClub.Club
             LegacyOpeningLeague.PlayerFixture fixture,
             IReadOnlyList<LegacyOpeningLeague.LeagueMember> first, IReadOnlyList<LegacyOpeningLeague.LeagueMember> second,
             int seed, int mapId, Action<LegacyFpsMatchFrame> completed, Action close,
-            LegacyOpeningFpsMatchResult archive = null)
+            LegacyOpeningFpsMatchResult archive = null, bool configureOpeningRound = false)
         {
             this.completed = completed;
             this.close = close;
@@ -195,14 +195,14 @@ namespace ESportsClub.Club
                     tacticButton.interactable = enabled && simulation.CanSetNextRoundPlan;
                 }
 
-                void OpenTactics(Action<bool> closed, bool fromReview)
+                void OpenTactics(Action<bool> closed, bool fromReview, bool openingRound = false)
                 {
                     tacticsPanel = new LegacyOpeningFpsRoundTacticsView(hud, league, firstTeam, secondTeam, simulation,
                         fromReview, confirmed =>
                         {
                             tacticsPanel = null;
                             closed(confirmed);
-                        });
+                        }, openingRound: openingRound);
                 }
 
                 openRoundReview = frame =>
@@ -249,13 +249,17 @@ namespace ESportsClub.Club
                     finishTransition.ShowFpsProgress(0, simulation.Capture());
                     play.interactable = speed.interactable = finish.interactable = tacticButton.interactable = false;
                 });
+                if (configureOpeningRound)
+                {
+                    SetControls(false);
+                    OpenTactics(_ => SetControls(true), fromReview: false, openingRound: true);
+                }
             }
             Render(CaptureFrame());
         }
 
         private static LegacyFpsStarter[] Starters(IReadOnlyList<LegacyOpeningLeague.LeagueMember> members) =>
-            members.Select(member => new LegacyFpsStarter(member.Id, member.Draft.PlayerIdentity.Nickname,
-                member.Draft.Abilities)).ToArray();
+            members.Select(LegacyOpeningLeague.CreateFpsStarter).ToArray();
 
         internal LegacyOpeningFpsReplay CaptureReplay(LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second) =>
             LegacyOpeningFpsReplay.Capture(input, first, second, simulation.TacticCommands, simulation.ElapsedTicks);

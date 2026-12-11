@@ -66,7 +66,8 @@ namespace ESportsClub.Club
             foreach (var command in copied)
             {
                 if (command == null || command.Tick < 0 || command.Tick < previousTick || command.Tick >= finishedTick ||
-                    command.Round < 2 || command.Side is not (0 or 1) || !Enum.IsDefined(typeof(LegacyFpsBuyMode), command.BuyMode) ||
+                    command.Round < 1 || (command.Round == 1 && command.Tick != 0) ||
+                    command.Side is not (0 or 1) || !Enum.IsDefined(typeof(LegacyFpsBuyMode), command.BuyMode) ||
                     ((command.BuyMode == LegacyFpsBuyMode.Custom) != (command.Equipment != null)))
                     throw new ArgumentException("FPS replay round instructions must be valid and in accepted tick order.", nameof(commands));
                 previousTick = command.Tick;
@@ -233,8 +234,13 @@ namespace ESportsClub.Club
             while (nextCommand < replay.Commands.Count && replay.Commands[nextCommand].Tick == ElapsedTicks)
             {
                 var command = replay.Commands[nextCommand++];
-                if (simulation.NextRound != command.Round || simulation.IsNextRoundDefense(command.Side) != command.IsDefense ||
-                    !simulation.TrySetNextRoundPlan(command.Side, command.TacticId, command.BuyMode, command.Equipment))
+                bool opening = command.Round == 1;
+                bool applied = opening
+                    ? simulation.IsRoundDefense(command.Side, true) == command.IsDefense &&
+                        simulation.TrySetOpeningRoundPlan(command.Side, command.TacticId, command.BuyMode, command.Equipment)
+                    : simulation.NextRound == command.Round && simulation.IsNextRoundDefense(command.Side) == command.IsDefense &&
+                        simulation.TrySetNextRoundPlan(command.Side, command.TacticId, command.BuyMode, command.Equipment);
+                if (!applied)
                     throw new InvalidDataException("The saved FPS instruction cannot be applied in this round.");
             }
 

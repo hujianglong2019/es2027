@@ -21,19 +21,24 @@ namespace ESportsClub.Club
             LegacyOpeningFpsPresentation.Label(entry.transform, "Label").text = "自定义";
             entry.onClick.AddListener(() =>
             {
-                customDraft ??= simulation.CreateNextRoundEquipmentDraft(0);
+                customDraft ??= CreateEquipmentDraft();
                 if (customDraft == null)
                     return;
                 SelectEconomy(LegacyFpsBuyMode.Custom);
                 customChanged = true;
                 new LegacyOpeningFpsBuyWeaponView(root.transform.parent, team, customDraft);
             });
-            if (simulation.GetPendingNextRoundPlan(0)?.BuyMode == LegacyFpsBuyMode.Custom)
-                customDraft = simulation.CreateNextRoundEquipmentDraft(0);
+            if (simulation.GetPendingRoundPlan(0, openingRound)?.BuyMode == LegacyFpsBuyMode.Custom)
+                customDraft = CreateEquipmentDraft();
         }
 
+        private LegacyFpsEquipmentDraft CreateEquipmentDraft() => openingRound
+            ? simulation.CreateOpeningEquipmentDraft(0) : simulation.CreateNextRoundEquipmentDraft(0);
+
         private bool SubmitRoundPlan(int tactic) =>
-            simulation.TrySetNextRoundPlan(0, tactic, buyMode, buyMode == LegacyFpsBuyMode.Custom ? customDraft?.Orders : null);
+            openingRound
+                ? simulation.TrySetOpeningRoundPlan(0, tactic, buyMode, buyMode == LegacyFpsBuyMode.Custom ? customDraft?.Orders : null)
+                : simulation.TrySetNextRoundPlan(0, tactic, buyMode, buyMode == LegacyFpsBuyMode.Custom ? customDraft?.Orders : null);
     }
 
     internal sealed class LegacyOpeningFpsBuyWeaponView

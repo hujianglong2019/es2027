@@ -65,7 +65,7 @@ namespace ESportsClub.Editor
             {
                 var presentation = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsPresentation", true);
                 var preview = (GameObject)presentation.GetMethod("ShowPregame", BindingFlags.Static | BindingFlags.NonPublic)
-                    .Invoke(null, new object[] { host.transform, pregame, restored, (Action)(() => { }) });
+                    .Invoke(null, new object[] { host.transform, pregame, restored, (Action)(() => { }), null, end });
                 var phase = preview.transform.Find("content/FPS Overview/overview/competitionPhase");
                 Require(phase.GetComponent<UnityEngine.UI.Text>().text == "升降级附加赛",
                     "The FPS match preparation prefab must show the promotion playoff label.");

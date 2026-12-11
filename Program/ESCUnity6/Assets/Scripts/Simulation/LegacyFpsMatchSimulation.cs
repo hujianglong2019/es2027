@@ -91,6 +91,8 @@ namespace ESportsClub.Simulation
 
             ElapsedTicks++;
             events.Clear();
+            if (ElapsedTicks == 1)
+                ApplyOpeningRoundPlans();
             if (roundEnded)
                 AdvanceRound();
 
@@ -220,6 +222,8 @@ namespace ESportsClub.Simulation
                         throw new InvalidOperationException("The frozen FPS loadout no longer matches the round's inventory.");
                 }
                 tacticNames[side] = tactic.name;
+                if (rounds.Count == 0)
+                    openingTactics[side] = tactic.id;
                 UseTacticPower(side, tactic.id);
                 startingEquipment[side] = 0;
                 foreach (Player player in teams[side])

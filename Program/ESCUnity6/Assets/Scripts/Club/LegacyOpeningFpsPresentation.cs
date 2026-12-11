@@ -56,14 +56,15 @@ namespace ESportsClub.Club
         }
 
         internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed)
+            LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed, DateTime viewDay)
         {
             var page = Load("fps_pregame", parent);
             page.name = "FPS Match Preparation";
             var overview = Load("fps_overview", page.transform.Find("content")).transform;
             overview.name = "FPS Overview";
             overview.localPosition = Vector3.zero;
-            BindTacticTabs(page.transform, overview, league, changed);
+            BindTacticTabs(page.transform, overview, league, changed, viewDay, fixture == null ? null : () =>
+                BindLineup(overview.Find("TeamMembers"), league.GetFpsLineups(fixture).Player));
             var button = page.transform.Find("Btn_StartMatch").GetComponent<Button>();
             button.gameObject.SetActive(start != null);
             if (start != null)
@@ -105,7 +106,8 @@ namespace ESportsClub.Club
             return page;
         }
 
-        private static void BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed)
+        private static void BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed,
+            DateTime viewDay, Action lineupChanged)
         {
             var tabs = (RectTransform)Load("fps_pregame_tabs", page).transform;
             var selected = (RectTransform)tabs.Find("Btn_Select");
@@ -129,13 +131,15 @@ namespace ESportsClub.Club
             void ShowTactics(bool show)
             {
                 if (show)
-                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed);
+                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed, lineupChanged, viewDay);
                 overview.gameObject.SetActive(!show);
                 if (manager != null)
                 {
                     manager.Root.SetActive(show);
                     if (show)
                         manager.Refresh();
+                    else
+                        manager.HideOverlays();
                 }
                 var active = (RectTransform)(show ? tacticsButton.transform : overviewButton.transform);
                 selected.anchoredPosition = active.anchoredPosition;
@@ -223,7 +227,13 @@ namespace ESportsClub.Club
             list.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, step * members.Count);
             for (int slot = 0; slot < members.Count; slot++)
             {
-                var row = UnityEngine.Object.Instantiate(template, list.content, false);
+                string rowName = $"FPS Overview Starter {slot}";
+                var row = list.content.Find(rowName) as RectTransform;
+                if (row == null)
+                {
+                    row = UnityEngine.Object.Instantiate(template, list.content, false);
+                    row.name = rowName;
+                }
                 row.anchorMin = row.anchorMax = new Vector2(.5f, 1);
                 row.anchoredPosition = new Vector2(0, -row.rect.height * .5f - slot * step);
                 row.gameObject.SetActive(true);
@@ -234,12 +244,12 @@ namespace ESportsClub.Club
                 row.Find("person/Head").GetComponent<LegacyRosterFaceView>().Show(person.Figure, person.CustomFigure);
             }
 
+            for (int slot = members.Count; slot < list.content.childCount; slot++)
+                list.content.GetChild(slot).gameObject.SetActive(false);
             var keyPlayer = side.Find("KeyPlayer");
+            keyPlayer.gameObject.SetActive(members.Count > 0);
             if (members.Count == 0)
-            {
-                keyPlayer.gameObject.SetActive(false);
                 return;
-            }
             var keyMember = members.OrderByDescending(member => member.Draft.Abilities.Average()).First();
             var identity = keyMember.Draft.PlayerIdentity;
             Label(keyPlayer, "Title").text = "关键选手";

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
@@ -13,18 +15,30 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningFpsTacticManagerView
     {
         private readonly LegacyOpeningLeague league;
-        private readonly Action changed;
-        private readonly Transform panel;
+        private readonly Action changed, lineupChanged;
+        private readonly DateTime viewDay;
+        private readonly Transform panel, profileParent;
+        private GameObject profileFrame;
+        private LegacyOpeningPlayerDetail playerDetail;
+        private readonly Transform[] starters;
+        private readonly RectTransform candidates, candidateTemplate, selectedFrame;
+        private readonly GameObject roleWarning;
+        private readonly List<Button> candidateButtons = new();
+        private int selectedSlot;
         private readonly Transform[] maps;
         private readonly Transform[][] tacticRows;
         private int selectedMap = 1;
 
         internal GameObject Root { get; }
 
-        internal LegacyOpeningFpsTacticManagerView(Transform parent, LegacyOpeningLeague league, Action changed)
+        internal LegacyOpeningFpsTacticManagerView(Transform parent, LegacyOpeningLeague league, Action changed,
+            Action lineupChanged, DateTime viewDay)
         {
             this.league = league;
             this.changed = changed;
+            this.lineupChanged = lineupChanged;
+            this.viewDay = viewDay;
+            profileParent = parent.parent;
             Root = Load("fps_tactic_manager", parent);
             Root.name = "FPS Tactic Manager";
             Root.transform.localPosition = Vector3.zero;
@@ -57,12 +71,51 @@ namespace ESportsClub.Club
                 LegacyOpeningFpsTacticControls.CreateRows(panel.Find("TacticsCT"), "Item", 5),
                 LegacyOpeningFpsTacticControls.CreateRows(panel.Find("TacticsT"), "Item", 5)
             };
-            BindLineup();
+            var lineup = Root.transform.Find("LineUp");
+            SetText(lineup, "title", "首发阵容");
+            roleWarning = lineup.Find("positionDebuffer").gameObject;
+            var scroll = lineup.Find("Scroll View");
+            candidates = (RectTransform)scroll.Find("playerSelect");
+            candidateTemplate = (RectTransform)candidates.Find("nickname");
+            candidateTemplate.gameObject.SetActive(false);
+            var events = candidates.gameObject.AddComponent<EventTrigger>();
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => CloseLineup());
+            events.triggers.Add(exit);
+            var cancel = new EventTrigger.Entry { eventID = EventTriggerType.Cancel };
+            cancel.callback.AddListener(_ => CloseLineup());
+            events.triggers.Add(cancel);
+            CloseLineup();
+
+            selectedFrame = (RectTransform)scroll.Find("Viewport/Select");
+            selectedFrame.GetComponent<Image>().raycastTarget = false;
+            starters = LegacyOpeningFpsTacticControls.CreateRows(scroll, "0", LegacyStarterRoster.FpsSlots.Length);
+            for (int index = 0; index < starters.Length; index++)
+            {
+                int slot = index;
+                var row = starters[index];
+                var swap = row.Find("0").GetComponent<Button>();
+                swap.name = $"Fps Lineup Slot {slot}";
+                swap.onClick.AddListener(() => OpenLineup(slot, swap.transform));
+                var portrait = row.Find("Head").gameObject.AddComponent<Button>();
+                portrait.transition = Selectable.Transition.None;
+                portrait.onClick.AddListener(() =>
+                {
+                    selectedSlot = slot;
+                    CloseLineup();
+                    RefreshLineup();
+                    OpenProfile();
+                });
+                SetText(swap.transform, "position", RoleLabel(LegacyStarterRoster.FpsSlots[slot]));
+                SetText(row, "t1/index", (slot + 1).ToString(CultureInfo.InvariantCulture));
+                row.Find("t1").GetComponent<Image>().color = new Color32(241, 138, 47, 255);
+            }
             Refresh();
         }
 
         internal void Refresh()
         {
+            RefreshLineup();
             int exp = league.FpsTactics.Experience(selectedMap);
             SetText(panel, "TacticExp/text_value", exp.ToString(CultureInfo.InvariantCulture) + "EXP");
             LegacyOpeningFpsTacticControls.Scale(panel.Find("TacticExp/EXP/CurrentExp"), Mathf.Min(1f, exp / 10000f));
@@ -107,55 +160,159 @@ namespace ESportsClub.Club
             }
         }
 
-        private void BindLineup()
-        {
-            var lineup = Root.transform.Find("LineUp");
-            SetText(lineup, "title", "首发阵容");
-            lineup.Find("positionDebuffer").gameObject.SetActive(false);
-            lineup.Find("Scroll View/playerSelect").gameObject.SetActive(false);
-            lineup.Find("Scroll View/Viewport/Select").gameObject.SetActive(false);
-            var scroll = lineup.Find("Scroll View");
-            var members = league.PlayerTeam.Members.Take(5).ToArray();
-            var rows = LegacyOpeningFpsTacticControls.CreateRows(scroll, "0", members.Length);
-            for (int index = 0; index < rows.Length; index++)
-            {
-                var row = rows[index];
-                var draft = members[index].Draft;
-                row.Find("positionDebuffer").gameObject.SetActive(false);
-                row.Find("selected").gameObject.SetActive(false);
-                SetText(row, "name/nickName", draft.PlayerIdentity.Nickname);
-                SetText(row, "0/position", RoleLabel(draft.Positions[0]));
-                SetText(row, "t1/index", (index + 1).ToString(CultureInfo.InvariantCulture));
-                var head = row.Find("Head");
-                var identity = draft.PlayerIdentity;
-                bool custom = !string.IsNullOrEmpty(identity.CustomFigure);
-                var face = custom ? default : LegacyRosterPortraits.ResolveFace(identity.Figure);
-                SetImage("head", custom ? LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure) : face.Head);
-                SetImage("hair", custom ? null : face.Hair);
-                SetImage("glass", custom ? null : face.Glasses);
-                SetImage("bread", custom ? null : face.Beard);
-                if (!custom)
-                {
-                    AddEyeLayer("Eyebrow", face.Brows, 2);
-                    AddEyeLayer("Eyes", face.Eyes, 3);
-                }
+        private void CloseLineup() => candidates.gameObject.SetActive(false);
 
-                void AddEyeLayer(string layer, Sprite sprite, int sibling)
+        internal void HideOverlays()
+        {
+            CloseLineup();
+            if (profileFrame != null)
+                profileFrame.SetActive(false);
+        }
+
+        private void OpenProfile()
+        {
+            if (profileFrame == null)
+            {
+                profileFrame = Load("fps_lineup_profile_frame", profileParent);
+                profileFrame.name = "FPS Lineup Profile";
+                var frame = (RectTransform)profileFrame.transform;
+                frame.anchorMin = frame.anchorMax = new Vector2(1, .5f);
+                frame.anchoredPosition = new Vector2(242.5f, 1f);
+                frame.Find("Btn_Close").GetComponent<Button>().onClick.AddListener(() => profileFrame.SetActive(false));
+                var roster = Resources.Load<GameObject>("UI/Club/team_init");
+                var details = (RectTransform)Object.Instantiate(roster.transform.Find("Detail"), frame, false);
+                details.anchorMin = details.anchorMax = new Vector2(.5f, .5f);
+                details.anchoredPosition = Vector2.zero;
+                details.sizeDelta = frame.sizeDelta;
+                var player = (RectTransform)details.Find("Member");
+                foreach (Transform section in details)
+                    section.gameObject.SetActive(section == player);
+                player.anchorMin = player.anchorMax = new Vector2(.5f, .5f);
+                player.anchoredPosition = Vector2.zero;
+                playerDetail = player.GetComponentInChildren<LegacyOpeningPlayerDetail>(true);
+                playerDetail.SetEditVisible(false);
+            }
+
+            var member = league.PlayerTeam.Members[selectedSlot];
+            var competition = league.GetDomesticLeagueName(league.GetEnrolledLeagueId(viewDay));
+            SetText(profileFrame.transform, "Title/Text", member.Draft.PlayerIdentity.Nickname);
+            profileFrame.SetActive(true);
+            playerDetail.SetVisible(true);
+            playerDetail.SetClubAndLeague(league.PlayerClub, competition, league.IdentityEditConfig.Colors);
+            playerDetail.Show(member, league, RoleLabel, viewDay);
+        }
+
+        private void OpenLineup(int slot, Transform anchor)
+        {
+            selectedSlot = slot;
+            RefreshLineup();
+            candidates.SetParent(anchor, false);
+            candidates.anchoredPosition = Vector2.zero;
+            candidates.SetAsLastSibling();
+            var members = league.AllPlayerMembers.ToArray();
+            while (candidateButtons.Count < members.Length)
+            {
+                int index = candidateButtons.Count;
+                var row = (RectTransform)Object.Instantiate(candidateTemplate, candidates, false);
+                row.anchoredPosition = candidateTemplate.anchoredPosition - new Vector2(0, candidateTemplate.sizeDelta.y * index);
+                var button = row.GetComponent<Button>();
+                button.name = $"Fps Lineup Candidate {index}";
+                button.onClick.AddListener(() => SelectMember(index));
+                candidateButtons.Add(button);
+            }
+            for (int index = 0; index < candidateButtons.Count; index++)
+            {
+                var button = candidateButtons[index];
+                button.gameObject.SetActive(index < members.Length);
+                if (index >= members.Length)
+                    continue;
+                var draft = members[index].Draft;
+                button.image.color = index < league.PlayerTeam.Members.Count ? new Color32(23, 127, 114, 255) : new Color32(34, 34, 34, 255);
+                var nickname = Label(button.transform, "nickname");
+                var position = Label(button.transform, "position");
+                nickname.text = draft.PlayerIdentity.Nickname;
+                position.text = RoleLabel(draft.Positions[0]);
+                nickname.color = position.color = index == slot ? new Color32(166, 240, 101, 255) : Color.white;
+            }
+            candidates.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, candidateTemplate.sizeDelta.y * members.Length);
+            candidates.gameObject.SetActive(true);
+            OpenProfile();
+        }
+
+        private void SelectMember(int index)
+        {
+            if (selectedSlot != index)
+            {
+                int starterCount = league.PlayerTeam.Members.Count;
+                if (index < starterCount)
+                    league.ExchangeMobaStarters(selectedSlot, index);
+                else if (!league.TryStartReserve(league.Reserves[index - starterCount], selectedSlot))
+                    return;
+                lineupChanged?.Invoke();
+                changed?.Invoke();
+            }
+            OpenLineup(selectedSlot, candidates.parent);
+        }
+
+        private void RefreshLineup()
+        {
+            var members = league.PlayerTeam.Members;
+            bool hasOffRole = false;
+            for (int index = 0; index < starters.Length; index++)
+            {
+                var row = starters[index];
+                row.gameObject.SetActive(index < members.Count);
+                if (index >= members.Count)
+                    continue;
+                var member = members[index];
+                bool offRole = !LegacyOpeningLeague.MatchesFpsRole(member, index);
+                hasOffRole |= offRole;
+                row.Find("positionDebuffer").gameObject.SetActive(offRole);
+                row.Find("selected").gameObject.SetActive(index == selectedSlot);
+                SetText(row, "name/nickName", member.Draft.PlayerIdentity.Nickname);
+                BindPortrait(row.Find("Head"), member);
+            }
+            roleWarning.SetActive(hasOffRole);
+            bool showSelection = selectedSlot < members.Count;
+            selectedFrame.gameObject.SetActive(showSelection);
+            if (showSelection && selectedFrame.parent != starters[selectedSlot])
+            {
+                selectedFrame.SetParent(starters[selectedSlot], false);
+                selectedFrame.anchorMin = selectedFrame.anchorMax = new Vector2(.5f, .5f);
+                selectedFrame.anchoredPosition = Vector2.zero;
+                selectedFrame.SetAsFirstSibling();
+            }
+        }
+
+        private static void BindPortrait(Transform head, LegacyOpeningLeague.LeagueMember member)
+        {
+            var identity = member.Draft.PlayerIdentity;
+            bool custom = !string.IsNullOrEmpty(identity.CustomFigure);
+            var face = custom ? default : LegacyRosterPortraits.ResolveFace(identity.Figure);
+            SetImage("head", custom ? LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure) : face.Head);
+            SetImage("hair", custom ? null : face.Hair);
+            SetImage("glass", custom ? null : face.Glasses);
+            SetImage("bread", custom ? null : face.Beard);
+            AddEyeLayer("Eyebrow", face.Brows, 2);
+            AddEyeLayer("Eyes", face.Eyes, 3);
+
+            void AddEyeLayer(string layer, Sprite sprite, int sibling)
+            {
+                if (head.Find(layer) == null)
                 {
                     var image = Object.Instantiate(head.Find("glass").GetComponent<Image>(), head, false);
                     image.name = layer;
                     image.rectTransform.localScale = Vector3.one;
                     image.transform.SetSiblingIndex(sibling);
-                    image.sprite = sprite;
-                    image.enabled = sprite != null;
                 }
+                SetImage(layer, sprite);
+            }
 
-                void SetImage(string layer, Sprite sprite)
-                {
-                    var image = head.Find(layer).GetComponent<Image>();
-                    image.sprite = sprite;
-                    image.enabled = sprite != null;
-                }
+            void SetImage(string layer, Sprite sprite)
+            {
+                var image = head.Find(layer).GetComponent<Image>();
+                image.sprite = sprite;
+                image.enabled = sprite != null;
             }
         }
 

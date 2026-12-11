@@ -11,7 +11,11 @@ namespace ESportsClub.Editor
 {
     public static class LegacyOpeningFpsReplayValidation
     {
-        public static void RunCustomEquipment()
+        public static void RunCustomEquipment() => RunCustomEquipment(false);
+
+        public static void RunOpeningEquipment() => RunCustomEquipment(true);
+
+        private static void RunCustomEquipment(bool withOpening)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("FPS Equipment", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -26,6 +30,32 @@ namespace ESportsClub.Editor
                 "A live round cannot open frozen equipment editing.");
             var trace = new Trace();
             trace.Add(sim.Capture());
+            LegacyFpsEquipmentOrder[] openingOrders = Array.Empty<LegacyFpsEquipmentOrder>();
+            if (withOpening)
+            {
+                var setup = Invoke(sim, "CreateOpeningEquipmentDraft", 0);
+                var attackerSetup = Invoke(sim, "CreateOpeningEquipmentDraft", 1);
+                Require(Enumerable.Range(0, 5).All(slot => (int)Invoke(setup, "StartingMoney", slot) == 800) &&
+                    (bool)Invoke(setup, "TryBuy", 402, 0, 2) && (bool)Invoke(setup, "TryBuy", 1003, 0, 2) &&
+                    (bool)Invoke(setup, "TryBuy", 1001, 1, 1) && !(bool)Invoke(setup, "TryBuy", 402, 0, 3) &&
+                    !(bool)Invoke(attackerSetup, "TryBuy", 1003, 0, 1),
+                    "The opening pistol round must use each starter's actual $800 wallet, CT-only kits and full transfer rules.");
+                openingOrders = EquipmentOrders(setup);
+                var route = sim.GetNextRoundTactics(0)[1];
+                Require(sim.TrySetOpeningRoundPlan(0, route.Id, LegacyFpsBuyMode.Custom, openingOrders) &&
+                    sim.TrySetNextRoundPlan(1, null, LegacyFpsBuyMode.Eco) &&
+                    sim.Capture().Players[0].Money == 800 && sim.Capture().RoundTick == 0,
+                    "The new round-one instruction and a legacy tick-zero round-two instruction must coexist without spending early.");
+                sim.AdvanceTick();
+                var firstTick = sim.Capture();
+                trace.Add(firstTick);
+                Require(firstTick.Round == 1 && firstTick.RoundTick == 1 && firstTick.FirstTactic == route.Name &&
+                    firstTick.Players[0].Money == 100 && firstTick.Players[0].RoundSpend == 700 && firstTick.Players[1].Armor == 100 &&
+                    firstTick.Players[2].SecondaryWeapon == "P250" && firstTick.Players[2].HasDefuseKit &&
+                    firstTick.Events.Any(item => item.Plan?.Round == 1) &&
+                    !sim.TrySetOpeningRoundPlan(0, null),
+                    "The chosen pistol-round route, paid equipment and gifts must become active before the first live tick.");
+            }
             while (sim.Rounds.Count == 0)
             {
                 sim.AdvanceTick();
@@ -39,8 +69,7 @@ namespace ESportsClub.Editor
             Require(Buy(402, 0, 2) && Buy(1001, 0, 0) && Buy(1002, 0, 0) && Buy(1003, 1, 2) &&
                 Buy(10001, 2, 3) && Buy(10001, 2, 3) && !Buy(10001, 2, 3),
                 "The original team equipment edit must allow gifts, vest upgrades, and a two-flash limit.");
-            var orders = ((IEnumerable)draft.GetType().GetProperty("Orders", BindingFlags.Instance | BindingFlags.NonPublic)
-                .GetValue(draft)).Cast<LegacyFpsEquipmentOrder>().ToArray();
+            var orders = EquipmentOrders(draft);
             Require(sim.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Custom, orders) && sim.Capture().Players[0].Money == froze.Players[0].Money,
                 "Confirming an equipment edit must not spend until the next real round starts.");
             sim.AdvanceTick();
@@ -61,8 +90,7 @@ namespace ESportsClub.Editor
                         Enumerable.Range(0, 5).All(slot => (int)Invoke(draft, "StartingMoney", slot) == 800) &&
                         !Buy(1003, 0, 1) && Buy(402, 0, 1),
                         "Halftime must switch shop sides, release previous gear and reset each buyer to $800.");
-                    var secondHalf = ((IEnumerable)draft.GetType().GetProperty("Orders", BindingFlags.Instance | BindingFlags.NonPublic)
-                        .GetValue(draft)).Cast<LegacyFpsEquipmentOrder>().ToArray();
+                    var secondHalf = EquipmentOrders(draft);
                     Require(secondHalf.Length == 1 && sim.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Custom, secondHalf),
                         "The new half must start with only its own purchased loadout.");
                 }
@@ -79,7 +107,9 @@ namespace ESportsClub.Editor
             var saved = Invoke(league, "CaptureCheckpoint", fixture.Date.Date);
             var (loaded, day) = Reload(saved, JsonUtility.ToJson(saved));
             var result = Result(loaded, day);
-            Require(result.Replay.Commands.Count == 2 && result.Replay.Commands[0].Equipment.SequenceEqual(orders),
+            Require(result.Replay.Commands.Count == (withOpening ? 4 : 2) &&
+                result.Replay.Commands.Single(command => command.Round == 2 && command.Side == 0).Equipment.SequenceEqual(orders) &&
+                (!withOpening || result.Replay.Commands.Single(command => command.Round == 1).Equipment.SequenceEqual(openingOrders)),
                 "The original buyer and recipient assignments must persist, including the halftime reset.");
             var playback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
             var replayed = new Trace();
@@ -90,8 +120,13 @@ namespace ESportsClub.Editor
                 replayed.Add(playback.Capture());
             }
             Require(replayed.Hash == trace.Hash, "The whole saved FPS custom equipment trace must replay exactly.");
-            Debug.Log($"FPS CUSTOM EQUIPMENT VERIFIED {next.FirstScore}-{next.SecondScore} at {sim.ElapsedTicks}, digest {trace.Hash:X16}.");
+            Debug.Log($"FPS CUSTOM EQUIPMENT VERIFIED opening {withOpening}, {next.FirstScore}-{next.SecondScore} " +
+                $"at {sim.ElapsedTicks}, digest {trace.Hash:X16}.");
         }
+
+        private static LegacyFpsEquipmentOrder[] EquipmentOrders(object draft) =>
+            ((IEnumerable)draft.GetType().GetProperty("Orders", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(draft)).Cast<LegacyFpsEquipmentOrder>().ToArray();
 
         public static void Run()
         {

@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private readonly MapCard selected;
         private readonly Text message;
         private readonly Button skip, start;
+        private readonly Toggle configureOpeningRound;
         private readonly int firstSide;
         private readonly System.Random random;
         private readonly int[] usedBy;
@@ -30,7 +31,7 @@ namespace ESportsClub.Club
         private float remaining;
 
         internal LegacyOpeningFpsMapDraft(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningLeague.PlayerFixture fixture, int seed, Action<int> launch)
+            LegacyOpeningLeague.PlayerFixture fixture, int seed, Action<int, bool> launch)
         {
             this.league = league;
             teams = new[] { league.GetMatchTeam(fixture.Team1Id), league.GetMatchTeam(fixture.Team2Id) };
@@ -55,10 +56,15 @@ namespace ESportsClub.Club
             skip = page.Find("BtnPass").GetComponent<Button>();
             skip.onClick.AddListener(SkipRemaining);
             start = page.Find("BtnContinue").GetComponent<Button>();
+            configureOpeningRound = LegacyOpeningFpsPresentation.Load("fps_opening_round_toggle", page).GetComponent<Toggle>();
+            configureOpeningRound.gameObject.name = "Opening Round Settings";
+            var startPosition = ((RectTransform)start.transform).anchoredPosition;
+            ((RectTransform)configureOpeningRound.transform).anchoredPosition = startPosition + new Vector2(-425, 0);
+            configureOpeningRound.SetIsOnWithoutNotify(false);
             start.onClick.AddListener(() =>
             {
                 if (selectedIndex >= 0)
-                    launch(maps[selectedIndex].MapId);
+                    launch(maps[selectedIndex].MapId, configureOpeningRound.isOn);
             });
 
             var orderTemplate = page.Find("BanPick/Item");
@@ -170,6 +176,7 @@ namespace ESportsClub.Club
             selected.ShowAssignment(Finished ? teams[Side(TurnCount - 1)] : null, league, Finished);
 
             start.gameObject.SetActive(Finished);
+            configureOpeningRound.gameObject.SetActive(Finished);
             skip.gameObject.SetActive(!Finished);
             UpdateMessage();
         }

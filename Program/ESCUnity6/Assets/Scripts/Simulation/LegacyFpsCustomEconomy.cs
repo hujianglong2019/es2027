@@ -165,6 +165,16 @@ namespace ESportsClub.Simulation
     {
         internal bool CanEditNextRoundEquipment => CanSetNextRoundPlan && roundEnded;
 
+        internal LegacyFpsEquipmentDraft CreateOpeningEquipmentDraft(int side)
+        {
+            if (!CanSetOpeningRoundPlan)
+                return null;
+            var draft = CaptureEquipmentDraft(side, IsRoundDefense(side, true), reset: false);
+            if (openingPlans[side]?.Equipment is { } pending)
+                draft.TryReplace(pending);
+            return draft;
+        }
+
         internal LegacyFpsEquipmentDraft CreateNextRoundEquipmentDraft(int side)
         {
             if (!CanEditNextRoundEquipment)

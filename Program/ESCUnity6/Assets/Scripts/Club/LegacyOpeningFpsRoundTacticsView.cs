@@ -20,15 +20,24 @@ namespace ESportsClub.Club
         private readonly Button[] economy;
         private readonly Button[] tactics;
         private readonly Action<bool> closed;
+        private readonly bool openingRound;
         private LegacyFpsBuyMode buyMode;
         private int selected;
 
         internal LegacyOpeningFpsRoundTacticsView(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second,
             LegacyFpsMatchSimulation simulation, bool fromReview, Action<bool> closed)
+            : this(parent, league, first, second, simulation, fromReview, closed, openingRound: false)
+        {
+        }
+
+        internal LegacyOpeningFpsRoundTacticsView(Transform parent, LegacyOpeningLeague league,
+            LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second,
+            LegacyFpsMatchSimulation simulation, bool fromReview, Action<bool> closed, bool openingRound)
         {
             this.simulation = simulation;
             this.closed = closed;
+            this.openingRound = openingRound;
             root = LegacyOpeningFpsPresentation.Load("fps_round_tactics", parent);
             root.name = "FPS Round Tactics";
             root.SetActive(true);
@@ -46,21 +55,21 @@ namespace ESportsClub.Club
                 LegacyOpeningFpsPresentation.Label(header, "name").text = team.Name;
                 var sideLabel = LegacyOpeningFpsPresentation.Label(header, "txt_team1Side");
                 var score = LegacyOpeningFpsPresentation.Label(header, "txt_team1Score");
-                bool defense = simulation.IsNextRoundDefense(side);
+                bool defense = simulation.IsRoundDefense(side, openingRound);
                 sideLabel.text = defense ? "反恐精英" : "恐怖分子";
                 sideLabel.color = score.color = defense ? DefenseTint : AttackTint;
                 score.text = (side == 0 ? frame.FirstScore : frame.SecondScore).ToString(CultureInfo.InvariantCulture);
-                float available = simulation.NextRoundResetsEconomy ? 800 :
+                float available = openingRound || simulation.NextRoundResetsEconomy ? 800 :
                     frame.Players.Where(player => player.Side == side).Average(player => (float)(player.Money + player.EquipmentValue));
                 float strength = team.Members.Take(5).Average(member => member.Draft.GetOverallRating(league.RatingMagnification));
                 ShowValue(panel.Find("Eco"), number, available, 16000);
                 ShowValue(panel.Find("Player"), number, strength, 100);
             }
             LegacyOpeningFpsPresentation.Label(scoreboard, "txt_roundTip").text =
-                $"设置第 {simulation.NextRound} 回合的战术和经济";
+                $"设置第 {(openingRound ? 1 : simulation.NextRound)} 回合的战术和经济";
 
-            var options = simulation.GetNextRoundTactics(0);
-            var current = simulation.GetNextRoundTactic(0);
+            var options = simulation.GetRoundTactics(0, openingRound);
+            var current = simulation.GetRoundTactic(0, openingRound);
             var copy = panel.Find("My_Tactic/Scroll View/Viewport/Content/Item_Tactic");
             var list = copy.parent;
             copy.gameObject.SetActive(false);
@@ -82,12 +91,12 @@ namespace ESportsClub.Club
             int initialTactic = selected;
 
             var opposing = panel.Find("AI_Tactic/Scroll View/Viewport/Content/Item_ChooseTactic");
-            var predicted = simulation.GetNextRoundTactic(1);
+            var predicted = simulation.GetRoundTactic(1, openingRound);
             opposing.gameObject.SetActive(true);
             ShowTacticRating(opposing.Find("Item_Tactic"), second, 1, predicted);
             opposing.Find("EcoChoose").gameObject.SetActive(false);
             LegacyOpeningFpsPresentation.Label(opposing, "Item_Tactic/Text").text = predicted.Name;
-            LegacyOpeningFpsPresentation.Label(panel, "AI_Tactic/Title").text = "对手下一局战术";
+            LegacyOpeningFpsPresentation.Label(panel, "AI_Tactic/Title").text = openingRound ? "对手首局战术" : "对手下一局战术";
 
             void ShowTacticRating(Transform row, LegacyOpeningLeague.LeagueTeam team, int side, LegacyFpsTacticOption option)
             {
@@ -116,7 +125,7 @@ namespace ESportsClub.Club
                 root.SetActive(false);
                 LegacyOpeningFpsTacticComparison.Show(parent, league, first, second, simulation, () => root.SetActive(true));
             });
-            var initialBuyMode = simulation.GetPendingNextRoundPlan(0)?.BuyMode ?? LegacyFpsBuyMode.Auto;
+            var initialBuyMode = simulation.GetPendingRoundPlan(0, openingRound)?.BuyMode ?? LegacyFpsBuyMode.Auto;
             SelectEconomy(initialBuyMode);
 
             var confirm = panel.Find("Btn_Finish").GetComponent<Button>();
@@ -126,6 +135,7 @@ namespace ESportsClub.Club
                     Close(true);
             });
             var cancel = panel.Find("Btn_Back").GetComponent<Button>();
+            cancel.gameObject.SetActive(!openingRound);
             LegacyOpeningFpsPresentation.Label(cancel.transform, "Text").text = fromReview ? "返回" : "取消";
             cancel.onClick.AddListener(() =>
             {
@@ -156,7 +166,8 @@ namespace ESportsClub.Club
             buyMode = option;
             for (int i = 0; i < economy.Length; i++)
                 economy[i].interactable = i != (int)option;
-            customPurchase.interactable = simulation.CanEditNextRoundEquipment && option != LegacyFpsBuyMode.Custom;
+            customPurchase.interactable = (openingRound ? simulation.CanSetOpeningRoundPlan : simulation.CanEditNextRoundEquipment) &&
+                option != LegacyFpsBuyMode.Custom;
         }
 
         private void Close(bool confirmed)
