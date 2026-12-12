@@ -179,8 +179,14 @@ namespace ESportsClub.Editor
                 Require(position.options.Count == 5 && !host.GetComponentsInChildren<Button>().Any(button => button.name == "Create Player Career Player"),
                     "Original registration must have five MOBA roles and require both names.");
                 position.value = 4;
-                Control<InputField>("Player Career Name").text = "Lin";
-                Control<InputField>("Player Career ID").text = "Pilot";
+                void CheckRegistrationText(string fieldName, string value)
+                {
+                    var field = Control<InputField>(fieldName);
+                    field.text = value;
+                    LegacyRegistrationValidation.CheckText(field, value);
+                }
+                CheckRegistrationText("Player Career Name", "林舟");
+                CheckRegistrationText("Player Career ID", "Pilot");
                 Click("Create Player Career Player");
 
                 string playerFile = Directory.GetFiles(directory, "legacy-player-career.*.json").Single();
@@ -198,7 +204,7 @@ namespace ESportsClub.Editor
                 Require(Control<Text>("Player Career Date").text.StartsWith("2017/04/09", StringComparison.Ordinal),
                     "Rest must advance one day to the original morning at the club base.");
                 for (int i = 0; i < 12; i++) Click("Advance Player Career Story");
-                Control<InputField>("Player Career Team Name").text = "New Five";
+                CheckRegistrationText("Player Career Team Name", "New Five");
                 Click("Select Player Career Team Logo 3");
                 Click("Create Player Career Team");
                 for (int i = 0; i < 5; i++) Click("Advance Player Career Story");

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe',
-    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','ReleaseRoute','ArchivedRosters','Build','IsolatedBuild','Finance','All')]
+    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','ReleaseRoute','ArchivedRosters','Build','IsolatedBuild','Finance','Registration','All')]
     [string]$Suite = 'Domain',
     [string]$Inputs,
     [ValidateSet('CrazyPink','KingBilil','ACGame','IBOX','LG')][string]$Team,
@@ -81,6 +81,9 @@ try {
     }
     if ($Suite -in 'All','Finance') {
         Invoke-Es2027UnityCheck LegacyOpeningFinanceLedgerValidation.Run 'Season finances validated:'
+    }
+    if ($Suite -in 'All','Play','Registration') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerValidation.Run 'Standalone career Play Mode passed:' -PlayMode
     }
     if ($Suite -in 'All','Play') {
         Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunOriginalFrontend 'profile loading Play Mode validation passed' -PlayMode

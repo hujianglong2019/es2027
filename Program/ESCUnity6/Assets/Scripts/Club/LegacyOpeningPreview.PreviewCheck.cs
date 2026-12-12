@@ -1,4 +1,4 @@
-#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if UNITY_EDITOR || (ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN)
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -11,6 +11,23 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
+    public static class LegacyRegistrationValidation
+    {
+        // InputField.text can reach the save while the label has no visible geometry.
+        public static void CheckText(InputField field, string value)
+        {
+            Canvas.ForceUpdateCanvases();
+            var label = field.textComponent;
+            var mesh = label.canvasRenderer.GetMesh();
+            if (label.text != value || !label.isActiveAndEnabled || label.canvasRenderer.cull ||
+                mesh == null || mesh.vertexCount < 4 * value.Count(c => !char.IsWhiteSpace(c)))
+                throw new InvalidOperationException($"{field.name} must render the entered text. " +
+                    $"Rect={label.rectTransform.rect}, font={label.fontSize}, height={label.preferredHeight}, " +
+                    $"vertices={mesh?.vertexCount}, scale={label.canvas.scaleFactor}.");
+        }
+    }
+
+#if !UNITY_EDITOR
     public sealed partial class LegacyOpeningMailbox
     {
         internal LegacyOpeningMatchMail.Notice DisplayedMatch =>
@@ -125,7 +142,8 @@ namespace ESportsClub.Club
                     if (!expired) Debug.Log("Standalone phase passed: Preview-exit");
                 };
                 press("Confirm Career Exit");
-                yield return null;
+                // A Windows close request can be deferred until the following player update.
+                yield return new WaitForSecondsRealtime(2f);
                 expired = true;
                 throw new InvalidOperationException("The exit confirmation did not close the player.");
             }
@@ -148,9 +166,14 @@ namespace ESportsClub.Club
                 }
                 yield return null;
                 var fields = GetComponentsInChildren<InputField>();
-                fields.Single(f => f.name == "Player Career Name").text = "Lin";
-                fields.Single(f => f.name == "Player Career ID").text = "Pilot";
+                var nameField = fields.Single(f => f.name == "Player Career Name");
+                var idField = fields.Single(f => f.name == "Player Career ID");
+                nameField.text = "林舟";
+                idField.text = "Pilot";
                 yield return null;
+                LegacyRegistrationValidation.CheckText(nameField, "林舟");
+                LegacyRegistrationValidation.CheckText(idField, "Pilot");
+                Debug.Log($"Registration text rendered at {Screen.width}x{Screen.height}.");
                 press("Create Player Career Player");
                 yield return null;
                 var record = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
@@ -274,5 +297,6 @@ namespace ESportsClub.Club
             throw new InvalidOperationException("Preview route failed to reach the next checkpoint.");
         }
     }
+#endif
 }
 #endif

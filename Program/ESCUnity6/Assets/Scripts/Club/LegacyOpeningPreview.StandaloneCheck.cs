@@ -28,7 +28,8 @@ namespace ESportsClub.Club
                 Path.GetFileName(Application.persistentDataPath) != Application.productName)
             {
                 Debug.LogError("Standalone check requires an isolated profile and a valid entry scene.");
-                Application.Quit(1);
+                if (host != null) host.QuitPlayer(1);
+                else Application.Quit(1);
                 return;
             }
             host.StartCoroutine(host.CheckStandalone(args[index + 1]));
@@ -185,13 +186,13 @@ namespace ESportsClub.Club
                 catch (Exception error)
                 {
                     Debug.LogException(error);
-                    Application.Quit(1);
+                    QuitPlayer(1);
                     yield break;
                 }
                 yield return run.Current;
             }
             Debug.Log("Standalone phase passed: " + phase);
-            Application.Quit(0);
+            QuitPlayer(0);
         }
     }
 }

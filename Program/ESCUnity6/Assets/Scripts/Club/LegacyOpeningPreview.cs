@@ -42,6 +42,7 @@ namespace ESportsClub.Club
         private bool hasMatchRunnerOverride;
         private bool useOriginalEntry, loadingProfile;
         private GameObject titleSettings;
+        private bool closeRequested;
 
         public void SetMobaMatchRunner(LegacyOpeningMobaMatchRunner runner)
         {
@@ -79,10 +80,27 @@ namespace ESportsClub.Club
             playerEdit.Closed += ClosePlayerEditor;
             staffEdit.Closed += CloseStaffEditor;
             reopen.onClick.AddListener(ReopenForm);
+            if (Application.platform == RuntimePlatform.WindowsPlayer)
+                Application.wantsToQuit += QueueWindowClose;
+        }
+
+        // Unity 6000.3.30f1 can crash during teardown inside the Windows close callback.
+        // Let the window message return, then quit from the normal player loop.
+        private bool QueueWindowClose()
+        {
+            closeRequested = true;
+            return false;
+        }
+
+        private void QuitPlayer(int exitCode)
+        {
+            Application.wantsToQuit -= QueueWindowClose;
+            Application.Quit(exitCode);
         }
 
         private void OnDestroy()
         {
+            Application.wantsToQuit -= QueueWindowClose;
             if (useOriginalEntry)
                 LegacyTitleSettingsView.SetTitleAudioActive(false);
             if (facility != null && league != null)
@@ -133,6 +151,11 @@ namespace ESportsClub.Club
 
         private void Update()
         {
+            if (closeRequested)
+            {
+                QuitPlayer(0);
+                return;
+            }
             playerCareer?.AdvancePracticeMatch(Time.unscaledDeltaTime);
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
                 playerCareer.ConfirmPreparationFromKeyboard();

@@ -61,7 +61,7 @@ namespace ESportsClub.Club
             string.Equals(arg, "-screen-width", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(arg, "-screen-height", StringComparison.OrdinalIgnoreCase));
 
-        internal static void ApplyStored() => ReadSettings().Apply();
+        internal static void ApplyStored() => ReadSettings(useCurrentDisplay: false).Apply();
 
         internal static void SetTitleAudioActive(bool active)
         {
@@ -75,7 +75,8 @@ namespace ESportsClub.Club
 
             EnsureAudio();
             RefreshListener();
-            ApplyStored();
+            // Returning to the title must not undo Alt+Enter or resize the game window.
+            ReadSettings().ApplyAudio();
             if (titleMusic != null && !titleMusic.isPlaying)
                 titleMusic.Play();
         }
@@ -288,7 +289,7 @@ namespace ESportsClub.Club
                 initial.Apply();
         }
 
-        private static Settings ReadSettings()
+        private static Settings ReadSettings(bool useCurrentDisplay = true)
         {
             var settings = new Settings();
             if (PlayerPrefs.HasKey(SettingsKey))
@@ -302,7 +303,7 @@ namespace ESportsClub.Club
                     settings = new Settings();
                 }
             }
-            if (!Application.isEditor && useLaunchDisplay)
+            if (!Application.isEditor && (useCurrentDisplay || useLaunchDisplay))
             {
                 settings.FullScreen = Screen.fullScreen;
                 settings.Width = Screen.width;
