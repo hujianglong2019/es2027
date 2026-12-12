@@ -6,6 +6,7 @@ using System.Reflection;
 using ESportsClub.Club;
 using ESportsClub.Simulation;
 using UnityEngine;
+using Trace = ESportsClub.Club.LegacyMirageValidation.Trace;
 using Random = System.Random;
 
 namespace ESportsClub.Editor
@@ -221,23 +222,8 @@ namespace ESportsClub.Editor
         // This file must remain independent of the current simulation and of today's roster.
         public static void RunArchivedMirage()
         {
-            var type = typeof(LegacyOpeningFpsReplay).GetNestedType("Saved", BindingFlags.NonPublic);
-            string json = System.IO.File.ReadAllText("Assets/Editor/mirage-v1.json");
-            var replay = (LegacyOpeningFpsReplay)Invoke(JsonUtility.FromJson(json, type), "Restore", 102729, 3);
-            Require(replay != null && replay.FinishedTick == 1681 && replay.Commands.Count == 4,
-                "Archived V1 Mirage must remain playable, including all four recorded orders.");
-            var playback = replay.CreatePlayback(16, 13);
-            var trace = new Trace();
-            trace.Add(playback.Capture());
-            for (int tick = 0; tick < 1681; tick++)
-            {
-                playback.AdvanceTick();
-                trace.Add(playback.Capture());
-            }
-            var end = playback.Capture();
-            Require(end.WinnerSide == 0 && end.FirstScore == 16 && end.SecondScore == 13 &&
-                trace.Hash == 0xEBE4F64BA51A723BUL, $"V1 Mirage replay diverged: {trace.Hash:X16}.");
-            Debug.Log($"Archived Mirage V1 passed: 16-13, 1681 ticks, digest {trace.Hash:X16}.");
+            LegacyMirageValidation.CheckArchived(System.IO.File.ReadAllText("Assets/Editor/mirage-v1.json"),
+                Environment.GetEnvironmentVariable("ES2027_MIRAGE_TRACE"));
         }
 
         public static void Run()
@@ -362,52 +348,6 @@ namespace ESportsClub.Editor
         {
             if (!condition)
                 throw new InvalidOperationException(message);
-        }
-
-        private sealed class Trace
-        {
-            internal ulong Hash { get; private set; } = 14695981039346656037UL;
-
-            private void Add(int number) => Hash = unchecked((Hash ^ (uint)number) * 1099511628211UL);
-
-            internal void Add(LegacyFpsMatchFrame frame)
-            {
-                Add(frame.Round);
-                Add(frame.RoundTick);
-                Add(frame.TicksRemaining);
-                Add(frame.FirstScore);
-                Add(frame.SecondScore);
-                Add(frame.FirstOnDefense ? 1 : 0);
-                Add(frame.BombPlanted ? 1 : 0);
-                Add(frame.BombX);
-                Add(frame.BombY);
-                Add(frame.WinnerSide ?? -1);
-                Add((int?)frame.LastRound?.Reason ?? -1);
-                foreach (var player in frame.Players)
-                {
-                    Add(player.MemberId);
-                    Add(player.X);
-                    Add(player.Y);
-                    Add(player.Health);
-                    Add(player.Armor);
-                    Add(player.Money);
-                    Add(player.RoundSpend);
-                    Add(player.TotalSpend);
-                    Add(player.Kills);
-                    Add(player.Deaths);
-                    Add(player.Assists);
-                    Add(player.Shots);
-                    Add(player.Hits);
-                    Add(BitConverter.SingleToInt32Bits(player.Damage));
-                    Add(BitConverter.SingleToInt32Bits(player.Rating));
-                }
-                foreach (var item in frame.Events)
-                {
-                    Add((int)item.Kind);
-                    Add(item.Side);
-                    Add(item.Slot);
-                }
-            }
         }
     }
 }

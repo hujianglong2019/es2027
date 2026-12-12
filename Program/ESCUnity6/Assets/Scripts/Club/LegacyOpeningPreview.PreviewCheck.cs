@@ -1,0 +1,278 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningMailbox
+    {
+        internal LegacyOpeningMatchMail.Notice DisplayedMatch =>
+            matchMailPanel != null && matchMailPanel.gameObject.activeInHierarchy &&
+            matchMailResult.gameObject.activeInHierarchy ? shownMatchMail : null;
+    }
+
+    internal sealed partial class LegacyPlayerCareerView
+    {
+        internal bool StandaloneMatchReady => practiceMatch != null && practiceLoading == null;
+
+        internal void PlayStandaloneFinal(bool champion)
+        {
+            var match = practiceMatch;
+            int encounters = 0, moves = 0, attacks = 0;
+            while (match.Result == null && match.TickCount < 2400)
+            {
+                if (match.PendingEncounter == null)
+                {
+                    if (!match.AdvanceTick() && !match.Result.HasValue)
+                        throw new InvalidOperationException("The final stopped before a result.");
+                    continue;
+                }
+                var board = match.CreatePendingBoard();
+                var outcome = LegacyCareerBoardValidation.ResolveBoard(board, ref moves, ref attacks, champion);
+                if (outcome == null || !match.TryApplyChessOutcome(outcome))
+                    throw new InvalidOperationException("Failed to resolve a final encounter.");
+                encounters++;
+            }
+            var result = match.Result ?? throw new InvalidOperationException("City final did not finish.");
+            Debug.Log($"Preview LG tick={match.TickCount} winner={result.WinnerSide} encounters={encounters}.");
+            if (encounters < 1 || result.WinnerSide != (champion ? 0 : 1) || champion && match.TickCount != 675)
+                throw new InvalidOperationException("Unexpected final result.");
+            practiceMatchStopped = true;
+            FinishPracticeMatch();
+        }
+    }
+
+    public sealed partial class LegacyOpeningPreview
+    {
+        private void CheckDisplayedMatchMail()
+        {
+            var opened = GetComponentInChildren<LegacyOpeningMailbox>()?.DisplayedMatch;
+            var original = save.Load().matchMail;
+            var current = league.MatchMail.Visible(home.CurrentDate).ToDictionary(n => n.Key);
+            var changes = original.Where(old => current.TryGetValue(old.Key, out var mail) && mail.read != old.read).ToList();
+            if (opened == null || !opened.read || changes.Count != 1 || changes[0].Key != opened.Key ||
+                changes[0].acknowledged != opened.acknowledged)
+                throw new InvalidOperationException("An unseen match mail changed or the visible result was not read.");
+            Debug.Log($"Standalone visible FPS mail season={opened.seasonId} match={opened.matchId} acknowledged={opened.acknowledged}.");
+        }
+
+        // Only dispatch to the first raycast hit. A covered control must fail the test.
+        private static void ClickStandalone(Button button)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)button.transform;
+            var camera = button.GetComponentInParent<Canvas>().worldCamera;
+            var input = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            var hits = new List<RaycastResult>();
+            string blocker = "off screen";
+            foreach (float u in new[] { .5f, .25f, .75f })
+            foreach (float v in new[] { .5f, .25f, .75f })
+            {
+                Vector2 local = Rect.NormalizedToPoint(rect.rect, new Vector2(u, v));
+                input.position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(local));
+                if (input.position.x < 0 || input.position.x >= Screen.width ||
+                    input.position.y < 0 || input.position.y >= Screen.height)
+                    continue;
+                EventSystem.current.RaycastAll(input, hits);
+                if (hits.Count == 0) { blocker = "no UI hit"; continue; }
+                var hit = hits[0];
+                if (ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit.gameObject) != button.gameObject)
+                {
+                    blocker = hit.gameObject.name;
+                    continue;
+                }
+                input.pointerCurrentRaycast = input.pointerPressRaycast = hit;
+                Debug.Log($"Standalone pointer {button.name} at {input.position}");
+                ExecuteEvents.Execute(button.gameObject, input, ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.Execute(button.gameObject, input, ExecuteEvents.pointerUpHandler);
+                ExecuteEvents.Execute(button.gameObject, input, ExecuteEvents.pointerClickHandler);
+                return;
+            }
+            throw new InvalidOperationException($"Pointer cannot reach {button.name}, hit {blocker} at {Screen.width}x{Screen.height}.");
+        }
+
+        private IEnumerator CheckPreview(string phase, Action<string> press, Action<bool, string> require)
+        {
+            string root = Application.persistentDataPath;
+            bool champion = phase is "Preview-win" or "Preview-rollback";
+            if (phase == "Preview-win")
+            {
+                string file = Path.Combine(root, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
+                File.Copy(Path.Combine(Application.dataPath, "..", "Samples", "LG.json"), file);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+            }
+            while (!GetComponentsInChildren<Button>().Any(b => b.name == "Enter Career Game")) yield return null;
+            yield return null;
+            if (phase == "Preview-exit")
+            {
+                press("Exit Career Game");
+                yield return null;
+                press("Cancel Career Exit");
+                yield return null;
+                press("Exit Career Game");
+                yield return null;
+                // The menu must quit the process itself. Do not let the driver's normal exit mask a dead confirmation.
+                bool expired = false;
+                Application.quitting += () =>
+                {
+                    if (!expired) Debug.Log("Standalone phase passed: Preview-exit");
+                };
+                press("Confirm Career Exit");
+                yield return null;
+                expired = true;
+                throw new InvalidOperationException("The exit confirmation did not close the player.");
+            }
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Story Mode");
+            yield return null;
+            if (phase == "Preview-new")
+            {
+                press("Open Player Career");
+                yield return null;
+                press("Select Player Career Chapter 1");
+                while (loadingProfile) yield return null;
+                require(playerCareer.StandaloneCareer.Date == new DateTime(2017, 4, 8), "Wrong new story date.");
+                for (int n = 0; n < 16; n++)
+                {
+                    yield return null;
+                    press(n == 4 ? "Player Career Dialogue Choice 0" :
+                        n == 10 ? "Player Career Dialogue Choice 1" : "Advance Player Career Story");
+                }
+                yield return null;
+                var fields = GetComponentsInChildren<InputField>();
+                fields.Single(f => f.name == "Player Career Name").text = "Lin";
+                fields.Single(f => f.name == "Player Career ID").text = "Pilot";
+                yield return null;
+                press("Create Player Career Player");
+                yield return null;
+                var record = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+                require(record.node == "invite:40" && record.rosterVersion == 3483620, "New chapter registration did not persist.");
+                Debug.Log("Preview registration 2017-04-08 roster=3483620.");
+                yield break;
+            }
+            press("Continue Latest Player Career");
+            while (loadingProfile) yield return null;
+            yield return null;
+            var career = playerCareer.StandaloneCareer;
+            var saved = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+            string expected = phase switch
+            {
+                "Preview-pay" => saved.node.StartsWith("interview:", StringComparison.Ordinal) ? saved.node : null,
+                "Preview-stream" => "salary:thanks",
+                "Preview-loss" => "may:june:live:90",
+                "Preview-retry" => "may:lg:loss:options",
+                "Preview-win" => "may:lg:chess",
+                "Preview-rollback" => "may:lg:win:options",
+                "Preview-resume" => "invite:40",
+                _ => throw new InvalidOperationException("Unknown preview phase.")
+            };
+            require(career != null && career.Node.id == expected && saved.node == expected, "Failed to resume the selected node.");
+            int money = career.Money, fans = career.CareerFans;
+            Debug.Log($"Preview start {career.Date:yyyy-MM-dd} {expected} balance={money} fans={fans}.");
+            if (phase == "Preview-resume")
+            {
+                require(saved.rosterVersion == 3483620 && saved.nickname == "Pilot", "New character not restored.");
+                press("Advance Player Career Story");
+                require(career.Node.id != expected, "New character cannot advance.");
+                yield break;
+            }
+            require(saved.rosterVersion == (champion ? 3483620 : 0), "The route changed roster version.");
+            if (phase is "Preview-retry" or "Preview-rollback")
+            {
+                if (champion) require(career.QualifierTitle == "城市冠军" && money == 20100, "Lost champion title or prize.");
+                press("Player Career Qualifier Ending Choice 0");
+                while (loadingProfile) yield return null;
+                require(career.Node.id == "may:lg:morning:6" && career.Money == money - (champion ? 500 : 0) &&
+                    career.QualifierTitle != "城市冠军", "Incorrect LG retry.");
+                var restored = LegacyPlayerCareerStore.Discover(root).First();
+                var resumed = new LegacyPlayerCareer(restored.Store, restored.Checkpoint.Value);
+                require(resumed.Node.id == career.Node.id && resumed.Money == career.Money &&
+                    resumed.QualifierTitle == career.QualifierTitle, "LG retry was not saved.");
+                Debug.Log($"Preview retry {career.Node.id} balance={career.Money}.");
+                yield break;
+            }
+
+            int salary = 0;
+            bool heroSelected = false;
+            for (int step = 0; step < 600; step++)
+            {
+                var node = career.Node;
+                if (node.id == "salary:notice") salary = career.CareerSalary;
+                if (node.id == "salary:thanks" && phase == "Preview-pay" ||
+                    node.id == "may:june:live:90" && phase == "Preview-stream" ||
+                    node.action == "QualifierEndingOptions")
+                {
+                    bool valid = phase switch
+                    {
+                        "Preview-pay" => salary > 0 && career.Money == money + salary && career.CareerFans == fans + 300,
+                        "Preview-stream" => career.Money == money && career.CareerFans == fans + 40,
+                        "Preview-loss" => node.id == "may:lg:loss:options" && career.Money == money && career.CareerFans == fans + 80,
+                        "Preview-win" => node.id == "may:lg:win:options" && career.Money == money + 500 &&
+                            career.QualifierTitle == "城市冠军",
+                        _ => false
+                    };
+                    require(valid, $"Incorrect rewards at {node.id}, balance={career.Money}, fans={career.CareerFans}.");
+                    Debug.Log($"Preview end {career.Date:yyyy-MM-dd} {node.id} balance={career.Money} fans={career.CareerFans}.");
+                    yield break;
+                }
+                if (node.action == "CareerCalendarTransition")
+                {
+                    // Advance the same animation clock in larger steps. A2 checks both clips in real time.
+                    playerCareer.AdvancePracticeMatch(.25f);
+                    yield return null;
+                    step--;
+                    continue;
+                }
+                if (node.action == "PracticeChess")
+                {
+                    while (!playerCareer.StandaloneMatchReady) yield return null;
+                    playerCareer.PlayStandaloneFinal(champion);
+                    yield return null;
+                    continue;
+                }
+                if (node.action == "PracticeTutorial" && career.PracticeDraftStarted)
+                {
+                    while (career.Node.action == "PracticeTutorial") yield return null;
+                    // The autonomous draft completes in Update, before this frame's canvas pass.
+                    yield return null;
+                    continue;
+                }
+                Debug.Log($"Preview step {career.Date:MM-dd} {node.id} {node.action}");
+                bool choices = node.choices is { Length: > 0 };
+                string id = node.action switch
+                {
+                    "TrainingPlan" => "Confirm Player Career Training Plan",
+                    "TrainingHero" => heroSelected ? "Confirm Player Career Training Hero" : "Select Player Career Training Hero 1",
+                    "TrainingResult" => "Confirm Player Career Training Result",
+                    "SettlementLevelUp" => "Advance Player Career Settlement Level Up",
+                    "QualifierAllocatePoints" => "Confirm Player Career Qualifier Ability Points",
+                    "PracticeLineup" => "Confirm Player Career Practice Lineup",
+                    "PracticePreferences" => "Proceed to Player Career Draft Tutorial",
+                    "PracticeTutorial" => "Skip Player Career Draft Tutorial",
+                    "PracticeDuty" or "PracticeTalents" => "Continue Player Career Preparation",
+                    "PracticeTactics" => "Start Player Career Practice Match",
+                    "PracticeResult" => "Confirm Player Career Match Result",
+                    _ when career.IsInterviewNarrative => choices ? "Player Career Interview Answer 1" : "Advance Player Career Interview",
+                    _ when career.IsAprilNarrative => choices ? "Player Career April Choice " + (node.id == "may:june:live:10" ? 1 : 0) :
+                        "Advance Player Career April Story",
+                    _ when career.IsQualifierNarrative => "Advance Player Career Qualifier Story",
+                    _ => choices ? "Player Career Dialogue Choice 0" : "Advance Player Career Story"
+                };
+                heroSelected = node.action == "TrainingHero" && !heroSelected;
+                if (node.action == "PracticeLineup") UnityEngine.Random.InitState(1);
+                press(id);
+                yield return null;
+            }
+            throw new InvalidOperationException("Preview route failed to reach the next checkpoint.");
+        }
+    }
+}
+#endif

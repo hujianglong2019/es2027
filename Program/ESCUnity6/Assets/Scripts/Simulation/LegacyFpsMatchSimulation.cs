@@ -173,11 +173,13 @@ namespace ESportsClub.Simulation
         private float GetOriginalRating(Player player)
         {
             // Despite its original field name (_roundCount), the denominator advances at round start and after each live tick.
-            float time = ratingTickCount;
-            float killRating = player.Kills / time;
-            float survivalRating = (time - player.RatingDeaths) / time;
-            float multikillRating = player.CompletedRoundKillSquares / time;
-            return (killRating + 0.7f * survivalRating + multikillRating) / 2.7f;
+            // V1 rounded each ratio to single precision before the weighted sum. Without explicit
+            // conversions the Win64 JIT can keep the first division at higher precision than the editor.
+            double time = ratingTickCount;
+            float killRating = (float)(player.Kills / time);
+            float survivalRating = (float)((time - player.RatingDeaths) / time);
+            float multikillRating = (float)(player.CompletedRoundKillSquares / time);
+            return (float)((killRating + (double)0.7f * survivalRating + multikillRating) / 2.7f);
         }
 
         private void AdvanceRound()

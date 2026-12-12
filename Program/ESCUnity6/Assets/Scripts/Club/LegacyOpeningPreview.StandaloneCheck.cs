@@ -37,15 +37,14 @@ namespace ESportsClub.Club
         private IEnumerator CheckStandalone(string phase)
         {
             string root = Application.persistentDataPath;
-            float deadline = Time.realtimeSinceStartup + 80f;
+            float deadline = Time.realtimeSinceStartup + 100f;
             Button ButtonFor(string id) => GetComponentsInChildren<Button>().SingleOrDefault(b => b.name == id);
             void Press(string id)
             {
                 var b = ButtonFor(id);
                 if (b == null || !b.IsInteractable())
                     throw new InvalidOperationException("Required button unavailable: " + id);
-                Debug.Log("Standalone click " + id);
-                b.onClick.Invoke();
+                ClickStandalone(b);
             }
             void Require(bool ok, string message)
             {
@@ -79,16 +78,23 @@ namespace ESportsClub.Club
                     File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
                 }
                 while (ButtonFor("Enter Career Game") == null) yield return null;
+                // Newly activated panels participate in the UI raycast after the next canvas pass.
+                yield return null;
                 Press("Enter Career Game");
+                yield return null;
                 Press(story ? "Open Career Story Mode" : "Open Career Manager Mode");
+                yield return null;
                 if (story)
                 {
                     string path = Directory.GetFiles(root, "legacy-player-career.*.json").Single();
                     string initial = File.ReadAllText(path);
                     Press("Open Player Career Slots");
+                    yield return null;
                     Press("Confirm Player Career Title Load");
+                    yield return null;
                     Press("Load Selected Player Career");
                     while (loadingProfile) yield return null;
+                    yield return null;
                     var career = playerCareer.StandaloneCareer;
                     Require(career != null, "The story profile failed to load.");
                     var disk = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(initial);
@@ -121,6 +127,14 @@ namespace ESportsClub.Club
                     Press("Continue Latest Career");
                     while (loadingProfile) yield return null;
                     Require(home != null && save != null && league != null, "The manager profile failed to load.");
+                    yield return null;
+                    if (phase == "FPS-reload")
+                    {
+                        CheckDisplayedMatchMail();
+                        string folder = Path.Combine(Application.dataPath, "..");
+                        LegacyMirageValidation.CheckArchived(File.ReadAllText(Path.Combine(folder, "Samples", "mirage-v1.json")),
+                            Path.Combine(folder, "..", "mirage-frames.txt"));
+                    }
                     if (parts[0] == "FPS")
                         Require(LegacyStarterRoster.FpsSlots.Select(LegacyOpeningCoachView.TrainingPositionName)
                             .SequenceEqual(new[] { "突破手", "辅助", "自由人", "指挥", "狙击手" }), "Wrong FPS training labels.");
@@ -140,6 +154,7 @@ namespace ESportsClub.Club
                         Press("Save Game  As");
                         yield return null;
                         GetComponentsInChildren<InputField>().Single(f => f.name == "Manager Save Name").text = label;
+                        yield return null;
                         Press("Save Manager Career As");
                         yield return null;
                         Require(save.FileName != old, "Save As did not activate a separate slot.");
@@ -147,11 +162,18 @@ namespace ESportsClub.Club
                     var saved = save.Load();
                     Require(saved.saveName == label && saved.days == current.days && MatchesGame(saved.game) &&
                         saved.clubName == club && saved.gameSeed == current.gameSeed, "Saved manager checkpoint mismatch.");
+                    Require(JsonUtility.ToJson(saved.financeLedger) == JsonUtility.ToJson(current.financeLedger),
+                        "Save As changed the finance ledger.");
+                    if (parts[0] == "FPS")
+                        Require(saved.fpsResults.Length == 398 && saved.fpsResults.Select(row => JsonUtility.ToJson(row))
+                            .SequenceEqual(current.fpsResults.Select(row => JsonUtility.ToJson(row))),
+                            "Saving changed the historical FPS results.");
                     Debug.Log($"Standalone manager {club} {home.CurrentDate:yyyy-MM-dd} days={saved.days} seed={saved.gameSeed} slot={save.FileName}.");
                 }
             }
 
-            var run = Run();
+            var run = phase.StartsWith("Preview-", StringComparison.Ordinal)
+                ? CheckPreview(phase, Press, Require) : Run();
             while (true)
             {
                 try

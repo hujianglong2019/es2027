@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Build,
-    [Parameter(Mandatory)][string]$Inputs
+    [Parameter(Mandatory)][string]$Inputs,
+    [string]$ChampionEvidence
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,16 +20,28 @@ if (Test-Path -LiteralPath $profile) { throw 'Use a fresh isolated build. The se
 $story = @(Get-ChildItem -LiteralPath (Join-Path $Inputs 'inputs/June11') -Filter 'legacy-player-career.*.json' -File)
 $fps = Get-Item -LiteralPath (Join-Path $Inputs 'manager/fps-january-2026.json')
 if ($story.Count -ne 1) { throw 'Expected exactly one June 11 story fixture.' }
+$modes = @('MOBA','FPS','Story')
+if ($ChampionEvidence) {
+    $final = @(Get-ChildItem -LiteralPath (Join-Path $ChampionEvidence 'results/LG') -Filter '*.json.prepared' -File)
+    if ($final.Count -ne 1) { throw 'Expected the single LG pre-match checkpoint from ReleaseRoute.' }
+    $modes += 'Preview'
+}
 $samples = New-Item -Path (Join-Path $player 'Samples') -ItemType Directory
 Copy-Item -LiteralPath $story[0].FullName -Destination (Join-Path $samples.FullName 'Story.json')
 Copy-Item -LiteralPath $fps.FullName -Destination (Join-Path $samples.FullName 'FPS.json')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../Assets/Editor/mirage-v1.json') -Destination $samples.FullName
+if ($ChampionEvidence) { Copy-Item -LiteralPath $final[0].FullName -Destination (Join-Path $samples.FullName 'LG.json') }
 $evidence = New-Item -Path (Join-Path $Build 'Standalone') -ItemType Directory
-foreach ($mode in 'MOBA','FPS','Story') {
+foreach ($mode in $modes) {
     $expected = $null
-    foreach ($operation in 'save','reload') {
+    $operations = if ($mode -eq 'Preview') {
+        'pay','stream','loss','retry','win','rollback','new','resume','exit'
+    } else { 'save','reload' }
+    foreach ($operation in $operations) {
         $phase = "$mode-$operation"
         $log = Join-Path $evidence.FullName "$phase.log"
-        $arguments = "-batchmode -force-d3d11 -es2027Check $phase -logFile `"$log`""
+        # Use a rendered player at a known resolution for the pointer hit tests.
+        $arguments = "-screen-fullscreen 0 -force-d3d11 -screen-width 1280 -screen-height 720 -es2027Check $phase -logFile `"$log`""
         $process = Start-Process -FilePath $exe -WorkingDirectory $player -ArgumentList $arguments -WindowStyle Hidden -PassThru
         if (!$process.WaitForExit(120000)) {
             if (!$process.HasExited -and $process.Path -eq $exe) { $process.Kill() }
@@ -39,10 +52,16 @@ foreach ($mode in 'MOBA','FPS','Story') {
             throw "Standalone exit $($process.ExitCode) or invalid log. See $log"
         }
         $result = @(Select-String -LiteralPath $log -Pattern '^Standalone (manager|story) ')
-        if ($result.Count -ne 1 -or ($null -ne $expected -and $result[0].Line -cne $expected)) {
+        if ($mode -eq 'Preview') {
+            $start = Select-String -LiteralPath $log -Pattern '^Preview start '
+            if ($expected -and (!$start -or $start.Line -cne $expected)) { throw "Checkpoint mismatch in $log" }
+            $end = Select-String -LiteralPath $log -Pattern '^Preview end '
+            $expected = if ($end) { $end.Line -replace '^Preview end ', 'Preview start ' }
+        } elseif ($result.Count -ne 1 -or ($null -ne $expected -and $result[0].Line -cne $expected)) {
             throw "State differs after restart. See $log"
+        } else {
+            $expected = $result[0].Line
         }
-        $expected = $result[0].Line
         $snapshot = New-Item -Path (Join-Path $evidence.FullName $phase) -ItemType Directory
         Get-ChildItem -LiteralPath $profile -Filter '*.json' -File | Copy-Item -Destination $snapshot.FullName
         Write-Output "PASS $phase pid=$($process.Id) $expected"
