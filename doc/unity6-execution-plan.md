@@ -2,13 +2,13 @@
 
 制定于 2026-12-12，基于 `origin/main` 的 `3a18f0c` 和 [6 月 11 日试玩版交接](unity6-stage-handoff.md)。下文 4–6 月的日期均为游戏内 2017 年日期。任务框记录本计划的执行情况，已有成果及其证据保留在[模块文档](README.md)。
 
-**执行进度（2026-12-12）**　开发版 `5ad094d` 按 Steam Build 3483620 的首发与等级完成 B5。CrazyPink 至 LG 五场都由模拟器实际打完，胜后重载和败局重试均通过。新档使用核对后的队伍数据，旧档保留历史等级和经验。详见[冠军路线及验收记录](unity6-career-champion.md)。`80eadc4` 已完成 [A2 三模式跨进程检查](unity6-standalone-validation.md)，修复 FPS 跨年档进不了主页、建队位置显示问号和生涯翻页动画失效。B6 尚未发布。
+**执行进度（2026-12-13）**　[B6 内部候选包](unity6-jun24-candidate.md)已构建。代码 `149b72e` 通过 14 项工程回归和 15 次隔离包启动。6 月 11 日旧格式样本已打到 LG 败局并重试，另从新版 LG 开赛档实胜并回退。Win64 旧录像的评分精度已修正。此前的[冠军路线](unity6-career-champion.md)和[A2 三模式核验](unity6-standalone-validation.md)保留历史证据。B6 仍待常规包桌面操作验收。
 
 **下一个交付目标是 `unity6-jun24-preview`。** 玩家从正式菜单载入 6 月 11 日旧档，完成采访、特训、工资、直播和 LG 正赛。胜后到达原版第 1 章结局菜单，败后能重试。退出游戏再读档，奖励和关系变化只发生一次。
 
 ## 1. 从哪里开始
 
-下一步做 B6。A2 已在隔离 Win64 包通过游戏按钮事件完成三种模式的存读档。常规包仍须实点标题、新档、退出确认和重载，并把 6 月 11 日旧档续跑到章节结局。核对 FPS 自动恢复档最后一封比赛邮件的已读时机，检查录像、跨年和同日收支。记录每次操作和前后快照，验收通过再打预览标签。FPS 后续工作可使用 C1 已保留的 V1 样本。
+下一步按[常规包验收清单](unity6-jun24-candidate.md#发布前剩余验收)检查系统鼠标、输入焦点、显示及从标题续玩的完整流程。桌面操作工具本轮未能启动可交互窗口，暂缓打预览标签。FPS 自动恢复档的已读变化已确认对应实际打开的赛果邮件。C2 可继续以固定 V1 录像为基准。
 
 | 阶段 | 对应[迁移待办](migration-backlog.md) | 预计投入 | 交付物 |
 | --- | --- | --- | --- |
@@ -78,7 +78,7 @@
 
 ## 7. 如何复跑与交付
 
-建议优先使用[已入库的 PowerShell 脚本](../Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1)，新档、旧档及完整检查命令见[冠军路线复跑说明](unity6-career-champion.md#复跑)。Win64 隔离构建与六次独立启动见[跨进程复跑说明](unity6-standalone-validation.md#复跑)。以下为手动调用示例。
+建议优先使用[已入库的 PowerShell 脚本](../Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1)，新档、旧档及完整检查命令见[冠军路线复跑说明](unity6-career-champion.md#复跑)。Win64 构建、15 次独立启动和跨环境录像核对见[候选包复跑命令](unity6-jun24-candidate.md#复跑)。以下为手动调用示例。
 
 在仓库根目录打开 PowerShell，关闭占用同一工程的 Unity 实例。按本机安装位置设置 `$unity`。以下示例使用新目录保存日志与构建，不覆盖旧包。编辑器同步专项使用 `-quit`，进入 Play Mode 的 `LegacyLeaguePreviewValidation` 由脚本完成后自行退出。
 
@@ -126,5 +126,6 @@ try {
 | B5 | 开发 / 2026-12-12 | a326de4 | 4 月真实胜局、26 场友谊赛 | 连胜 CrazyPink 和 KingBilil，复现 ACGame 赛前 | [实战](unity6-jun24-validation.md#可复跑的比赛结果) | 首轮结果，后续见下行 |
 | B5 | 开发 / 2026-12-12 | 82beb3d | 赛前实战、技巧研发、午休和旧档训练回执 | 工程配置连续赢至 IBOX，重载至 6 月 24 日 | [后续核验](unity6-career-followup.md) | 当时缺 LG 胜局，后续见下行 |
 | B5 | 开发 / 2026-12-12 | 5ad094d | 发行包阵容、天梯解锁和五场败局副本 | 五场实胜均可重载，LG 结局和回退通过 | [冠军路线](unity6-career-champion.md) | 专项通过，后续见下行 |
-| A2 | 开发 / 2026-12-12 | 80eadc4 | MOBA 赛季起点、FPS 2026 年跨年档、6 月 11 日剧情旧档 | 三种模式分别保存并重启读回，已核对跨日两段动画 | [独立包](unity6-standalone-validation.md) | 隔离包通过。B6 仍需常规包实点、赛程验收和邮件复核 |
+| A2 | 开发 / 2026-12-12 | 80eadc4 | MOBA 赛季起点、FPS 2026 年跨年档、6 月 11 日剧情旧档 | 三种模式分别保存并重启读回，已核对跨日两段动画 | [独立包](unity6-standalone-validation.md) | 隔离包通过，后续见 B6 |
+| B6 | 开发 / 2026-12-13 | 149b72e | 旧档赛程、冠军开赛档、经理跨年与 Mirage V1 | 15 个进程退出正常。两条决赛路径、工资和直播重载通过，旧录像逐帧一致 | [候选包](unity6-jun24-candidate.md) | 常规包启动通过，待桌面实测后打标签 |
 | C1 | 开发 / 2026-12-12 | 5f0d3e8 | 固定 Mirage V1 录像 | 比分、步数、指令与摘要一致 | [录像](modules/fps-simulation.md) | 通过，C2–C3 待开发 |

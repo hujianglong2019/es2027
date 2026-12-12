@@ -1,5 +1,7 @@
 # Win64 三模式跨进程存读档核验
 
+> 本文记录 `80eadc4`。后续已完成旧档至 LG、退出确认、邮件核对和跨环境回放，详见[B6 候选包记录](unity6-jun24-candidate.md)。
+
 2026-12-12 · `development/unity6-jun24` · Unity 6000.3.30f1
 
 本轮对应[实施计划](unity6-execution-plan.md)的 A2。前一轮的[城市冠军路线](unity6-career-champion.md)使用编辑器模拟器。本轮独立启动 Win64 包，通过游戏的标题和存档按钮事件执行，进程调用 `Application.Quit` 正常退出。第二个进程重新经过启动画面和标题，再次读取同一存档。每次均要求退出码为 0、日志完成标记正确、读回信息一致。
