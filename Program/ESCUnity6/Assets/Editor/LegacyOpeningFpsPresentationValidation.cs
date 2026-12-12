@@ -491,27 +491,37 @@ namespace ESportsClub.Editor
                 var replay = View("FPS Replay");
                 Require(replay != null && !page.gameObject.activeSelf && !replay.Find("Btn_Setting").gameObject.activeSelf,
                     "Replay must reuse the selected map HUD and expose only playback controls.");
-                PointerClick(replay.Find("GameController/Btn_NextRound").GetComponent<Button>());
+                var replaySounds = replay.Find("FPS Match Sounds");
+                var replayEffects = replay.Find("Battlefield/FPS Map Effects");
+                var replaySpectator = ReadRegionalCup(home, "fpsSpectator");
                 LegacyFpsMatchFrame ReplayFrame() =>
-                    (LegacyFpsMatchFrame)InvokeRegionalCup(ReadRegionalCup(home, "fpsSpectator"), "CaptureFrame");
+                    (LegacyFpsMatchFrame)InvokeRegionalCup(replaySpectator, "CaptureFrame");
+                void AdvanceToEffect()
+                {
+                    bool HasTrajectory() => replayEffects.GetComponentsInChildren<Image>()
+                        .Any(image => image.isActiveAndEnabled && image.sprite.name == "trajectory");
+                    for (int tick = 0; tick < 160 && !HasTrajectory(); tick++)
+                        InvokeRegionalCup(replaySpectator, "Advance", .25f);
+                    Require(HasTrajectory() && replaySounds.GetComponentsInChildren<AudioSource>().Any(voice => voice.clip != null),
+                        "Normal replay playback must show the recorded trajectory with its audio clip.");
+                }
+                // Start with populated pools so the result does not depend on the first editor frame's duration.
+                AdvanceToEffect();
+                int soundsBeforeSeek = replaySounds.childCount, effectsBeforeSeek = replayEffects.childCount;
+                PointerClick(replay.Find("GameController/Btn_NextRound").GetComponent<Button>());
                 deadline = Time.realtimeSinceStartup + 5;
                 while (ReplayFrame().Round < instruction.Round && Time.realtimeSinceStartup < deadline)
                     yield return null;
                 Require(ReplayFrame().Round == instruction.Round && ReplayFrame().FirstTactic == chosenName,
                     "Seeking to the next round must reproduce the recorded tactic.");
-                var replaySounds = replay.Find("FPS Match Sounds");
-                var replayEffects = replay.Find("Battlefield/FPS Map Effects");
-                Require(replaySounds.childCount == 0 && replayEffects.childCount == 0,
+                Require(replaySounds.childCount == soundsBeforeSeek && replayEffects.childCount == effectsBeforeSeek &&
+                    replaySounds.GetComponentsInChildren<AudioSource>().All(voice => !voice.isPlaying) &&
+                    !replayEffects.GetComponentsInChildren<Graphic>().Any(graphic => graphic.isActiveAndEnabled),
                     "Seeking through older frames must suppress their sound and map effects.");
                 PointerClick(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
                 Require(ReplayFrame().Round == 1, "Previous round must restart the earlier round without a live match.");
                 Click(replay.Find("GameController/Btn_Play").GetComponent<Button>());
-                var replaySpectator = ReadRegionalCup(home, "fpsSpectator");
-                for (int tick = 0; tick < 160 && replaySounds.childCount == 0; tick++)
-                    InvokeRegionalCup(replaySpectator, "Advance", .25f);
-                Require(replaySounds.GetComponentsInChildren<AudioSource>().Any(voice => voice.clip != null) &&
-                    replayEffects.GetComponentsInChildren<Image>().Any(image => image.sprite.name == "trajectory"),
-                    "Playing an existing recording at X1 must play its actual weapon effects and trajectory.");
+                AdvanceToEffect();
                 InvokeRegionalCup(ReadRegionalCup(replaySpectator, "mapEffects"), "Advance", .05f);
                 Require(replayEffects.GetComponentsInChildren<Image>().Length == 0,
                     "The original 0.05-second trajectory must expire after the shot.");
