@@ -1,0 +1,50 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Build,
+    [Parameter(Mandatory)][string]$Inputs
+)
+
+$ErrorActionPreference = 'Stop'
+$Build = (Resolve-Path -LiteralPath $Build).Path
+$Inputs = (Resolve-Path -LiteralPath $Inputs).Path
+$player = Join-Path $Build 'Win64-Test'
+$exe = (Resolve-Path -LiteralPath (Join-Path $player 'ESportsClub.exe')).Path
+$info = @(Get-Content -LiteralPath (Join-Path $player 'ESportsClub_Data/app.info') -Encoding UTF8)
+if ($info.Count -ne 2 -or $info[0] -cne 'DefaultCompany' -or $info[1] -cnotmatch '^ESCUnity6-Test-[a-f0-9]{32}$') {
+    throw 'Only an isolated validation player can run this check.'
+}
+$parent = Join-Path (Split-Path $env:LOCALAPPDATA -Parent) 'LocalLow/DefaultCompany'
+$profile = Join-Path $parent $info[1]
+if (Test-Path -LiteralPath $profile) { throw 'Use a fresh isolated build. The selected profile already exists.' }
+$story = @(Get-ChildItem -LiteralPath (Join-Path $Inputs 'inputs/June11') -Filter 'legacy-player-career.*.json' -File)
+$fps = Get-Item -LiteralPath (Join-Path $Inputs 'manager/fps-january-2026.json')
+if ($story.Count -ne 1) { throw 'Expected exactly one June 11 story fixture.' }
+$samples = New-Item -Path (Join-Path $player 'Samples') -ItemType Directory
+Copy-Item -LiteralPath $story[0].FullName -Destination (Join-Path $samples.FullName 'Story.json')
+Copy-Item -LiteralPath $fps.FullName -Destination (Join-Path $samples.FullName 'FPS.json')
+$evidence = New-Item -Path (Join-Path $Build 'Standalone') -ItemType Directory
+foreach ($mode in 'MOBA','FPS','Story') {
+    $expected = $null
+    foreach ($operation in 'save','reload') {
+        $phase = "$mode-$operation"
+        $log = Join-Path $evidence.FullName "$phase.log"
+        $arguments = "-batchmode -force-d3d11 -es2027Check $phase -logFile `"$log`""
+        $process = Start-Process -FilePath $exe -WorkingDirectory $player -ArgumentList $arguments -WindowStyle Hidden -PassThru
+        if (!$process.WaitForExit(120000)) {
+            if (!$process.HasExited -and $process.Path -eq $exe) { $process.Kill() }
+            throw "Timed out waiting for $phase. See $log"
+        }
+        if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch "Standalone phase passed: $phase" -Quiet) -or
+            (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:' -Quiet)) {
+            throw "Standalone exit $($process.ExitCode) or invalid log. See $log"
+        }
+        $result = @(Select-String -LiteralPath $log -Pattern '^Standalone (manager|story) ')
+        if ($result.Count -ne 1 -or ($null -ne $expected -and $result[0].Line -cne $expected)) {
+            throw "State differs after restart. See $log"
+        }
+        $expected = $result[0].Line
+        $snapshot = New-Item -Path (Join-Path $evidence.FullName $phase) -ItemType Directory
+        Get-ChildItem -LiteralPath $profile -Filter '*.json' -File | Copy-Item -Destination $snapshot.FullName
+        Write-Output "PASS $phase pid=$($process.Id) $expected"
+    }
+}

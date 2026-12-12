@@ -31,7 +31,7 @@ namespace ESportsClub.Editor
                 PlayerSettings.defaultIsNativeResolution = false;
                 PlayerSettings.defaultScreenWidth = 1280;
                 PlayerSettings.defaultScreenHeight = 720;
-                Run();
+                Build(true);
             }
             finally
             {
@@ -47,7 +47,9 @@ namespace ESportsClub.Editor
         }
 
         [MenuItem("Tools/ESports Club/Build Windows x64")]
-        public static void Run()
+        public static void Run() => Build(false);
+
+        private static void Build(bool isolated)
         {
             string[] scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
             if (scenes.Length == 0 || scenes[0] != OpeningScene)
@@ -63,7 +65,8 @@ namespace ESportsClub.Editor
             {
                 scenes = scenes,
                 locationPathName = output,
-                target = BuildTarget.StandaloneWindows64
+                target = BuildTarget.StandaloneWindows64,
+                extraScriptingDefines = isolated ? new[] { "ES2027_STANDALONE_CHECK" } : Array.Empty<string>()
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException($"Windows x64 build {report.summary.result}: {report.summary.totalErrors} errors.");

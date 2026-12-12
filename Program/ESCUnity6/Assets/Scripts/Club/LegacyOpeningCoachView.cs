@@ -156,7 +156,9 @@ namespace ESportsClub.Club
                 name + "(" + Localize(prefix + "BUFFER_" + plan.NameBuffer.ToUpperInvariant()) + ")";
         }
 
-        private string Position(string position) => Localize("STRINGS.CONFIG.POSITION_MOBA." + position.ToUpperInvariant());
+        private string Position(string position) => Array.IndexOf(LegacyStarterRoster.FpsSlots, position) >= 0
+            ? LegacyOpeningFpsPresentation.RoleLabel(position)
+            : Localize("STRINGS.CONFIG.POSITION_MOBA." + position.ToUpperInvariant());
 
         private string Localize(string key)
         {

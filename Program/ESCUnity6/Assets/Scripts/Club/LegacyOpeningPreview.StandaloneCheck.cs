@@ -1,0 +1,165 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    // Compiled only in the isolated test player. One operation per process.
+    internal sealed partial class LegacyPlayerCareerView
+    {
+        internal LegacyPlayerCareer StandaloneCareer => career;
+    }
+
+    public sealed partial class LegacyOpeningPreview
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void RunStandaloneCheck()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-es2027Check");
+            if (index < 0) return;
+            var host = FindFirstObjectByType<LegacyOpeningPreview>();
+            if (host == null || index + 1 >= args.Length ||
+                !Application.productName.StartsWith("ESCUnity6-Test-", StringComparison.Ordinal) ||
+                Path.GetFileName(Application.persistentDataPath) != Application.productName)
+            {
+                Debug.LogError("Standalone check requires an isolated profile and a valid entry scene.");
+                Application.Quit(1);
+                return;
+            }
+            host.StartCoroutine(host.CheckStandalone(args[index + 1]));
+        }
+
+        private IEnumerator CheckStandalone(string phase)
+        {
+            string root = Application.persistentDataPath;
+            float deadline = Time.realtimeSinceStartup + 80f;
+            Button ButtonFor(string id) => GetComponentsInChildren<Button>().SingleOrDefault(b => b.name == id);
+            void Press(string id)
+            {
+                var b = ButtonFor(id);
+                if (b == null || !b.IsInteractable())
+                    throw new InvalidOperationException("Required button unavailable: " + id);
+                Debug.Log("Standalone click " + id);
+                b.onClick.Invoke();
+            }
+            void Require(bool ok, string message)
+            {
+                if (!ok) throw new InvalidOperationException(message);
+            }
+            IEnumerator Run()
+            {
+                string[] parts = phase.Split('-');
+                Require(parts.Length == 2 && parts[0] is "MOBA" or "FPS" or "Story" &&
+                    parts[1] is "save" or "reload", "Invalid phase.");
+                bool writing = parts[1] == "save";
+                bool story = parts[0] == "Story";
+                string label = "Standalone " + parts[0];
+                if (phase == "MOBA-save")
+                {
+                    Require(!Directory.EnumerateFiles(root, "*.json").Any(), "Expected a fresh test profile.");
+                    var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+                    var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+                    var source = new LegacyOpeningLeague(config, club, gameSeed: 17729, unitySeed: 38467);
+                    source.SelectLeague(config.LeagueId);
+                    source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+                    source.ConfirmTeam();
+                    File.WriteAllText(Path.Combine(root, "legacy-opening.json"), JsonUtility.ToJson(source.CaptureCheckpoint(source.OpeningDate)));
+                }
+                if (phase is "FPS-save" or "Story-save")
+                {
+                    string prefix = story ? "legacy-player-career." : "legacy-opening.";
+                    string sample = Path.Combine(Application.dataPath, "..", "Samples", parts[0] + ".json");
+                    string path = Path.Combine(root, prefix + Guid.NewGuid().ToString("N") + ".json");
+                    File.Copy(sample, path);
+                    File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                }
+                while (ButtonFor("Enter Career Game") == null) yield return null;
+                Press("Enter Career Game");
+                Press(story ? "Open Career Story Mode" : "Open Career Manager Mode");
+                if (story)
+                {
+                    string path = Directory.GetFiles(root, "legacy-player-career.*.json").Single();
+                    string initial = File.ReadAllText(path);
+                    Press("Open Player Career Slots");
+                    Press("Confirm Player Career Title Load");
+                    Press("Load Selected Player Career");
+                    while (loadingProfile) yield return null;
+                    var career = playerCareer.StandaloneCareer;
+                    Require(career != null, "The story profile failed to load.");
+                    var disk = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(initial);
+                    Require(career.Date == new DateTime(2017, 6, writing ? 11 : 12) &&
+                        career.Node.id == disk.node && disk.rosterVersion == 0 && File.ReadAllText(path) == initial,
+                        "Title did not restore the original story checkpoint.");
+                    if (writing)
+                    {
+                        Press("Advance Player Career Story");
+                        while (career.Date.Day == 11 || career.Node.action == "CareerCalendarTransition") yield return null;
+                        disk = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(path));
+                        Require(career.Date == new DateTime(2017, 6, 12) && disk.node == career.Node.id &&
+                            disk.rosterVersion == 0 && File.ReadAllText(path) != initial, "Day change did not persist.");
+                    }
+                    Debug.Log($"Standalone story {career.Date:yyyy-MM-dd} node={career.Node.id} balance={career.Money}.");
+                }
+                else
+                {
+                    Press("Continue Latest Career");
+                    while (loadingProfile) yield return null;
+                    Require(home != null && save != null && league != null, "The manager profile failed to load.");
+                    if (parts[0] == "FPS")
+                        Require(LegacyStarterRoster.FpsSlots.Select(LegacyOpeningCoachView.TrainingPositionName)
+                            .SequenceEqual(new[] { "突破手", "辅助", "自由人", "指挥", "狙击手" }), "Wrong FPS training labels.");
+                    string club = parts[0] == "MOBA" ? "Season Test" : "FPS 2025 Test";
+                    var current = save.Load();
+                    // Original MOBA checkpoints predate the optional game field.
+                    bool MatchesGame(string game) => (string.IsNullOrEmpty(game) ? "MOBA" : game) == parts[0];
+                    Require(league.PlayerClub.Name == club && current.clubName == club && MatchesGame(current.game) &&
+                        LegacyOpeningConfig.StartDate.AddDays(current.days) == home.CurrentDate, "Manager profile mismatch.");
+                    if (writing)
+                    {
+                        if (ButtonFor("Close Mailbox") != null) Press("Close Mailbox");
+                        yield return null;
+                        string old = save.FileName;
+                        Press("Open Club Pause Menu");
+                        yield return null;
+                        Press("Save Game  As");
+                        yield return null;
+                        GetComponentsInChildren<InputField>().Single(f => f.name == "Manager Save Name").text = label;
+                        Press("Save Manager Career As");
+                        yield return null;
+                        Require(save.FileName != old, "Save As did not activate a separate slot.");
+                    }
+                    var saved = save.Load();
+                    Require(saved.saveName == label && saved.days == current.days && MatchesGame(saved.game) &&
+                        saved.clubName == club && saved.gameSeed == current.gameSeed, "Saved manager checkpoint mismatch.");
+                    Debug.Log($"Standalone manager {club} {home.CurrentDate:yyyy-MM-dd} days={saved.days} seed={saved.gameSeed} slot={save.FileName}.");
+                }
+            }
+
+            var run = Run();
+            while (true)
+            {
+                try
+                {
+                    Application.runInBackground = true;
+                    Require(Time.realtimeSinceStartup < deadline, "Timed out waiting for title or profile load.");
+                    if (!run.MoveNext()) break;
+                }
+                catch (Exception error)
+                {
+                    Debug.LogException(error);
+                    Application.Quit(1);
+                    yield break;
+                }
+                yield return run.Current;
+            }
+            Debug.Log("Standalone phase passed: " + phase);
+            Application.Quit(0);
+        }
+    }
+}
+#endif

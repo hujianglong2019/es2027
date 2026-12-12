@@ -217,15 +217,7 @@ namespace ESportsClub.Club
         private string PositionLabel(string position)
         {
             if (league.GameType == LegacyOpeningConfig.Game.FPS)
-                return position switch
-                {
-                    "EntryFragger" => "???",
-                    "Support" => "??",
-                    "Lurker" => "???",
-                    "IGL" => "??",
-                    "Sniper" => "???",
-                    _ => position
-                };
+                return LegacyOpeningFpsPresentation.RoleLabel(position);
             int index = Array.IndexOf(positionKeys, position);
             if (index < 0)
                 throw new InvalidOperationException($"Missing original opening label for MOBA position '{position}'.");
