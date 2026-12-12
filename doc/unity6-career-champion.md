@@ -75,7 +75,9 @@ python ./Program/ESCUnity6/Migration/Validation/compare_career_teams.py '<career
 
 本地 `ES2027-Jun24-Win64-5ad094d.zip` 含 149 个文件，CRC 通过。SHA-256 为 `2dbeba461b29a2391b679585c23e0026edc68ede608d5ec915d644682a998c63`。与基线一致的 101 个 Unity 自动导入文件已另存补丁并还原。
 
-## 尚未通过的验收
+## 本次构建时的遗留事项
+
+> 后续 `80eadc4` 已通过 A2 跨进程检查。当前常规包、FPS 读档和日历动画修复见[独立包核验](unity6-standalone-validation.md)。
 
 1. 四项 Play Mode 均达到完成标记，但各有一次 `ArgumentOutOfRangeException`。调用栈显示 Unity 编辑器的 `UnityEditor.Search.SearchDatabase.EnumerateAll` 在读取列表索引时越界。该问题在基线中也存在，保留日志，未将异常过滤掉。
 2. A2 仍需在独立包从标题依次完成 MOBA、FPS、已解锁选手生涯的保存、正常退出和重启续玩。先确认测试档和个人存档分开。记录每个存档的日期、资金、赛果或剧情节点。

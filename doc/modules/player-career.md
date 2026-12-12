@@ -4,6 +4,8 @@
 
 ## 可玩范围
 
+`80eadc4` 修复 Win64 日历翻页采样失败。隔离包从 6 月 11 日晚旧档跨日，读回 12 日同一采访节点，日期栏和遮罩的实际位移均通过检查。见[独立包核验](../unity6-standalone-validation.md)。
+
 下文列出新档的默认等级。新档写入 `rosterVersion=3483620`，缺少该字段或值为 0 的旧档沿用旧阵容与对应经验。等级对照和旧档检验见[冠军路线](../unity6-career-champion.md#阵容与存档)。
 
 已接入至 6 月 24 日城市决赛及第 1 章结局。见[当前实战与重载记录](../unity6-career-champion.md)、[第二轮训练和存档排查](../unity6-career-followup.md)及[首轮剧情核验](../unity6-jun24-validation.md)。
