@@ -4,6 +4,8 @@
 
 ## 可玩范围
 
+已接入至 6 月 24 日城市决赛及第 1 章结局。分支奖励、原版可达范围、实战与样本的区别见[6 月 24 日核验记录](../unity6-jun24-validation.md)。
+
 - 2017 年 4 月 8 日晚上接听赵峰的电话。可选择接受邀请，也可完整查看原版拒绝分支再进入选手登记。原登记表提供五个位置及各自的起始能力。
 - 4 月 9 日上午到基地报到，认识原班人马并选择战队名和队标。玩家占据所选位置，原队员进入替补位。
 - 4 月 9 日中午使用原 `TrainPlan_10001`，从原选手生涯的 30 名英雄中选 1 名。结算时消耗 40 行动力，六名队员各获 4 选手经验，所选英雄增加 5 专用理解。原 `Train` 动作内的 `_trainAddHeroUnderstand=10` 没有进入原结算函数。
@@ -52,6 +54,30 @@
 
 选手档使用独立的 `legacy-player-career.*.json`。禁选逐手保存，职责、天赋、战术和当前页面也随修改保存。首次开赛额外保存独立的模拟种子。中途返回生涯后读取同一存档会从已确认阵容与战术重新开赛。原停在开赛前的旧档首次读取时补记模拟种子。
 
+## 6 月 12–24 日日程与存档
+
+前置条件为 IBOX 胜利已结算，6 月 11 日晚可跨日。日程取自 [june_final.json](../../Program/ESCUnity6/Assets/Resources/PlayerCareer/Training/june_final.json)，共 13 天、157 个剧情节点和一场 BO1。表中日期均属 2017 年 6 月，偏移沿用存档中的 `calendar.dayOffset`。每天先处理未结算的奖励和升级，再从晚间自由时间推进。表中列出对应的复核位置。
+
+| 日期 / 偏移 | 入口与原事件 | 分支及收益 | 重载检查点 |
+| --- | --- | --- | --- |
+| 12 / 63 | `may:interview` · `DT_Interview_Root` | 第五次采访。已测题组分别获得 0 和 300 粉丝 | 午间过渡，保留独立抽签和回答 |
+| 13 / 64 | `may:training:15:intro:2` · `Dig_15` | 本人或成员 18 享受 80% 加成 | 训练结果及 14 日 |
+| 14 / 65 | `calendar:train:start00` | 常训，按所选计划发放 | 训练历史与次日 |
+| 15 / 66 | `may:training:16:intro:2` · `Dig_16` | 本人或成员 18 享受加成 | 16 日领薪前 |
+| 16 / 67 | `salary:morning` · `DT_GiveSalary` | 先按当时粉丝发工资，再常训。样本 4800G | `salary:thanks` 及直播后余额 |
+| 17 / 68 | `april:weekend:morning` · `DT_WeekendRest` | 休息、自由时间 | 18 日 |
+| 18 / 69 | 同上 | 休息、自由时间 | 19 日 |
+| 19 / 70 | `may:training:17:intro:2` · `Dig_17` | 本人或成员 20 享受加成 | 20 日直播前 |
+| 20 / 71 | `may:june:live:6` · `DT_LiveStream_003` | 训练获当级升级所需经验的 85%，直播常规回答共 +120 粉丝 | 决策前、首次 +40 回执及午间过渡 |
+| 21 / 72 | `calendar:train:start00` | 常训 | 训练历史与次日 |
+| 22 / 73 | `may:training:18:intro:2` · `Dig_18` | 本人或成员 17 享受加成 | 四次加成记录及 23 日 |
+| 23 / 74 | `calendar:train:start00` | 常训 | 24 日赛前 |
+| 24 / 75 | `may:lg:morning:6` · `Team_B006` | LG 城市决赛。失败无奖金，胜利 +500G、城市冠军 | 阵容、偏好、比赛种子、结局与重试 |
+
+LG 首发依次为 Ninboon、Mie、Bouns、QQQ、CreepX，均为 Lv.25。棋盘新增天赋 55401、25401、15001、45401，复用 50004。赛前优先沿用 IBOX 后最后一场友谊赛的首发，若没有则沿用 IBOX 首发。胜后走 `END_FInish`，败后走 `END_Defeat`，均进入 `END_Choose`。载入时撤销决赛奖励并恢复赛前加点。原阵容败局、重试和胜后剧情样本已核验，实战胜局仍缺。
+
+目前未发现阻止以上路径加载的缺失资源。25–30 日虽有表行，仍需原版实机确认可达性。第 2、3 章仅见菜单预留。下一轮先安排 1 人日核对结局操作与原版对白，再用 1–2 人日核对训练、技巧和三场待验证对局，按复现结果重新估算通关及发行验证时间。
+
 ## 原版依据和验收入口
 
 - `ModScheduleManager`、`ModPlayerManager`、`ModChampionManager`、`ScheduleDay_StoryStart_000/001` 与原章节／登记表 Prefab。
@@ -75,9 +101,10 @@
 - `ESportsClub.Editor.LegacyPlayerCareerQualifierValidation.Run` 从开场训练赛进入 4 月 15 日，使用原发布阵容跑出 FFG 真胜和真败，验证结算、跨等级三点分配、拒绝超额、进度重载和 4 月 16 日衔接。`RunOverview` 实点原总览和三种禁选模式。
 
 - `ESportsClub.Editor.LegacyPlayerCareerInterviewValidation.Run` 从真实 FFG 胜档进入采访，实点三套回答路径、逐题重载、验证粉丝 300／100 或压力 30→90，以及次日工资 4600／4600／4500G 和训练回执。压力测试先完成两场周末天梯。
-- `LegacyPlayerCareerAprilValidation.Run` 从实际 FFG 胜利档继续，覆盖三场特训、直播的奖励与读档。使用原始队伍跑完 4 月 29 日败局并从赛前重试，编辑器专项用同一生涯此前 FFG 的有效胜局赛果测试胜利回执、500G 奖金、聚餐关系值和 4 月 30 日读档。CrazyPink 原阵容的实际胜局仍待复验。
+- `LegacyPlayerCareerAprilValidation.Run` 从 FFG 胜利档验证 4 月 29 日 CrazyPink 败局重试和实战胜局。全队控制配置 15、种子 1831693190，在第 779 步拆毁对方基地，结算 500G、城市 16 强和聚餐关系后读回 4 月 30 日。后续部分专项仍使用独立的 FFG 胜后夹具。
 - `LegacyPlayerCareerMayValidation.Run` 从 4 月底继续，验证独立采访、原天梯目标、新对手的原生训练赛、五月特训、笔试满分和零分分支，以及读档继续至 5 月 10 日。
-- `LegacyPlayerCareerMayKnockoutValidation.Run` 验证 5 月 10 日旧训练格式可跨日，按原 KingBilil 阵容跑完正式 BO1 的败局并重试。胜利回执、关系奖励和 5 月 14 日推进沿用已实证的 FFG 终局作独立夹具。KingBilil 原阵容的实战胜局仍待核验。用本人 Lv.16、队友 Lv.6 的验证档完成 276 场原生 BO1，覆盖换位、自定义禁选、不同模拟种子和 FFG 合法所得点数；当次最佳击杀比为 6–9。
+- `LegacyPlayerCareerMayKnockoutValidation.Run` 验证 5 月 10 日旧训练格式可跨日，按原 KingBilil 阵容跑完正式 BO1 的败局并重试。胜利回执、关系奖励和 5 月 14 日推进沿用已实证的 FFG 终局作独立夹具。早期本人 Lv.16、队友 Lv.6 验证档完成 276 场，最佳击杀比 6–9。
+- `LegacyPlayerCareerLiveValidation.RunCityRoute` 从 FFG、CrazyPink 实战胜利继续，连续 13 晚打友谊赛并分配 48 点团战。本人 Lv.17、队友 Lv.9 的队伍以 11–9 赢下 KingBilil，种子 482084547。验证 500G 单次结算，再打 13 场友谊赛，读回 5 月 27 日 ACGame 赛前。
 - `ESportsClub.Editor.LegacyCareerChessTalentValidation.Run` 验证五项天赋数值、精神储备和行动顺序。资格赛专项在真实胜负对局中观察到 AI 施放，`LegacyCareerChessViewValidation.Run` 实点天赋按钮与目标棋格。
 
 - `LegacyPlayerCareerAbilityAllocationValidation.Run` 验证训练和天梯真实跨级、后续正式赛回执、读档和能力点扣减。后续正式赛的胜回执沿用已实证的 FFG 终局夹具。采访与工资 Play Mode 专项从正常入口读回待分配训练档，并实点原面板完成加点。
@@ -86,7 +113,9 @@
 - `LegacyPlayerCareerMayAcGameValidation.Run` 从 5 月 19 日旧格式存档继续，覆盖两个训练奖励、第二场直播的练习与三种演出结算、原 ACGame 阵容、实际 BO1 败局和重试。模拟种子 752298621 触发八场棋盘遭遇，红方拆毁基地取胜。胜回执沿用已实证的 FFG 终局夹具，验证 500G、关系奖励与 5 月 28 日读档。ACGame 原阵容的实战胜局仍待核验。棋盘天赋专项另外检验了 ACGame 三项新增天赋的命中、消费、位移和击杀条件。 采访与工资 Play Mode 专项也实点了第二场直播回执和 ACGame 阵容，验证读档回到正确的赛前阶段。
 
 - `LegacyPlayerCareerJuneValidation.Run` 从 5 月 28 日旧字段档开始，验证第四次采访、6 月 1 日原天梯和友谊赛、第二次笔试的高低分、IBOX 正式赛及两条午餐。原 IBOX 赛用种子 138080317 完成八场棋盘遭遇，红方拆基地胜。6 月 11 日延续使用已核实的 FFG 终局验证胜后回执，IBOX 实战胜局仍待核验。原两套高级训练计划的奖励路径采用有效积分历史夹具验证。
+- `LegacyPlayerCareerJuneValidation.Run` 还从缺少新增字段的 6 月 11 日存档继续，验证第五次采访、Dig_15–18 两套受益人、工资、第三次直播和 LG 原阵容。实战败局及重试通过，500G、城市冠军和结局选项由胜后样本覆盖。Play Mode 通过直播奖励、LG 名单确认及重载。
+
 ## 待迁移
 
-- 6 月 12 日起的赛历待迁移。Steam 发行表已核到 6 月 12 日第五次采访、13–23 日的 `Dig_15` 至 `Dig_18`、16 日工资、20 日第三场直播，以及 24 日对 Team_B006（LG）的 BO1 和赛后对白。其余自由时间场景仍待迁移。其他尚未用到的高级专属天赋与前期部分奖励训练方案仍待迁移。运行包 4 月 12 日和 14 日的附加晨练对白仍待补齐。
+- ACGame、IBOX 和 LG 的自然胜局仍待核验。其余自由时间场景仍待迁移。其他尚未用到的高级专属天赋与前期部分奖励训练方案仍待迁移。运行包 4 月 12 日和 14 日的附加晨练对白仍待补齐。
 - 采访引起的社交升级通知、其余棋盘天赋、后续天梯训练方案、局内棋步存档和时间上限终局的完整 UI 对照仍待迁移。天梯中途读档从同一种子重开。

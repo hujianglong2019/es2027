@@ -98,3 +98,7 @@ Unity 6 `ValidateRetirementEndFlows` 验证亚洲乙级首季亚军按上级联�
 - 投掷物现阶段可购买并计入装备，投掷行为与闪光、烟雾、高爆实战效果仍待迁移。C4 安拆进度视觉、安拆开始音效和换弹音效也尚待补齐。
 - 原行为树的其余战斗与走位分支、购买后投掷物的实际路线和物理行为。
 - 原 Unity 5 真实对局的同种子逐 tick 对照；专项当前验证 Unity 6 同输入重放一致性。
+
+## V1 固定录像回归
+
+`LegacyOpeningFpsReplayValidation.RunArchivedMirage` 直接读取 `Assets/Editor/mirage-v1.json`，固定 102729 种子、地图 3、4 条指令、16–13、1681 步和摘要 `EBE4F64BA51A723B`。已并入 `LegacyOpeningFpsReplayValidation.Run`。变更规则后仍需用此独立文件验收。详见[核验记录](../unity6-jun24-validation.md)。
