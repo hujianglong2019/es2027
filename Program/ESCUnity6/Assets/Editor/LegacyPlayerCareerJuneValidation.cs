@@ -196,6 +196,16 @@ namespace ESportsClub.Editor
             int money = Read<int>(career, "Money");
             int initialFans = Read<int>(career, "CareerFans");
             string weekend = File.ReadAllText(path);
+            for (int variant = 1; variant <= 5; variant++)
+            {
+                Reach(path, ref career, interview, $"interview:{variant}:start", previewInterview: variant);
+                Reach(path, ref career, interview, "calendar:noon:transition", previewInterview: variant);
+                Require(Read<int>(career, "CareerFans") == initialFans + 300,
+                    $"Preview answers failed for June interview {variant} after reload.");
+                File.WriteAllText(path, weekend);
+                career = Reload(path);
+            }
+            Debug.Log("All five June interview variants awarded 300 fans with the preview answers.");
             Reach(path, ref career, interview, "calendar:noon:transition", alternateJune: true);
             Require(Read<int>(career, "CareerFans") == initialFans, "The low interview branch must not grant new fans.");
             Reach(path, ref career, matchDay, final + "morning:6", alternateJune: true);
@@ -484,7 +494,7 @@ namespace ESportsClub.Editor
 
         internal static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false,
             bool avoidLunchRelations = false, bool alternateJune = false, bool invest = false, bool rest = false,
-            bool useEarnedPlans = false)
+            bool useEarnedPlans = false, int previewInterview = 0)
         {
             for (int step = 0; step < 800; step++)
             {
@@ -507,7 +517,7 @@ namespace ESportsClub.Editor
                             case "QualifierAllocatePoints": Do(career, "TryFinishQualifierAllocation", new int[5]); break;
                             case "CareerCalendarTransition":
                                 if (id == "calendar:day:transition" && Read<DateTime>(career, "Date").Day is 29 or 12)
-                                    SeedInterview();
+                                    SeedInterview(previewInterview == 0 ? 3 : previewInterview);
                                 Do(career, "TryContinueCareerCalendarTransition");
                                 break;
                             case "TrainingPlan":
@@ -525,9 +535,8 @@ namespace ESportsClub.Editor
                                 int choice = 0;
                                 if (id.StartsWith("interview:", StringComparison.Ordinal) &&
                                     Read<string[]>(Read<object>(career, "Node"), "choices") is { Length: > 0 })
-                                    choice = 1;
-                                if (alternateJune && id.StartsWith("interview:", StringComparison.Ordinal))
-                                    choice = 0;
+                                    choice = previewInterview == 0 ? (alternateJune ? 0 : 1) :
+                                        LegacyCareerPreviewValidation.BestInterviewAnswer(Read<int[]>(Read<object>(career, "Node"), "scoreDelta"));
                                 if (alternateJune && id.StartsWith("may:training:", StringComparison.Ordinal) &&
                                     Read<string[]>(Read<object>(career, "Node"), "choices") is { Length: 2 })
                                     choice = 1;
@@ -546,12 +555,12 @@ namespace ESportsClub.Editor
             throw new InvalidOperationException($"Could not reach {target} on {day:MM/dd}.");
         }
 
-        private static void SeedInterview()
+        private static void SeedInterview(int variant)
         {
             int seed = Enumerable.Range(1, 100).First(i =>
             {
                 UnityEngine.Random.InitState(i);
-                return UnityEngine.Random.Range(1, 51) is >= 21 and <= 30;
+                return (UnityEngine.Random.Range(1, 51) - 1) / 10 + 1 == variant;
             });
             UnityEngine.Random.InitState(seed);
         }

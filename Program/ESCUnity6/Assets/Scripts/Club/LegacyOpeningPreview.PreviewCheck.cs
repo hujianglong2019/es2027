@@ -11,8 +11,16 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
-    public static class LegacyRegistrationValidation
+    public static class LegacyCareerPreviewValidation
     {
+        // The high-reward route must follow the current question, not a fixed button index.
+        public static int BestInterviewAnswer(int[] scores)
+        {
+            if (scores == null || scores.Length == 0)
+                throw new InvalidOperationException("Missing interview choice scores.");
+            return Array.IndexOf(scores, scores.Max());
+        }
+
         // InputField.text can reach the save while the label has no visible geometry.
         public static void CheckText(InputField field, string value)
         {
@@ -171,8 +179,8 @@ namespace ESportsClub.Club
                 nameField.text = "林舟";
                 idField.text = "Pilot";
                 yield return null;
-                LegacyRegistrationValidation.CheckText(nameField, "林舟");
-                LegacyRegistrationValidation.CheckText(idField, "Pilot");
+                LegacyCareerPreviewValidation.CheckText(nameField, "林舟");
+                LegacyCareerPreviewValidation.CheckText(idField, "Pilot");
                 Debug.Log($"Registration text rendered at {Screen.width}x{Screen.height}.");
                 press("Create Player Career Player");
                 yield return null;
@@ -283,7 +291,9 @@ namespace ESportsClub.Club
                     "PracticeDuty" or "PracticeTalents" => "Continue Player Career Preparation",
                     "PracticeTactics" => "Start Player Career Practice Match",
                     "PracticeResult" => "Confirm Player Career Match Result",
-                    _ when career.IsInterviewNarrative => choices ? "Player Career Interview Answer 1" : "Advance Player Career Interview",
+                    _ when node is LegacyPlayerCareer.InterviewNode question && choices =>
+                        "Player Career Interview Answer " + LegacyCareerPreviewValidation.BestInterviewAnswer(question.scoreDelta),
+                    _ when career.IsInterviewNarrative => "Advance Player Career Interview",
                     _ when career.IsAprilNarrative => choices ? "Player Career April Choice " + (node.id == "may:june:live:10" ? 1 : 0) :
                         "Advance Player Career April Story",
                     _ when career.IsQualifierNarrative => "Advance Player Career Qualifier Story",

@@ -220,6 +220,16 @@ namespace ESportsClub.Club
 
         internal void ConfirmPreparationFromKeyboard()
         {
+            if (playerForm.gameObject.activeInHierarchy || teamForm.gameObject.activeInHierarchy)
+            {
+                // Let the IME and the position list consume Return before submitting the form.
+                if (!string.IsNullOrEmpty(Input.compositionString) || playerPosition.transform.Find("Dropdown List") != null)
+                    return;
+                var confirm = playerForm.gameObject.activeInHierarchy ? createPlayer : createTeam;
+                if (confirm.isActiveAndEnabled && confirm.IsInteractable())
+                    confirm.onClick.Invoke();
+                return;
+            }
             if (qualifierPoints?.TryConfirm() != true && qualifierStory?.TryConfirm() != true &&
                 research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
                 eveningOpponents?.TryConfirm() != true && eveningCoach?.TryConfirm() != true &&

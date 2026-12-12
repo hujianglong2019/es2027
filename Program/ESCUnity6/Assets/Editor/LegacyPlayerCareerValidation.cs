@@ -183,11 +183,23 @@ namespace ESportsClub.Editor
                 {
                     var field = Control<InputField>(fieldName);
                     field.text = value;
-                    LegacyRegistrationValidation.CheckText(field, value);
+                    LegacyCareerPreviewValidation.CheckText(field, value);
                 }
+                void SubmitRegistration() => InvokeRegionalCup(ReadRegionalCup(host, "playerCareer"), "ConfirmPreparationFromKeyboard");
                 CheckRegistrationText("Player Career Name", "林舟");
+                SubmitRegistration();
+                Require(Directory.GetFiles(directory, "legacy-player-career.*.json").Length == 0,
+                    "Return must not submit a registration with a missing ID.");
                 CheckRegistrationText("Player Career ID", "Pilot");
-                Click("Create Player Career Player");
+                position.Show();
+                SubmitRegistration();
+                Require(Directory.GetFiles(directory, "legacy-player-career.*.json").Length == 0,
+                    "Return in the position list must not create a player.");
+                position.Hide();
+                float deadline = Time.realtimeSinceStartup + 3f;
+                while (position.transform.Find("Dropdown List") != null && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                SubmitRegistration();
 
                 string playerFile = Directory.GetFiles(directory, "legacy-player-career.*.json").Single();
                 string slot = File.ReadAllText(playerFile);
@@ -206,7 +218,7 @@ namespace ESportsClub.Editor
                 for (int i = 0; i < 12; i++) Click("Advance Player Career Story");
                 CheckRegistrationText("Player Career Team Name", "New Five");
                 Click("Select Player Career Team Logo 3");
-                Click("Create Player Career Team");
+                SubmitRegistration();
                 for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
                 yield return null;
 
