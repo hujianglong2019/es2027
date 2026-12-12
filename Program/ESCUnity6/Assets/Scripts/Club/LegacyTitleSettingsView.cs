@@ -54,6 +54,13 @@ namespace ESportsClub.Club
         internal static float EffectVolume => ReadSettings().Sound;
         internal static float MusicVolume => ReadSettings().Music;
 
+        // Unity applies command-line display options before the title scene opens. Keep
+        // that display for the session until the player explicitly confirms new settings.
+        private static bool useLaunchDisplay = Array.Exists(Environment.GetCommandLineArgs(), arg =>
+            string.Equals(arg, "-screen-fullscreen", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(arg, "-screen-width", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(arg, "-screen-height", StringComparison.OrdinalIgnoreCase));
+
         internal static void ApplyStored() => ReadSettings().Apply();
 
         internal static void SetTitleAudioActive(bool active)
@@ -248,6 +255,7 @@ namespace ESportsClub.Club
 
         private void Confirm()
         {
+            useLaunchDisplay = false;
             draft.Apply();
             LegacyTitleGameSettings.Store(currency, dateOrder, autoSaveFrequency, tutorialEnabled);
             PlayerPrefs.SetString(SettingsKey, JsonUtility.ToJson(draft));
@@ -293,6 +301,12 @@ namespace ESportsClub.Club
                 {
                     settings = new Settings();
                 }
+            }
+            if (!Application.isEditor && useLaunchDisplay)
+            {
+                settings.FullScreen = Screen.fullScreen;
+                settings.Width = Screen.width;
+                settings.Height = Screen.height;
             }
             settings.Normalize();
             return settings;
