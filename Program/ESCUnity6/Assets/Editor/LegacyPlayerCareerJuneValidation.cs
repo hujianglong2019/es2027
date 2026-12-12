@@ -65,7 +65,11 @@ namespace ESportsClub.Editor
                 var friendly = Invoke(Qualifier, "OpenMatch", career, friendlySeed);
                 var friendlyInput = Read<LegacyOpeningMobaMatchInput>(friendly, "Input");
                 Require(friendlyInput.Opponent.TeamId == 107 && Read<IReadOnlyList<int>>(friendly, "OpponentLevels")
-                    .SequenceEqual(Enumerable.Repeat(25, 5)), "GoAway must enter the original native match at level 25.");
+                    .SequenceEqual(Enumerable.Repeat(25, 5)), "GoAway must use the current project roster at level 25.");
+                var field = Read<LegacyMobaBattlefield>(friendly, "Battlefield");
+                Require(field.GetPlayers(1).Cast<LegacyMobaHeroActor>().All(actor =>
+                    actor.Spirit == 50 && actor.SpiritLimit == 50 && actor.Stress == 0 && actor.StressLimit == 90),
+                    "June friendly opponents must use the configured limits at kickoff.");
                 var (friendlyEvents, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(friendly);
                 Require(friendlyEvents.Count > 0, "The new friendly opponent must play actual chess encounters.");
                 Do(career, "RecordPracticeResult", friendly);

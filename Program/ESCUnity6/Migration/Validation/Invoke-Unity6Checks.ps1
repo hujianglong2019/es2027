@@ -66,6 +66,7 @@ try {
         [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
     }
     if ($Suite -in 'All','Domain') {
+        Invoke-Es2027UnityCheck LegacyCareerEveningPracticeSimulationValidation.Run 'Evening team 103 verified:'
         Invoke-Es2027UnityCheck LegacyPlayerCareerEveningPracticeValidation.RunMixed 'Ladder stress 42/80/81 and mixed match reload passed.'
         Invoke-Es2027UnityCheck LegacyPlayerCareerAprilValidation.Run 'CrazyPink live victory:'
         Invoke-Es2027UnityCheck LegacyPlayerCareerJuneValidation.Run 'Six ladder training plans and mixed legacy/release XP passed.'

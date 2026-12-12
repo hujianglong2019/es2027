@@ -83,10 +83,8 @@ namespace ESportsClub.Club
                     name = member.name, nickname = member.nickname, portrait = "PlayerCareer/Training/blackRoleHead",
                     ability = member.baseAbility.Select((value, index) =>
                         value + member.addAbilityPerLevel[index] * (member.level - 1)).ToArray(),
-                    spirit = MaySource.Value.practiceTeams.Any(source => source.id == team.id)
-                        ? member.spiritBase + member.spiritPerLevel * (member.level - 1) : 0,
-                    stressLimit = MaySource.Value.practiceTeams.Any(source => source.id == team.id)
-                        ? member.stressBase + member.stressPerLevel * (member.level - 1) : 0,
+                    spirit = member.spiritBase + member.spiritPerLevel * (member.level - 1),
+                    stressLimit = member.stressBase + member.stressPerLevel * (member.level - 1),
                     skills = member.skills
                 }).ToArray()
             });

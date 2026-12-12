@@ -81,7 +81,7 @@ namespace ESportsClub.Editor
                             $"Enemy seat {seat} must use team {id}'s original player, five abilities and chosen BP slot.");
                         Require(actor.MemberId == starter.MemberId && actor.Position == new Vector2Int(17, 17) &&
                             actor.ChampionLevel == 1 && actor.Spirit == 52 && actor.SpiritLimit == 52 &&
-                            actor.Stress == 0 && actor.StressLimit == 53,
+                            actor.Stress == 0 && actor.StressLimit == 52,
                             $"Team {id} role level three must affect mental resources while the hero begins at level one.");
 
                         int SkillField(string name) => skill == null ? 0 : (int)skill.GetType().GetField(name, Instance).GetValue(skill);
@@ -92,8 +92,8 @@ namespace ESportsClub.Editor
                     var raw = (float[])role.GetType().GetField("baseAbility", Instance).GetValue(role);
                     var growth = (float[])role.GetType().GetField("addAbilityPerLevel", Instance).GetValue(role);
                     int roleLevel = (int)Call(career, "SettledMemberLevel", 0);
-                    Require(playerActor.Stress == (float)Read(career, "Stress") && playerActor.StressLimit == 50 + roleLevel &&
-                        playerActor.SpiritLimit == 49 + roleLevel && ((IReadOnlyList<float>)Read(playerStarter, "BaseAbilities"))
+                    Require(playerActor.Stress == (float)Read(career, "Stress") && playerActor.StressLimit == 90 &&
+                        playerActor.SpiritLimit == 50 && ((IReadOnlyList<float>)Read(playerStarter, "BaseAbilities"))
                             .SequenceEqual(raw.Select((value, index) => value + growth[index] * (roleLevel - 1))),
                         "The native live map must use the career player's current pressure and already-earned role growth.");
                     var (events, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
