@@ -137,11 +137,15 @@ namespace ESportsClub.Editor
                 "All five original questions must save and continue to noon.");
         }
 
-        private static void Reach(string path, ref object career, DateTime day, string destination, int interviewAnswer = 0)
+        private static void Reach(string path, ref object career, DateTime day, string destination, int interviewAnswer = 0) =>
+            ReachWithAllocation(path, ref career, day, destination, interviewAnswer, false);
+
+        internal static void ReachWithAllocation(string path, ref object career, DateTime day, string destination,
+            int interviewAnswer, bool invest)
         {
             for (int step = 0; step < 400; step++)
             {
-                if (LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career))
+                if (LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career, invest))
                     continue;
                 DateTime date = Read<DateTime>(career, "Date");
                 string id = Node(career, "id"), action = Node(career, "action");

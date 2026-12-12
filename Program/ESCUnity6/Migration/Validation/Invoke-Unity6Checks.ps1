@@ -1,13 +1,15 @@
 [CmdletBinding()]
 param(
     [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe',
-    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Build','All')]
+    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','Build','All')]
     [string]$Suite = 'Domain',
     [string]$Inputs,
     [ValidateSet('CrazyPink','KingBilil','ACGame','IBOX','LG')][string]$Team,
     [ValidateRange(1,10000)][int]$First = 1,
     [ValidateRange(1,10000)][int]$Trials = 16,
-    [switch]$Focus
+    [ValidateCount(1,6)][int[]]$Bans,
+    [switch]$Focus,
+    [switch]$Invest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,6 +46,8 @@ $settings = @{
     ES2027_LIVE_FIRST = [string]$First
     ES2027_LIVE_TRIALS = [string]$Trials
     ES2027_LIVE_FOCUS = [string][int]$Focus.IsPresent
+    ES2027_LIVE_BANS = $Bans -join ','
+    ES2027_TRAIN_INVEST = [string][int]$Invest.IsPresent
 }
 $previous = @{}
 try {
@@ -69,12 +73,17 @@ try {
         Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.CaptureInputs 'June 12-24 verified'
         (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.CaptureInputs.log') -Pattern '^Career validation inputs:').Line
     }
+    if ($Suite -in 'All','Route') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunCityRoute 'City route passed through KingBilil.'
+        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunCityRoute.log') -Pattern '^City route passed|^PAYOUT ').Line
+    }
     if ($Suite -eq 'Training') {
-        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunMayTraining 'Full April 30 to May 13 friendly training path passed'
-        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunMayTraining.log') -Pattern '^May training inputs:').Line
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunTraining 'Friendly training path passed:'
+        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunTraining.log') -Pattern '^Training inputs:').Line
     }
     if ($Suite -eq 'Live') {
-        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.Run 'winner=0'
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.Run 'reload passed'
+        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.Run.log') -Pattern '^Live match results:|^PAYOUT ').Line
     }
     if ($Suite -in 'All','Build') {
         Invoke-Es2027UnityCheck LegacyOpeningWindowsBuild.Run 'Windows x64 club build succeeded'

@@ -12,7 +12,9 @@ namespace ESportsClub.Editor
         private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         private static readonly Type Qualifier = typeof(LegacyPlayerCareerQualifierValidation);
 
-        internal static bool DismissSettlementAllocation(object career)
+        internal static bool DismissSettlementAllocation(object career) => SettleAllocation(career, false);
+
+        internal static bool SettleAllocation(object career, bool invest)
         {
             if (!Read<bool>(career, "HasPendingSettlementAllocation"))
                 return false;
@@ -20,7 +22,20 @@ namespace ESportsClub.Editor
                 Do(career, "Advance", 0);
             if (Node(career, "action") == "SettlementLevelUp")
                 Do(career, "Advance", 0);
-            Do(career, "TryFinishQualifierAllocation", new int[5]);
+            var points = new int[5];
+            if (invest)
+            {
+                int available = Read<int>(career, "AvailableAbilityPoints");
+                // Use only earned points and the normal level-up dialog, favouring team fights.
+                foreach (int index in new[] { 1, 0, 3, 4, 2 })
+                {
+                    int room = 100 - (int)(float)Call(career, "CareerBattleAbility", index);
+                    points[index] = Math.Min(available, Math.Max(0, room));
+                    available -= points[index];
+                }
+                Debug.Log($"Training allocation: {string.Join(",", points)}");
+            }
+            Do(career, "TryFinishQualifierAllocation", points);
             return true;
         }
 

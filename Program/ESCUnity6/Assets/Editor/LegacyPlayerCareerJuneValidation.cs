@@ -360,7 +360,8 @@ namespace ESportsClub.Editor
             File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
         }
 
-        private static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false, bool avoidLunchRelations = false, bool alternateJune = false)
+        internal static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false,
+            bool avoidLunchRelations = false, bool alternateJune = false, bool invest = false)
         {
             for (int step = 0; step < 800; step++)
             {
@@ -370,7 +371,7 @@ namespace ESportsClub.Editor
                 try
                 {
                     if (Read<bool>(career, "HasPendingSettlementAllocation"))
-                        Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career), "Ability allocation should complete.");
+                        Require(LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career, invest), "Ability allocation should complete.");
                     else
                         switch (action)
                         {
