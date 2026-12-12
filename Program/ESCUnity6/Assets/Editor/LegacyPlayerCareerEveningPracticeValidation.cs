@@ -20,15 +20,12 @@ namespace ESportsClub.Editor
         private static readonly Type Match = Career.Assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true);
 
         public static void Run() => Run(false);
-        public static void RunMixed() => Run(true);
-
-        public static void RunStress()
+        public static void RunMixed()
         {
             var allowed = Career.GetMethod("HasLadderStressCapacity", Statics);
             Require((bool)allowed.Invoke(null, new object[] { 42f }) && (bool)allowed.Invoke(null, new object[] { 80f }) &&
                 !(bool)allowed.Invoke(null, new object[] { 81f }), "Only stress above 80 should block a ten-point ladder charge.");
-            RunMixed();
-            Debug.Log("Ladder stress 42/80/81 and mixed match reload passed.");
+            Run(true);
         }
 
         private static void Run(bool mixed)
@@ -158,6 +155,7 @@ namespace ESportsClub.Editor
                         Require((float)Property(career, "Stress") + 10f > 90f &&
                             !Call<bool>(career, "TrySelectLadderHero", 28, 183), "Only the real pressure limit may stop the next ladder.");
                     Debug.Log("April 10 mixed ladder and practice: real boards, pending source costs, mid-draft reload, practice pressure, and persistent ladder history passed.");
+                    Debug.Log("Ladder stress 42/80/81 and mixed match reload passed.");
                 }
                 if (!mixed)
                     Debug.Log("April 10 evening practice: all three original lineups, real live wins and losses, draft and receipt reload, cash/XP/first win, and the original opening save passed.");
