@@ -67,6 +67,8 @@ Unity 6 `ESportsClub.Editor.LegacyOpeningFpsLeagueValidation.RunSeason` 跑完 2
 
 Unity 6 `ESportsClub.Editor.LegacyFpsSimulationValidation.RunMaps` 用同一种子在每张图各打两次，逐 tick 重放一致，五图都实际触发击杀、拆包与爆炸。
 
+`0549cf3` 的回放跳转回归先播放到有可见效果，再跳到下一回合。检查已缓存的声音停止、画面特效全部隐藏、跳转不创建新对象，以及回退后能再次播放。原检查按子对象总数判断，首帧已经播出效果时会误报。连续两次 Play Mode 复核通过。
+
 Unity 6 `ESportsClub.Editor.LegacyLeaguePreviewValidation.RunFpsPresentation` 覆盖推进赛历、点原预览、手动禁图、五图卡片的双方实力、鼠标打开选图战术对比和恢复同一选图回合、原刀局击杀及图标、手动改选 CT 或 T、AI 锁定与倒计时、刀局战术对比停表、首回合发枪、结算、801 历史和存档回放。
 
 同一 Play Mode 还核对实际首回合武器与胜方音效、正常播放与跳转的区别，读取 GPU 上 320×240 的实际模糊纹理，并实点验收结算按钮与继续后的资源释放。旧 Mirage 录像仍是 16–13、1,681 步和摘要 `EBE4F64BA51A723B`。

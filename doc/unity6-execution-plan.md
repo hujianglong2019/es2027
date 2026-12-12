@@ -2,13 +2,13 @@
 
 制定于 2026-12-12，基于 `origin/main` 的 `3a18f0c` 和 [6 月 11 日试玩版交接](unity6-stage-handoff.md)。下文 4–6 月的日期均为游戏内 2017 年日期。任务框记录本计划的执行情况，已有成果及其证据保留在[模块文档](README.md)。
 
-**执行进度（2026-12-12）**　已提交开发版 `a326de4`，含 6 月 12–24 日、CrazyPink 和 KingBilil 连续实战胜局、FPS V1 录像样本及启动显示修正。参见[核验记录与复跑脚本](unity6-jun24-validation.md)。A2 尚缺独立包内三模式的完整操作，B5 已通过 2/5，B6 暂缓。下表勾选表示已有对应实现及专项记录，原版实机对照和全流程验收单独记录。
+**执行进度（2026-12-12）**　开发版 `0549cf3` 已从 FFG 胜档连续赢下 CrazyPink、KingBilil、ACGame 和 IBOX，并可读回 6 月 24 日 LG 赛前。六套天梯训练、压力上限和午休结算已修正。见[本轮结果与复跑方法](unity6-career-followup.md)和[首轮核验](unity6-jun24-validation.md)。B5 在工程配置下已取得 4/5 场自然胜局。对照 Steam 包发现 12 支队伍的等级存在差异，仍需做版本兼容。A2 尚缺独立包内三模式的完整操作，B6 暂缓。下表勾选表示已有对应实现及专项记录，原版实机对照和全流程验收单独记录。
 
 **下一个交付目标是 `unity6-jun24-preview`。** 玩家从正式菜单载入 6 月 11 日旧档，完成采访、特训、工资、直播和 LG 正赛。胜后到达原版第 1 章结局菜单，败后能重试。退出游戏再读档，奖励和关系变化只发生一次。
 
 ## 1. 从哪里开始
 
-先执行 `-Suite Route` 复原 ACGame 赛前档，比较训练队选择、英雄技巧和阵容，再向后验证 IBOX 和 LG。同时补 A2 独立包三模式存读档。B4、B5 及独立包验收全部通过后才能发布 B6。FPS 规则变更前先留存 C1 的 V1 样本。
+先按[阵容对照](unity6-career-followup.md#阵容对照)保留旧档经验基准，按版本区分队伍配置。执行 `-Suite Route` 复原 LG 赛前档。保留现有阵容与基准，下一步从更早的赛程实际打天梯，比较解锁训练方案后的队友等级、对线经济和团战结果。同步补 A2 独立包三模式存读档。B4、B5 及独立包验收全部通过后才能发布 B6。FPS 规则变更前先留存 C1 的 V1 样本。
 
 | 阶段 | 对应[迁移待办](migration-backlog.md) | 预计投入 | 交付物 |
 | --- | --- | --- | --- |
@@ -19,7 +19,7 @@
 | P4 核心内容补齐 | X01、X03、M04–M05、M07 | A3 后估算 | 原版可达剧情、经理模式和界面覆盖表 |
 | P5 发行候选版 | M06、X04–X05 | 确认发行范围后估算 | 可安装包、存档升级报告和回退方案 |
 
-人日是首轮估算，按单人有效投入计算。P1 的主要不确定项是自然胜局可复现性，完成首轮四场实战后更新估算。2027 年是发行目标，待 A3 明确剩余内容后再排具体日期。
+人日是首轮估算，按单人有效投入计算。P1 的主要不确定项是自然胜局可复现性，四场胜局已复跑，余下 LG 暂按 1–2 人日核对成长和局内差异，胜局时间取决于实测。2027 年是发行目标，待 A3 明确剩余内容后再排具体日期。
 
 ## 2. P0 · 固定可复现的工程基线
 
@@ -42,13 +42,15 @@
 
 ### B5 实战证据表
 
+下表按当前工程的选手和等级记录。75 个位置的成员与 Steam 发行包匹配，部分等级不同。KingBilil、ACGame 和 IBOX 的成绩只证明当前工程可胜。切换配置后重新验证。
+
 | 日期 | 对手 | 现有专项或新增任务 | 验收进度及待补证据 |
 | --- | --- | --- | --- |
 | 4 月 29 日 | CrazyPink | `LegacyPlayerCareerAprilValidation` | 已通过，种子 1831693190，4 月 30 日重载成功 |
 | 5 月 13 日 | KingBilil | `LegacyPlayerCareerMayKnockoutValidation`、`RunCityRoute` | 已通过，种子 482084547，确认 500G 后重载并推进到 5 月 27 日 |
-| 5 月 27 日 | ACGame | `LegacyPlayerCareerMayAcGameValidation` | 自然胜局及续档待补。连续成长档 48 组全自动、160 组自定义禁选均未胜 |
-| 6 月 10 日 | IBOX | `LegacyPlayerCareerJuneValidation` | 自然胜局、500G、两条午餐分支及 11 日读档 |
-| 6 月 24 日 | LG | `LegacyPlayerCareerJuneValidation` | 已验证败局、重试及胜后样本。自然胜局和胜后续档待补 |
+| 5 月 27 日 | ACGame | `LegacyPlayerCareerMayAcGameValidation` | 工程配置已通过，`RunCityRoute` 种子 752298621，12–8 拆基地，确认 500G 后读回并继续至 IBOX |
+| 6 月 10 日 | IBOX | `LegacyPlayerCareerJuneValidation` | 工程配置已通过，`RunCityRoute` 种子 743183925，11–9 拆基地，确认 500G 后继续至 LG。两条午餐选项另用剧情样本验证 |
+| 6 月 24 日 | LG | `LegacyPlayerCareerJuneValidation` | 已验证败局、重试及胜后样本。连续成长档已到达 6 月 24 日，决赛前压力可降至 0。仍缺自然胜局和胜后续档 |
 
 每场保存赛前档、合法成长路径、双方首发、BP、天赋、战术、随机种子、关键操作、终局步数、胜方、结束原因及结算前后数值。现有 `WriteWinReceipt` 复用 FFG 终局，可继续验证剧情分支，不能计入自然胜局。找不到胜局时记录尝试次数、输入范围和失败分布，逐项核对原版成长、阵容和模拟规则，保持该项未通过。
 
@@ -76,7 +78,7 @@
 
 ## 7. 如何复跑与交付
 
-建议优先使用[已入库的 PowerShell 脚本](../Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1)，参数与用例见[复跑说明](unity6-jun24-validation.md#复跑)。以下为手动调用示例。
+建议优先使用[已入库的 PowerShell 脚本](../Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1)，参数与用例见[生涯复跑说明](unity6-career-followup.md#复跑)。以下为手动调用示例。
 
 在仓库根目录打开 PowerShell，关闭占用同一工程的 Unity 实例。按本机安装位置设置 `$unity`。以下示例使用新目录保存日志与构建，不覆盖旧包。编辑器同步专项使用 `-quit`，进入 Play Mode 的 `LegacyLeaguePreviewValidation` 由脚本完成后自行退出。
 
@@ -121,5 +123,6 @@ try {
 | A1 | 开发 / 2026-12-12 | eae6284 | 独立检出、目录及资源核对 | 已核对 | [基线](unity6-jun24-validation.md) | 通过，CrashSight 留待 F1 |
 | A2、A3 | 开发 / 2026-12-12 | a326de4 | 旧格式样本、发行表、标题与本地存档槽 | 日程核对和专项通过，独立包窗口启动成功 | [事件表](modules/player-career.md#6-月-1224-日日程与存档) | A2 仍需在独立包完整退出并重载三模式 |
 | B1–B4 | 开发 / 2026-12-12 | 5f0d3e8 | 6 月 11 日旧格式测试档 | 推进至 LG 正赛。败局可重试，胜后样本到达章节结局 | [生涯](unity6-jun24-validation.md#生涯事件范围) | 已完成专项，LG 自然胜局另见 B5 |
-| B5 | 开发 / 2026-12-12 | a326de4 | 4 月真实胜局、26 场友谊赛 | 连胜 CrazyPink 和 KingBilil，复现 ACGame 赛前 | [实战](unity6-jun24-validation.md#可复跑的比赛结果) | 尚缺 ACGame、IBOX、LG。B6 暂缓 |
+| B5 | 开发 / 2026-12-12 | a326de4 | 4 月真实胜局、26 场友谊赛 | 连胜 CrazyPink 和 KingBilil，复现 ACGame 赛前 | [实战](unity6-jun24-validation.md#可复跑的比赛结果) | 首轮结果，后续见下行 |
+| B5 | 开发 / 2026-12-12 | 82beb3d | 赛前实战、技巧研发、午休和旧档训练回执 | 工程配置连续赢至 IBOX，重载至 6 月 24 日 | [后续核验](unity6-career-followup.md) | 缺 LG 实胜，先做队伍配置版本兼容。B6 暂缓 |
 | C1 | 开发 / 2026-12-12 | 5f0d3e8 | 固定 Mirage V1 录像 | 比分、步数、指令与摘要一致 | [录像](modules/fps-simulation.md) | 通过，C2–C3 待开发 |

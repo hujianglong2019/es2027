@@ -1,8 +1,10 @@
-# 6 月 24 日开发版核验记录
+# 6 月 24 日开发版首轮核验记录
+
+> 以下记录对应 `a326de4`。最新分支已实胜 ACGame 和 IBOX，新增压力与训练用例，见[后续核验](unity6-career-followup.md)。
 
 2026-12-12 · 分支 `development/unity6-jun24` · 起点 `eae6284` · 生涯及录像 `5f0d3e8` · 显示修正 `0446db4` · 连续实战 `a326de4` · Unity 6000.3.30f1
 
-**当前可以从 6 月 11 日的测试档推进到城市决赛。** CrazyPink、KingBilil 已在同一条成长路径连续实战获胜，存档可推进到 ACGame 赛前。ACGame、IBOX 和 LG 仍只有实战败局及胜后剧情样本。尚未完成从新档连续夺冠的验收，暂不发布 `unity6-jun24-preview`。
+**首轮可以从 6 月 11 日的测试档推进到城市决赛。** CrazyPink、KingBilil 已在同一条成长路径连续实战获胜，存档可推进到 ACGame 赛前。ACGame、IBOX 和 LG 仍只有实战败局及胜后剧情样本。尚未完成从新档连续夺冠的验收，暂不发布 `unity6-jun24-preview`。
 
 ## 工程基线
 
@@ -70,7 +72,7 @@ $check = './Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1'
 & $check -Suite Build
 ```
 
-`Route` 可独立从 4 月跑到 5 月 27 日，不调用 `WriteWinReceipt` 生成上述胜局。其输出 `ACGame inputs` 可以直接作为下文的 `<acgame>`。实战搜索单独执行。用 `Inputs` 日志中输出的目录代替 `<inputs>`，用 `Training` 日志中的目录代替 `<trained>`。指定范围内未找到胜局时 `Live` 以非零状态退出，检查日志的 `LIVE` 行。每组日志记录双方位置、成员、等级、英雄、天赋、技巧、职责、禁选、战术、种子和终局。首个胜局保留赛前文件、待确认回执和确认后的存档。不要指向个人存档目录。
+`a326de4` 的 `Route` 可独立从 4 月跑到 5 月 27 日，不调用 `WriteWinReceipt` 生成上述胜局。其输出 `ACGame inputs` 可以直接作为下文的 `<acgame>`。实战搜索单独执行。用 `Inputs` 日志中输出的目录代替 `<inputs>`，用 `Training` 日志中的目录代替 `<trained>`。指定范围内未找到胜局时 `Live` 以非零状态退出，检查日志的 `LIVE` 行。每组日志记录双方位置、成员、等级、英雄、天赋、技巧、职责、禁选、战术、种子和终局。首个胜局保留赛前文件、待确认回执和确认后的存档。不要指向个人存档目录。
 
 ```powershell
 & $check -Suite Inputs
