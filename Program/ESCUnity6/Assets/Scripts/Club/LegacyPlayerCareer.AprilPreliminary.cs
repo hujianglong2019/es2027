@@ -31,7 +31,7 @@ namespace ESportsClub.Club
 
         private static readonly StoryNode[] AprilPrelimMatchNodes = CreateScheduledMatchNodes(AprilPrelimPrefix);
 
-        private static StoryNode[] CreateScheduledMatchNodes(string prefix) => new[]
+        private static StoryNode[] CreateScheduledMatchNodes(string prefix, string win = null) => new[]
         {
             PracticeNode("lineup", "PracticeLineup", "preferences", prefix),
             PracticeNode("preferences", "PracticePreferences", "draft", prefix),
@@ -40,7 +40,7 @@ namespace ESportsClub.Club
             PracticeNode("talents", "PracticeTalents", "tactics", prefix),
             PracticeNode("tactics", "PracticeTactics", "chess", prefix),
             PracticeNode("chess", "PracticeChess", "result", prefix),
-            PracticeNode("result", "PracticeResult", "win:6", prefix)
+            PracticeNode("result", "PracticeResult", win == null ? "win:6" : win[prefix.Length..], prefix)
         };
 
         private static bool IsAprilPrelimMatchNode(string node) =>

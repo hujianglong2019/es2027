@@ -60,18 +60,21 @@ namespace ESportsClub.Club
 
         private static bool IsInterviewNode(string node) => node.StartsWith("interview:", StringComparison.Ordinal);
         private static bool IsSalaryNode(string node) => node.StartsWith("salary:", StringComparison.Ordinal);
-        private static bool IsInterviewDay(int day) => day is InterviewDayOffset or MayInterviewDay or MaySecondInterviewDay or JuneInterviewDay;
-        private static bool IsSalaryDay(int day) => day is SalaryDayOffset or MaySalaryDay;
+        private static bool IsInterviewDay(int day) => day is InterviewDayOffset or MayInterviewDay or MaySecondInterviewDay or JuneInterviewDay or FinalInterviewDay;
+        private static bool IsSalaryDay(int day) => day is SalaryDayOffset or MaySalaryDay or JuneSalaryDay;
 
         internal bool IsInterviewNarrative => Node is InterviewNode || IsSalaryNode(Node.id);
         internal int CareerFans => TotalCareerFans(current);
-        internal int CareerSalary => CareerDayOffset == MaySalaryDay
+        internal int CareerSalary => CareerDayOffset == JuneSalaryDay
+            ? current.may.june.salaryPaidAmount != 0 ? current.may.june.salaryPaidAmount : SalaryForFans(CareerFans)
+            : CareerDayOffset == MaySalaryDay
             ? current.may.salaryPaidAmount != 0 ? current.may.salaryPaidAmount : SalaryForFans(CareerFans)
             : AprilSalary(current);
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
 
         private static int TotalCareerFans(Checkpoint save) => InterviewReward(save, InterviewDayOffset).Fans +
-            StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans + InterviewReward(save, JuneInterviewDay).Fans;
+            StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans + InterviewReward(save, JuneInterviewDay).Fans +
+            InterviewReward(save, FinalInterviewDay).Fans + StreamFansFor(save.may.june.stream);
 
         private static int SalaryForFans(int fans) => Original.salary +
             Array.FindLastIndex(FanSalaryThresholds, threshold => fans >= threshold) * 100;
@@ -80,7 +83,15 @@ namespace ESportsClub.Club
 
         private static void PayScheduledSalary(ref Checkpoint next)
         {
-            if (next.calendar.dayOffset == MaySalaryDay)
+            if (next.calendar.dayOffset == JuneSalaryDay)
+            {
+                if (next.may.june.salaryPaidAmount == 0)
+                {
+                    next.may.june.salaryFans = TotalCareerFans(next);
+                    next.may.june.salaryPaidAmount = SalaryForFans(next.may.june.salaryFans);
+                }
+            }
+            else if (next.calendar.dayOffset == MaySalaryDay)
             {
                 if (next.may.salaryPaidAmount == 0)
                 {
@@ -100,6 +111,8 @@ namespace ESportsClub.Club
                 return ref save.may.interview;
             if (day == MaySecondInterviewDay)
                 return ref save.may.secondInterview;
+            if (day == FinalInterviewDay)
+                return ref save.may.june.finalInterview;
             return ref save.may.june.interview;
         }
 
@@ -196,7 +209,14 @@ namespace ESportsClub.Club
             if ((IsInterviewNode(save.node) && !IsInterviewDay(day)) ||
                 (IsSalaryNode(save.node) && (!IsSalaryDay(day) || save.node == "salary:pay")) ||
                 !ValidScheduledInterview(save, InterviewDayOffset) || !ValidScheduledInterview(save, MayInterviewDay) ||
-                !ValidScheduledInterview(save, MaySecondInterviewDay) || !ValidScheduledInterview(save, JuneInterviewDay) || save.salaryPaid != SalaryPostedBy(save, SalaryDayOffset))
+                !ValidScheduledInterview(save, MaySecondInterviewDay) || !ValidScheduledInterview(save, JuneInterviewDay) ||
+                !ValidScheduledInterview(save, FinalInterviewDay) || save.salaryPaid != SalaryPostedBy(save, SalaryDayOffset))
+                return false;
+            var june = save.may.june;
+            int fansAtPayday = TotalCareerFans(save) - StreamFansFor(june.stream);
+            if (SalaryPostedBy(save, JuneSalaryDay)
+                    ? june.salaryFans != fansAtPayday || june.salaryPaidAmount != SalaryForFans(fansAtPayday)
+                    : june.salaryPaidAmount != 0 || june.salaryFans != 0)
                 return false;
             return SalaryPostedBy(save, MaySalaryDay)
                 ? save.may.salaryFans >= 0 && save.may.salaryPaidAmount == SalaryForFans(save.may.salaryFans) &&

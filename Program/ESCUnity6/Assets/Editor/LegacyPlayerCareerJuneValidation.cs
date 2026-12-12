@@ -31,6 +31,7 @@ namespace ESportsClub.Editor
             {
                 string path = WriteJuneStartSlot(directory);
                 object career = Reload(path);
+                LegacyPlayerCareerLiveValidation.Capture("May28", path);
                 int fans = Read<int>(career, "CareerFans");
                 int money = Read<int>(career, "Money");
                 var next = Read<object>(career, "UpcomingScoutOpponent");
@@ -87,6 +88,7 @@ namespace ESportsClub.Editor
                 Reach(path, ref career, ExamDay, "calendar:noon:transition", failExam: true);
                 Require(Mathf.Approximately(Experience(career), experience), "Original below-60 result must grant no experience.");
                 Reach(path, ref career, MatchDay, Prefix + "lineup");
+                LegacyPlayerCareerLiveValidation.Capture("IBOX", path);
                 int seed = Prepare(career, path);
                 career = Reload(path);
                 string beforeIBox = File.ReadAllText(path);
@@ -127,6 +129,13 @@ namespace ESportsClub.Editor
                 Reach(path, ref career, MatchDay.AddDays(1), "evening3:free", avoidLunchRelations: true);
                 Require(new[] { 25, 21, 20 }.All(member => (int)Call(career, "JuneIBoxMealRelation", member) == 0) &&
                     Read<int>(career, "Money") == money + 500, "The other original lunch choice must proceed without awarding any relationship.");
+                // Replay the previous preview's June 11 schema, including the original IBOX result.
+                string oldJune = Regex.Replace(File.ReadAllText(path), @",""finalInterview"":\{.*?""preFinalInvested"":\[\]", "");
+                Require(!oldJune.Contains("\"finalInterview\"", StringComparison.Ordinal) &&
+                    !oldJune.Contains("\"lg\"", StringComparison.Ordinal), "The old checkpoint still has city final fields.");
+                File.WriteAllText(path, oldJune);
+                LegacyPlayerCareerLiveValidation.Capture("June11", path);
+                VerifyFinal(path, Reload(path));
                 VerifyAdvancedPlan(directory);
                 Debug.Log($"June old-save, ladder, exam and IBOX verified. Native seed {seed}, {encounters.Count} encounters, " +
                     $"winner side {finish.WinnerSide}, {finish.Reason}. " +
@@ -139,6 +148,109 @@ namespace ESportsClub.Editor
                     File.Delete(file);
                 Directory.Delete(directory);
             }
+        }
+
+        // Shortcuts only the already tested IBOX outcome. All subsequent actions use the normal save store.
+        internal static (string Path, string Live, string Morning) WriteCityFinalSlots(string directory)
+        {
+            string path = WriteJuneStartSlot(directory);
+            var career = Reload(path);
+            Reach(path, ref career, MatchDay, Prefix + "lineup");
+            Prepare(career, path);
+            WriteWinReceipt(path, Reload(path), Prefix + "result");
+            career = Reload(path);
+            Do(career, "ConfirmPracticeResult");
+            career = Reload(path);
+            Reach(path, ref career, MatchDay.AddDays(10), "may:june:live:10");
+            string live = File.ReadAllText(path);
+            Reach(path, ref career, MatchDay.AddDays(14), "may:lg:morning:6");
+            return (path, live, File.ReadAllText(path));
+        }
+
+        private static void VerifyFinal(string path, object career)
+        {
+            const string final = "may:lg:";
+            const string live = "may:june:live:";
+            DateTime interview = MatchDay.AddDays(2), payday = MatchDay.AddDays(6);
+            DateTime stream = MatchDay.AddDays(10), matchDay = MatchDay.AddDays(14);
+            Require(Read<int>(Read<object>(career, "UpcomingScoutOpponent"), "id") == 9906,
+                "LG must replace IBOX in the scout view on June 11.");
+            int money = Read<int>(career, "Money");
+            int initialFans = Read<int>(career, "CareerFans");
+            string weekend = File.ReadAllText(path);
+            Reach(path, ref career, interview, "calendar:noon:transition", alternateJune: true);
+            Require(Read<int>(career, "CareerFans") == initialFans, "The low interview branch must not grant new fans.");
+            Reach(path, ref career, matchDay, final + "morning:6", alternateJune: true);
+            CheckTraining(career, new[] { 1 << 18, 1 << 18, 1 << 20, 1 << 17 });
+            File.WriteAllText(path, weekend);
+            career = Reload(path);
+            Reach(path, ref career, interview, "calendar:noon:transition");
+            int fans = Read<int>(career, "CareerFans");
+            Require(fans == initialFans + 300, "Fifth interview did not post its own +300 fans.");
+            Reach(path, ref career, payday, "salary:morning");
+            Require(Read<int>(career, "Money") == money, "June salary posted too early.");
+            int salary = Read<int>(career, "CareerSalary");
+            Reach(path, ref career, payday, "salary:thanks");
+            Require(Read<int>(career, "Money") == money + salary, "June payroll failed after reload.");
+            Reach(path, ref career, stream, live + "10");
+            string beforeStream = File.ReadAllText(path);
+            float prior = Experience(career);
+            int level = (int)Call(career, "SettledMemberLevel", 0);
+            Reach(path, ref career, stream, "calendar:noon:transition");
+            Require(Mathf.Approximately(Experience(career), prior + .85f * Mathf.CeilToInt(18f * Mathf.Pow(1.1f, level - 1))) &&
+                Read<int>(career, "CareerFans") == fans, "The Steam training route must post 85% of the current level cost exactly once.");
+            File.WriteAllText(path, beforeStream);
+            career = Reload(path);
+            Do(career, "Advance", 1);
+            career = Reload(path);
+            Reach(path, ref career, stream, "calendar:noon:transition");
+            Require(Read<int>(career, "CareerFans") == fans + 120 && Read<int>(career, "Money") == money + salary,
+                "Three normal stream responses must add 120 fans without recalculating the earlier salary.");
+            Reach(path, ref career, matchDay, final + "lineup");
+            CheckTraining(career, new[] { 1, 1, 1, 1 });
+            LegacyPlayerCareerLiveValidation.Capture("LG", path);
+            int seed = Prepare(career, path);
+            career = Reload(path);
+            string prepared = File.ReadAllText(path);
+            var match = Invoke(Qualifier, "OpenMatch", career, seed);
+            var input = Read<LegacyOpeningMobaMatchInput>(match, "Input");
+            Require(input.Opponent.TeamId == 9906 &&
+                input.Opponent.Starters.Select(p => p.MemberId).SequenceEqual(Enumerable.Range(9006001, 5).Select(id => -id)) &&
+                Read<IReadOnlyList<int>>(match, "OpponentLevels").SequenceEqual(Enumerable.Repeat(25, 5)), "Wrong city final lineup.");
+            var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+            var finish = Read<LegacyMobaMatchClock.Finish>(match, "Result");
+            Do(career, "RecordPracticeResult", match);
+            career = Reload(path);
+            if (finish.WinnerSide == 1)
+            {
+                Reach(path, ref career, matchDay, final + "loss:options");
+                Do(career, "TryRetryQualifier");
+                career = Reload(path);
+                Require(Node(career, "id") == final + "morning:6" && Read<int>(career, "Money") == money + salary,
+                    "LG loss should return to the morning with no prize.");
+                File.WriteAllText(path, prepared);
+                career = Reload(path);
+                WriteWinReceipt(path, career, final + "result");
+                career = Reload(path);
+            }
+            Do(career, "ConfirmPracticeResult");
+            career = Reload(path);
+            Reach(path, ref career, matchDay, final + "win:options");
+            Require(Read<int>(career, "Money") == money + salary + 500 && Read<string>(career, "QualifierTitle") == "\u57ce\u5e02\u51a0\u519b",
+                "The city champion must keep the prize and title through END_Choose.");
+            Do(career, "TryRetryQualifier");
+            career = Reload(path);
+            Require(Node(career, "id") == final + "morning:6" && Read<int>(career, "Money") == money + salary,
+                "Returning to the final must not duplicate its settlement.");
+            Debug.Log($"June 12-24 verified, payroll {salary}, stream +120 fans, LG seed {seed}, {encounters.Count} encounters, " +
+                $"side {finish.WinnerSide}, {finish.Reason}, ending from " + (finish.WinnerSide == 0 ? "live victory." : "FFG fixture."));
+        }
+
+        private static void CheckTraining(object career, int[] expected)
+        {
+            var may = Read<object>(Read<object>(career, "current"), "may");
+            Require(Read<int[]>(may, "trainingAwards").Skip(11).SequenceEqual(expected),
+                "Dig_15 through Dig_18 must retain the selected beneficiaries after reload.");
         }
 
         private static void VerifyAdvancedPlan(string directory)
@@ -248,7 +360,7 @@ namespace ESportsClub.Editor
             File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
         }
 
-        private static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false, bool avoidLunchRelations = false)
+        private static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false, bool avoidLunchRelations = false, bool alternateJune = false)
         {
             for (int step = 0; step < 800; step++)
             {
@@ -263,7 +375,7 @@ namespace ESportsClub.Editor
                         switch (action)
                         {
                             case "CareerCalendarTransition":
-                                if (id == "calendar:day:transition" && Read<DateTime>(career, "Date").Day == 29)
+                                if (id == "calendar:day:transition" && Read<DateTime>(career, "Date").Day is 29 or 12)
                                     SeedInterview();
                                 Do(career, "TryContinueCareerCalendarTransition");
                                 break;
@@ -275,6 +387,11 @@ namespace ESportsClub.Editor
                                 int choice = 0;
                                 if (id.StartsWith("interview:", StringComparison.Ordinal) &&
                                     Read<string[]>(Read<object>(career, "Node"), "choices") is { Length: > 0 })
+                                    choice = 1;
+                                if (alternateJune && id.StartsWith("interview:", StringComparison.Ordinal))
+                                    choice = 0;
+                                if (alternateJune && id.StartsWith("may:training:", StringComparison.Ordinal) &&
+                                    Read<string[]>(Read<object>(career, "Node"), "choices") is { Length: 2 })
                                     choice = 1;
                                 if (failExam && action == "MayExamAnswer" || avoidLunchRelations && id == Prefix + "meal:40")
                                     choice = 1;

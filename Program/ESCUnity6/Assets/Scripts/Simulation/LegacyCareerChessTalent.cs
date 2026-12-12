@@ -55,6 +55,10 @@ namespace ESportsClub.Simulation
             new Talent(29003, 50, 1.5f, TalentTarget.AllEnemies, TalentRole.Caster, 0.75f, baseDamage: 30),
             new Talent(40001, 50, 2.5f, TalentTarget.EnemyArea, TalentRole.Caster, 0.8f, area: 1.5f),
             new Talent(49001, 50, 2.5f, TalentTarget.Enemy, TalentRole.Shooter, 0.75f, baseDamage: 30),
+            new Talent(55401, 50, 1f, TalentTarget.EnemyArea, TalentRole.Support, area: 1.5f),
+            new Talent(25401, 50, 1.5f, TalentTarget.EnemyArea, TalentRole.Fighter, 1.2f, baseDamage: 150, area: 1.5f),
+            new Talent(15001, 50, 3f, TalentTarget.Enemy, TalentRole.Assassin, 1.8f, baseDamage: 150),
+            new Talent(45401, 50, 2.5f, TalentTarget.Enemy, TalentRole.Shooter, 1.2f, baseDamage: 300),
             new Talent(59001, 50, 3f, TalentTarget.Enemy, TalentRole.Support)
         }.ToDictionary(talent => talent.Id);
 
@@ -168,7 +172,28 @@ namespace ESportsClub.Simulation
                         recipient.Side, recipient.Participant.Position, recipient.Location, talent.Id, damage, killed);
                 }
 
-            foreach (Actor recipient in targets)
+            if (talent.Id == 25401)
+            {
+                // LaunchSkill resolves a whole area per effect, not all effects per target.
+                foreach (var recipient in targets)
+                    if (TalentSucceeded())
+                        recipient.Action = Mathf.Max(MinimumAction, recipient.Action - score * 5);
+                foreach (int ability in new[] { 1, 4 })
+                    foreach (var recipient in targets)
+                        if (TalentSucceeded())
+                            AddTalentBuff(recipient, new TalentBuff(ability, -score * 5));
+            }
+            else if (talent.Id == 55401)
+            {
+                foreach (var recipient in targets)
+                {
+                    float chance = score * .06f + ((int)caster.Participant.Consciousness -
+                        (int)recipient.Participant.Judgement) / 20f * .1f;
+                    if (LegacyCareerChessTerrain.Roll(random, 0f, 1f) <= chance)
+                        PushFromOrigin(recipient);
+                }
+            }
+            else foreach (Actor recipient in targets)
             {
                 bool success = TalentSucceeded();
                 if (talent.Id is 25201 or 25202)
@@ -187,6 +212,16 @@ namespace ESportsClub.Simulation
                     continue;
                 switch (talent.Id)
                 {
+                    case 15001:
+                        ShiftNextTo(caster, recipient);
+                        // Flat speed is excluded by the shipped ChangeActSpeed. No kill reset is enabled.
+                        TalentSucceeded();
+                        break;
+                    case 45401:
+                        caster.TalentReset = 20;
+                        // The instant self ability effect samples success but creates no timed buff.
+                        TalentSucceeded();
+                        break;
                     case 35301: AddTalentBuff(caster, new TalentBuff(3, 30 + score * 10)); break;
                     case 19001:
                     case 15301:
@@ -261,6 +296,23 @@ namespace ESportsClub.Simulation
 
         private float TalentAbilityChange(Actor actor, int ability) =>
             talentBuffs.TryGetValue(actor, out var buffs) ? buffs.Where(buff => buff.Ability == ability).Sum(buff => buff.Value) : 0;
+
+        private void PushFromOrigin(Actor actor)
+        {
+            // 55401 has empty entryTime. Original Push starts at direction * 0, then walks
+            // toward the recipient until the first free ground cell or its current position.
+            Vector2Int cell = Vector2Int.zero;
+            while (cell != actor.Location)
+            {
+                if (terrain.CanEnter(cell) && Occupant(cell) == null)
+                {
+                    actor.Location = cell;
+                    return;
+                }
+                cell.x += Math.Sign(actor.Location.x - cell.x);
+                cell.y += Math.Sign(actor.Location.y - cell.y);
+            }
+        }
 
         private void ShiftNextTo(Actor caster, Actor target)
         {

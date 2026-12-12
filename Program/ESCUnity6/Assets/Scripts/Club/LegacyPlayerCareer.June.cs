@@ -21,7 +21,12 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct JuneProgress
         {
-            public InterviewProgress interview;
+            public InterviewProgress interview, finalInterview;
+            public int salaryFans, salaryPaidAmount;
+            public MayStreamProgress stream;
+            public float streamExperience;
+            public QualifierProgress lg;
+            public int[] preFinalInvested;
             public int ladderHistoryBeforeUnlock;
             public int[] examAnswers;
             public QualifierProgress ibox;
@@ -36,7 +41,7 @@ namespace ESportsClub.Club
             return source;
         });
         private static readonly StoryNode[] JuneIBoxMatchNodes = CreateScheduledMatchNodes(JuneIBoxPrefix);
-        internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> JuneDraftRoles => JuneSource.Value.roles;
+        internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> JuneDraftRoles => JuneSource.Value.roles.Concat(FinalSource.Value.roles);
         private static bool IsJuneIBoxMatchNode(string node) =>
             node.StartsWith(JuneIBoxPrefix, StringComparison.Ordinal) && JuneIBoxMatchNodes.Any(stage => stage.id == node);
         internal int JuneIBoxMealRelation(int memberId) =>

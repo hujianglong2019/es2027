@@ -55,10 +55,11 @@ namespace ESportsClub.Editor
                 Reach(career, April16.AddDays(13), "PracticeLineup", path);
                 Require(Read<string>(Read<object>(career, "ActivePracticeOpponent"), "name") == "CrazyPink",
                     "The 29 April mandatory match must use the real CrazyPink roster.");
+                LegacyPlayerCareerLiveValidation.Capture("CrazyPink", path);
                 string lineup = File.ReadAllText(path);
                 VerifyNativeDefeat(career, path);
                 File.WriteAllText(path, lineup);
-                VerifyWinningReceipt(Load(path), path);
+                VerifyLiveVictory(Load(path), path);
                 Debug.Log("April player career passed. Original daily training, livestream, CrazyPink, and next date reloaded.");
             }
             finally
@@ -108,6 +109,23 @@ namespace ESportsClub.Editor
             Debug.Log($"29 April CrazyPink native loss (original lineup), seed {seed}, {encounters.Count} encounters.");
         }
 
+        private static void VerifyLiveVictory(object career, string path)
+        {
+            int money = Read<int>(career, "Money");
+            int seed = LegacyPlayerCareerLiveValidation.Prepare(career, 15, true);
+            career = Load(path);
+            var match = Qualifier.GetMethod("OpenMatch", Static).Invoke(null, new[] { career, (object)seed });
+            var input = Read<LegacyOpeningMobaMatchInput>(match, "Input");
+            Require(seed == 1831693190 && input.Opponent.TeamId == 9902, "The archived CrazyPink setup changed.");
+            var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
+            Require(encounters.Count == 8 && Read<int>(match, "TickCount") == 779 &&
+                Read<LegacyMobaMatchClock.Finish>(match, "Result").WinnerSide == 0,
+                "CrazyPink must fall to the actual player-controlled final push.");
+            Do(career, "RecordPracticeResult", match);
+            CheckWinnerContinuation(path, money);
+            Debug.Log($"CrazyPink live victory: seed {seed}, 8 encounters, tick 779. Payout, dinner and April 30 reloaded.");
+        }
+
         private static void VerifyWinningReceipt(object career, string path)
         {
             PreparePreliminary(career);
@@ -119,7 +137,13 @@ namespace ESportsClub.Editor
             checkpoint.GetType().GetField("practiceResult", Instance).SetValue(checkpoint, earlierWin);
             checkpoint.GetType().GetField("node", Instance).SetValue(checkpoint, "april:prelim:result");
             File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
-            career = Load(path);
+            CheckWinnerContinuation(path, money);
+            Debug.Log("29 April continuation from the FFG receipt fixture.");
+        }
+
+        private static void CheckWinnerContinuation(string path, int money)
+        {
+            var career = Load(path);
             Require(Read<int>(career, "PracticeMoneyReward") == 500 && Read<int>(career, "Money") == money,
                 "The valid winner receipt must show the original 500G without paying before confirmation.");
             Do(career, "ConfirmPracticeResult");
@@ -130,7 +154,9 @@ namespace ESportsClub.Editor
             Require(Read<int>(career, "Money") == money + 500 &&
                 new[] { 17, 18, 21 }.Sum(member => (int)Call(career, "AprilCompanionRelation", member)) == 20,
                 "The source dinner decision must save one 20-point relationship change and retain the payout.");
-            Debug.Log("29 April winner route passed using the separately witnessed FFG terminal record as a receipt fixture.");
+            career = Load(path);
+            Require(Read<DateTime>(career, "Date") == April16.AddDays(14) && Read<int>(career, "Money") == money + 500,
+                "The next day's checkpoint must reload after the dinner.");
         }
 
         private static void Reach(object career, DateTime day, string destination, string path)

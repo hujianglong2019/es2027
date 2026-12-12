@@ -7,11 +7,13 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareer
     {
-        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38, MayCalendarLastDay = 62;
+        private const int MayInterviewDay = 21, MayExamDay = 29, MaySecondInterviewDay = 35, MaySalaryDay = 38;
         private const string MayPrefix = "may:", MayExamPrefix = "may:exam:";
         private const string MayExamEntry = MayExamPrefix + "10";
         private const string MayLadderEntry = "may:ladder:2";
-        private static readonly int[] MaySpecialTrainingDays = { 23, 25, 28, 31, 37, 42, 45, 50, 53, 56, 59 };
+        private static readonly Lazy<int[]> SpecialTrainingOffsets = new(() => Schedule.Value
+            .Where(day => day.offset >= MayInterviewDay && !string.IsNullOrEmpty(day.exercise)).Select(day => day.offset).ToArray());
+        private static int[] MaySpecialTrainingDays => SpecialTrainingOffsets.Value;
 
         [Serializable]
         internal struct MayProgress
@@ -41,25 +43,12 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/Training/may_schedule").text));
         private static readonly Lazy<Dictionary<string, AprilStoryNode>> MayExamGraph = new(() => MaySource.Value.story.Concat(JuneSource.Value.story)
             .Where(node => IsMayExamNode(node.id)).ToDictionary(node => node.id));
-        private static IEnumerable<AprilStoryNode> MayStoryNodes => MaySource.Value.story.Concat(JuneSource.Value.story);
+        private static IEnumerable<AprilStoryNode> MayStoryNodes => MaySource.Value.story.Concat(JuneSource.Value.story).Concat(FinalSource.Value.story);
         internal static IEnumerable<LegacyPlayerCareerDraftRules.SourceRole> MayDraftRoles => MaySource.Value.roles;
         private static bool IsMayStory(string node) => node.StartsWith(MayPrefix, StringComparison.Ordinal);
         private static bool IsMayExamNode(string node) => node.StartsWith(MayExamPrefix, StringComparison.Ordinal) ||
             node.StartsWith(JuneExamPrefix, StringComparison.Ordinal);
         internal bool HasMayLadderGoals => current.thirdEvening.mayUnlocked;
-        private (DateTime Date, string Team, string Top) CareerUpcomingFixture
-        {
-            get
-            {
-                if (CareerDayOffset <= AprilPrelimDay)
-                    return (new DateTime(2017, 4, 29), "CrazyPink", "MaHao");
-                var opponent = UpcomingScoutOpponent;
-                DateTime date = CareerDayOffset > MayAcGameDay ? new DateTime(2017, 6, 10) :
-                    new DateTime(2017, 5, CareerDayOffset > MayKnockoutDay ? 27 : 13);
-                return (date, opponent.name, opponent.opponents[0].nickname);
-            }
-        }
-
         private static bool HasMayTrainingAward(Checkpoint save, int day, int member)
         {
             int index = Array.IndexOf(MaySpecialTrainingDays, day);
@@ -73,7 +62,7 @@ namespace ESportsClub.Club
                 day == save.calendar.dayOffset && save.calendar.training.settled) && HasMayTrainingAward(save, day, member))
                 .Sum(day => day == save.calendar.dayOffset ? TrainingPlanFor(save.calendar.training.plan).exp :
                     PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(day)).exp);
-            return boostedExperience * .8f + (member == 0 ? MayExamExperience(save) + JuneExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) : 0);
+            return boostedExperience * .8f + (member == 0 ? MayExamExperience(save) + JuneExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) + save.may.june.streamExperience : 0);
         }
 
         private static int MayExamExperience(Checkpoint save)

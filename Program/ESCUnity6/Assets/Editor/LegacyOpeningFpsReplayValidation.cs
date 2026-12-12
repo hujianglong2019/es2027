@@ -217,8 +217,32 @@ namespace ESportsClub.Editor
             ((IEnumerable)draft.GetType().GetProperty("Orders", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(draft)).Cast<LegacyFpsEquipmentOrder>().ToArray();
 
+        // Captured with input seed 102729 on map 3 before changing any simulation rules.
+        // This file must remain independent of the current simulation and of today's roster.
+        public static void RunArchivedMirage()
+        {
+            var type = typeof(LegacyOpeningFpsReplay).GetNestedType("Saved", BindingFlags.NonPublic);
+            string json = System.IO.File.ReadAllText("Assets/Editor/mirage-v1.json");
+            var replay = (LegacyOpeningFpsReplay)Invoke(JsonUtility.FromJson(json, type), "Restore", 102729, 3);
+            Require(replay != null && replay.FinishedTick == 1681 && replay.Commands.Count == 4,
+                "Archived V1 Mirage must remain playable, including all four recorded orders.");
+            var playback = replay.CreatePlayback(16, 13);
+            var trace = new Trace();
+            trace.Add(playback.Capture());
+            for (int tick = 0; tick < 1681; tick++)
+            {
+                playback.AdvanceTick();
+                trace.Add(playback.Capture());
+            }
+            var end = playback.Capture();
+            Require(end.WinnerSide == 0 && end.FirstScore == 16 && end.SecondScore == 13 &&
+                trace.Hash == 0xEBE4F64BA51A723BUL, $"V1 Mirage replay diverged: {trace.Hash:X16}.");
+            Debug.Log($"Archived Mirage V1 passed: 16-13, 1681 ticks, digest {trace.Hash:X16}.");
+        }
+
         public static void Run()
         {
+            RunArchivedMirage();
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("FPS history", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);

@@ -28,7 +28,8 @@ namespace ESportsClub.Club
                 (current.may.knockout.seed != 0 && current.may.knockout.result.Won ? QualifierMoney : 0) +
                 (current.may.acGame.seed != 0 && current.may.acGame.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? AprilSalary(current) : 0) +
                 (current.may.june.ibox.seed != 0 && current.may.june.ibox.result.Won ? QualifierMoney : 0) +
-                current.may.salaryPaidAmount : 0);
+                (current.may.june.lg.seed != 0 && current.may.june.lg.result.Won ? QualifierMoney : 0) +
+                current.may.salaryPaidAmount + current.may.june.salaryPaidAmount : 0);
 
         internal int PracticeRewardHero
         {
@@ -110,7 +111,7 @@ namespace ESportsClub.Club
                 ? PracticeExperienceFor(Practice, firstResult.Won, opening, member, id => OriginalMemberLevel(save, id)) : 0f;
             return openingXp + EveningPracticeExperience(save, member) + QualifierExperience(save.qualifier, member) +
                 QualifierExperience(save.april.preliminary, member) + QualifierExperience(save.may.knockout, member) + QualifierExperience(save.may.acGame, member) +
-                QualifierExperience(save.may.june.ibox, member);
+                QualifierExperience(save.may.june.ibox, member) + QualifierExperience(save.may.june.lg, member);
         }
 
         private static int OriginalMemberLevel(Checkpoint save, int id) =>
@@ -149,13 +150,13 @@ namespace ESportsClub.Club
         {
             var result = save.practiceResult;
             bool followUp = IsFollowUpMatchNode(save.node);
-            bool needsResult = followUp ? save.node is "evening3:result" or "qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult
+            bool needsResult = followUp ? save.node is "evening3:result" or "qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult or FinalResult
                 : save.node == "practice:result" || IsThirdDay(save.node);
             if (!needsResult)
                 return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
                     result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
 
-            return (save.node is not ("qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult) || result.Won) &&
+            return (save.node is not ("qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult or FinalResult) || result.Won) &&
                 ValidFinishedPractice(result, save.practice.simulationSeed, followUp ? float.MaxValue : Training.startingStressLimit);
         }
 

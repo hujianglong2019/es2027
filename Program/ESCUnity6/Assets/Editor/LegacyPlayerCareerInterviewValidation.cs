@@ -365,6 +365,48 @@ namespace ESportsClub.Editor
                     "A genuine pointer must select and confirm the original 4250 plan and load the same plan in hero selection.");
                 Debug.Log("June training plans Play Mode passed with original cards and pointer-confirmed plan on reload.");
 
+                var finalSlots = LegacyPlayerCareerJuneValidation.WriteCityFinalSlots(directory);
+                File.WriteAllText(finalSlots.Path, finalSlots.Live);
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "may:june:live:10", "The June 20 stream must open independently of May.");
+                int fansBeforeJune = Read<int>(Career(), "CareerFans");
+                PointerClick("Player Career April Choice 1");
+                yield return null;
+                for (int steps = 0; Node("id") != "may:june:live:59"; steps++)
+                {
+                    Require(steps < 10, "The third stream introduction did not reach the first question.");
+                    PointerClick("Advance Player Career April Story");
+                    yield return null;
+                }
+                PointerClick("Player Career April Choice 0");
+                yield return null;
+                PointerClick("Advance Player Career April Story");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "may:june:live:90" && Read<int>(Career(), "CareerFans") == fansBeforeJune + 40 &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text == "+40"), "June stream receipt not restored.");
+
+                File.WriteAllText(finalSlots.Path, finalSlots.Morning);
+                OpenSlot();
+                yield return null;
+                for (int steps = 0; Node("id") != "may:lg:lineup"; steps++)
+                {
+                    Require(steps < 10, "The city final must reach the LG lineup.");
+                    PointerClick("Advance Player Career April Story");
+                    yield return null;
+                }
+                var labels = host.GetComponentsInChildren<Text>();
+                Require(labels.Any(label => label.text.Contains("LG", StringComparison.Ordinal)) &&
+                    labels.Any(label => label.text.Contains("Ninboon", StringComparison.Ordinal)), "LG roster missing in the real lineup.");
+                PointerClick("Confirm Player Career Practice Lineup");
+                yield return null;
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "may:lg:preferences", "LG lineup confirmation was lost after reload.");
+                Debug.Log("June 20 stream and June 24 LG lineup passed pointer and reload validation.");
+
                 object Career() => Read<object>(view, "career");
                 string Node(string field) => Read<string>(Read<object>(Career(), "Node"), field);
                 int Roll() => Read<int>(Read<object>(Read<object>(Career(), "current"), "interview"), "roll");

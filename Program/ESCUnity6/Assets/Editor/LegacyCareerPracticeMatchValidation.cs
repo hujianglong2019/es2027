@@ -106,7 +106,7 @@ namespace ESportsClub.Editor
         }
 
         internal static (List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)> Events, int Moves, int Attacks)
-            ResolveMatch(object match, Action<LegacyCareerChessBoard> observeBoard = null)
+            ResolveMatch(object match, Action<LegacyCareerChessBoard> observeBoard = null, bool focusFire = false)
         {
             var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
             var events = new List<(LegacyCareerChessEventKind Kind, int Tick, bool DeepLate)>();
@@ -124,7 +124,7 @@ namespace ESportsClub.Editor
                     Require(request.Blue.Concat(request.Red).All(member => member.SpiritReserve == 0),
                         "Deep-late combatants must retain no spirit reserve.");
                 var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
-                var outcome = ResolveBoard(board, ref playerMoves, ref playerAttacks);
+                var outcome = ResolveBoard(board, ref playerMoves, ref playerAttacks, focusFire);
                 Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome),
                     $"Practice must resolve the board's actual outcome at tick {field.TickCount}.");
                 events.Add((outcome.Kind, field.TickCount, request.IsLateTeamfight));
@@ -139,8 +139,37 @@ namespace ESportsClub.Editor
             return ResolveBoard(board, ref moves, ref attacks);
         }
 
+        // Only issue commands from the legal button targets of a manually controlled piece.
+        private static bool TryFocusFire(LegacyCareerChessBoard board, LegacyCareerChessPiece active)
+        {
+            var pieces = board.Capture().Pieces.Where(p => p.IsAlive).ToArray();
+            var enemies = pieces.Where(p => p.Side != active.Side).OrderBy(p => p.Health).ToArray();
+            if (enemies.Length == 0)
+                return false;
+            var talents = board.GetLegalTalentTargets();
+            if (talents.Count != 0 && board.TryUseTalent(talents.OrderBy(cell =>
+                pieces.First(piece => piece.Location == cell).Health).First()))
+                return true;
+            var targets = board.GetLegalAttackTargets();
+            var target = enemies.FirstOrDefault(p => targets.Contains(p.Location));
+            if (target != null)
+                return board.TryAttack(target.Location);
+            float range = active.Participant.Combat.AttackRange;
+            var moves = board.GetLegalMoves();
+            foreach (var enemy in enemies)
+            {
+                foreach (var cell in moves.Where(m => (m - enemy.Location).sqrMagnitude <= range * range)
+                    .OrderByDescending(m => (m - enemy.Location).sqrMagnitude))
+                {
+                    if (board.TryMove(cell))
+                        return board.TryAttack(enemy.Location);
+                }
+            }
+            return false;
+        }
+
         private static LegacyCareerChessOutcome ResolveBoard(LegacyCareerChessBoard board, ref int playerMoves,
-            ref int playerAttacks)
+            ref int playerAttacks, bool focusFire = false)
         {
             for (int step = 0; step < 10000 && board.Outcome == null; step++)
             {
@@ -150,6 +179,8 @@ namespace ESportsClub.Editor
                 if (active == null || board.TryAutoTurn())
                     continue;
                 Require(active.Participant.IsManual, "Only a manually assigned piece may wait for a player command.");
+                if (focusFire && TryFocusFire(board, active))
+                    continue;
                 if (TryAttack())
                 {
                     if (active.Participant.MemberId == 0)

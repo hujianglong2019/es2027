@@ -41,7 +41,7 @@ namespace ESportsClub.Club
             id = prefix + stage, action = action, next = new[] { prefix + next }
         };
 
-        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes).Concat(MayKnockoutMatchNodes).Concat(MayAcGameMatchNodes).Concat(JuneIBoxMatchNodes);
+        private static IEnumerable<StoryNode> AllStoryNodes => StoryNodes.Concat(EveningPracticeNodes).Concat(CalendarNodes).Concat(QualifierNodes).Concat(InterviewNodes).Concat(AprilStoryNodes).Concat(AprilPrelimMatchNodes).Concat(MayStoryNodes).Concat(MayKnockoutMatchNodes).Concat(MayAcGameMatchNodes).Concat(JuneIBoxMatchNodes).Concat(FinalMatchNodes);
 
         private static bool IsEveningPracticeNode(string node) =>
             IsThirdEvening(node) && EveningPracticeNodes.Any(stage => stage.id == node);
@@ -65,6 +65,8 @@ namespace ESportsClub.Club
                 return QualifierOpponent;
             if (id == AprilPrelimOpponentId)
                 return AprilPrelimSource.Value;
+            if (id == FinalSource.Value.opponent.id)
+                return FinalSource.Value.opponent;
             if (id == JuneIBoxOpponentId)
                 return JuneSource.Value.opponent;
             if (id == MayAcGameOpponentId)
@@ -233,7 +235,7 @@ namespace ESportsClub.Club
             {
                 if (receipt.priorLadderGames < previousLadderGames ||
                     receipt.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
-                    receipt.dayOffset < 0 || receipt.dayOffset is QualifierDayOffset or AprilPrelimDay or MayKnockoutDay or MayAcGameDay or JuneIBoxDay || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
+                    receipt.dayOffset < 0 || IsOfficialDay(receipt.dayOffset) || receipt.dayOffset > save.calendar.dayOffset || receipt.dayOffset < previousDay ||
                     receipt.dayOffset > 0 && receipt.dayOffset == previousDay)
                     return false;
                 previousLadderGames = receipt.priorLadderGames;

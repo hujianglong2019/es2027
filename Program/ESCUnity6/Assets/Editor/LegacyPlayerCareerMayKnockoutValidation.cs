@@ -54,6 +54,7 @@ namespace ESportsClub.Editor
                     Read<object>(career, "ActivePracticeOpponent") == Read<object>(career, "UpcomingScoutOpponent") &&
                     !(bool)Call(career, "CancelEveningPractice") && Read<int>(career, "DailyPracticeRemaining") == 1,
                     "The league round must be mandatory and distinct from the daily friendly.");
+                LegacyPlayerCareerLiveValidation.Capture("KingBilil", path);
                 string lineup = File.ReadAllText(path);
                 int lossSeed = Prepare(career, path, 1);
                 career = Reload(path);

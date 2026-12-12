@@ -1,0 +1,88 @@
+[CmdletBinding()]
+param(
+    [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe',
+    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Build','All')]
+    [string]$Suite = 'Domain',
+    [string]$Inputs,
+    [ValidateSet('CrazyPink','KingBilil','ACGame','IBOX','LG')][string]$Team,
+    [ValidateRange(1,10000)][int]$First = 1,
+    [ValidateRange(1,10000)][int]$Trials = 16,
+    [switch]$Focus
+)
+
+$ErrorActionPreference = 'Stop'
+$project = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$Unity = (Resolve-Path -LiteralPath $Unity).Path
+$output = Join-Path $project ('Builds/Check-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+New-Item -ItemType Directory -Path $output | Out-Null
+Write-Output "Output $output"
+$commit = git -C $project rev-parse HEAD
+Set-Content -LiteralPath (Join-Path $output 'commit.txt') -Value $commit
+if ($Suite -in 'Live','Training') {
+    if (!$Inputs) { throw 'Pass -Inputs with the directory logged by the Inputs suite.' }
+    $Inputs = (Resolve-Path -LiteralPath $Inputs).Path
+}
+function Invoke-Es2027UnityCheck([string]$Method, [string]$Passed, [switch]$PlayMode) {
+    $log = Join-Path $output "$Method.log"
+    $arguments = "-batchmode -projectPath `"$project`" -executeMethod ESportsClub.Editor.$Method -logFile `"$log`""
+    if (!$PlayMode) { $arguments += ' -quit' }
+    $process = Start-Process -FilePath $Unity -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $log) -or
+            !(Select-String -LiteralPath $log -SimpleMatch $Passed -Quiet)) {
+        throw "Missing success marker or Unity exit $($process.ExitCode) in $log"
+    }
+    if (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:' -Quiet) {
+        Write-Warning "Exception logged during $Method. Review $log before promotion."
+    }
+    Write-Output "PASS $Method"
+}
+
+$settings = @{
+    ES2027_WIN64_OUTPUT = Join-Path $output 'Win64/ESportsClub.exe'
+    ES2027_CAREER_INPUTS = $Inputs
+    ES2027_LIVE_TEAM = $Team
+    ES2027_LIVE_FIRST = [string]$First
+    ES2027_LIVE_TRIALS = [string]$Trials
+    ES2027_LIVE_FOCUS = [string][int]$Focus.IsPresent
+}
+$previous = @{}
+try {
+    foreach ($entry in $settings.GetEnumerator()) {
+        $previous[$entry.Key] = [Environment]::GetEnvironmentVariable($entry.Key)
+        [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
+    }
+    if ($Suite -in 'All','Domain') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerAprilValidation.Run 'CrazyPink live victory:'
+        Invoke-Es2027UnityCheck LegacyPlayerCareerJuneValidation.Run 'June 12-24 verified'
+        Invoke-Es2027UnityCheck LegacyCareerChessTalentValidation.Run 'LG chess talents passed'
+    }
+    if ($Suite -in 'All','Domain','Replay') {
+        Invoke-Es2027UnityCheck LegacyOpeningFpsReplayValidation.Run 'FPS replay validated:'
+    }
+    if ($Suite -in 'All','Play') {
+        Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunOriginalFrontend 'profile loading Play Mode validation passed' -PlayMode
+        Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunCareerMenu 'local save slots Play Mode validation passed' -PlayMode
+        Invoke-Es2027UnityCheck LegacyPlayerCareerInterviewValidation.Run 'LG lineup passed pointer and reload validation' -PlayMode
+        Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunFpsPresentation 'mailbox and replay Play Mode validation passed' -PlayMode
+    }
+    if ($Suite -eq 'Inputs') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.CaptureInputs 'June 12-24 verified'
+        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.CaptureInputs.log') -Pattern '^Career validation inputs:').Line
+    }
+    if ($Suite -eq 'Training') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunMayTraining 'Full April 30 to May 13 friendly training path passed'
+        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunMayTraining.log') -Pattern '^May training inputs:').Line
+    }
+    if ($Suite -eq 'Live') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.Run 'winner=0'
+    }
+    if ($Suite -in 'All','Build') {
+        Invoke-Es2027UnityCheck LegacyOpeningWindowsBuild.Run 'Windows x64 club build succeeded'
+        Get-FileHash -LiteralPath $settings.ES2027_WIN64_OUTPUT
+    }
+}
+finally {
+    foreach ($entry in $previous.GetEnumerator()) {
+        [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
+    }
+}

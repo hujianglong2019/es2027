@@ -24,7 +24,8 @@ namespace ESportsClub.Editor
             CheckAcGameShift(15301, 3, 6);
             CheckAcGameShift(15302, 2, 8);
             CheckIBoxTalents();
-            Debug.Log("Original FFG, CrazyPink, ACGame and IBOX chess talents passed, including defense, action effects and kill reset.");
+            CheckCityFinal();
+            Debug.Log("Original FFG, CrazyPink, ACGame, IBOX and LG chess talents passed, including defense, action effects and kill reset.");
         }
 
         private static void CheckDefense()
@@ -243,6 +244,28 @@ namespace ESportsClub.Editor
                 support.Piece(1).ActionValue == 84 && support.Piece(2).ActionValue == 60 &&
                 support.Random.Floats == 2 && support.Board.LastAttack == null,
                 "55301 must give each living ally support rating x8 action, without hitting the opposing side or applying damage.");
+        }
+
+        private static void CheckCityFinal()
+        {
+            foreach (var (id, hero, draws) in new[] { (55401u, 9, 1), (25401u, 14, 4), (15001u, 4, 3), (45401u, 5, 3) })
+            {
+                var test = new Fixture(Player(hero, id), Player(14, 0, slot: 3));
+                test.ArrangeAdjacent(Vector2Int.right);
+                test.Activate(0);
+                test.Health(1, 5000);
+                test.Action(1, 80);
+                Require(test.Board.ActiveTalentCost == 50 && test.Board.TryUseTalent(test.Piece(1).Location) &&
+                    test.Piece(0).Spirit == 0 && test.Random.Floats == draws,
+                    $"City final talent {id} should resolve {draws} original rolls for one enemy.");
+                if (id == 55401)
+                    Require(test.Piece(1).Health == 5000, "The support ability must not deal direct damage.");
+                else
+                    Require(test.Board.LastAttack?.SkillId == id && test.Piece(1).Health < 5000,
+                        $"City final attack {id} did not resolve.");
+                if (id == 45401)
+                    Require(test.Piece(0).ActionValue == 20, "45401 must reset the caster to 20.");
+            }
         }
 
         private static void CheckDamage(Fixture test, uint talent, float roleFactor, int target = 1, float baseDamage = 50)

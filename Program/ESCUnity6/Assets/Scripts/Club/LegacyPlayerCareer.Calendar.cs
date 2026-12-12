@@ -41,12 +41,48 @@ namespace ESportsClub.Club
         internal int CalendarLadderBaseline => current.calendar.ladderBaseline;
         internal TrainingProgress CalendarTraining => current.calendar.training;
         internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder && !HasPendingSettlementAllocation;
+        // The authored offset is also the save key. Append new days without reindexing old rewards.
+        private static readonly Lazy<AprilScheduleDay[]> Schedule = new(() =>
+        {
+            var days = AprilScheduleSource.Value.days.Concat(MaySource.Value.days)
+                .Concat(JuneSource.Value.days).Concat(FinalSource.Value.days).ToArray();
+            int expected = SalaryDayOffset + 1;
+            foreach (var day in days)
+            {
+                if (day.offset != expected || string.IsNullOrEmpty(day.entry))
+                    throw new InvalidOperationException($"Missing career schedule at offset {expected}.");
+                expected++;
+            }
+            return days;
+        });
+
+        private static int FinalDay => Schedule.Value[^1].offset;
+        private static readonly Lazy<(int Day, string Prefix, PracticeDefinition Team)[]> Fixtures = new(() =>
+            new[]
+            {
+                (AprilPrelimDay, AprilPrelimPrefix, AprilPrelimSource.Value),
+                (MayKnockoutDay, MayKnockoutPrefix, MayKnockoutSource.Value.opponent),
+                (MayAcGameDay, MayAcGamePrefix, MayNextOpponent.Value.opponent),
+                (JuneIBoxDay, JuneIBoxPrefix, JuneSource.Value.opponent),
+                (FinalDay, FinalPrefix, FinalSource.Value.opponent)
+            });
+
+        private static bool IsOfficialDay(int day) => day == QualifierDayOffset || Fixtures.Value.Any(f => f.Day == day);
+        private (int Day, string Prefix, PracticeDefinition Team) UpcomingFixture =>
+            Fixtures.Value.First(f => f.Day >= CareerDayOffset);
+        internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset <= AprilPrelimDay ? null : UpcomingFixture.Team;
+        private (DateTime Date, string Team, string Top) CareerUpcomingFixture
+        {
+            get
+            {
+                var match = UpcomingFixture;
+                return (Original.Starts.AddDays(2 + match.Day), match.Team.name, match.Team.opponents[0].nickname);
+            }
+        }
+
         internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
-            !HasPendingLadder && !HasPendingSettlementAllocation && (CareerDayOffset < QualifierDayOffset ||
-                CareerDayOffset >= QualifierWeekendOffset && CareerDayOffset < AprilPrelimDay ||
-                CareerDayOffset >= AprilAfterPrelimDay && CareerDayOffset < MayKnockoutDay ||
-                CareerDayOffset > MayKnockoutDay && CareerDayOffset < MayAcGameDay ||
-                CareerDayOffset > MayAcGameDay && CareerDayOffset < JuneIBoxDay);
+            !HasPendingLadder && !HasPendingSettlementAllocation && CareerDayOffset < FinalDay &&
+            !IsOfficialDay(CareerDayOffset);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
             EveningPracticeReceipts.Any(receipt => receipt.dayOffset == CareerDayOffset) ? 0 : DailyFriendlyAllowance;
 
@@ -203,7 +239,7 @@ namespace ESportsClub.Club
                     (calendar.priorTrainingPlans?.Length ?? 0) == 0 &&
                     calendar.training.Equals(default(TrainingProgress));
 
-            if (calendar.dayOffset < 1 || calendar.dayOffset > MayCalendarLastDay ||
+            if (calendar.dayOffset < 1 || calendar.dayOffset > FinalDay ||
                 calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
                 calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
                 history.Length != PriorCalendarTrainingCount(calendar.dayOffset) ||
@@ -230,22 +266,15 @@ namespace ESportsClub.Club
                 return calendar.training.Equals(default(TrainingProgress));
             if (calendar.dayOffset > SalaryDayOffset)
             {
-                if (calendar.dayOffset == AprilPrelimDay)
-                    return calendar.training.Equals(default(TrainingProgress)) &&
-                        (save.node == "calendar:day:transition" || save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal));
-                if (calendar.dayOffset == MayKnockoutDay)
-                    return calendar.training.Equals(default(TrainingProgress)) &&
-                        (save.node == "calendar:day:transition" || save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal));
-                if (calendar.dayOffset == MayAcGameDay)
-                    return calendar.training.Equals(default(TrainingProgress)) &&
-                        (save.node == "calendar:day:transition" || save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal));
-                if (calendar.dayOffset == JuneIBoxDay)
-                    return calendar.training.Equals(default(TrainingProgress)) &&
-                        (save.node == "calendar:day:transition" || save.node.StartsWith(JuneIBoxPrefix, StringComparison.Ordinal));
-                if (save.node.StartsWith(JuneIBoxPrefix, StringComparison.Ordinal) || save.node.StartsWith(MayAcGamePrefix, StringComparison.Ordinal) ||
-                    save.node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) ||
-                    save.node.StartsWith(MayKnockoutPrefix, StringComparison.Ordinal))
-                    return false;
+                foreach (var fixture in Fixtures.Value)
+                {
+                    bool matchNode = save.node.StartsWith(fixture.Prefix, StringComparison.Ordinal);
+                    if (calendar.dayOffset == fixture.Day)
+                        return calendar.training.Equals(default(TrainingProgress)) &&
+                            (save.node == "calendar:day:transition" || matchNode);
+                    if (matchNode)
+                        return false;
+                }
                 if (!AprilTrainingDay(calendar.dayOffset))
                     return calendar.training.Equals(default(TrainingProgress)) && (save.node is "calendar:day:transition" or
                         "calendar:noon:transition" or "calendar:noon:free" or "calendar:evening:transition" or "evening3:free" ||

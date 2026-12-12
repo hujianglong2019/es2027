@@ -83,6 +83,7 @@ namespace ESportsClub.Editor
                 Require(Read<int>(opponent, "id") == 9904 && Read<string>(opponent, "name") == "ACGame" &&
                     Read<int>(opponent, "bestOf") == 1 && Read<bool>(career, "IsQualifierMatch"),
                     "The mandatory fixture must be the original ACGame BO1.");
+                LegacyPlayerCareerLiveValidation.Capture("ACGame", path);
                 int seed = (int)InvokeStatic(typeof(LegacyPlayerCareerMayKnockoutValidation), "Prepare", career, path, 1);
                 career = Reload(path);
                 string beforeMatch = File.ReadAllText(path);

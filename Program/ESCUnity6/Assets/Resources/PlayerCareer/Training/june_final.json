@@ -1,0 +1,2284 @@
+{
+  "days": [
+    {
+      "offset": 63,
+      "entry": "may:interview",
+      "train": false
+    },
+    {
+      "offset": 64,
+      "entry": "may:training:15:intro:2",
+      "exercise": "may:training:15:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 65,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 66,
+      "entry": "may:training:16:intro:2",
+      "exercise": "may:training:16:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 67,
+      "entry": "salary:morning",
+      "train": true
+    },
+    {
+      "offset": 68,
+      "entry": "april:weekend:morning",
+      "train": false
+    },
+    {
+      "offset": 69,
+      "entry": "april:weekend:morning",
+      "train": false
+    },
+    {
+      "offset": 70,
+      "entry": "may:training:17:intro:2",
+      "exercise": "may:training:17:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 71,
+      "entry": "may:june:live:6",
+      "train": false
+    },
+    {
+      "offset": 72,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 73,
+      "entry": "may:training:18:intro:2",
+      "exercise": "may:training:18:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 74,
+      "entry": "calendar:train:start00",
+      "train": true
+    },
+    {
+      "offset": 75,
+      "entry": "may:lg:morning:6",
+      "train": false
+    }
+  ],
+  "story": [
+    {
+      "id": "may:training:15:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:15:intro:4"
+      ],
+      "actor": 16,
+      "text": "训练了！大家快动起来！"
+    },
+    {
+      "id": "may:training:15:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:15:intro:6"
+      ],
+      "actor": 0,
+      "text": "感觉今天教练心情不是很好，希望不会有人因此碰了钉子。"
+    },
+    {
+      "id": "may:training:15:intro:6",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 18,
+      "text": "{player:nickname}，今天我们一组，加油吧！"
+    },
+    {
+      "id": "may:training:15:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:4"
+      ],
+      "actor": 18,
+      "text": "哎呀，上路怎么想的。开团了，怎么还在收线！"
+    },
+    {
+      "id": "may:training:15:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:6"
+      ],
+      "actor": 18,
+      "text": "下路下路，趁势推塔吧，中路已经开团了再来也晚了。"
+    },
+    {
+      "id": "may:training:15:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:8"
+      ],
+      "actor": 18,
+      "text": "小心对面大招！嘿，主T你怎么还OT了？"
+    },
+    {
+      "id": "may:training:15:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:10"
+      ],
+      "actor": 16,
+      "text": "IceSword你干嘛呢！能不能好好训练？玩网络游戏玩糊涂了！"
+    },
+    {
+      "id": "may:training:15:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:12"
+      ],
+      "actor": 16,
+      "text": "今天加练两组！"
+    },
+    {
+      "id": "may:training:15:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:14"
+      ],
+      "actor": 18,
+      "text": "啊……教练我错了……"
+    },
+    {
+      "id": "may:training:15:exercise:14",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:16"
+      ],
+      "actor": 16,
+      "text": "多让你练两组也是让你学会安静，战队指挥也没有你这么搞的。"
+    },
+    {
+      "id": "may:training:15:exercise:16",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:18"
+      ],
+      "actor": 18,
+      "text": "好吧，那{player:nickname}就多看着点中路团战情况吧……"
+    },
+    {
+      "id": "may:training:15:exercise:18",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:20"
+      ],
+      "actor": 0,
+      "text": "很快，中路的情况就紧张了起来。"
+    },
+    {
+      "id": "may:training:15:exercise:20",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:22"
+      ],
+      "actor": 18,
+      "text": "{player:nickname}快来支援！"
+    },
+    {
+      "id": "may:training:15:exercise:22",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:28",
+        "may:training:15:exercise:37"
+      ],
+      "choices": [
+        "还是专注gank下路，以“偷”为主。",
+        "支援IceSword中路的团战。"
+      ]
+    },
+    {
+      "id": "may:training:15:exercise:28",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:30"
+      ],
+      "actor": 0,
+      "text": "和下路的队友连拔两塔将兵线带上了高地。"
+    },
+    {
+      "id": "may:training:15:exercise:30",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:35"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:15:exercise:35",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:15:exercise:37",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:39"
+      ],
+      "actor": 0,
+      "text": "支援了中路，团灭了对面，取得优势。"
+    },
+    {
+      "id": "may:training:15:exercise:39",
+      "scene": 2,
+      "next": [
+        "may:training:15:exercise:35"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "may:training:16:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:16:intro:4"
+      ],
+      "actor": 18,
+      "text": "{player:nickname}今天又是咱们两个一起训练了。"
+    },
+    {
+      "id": "may:training:16:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:16:intro:6"
+      ],
+      "actor": 18,
+      "text": "对了你知道这个明星吗？"
+    },
+    {
+      "id": "may:training:16:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:16:intro:8"
+      ],
+      "actor": 0,
+      "text": "IceSword的手机上显示着一个女性明星……"
+    },
+    {
+      "id": "may:training:16:intro:8",
+      "scene": 2,
+      "next": [
+        "may:training:16:intro:10"
+      ],
+      "actor": 18,
+      "text": "今天她出专辑了，我想着哪天去买呢，也不知道这边有没有卖的。"
+    },
+    {
+      "id": "may:training:16:intro:10",
+      "scene": 2,
+      "next": [
+        "may:training:16:intro:12"
+      ],
+      "actor": 18,
+      "text": "啊，时间不早了，赶紧训练。"
+    },
+    {
+      "id": "may:training:16:intro:12",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 18,
+      "text": "要不然被教练说教可受不了。"
+    },
+    {
+      "id": "may:training:16:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:4"
+      ],
+      "actor": 18,
+      "text": "你看{player:nickname}！"
+    },
+    {
+      "id": "may:training:16:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:6"
+      ],
+      "actor": 18,
+      "text": "这个英雄的皮肤就是她和游戏联动出的特殊皮肤，我前段时间刚买了。"
+    },
+    {
+      "id": "may:training:16:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:8"
+      ],
+      "actor": 18,
+      "text": "看起来还挺好看的吧？"
+    },
+    {
+      "id": "may:training:16:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:10"
+      ],
+      "actor": 0,
+      "text": "看来IceSword是真的喜欢这个明星。"
+    },
+    {
+      "id": "may:training:16:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:12"
+      ],
+      "actor": 0,
+      "text": "不过由于过于专注联动皮肤的事情，IceSword被对方团战抓了。"
+    },
+    {
+      "id": "may:training:16:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:18",
+        "may:training:16:exercise:27"
+      ],
+      "choices": [
+        "专注输出，干掉对面的核心人员。",
+        "保护IceSword安全。"
+      ]
+    },
+    {
+      "id": "may:training:16:exercise:18",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:20"
+      ],
+      "actor": 0,
+      "text": "艰难地赢得了团战，IceSword有些不好意思了。"
+    },
+    {
+      "id": "may:training:16:exercise:20",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:25"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:16:exercise:25",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:16:exercise:27",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:29"
+      ],
+      "actor": 0,
+      "text": "虽然团战输掉了，但IceSword也在随后的团战帮忙“报了仇”。"
+    },
+    {
+      "id": "may:training:16:exercise:29",
+      "scene": 2,
+      "next": [
+        "may:training:16:exercise:25"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "may:training:17:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:17:intro:4"
+      ],
+      "actor": 16,
+      "text": "今天的训练就{player:nickname}和Watch一起吧。"
+    },
+    {
+      "id": "may:training:17:intro:4",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 20,
+      "text": "嗯，接下来一起加油吧，{player:nickname}。"
+    },
+    {
+      "id": "may:training:17:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:4"
+      ],
+      "actor": 20,
+      "text": "……"
+    },
+    {
+      "id": "may:training:17:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:6"
+      ],
+      "actor": 20,
+      "text": "{player:nickname},最近有在锻炼吗？"
+    },
+    {
+      "id": "may:training:17:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:8"
+      ],
+      "actor": 16,
+      "text": "训练的时候不要交头接耳！Watch身为老选手没有自觉吗？"
+    },
+    {
+      "id": "may:training:17:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:10"
+      ],
+      "actor": 16,
+      "text": "对了，如果真的要去健身房的话，别忘了叫我吧。"
+    },
+    {
+      "id": "may:training:17:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:12"
+      ],
+      "actor": 20,
+      "text": "……没想到教练也在健身房办了卡。"
+    },
+    {
+      "id": "may:training:17:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:14"
+      ],
+      "actor": 20,
+      "text": "那有机会找他一起去好了……"
+    },
+    {
+      "id": "may:training:17:exercise:14",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:16"
+      ],
+      "actor": 20,
+      "text": "对了，你的中路需要支援吗？"
+    },
+    {
+      "id": "may:training:17:exercise:16",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:22",
+        "may:training:17:exercise:31"
+      ],
+      "choices": [
+        "暂时不需要，专注中路自身。",
+        "来吧，一鼓作气推掉对面。"
+      ]
+    },
+    {
+      "id": "may:training:17:exercise:22",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:24"
+      ],
+      "actor": 0,
+      "text": "专注中路的对线，稳定了战局，最后对方撑不住压力投降了。"
+    },
+    {
+      "id": "may:training:17:exercise:24",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:17:exercise:29",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:17:exercise:31",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:33"
+      ],
+      "actor": 0,
+      "text": "和Watch一起推掉了中路，顺利的赢得了比赛。"
+    },
+    {
+      "id": "may:training:17:exercise:33",
+      "scene": 2,
+      "next": [
+        "may:training:17:exercise:29"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1048576
+    },
+    {
+      "id": "may:training:18:intro:2",
+      "scene": 2,
+      "next": [
+        "may:training:18:intro:4"
+      ],
+      "actor": 17,
+      "text": "{player:nickname}快加紧训练吧！"
+    },
+    {
+      "id": "may:training:18:intro:4",
+      "scene": 2,
+      "next": [
+        "may:training:18:intro:6"
+      ],
+      "actor": 17,
+      "text": "训练完我还有些别的事情……"
+    },
+    {
+      "id": "may:training:18:intro:6",
+      "scene": 2,
+      "next": [
+        "may:training:18:intro:8"
+      ],
+      "actor": 17,
+      "text": "那就拜托你和我一组打野了！"
+    },
+    {
+      "id": "may:training:18:intro:8",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 17,
+      "text": "……"
+    },
+    {
+      "id": "may:training:18:exercise:2",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:4"
+      ],
+      "actor": 17,
+      "text": "一级团争取拿掉对面三个人头吧！"
+    },
+    {
+      "id": "may:training:18:exercise:4",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:6"
+      ],
+      "actor": 17,
+      "text": "哎呀，失误了……我先回城补个状态。"
+    },
+    {
+      "id": "may:training:18:exercise:6",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:8"
+      ],
+      "actor": 17,
+      "text": "再来再来……"
+    },
+    {
+      "id": "may:training:18:exercise:8",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:10"
+      ],
+      "actor": 17,
+      "text": "{player:nickname}，上路支援！"
+    },
+    {
+      "id": "may:training:18:exercise:10",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:12"
+      ],
+      "actor": 17,
+      "text": "等一下，我好像跑太快了，有些脱节。"
+    },
+    {
+      "id": "may:training:18:exercise:12",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:14"
+      ],
+      "actor": 17,
+      "text": "唉……"
+    },
+    {
+      "id": "may:training:18:exercise:14",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:20",
+        "may:training:18:exercise:29"
+      ],
+      "choices": [
+        "专注打野，强化队伍buff",
+        "帮助FFFire，在上路gank"
+      ]
+    },
+    {
+      "id": "may:training:18:exercise:20",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:22"
+      ],
+      "actor": 0,
+      "text": "虽然FFFire的操作频繁失误，但因为打野buff来的及时，所以还是打赢了。"
+    },
+    {
+      "id": "may:training:18:exercise:22",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:27"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "may:training:18:exercise:27",
+      "scene": 2,
+      "next": [
+        "calendar:train:end01"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "may:training:18:exercise:29",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:31"
+      ],
+      "actor": 0,
+      "text": "上路gank包夹，勉强拆掉了对面上路的所有防御塔。"
+    },
+    {
+      "id": "may:training:18:exercise:31",
+      "scene": 2,
+      "next": [
+        "may:training:18:exercise:27"
+      ],
+      "action": "MayTrainingBonus",
+      "award": 131072
+    },
+    {
+      "id": "may:june:live:6",
+      "scene": 2,
+      "next": [
+        "may:june:live:8"
+      ],
+      "actor": 25,
+      "text": "大家都在吗？"
+    },
+    {
+      "id": "may:june:live:8",
+      "scene": 2,
+      "next": [
+        "may:june:live:10"
+      ],
+      "actor": 25,
+      "text": "痘痘音平台和我联系，希望和我们合作进行一次线上的直播活动，你们今天有空吗？"
+    },
+    {
+      "id": "may:june:live:10",
+      "scene": 2,
+      "next": [
+        "may:june:live:16",
+        "may:june:live:32"
+      ],
+      "choices": [
+        "没空，要进行训练",
+        "有空，今天刚好放松一下"
+      ],
+      "action": "AprilLiveDecision"
+    },
+    {
+      "id": "may:june:live:16",
+      "scene": 2,
+      "next": [
+        "may:june:live:18"
+      ],
+      "actor": 25,
+      "text": "恩，确实是要以训练为重。你们继续加油训练"
+    },
+    {
+      "id": "may:june:live:18",
+      "scene": 2,
+      "next": [
+        "may:june:live:20"
+      ],
+      "actor": 0,
+      "text": "拒绝了直播的请求。"
+    },
+    {
+      "id": "may:june:live:20",
+      "scene": 2,
+      "next": [
+        "may:june:live:22"
+      ],
+      "actor": 0,
+      "text": "整个战队一起进行了训练。效果十分不错。"
+    },
+    {
+      "id": "may:june:live:22",
+      "scene": 2,
+      "next": [
+        "may:june:live:24"
+      ],
+      "actor": 0,
+      "text": "整个战队一起进行了训练。效果十分不错。"
+    },
+    {
+      "id": "may:june:live:24",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "action": "AprilLiveAward"
+    },
+    {
+      "id": "may:june:live:32",
+      "scene": 2,
+      "next": [
+        "may:june:live:34"
+      ],
+      "actor": 25,
+      "text": "恩，适当的调节也是必要的。好好加油，要让观众对我们战队有个好印象！"
+    },
+    {
+      "id": "may:june:live:34",
+      "scene": 2,
+      "next": [
+        "may:june:live:40"
+      ],
+      "actor": 0,
+      "text": "逗逗鱼平台工作人员"
+    },
+    {
+      "id": "may:june:live:40",
+      "scene": 2,
+      "next": [
+        "may:june:live:42"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:june:live:42",
+      "scene": 2,
+      "next": [
+        "may:june:live:52"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "直播开始了。已经有不少观众进入了直播间。"
+    },
+    {
+      "id": "may:june:live:52",
+      "scene": 2,
+      "next": [
+        "may:june:live:59"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "接下来准备表演什么呢？"
+    },
+    {
+      "id": "may:june:live:59",
+      "scene": 2,
+      "next": [
+        "may:june:live:88",
+        "may:june:live:101",
+        "may:june:live:132",
+        "may:june:live:147",
+        "may:june:live:162",
+        "may:june:live:177"
+      ],
+      "blackout": true,
+      "choices": [
+        "聊一聊一些战队趣事",
+        "聊聊近期热点新闻(建议{ability:0}达到3级)",
+        "挑战快速问答(建议{ability:1}达到3级)",
+        "直播运动锻炼(建议{ability:2}达到3级)",
+        "翻唱几首歌曲(建议{ability:3}达到3级)",
+        "展示泡面新吃法(建议{ability:4}达到3级)"
+      ],
+      "action": "AprilLivePerformance"
+    },
+    {
+      "id": "may:june:live:88",
+      "scene": 2,
+      "next": [
+        "may:june:live:90"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "直播的效果一般般，增加了一些观众。"
+    },
+    {
+      "id": "may:june:live:90",
+      "scene": 2,
+      "next": [
+        "may:june:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 40
+    },
+    {
+      "id": "may:june:live:95",
+      "scene": 2,
+      "next": [
+        "may:june:live:52",
+        "may:june:live:188"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "……",
+      "action": "AprilLiveFinishRound"
+    },
+    {
+      "id": "may:june:live:101",
+      "scene": 2,
+      "next": [
+        "may:june:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:june:live:103",
+      "scene": 2,
+      "next": [
+        "may:june:live:105"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "因为能力出色，直播的效果很好。直播间的观众增加了！"
+    },
+    {
+      "id": "may:june:live:105",
+      "scene": 2,
+      "next": [
+        "may:june:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 100
+    },
+    {
+      "id": "may:june:live:119",
+      "scene": 2,
+      "next": [
+        "may:june:live:121"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:june:live:121",
+      "scene": 2,
+      "next": [
+        "may:june:live:123"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "因为能力不够，直播搞砸了……直播间的观众减少了！"
+    },
+    {
+      "id": "may:june:live:123",
+      "scene": 2,
+      "next": [
+        "may:june:live:95"
+      ],
+      "blackout": true,
+      "action": "AprilLiveAward",
+      "award": 20,
+      "stress": true
+    },
+    {
+      "id": "may:june:live:132",
+      "scene": 2,
+      "next": [
+        "may:june:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:june:live:147",
+      "scene": 2,
+      "next": [
+        "may:june:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:june:live:162",
+      "scene": 2,
+      "next": [
+        "may:june:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:june:live:177",
+      "scene": 2,
+      "next": [
+        "may:june:live:103"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "进行了直播表演……"
+    },
+    {
+      "id": "may:june:live:188",
+      "scene": 2,
+      "next": [
+        "may:june:live:190"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "一段时间后结束了这次直播。"
+    },
+    {
+      "id": "may:june:live:190",
+      "scene": 2,
+      "next": [
+        "may:june:live:192"
+      ],
+      "blackout": true,
+      "actor": 0,
+      "text": "痘痘音平台工作人员"
+    },
+    {
+      "id": "may:june:live:192",
+      "scene": 2,
+      "next": [
+        "calendar:noon:transition"
+      ],
+      "blackout": true,
+      "action": "AprilContinue"
+    },
+    {
+      "id": "may:lg:morning:6",
+      "scene": 4,
+      "next": [
+        "may:lg:morning:8"
+      ],
+      "actor": 0,
+      "text": "今天赛场的人虽然不是很多，但仍然有一些观众在看台上看着。"
+    },
+    {
+      "id": "may:lg:morning:8",
+      "scene": 4,
+      "next": [
+        "may:lg:morning:10"
+      ],
+      "actor": 0,
+      "text": "稍微有些紧张……"
+    },
+    {
+      "id": "may:lg:morning:10",
+      "scene": 4,
+      "next": [
+        "may:lg:morning:12"
+      ],
+      "actor": 16,
+      "text": "别紧张……"
+    },
+    {
+      "id": "may:lg:morning:12",
+      "scene": 4,
+      "next": [
+        "may:lg:morning:14"
+      ],
+      "actor": 0,
+      "text": "{npc:16:name}稍微安抚了一下大家的情绪，然后走出了玻璃房。"
+    },
+    {
+      "id": "may:lg:morning:14",
+      "scene": 4,
+      "next": [
+        "may:lg:morning:16"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:lg:morning:16",
+      "scene": 4,
+      "next": [
+        "may:lg:lineup"
+      ],
+      "actor": 0,
+      "text": "随着倒计时的终止，比赛开始了。"
+    },
+    {
+      "id": "may:lg:loss:2",
+      "scene": 4,
+      "next": [
+        "may:lg:loss:4"
+      ],
+      "actor": 0,
+      "text": "比赛输了……"
+    },
+    {
+      "id": "may:lg:loss:4",
+      "scene": 4,
+      "next": [
+        "may:lg:loss:6"
+      ],
+      "actor": 0,
+      "text": "赛场上的大家情绪都不是很好……"
+    },
+    {
+      "id": "may:lg:loss:6",
+      "scene": 4,
+      "next": [
+        "may:lg:loss:12"
+      ],
+      "actor": 0,
+      "text": "所有人都默默地回到了基地。"
+    },
+    {
+      "id": "may:lg:loss:12",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:14"
+      ],
+      "actor": 0,
+      "text": "回到基地后，所有人都坐在之前训练的座位上……"
+    },
+    {
+      "id": "may:lg:loss:14",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:16"
+      ],
+      "actor": 0,
+      "text": "因为{npc:25:name}之前说过，输了一次比赛俱乐部就会解散。"
+    },
+    {
+      "id": "may:lg:loss:16",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:18"
+      ],
+      "actor": 0,
+      "text": "所以这样一来就全都结束了……"
+    },
+    {
+      "id": "may:lg:loss:18",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:20"
+      ],
+      "actor": 25,
+      "text": "……"
+    },
+    {
+      "id": "may:lg:loss:20",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:22"
+      ],
+      "actor": 25,
+      "text": "最终还是输了……"
+    },
+    {
+      "id": "may:lg:loss:22",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:24"
+      ],
+      "actor": 25,
+      "text": "所以，战队肯定要如期解散了，毕竟我们没能够拿到晋级的名额。"
+    },
+    {
+      "id": "may:lg:loss:24",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:26"
+      ],
+      "actor": 17,
+      "text": "唉！还是输掉了！"
+    },
+    {
+      "id": "may:lg:loss:26",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:28"
+      ],
+      "actor": 17,
+      "text": "都怪我……要是之前能……"
+    },
+    {
+      "id": "may:lg:loss:28",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:30"
+      ],
+      "actor": 18,
+      "text": "这会丧气有什么用啊。"
+    },
+    {
+      "id": "may:lg:loss:30",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:32"
+      ],
+      "actor": 18,
+      "text": "对了，你接下来打算怎么办？"
+    },
+    {
+      "id": "may:lg:loss:32",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:34"
+      ],
+      "actor": 17,
+      "text": "回家吧……"
+    },
+    {
+      "id": "may:lg:loss:34",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:36"
+      ],
+      "actor": 18,
+      "text": "那你呢，{npc:21:nickname}？"
+    },
+    {
+      "id": "may:lg:loss:36",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:38"
+      ],
+      "actor": 21,
+      "text": "我？回去上学吧。"
+    },
+    {
+      "id": "may:lg:loss:38",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:40"
+      ],
+      "actor": 19,
+      "text": "嗯……我打算再去别的战队试试。"
+    },
+    {
+      "id": "may:lg:loss:40",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:42"
+      ],
+      "actor": 19,
+      "text": "{npc:18:nickname}，你总问别人，自己是怎么打算的？"
+    },
+    {
+      "id": "may:lg:loss:42",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:44"
+      ],
+      "actor": 18,
+      "text": "随便啊，我再去找份工作就好了，就像以前一样。"
+    },
+    {
+      "id": "may:lg:loss:44",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:46"
+      ],
+      "actor": 20,
+      "text": "嗯，大家都有自己的决定就好。"
+    },
+    {
+      "id": "may:lg:loss:46",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:48"
+      ],
+      "actor": 20,
+      "text": "我接下来也要回到老家了，毕竟都这个年纪了……"
+    },
+    {
+      "id": "may:lg:loss:48",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:50"
+      ],
+      "actor": 0,
+      "text": "看来大家都有自己的打算了……"
+    },
+    {
+      "id": "may:lg:loss:50",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:52"
+      ],
+      "actor": 0,
+      "text": "这个时候，教练走了进来。"
+    },
+    {
+      "id": "may:lg:loss:52",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:54"
+      ],
+      "actor": 16,
+      "text": "这次比赛可惜了……"
+    },
+    {
+      "id": "may:lg:loss:54",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:56"
+      ],
+      "actor": 16,
+      "text": "不过这个战队也因此告一段落了。"
+    },
+    {
+      "id": "may:lg:loss:56",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:58"
+      ],
+      "actor": 16,
+      "text": "嗯……{player:nickname}有什么打算吗？"
+    },
+    {
+      "id": "may:lg:loss:58",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:60"
+      ],
+      "actor": 0,
+      "text": "和{npc:16:name}说了自己的想法……"
+    },
+    {
+      "id": "may:lg:loss:60",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:62"
+      ],
+      "actor": 16,
+      "text": "好吧，自己做的决定就不要放弃，以后加油吧。"
+    },
+    {
+      "id": "may:lg:loss:62",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:69"
+      ],
+      "actor": 0,
+      "text": "俱乐部就这样解散了……"
+    },
+    {
+      "id": "may:lg:loss:69",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:71"
+      ],
+      "actor": 0,
+      "text": "再接下来，就是另外一个故事了……"
+    },
+    {
+      "id": "may:lg:loss:71",
+      "scene": 2,
+      "next": [
+        "may:lg:loss:options"
+      ],
+      "actor": 0,
+      "text": "游戏结束"
+    },
+    {
+      "id": "may:lg:loss:options",
+      "action": "QualifierEndingOptions",
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ],
+      "next": [
+        "may:lg:loss:options",
+        "may:lg:loss:options",
+        "may:lg:loss:options"
+      ],
+      "scene": 2,
+      "blackout": true
+    },
+    {
+      "id": "may:lg:win:2",
+      "scene": 4,
+      "next": [
+        "may:lg:win:4"
+      ],
+      "actor": 0,
+      "text": "屏幕上的对方水晶爆炸后，全场的掌声、欢呼声雷动。"
+    },
+    {
+      "id": "may:lg:win:4",
+      "scene": 4,
+      "next": [
+        "may:lg:win:6"
+      ],
+      "actor": 17,
+      "text": "哦！赢了！我们赢了！"
+    },
+    {
+      "id": "may:lg:win:6",
+      "scene": 4,
+      "next": [
+        "may:lg:win:8"
+      ],
+      "actor": 18,
+      "text": "那是当然，我们可是很有实力！"
+    },
+    {
+      "id": "may:lg:win:8",
+      "scene": 4,
+      "next": [
+        "may:lg:win:10"
+      ],
+      "actor": 21,
+      "text": "嗯，接下来的挑战可能会更难了。"
+    },
+    {
+      "id": "may:lg:win:10",
+      "scene": 4,
+      "next": [
+        "may:lg:win:12"
+      ],
+      "actor": 19,
+      "text": "哈哈哈，看来我们之前的努力还是都没有白费。"
+    },
+    {
+      "id": "may:lg:win:12",
+      "scene": 4,
+      "next": [
+        "may:lg:win:14"
+      ],
+      "actor": 20,
+      "text": "这种熟悉的感觉，久违了。"
+    },
+    {
+      "id": "may:lg:win:14",
+      "scene": 4,
+      "next": [
+        "may:lg:win:16"
+      ],
+      "actor": 0,
+      "text": "玻璃房响起开门的声音，{npc:16:name}和{npc:25:name}走了进来。"
+    },
+    {
+      "id": "may:lg:win:16",
+      "scene": 4,
+      "next": [
+        "may:lg:win:18"
+      ],
+      "actor": 16,
+      "text": "恭喜你们啊，这段时间辛苦了。"
+    },
+    {
+      "id": "may:lg:win:18",
+      "scene": 4,
+      "next": [
+        "may:lg:win:20"
+      ],
+      "actor": 17,
+      "text": "教练你也辛苦了！"
+    },
+    {
+      "id": "may:lg:win:20",
+      "scene": 4,
+      "next": [
+        "may:lg:win:22"
+      ],
+      "actor": 18,
+      "text": "哈哈，接下来也看我们的吧！教练！"
+    },
+    {
+      "id": "may:lg:win:22",
+      "scene": 4,
+      "next": [
+        "may:lg:win:24"
+      ],
+      "actor": 25,
+      "text": "好极了，接下来我们就要进军全国比赛了。"
+    },
+    {
+      "id": "may:lg:win:24",
+      "scene": 4,
+      "next": [
+        "may:lg:win:26"
+      ],
+      "actor": 25,
+      "text": "你们准备好了吗？"
+    },
+    {
+      "id": "may:lg:win:26",
+      "scene": 4,
+      "next": [
+        "may:lg:win:28"
+      ],
+      "actor": 20,
+      "text": "嗯，交给我们吧。"
+    },
+    {
+      "id": "may:lg:win:28",
+      "scene": 4,
+      "next": [
+        "may:lg:win:30"
+      ],
+      "actor": 21,
+      "text": "要……一直赢下去吗？"
+    },
+    {
+      "id": "may:lg:win:30",
+      "scene": 4,
+      "next": [
+        "may:lg:win:32"
+      ],
+      "actor": 19,
+      "text": "只要准备时间充分，我们会一直赢下去的！"
+    },
+    {
+      "id": "may:lg:win:32",
+      "scene": 4,
+      "next": [
+        "may:lg:win:34"
+      ],
+      "actor": 0,
+      "text": "到了颁奖的时候。"
+    },
+    {
+      "id": "may:lg:win:34",
+      "scene": 4,
+      "next": [
+        "may:lg:win:36"
+      ],
+      "actor": 0,
+      "text": "在裁判的引导下，一行人和对手进行了握手，并集体站在了舞台的中央。"
+    },
+    {
+      "id": "may:lg:win:36",
+      "scene": 4,
+      "next": [
+        "may:lg:win:38"
+      ],
+      "actor": 0,
+      "text": "……"
+    },
+    {
+      "id": "may:lg:win:38",
+      "scene": 4,
+      "next": [
+        "may:lg:win:45"
+      ],
+      "actor": 0,
+      "text": "所有人把手放在奖杯上，迎接着观众们的欢呼与掌声。"
+    },
+    {
+      "id": "may:lg:win:45",
+      "scene": 4,
+      "next": [
+        "may:lg:win:47"
+      ],
+      "actor": 0,
+      "text": "……",
+      "blackout": true
+    },
+    {
+      "id": "may:lg:win:47",
+      "scene": 4,
+      "next": [
+        "may:lg:win:options"
+      ],
+      "actor": 0,
+      "text": "属于{playerteam:name}的故事，还将继续……",
+      "blackout": true
+    },
+    {
+      "id": "may:lg:win:options",
+      "action": "QualifierEndingOptions",
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ],
+      "next": [
+        "may:lg:win:options",
+        "may:lg:win:options",
+        "may:lg:win:options"
+      ],
+      "scene": 2,
+      "blackout": true
+    }
+  ],
+  "roles": [
+    {
+      "id": 9006001,
+      "talents": [
+        {
+          "id": 55401,
+          "name": "疾速掣击",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 4,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 4,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 2,
+          "character": 1,
+          "hero": 5,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 302,
+          "level": 2,
+          "character": 1,
+          "hero": 21,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 301,
+          "level": 2,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9006002,
+      "talents": [
+        {
+          "id": 25401,
+          "name": "咆哮碰撞",
+          "characters": [
+            1
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_2",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 301,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 302,
+          "level": 1,
+          "character": 1,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 301,
+          "level": 2,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 301,
+          "level": 2,
+          "character": 1,
+          "hero": 4,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 301,
+          "level": 2,
+          "character": 1,
+          "hero": 6,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "近身物防",
+          "type": 1
+        },
+        {
+          "index": 6,
+          "id": 302,
+          "level": 2,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "近身魔防",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9006003,
+      "talents": [
+        {
+          "id": 15001,
+          "name": "闪电触击",
+          "characters": [
+            3
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_1",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 102,
+          "level": 1,
+          "character": 2,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 101,
+          "level": 1,
+          "character": 2,
+          "hero": 12,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "爆发物攻",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 2,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 14,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 102,
+          "level": 2,
+          "character": 1,
+          "hero": 11,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "爆发魔攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9006004,
+      "talents": [
+        {
+          "id": 45401,
+          "name": "憎恨刺痕",
+          "characters": [
+            5
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_3",
+          "cost": 50
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 201,
+          "level": 1,
+          "character": 5,
+          "hero": 1,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 202,
+          "level": 1,
+          "character": 5,
+          "hero": 1,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 2,
+          "name": "远程魔攻",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 201,
+          "level": 2,
+          "character": 1,
+          "hero": 24,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 201,
+          "level": 2,
+          "character": 1,
+          "hero": 23,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 201,
+          "level": 2,
+          "character": 1,
+          "hero": 8,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        },
+        {
+          "index": 6,
+          "id": 201,
+          "level": 2,
+          "character": 1,
+          "hero": 16,
+          "effect": 40409501,
+          "effectName": "光洁如新",
+          "tag": 1,
+          "name": "远程物攻",
+          "type": 1
+        }
+      ]
+    },
+    {
+      "id": 9006005,
+      "talents": [
+        {
+          "id": 50004,
+          "name": "默默欢歌",
+          "characters": [
+            6
+          ],
+          "icon": "PlayerCareer/Practice/TalentIcons/talent_5",
+          "cost": 30
+        }
+      ],
+      "skills": [
+        {
+          "index": 1,
+          "id": 402,
+          "level": 1,
+          "character": 6,
+          "hero": 17,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 2,
+          "name": "支援魔攻",
+          "type": 0
+        },
+        {
+          "index": 2,
+          "id": 401,
+          "level": 1,
+          "character": 6,
+          "hero": 1,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 0
+        },
+        {
+          "index": 3,
+          "id": 401,
+          "level": 2,
+          "character": 1,
+          "hero": 22,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 4,
+          "id": 401,
+          "level": 2,
+          "character": 1,
+          "hero": 9,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        },
+        {
+          "index": 5,
+          "id": 401,
+          "level": 2,
+          "character": 1,
+          "hero": 10,
+          "effect": 40409503,
+          "effectName": "钢铁神盾",
+          "tag": 1,
+          "name": "支援物攻",
+          "type": 1
+        }
+      ]
+    }
+  ],
+  "opponent": {
+    "id": 9906,
+    "name": "LG",
+    "title": "城市冠军",
+    "logo": "PlayerCareer/Qualifier/teamlogo_9",
+    "bestOf": 1,
+    "opponents": [
+      {
+        "id": -9006001,
+        "role": 9006001,
+        "position": 0,
+        "level": 25,
+        "name": "Ninboon",
+        "nickname": "Ninboon",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          19.0,
+          22.0,
+          20.0,
+          14.0,
+          20.0
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 4,
+            "isCommon": true
+          },
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 4,
+            "isCommon": true
+          },
+          {
+            "hero": 5,
+            "level": 2,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 21,
+            "level": 2,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 6,
+            "level": 2,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9006002,
+        "role": 9006002,
+        "position": 1,
+        "level": 25,
+        "name": "Mie",
+        "nickname": "Mie",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          29.000000476837158,
+          21.0,
+          21.0,
+          29.000000476837158,
+          25.0
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": true
+          },
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": true
+          },
+          {
+            "hero": 4,
+            "level": 2,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 4,
+            "level": 2,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 6,
+            "level": 2,
+            "skill": 301,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 2,
+            "level": 2,
+            "skill": 302,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9006003,
+        "role": 9006003,
+        "position": 2,
+        "level": 25,
+        "name": "Bouns",
+        "nickname": "Bouns",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          22.0,
+          16.0,
+          19.0,
+          16.0,
+          22.0
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 12,
+            "level": 1,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 2,
+            "isCommon": true
+          },
+          {
+            "hero": 12,
+            "level": 1,
+            "skill": 101,
+            "effect": 40409501,
+            "character": 2,
+            "isCommon": true
+          },
+          {
+            "hero": 2,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 14,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 11,
+            "level": 2,
+            "skill": 102,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9006004,
+        "role": 9006004,
+        "position": 3,
+        "level": 25,
+        "name": "QQQ",
+        "nickname": "QQQ",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          22.00000023841858,
+          31.000000476837158,
+          32.00000047683716,
+          23.0,
+          27.0
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 5,
+            "isCommon": true
+          },
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 202,
+            "effect": 40409501,
+            "character": 5,
+            "isCommon": true
+          },
+          {
+            "hero": 24,
+            "level": 2,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 23,
+            "level": 2,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 8,
+            "level": 2,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 16,
+            "level": 2,
+            "skill": 201,
+            "effect": 40409501,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      },
+      {
+        "id": -9006005,
+        "role": 9006005,
+        "position": 4,
+        "level": 25,
+        "name": "CreepX",
+        "nickname": "CreepX",
+        "portrait": "PlayerCareer/Training/blackRoleHead",
+        "ability": [
+          21.0,
+          21.0,
+          25.0,
+          29.000000476837158,
+          29.000000476837158
+        ],
+        "spirit": 50.0,
+        "stressLimit": 90.0,
+        "skills": [
+          {
+            "hero": 17,
+            "level": 1,
+            "skill": 402,
+            "effect": 40409503,
+            "character": 6,
+            "isCommon": true
+          },
+          {
+            "hero": 1,
+            "level": 1,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 6,
+            "isCommon": true
+          },
+          {
+            "hero": 22,
+            "level": 2,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 9,
+            "level": 2,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          },
+          {
+            "hero": 10,
+            "level": 2,
+            "skill": 401,
+            "effect": 40409503,
+            "character": 1,
+            "isCommon": false
+          }
+        ]
+      }
+    ]
+  }
+}

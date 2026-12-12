@@ -1,0 +1,196 @@
+{
+    "version": 1,
+    "rules": 1,
+    "finishedTick": 1681,
+    "firstOnOffense": false,
+    "knifeRound": false,
+    "first": {
+        "teamId": 4,
+        "name": "FPS history",
+        "badgeFigure": "1_1_1_1_1_1",
+        "players": [
+            {
+                "id": 121,
+                "nickname": "FPS Archive",
+                "figure": "head4_hair4_glass3_bread2_eyebrow1_eyes2",
+                "customFigure": "1.png",
+                "abilities": [
+                    39.19786834716797,
+                    39.06307601928711,
+                    29.900808334350587,
+                    41.64377212524414,
+                    39.96037292480469
+                ]
+            },
+            {
+                "id": 122,
+                "nickname": "Archive 1",
+                "figure": "head2_hair4_glass2_bread4_eyebrow1_eyes6",
+                "customFigure": "",
+                "abilities": [
+                    50.05820083618164,
+                    29.48188591003418,
+                    34.08414840698242,
+                    42.599666595458987,
+                    34.34762954711914
+                ]
+            },
+            {
+                "id": 123,
+                "nickname": "Archive 2",
+                "figure": "head4_hair4_glass3_bread0_eyebrow4_eyes1",
+                "customFigure": "",
+                "abilities": [
+                    29.66168975830078,
+                    29.73166847229004,
+                    28.421796798706056,
+                    26.155799865722658,
+                    41.18587875366211
+                ]
+            },
+            {
+                "id": 124,
+                "nickname": "Archive 3",
+                "figure": "head6_hair5_glass0_bread1_eyebrow3_eyes2",
+                "customFigure": "",
+                "abilities": [
+                    23.814210891723634,
+                    22.599565505981447,
+                    25.024372100830079,
+                    21.45003318786621,
+                    24.979450225830079
+                ]
+            },
+            {
+                "id": 125,
+                "nickname": "Archive 4",
+                "figure": "head5_hair4_glass0_bread2_eyebrow4_eyes3",
+                "customFigure": "",
+                "abilities": [
+                    44.63954162597656,
+                    25.51795196533203,
+                    29.900049209594728,
+                    35.709564208984378,
+                    28.781871795654298
+                ]
+            }
+        ]
+    },
+    "second": {
+        "teamId": 9,
+        "name": "Chipmunks",
+        "badgeFigure": "1_2_64_0_7_0",
+        "players": [
+            {
+                "id": 81,
+                "nickname": "ottoNd",
+                "figure": "head6_hair1_glass0_bread3_eyebrow1_eyes1",
+                "customFigure": "",
+                "abilities": [
+                    27.65869903564453,
+                    25.665882110595704,
+                    20.492061614990236,
+                    27.028759002685548,
+                    25.670005798339845
+                ]
+            },
+            {
+                "id": 82,
+                "nickname": "spiker",
+                "figure": "head2_hair1_glass0_bread2_eyebrow2_eyes4",
+                "customFigure": "",
+                "abilities": [
+                    24.644697189331056,
+                    22.851293563842775,
+                    26.113737106323243,
+                    22.963003158569337,
+                    26.030855178833009
+                ]
+            },
+            {
+                "id": 83,
+                "nickname": "mistou",
+                "figure": "head5_hair6_glass0_bread1_eyebrow2_eyes3",
+                "customFigure": "",
+                "abilities": [
+                    33.268192291259769,
+                    19.359773635864259,
+                    22.9761905670166,
+                    20.39763832092285,
+                    25.698335647583009
+                ]
+            },
+            {
+                "id": 84,
+                "nickname": "NK4Y",
+                "figure": "head4_hair6_glass0_bread2_eyebrow4_eyes1",
+                "customFigure": "",
+                "abilities": [
+                    23.363767623901368,
+                    23.404518127441408,
+                    24.891204833984376,
+                    23.536548614501954,
+                    26.99356460571289
+                ]
+            },
+            {
+                "id": 85,
+                "nickname": "spyleadeR",
+                "figure": "head1_hair6_glass0_bread1_eyebrow1_eyes5",
+                "customFigure": "",
+                "abilities": [
+                    33.63423538208008,
+                    19.209836959838868,
+                    21.95927619934082,
+                    26.582502365112306,
+                    21.078001022338868
+                ]
+            }
+        ]
+    },
+    "tactics": [
+        10003,
+        -2147483648,
+        -2147483648,
+        -2147483648
+    ],
+    "tacticRatings": [],
+    "commands": [
+        {
+            "tick": 11,
+            "round": 2,
+            "side": 0,
+            "tacticId": 10001,
+            "defense": true,
+            "buyMode": 1,
+            "equipment": []
+        },
+        {
+            "tick": 11,
+            "round": 2,
+            "side": 0,
+            "tacticId": 10002,
+            "defense": true,
+            "buyMode": 2,
+            "equipment": []
+        },
+        {
+            "tick": 11,
+            "round": 2,
+            "side": 1,
+            "tacticId": -2147483648,
+            "defense": false,
+            "buyMode": 3,
+            "equipment": []
+        },
+        {
+            "tick": 1680,
+            "round": 30,
+            "side": 0,
+            "tacticId": -2147483648,
+            "defense": false,
+            "buyMode": 4,
+            "equipment": []
+        }
+    ]
+}
