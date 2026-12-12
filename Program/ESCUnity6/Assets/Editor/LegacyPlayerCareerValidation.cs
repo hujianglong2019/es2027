@@ -191,6 +191,8 @@ namespace ESportsClub.Editor
                 Require(Directory.GetFiles(directory, "legacy-player-career.*.json").Length == 0,
                     "Return must not submit a registration with a missing ID.");
                 CheckRegistrationText("Player Career ID", "Pilot");
+                // The form was activated in this editor step. Dropdown.Start creates its fade runner.
+                yield return null;
                 position.Show();
                 SubmitRegistration();
                 Require(Directory.GetFiles(directory, "legacy-player-career.*.json").Length == 0,
