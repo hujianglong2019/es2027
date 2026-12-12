@@ -11,11 +11,12 @@ namespace ESportsClub.Club
         internal sealed class TrainingDefinition
         {
             public TrainingPlan plan;
+            public TrainingPlan[] ladderPlans;
             public Hero[] heroes;
             public StoryNode[] story;
             public string[] tutorial;
             public int[] skillCosts;
-            public int tutorialUnderstanding, startingStressLimit;
+            public int tutorialUnderstanding;
         }
 
         [Serializable]
@@ -53,17 +54,48 @@ namespace ESportsClub.Club
         private TrainingProgress ActiveTraining => HasCalendarDay ? CalendarTraining :
             IsThirdDay(Node.id) ? current.morningTraining : current.training;
         private static TrainingPlan TrainingPlanFor(int id) => id == 0 || id == Training.plan.id ? Training.plan :
-            JuneSource.Value.plans.FirstOrDefault(plan => plan.id == id);
+            Training.ladderPlans.FirstOrDefault(plan => plan.id == id);
 
-        private static bool TrainingPlanAvailable(Checkpoint save, int id) => id == Training.plan.id ||
-            save.calendar.dayOffset > JuneLadderDay && TrainingPlanFor(id) != null &&
-            RewardsFromFlags(save.thirdEvening.claimedGoals).Any(reward =>
+        // The old June migration awarded 265/315 XP. Retain those definitions only for
+        // sessions already chosen before the first selection under the shipped rules.
+        private static TrainingPlan RecordedPlan(CareerCalendarProgress calendar, int index, int id)
+        {
+            if (id is 10301 or 10302 && (calendar.releasePlansFrom == 0 || index + 1 < calendar.releasePlansFrom))
+                return JuneSource.Value.plans.Single(plan => plan.id == id);
+            return TrainingPlanFor(id);
+        }
+
+        private static TrainingPlan CalendarTrainingPlan(CareerCalendarProgress calendar) =>
+            RecordedPlan(calendar, calendar.priorTrainingHeroes?.Length ?? 0, calendar.training.plan);
+
+        private static bool TrainingPlanAvailable(Checkpoint save, int id, int? historyIndex = null)
+        {
+            if (id == Training.plan.id)
+                return true;
+            if (save.calendar.dayOffset <= 0 || TrainingPlanFor(id) == null)
+                return false;
+            int unlockDay = id switch
+            {
+                10101 or 10102 => 0,
+                10201 or 10202 => MayInterviewDay,
+                10301 or 10302 => JuneLadderDay,
+                _ => int.MaxValue
+            };
+            if (save.calendar.dayOffset <= unlockDay ||
+                historyIndex.HasValue && historyIndex.Value < PriorCalendarTrainingCount(unlockDay + 1))
+                return false;
+            // Today's evening ladder cannot unlock this morning's training retroactively.
+            int flags = (save.ladder.history ?? Array.Empty<LadderReceipt>()).Take(save.calendar.ladderBaseline)
+                .Aggregate(0, (mask, result) => mask | result.goalFlags);
+            return RewardsFromFlags(flags & save.thirdEvening.claimedGoals).Any(reward =>
                 reward.kind == ThirdEveningRewardKind.TrainingPlan && reward.itemId == id);
+        }
 
-        internal IReadOnlyList<TrainingPlan> AvailableCareerTrainingPlans => JuneSource.Value.plans
+        internal IReadOnlyList<TrainingPlan> AvailableCareerTrainingPlans => Training.ladderPlans
             .Where(plan => TrainingPlanAvailable(current, plan.id)).Append(Training.plan)
             .OrderByDescending(plan => plan.level).ToArray();
-        internal TrainingPlan ActiveCareerTrainingPlan => TrainingPlanFor(ActiveTraining.plan);
+        internal TrainingPlan ActiveCareerTrainingPlan => HasCalendarDay
+            ? CalendarTrainingPlan(current.calendar) : TrainingPlanFor(ActiveTraining.plan);
 
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);

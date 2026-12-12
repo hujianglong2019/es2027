@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         private readonly Button bed, door, next;
         private readonly Button[] choices = new Button[2];
         private readonly AudioSource music, ambience;
-        private readonly Text money, date, caption;
+        private readonly Text money, date, caption, restAmount;
         private readonly GameObject dialogue, restEffect;
         private readonly Action<Func<bool>> progress;
         private LegacyPlayerCareer career;
@@ -84,7 +84,7 @@ namespace ESportsClub.Club
                 section.gameObject.SetActive(section == value);
             effectGroup = value.GetComponent<CanvasGroup>() ?? value.gameObject.AddComponent<CanvasGroup>();
             value.Find("Title").GetComponent<Text>().text = "压力减少";
-            value.Find("Value").GetComponent<Text>().text = "-20";
+            restAmount = value.Find("Value").GetComponent<Text>();
             foreach (var art in restEffect.GetComponentsInChildren<Graphic>(true))
                 art.raycastTarget = false;
 
@@ -111,6 +111,8 @@ namespace ESportsClub.Club
 
             bool free = state.Node.action == "Bedroom";
             bool result = state.Node.action == "BedroomRestEffect";
+            if (result)
+                restAmount.text = (-state.RestStressRelief).ToString("0.#;-0.#;0", CultureInfo.InvariantCulture);
             bed.gameObject.SetActive(free);
             door.gameObject.SetActive(free);
             dialogue.SetActive(!free && !result);

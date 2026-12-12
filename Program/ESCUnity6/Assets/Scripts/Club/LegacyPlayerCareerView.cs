@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
         private readonly Button eveningCoachButton;
+        private readonly Button noonRoomButton;
         private readonly Button[] choices, slotButtons = new Button[6];
         private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
         private readonly Text[] abilityLabels;
@@ -107,6 +108,8 @@ namespace ESportsClub.Club
             advanceCaption = advance.GetComponentInChildren<Text>();
             eveningCoachButton = AddButton("Open Player Career Evening Coach", paper, font, "前往战队基地",
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), OpenEveningCoach);
+            noonRoomButton = AddButton("Open Player Career Noon Bedroom", paper, font, "选手宿舍",
+                new Vector2(.15f, .064f), new Vector2(.42f, .28f), () => Progress(() => career.Advance(1)));
             choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
             AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
@@ -445,13 +448,15 @@ namespace ESportsClub.Club
             bool hasChoices = node.choices is { Length: > 0 };
             advance.gameObject.SetActive(!hasChoices && (node.next.Length > 0 || career.CanAdvanceEveningCalendar));
             eveningCoachButton.gameObject.SetActive(career.CanVisitEveningCoach);
+            noonRoomButton.gameObject.SetActive(node.action == "CalendarNoonFree");
             eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable ? "查看教练预约" : "前往战队基地";
             dialogue.text = node.action switch
             {
                 "OpenMap" => "战队基地",
                 "Rest" => "在家休息",
                 "OpeningComplete" => "战队已经成立。",
-                "ThirdNoonFree" or "ThirdEveningFree" or "CalendarNoonFree" => "自由时间",
+                "ThirdNoonFree" or "ThirdEveningFree" => "自由时间",
+                "CalendarNoonFree" => $"自由时间　压力 {career.Stress:0.#}/{LegacyPlayerCareer.PlayerStressLimit:0.#}　午休可减轻 20 点压力",
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 "PracticeChess" => "训练赛赛前设置已确认。",
                 _ => career.Substitute(node.text)

@@ -301,7 +301,8 @@
     {
       "id": "calendar:noon:free",
       "next": [
-        "calendar:evening:transition"
+        "calendar:evening:transition",
+        "calendar:noon:room"
       ],
       "action": "CalendarNoonFree"
     },

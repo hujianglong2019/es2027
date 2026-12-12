@@ -80,10 +80,16 @@ namespace ESportsClub.Club
 
         private static float AprilExperience(Checkpoint save, int member)
         {
-            int boosted = SpecialTrainingDays.Count(day => (day < save.calendar.dayOffset ||
-                day == save.calendar.dayOffset && save.calendar.training.settled) && HasAprilTrainingAward(save, day, member));
-            return boosted * Training.plan.exp * .8f + (member == 0 && save.april.streamTrainingPaid ? 40f : 0f);
+            return BoostedTrainingExperience(save, member, SpecialTrainingDays, HasAprilTrainingAward) +
+                (member == 0 && save.april.streamTrainingPaid ? 40f : 0f);
         }
+
+        private static float BoostedTrainingExperience(Checkpoint save, int member, int[] days,
+            Func<Checkpoint, int, int, bool> hasAward) =>
+            days.Where(day => (day < save.calendar.dayOffset || day == save.calendar.dayOffset && save.calendar.training.settled)
+                    && hasAward(save, day, member))
+                .Sum(day => day == save.calendar.dayOffset ? CalendarTrainingPlan(save.calendar).exp :
+                    PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(day)).exp) * .8f;
 
         private static int StreamFans(Checkpoint save) => (save.april.streamChoices ?? Array.Empty<AprilStreamChoice>())
             .Take(save.april.streamSettledRounds).Sum(choice => choice.choice == 0 ? 40 : choice.roll <= 40 ? 100 : 0);

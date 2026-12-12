@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace ESportsClub.Club
@@ -19,10 +20,82 @@ namespace ESportsClub.Club
 
         private const float BedroomStressRelief = 20f;
 
+        [Serializable]
+        internal struct NoonRest
+        {
+            public int day, priorLadderGames;
+        }
+
+        private static bool IsCalendarBedroom(string id) => id == "calendar:noon:room" ||
+            id.StartsWith("calendar:noon:rest-", StringComparison.Ordinal);
+
+        // Keep the original room, bed prompt and result. The tutorial alone unlocks the evening.
+        private static readonly Lazy<StoryNode[]> CalendarBedroomNodes = new(() => ThirdNoonNodes
+            .Where(node => node.action is "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
+            .Select(node => new StoryNode
+            {
+                id = node.id.Replace("noon3:", "calendar:noon:"), action = node.action, actor = node.actor,
+                choices = node.choices, text = node.text,
+                next = node.next.Select(id => id == "evening3:transition" ? "calendar:evening:transition" :
+                    id.Replace("noon3:", "calendar:noon:")).ToArray()
+            }).ToArray());
+
+        private static bool ValidNoonRests(Checkpoint save)
+        {
+            var calendar = save.calendar;
+            int previousDay = 0, games = 0;
+            foreach (var rest in calendar.noonRests ?? Array.Empty<NoonRest>())
+            {
+                if (rest.day <= previousDay || rest.day > calendar.dayOffset || IsOfficialDay(rest.day) ||
+                    rest.priorLadderGames < games || rest.priorLadderGames > calendar.ladderBaseline)
+                    return false;
+                previousDay = rest.day;
+                games = rest.priorLadderGames;
+            }
+            bool today = previousDay > 0 && previousDay == calendar.dayOffset;
+            if (save.node is "calendar:noon:rest-stress" or "calendar:noon:rest-time")
+                return today && games == calendar.ladderBaseline;
+            if (!today)
+                return true;
+            return games == calendar.ladderBaseline && (save.node is "calendar:evening:transition" or "evening3:free" ||
+                CalendarEveningState(save.node) || IsEveningPracticeNode(save.node) ||
+                save.node.StartsWith("may:ladder:", StringComparison.Ordinal) ||
+                save.node.StartsWith("may:june:ladder:", StringComparison.Ordinal));
+        }
+
+        private static void RecordNoonRest(ref Checkpoint next)
+        {
+            var records = next.calendar.noonRests ?? Array.Empty<NoonRest>();
+            if (records.Length != 0 && records[^1].day >= next.calendar.dayOffset)
+                throw new InvalidOperationException("A noon rest was already recorded for this date.");
+            next.calendar.noonRests = records.Append(new NoonRest
+            {
+                day = next.calendar.dayOffset, priorLadderGames = next.calendar.ladderBaseline
+            }).ToArray();
+        }
+
+        // The release role manager defines 90 + 0 per level for all five player roles.
+        internal static float PlayerStressLimit => QualifierSquad.playerStressLimit;
+
         internal float Stress => !IsThirdDay(Node.id) ? 0f : EveningUnlockedAt(Node.id) || IsThirdEvening(Node.id)
             ? ThirdEveningBaseStress(current) + LadderAccumulatedStress
             : Mathf.Max(0f, OpeningPracticeResult.playerStress -
                 (Node.id is "noon3:rest-stress" or "noon3:rest-time" ? BedroomStressRelief : 0f));
+
+        internal float RestStressRelief
+        {
+            get
+            {
+                if (Node.id == "noon3:rest-stress")
+                    return Mathf.Min(OpeningPracticeResult.playerStress, BedroomStressRelief);
+                if (Node.id != "calendar:noon:rest-stress" || current.calendar.noonRests is not { Length: > 0 } rests)
+                    return 0f;
+                // Reconstruct the pre-rest value even when loading directly into the result.
+                var before = current;
+                before.calendar.noonRests = rests.Take(rests.Length - 1).ToArray();
+                return Mathf.Clamp(ThirdEveningBaseStress(before) + LadderAccumulatedStress - Stress, 0f, BedroomStressRelief);
+            }
+        }
 
         private static float ThirdEveningBaseStress(Checkpoint save)
         {
@@ -54,26 +127,41 @@ namespace ESportsClub.Club
                 return ApplyPostMatchStoryStress(save, save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost,
                     QualifierDayOffset);
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
-            return Mathf.Max(0f, opening.playerStress - BedroomStressRelief);
+            return ApplyPostMatchStoryStress(save, Mathf.Max(0f, opening.playerStress - BedroomStressRelief), 0);
         }
 
         private static float ApplyPostMatchStoryStress(Checkpoint save, float stress, int matchDay)
         {
-            if (matchDay < InterviewDayOffset)
+            // A later match already includes earlier rests. Apply only the remaining changes in order.
+            foreach (var rest in save.calendar.noonRests ?? Array.Empty<NoonRest>())
+            {
+                if (rest.day <= matchDay)
+                    continue;
+                stress = StoryStressThrough(save, stress, matchDay, rest.day);
+                int ladder = rest.priorLadderGames * LadderStressCost;
+                stress = Mathf.Max(0, stress + ladder - BedroomStressRelief) - ladder;
+                matchDay = rest.day;
+            }
+            return StoryStressThrough(save, stress, matchDay, save.calendar.dayOffset);
+        }
+
+        private static float StoryStressThrough(Checkpoint save, float stress, int matchDay, int end)
+        {
+            if (matchDay < InterviewDayOffset && InterviewDayOffset <= end)
                 stress = ApplyInterviewStress(save, InterviewDayOffset, stress);
-            if (matchDay < AprilLiveDay)
+            if (matchDay < AprilLiveDay && AprilLiveDay <= end)
                 stress = ApplyStreamStress(save, stress);
-            if (matchDay < MayInterviewDay)
+            if (matchDay < MayInterviewDay && MayInterviewDay <= end)
                 stress = ApplyInterviewStress(save, MayInterviewDay, stress);
-            if (matchDay < MaySecondInterviewDay)
+            if (matchDay < MaySecondInterviewDay && MaySecondInterviewDay <= end)
                 stress = ApplyInterviewStress(save, MaySecondInterviewDay, stress);
-            if (matchDay < MayStreamDay)
+            if (matchDay < MayStreamDay && MayStreamDay <= end)
                 stress = ApplyMayStreamStress(save, stress);
-            if (matchDay < JuneInterviewDay)
+            if (matchDay < JuneInterviewDay && JuneInterviewDay <= end)
                 stress = ApplyInterviewStress(save, JuneInterviewDay, stress);
-            if (matchDay < FinalInterviewDay)
+            if (matchDay < FinalInterviewDay && FinalInterviewDay <= end)
                 stress = ApplyInterviewStress(save, FinalInterviewDay, stress);
-            return matchDay < JuneStreamDay ? ApplyStreamStress(save.may.june.stream, stress) : stress;
+            return matchDay < JuneStreamDay && JuneStreamDay <= end ? ApplyStreamStress(save.may.june.stream, stress) : stress;
         }
 
         internal bool UseRoomExit()

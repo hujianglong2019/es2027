@@ -25,7 +25,8 @@ namespace ESportsClub.Editor
                 field.GetPlayers(1).All(player => player.Position == new Vector2Int(17, 17)),
                 "The original start must place both five-person lineups in their own fountains at 01:00.");
             Require(field.GetPlayers(0).Concat(field.GetPlayers(1)).Cast<LegacyMobaHeroActor>().All(
-                player => player.Spirit == 50 && player.SpiritLimit == 50 && player.Stress == 0 && player.StressLimit == 51),
+                player => player.Spirit == 50 && player.SpiritLimit == 50 && player.Stress == 0 &&
+                    player.StressLimit == (player.MemberId == 0 ? 90 : 51)),
                 "Both starting lineups must carry their original level-one spirit and stress into the practice map.");
             for (int tick = 21; tick <= 25; tick++)
             {

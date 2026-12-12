@@ -65,8 +65,10 @@ namespace ESportsClub.Club
             return (level, experience);
         }
 
+        private static bool HasLadderStressCapacity(float stress) => stress + LadderStressCost <= PlayerStressLimit;
+
         internal string LadderStartBlock => Node.action != "ThirdEveningFree" || !current.thirdEvening.unlocked
-            ? "天梯尚未开放" : Stress + LadderStressCost > Training.startingStressLimit ? "压力将超过上限"
+            ? "天梯尚未开放" : !HasLadderStressCapacity(Stress) ? "压力将超过上限"
             : Stamina < LadderStaminaCost ? "行动力不足" : null;
 
         internal bool TrySelectLadderHero(int heroId, int seed)
@@ -199,7 +201,7 @@ namespace ESportsClub.Club
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;
             int beforeStamina = Original.startingStamina - trainingStamina - playedToday * LadderStaminaCost;
-            if (beforeStress + LadderStressCost > Training.startingStressLimit || beforeStamina < LadderStaminaCost)
+            if (!HasLadderStressCapacity(beforeStress) || beforeStamina < LadderStaminaCost)
                 return false;
             return ladder.result.hero == 0 ? ladder.result.Equals(default(LadderReceipt)) : attempt.control != LadderControl.None &&
                 ladder.result.hero == attempt.hero && ReceiptValid(ladder.result, ref phase, ref score);

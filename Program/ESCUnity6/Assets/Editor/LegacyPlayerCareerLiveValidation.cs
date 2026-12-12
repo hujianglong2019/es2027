@@ -43,10 +43,15 @@ namespace ESportsClub.Editor
         {
             string source = Environment.GetEnvironmentVariable("ES2027_CAREER_INPUTS");
             string team = Environment.GetEnvironmentVariable("ES2027_LIVE_TEAM");
-            Train(source, team, Environment.GetEnvironmentVariable("ES2027_TRAIN_INVEST") == "1");
+            int.TryParse(Environment.GetEnvironmentVariable("ES2027_TRAIN_TEAM"), out int preferred);
+            Train(source, team, Environment.GetEnvironmentVariable("ES2027_TRAIN_INVEST") == "1", preferred,
+                Environment.GetEnvironmentVariable("ES2027_TRAIN_RESEARCH") == "1",
+                Environment.GetEnvironmentVariable("ES2027_TRAIN_REST") == "1",
+                int.TryParse(Environment.GetEnvironmentVariable("ES2027_TRAIN_DAYS_OFF"), out int days) ? days : 0);
         }
 
-        private static string Train(string source, string team, bool invest)
+        private static string Train(string source, string team, bool invest, int preferred = 0, bool research = false,
+            bool rest = false, int daysOff = 0)
         {
             int index = string.IsNullOrEmpty(team) ? 1 : Array.IndexOf(Teams, team);
             if (index < 1)
@@ -77,27 +82,45 @@ namespace ESportsClub.Editor
                         career = Load(path);
                     }
                     AdvanceTo(ref career, date, "evening3:free");
+                    if (date >= matchDay.AddDays(-daysOff))
+                    {
+                        Invoke(career, "TryAdvanceEveningCalendar");
+                        continue;
+                    }
+                    if (research && date == matchDay.AddDays(-13) && Technique28(career) == null)
+                    {
+                        Invoke(career, "TryStartResearch", 28, 0, 1, 302, 40409011);
+                        career = Load(path);
+                        Invoke(career, "TryConfirmResearch");
+                        career = Load(path);
+                        Debug.Log($"Research completed on {date:MM/dd}: hero 28, skill 302, effect 40409011.");
+                    }
                     Invoke(career, "TryOpenEveningPracticeOpponents");
                     var teams = (System.Collections.IEnumerable)Property(career, "EveningOpponents");
-                    var opponent = teams.Cast<object>().Last();
-                    var id = (int)opponent.GetType().GetField("id").GetValue(opponent);
+                    int[] options = teams.Cast<object>().Select(t => (int)t.GetType().GetField("id").GetValue(t)).ToArray();
+                    int id = options.Contains(preferred) ? preferred : options.Last();
                     Invoke(career, "SelectPracticeOpponent", id);
-                    int seed = Prepare(career, date.Day, true);
+                    int seed = Prepare(career, date.Day, true, prefer28: research);
                     career = Load(path);
                     object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
                         .Invoke(null, new object[] { career, seed });
                     LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
                     Invoke(career, "RecordPracticeResult", match);
-                    Invoke(Load(path), "ConfirmPracticeResult");
+                    var receipt = Load(path);
+                    var experience = receipt.GetType().GetMethod("PracticeExperienceReward", BindingFlags.Instance | BindingFlags.NonPublic);
+                    float teammate = (float)experience.Invoke(receipt, new object[] { 17 });
+                    float player = (float)experience.Invoke(receipt, new object[] { 0 });
+                    int winner = ((LegacyMobaMatchClock.Finish)Property(match, "Result")).WinnerSide;
+                    Invoke(receipt, "ConfirmPracticeResult");
                     career = Load(path);
                     LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career, invest);
                     Invoke(career, "TryAdvanceEveningCalendar");
-                    Debug.Log($"Friendly {date:MM/dd} opponent={id} seed={seed} saved.");
+                    Debug.Log($"Friendly {date:MM/dd} opponent={id} seed={seed} winner={winner} xp17={teammate:F3} xp0={player:F3} saved.");
                 }
                 object final = Load(path);
                 string stage = new[] { "", "knockout", "acgame", "ibox", "lg" }[index];
                 AdvanceTo(ref final, matchDay, $"may:{stage}:lineup");
-                Debug.Log($"{Teams[index]} checkpoint invest={invest} available={Property(final, "AvailableAbilityPoints")}");
+                Debug.Log($"{Teams[index]} checkpoint invest={invest} available={Property(final, "AvailableAbilityPoints")} stress={Property(final, "Stress")}");
                 Debug.Log($"Friendly training path passed: {Teams[index]} on {matchDay:MM/dd}.");
                 return output.FullName;
 
@@ -106,7 +129,7 @@ namespace ESportsClub.Editor
                     if (index == 1)
                         LegacyPlayerCareerMayValidation.ReachWithAllocation(path, ref career, date, node, 1, invest);
                     else
-                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, node, invest: invest);
+                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, node, invest: invest, rest: rest);
                     career = Load(path);
                 }
             }
@@ -143,8 +166,13 @@ namespace ESportsClub.Editor
                 directory = null;
                 string king = Train(source, "KingBilil", true);
                 string winner = Search(king, new[] { "KingBilil" }, 21, 1, true, null, 482084547, 687);
-                string next = Train(winner, "ACGame", true);
-                Debug.Log("City route passed through KingBilil. ACGame inputs: " + next);
+                var bans = new[] { 8, 12, 9 };
+                string acGame = Train(winner, "ACGame", true, research: true);
+                winner = Search(acGame, new[] { "ACGame" }, 1, 1, true, bans, 752298621, 693, prefer28: true);
+                string ibox = Train(winner, "IBOX", true, research: true);
+                winner = Search(ibox, new[] { "IBOX" }, 1, 1, true, bans, 743183925, 685, prefer28: true);
+                string next = Train(winner, "LG", true, research: true, rest: true, daysOff: 2);
+                Debug.Log("City route passed through IBOX. LG inputs: " + next);
             }
             finally
             {
@@ -165,11 +193,13 @@ namespace ESportsClub.Editor
             int start = int.TryParse(Environment.GetEnvironmentVariable("ES2027_LIVE_FIRST"), out var first) && first > 0 ? first : 1;
             var selectedTeam = Environment.GetEnvironmentVariable("ES2027_LIVE_TEAM");
             var selected = string.IsNullOrEmpty(selectedTeam) ? Teams : new[] { Teams.Single(name => name == selectedTeam) };
-            Search(source, selected, start, limit, focus, bans);
+            int position = int.TryParse(Environment.GetEnvironmentVariable("ES2027_LIVE_POSITION"), out int slot) ? slot : -1;
+            Search(source, selected, start, limit, focus, bans,
+                prefer28: Environment.GetEnvironmentVariable("ES2027_TRAIN_RESEARCH") == "1", position: position);
         }
 
         private static string Search(string source, string[] selected, int start, int limit, bool focus,
-            int[] bans, int expectedSeed = 0, int expectedTick = 0)
+            int[] bans, int expectedSeed = 0, int expectedTick = 0, bool prefer28 = false, int position = -1)
         {
             var output = Directory.CreateDirectory(Path.Combine("Builds", "Live-" + Guid.NewGuid().ToString("N")));
             var random = UnityEngine.Random.state;
@@ -185,7 +215,15 @@ namespace ESportsClub.Editor
                     {
                         File.Copy(input, path, true);
                         object career = Load(path);
-                        int seed = Prepare(career, trial, focus, bans);
+                        if (position >= 0)
+                        {
+                            var members = (System.Collections.Generic.IEnumerable<int>)career.GetType()
+                                .GetMethod("TeamMembers", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(career, null);
+                            int current = Array.IndexOf(members.ToArray(), 0);
+                            if (current != position)
+                                Invoke(career, "SwapPracticeLineup", current, position);
+                        }
+                        int seed = Prepare(career, trial, focus, bans, prefer28);
                         career = Load(path);
                         string setup = DescribeSetup(career);
                         object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
@@ -230,19 +268,32 @@ namespace ESportsClub.Editor
             finally { UnityEngine.Random.state = random; }
         }
 
-        internal static int Prepare(object career, int trial, bool focus, int[] bans = null)
+        private static object Technique28(object career) =>
+            ((System.Collections.IEnumerable)Property(career, "ResearchDraftSkills")).Cast<object>().FirstOrDefault(s =>
+                (int)s.GetType().GetField("hero").GetValue(s) == 28 && (int)s.GetType().GetField("id").GetValue(s) == 302 &&
+                (int)s.GetType().GetField("effect").GetValue(s) == 40409011);
+
+        internal static int Prepare(object career, int trial, bool focus, int[] bans = null, bool prefer28 = false)
         {
             UnityEngine.Random.InitState(trial);
             Invoke(career, "ConfirmPracticeLineup");
-            if (bans is { Length: > 0 })
+            if (bans is { Length: > 0 } || prefer28)
             {
                 Invoke(career, "SetPracticeDraftMode", Enum.Parse(Property(career, "PreferredDraftMode").GetType(), "CustomAuto"));
-                Invoke(career, "SavePracticeBans", bans);
+                if (bans is { Length: > 0 })
+                    Invoke(career, "SavePracticeBans", bans);
+                if (prefer28)
+                    Invoke(career, "SavePracticePicks", 0, new[] { 28 });
             }
             Invoke(career, "EnterPracticeTutorial");
             Invoke(career, "BeginPracticeDraft");
             for (int turn = 0; turn < 16; turn++)
                 Invoke(career, "AdvancePracticeDraft");
+            if (prefer28 && (int)Property(career, "PracticeRewardHero") == 28)
+            {
+                var skill = Technique28(career) ?? throw new InvalidOperationException("Run Training with -Research28 first.");
+                Invoke(career, "TrySelectResearchMatchSkill", 28, (int)skill.GetType().GetField("index").GetValue(skill));
+            }
             Invoke(career, "AdvancePracticePreparation");
             Invoke(career, "AdvancePracticePreparation");
             var tactic = career.GetType().GetNestedType("PracticeTactic", BindingFlags.NonPublic);

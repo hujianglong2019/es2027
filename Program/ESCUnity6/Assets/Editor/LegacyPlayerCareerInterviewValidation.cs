@@ -353,8 +353,15 @@ namespace ESportsClub.Editor
                 OpenSlot();
                 yield return null;
                 Require(Read<DateTime>(Career(), "Date") == new DateTime(2017, 6, 2) &&
-                    host.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Select Player Career Training Plan ", StringComparison.Ordinal)) == 3,
-                    "The original training panel must show both ladder plans beside the starting plan.");
+                    host.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Select Player Career Training Plan ", StringComparison.Ordinal)) == 7,
+                    "The training panel must show six earned plans and the starting plan.");
+                var planScroll = host.GetComponentsInChildren<Button>().Single(button =>
+                    button.name == "Select Player Career Training Plan 10101").GetComponentInParent<ScrollRect>();
+                planScroll.verticalNormalizedPosition = 0;
+                yield return null;
+                PointerClick("Select Player Career Training Plan 10101");
+                planScroll.verticalNormalizedPosition = 1;
+                yield return null;
                 PointerClick("Select Player Career Training Plan 10301");
                 PointerClick("Confirm Player Career Training Plan");
                 yield return null;
@@ -366,6 +373,27 @@ namespace ESportsClub.Editor
                 Debug.Log("June training plans Play Mode passed with original cards and pointer-confirmed plan on reload.");
 
                 var finalSlots = LegacyPlayerCareerJuneValidation.WriteCityFinalSlots(directory);
+                File.WriteAllText(finalSlots.Path, finalSlots.Noon);
+                OpenSlot();
+                yield return null;
+                float pressure = Read<float>(Career(), "Stress");
+                PointerClick("Open Player Career Noon Bedroom");
+                yield return null;
+                PointerClick("Use Original Player Career Bed");
+                yield return null;
+                PointerClick("Player Career Rest Choice 1");
+                yield return null;
+                Require(Node("id") == "calendar:noon:room" && Read<float>(Career(), "Stress") == pressure, "Rest cancel lost pressure.");
+                PointerClick("Use Original Player Career Bed");
+                yield return null;
+                PointerClick("Player Career Rest Choice 0");
+                yield return null;
+                PointerClick("Advance Player Career Rest");
+                OpenSlot();
+                yield return null;
+                Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == Mathf.Max(0, pressure - 20),
+                    "Midday bedroom result must reload exactly once.");
+                Debug.Log("June 12 bedroom cancel, sleep and reload passed.");
                 File.WriteAllText(finalSlots.Path, finalSlots.Live);
                 OpenSlot();
                 yield return null;

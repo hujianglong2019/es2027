@@ -220,10 +220,10 @@ namespace ESportsClub.Club
         private (float[] Ability, float SpiritLimit, float StressLimit) CareerMatchAttributes(PracticePlayer member, int level)
         {
             float[] ability = member.id == 0 ? Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray() : member.ability;
+            if (member.id == 0)
+                return (ability, QualifierSquad.playerSpirit, PlayerStressLimit);
             if (CareerDayOffset < QualifierDayOffset || member.id < 0)
                 return (ability, member.spirit, member.stressLimit);
-            if (member.id == 0)
-                return (ability, QualifierSquad.playerSpirit, QualifierSquad.playerStressLimit);
             var growth = QualifierSquad.members.Single(role => role.id == member.id);
             return (ability.Select((value, index) => value + growth.addAbilityPerLevel[index] * (level - member.level)).ToArray(),
                 growth.spirit, growth.stressLimit);

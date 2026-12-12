@@ -229,6 +229,8 @@ namespace ESportsClub.Club
             else if (destination == "morning3:result")
                 next.morningTraining.charged = true;
             ChargeCalendarTraining(ref next, destination);
+            if (destination == "calendar:noon:rest-stress")
+                RecordNoonRest(ref next);
             if (destination == "evening3:free")
                 next.thirdEvening = UnlockThirdEvening(next.thirdEvening);
             next.node = destination;

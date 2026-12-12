@@ -14,6 +14,14 @@
     "isAll": true,
     "isCommon": false
   },
+  "ladderPlans": [
+    {"id":10101,"name":"天梯训练方案1","icon":"PlayerCareer/Training/plan_10001","level":1,"exp":10,"heroCount":1,"isCommon":false,"isAll":true,"understand":6,"stamina":40,"fans":0,"stress":0,"roleCharacterAbility":0},
+    {"id":10102,"name":"天梯训练方案2","icon":"PlayerCareer/CoachScout/ibox_icon_2","level":2,"exp":14,"heroCount":1,"isCommon":false,"isAll":true,"understand":7,"stamina":40,"fans":0,"stress":0,"roleCharacterAbility":0},
+    {"id":10201,"name":"天梯训练方案3","icon":"PlayerCareer/Training/plan_10001","level":4,"exp":30,"heroCount":1,"isCommon":false,"isAll":true,"understand":15,"stamina":40,"fans":0,"stress":0,"roleCharacterAbility":0},
+    {"id":10202,"name":"天梯训练方案4","icon":"PlayerCareer/CoachScout/ibox_icon_2","level":5,"exp":36,"heroCount":1,"isCommon":false,"isAll":true,"understand":20,"stamina":40,"fans":0,"stress":0,"roleCharacterAbility":0},
+    {"id":10301,"name":"天梯训练方案5","icon":"PlayerCareer/Training/plan_10001","level":7,"exp":75,"heroCount":1,"isCommon":false,"isAll":true,"understand":25,"stamina":40,"fans":0,"stress":0,"roleCharacterAbility":0},
+    {"id":10302,"name":"天梯训练方案6","icon":"PlayerCareer/CoachScout/ibox_icon_2","level":8,"exp":105,"heroCount":1,"isCommon":false,"isAll":true,"understand":30,"stamina":40,"fans":0,"stress":0,"roleCharacterAbility":0}
+  ],
   "heroes": [
     {
       "id": 1,
@@ -442,6 +450,5 @@
     300,
     600
   ],
-  "tutorialUnderstanding": 500,
-  "startingStressLimit": 51
+  "tutorialUnderstanding": 500
 }

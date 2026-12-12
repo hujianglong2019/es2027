@@ -58,11 +58,8 @@ namespace ESportsClub.Club
 
         private static float MayExperience(Checkpoint save, int member)
         {
-            int boostedExperience = MaySpecialTrainingDays.Where(day => (day < save.calendar.dayOffset ||
-                day == save.calendar.dayOffset && save.calendar.training.settled) && HasMayTrainingAward(save, day, member))
-                .Sum(day => day == save.calendar.dayOffset ? TrainingPlanFor(save.calendar.training.plan).exp :
-                    PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(day)).exp);
-            return boostedExperience * .8f + (member == 0 ? MayExamExperience(save) + JuneExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) + save.may.june.streamExperience : 0);
+            return BoostedTrainingExperience(save, member, MaySpecialTrainingDays, HasMayTrainingAward) +
+                (member == 0 ? MayExamExperience(save) + JuneExamExperience(save) + (save.may.stream.trainingPaid ? MayStreamTrainingExperience : 0) + save.may.june.streamExperience : 0);
         }
 
         private static int MayExamExperience(Checkpoint save)

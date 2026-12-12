@@ -157,7 +157,7 @@ namespace ESportsClub.Club
                     result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
 
             return (save.node is not ("qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult or FinalResult) || result.Won) &&
-                ValidFinishedPractice(result, save.practice.simulationSeed, followUp ? float.MaxValue : Training.startingStressLimit);
+                ValidFinishedPractice(result, save.practice.simulationSeed, followUp ? float.MaxValue : PlayerStressLimit);
         }
 
         private static bool ValidFinishedPractice(PracticeResultProgress result, int seed, float stressLimit)

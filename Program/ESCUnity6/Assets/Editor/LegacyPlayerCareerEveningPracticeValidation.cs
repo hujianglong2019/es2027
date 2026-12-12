@@ -22,6 +22,15 @@ namespace ESportsClub.Editor
         public static void Run() => Run(false);
         public static void RunMixed() => Run(true);
 
+        public static void RunStress()
+        {
+            var allowed = Career.GetMethod("HasLadderStressCapacity", Statics);
+            Require((bool)allowed.Invoke(null, new object[] { 42f }) && (bool)allowed.Invoke(null, new object[] { 80f }) &&
+                !(bool)allowed.Invoke(null, new object[] { 81f }), "Only stress above 80 should block a ten-point ladder charge.");
+            RunMixed();
+            Debug.Log("Ladder stress 42/80/81 and mixed match reload passed.");
+        }
+
         private static void Run(bool mixed)
         {
             string directory = Path.Combine(Path.GetTempPath(), "es2027-evening-practice-" + Guid.NewGuid().ToString("N"));
@@ -146,7 +155,7 @@ namespace ESportsClub.Editor
                     if (blocker == null)
                         FinishLadder(ref career);
                     else
-                        Require((float)Property(career, "Stress") + 10f > 51f &&
+                        Require((float)Property(career, "Stress") + 10f > 90f &&
                             !Call<bool>(career, "TrySelectLadderHero", 28, 183), "Only the real pressure limit may stop the next ladder.");
                     Debug.Log("April 10 mixed ladder and practice: real boards, pending source costs, mid-draft reload, practice pressure, and persistent ladder history passed.");
                 }

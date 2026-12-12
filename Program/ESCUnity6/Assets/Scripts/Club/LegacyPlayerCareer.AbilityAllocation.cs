@@ -107,7 +107,7 @@ namespace ESportsClub.Club
             {
                 case AllocationSource.Training:
                     if (save.node is "calendar:train:stamina" or "calendar:train:end03" && save.calendar.training.settled)
-                        return TrainingPlanFor(save.calendar.training.plan).exp * (HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||
+                        return CalendarTrainingPlan(save.calendar).exp * (HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||
                             HasMayTrainingAward(save, save.calendar.dayOffset, 0) ? 1.8f : 1f);
                     return (save.node is "training:stamina" or "training:end03" && save.training.settled) ||
                         (save.node is "morning3:stamina" or "morning3:end03" && save.morningTraining.settled) ? Training.plan.exp : 0f;

@@ -8,6 +8,11 @@ param(
     [ValidateRange(1,10000)][int]$First = 1,
     [ValidateRange(1,10000)][int]$Trials = 16,
     [ValidateCount(1,6)][int[]]$Bans,
+    [ValidateRange(101,109)][int]$PracticeTeam,
+    [ValidateRange(-1,4)][int]$Position = -1,
+    [switch]$Research28,
+    [switch]$Rest,
+    [ValidateRange(0,13)][int]$DaysOff = 0,
     [switch]$Focus,
     [switch]$Invest
 )
@@ -47,7 +52,12 @@ $settings = @{
     ES2027_LIVE_TRIALS = [string]$Trials
     ES2027_LIVE_FOCUS = [string][int]$Focus.IsPresent
     ES2027_LIVE_BANS = $Bans -join ','
+    ES2027_LIVE_POSITION = [string]$Position
     ES2027_TRAIN_INVEST = [string][int]$Invest.IsPresent
+    ES2027_TRAIN_TEAM = [string]$PracticeTeam
+    ES2027_TRAIN_RESEARCH = [string][int]$Research28.IsPresent
+    ES2027_TRAIN_REST = [string][int]$Rest.IsPresent
+    ES2027_TRAIN_DAYS_OFF = [string]$DaysOff
 }
 $previous = @{}
 try {
@@ -56,8 +66,9 @@ try {
         [Environment]::SetEnvironmentVariable($entry.Key, $entry.Value)
     }
     if ($Suite -in 'All','Domain') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerEveningPracticeValidation.RunStress 'Ladder stress 42/80/81 and mixed match reload passed.'
         Invoke-Es2027UnityCheck LegacyPlayerCareerAprilValidation.Run 'CrazyPink live victory:'
-        Invoke-Es2027UnityCheck LegacyPlayerCareerJuneValidation.Run 'June 12-24 verified'
+        Invoke-Es2027UnityCheck LegacyPlayerCareerJuneValidation.Run 'Six ladder training plans and mixed legacy/release XP passed.'
         Invoke-Es2027UnityCheck LegacyCareerChessTalentValidation.Run 'LG chess talents passed'
     }
     if ($Suite -in 'All','Domain','Replay') {
@@ -74,7 +85,7 @@ try {
         (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.CaptureInputs.log') -Pattern '^Career validation inputs:').Line
     }
     if ($Suite -in 'All','Route') {
-        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunCityRoute 'City route passed through KingBilil.'
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunCityRoute 'City route passed through IBOX.'
         (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunCityRoute.log') -Pattern '^City route passed|^PAYOUT ').Line
     }
     if ($Suite -eq 'Training') {

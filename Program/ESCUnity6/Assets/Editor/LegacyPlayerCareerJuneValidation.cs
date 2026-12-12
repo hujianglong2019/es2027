@@ -151,7 +151,7 @@ namespace ESportsClub.Editor
         }
 
         // Shortcuts only the already tested IBOX outcome. All subsequent actions use the normal save store.
-        internal static (string Path, string Live, string Morning) WriteCityFinalSlots(string directory)
+        internal static (string Path, string Live, string Morning, string Noon) WriteCityFinalSlots(string directory)
         {
             string path = WriteJuneStartSlot(directory);
             var career = Reload(path);
@@ -161,10 +161,12 @@ namespace ESportsClub.Editor
             career = Reload(path);
             Do(career, "ConfirmPracticeResult");
             career = Reload(path);
+            Reach(path, ref career, MatchDay.AddDays(2), "calendar:noon:free");
+            string noon = File.ReadAllText(path);
             Reach(path, ref career, MatchDay.AddDays(10), "may:june:live:10");
             string live = File.ReadAllText(path);
             Reach(path, ref career, MatchDay.AddDays(14), "may:lg:morning:6");
-            return (path, live, File.ReadAllText(path));
+            return (path, live, File.ReadAllText(path), noon);
         }
 
         private static void VerifyFinal(string path, object career)
@@ -255,11 +257,10 @@ namespace ESportsClub.Editor
 
         private static void VerifyAdvancedPlan(string directory)
         {
+            VerifyEarlyPlans(directory);
             string planSlot = WriteAdvancedPlanSlot(directory);
             object career = Reload(planSlot);
-            Require(((IEnumerable)Read<object>(career, "AvailableCareerTrainingPlans")).Cast<object>()
-                .Select(plan => Read<int>(plan, "id")).SequenceEqual(new[] { 10302, 10301, 10001 }),
-                "Both original plans must become selectable after their appropriate validated ladder goals.");
+            CheckPlans(career, 6);
             Do(career, "ChooseTrainingPlan", 10302);
             Do(career, "ChooseTrainingHero", 28);
             career = Reload(planSlot);
@@ -267,14 +268,85 @@ namespace ESportsClub.Editor
             Reach(planSlot, ref career, drill, "calendar:train:result");
             int understand = (int)Call(career, "HeroUnderstanding", 28);
             float xp = Experience(career);
-            Require((int)Read<int>(career, "Stamina") == 50 && Mathf.Approximately((float)Call(career, "AprilTrainingReward", 0), 567),
-                "The original level-8 plan must spend 40 stamina and show 315 XP plus the chosen drill's 80% boost.");
+            Require(Read<int>(career, "Stamina") == 50 && Mathf.Approximately((float)Call(career, "AprilTrainingReward", 0), 189),
+                "The shipped level-8 plan must spend 40 stamina and show 105 XP plus the chosen drill's 80% boost.");
+            string pending = File.ReadAllText(planSlot);
+            string legacy = Regex.Replace(pending, @",""releasePlansFrom"":\d+", "");
+            Require(legacy != pending, "The new training selection must persist its rules before payout.");
             Do(career, "SettleTraining");
             career = Reload(planSlot);
             Reach(planSlot, ref career, drill.AddDays(1), "evening3:free");
-            Require(Mathf.Approximately(Experience(career), xp + 567) &&
+            Require(Mathf.Approximately(Experience(career), xp + 189) &&
                 (int)Call(career, "HeroUnderstanding", 28) == understand + 30,
                 "Training XP and hero understanding must retain the actual chosen plan on the next day and reload.");
+
+            // A pending pre-migration result must settle as displayed, then switch only future choices.
+            File.WriteAllText(planSlot, legacy);
+            career = Reload(planSlot);
+            Require(Mathf.Approximately((float)Call(career, "AprilTrainingReward", 0), 567), "Lost the previous June result.");
+            Do(career, "SettleTraining");
+            career = Reload(planSlot);
+            Reach(planSlot, ref career, drill.AddDays(3), "calendar:train:plan");
+            Require(Mathf.Approximately(Experience(career), xp + 567), "Previous plan must retain 315 XP and its own boost.");
+            Do(career, "ChooseTrainingPlan", 10301);
+            Do(career, "ChooseTrainingHero", 28);
+            Reach(planSlot, ref career, drill.AddDays(3), "calendar:train:result");
+            float added = (float)Call(career, "AprilTrainingReward", 0);
+            Require(Mathf.Approximately(added, 75) || Mathf.Approximately(added, 135), "New selection must use 75 XP.");
+            Do(career, "SettleTraining");
+            Reach(planSlot, ref career, drill.AddDays(4), "calendar:day:transition");
+            Require(Mathf.Approximately(Experience(Reload(planSlot)), xp + 567 + added), "Old and new training must coexist.");
+            Debug.Log("Six ladder training plans and mixed legacy/release XP passed.");
+        }
+
+        private static void CheckPlans(object career, int count)
+        {
+            var plans = ((IEnumerable)Read<object>(career, "AvailableCareerTrainingPlans")).Cast<object>().ToArray();
+            Require(plans.Length == count + 1 && Read<int>(plans[^1], "id") == 10001, "Unexpected set of unlocked plans.");
+            for (int i = 0; i < count; i++)
+            {
+                object plan = plans[count - i - 1];
+                Require(Read<int>(plan, "id") == new[] { 10101, 10102, 10201, 10202, 10301, 10302 }[i] &&
+                    Read<int>(plan, "exp") == new[] { 10, 14, 30, 36, 75, 105 }[i] &&
+                    Read<int>(plan, "understand") == new[] { 6, 7, 15, 20, 25, 30 }[i] &&
+                    Read<int>(plan, "stamina") == 40 && Resources.Load<Sprite>(Read<string>(plan, "icon")) != null,
+                    $"Unexpected shipped training card {i + 1}.");
+            }
+        }
+
+        private static void VerifyEarlyPlans(string directory)
+        {
+            foreach (bool april in new[] { true, false })
+            {
+                string path = april ? (string)Invoke(typeof(LegacyPlayerCareerInterviewValidation), "WriteWonWeekend", directory)
+                    : WriteJuneStartSlot(directory);
+                object career = Reload(path);
+                var day = april ? new DateTime(2017, 4, 20) : new DateTime(2017, 5, 30);
+                if (april)
+                    Invoke(typeof(LegacyPlayerCareerAprilValidation), "Reach", career, day, "TrainingPlan", path);
+                else
+                    Reach(path, ref career, day, "calendar:train:plan");
+                career = Reload(path);
+                CheckPlans(career, 0);
+                Require(!(bool)Call(career, "ChooseTrainingPlan", 10101), "Unclaimed ladder reward became usable.");
+                WriteScoreHistory(path, career, april ? 42 : 98);
+                career = Reload(path);
+                CheckPlans(career, april ? 2 : 4);
+                Require(!(bool)Call(career, "ChooseTrainingPlan", april ? 10201 : 10301), "Future ladder tier unlocked early.");
+                Do(career, "ChooseTrainingPlan", april ? 10102 : 10202);
+                Do(career, "ChooseTrainingHero", 28);
+                Reach(path, ref career, day, "calendar:train:result");
+                int[] members = { 0, 17, 18, 19, 20, 21 };
+                float[] rewards = members.Select(m => (float)Call(career, "AprilTrainingReward", m)).ToArray();
+                float[] before = members.Select(m => (float)Call(career, "AccumulatedExperience", m)).ToArray();
+                Require(rewards.Any(r => Mathf.Approximately(r, (april ? 14 : 36) * 1.8f)), "Drill missed the selected plan bonus.");
+                Do(career, "SettleTraining");
+                Reach(path, ref career, day.AddDays(1), "calendar:day:transition");
+                career = Reload(path);
+                for (int i = 0; i < members.Length; i++)
+                    Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", members[i]), before[i] + rewards[i]),
+                        "Training preview and actual experience diverged after reload.");
+            }
         }
 
         internal static string WriteAdvancedPlanSlot(string directory)
@@ -283,7 +355,12 @@ namespace ESportsClub.Editor
             object career = Reload(path);
             Reach(path, ref career, UnlockDay.AddDays(1), "calendar:train:plan");
             Require(!(bool)Call(career, "ChooseTrainingPlan", 10301), "The original 4250-point plan must be locked before its goal.");
+            WriteScoreHistory(path, career, 153);
+            return path;
+        }
 
+        private static void WriteScoreHistory(string path, object career, int count)
+        {
             // Create a rules-valid score history for the reward/plan round trip without requiring hundreds of real ladder matches.
             object save = Read<object>(career, "current");
             object phase = Read<object>(save, "thirdEvening");
@@ -293,7 +370,7 @@ namespace ESportsClub.Editor
             object june = Read<object>(may, "june");
             Type receiptType = career.GetType().GetNestedType("LadderReceipt", BindingFlags.NonPublic);
             const int mayStart = 60, juneStart = 152;
-            var history = Array.CreateInstance(receiptType, juneStart + 1);
+            var history = Array.CreateInstance(receiptType, count);
             int score = 2000;
             Set(phase, "claimedGoals", 0);
             for (int index = 0; index < history.Length; index++)
@@ -315,8 +392,8 @@ namespace ESportsClub.Editor
                 history.SetValue(receipt, index);
             }
             Set(calendar, "ladderBaseline", history.Length);
-            Set(may, "ladderHistoryBeforeUnlock", mayStart);
-            Set(june, "ladderHistoryBeforeUnlock", juneStart);
+            Set(may, "ladderHistoryBeforeUnlock", count > mayStart ? mayStart : 0);
+            Set(june, "ladderHistoryBeforeUnlock", count > juneStart ? juneStart : 0);
             Set(ladder, "history", history);
             Set(may, "june", june);
             Set(save, "may", may);
@@ -324,7 +401,6 @@ namespace ESportsClub.Editor
             Set(save, "calendar", calendar);
             Set(save, "thirdEvening", phase);
             File.WriteAllText(path, JsonUtility.ToJson(save));
-            return path;
         }
 
         private static void Set(object target, string name, object value) =>
@@ -360,8 +436,38 @@ namespace ESportsClub.Editor
             File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
         }
 
+        internal static void VerifyNoonRest(string path, ref object career)
+        {
+            float previous = Read<float>(career, "Stress");
+            int stamina = Read<int>(career, "Stamina");
+            Do(career, "Advance", 1);
+            career = Reload(path);
+            Do(career, "Advance", 0);
+            Do(career, "Advance", 1);
+            Do(career, "UseRoomExit");
+            career = Reload(path);
+            Require(Node(career, "id") == "calendar:noon:free" && Read<float>(career, "Stress") == previous,
+                "Cancel and exit must preserve the noon slot and pressure.");
+            Do(career, "Advance", 1);
+            Do(career, "Advance", 0);
+            Do(career, "Advance", 0);
+            career = Reload(path);
+            Do(career, "Advance", 0);
+            career = Reload(path);
+            float expected = Mathf.Max(0, previous - 20);
+            Require(Node(career, "id") == "calendar:noon:rest-stress" && Read<float>(career, "Stress") == expected &&
+                Mathf.Approximately(Read<float>(career, "RestStressRelief"), previous - expected),
+                "Noon rest must deduct up to 20 stress exactly once.");
+            Do(career, "Advance", 0);
+            Do(career, "Advance", 0);
+            career = Reload(path);
+            Require(Node(career, "id") == "calendar:evening:transition" && Read<float>(career, "Stress") == expected &&
+                Read<int>(career, "Stamina") == stamina, "Re-entering the evening must not change pressure or stamina.");
+            Debug.Log($"Noon rest {Read<DateTime>(career, "Date"):MM/dd} stress={previous}->{expected} reload passed.");
+        }
+
         internal static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false,
-            bool avoidLunchRelations = false, bool alternateJune = false, bool invest = false)
+            bool avoidLunchRelations = false, bool alternateJune = false, bool invest = false, bool rest = false)
         {
             for (int step = 0; step < 800; step++)
             {
@@ -383,6 +489,7 @@ namespace ESportsClub.Editor
                             case "TrainingPlan": Do(career, "ChooseTrainingPlan", 10001); break;
                             case "TrainingHero": Do(career, "ChooseTrainingHero", 28); break;
                             case "TrainingResult": Do(career, "SettleTraining"); break;
+                            case "CalendarNoonFree" when rest: VerifyNoonRest(path, ref career); break;
                             case "ThirdEveningFree": Do(career, "TryAdvanceEveningCalendar"); break;
                             default:
                                 int choice = 0;

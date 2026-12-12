@@ -70,9 +70,8 @@ namespace ESportsClub.Club
                     growth = PlayerRole.addAbilityPerLevel;
                     skills = PlayerRole.skills;
                     talents = PlayerRole.talents;
-                    // All five player-role assets use base 50 plus one for each configured level after the first.
-                    spiritLimit = 50f + configuredLevel - 1;
-                    stressLimit = Training.startingStressLimit;
+                    spiritLimit = QualifierSquad.playerSpirit;
+                    stressLimit = PlayerStressLimit;
                 }
                 else
                 {
