@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe',
-    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','Build','All')]
+    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','ReleaseRoute','ArchivedRosters','Build','All')]
     [string]$Suite = 'Domain',
     [string]$Inputs,
     [ValidateSet('CrazyPink','KingBilil','ACGame','IBOX','LG')][string]$Team,
@@ -13,6 +13,7 @@ param(
     [switch]$Research28,
     [switch]$Rest,
     [ValidateRange(0,13)][int]$DaysOff = 0,
+    [ValidateRange(0,5000)][int]$LadderTarget = 0,
     [switch]$Focus,
     [switch]$Invest
 )
@@ -25,8 +26,8 @@ New-Item -ItemType Directory -Path $output | Out-Null
 Write-Output "Output $output"
 $commit = git -C $project rev-parse HEAD
 Set-Content -LiteralPath (Join-Path $output 'commit.txt') -Value $commit
-if ($Suite -in 'Live','Training') {
-    if (!$Inputs) { throw 'Pass -Inputs with the directory logged by the Inputs suite.' }
+if ($Suite -in 'Live','Training','ArchivedRosters') {
+    if (!$Inputs) { throw 'Pass -Inputs with the required checkpoint or evidence directory.' }
     $Inputs = (Resolve-Path -LiteralPath $Inputs).Path
 }
 function Invoke-Es2027UnityCheck([string]$Method, [string]$Passed, [switch]$PlayMode) {
@@ -58,6 +59,7 @@ $settings = @{
     ES2027_TRAIN_RESEARCH = [string][int]$Research28.IsPresent
     ES2027_TRAIN_REST = [string][int]$Rest.IsPresent
     ES2027_TRAIN_DAYS_OFF = [string]$DaysOff
+    ES2027_TRAIN_LADDER = [string]$LadderTarget
 }
 $previous = @{}
 try {
@@ -69,6 +71,7 @@ try {
         Invoke-Es2027UnityCheck LegacyCareerEveningPracticeSimulationValidation.Run 'Evening team 103 verified:'
         Invoke-Es2027UnityCheck LegacyPlayerCareerEveningPracticeValidation.RunMixed 'Ladder stress 42/80/81 and mixed match reload passed.'
         Invoke-Es2027UnityCheck LegacyPlayerCareerAprilValidation.Run 'CrazyPink live victory:'
+        Invoke-Es2027UnityCheck LegacyPlayerCareerMayValidation.Run 'perfect and zero exams, and reloading.'
         Invoke-Es2027UnityCheck LegacyPlayerCareerJuneValidation.Run 'Six ladder training plans and mixed legacy/release XP passed.'
         Invoke-Es2027UnityCheck LegacyCareerChessTalentValidation.Run 'LG chess talents passed'
     }
@@ -88,6 +91,13 @@ try {
     if ($Suite -in 'All','Route') {
         Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunCityRoute 'City route passed through IBOX.'
         (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunCityRoute.log') -Pattern '^City route passed|^PAYOUT ').Line
+    }
+    if ($Suite -in 'All','ReleaseRoute') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunReleaseRoute 'Release champion route and rollback passed.'
+        (Select-String -LiteralPath (Join-Path $output 'LegacyPlayerCareerLiveValidation.RunReleaseRoute.log') -Pattern '^Release (champion|LG)|^PAYOUT |^RETRY ').Line
+    }
+    if ($Suite -eq 'ArchivedRosters') {
+        Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunArchivedRosters 'Archived LG, three pending payouts and interleaved roster versions passed.'
     }
     if ($Suite -eq 'Training') {
         Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.RunTraining 'Friendly training path passed:'

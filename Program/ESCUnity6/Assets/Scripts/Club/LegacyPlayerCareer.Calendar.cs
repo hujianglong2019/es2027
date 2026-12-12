@@ -73,7 +73,8 @@ namespace ESportsClub.Club
         private static bool IsOfficialDay(int day) => day == QualifierDayOffset || Fixtures.Value.Any(f => f.Day == day);
         private (int Day, string Prefix, PracticeDefinition Team) UpcomingFixture =>
             Fixtures.Value.First(f => f.Day >= CareerDayOffset);
-        internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset <= AprilPrelimDay ? null : UpcomingFixture.Team;
+        internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset <= AprilPrelimDay && current.rosterVersion == 0
+            ? null : PracticeOpponentFor(UpcomingFixture.Team.id, current.rosterVersion);
         private (DateTime Date, string Team, string Top) CareerUpcomingFixture
         {
             get

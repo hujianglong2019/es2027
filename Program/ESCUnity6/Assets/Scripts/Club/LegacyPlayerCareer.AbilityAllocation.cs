@@ -8,7 +8,7 @@ namespace ESportsClub.Club
         internal const string SettlementLevelUpAction = "SettlementLevelUp";
         private const string AllocatePointsAction = "QualifierAllocatePoints";
 
-        internal enum AllocationSource { None, Training, OpeningMatch, FriendlyMatch, AprilPreliminary, MayKnockout, Ladder, MayAcGame, MayStream, JuneIBox, JuneStream, Final }
+        internal enum AllocationSource { None, Training, OpeningMatch, FriendlyMatch, AprilPreliminary, MayKnockout, Ladder, MayAcGame, MayStream, JuneIBox, JuneStream, Final, Exam }
 
         [Serializable]
         internal struct AbilityAllocationProgress
@@ -105,6 +105,13 @@ namespace ESportsClub.Club
         {
             switch (source)
             {
+                case AllocationSource.Exam when save.node == InterviewEnd:
+                    return save.calendar.dayOffset switch
+                    {
+                        MayExamDay => MayExamExperience(save),
+                        JuneExamDay => JuneExamExperience(save),
+                        _ => 0
+                    };
                 case AllocationSource.Training:
                     if (save.node is "calendar:train:stamina" or "calendar:train:end03" && save.calendar.training.settled)
                         return CalendarTrainingPlan(save.calendar).exp * (HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||

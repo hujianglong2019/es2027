@@ -120,7 +120,7 @@ namespace ESportsClub.Club
             var awards = match.experience.Where(value => value > 0).ToArray();
             return match.experience.All(value => value >= 0 && value <= float.MaxValue) &&
                 (awards.Length == 0 || awards.All(value =>
-                    Mathf.Approximately(value, PracticeExperiencePool(opponent(), true) / awards.Length)));
+                    Mathf.Approximately(value, PracticeExperiencePool(PracticeOpponentFor(opponent().id, save.rosterVersion), true) / awards.Length)));
         }
     }
 }

@@ -87,10 +87,22 @@ namespace ESportsClub.Editor
                 Reach(path, ref career, ExamDay, "calendar:noon:transition");
                 Require(Mathf.Approximately(Experience(career), experience + 1020),
                     "Original high-score exam branch must grant 1020 battle XP once.");
+                int earned = Read<int>(career, "AvailableAbilityPoints");
+                Require(Node(career, "action") == "SettlementLevelUp" && earned > 0,
+                    "Exam level-ups must offer the earned ability points after the XP receipt.");
+                Do(career, "Advance", 0);
+                career = Reload(path);
+                Require(Node(career, "action") == "QualifierAllocatePoints", "Reload lost the exam allocation.");
+                Do(career, "TryFinishQualifierAllocation", new[] { 0, 1, 0, 0, 0 });
+                career = Reload(path);
+                Require(Node(career, "action") == "CareerCalendarTransition" &&
+                    Read<int>(career, "AvailableAbilityPoints") == earned - 1 &&
+                    Mathf.Approximately(Experience(career), experience + 1020), "Exam allocation changed XP or ran twice.");
                 File.WriteAllText(path, exam);
                 career = Reload(path);
                 Reach(path, ref career, ExamDay, "calendar:noon:transition", failExam: true);
-                Require(Mathf.Approximately(Experience(career), experience), "Original below-60 result must grant no experience.");
+                Require(!Read<bool>(career, "HasPendingSettlementAllocation") &&
+                    Mathf.Approximately(Experience(career), experience), "Failed exam must not grant XP or allocation.");
                 Reach(path, ref career, MatchDay, Prefix + "lineup");
                 LegacyPlayerCareerLiveValidation.Capture("IBOX", path);
                 int seed = Prepare(career, path);
@@ -471,7 +483,8 @@ namespace ESportsClub.Editor
         }
 
         internal static void Reach(string path, ref object career, DateTime day, string target, bool failExam = false,
-            bool avoidLunchRelations = false, bool alternateJune = false, bool invest = false, bool rest = false)
+            bool avoidLunchRelations = false, bool alternateJune = false, bool invest = false, bool rest = false,
+            bool useEarnedPlans = false)
         {
             for (int step = 0; step < 800; step++)
             {
@@ -481,16 +494,29 @@ namespace ESportsClub.Editor
                 try
                 {
                     if (Read<bool>(career, "HasPendingSettlementAllocation"))
-                        Require(LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career, invest), "Ability allocation should complete.");
+                        // Reproduce the archived choice to carry exam points to the next non-exam level-up.
+                        Require(LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career,
+                            invest && id != "calendar:noon:transition"), "Ability allocation should complete.");
                     else
                         switch (action)
                         {
+                            case "PracticeResult": Do(career, "ConfirmPracticeResult"); break;
+                            case "PracticeNextMorning":
+                            case "PracticeNextNoon":
+                            case "PracticeNextEvening": Do(career, "ContinueThirdDayTransition"); break;
+                            case "QualifierAllocatePoints": Do(career, "TryFinishQualifierAllocation", new int[5]); break;
                             case "CareerCalendarTransition":
                                 if (id == "calendar:day:transition" && Read<DateTime>(career, "Date").Day is 29 or 12)
                                     SeedInterview();
                                 Do(career, "TryContinueCareerCalendarTransition");
                                 break;
-                            case "TrainingPlan": Do(career, "ChooseTrainingPlan", 10001); break;
+                            case "TrainingPlan":
+                                int plan = useEarnedPlans ? Read<int>(((IEnumerable)Read<object>(career,
+                                    "AvailableCareerTrainingPlans")).Cast<object>().First(), "id") : 10001;
+                                if (plan != 10001)
+                                    Debug.Log($"Earned training {Read<DateTime>(career, "Date"):MM/dd} plan={plan}");
+                                Do(career, "ChooseTrainingPlan", plan);
+                                break;
                             case "TrainingHero": Do(career, "ChooseTrainingHero", 28); break;
                             case "TrainingResult": Do(career, "SettleTraining"); break;
                             case "CalendarNoonFree" when rest: VerifyNoonRest(path, ref career); break;

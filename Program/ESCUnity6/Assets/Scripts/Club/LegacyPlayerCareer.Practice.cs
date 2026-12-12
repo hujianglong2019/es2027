@@ -199,7 +199,7 @@ namespace ESportsClub.Club
                 skills.Any(skill => (uint)skill.slot >= 5 || skill.skill <= 0))
                 return false;
 
-            var source = PracticeOpponentFor(state.opponent);
+            var source = PracticeOpponentFor(state.opponent, save.rosterVersion);
             var expected = Enumerable.Range(0, state.draftTurn)
                 .Where(turn => state.mode == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(source, turn).Side == 0);
             if (!heroes.Select(choice => choice.turn).SequenceEqual(expected))

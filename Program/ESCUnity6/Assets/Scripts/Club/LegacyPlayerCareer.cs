@@ -56,7 +56,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct Checkpoint
         {
-            public int version, chapter, position;
+            public int version, chapter, position, rosterVersion;
             public string node, name, nickname, team, logo;
             public TrainingProgress training, morningTraining;
             public int researchStep;
@@ -86,7 +86,7 @@ namespace ESportsClub.Club
         internal StoryNode Node => SettlementAllocationNode(story[current.node]);
         internal DateTime Date => CareerDateFor(current);
         internal ThirdEveningGoal ActiveLadderGoal => NextThirdEveningLadderGoal(current.thirdEvening);
-        internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => ThirdEveningPracticeTeams(current.thirdEvening);
+        internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => Rosters(current.rosterVersion).Available(current.thirdEvening);
         internal string PlayerName => current.name;
         internal string PlayerNickname => current.nickname;
         internal string TeamName => current.team;
@@ -99,7 +99,7 @@ namespace ESportsClub.Club
             this.store = store;
             story = AllStoryNodes.ToDictionary(node => node.id);
             actors = Original.npcs.Concat(OriginalQualifierStory.actors ?? Array.Empty<Actor>()).ToDictionary(npc => npc.id);
-            current = continuation ?? new Checkpoint { version = 1, chapter = Original.id, node = Original.startNode };
+            current = continuation ?? new Checkpoint { version = 1, rosterVersion = ReleaseRoster, chapter = Original.id, node = Original.startNode };
             if (continuation.HasValue && !CanResume(current))
                 throw new InvalidDataException("Invalid player career checkpoint.");
         }
@@ -111,7 +111,7 @@ namespace ESportsClub.Club
 
         internal static bool CanResume(Checkpoint save)
         {
-            if (save.version != 1 || save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
+            if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) || save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
                 (uint)save.position >= Original.roles.Length || !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||

@@ -287,7 +287,7 @@ namespace ESportsClub.Club
                 return true;
             int role = Original.roles[save.position].id;
             int hero = LegacyPlayerCareerDraftRules.PlayAgainst(state.draftSeed, state.lineup, role, state.draftTurn,
-                PracticeOpponentFor(state.opponent)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
+                PracticeOpponentFor(state.opponent, save.rosterVersion)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
             return LegacyPlayerCareerDraftRules.Original.roles.Single(config => config.id == role).talents
                 .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));
         }

@@ -67,7 +67,8 @@ namespace ESportsClub.Editor
                 string exam = File.ReadAllText(path);
                 float originalXP = (float)Call(career, "AccumulatedExperience", 0);
                 AnswerExam(path, ref career, Correct);
-                Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), originalXP + 420),
+                Require(Node(career, "action") == "SettlementLevelUp" &&
+                    Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), originalXP + 420),
                     "Only the five correct answers must receive 420 competition experience.");
                 Reach(path, ref career, May9, "calendar:noon:free");
                 Require(Read<DateTime>(career, "Date") == May9, "The original exam must continue to noon free time.");
@@ -75,7 +76,8 @@ namespace ESportsClub.Editor
                 File.WriteAllText(path, exam);
                 career = Load(path);
                 AnswerExam(path, ref career, Incorrect);
-                Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), originalXP),
+                Require(!Read<bool>(career, "HasPendingSettlementAllocation") &&
+                    Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), originalXP),
                     "Zero correct answers must not grant the perfect-score experience award.");
                 Reach(path, ref career, May9.AddDays(1), "evening3:free");
                 Require(Mathf.Approximately((float)Call(career, "AccumulatedExperience", 0), originalXP + 4),
@@ -145,7 +147,8 @@ namespace ESportsClub.Editor
         {
             for (int step = 0; step < 400; step++)
             {
-                if (LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career, invest))
+                if (LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career,
+                    invest && Node(career, "id") != "calendar:noon:transition"))
                     continue;
                 DateTime date = Read<DateTime>(career, "Date");
                 string id = Node(career, "id"), action = Node(career, "action");

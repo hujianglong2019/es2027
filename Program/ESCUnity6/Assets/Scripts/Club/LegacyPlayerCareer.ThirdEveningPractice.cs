@@ -52,44 +52,25 @@ namespace ESportsClub.Club
         internal bool CanChooseEveningPracticeOpponent => Node.id == FriendlyOpponentNode && current.calendar.friendlyReserved ||
             CanVisitEveningCoach && DailyPracticeRemaining > 0;
         internal int CompletedEveningPracticeCount => current.eveningPractice.receipts?.Length ?? 0;
-        internal PracticeDefinition ActivePracticeOpponent => PracticeOpponentFor(current.practice.opponent);
+        internal PracticeDefinition ActivePracticeOpponent => PracticeOpponentFor(current.practice.opponent, current.rosterVersion);
         private IReadOnlyList<EveningPracticeReceipt> EveningPracticeReceipts => current.eveningPractice.receipts ??
             Array.Empty<EveningPracticeReceipt>();
 
-        private static Dictionary<int, PracticeDefinition> eveningPracticeDefinitions;
-        private static PracticeDefinition PracticeOpponentFor(int id)
+        private static PracticeDefinition FriendlyDefinition(ThirdEveningPracticeTeam team) => new()
         {
-            if (id == 0 || id == Practice.id)
-                return Practice;
-            if (id == QualifierOpponentId)
-                return QualifierOpponent;
-            if (id == AprilPrelimOpponentId)
-                return AprilPrelimSource.Value;
-            if (id == FinalSource.Value.opponent.id)
-                return FinalSource.Value.opponent;
-            if (id == JuneIBoxOpponentId)
-                return JuneSource.Value.opponent;
-            if (id == MayAcGameOpponentId)
-                return MayNextOpponent.Value.opponent;
-            if (id == MayKnockoutOpponentId)
-                return MayKnockoutSource.Value.opponent;
-            eveningPracticeDefinitions ??= AllEveningPracticeTeams.ToDictionary(team => team.id, team => new PracticeDefinition
+            id = team.id, bestOf = 1, name = team.name, logo = Practice.logo, squad = Practice.squad,
+            preferenceNotes = Practice.preferenceNotes, tutorial = Array.Empty<string>(), banSides = Practice.banSides,
+            pickOrder = Practice.pickOrder, opponents = team.members.Select(member => new PracticePlayer
             {
-                id = team.id, bestOf = 1, name = team.name, logo = Practice.logo, squad = Practice.squad,
-                preferenceNotes = Practice.preferenceNotes, tutorial = Array.Empty<string>(), banSides = Practice.banSides,
-                pickOrder = Practice.pickOrder, opponents = team.members.Select(member => new PracticePlayer
-                {
-                    id = -member.id, role = member.id, position = member.position, level = member.level,
-                    name = member.name, nickname = member.nickname, portrait = "PlayerCareer/Training/blackRoleHead",
-                    ability = member.baseAbility.Select((value, index) =>
-                        value + member.addAbilityPerLevel[index] * (member.level - 1)).ToArray(),
-                    spirit = member.spiritBase + member.spiritPerLevel * (member.level - 1),
-                    stressLimit = member.stressBase + member.stressPerLevel * (member.level - 1),
-                    skills = member.skills
-                }).ToArray()
-            });
-            return eveningPracticeDefinitions[id];
-        }
+                id = -member.id, role = member.id, position = member.position, level = member.level,
+                name = member.name, nickname = member.nickname, portrait = "PlayerCareer/Training/blackRoleHead",
+                ability = member.baseAbility.Select((value, index) =>
+                    value + member.addAbilityPerLevel[index] * (member.level - 1)).ToArray(),
+                spirit = member.spiritBase + member.spiritPerLevel * (member.level - 1),
+                stressLimit = member.stressBase + member.stressPerLevel * (member.level - 1),
+                skills = member.skills
+            }).ToArray()
+        };
 
         private bool BeginEveningPractice(int opponent)
         {
@@ -197,7 +178,7 @@ namespace ESportsClub.Club
             if (seat is < 0 or >= 5)
                 return 0;
             return LegacyPlayerCareerDraftRules.PlayAgainst(state.draftSeed, state.lineup, PlayerRole.id,
-                state.draftTurn, PracticeOpponentFor(state.opponent)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == seat).HeroId;
+                state.draftTurn, PracticeOpponentFor(state.opponent, current.rosterVersion)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == seat).HeroId;
         }
 
         private static bool ValidEveningPractice(Checkpoint save)
@@ -245,7 +226,7 @@ namespace ESportsClub.Club
                     receipt.starters == null || receipt.starters.Length != 5 ||
                     !receipt.starters.All(allowed.Contains) || receipt.starters.Distinct().Count() != 5 ||
                     receipt.experience == null || receipt.experience.Length != 5 ||
-                    !ValidReceiptExperience(receipt) ||
+                    !ValidReceiptExperience(receipt, save.rosterVersion) ||
                     (receipt.starters.Contains(0) ? !Training.heroes.Any(hero => hero.id == receipt.hero) : receipt.hero != 0) ||
                     !ValidFinishedPractice(receipt.result, receipt.seed, float.MaxValue))
                     return false;
@@ -255,14 +236,14 @@ namespace ESportsClub.Club
                 receipts.Any(receipt => receipt.dayOffset == save.calendar.dayOffset));
         }
 
-        private static bool ValidReceiptExperience(EveningPracticeReceipt receipt)
+        private static bool ValidReceiptExperience(EveningPracticeReceipt receipt, int rosterVersion)
         {
             var awards = receipt.experience.Where(value => value > 0f).ToArray();
             if (receipt.experience.Any(value => !(value >= 0f && value <= float.MaxValue)))
                 return false;
             if (awards.Length == 0)
                 return true;
-            float amount = PracticeExperiencePool(PracticeOpponentFor(receipt.opponent), receipt.result.Won) / awards.Length;
+            float amount = PracticeExperiencePool(PracticeOpponentFor(receipt.opponent, rosterVersion), receipt.result.Won) / awards.Length;
             return awards.All(value => Mathf.Approximately(amount, value));
         }
     }

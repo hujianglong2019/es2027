@@ -140,6 +140,12 @@ namespace ESportsClub.Editor
             return ResolveBoard(board, ref moves, ref attacks);
         }
 
+        internal static void ResolveTeamBoard(LegacyCareerChessBoard board)
+        {
+            int moves = 0, attacks = 0;
+            ResolveBoard(board, ref moves, ref attacks, focusFire: true);
+        }
+
         // Only issue commands from the legal button targets of a manually controlled piece.
         private static bool TryFocusFire(LegacyCareerChessBoard board, LegacyCareerChessPiece active)
         {

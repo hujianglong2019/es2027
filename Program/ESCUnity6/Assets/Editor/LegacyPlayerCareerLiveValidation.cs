@@ -47,31 +47,34 @@ namespace ESportsClub.Editor
             Train(source, team, Environment.GetEnvironmentVariable("ES2027_TRAIN_INVEST") == "1", preferred,
                 Environment.GetEnvironmentVariable("ES2027_TRAIN_RESEARCH") == "1",
                 Environment.GetEnvironmentVariable("ES2027_TRAIN_REST") == "1",
-                int.TryParse(Environment.GetEnvironmentVariable("ES2027_TRAIN_DAYS_OFF"), out int days) ? days : 0);
+                int.TryParse(Environment.GetEnvironmentVariable("ES2027_TRAIN_DAYS_OFF"), out int days) ? days : 0,
+                int.TryParse(Environment.GetEnvironmentVariable("ES2027_TRAIN_LADDER"), out int target) ? target : 0);
         }
 
         private static string Train(string source, string team, bool invest, int preferred = 0, bool research = false,
-            bool rest = false, int daysOff = 0)
+            bool rest = false, int daysOff = 0, int ladderTarget = 0)
         {
-            int index = string.IsNullOrEmpty(team) ? 1 : Array.IndexOf(Teams, team);
-            if (index < 1)
-                throw new ArgumentException("Choose a target from KingBilil through LG.");
-            string input = Directory.GetFiles(Path.Combine(source, Teams[index - 1]), "*.json").Single();
-            if (index > 1 && (!File.Exists(input + ".prepared") || !File.Exists(input + ".receipt")))
+            team = string.IsNullOrEmpty(team) ? "KingBilil" : team;
+            int index = Array.IndexOf(Teams, team);
+            if (index < 0 && team != "FFG")
+                throw new ArgumentException("Unknown career match.");
+            string input = index < 0 ? source : Directory.GetFiles(Path.Combine(source, index == 0 ? "FFG" : Teams[index - 1]), "*.json").Single();
+            bool fromResult = File.Exists(input + ".prepared") && File.Exists(input + ".receipt");
+            if (index >= 0 && index != 1 && !fromResult)
                 throw new InvalidOperationException("Pass the preceding Live win directory, including its prepared and receipt snapshots.");
             var output = Directory.CreateDirectory(Path.Combine("Builds", "Training-" + Guid.NewGuid().ToString("N")));
-            string path = Path.Combine(output.CreateSubdirectory(Teams[index]).FullName, Path.GetFileName(input));
+            string path = Path.Combine(output.CreateSubdirectory(team).FullName, Path.GetFileName(input));
             Debug.Log("Training inputs: " + output.FullName);
             File.Copy(input, path);
             var random = UnityEngine.Random.state;
             try
             {
                 UnityEngine.Random.InitState(1);
-                if (index == 1)
+                if (index == 1 && !fromResult)
                     typeof(LegacyPlayerCareerAprilValidation).GetMethod("VerifyLiveVictory", Static)
                         .Invoke(null, new[] { Load(path), path });
                 var matchDay = new DateTime(2017, 4, 29).AddDays(14 * index);
-                for (var date = matchDay.AddDays(-13); date < matchDay; date = date.AddDays(1))
+                for (var date = matchDay.AddDays(index < 0 ? -5 : -13); date < matchDay; date = date.AddDays(1))
                 {
                     object career = Load(path);
                     if (date == new DateTime(2017, 5, 9))
@@ -95,6 +98,8 @@ namespace ESportsClub.Editor
                         career = Load(path);
                         Debug.Log($"Research completed on {date:MM/dd}: hero 28, skill 302, effect 40409011.");
                     }
+                    if (ladderTarget > 0)
+                        PlayLadder(path, ref career, date, ladderTarget, invest);
                     Invoke(career, "TryOpenEveningPracticeOpponents");
                     var teams = (System.Collections.IEnumerable)Property(career, "EveningOpponents");
                     int[] options = teams.Cast<object>().Select(t => (int)t.GetType().GetField("id").GetValue(t)).ToArray();
@@ -118,22 +123,48 @@ namespace ESportsClub.Editor
                     Debug.Log($"Friendly {date:MM/dd} opponent={id} seed={seed} winner={winner} xp17={teammate:F3} xp0={player:F3} saved.");
                 }
                 object final = Load(path);
-                string stage = new[] { "", "knockout", "acgame", "ibox", "lg" }[index];
-                AdvanceTo(ref final, matchDay, $"may:{stage}:lineup");
-                Debug.Log($"{Teams[index]} checkpoint invest={invest} available={Property(final, "AvailableAbilityPoints")} stress={Property(final, "Stress")}");
-                Debug.Log($"Friendly training path passed: {Teams[index]} on {matchDay:MM/dd}.");
+                string stage = new[] { "qualifier", "april:prelim", "may:knockout", "may:acgame", "may:ibox", "may:lg" }[index + 1];
+                AdvanceTo(ref final, matchDay, stage + ":lineup");
+                Debug.Log($"{team} checkpoint invest={invest} available={Property(final, "AvailableAbilityPoints")} stress={Property(final, "Stress")}");
+                Debug.Log($"Friendly training path passed: {team} on {matchDay:MM/dd}.");
                 return output.FullName;
 
                 void AdvanceTo(ref object career, DateTime date, string node)
                 {
-                    if (index == 1)
+                    if (index == 1 && !fromResult)
                         LegacyPlayerCareerMayValidation.ReachWithAllocation(path, ref career, date, node, 1, invest);
                     else
-                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, node, invest: invest, rest: rest);
+                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, node, invest: invest, rest: rest,
+                            useEarnedPlans: ladderTarget > 0);
                     career = Load(path);
                 }
             }
             finally { UnityEngine.Random.state = random; }
+        }
+
+        private static void PlayLadder(string path, ref object career, DateTime date, int target, bool invest)
+        {
+            var control = Enum.Parse(career.GetType().GetNestedType("LadderControl", BindingFlags.NonPublic), "Team");
+            var seeds = new System.Random(2017000 + date.DayOfYear);
+            while ((int)Property(career, "LadderScore") < target && Property(career, "LadderStartBlock") == null)
+            {
+                int seed = seeds.Next(1, int.MaxValue);
+                int score = (int)Property(career, "LadderScore");
+                Invoke(career, "TrySelectLadderHero", 28, seed);
+                career = Load(path);
+                var board = (LegacyCareerChessBoard)career.GetType().GetMethod("TryStartLadderBoard", Instance)
+                    .Invoke(career, new[] { control });
+                LegacyCareerPracticeMatchValidation.ResolveTeamBoard(board);
+                Invoke(career, "TryRecordLadderResult", board);
+                career = Load(path);
+                Invoke(career, "TryConfirmLadderResult");
+                career = Load(path);
+                LegacyPlayerCareerAbilityAllocationValidation.SettleAllocation(career, invest);
+                int after = (int)Property(career, "LadderScore");
+                if (score == after || (bool)Property(career, "HasPendingLadder"))
+                    throw new InvalidOperationException("Ladder match did not settle.");
+                Debug.Log($"Ladder {date:MM/dd} seed={seed} score={score}->{after} stress={Property(career, "Stress")}.");
+            }
         }
 
         private static object Property(object instance, string name) => instance.GetType()
@@ -155,6 +186,198 @@ namespace ESportsClub.Editor
                 $"position/member/level/hero/talent/skill/duty blue=[{Lineup("Blue")}] red=[{Lineup("Red")}]";
         }
 
+        // Use the normal constructor to obtain the new-game rules. No scores or prior matches
+        // exist in the Gaint kickoff fixture, so all subsequent receipts come from live play.
+        private static string ReleaseOpening()
+        {
+            const BindingFlags instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            var folder = Directory.CreateDirectory(Path.Combine("Builds", "Opening-" + Guid.NewGuid().ToString("N")));
+            var type = typeof(ESportsClub.Club.LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
+            var store = type.Assembly.GetType("ESportsClub.Club.LegacyPlayerCareerStore", true)
+                .GetMethod("New", Static).Invoke(null, new object[] { folder.FullName });
+            object fresh = type.GetConstructors(instance).Single().Invoke(new[] { store, null });
+            object state = type.GetField("current", instance).GetValue(fresh);
+            int build = (int)state.GetType().GetField("rosterVersion").GetValue(state);
+            if (build != 3483620)
+                throw new InvalidOperationException("The new-game constructor did not select the release roster.");
+            var opening = JsonUtility.FromJson(LegacyCareerPracticeMatchValidation.PracticeFixture(1, false), state.GetType());
+            state.GetType().GetField("rosterVersion").SetValue(opening, build);
+            string path = Path.Combine(folder.FullName, (string)store.GetType().GetField("FileName", instance).GetValue(store));
+            File.WriteAllText(path, JsonUtility.ToJson(opening));
+            var career = Load(path);
+            object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
+                .Invoke(null, new object[] { career, 1 });
+            LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+            Invoke(career, "RecordPracticeResult", match);
+            return path;
+        }
+
+        public static void RunReleaseRoute()
+        {
+            var random = UnityEngine.Random.state;
+            try
+            {
+                UnityEngine.Random.InitState(1);
+                string source = ReleaseOpening();
+                var bans = new[] { 8, 12, 9 };
+                string input = Train(source, "FFG", true, rest: true);
+                string winner = Search(input, new[] { "FFG" }, 2, 1, true, null, 1720500717, 642);
+                foreach (var (team, trial, seed, tick, target, daysOff) in new[]
+                {
+                    ("CrazyPink", 30, 1242593854, 688, 0, 0),
+                    ("KingBilil", 1, 752298621, 642, 0, 0),
+                    ("ACGame", 1, 138080317, 689, 2250, 1),
+                    ("IBOX", 1, 1071936507, 621, 2750, 1),
+                    ("LG", 2, 1621759454, 675, 2750, 3)
+                })
+                {
+                    input = Train(winner, team, true, research: true, rest: true, daysOff: daysOff, ladderTarget: target);
+                    string path = Directory.GetFiles(Path.Combine(input, team), "*.json").Single();
+                    var lineup = Load(path);
+                    VerifyRoster(lineup, 3483620);
+                    if (target > 0 && (int)Property(lineup, "LadderScore") < target)
+                        throw new InvalidOperationException("The recorded ladder route missed its training reward.");
+                    if (!ReferenceEquals(Property(lineup, "ActivePracticeOpponent"), Property(lineup, "UpcomingScoutOpponent")))
+                        throw new InvalidOperationException("Scouting shows a different roster from the match.");
+                    VerifyReleaseLoss(path, team);
+                    if (team == "LG")
+                        Debug.Log("Release LG inputs: " + input);
+                    winner = Search(input, new[] { team }, trial, 1, true, bans, seed, tick,
+                        prefer28: true, position: team == "LG" ? 2 : -1);
+                }
+                VerifyChampion(winner);
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
+        private static void VerifyReleaseLoss(string source, string team)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(source), "retry"));
+            string path = Path.Combine(folder.FullName, Path.GetFileName(source));
+            for (int trial = 1; trial <= 8; trial++)
+            {
+                File.Copy(source, path, true);
+                object career = Load(path);
+                string prefix = (string)Property(career, "Node").GetType().GetField("id").GetValue(Property(career, "Node"));
+                prefix = prefix.Substring(0, prefix.Length - "lineup".Length);
+                var date = (DateTime)Property(career, "Date");
+                int before = (int)Property(career, "Money");
+                int seed = Prepare(career, trial, false);
+                career = Load(path);
+                object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
+                    .Invoke(null, new object[] { career, seed });
+                LegacyCareerPracticeMatchValidation.ResolveMatch(match);
+                if (((LegacyMobaMatchClock.Finish)Property(match, "Result")).WinnerSide != 1)
+                    continue;
+                Invoke(career, "RecordPracticeResult", match);
+                career = Load(path);
+                LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, prefix + "loss:options");
+                if ((int)Property(career, "Money") != before)
+                    throw new InvalidOperationException(team + " loss paid a prize.");
+                File.Copy(path, path + ".lost");
+                Invoke(career, "TryRetryQualifier");
+                career = Load(path);
+                var node = Property(career, "Node");
+                if ((string)node.GetType().GetField("id").GetValue(node) != prefix + "morning:6" ||
+                    (int)Property(career, "Money") != before || (DateTime)Property(career, "Date") != date)
+                    throw new InvalidOperationException(team + " failed to roll back its real defeat.");
+                Debug.Log($"RETRY {team} seed={seed} money={before} loss and reload passed.");
+                return;
+            }
+            throw new InvalidOperationException("No natural defeat for " + team);
+        }
+
+        private static void VerifyChampion(string winner)
+        {
+            string source = Directory.GetFiles(Path.Combine(winner, "LG"), "*.json").Single();
+            var folder = Directory.CreateDirectory(Path.Combine(winner, "ending"));
+            string path = Path.Combine(folder.FullName, Path.GetFileName(source));
+            File.Copy(source, path);
+            object career = Load(path);
+            var date = new DateTime(2017, 6, 24);
+            LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, "may:lg:win:options");
+            career = Load(path);
+            if ((string)Property(career, "QualifierTitle") != "城市冠军" || (int)Property(career, "Money") != 20100)
+                throw new InvalidOperationException("The live champion title or payout did not survive reload.");
+            File.Copy(path, path + ".champion");
+            Invoke(career, "TryRetryQualifier");
+            career = Load(path);
+            var node = Property(career, "Node");
+            if ((string)node.GetType().GetField("id").GetValue(node) != "may:lg:morning:6" ||
+                (int)Property(career, "Money") != 19600 || (string)Property(career, "QualifierTitle") == "城市冠军")
+                throw new InvalidOperationException("Returning from the championship failed to undo the reward.");
+            Debug.Log("Release champion route and rollback passed. Ending: " + folder.FullName);
+        }
+
+        // Exercise a save written by the pre-version player, including pending official payouts.
+        public static void RunArchivedRosters()
+        {
+            string root = Environment.GetEnvironmentVariable("ES2027_CAREER_INPUTS");
+            var output = Directory.CreateDirectory(Path.Combine("Builds", "RosterCheck-" + Guid.NewGuid().ToString("N")));
+            string legacy = Directory.GetFiles(Path.Combine(root, "lineup", "LG"), "*.json").Single();
+            if (File.ReadAllText(legacy).Contains("\"rosterVersion\""))
+                throw new InvalidOperationException("Expected an archived pre-version LG checkpoint.");
+            VerifyRoster(Load(legacy), 0);
+            var random = UnityEngine.Random.state;
+            try
+            {
+                VerifyRoster(Load(ReleaseOpening()), 3483620);
+                foreach (string team in new[] { "KingBilil", "ACGame", "IBOX" })
+                {
+                    string source = Directory.GetFiles(Path.Combine(root, "results", team), "*.json").Single();
+                    string copy = Path.Combine(output.CreateSubdirectory(team).FullName, Path.GetFileName(source));
+                    File.Copy(source + ".receipt", copy);
+                    var pending = Load(copy);
+                    VerifyRoster(pending, 0);
+                    int before = (int)Property(pending, "Money");
+                    Invoke(pending, "ConfirmPracticeResult");
+                    object after = Load(copy);
+                    if ((int)Property(after, "Money") != before + 500 || (int)Property(after, "Money") != (int)Property(Load(source), "Money") ||
+                        (bool)after.GetType().GetMethod("ConfirmPracticeResult", Instance).Invoke(after, null))
+                        throw new InvalidOperationException("Archived reward failed single payout: " + team);
+                    Debug.Log($"Old {team} receipt confirmed once, {before} -> {before + 500}.");
+                }
+                VerifyRoster(Load(legacy), 0);
+                Debug.Log("Archived LG, three pending payouts and interleaved roster versions passed.");
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
+        private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        private static void VerifyRoster(object career, int build)
+        {
+            var type = career.GetType();
+            object state = type.GetField("current", Instance).GetValue(career);
+            var version = state.GetType().GetField("rosterVersion");
+            bool release = build == 3483620;
+            if ((int)version.GetValue(state) != build)
+                throw new InvalidOperationException("Roster version changed across reload.");
+            var opponent = type.GetMethod("PracticeOpponentFor", Static);
+            var ids = Enumerable.Range(101, 9).Concat(Enumerable.Range(9901, 6)).ToArray();
+            int[] levels = release ? new[] { 7,7,7,13,13,13,23,23,23,3,8,11,15,20,25 }
+                : new[] { 3,3,3,16,16,16,25,25,25,3,8,13,17,22,25 };
+            for (int i = 0; i < ids.Length; i++)
+            {
+                object team = opponent.Invoke(null, new object[] { ids[i], build });
+                var members = (Array)team.GetType().GetField("opponents").GetValue(team);
+                if (members.Length != 5 || members.Cast<object>().Any(m =>
+                    (int)m.GetType().GetField("level").GetValue(m) != levels[i] ||
+                    (float)m.GetType().GetField("stressLimit").GetValue(m) != (!release && i < 3 ? 52f : 90f)))
+                    throw new InvalidOperationException($"Wrong roster {ids[i]} for build {build}.");
+            }
+            // Mutate a boxed copy only. A different version must not validate an incompatible receipt history.
+            var resume = type.GetMethod("CanResume", Static);
+            version.SetValue(state, -1);
+            if ((bool)resume.Invoke(null, new[] { state }))
+                throw new InvalidOperationException("Unknown roster version accepted.");
+            if ((int)Property(career, "CompletedEveningPracticeCount") > 0)
+            {
+                version.SetValue(state, release ? 0 : 3483620);
+                if ((bool)resume.Invoke(null, new[] { state }))
+                    throw new InvalidOperationException("Cross-version experience unexpectedly accepted.");
+            }
+        }
+
         public static void RunCityRoute()
         {
             var random = UnityEngine.Random.state;
@@ -172,6 +395,7 @@ namespace ESportsClub.Editor
                 string ibox = Train(winner, "IBOX", true, research: true);
                 winner = Search(ibox, new[] { "IBOX" }, 1, 1, true, bans, 743183925, 685, prefer28: true);
                 string next = Train(winner, "LG", true, research: true, rest: true, daysOff: 2);
+                VerifyRoster(Load(Directory.GetFiles(Path.Combine(next, "LG"), "*.json").Single()), 0);
                 Debug.Log("City route passed through IBOX. LG inputs: " + next);
             }
             finally

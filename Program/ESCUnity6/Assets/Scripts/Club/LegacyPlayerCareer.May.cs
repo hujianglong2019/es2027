@@ -137,7 +137,8 @@ namespace ESportsClub.Club
                 else
                     next.may.examAnswers = answers;
             }
-            Commit(next, ResolveMayExamActions(node.next[choice], ref score));
+            Commit(next, ResolveMayExamActions(node.next[choice], ref score),
+                node.action == "MayExamExperience" ? AllocationSource.Exam : AllocationSource.None);
             return true;
         }
 
