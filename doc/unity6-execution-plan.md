@@ -1,0 +1,117 @@
+# ES 2027 Unity 6 开发与发行实施计划
+
+制定于 2026-12-12，基于 `origin/main` 的 `3a18f0c` 和 [6 月 11 日试玩版交接](unity6-stage-handoff.md)。下文 4–6 月的日期均为游戏内 2017 年日期。任务框记录本计划的执行情况，已有成果及其证据保留在[模块文档](README.md)。
+
+**下一个交付目标是 `unity6-jun24-preview`。** 玩家从正式菜单载入 6 月 11 日旧档，完成采访、特训、工资、直播和 LG 正赛。胜后能继续到原版下一可保存节点，败后能重试。退出游戏再读档，奖励和关系变化只发生一次。
+
+## 1. 从哪里开始
+
+先做 A1–A3。通过后，生涯开发按 B1 → B2 → B3 → B4 推进。B5 从 A2 完成后就可以开始，先跑四场历史赛，再加入 LG。B4 和 B5 都通过才能发布 B6。FPS 的 C1 可提前做，避免规则改动后丢失旧版对照样本。
+
+| 阶段 | 对应[迁移待办](migration-backlog.md) | 预计投入 | 交付物 |
+| --- | --- | --- | --- |
+| P0 工程基线 | M01–M03、M06 | 1–2 人日 | 可独立检出的工程、基准存档、回归日志和 Win64 包 |
+| P1 6 月 24 日试玩版 | X03 | 5–8 人日 | 可续玩的生涯、五场实战记录和版本标签 |
+| P2 FPS 模拟与观战 | X02 | 5–8 人日 | 新旧录像对照、观战及赛季回归报告 |
+| P3 俱乐部经营 | F01–F02、B01–B05、P04–P06 | 7–12 人日 | 可对账的比赛结算、人员和经营事件 |
+| P4 核心内容补齐 | X01、X03、M04–M05、M07 | A3 后估算 | 原版可达剧情、经理模式和界面覆盖表 |
+| P5 发行候选版 | M06、X04–X05 | 确认发行范围后估算 | 可安装包、存档升级报告和回退方案 |
+
+人日是首轮估算，按单人有效投入计算。P1 的主要不确定项是自然胜局可复现性，完成首轮四场实战后更新估算。2027 年是发行目标，待 A3 明确剩余内容后再排具体日期。
+
+## 2. P0 · 固定可复现的工程基线
+
+- [ ] **A1 确认工作目录与资源归属。** 从远端 `main` 检出独立开发目录，记录提交号。核对 Unity `6000.3.30f1`、工程 `Program/ESCUnity6`、首个启用场景 `Assets/Scenes/LegacyOpeningLeaguePreview.unity`。核对早期工作区独有的 CrashSight 启动代码和配置加载差异，以及迁移工作树的字体、地图元数据和四个预制体。逐项记录保留、单独迁入或排除的理由，原目录保持可恢复。验收时能列出干净检出与本地试玩环境的差异。
+- [ ] **A2 复跑旧版，依赖 A1。** 用第 7 节命令跑生涯、棋盘、FPS 录像及正式入口，构建到独立目录。从标题进入 MOBA、FPS 和已解锁的选手生涯，分别保存、退出、重载。归档 5 月 28 日、6 月 11 日、经理跨年档和 Mirage 录像，注明真实赛果或测试样本来源。若缺少旧档，使用对应旧版生成并记录步骤。干净检出无法复现时，先定位缺失资源或环境依赖。
+- [ ] **A3 盘点剩余内容，依赖 A1。** 在[选手生涯](modules/player-career.md)补一张从 6 月 12 日到可达结局的事件表。逐行列出日期、原表或脚本、入口、前置条件、分支、奖励、下一个存档点和缺失资源。标明已核实、待核实、仅菜单预留，单列 LG 的阵容、天赋和对白。交付剩余比赛数、剧情节点数和分段估算。原版第 2、3 章为预留入口，未核实内容不计入首发工作量。
+
+## 3. P1 · 生涯续跑与真实赛果
+
+工程内路径以下均相对 `Program/ESCUnity6/Assets/`。先阅读 [生涯模块](modules/player-career.md) 和 `Editor/LegacyPlayerCareerJuneValidation.cs`。现有 `MayCalendarLastDay = 62`、晚间推进条件和 `june_schedule.json` 都止于 6 月 11 日附近，修改日期上限无法单独打通下一天。
+
+| 完成 | 任务与依赖 | 实施位置与动作 | 验收结果 |
+| --- | --- | --- | --- |
+| [ ] | B1 赛历与存档，依赖 A2、A3 | 检查 `Scripts/Club/LegacyPlayerCareer` 的 `.May.cs`、`.Calendar.cs`、`.April.cs`、`.June.cs`。让日期上限、下一场预告和侦察读取同一份赛程。保留旧字段读取和历史奖励索引 | 旧档仍能停在 6 月 11 日，进入 12 日后保存再载入。IBOX 后预告指向 LG。未结算时不可跳日，缺少配置时能定位日期 |
+| [ ] | B2 采访和特训，依赖 B1 | 扩展 `Resources/PlayerCareer/Training/` 下日程及剧情。接入 12 日第五次采访、13–23 日的 `Dig_15` 至 `Dig_18`，按原表穿插常训和休息日 | 采访各分支、特训命中和未命中均有样本。检查经验、参训人、历史训练计划和次日日期，旧档不会补发过去的奖励 |
+| [ ] | B3 工资和直播，依赖 B2 | 16 日工资和 20 日第三次直播分别保存结算依据与结果。核对 `.Settlement.cs`、`.MayStream.cs` 和奖励界面，保留此前工资与直播记录 | 在领取前、领取后、跨日后各重载一次。按原表核对金钱、粉丝、压力和经验，连续读档不重复入账 |
+| [ ] | B4 LG 正赛，依赖 B3 | 接入 24 日 `Team_B006` 原阵容。复用已有正式赛的准备、BP、对局、归档与重试逻辑。把对手、日期、剧情入口和奖励集中配置，检查 `.Preparation.cs`、`.Qualifier.cs`、`.AbilityAllocation.cs` 和存档校验 | 赛前可重载，失败可重试且不发胜奖，胜后对白与奖励符合原表。下一可保存节点重载后，历史赛果、经验、英雄理解和余额一致 |
+| [ ] | B5 自然胜局，历史赛依赖 A2，LG 依赖 B4 | 按下表建立独立实战用例，记录可复跑输入和真实终局。新增专项与现有剧情测试分开出报告 | 五场各有至少一份原阵容自然胜局、一次败局重试和胜后存档。每场从赛前档复跑得到相同终局，胜负路径均可重载 |
+| [ ] | B6 发布试玩版，依赖 B4、B5 | 从正式菜单实点续跑 6 月 11 日旧档，另用新档检查开局及历史节点。用已提交代码构建 Win64，执行第 7 节版本验收 | 报告包含构建提交、样本、重载结果和已知问题。通过后在对应代码提交创建 `unity6-jun24-preview` 标签 |
+
+### B5 实战证据表
+
+| 日期 | 对手 | 现有专项或新增任务 | 尚缺证据 |
+| --- | --- | --- | --- |
+| 4 月 29 日 | CrazyPink | `LegacyPlayerCareerAprilValidation` | 自然胜局及续档 |
+| 5 月 13 日 | KingBilil | `LegacyPlayerCareerMayKnockoutValidation` | 自然胜局及续档 |
+| 5 月 27 日 | ACGame | `LegacyPlayerCareerMayAcGameValidation` | 自然胜局及续档 |
+| 6 月 10 日 | IBOX | `LegacyPlayerCareerJuneValidation` | 自然胜局、500G、两条午餐分支及 11 日读档 |
+| 6 月 24 日 | LG | B4 后新增专项 | 胜负、重试、对白、奖励及续档 |
+
+每场保存赛前档、合法成长路径、双方首发、BP、天赋、战术、随机种子、关键操作、终局步数、胜方、结束原因及结算前后数值。现有 `WriteWinReceipt` 复用 FFG 终局，可继续验证剧情分支，不能计入自然胜局。找不到胜局时记录尝试次数、输入范围和失败分布，逐项核对原版成长、阵容和模拟规则，保持该项未通过。
+
+## 4. P2 · FPS 观战与录像兼容
+
+- [ ] **C1 固化 V1，依赖 A2。** 将旧版生成的序列化录像和预期摘要作为固定输入。Mirage 基准为 16–13、1,681 步、`EBE4F64BA51A723B`。当前 `LegacyOpeningFpsReplay.Restore` 遇到不同规则版本会只保留比分。先验证从旧档读取固定录像，再改规则，避免只比较同一新版生成的两次结果。
+- [ ] **C2 分开模拟规则和播放表现，依赖 C1。** 在 `LegacyFpsMatchSimulation`、`LegacyFpsMatchFrame` 和录像读取层区分 V1 与新版。接入游戏内道具消耗、事件和结算，复用现有回合进度状态驱动 HUD。验收新局事件、库存、回合统计与重播逐步一致，V1 仍能播放，未知版本保留历史比分。
+- [ ] **C3 观战与赛季，依赖 C2。** 接入对应动画、音效、进度显示与中断清理。通过正式入口检查直播、暂停、重播和下一回合，切换后无残留或重复播放。跑一季 FPS，检查 800、801 邮件、统计、跨季和读档。
+
+## 5. P3 · 经营结算与人员
+
+- [ ] **D1 建立单场结算记录，依赖 A2。** 先核对 MOBA、FPS 的原版计算口径与生效时点。用赛事、场次和结算类型定位唯一记录，保存体力、经验、奖金、声望、俱乐部及个人粉丝变化。复用现有账本和人员状态。用同日两场、待确认重载、重复确认及旧档检查漏发与重发。
+- [ ] **D2 接入邮件和公关，依赖 D1。** 观众好感参与粉丝计算，赛果信、选手资料和财务读取相同结果。独立核对 903 赛季结果信与奖金。实测手动确认、自动确认和屏蔽，检查账本余额、粉丝、代言门槛和合同估值。[财务与商业](modules/finance-business.md) · [邮箱与设置](modules/mail-settings.md)
+- [ ] **D3 人员与设施，依赖 A2。** 按原触发条件补出售队友诉求、情绪升级与解除、职员解锁、教练研究成长、球探候选和 AI 解雇返池。核对其余房间效果与展示。每类事件覆盖触发前后、跨日、重载和条件不满足的情况。[队内关系](modules/team-relations.md) · [人员与转会](modules/personnel.md) · [设施](modules/facility.md)
+- [ ] **D4 长期回归，依赖 D2、D3。** 分别续跑 MOBA 和 FPS，目标覆盖五个赛季年度。记录每年期初余额、收支、期末余额、注册人数、退役补员、升降级和历史赛果。每年末重载并继续到下一窗口，逐年对账，异常保留首个复现档。
+
+## 6. P4–P5 · 内容收尾与发行
+
+| 完成 | 工作与依赖 | 可验收交付 |
+| --- | --- | --- |
+| [ ] | E1 剩余生涯，依赖 A3、B6 | 按事件表分段推进到已核实结局，补晨练对白、高阶天赋、自由时间和天梯局内恢复。对局中保存再载入，棋盘、回合、可用操作和后续结果与连续游玩一致 |
+| [ ] | E2 经理模式与表现，依赖 C3、D4 | 核对 MOBA 同一事件和帧的差异、录像列表、荣誉、历史筛选、引导和支持的开档组合。每种组合可开档、完成首赛并重载，历史查询与实际赛果一致 |
+| [ ] | F1 发行范围，可从 A3 开始 | 列出语言、安装方式、崩溃记录、云存档、成就、模组、创意工坊和在线服务的可用性及验证环境。逐项标明首发、延期或不适用。仅菜单预留或服务不可用的功能不承诺上线 |
+| [ ] | F2 发行候选版，依赖 E1、E2、F1 | 在无工程缓存的干净目录安装 Win64。新档和上一版存档分别走关键流程，验证升级前备份、失败恢复、分辨率、语言、长时间运行和崩溃日志。归档构建哈希、测试矩阵、已知问题及上版回退步骤 |
+
+## 7. 如何复跑与交付
+
+在仓库根目录打开 PowerShell，关闭占用同一工程的 Unity 实例。按本机安装位置设置 `$unity`。以下示例使用新目录保存日志与构建，不覆盖旧包。编辑器同步专项使用 `-quit`，进入 Play Mode 的 `LegacyLeaguePreviewValidation` 由脚本完成后自行退出。
+
+```powershell
+$unity = 'C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe'
+$project = (Resolve-Path 'Program/ESCUnity6').Path
+$output = Join-Path $project ('Builds/Check-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $output -ErrorAction Stop | Out-Null
+
+function Invoke-Es2027Check([string]$Method, [switch]$PlayMode) {
+    $log = Join-Path $output "$Method.log"
+    $arguments = "-batchmode -projectPath `"$project`" -executeMethod ESportsClub.Editor.$Method -logFile `"$log`""
+    if (-not $PlayMode) { $arguments += ' -quit' }
+    $process = Start-Process -FilePath $unity -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+    if ($process.ExitCode -ne 0) { throw "Unity exit $($process.ExitCode) — $log" }
+}
+
+Invoke-Es2027Check LegacyPlayerCareerJuneValidation.Run
+Invoke-Es2027Check LegacyCareerChessTalentValidation.Run
+Invoke-Es2027Check LegacyOpeningFpsReplayValidation.Run
+Invoke-Es2027Check LegacyLeaguePreviewValidation.RunOriginalFrontend -PlayMode
+Invoke-Es2027Check LegacyLeaguePreviewValidation.RunFpsPresentation -PlayMode
+$previousOutput = $env:ES2027_WIN64_OUTPUT
+try {
+    $env:ES2027_WIN64_OUTPUT = Join-Path $output 'Win64/ESportsClub.exe'
+    Invoke-Es2027Check LegacyOpeningWindowsBuild.Run
+} finally {
+    $env:ES2027_WIN64_OUTPUT = $previousOutput
+}
+```
+
+| 何时执行 | 检查范围 |
+| --- | --- |
+| 每次功能修改 | 编译、对应专项、关键操作前后各重载一次。检查退出码、日志中的完成标记和异常 |
+| 跨模块合入 | 增加相邻模块回归。经营改动用上述函数分别运行 `LegacyOpeningPublicityValidation.Run`、`LegacyOpeningEndorsementValidation.Run`、`LegacyOpeningFinanceLedgerValidation.Run`、`LegacyOpeningTeamRelationsCoreValidation.Run`、`LegacyOpeningSalaryDialogueValidation.Run` |
+| 每个试玩版 | 先核对提交号和工作区，再跑专项与 Win64 构建。独立启动成品，从标题实点新档、上一版旧档、跨年档、赛中重载、同日邮件与支出。检查余额、历史和录像。阻断推进、坏档、重复结算或已支持录像失效时暂停打标签 |
+
+**完成记录。** 每次合入在对应模块文档附一行证据，更新[迁移待办](migration-backlog.md)和本计划。下表可直接复制。没有实跑的项目标为待验证，保存可访问的样本与日志位置，避免提交个人存档和整个构建目录。
+
+| 任务 | 负责人 / 日期 | 提交 / 构建 | 输入档与操作 | 预期 / 实际 | 日志或报告 | 结论与剩余问题 |
+| --- | --- | --- | --- | --- | --- | --- |
+| A1 | 待领取 | 基线 `3a18f0c` | 独立检出、目录及资源核对 | 待执行 | 待补 | 未开始 |
