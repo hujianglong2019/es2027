@@ -1,6 +1,6 @@
 # ES 2027 模块文档
 
-从[Unity 6 开发与发行实施计划](unity6-execution-plan.md)查看下一版任务、依赖、验收命令和发布条件。[生涯实战与数值核验](unity6-career-followup.md)列出当前进度、存档风险和未通过项。[6 月 24 日首轮记录](unity6-jun24-validation.md)保留前版证据。上一试玩版见[阶段交接](unity6-stage-handoff.md)。
+从[Unity 6 开发与发行实施计划](unity6-execution-plan.md)查看下一版任务、依赖、验收命令和发布条件。[冠军路线及验收记录](unity6-career-champion.md)列出当前进度、阵容版本和独立包待测项。[第二轮记录](unity6-career-followup.md)保留训练与历史数值对照。[6 月 24 日首轮记录](unity6-jun24-validation.md)保留前版证据。上一试玩版见[阶段交接](unity6-stage-handoff.md)。
 
 本目录记录 Unity 6 的可玩功能、迁移边界和验收证据。跨模块工作见[迁移待办](migration-backlog.md)，Steam 安装版的观察记录见[原版实机核对](steam-reference.md)。
 
