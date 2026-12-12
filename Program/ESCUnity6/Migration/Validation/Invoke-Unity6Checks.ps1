@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity = 'C:\Program Files\Unity\Hub\Editor\6000.3.30f1\Editor\Unity.exe',
-    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','ReleaseRoute','ArchivedRosters','Build','All')]
+    [ValidateSet('Domain','Play','Replay','Inputs','Training','Live','Route','ReleaseRoute','ArchivedRosters','Build','IsolatedBuild','All')]
     [string]$Suite = 'Domain',
     [string]$Inputs,
     [ValidateSet('CrazyPink','KingBilil','ACGame','IBOX','LG')][string]$Team,
@@ -110,6 +110,12 @@ try {
     if ($Suite -in 'All','Build') {
         Invoke-Es2027UnityCheck LegacyOpeningWindowsBuild.Run 'Windows x64 club build succeeded'
         Get-FileHash -LiteralPath $settings.ES2027_WIN64_OUTPUT
+    }
+    if ($Suite -eq 'IsolatedBuild') {
+        $env:ES2027_WIN64_OUTPUT = Join-Path $output 'Win64-Test/ESportsClub.exe'
+        Invoke-Es2027UnityCheck LegacyOpeningWindowsBuild.RunIsolated 'Isolated Win64 product verified:'
+        Get-Content -LiteralPath (Join-Path $output 'Win64-Test/ESportsClub_Data/app.info')
+        Get-FileHash -LiteralPath $env:ES2027_WIN64_OUTPUT
     }
 }
 finally {

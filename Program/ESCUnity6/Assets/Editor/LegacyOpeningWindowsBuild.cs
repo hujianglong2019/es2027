@@ -13,6 +13,39 @@ namespace ESportsClub.Editor
         private const string OpeningScene = "Assets/Scenes/LegacyOpeningLeaguePreview.unity";
         private const string DefaultOutput = "Builds/Win64/ESportsClub.exe";
 
+        // Give each standalone test build its own persistentDataPath and PlayerPrefs.
+        // Keep the game's save discovery, locking and title flow identical to the normal build.
+        public static void RunIsolated()
+        {
+            string target = Environment.GetEnvironmentVariable("ES2027_WIN64_OUTPUT");
+            if (string.IsNullOrWhiteSpace(target) || Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(target))))
+                throw new BuildFailedException("The isolated player requires a new, dedicated output directory.");
+
+            var original = (PlayerSettings.productName, PlayerSettings.fullScreenMode,
+                PlayerSettings.defaultIsNativeResolution, PlayerSettings.defaultScreenWidth, PlayerSettings.defaultScreenHeight);
+            string product = "ESCUnity6-Test-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                PlayerSettings.productName = product;
+                PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+                PlayerSettings.defaultIsNativeResolution = false;
+                PlayerSettings.defaultScreenWidth = 1280;
+                PlayerSettings.defaultScreenHeight = 720;
+                Run();
+            }
+            finally
+            {
+                (PlayerSettings.productName, PlayerSettings.fullScreenMode,
+                    PlayerSettings.defaultIsNativeResolution, PlayerSettings.defaultScreenWidth, PlayerSettings.defaultScreenHeight) = original;
+            }
+
+            string info = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(target)),
+                Path.GetFileNameWithoutExtension(target) + "_Data", "app.info");
+            if (File.ReadAllLines(info).LastOrDefault() != product)
+                throw new BuildFailedException("Cannot verify the test player's isolated product name.");
+            Debug.Log("Isolated Win64 product verified: " + product);
+        }
+
         [MenuItem("Tools/ESports Club/Build Windows x64")]
         public static void Run()
         {
