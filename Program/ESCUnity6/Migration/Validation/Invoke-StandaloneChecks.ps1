@@ -35,7 +35,7 @@ foreach ($mode in 'MOBA','FPS','Story') {
             throw "Timed out waiting for $phase. See $log"
         }
         if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch "Standalone phase passed: $phase" -Quiet) -or
-            (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:' -Quiet)) {
+            (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:|^Non-Legacy animations cannot be sampled|^Career slot could not be resumed:' -Quiet)) {
             throw "Standalone exit $($process.ExitCode) or invalid log. See $log"
         }
         $result = @(Select-String -LiteralPath $log -Pattern '^Standalone (manager|story) ')

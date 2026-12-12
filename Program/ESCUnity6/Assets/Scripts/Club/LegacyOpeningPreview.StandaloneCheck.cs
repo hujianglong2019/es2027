@@ -98,7 +98,18 @@ namespace ESportsClub.Club
                     if (writing)
                     {
                         Press("Advance Player Career Story");
-                        while (career.Date.Day == 11 || career.Node.action == "CareerCalendarTransition") yield return null;
+                        var calendar = GetComponentsInChildren<RectTransform>().Single(t => t.name == "Original Player Career Next Day");
+                        var days = (RectTransform)calendar.Find("Day/Days");
+                        var curtain = (RectTransform)calendar.Find("Time/Black");
+                        float minDayX = 0, maxCurtainX = 0;
+                        while (career.Node.action == "CareerCalendarTransition")
+                        {
+                            if (days.gameObject.activeInHierarchy) minDayX = Mathf.Min(minDayX, days.anchoredPosition.x);
+                            if (curtain.gameObject.activeInHierarchy) maxCurtainX = Mathf.Max(maxCurtainX, curtain.anchoredPosition.x);
+                            yield return null;
+                        }
+                        Debug.Log($"Standalone calendar minDayX={minDayX} maxCurtainX={maxCurtainX}.");
+                        Require(minDayX < -190f && maxCurtainX > 2200f, "The calendar transition did not animate in the player.");
                         disk = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(path));
                         Require(career.Date == new DateTime(2017, 6, 12) && disk.node == career.Node.id &&
                             disk.rosterVersion == 0 && File.ReadAllText(path) != initial, "Day change did not persist.");

@@ -91,6 +91,9 @@ namespace ESportsClub.Club
             bool evening = LegacyPlayerCareer.IsThirdEvening(state.Node.id) || LegacyPlayerCareer.IsCalendarEvening(state.Node.id);
             bool newDay = state.Node.action == "PracticeNextMorning" || state.Node.id == "calendar:day:transition";
             screen = Mount("next_day", newDay ? "Original Player Career Next Day" : "Original Player Career Next Time", root);
+            // Standalone players require an Animator on the root sampled by both non-legacy clips.
+            if (!screen.TryGetComponent<Animator>(out _))
+                screen.AddComponent<Animator>();
             nextTime = Resources.Load<AnimationClip>(ResourcesPath + "calendar_time");
             dayPanel = screen.transform.Find("Day").gameObject;
             timePanel = screen.transform.Find("Time").gameObject;
