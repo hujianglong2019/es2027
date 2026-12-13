@@ -16,10 +16,20 @@ namespace ESportsClub.Club
             public long fixtureTicks;
             public int seasonId, matchId;
             public bool read, acknowledged;
+            public FinanceSettlement finance;
 
             internal DateTime Day => new DateTime(fixtureTicks).Date.AddDays(type == Email.MatchPreAnalyze ? -1 : 0);
             internal (Email Type, long Ticks, int Season, int Match) Key => (type, fixtureTicks, seasonId, matchId);
             internal bool Pending => !acknowledged;
+        }
+
+        [Serializable]
+        internal sealed class FinanceSettlement
+        {
+            public int credit;
+            public long revenue, bonus;
+
+            internal long Net => revenue - bonus;
         }
 
         private readonly LegacyOpeningLeague league;
@@ -27,6 +37,7 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningMatchMail(LegacyOpeningLeague league) => this.league = league;
 
+        internal int EarnedCredit { get; private set; }
         internal int UnreadCount => notices.Values.Count(notice => !notice.read);
         internal bool HasPending => notices.Values.Any(notice => notice.Pending);
 
@@ -49,8 +60,9 @@ namespace ESportsClub.Club
 
         internal void RecordResult(Fixture fixture)
         {
-            if (league.Settings.IsEmailEnabled(Email.MatchResult) && HasResult(fixture))
-                Add(Email.MatchResult, fixture);
+            if (league.Settings.IsEmailEnabled(Email.MatchResult) && HasResult(fixture) &&
+                !notices.ContainsKey((Email.MatchResult, fixture.Date.Ticks, fixture.SeasonId, fixture.MatchId)))
+                Add(Email.MatchResult, fixture, league.MatchSettlement(fixture));
         }
 
         private bool HasResult(Fixture fixture) => league.GameType == LegacyOpeningConfig.Game.FPS ?
@@ -62,11 +74,11 @@ namespace ESportsClub.Club
             ? fps.WinnerTeamId == fixture.Team1Id ? (1, 0) : (0, 1)
             : league.GetMobaSeriesScore(fixture);
 
-        private void Add(Email type, Fixture fixture)
+        private void Add(Email type, Fixture fixture, FinanceSettlement finance = null)
         {
             var mail = new Notice
             {
-                type = type, fixtureTicks = fixture.Date.Ticks, seasonId = fixture.SeasonId, matchId = fixture.MatchId
+                type = type, fixtureTicks = fixture.Date.Ticks, seasonId = fixture.SeasonId, matchId = fixture.MatchId, finance = finance
             };
             notices.TryAdd(mail.Key, mail);
         }
@@ -81,10 +93,20 @@ namespace ESportsClub.Club
 
         internal bool TryAcknowledge(Notice notice)
         {
-            if (notice == null || !notice.Pending || !notices.ContainsKey(notice.Key))
+            if (notice == null || !notice.Pending || !notices.TryGetValue(notice.Key, out var stored) || stored != notice)
                 return false;
+            Settle(notice);
             notice.read = notice.acknowledged = true;
             return true;
+        }
+
+        private void Settle(Notice notice)
+        {
+            if (notice.finance == null)
+                return;
+            int credit = checked(EarnedCredit + notice.finance.credit);
+            league.PostCash(notice.Day, LegacyOpeningFinanceLedger.Kind.MatchRevenue, notice.finance.Net, "比赛收入");
+            EarnedCredit = credit;
         }
 
         internal string Title(Notice notice)
@@ -111,9 +133,25 @@ namespace ESportsClub.Club
                     notice.Day > checkpoint.Date || notice.Day < league.OpeningDate || (notice.acknowledged && !notice.read) ||
                     FindFixture(notice) is not { } fixture ||
                     (notice.type == Email.MatchPreAnalyze ? !HasAnalysis(fixture) :
-                        !HasResult(fixture)) || !notices.TryAdd(notice.Key, notice))
+                        !HasResult(fixture)) || !ValidSettlement(notice, fixture) || !notices.TryAdd(notice.Key, notice))
                     throw new InvalidDataException("Invalid saved match letter.");
+                if (notice.acknowledged)
+                    Settle(notice);
             }
+        }
+
+        private bool ValidSettlement(Notice notice, Fixture fixture)
+        {
+            // JsonUtility can restore an absent object from an older checkpoint as an empty object.
+            if (notice.finance is { credit: 0, revenue: 0, bonus: 0 })
+                notice.finance = null;
+            if (notice.finance == null)
+                return true;
+            if (notice.type != Email.MatchResult)
+                return false;
+            var (blue, red) = SeriesScore(fixture);
+            return notice.finance.credit == blue + red && notice.finance.revenue >= 0 &&
+                notice.finance.bonus >= 0 && (blue > red || notice.finance.bonus == 0);
         }
     }
 
@@ -121,6 +159,37 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningMatchMail matchMail;
         internal LegacyOpeningMatchMail MatchMail => matchMail ??= new LegacyOpeningMatchMail(this);
+
+        private long MatchRevenue(Fixture fixture, bool won)
+        {
+            // The released cup match constructors leave the season ID at its friendly default.
+            int level = 0;
+            if (!fixture.IsFriendly && !fixture.IsCup)
+                level = (LeagueOptions.FirstOrDefault(option => option.Id == fixture.CompetitionId) ??
+                    LeagueOptions.Single(option => option.Id == GetEnrolledLeagueId(fixture.Date))).Level;
+            var revenue = config.MatchRevenues[level];
+            return won ? revenue.Win : revenue.Loss;
+        }
+
+        internal LegacyOpeningMatchMail.FinanceSettlement MatchSettlement(Fixture fixture)
+        {
+            var fps = GetFpsMatchResult(fixture);
+            var moba = fps == null ? GetMobaGames(fixture) : null;
+            bool won = fps != null ? fps.WinnerTeamId == fixture.Team1Id : moba[^1].WinnerSide == 0;
+            IEnumerable<int> firstLineup = fps != null
+                ? fps.Statistics?.Players.Where(player => player.Side == 0).Select(player => player.MemberId) ??
+                    fps.Replay?.Input.First.Select(player => player.MemberId)
+                : moba[0].Statistics?.Player.Select(player => player.MemberId);
+            var starters = firstLineup?.ToHashSet();
+            long bonus = won && starters != null ? PlayerTeam.Members.Where(member => starters.Contains(member.Id))
+                .Sum(member => ContractAt(member, fixture.Date).MatchBonus) : 0;
+            return new LegacyOpeningMatchMail.FinanceSettlement
+            {
+                credit = moba?.Count ?? 1,
+                revenue = MatchRevenue(fixture, won),
+                bonus = bonus
+            };
+        }
 
         internal LeagueMember MatchMailKeyPlayer(PlayerFixture fixture, DateTime delivery)
         {

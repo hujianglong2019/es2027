@@ -104,6 +104,7 @@ namespace ESportsClub.Club
         internal readonly IReadOnlyList<int> DirectRelegationRanks, RelegationPlayoffRanks, RelegationRoundGaps;
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
         internal int[] FinanceBreakUpLimits { get; private set; }
+        internal (int Win, int Loss)[] MatchRevenues { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
         internal LegacyOpeningStaff.Catalog Staff { get; private set; }
         internal LegacyOpeningRetirementRules RetirementRules { get; private set; }
@@ -280,6 +281,16 @@ namespace ESportsClub.Club
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
             var config = new LegacyOpeningConfig(league, game, nation, division, level, playerSlot, openingFinance, slots,
                 ReadNames(names, nation)) { FinanceLevel = finance };
+            using var revenues = Table(competitionScope, "CfgMatchRevenue", "CfgCompetition.lua");
+            config.MatchRevenues = Enumerable.Range(0, 5).Select(level =>
+            {
+                using var row = Table(revenues, level, "CfgMatchRevenue");
+                const string label = "CfgMatchRevenue";
+                int win = Integer(row, "revenueWin", label), loss = Integer(row, "revenueLose", label);
+                if (Integer(row, "competitionId", label) != level || win < 0 || loss < 0)
+                    throw new InvalidDataException("Invalid original match revenue table.");
+                return (win, loss);
+            }).ToArray();
             if (supportedOpening || prepareAiLeague)
             {
                 if (supportedOpening && !options.Select(option => option.Level).OrderBy(value => value).SequenceEqual(new[] { 2, 3, 4 }))

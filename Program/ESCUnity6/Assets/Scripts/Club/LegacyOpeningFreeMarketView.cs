@@ -17,9 +17,9 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Action changed;
         private readonly Text count, details, total, status;
-        private readonly Text[] clauses = new Text[4];
+        private readonly Text[] clauses = new Text[5];
         private readonly Button negotiate, sign, listedTransfers, renewals;
-        private readonly int[] options = new int[4];
+        private readonly int[] options = new int[5];
         private LegacyOpeningLeague league;
         private LegacyOpeningRecruitment.Candidate selected;
         private DateTime date;
@@ -51,18 +51,18 @@ namespace ESportsClub.Club
 
             contract = Rect("Free Agent Contract", panel, 0.41f, 0.065f, 0.975f, 0.87f);
             details = Label("Candidate Details", contract, "", 21, 0, 0.84f, 1, 1);
-            string[] terms = { "月薪", "合同赛季", "违约金", "签字费" };
+            string[] terms = { "月薪", "合同赛季", "违约金", "签字费", "胜场奖金" };
             for (int i = 0; i < clauses.Length; i++)
             {
                 int index = i;
-                float top = 0.80f - i * 0.105f;
+                float top = 0.80f - i * 0.097f;
                 Label("Clause " + i, contract, terms[i], 18, 0, top - 0.08f, 0.38f, top);
                 Button("Previous Clause " + i, contract, "‹", () => Change(index, -1), 0.38f, top - 0.08f, 0.47f, top);
                 clauses[i] = Label("Contract Value " + i, contract, "", 18, 0.48f, top - 0.08f, 0.89f, top, TextAnchor.MiddleCenter);
                 Button("Next Clause " + i, contract, "›", () => Change(index, 1), 0.91f, top - 0.08f, 1, top);
             }
 
-            total = Label("Signing Summary", contract, "", 18, 0, 0.25f, 1, 0.37f);
+            total = Label("Signing Summary", contract, "", 18, 0, 0.25f, 1, 0.332f);
             status = Label("Market Status", panel, "", 17, 0.41f, 0.035f, 0.975f, 0.13f);
             status.color = Muted;
             negotiate = Button("Submit Free Agent Offer", contract, "提交报价", Negotiate, 0, 0.13f, 0.46f, 0.23f);
@@ -96,7 +96,7 @@ namespace ESportsClub.Club
             history.Show(league, date);
         }
 
-        private LegacyOpeningRecruitment.Choice Choice() => new(options[0], options[1], options[2], options[3]);
+        private LegacyOpeningRecruitment.Choice Choice() => new(options[0], options[1], options[2], options[3], options[4]);
 
         private void Refresh()
         {
@@ -132,6 +132,7 @@ namespace ESportsClub.Club
             clauses[1].text = $"{offer.Terms.Seasons} 赛季 · {offer.Terms.EndDate:yyyy-MM-dd} 到期";
             clauses[2].text = Dollars(offer.Terms.Penalty);
             clauses[3].text = Dollars(offer.SigningFee);
+            clauses[4].text = Dollars(offer.Terms.MatchBonus);
             total.text = $"替补合同 · 转会费 $0 · 无比赛奖金\n账户 {Dollars(league.Balance)}  |  签约即付 {Dollars(offer.SigningFee)}";
             bool usable = !market.IsFull && league.RunningMobaDraft == null;
             negotiate.interactable = usable;

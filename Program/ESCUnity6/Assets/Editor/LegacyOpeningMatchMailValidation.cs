@@ -86,6 +86,11 @@ namespace ESportsClub.Editor
                 advance.onClick.Invoke();
                 OpenLetter("Match Result Mail Row");
                 var letter = Notice(Email.MatchResult, matchDay);
+                long beforeSettlement = league.Balance;
+                int beforeCredit = MatchMailCredit(league);
+                long revenue = result.WinnerSide == 0 ? 500 : 200;
+                Require(MatchMailAmounts(letter) == (revenue, 0L, 1),
+                    "The native MOBA result must preserve the level-two receipt before confirmation.");
                 string score = result.WinnerSide == 0 ? "1 - 0" : "0 - 1";
                 Require((DateTime)ReadRegionalCup(letter, "Day") == matchDay && (bool)ReadRegionalCup(letter, "Pending") &&
                     home.GetComponentsInChildren<Text>().Any(label => label.text == score) &&
@@ -116,14 +121,65 @@ namespace ESportsClub.Editor
                 Require(!(bool)ReadRegionalCup(Notice(Email.MatchResult, matchDay), "Pending") &&
                     !(bool)ReadRegionalCup(Notice(Email.MatchPreAnalyze, matchDay), "Pending"),
                     "The original automatic result reply and the earlier manual analysis response must both survive restore.");
+                Require(league.Balance == beforeSettlement + revenue && MatchMailCredit(league) == beforeCredit + 1,
+                    "The MOBA automatic confirmation must post the same cash and credit exactly once.");
                 InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "RecordResult", LookupSpring2020Fixture(league, matchDay));
                 Notice(Email.MatchResult, matchDay);
+                LegacyOpeningMobaSeriesValidation.ValidateMatchSettlement();
+                ValidateSameDayMatchReceipts();
                 Debug.Log("Original match mail passed: day-before analysis, native result, statistics and replay, required replies, deduplication and checkpoint.");
             }
             finally
             {
                 Object.DestroyImmediate(home.gameObject);
             }
+        }
+
+        private static void ValidateSameDayMatchReceipts()
+        {
+            var league = CreateLeague();
+            var registration = new DateTime(2017, 2, 1);
+            var day = new DateTime(2017, 2, 9);
+            RegisterRegionalCups(league, registration, 5);
+            PlayRegionalDays(league, registration, day.AddDays(-1));
+            OpenRegionalCupRound(league, day);
+            league.Settings.SetEmailEnabled(Email.MatchResult, true);
+            var mail = ReadRegionalCup(league, "MatchMail");
+            for (int match = 0; match < 2; match++)
+            {
+                var fixture = league.GetDuePlayerFixture(day, _ => false);
+                Require(fixture is { IsCup: true, CompetitionId: 5 }, "Both results must come from separate original cup matches.");
+                PlayRegionalGame(league, day, native: false, win: true);
+                InvokeRegionalCup(mail, "RecordResult", fixture);
+            }
+
+            object[] Letters() => RegionalCupItems(InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "Visible", day))
+                .Where(letter => (Email)ReadRegionalCup(letter, "type") == Email.MatchResult &&
+                    (DateTime)ReadRegionalCup(letter, "Day") == day).OrderBy(letter => (int)ReadRegionalCup(letter, "matchId")).ToArray();
+            var letters = Letters();
+            Require(letters.Length == 2 && letters.Select(letter => ReadRegionalCup(letter, "matchId")).Distinct().Count() == 2 &&
+                letters.All(letter => MatchMailAmounts(letter) == (100L, 0L, 1)),
+                "The two same-day cup wins must each prepare a separate default-level receipt.");
+            long balance = league.Balance;
+            int credit = MatchMailCredit(league);
+            Require((bool)InvokeRegionalCup(mail, "TryAcknowledge", letters[1]), "The second receipt can be confirmed first.");
+            (league, _) = Reload(league, day);
+            letters = Letters();
+            mail = ReadRegionalCup(league, "MatchMail");
+            Require(letters.Length == 2 && (bool)ReadRegionalCup(letters[0], "Pending") &&
+                !(bool)ReadRegionalCup(letters[1], "Pending") && league.Balance == balance + 100 &&
+                MatchMailCredit(league) == credit + 1 &&
+                (bool)InvokeRegionalCup(mail, "TryAcknowledge", letters[0]) &&
+                !(bool)InvokeRegionalCup(mail, "TryAcknowledge", letters[1]),
+                "Reload must distinguish the pending and confirmed receipts from the same date.");
+            var ledger = InvokeRegionalCup(ReadRegionalCup(league, "FinanceLedger"), "Capture");
+            var rows = RegionalCupItems(ReadRegionalCup(ledger, "entries")).Where(row =>
+                ReadRegionalCup(row, "kind").ToString() == "MatchRevenue" &&
+                (DateTime)ReadRegionalCup(row, "Day") == day).ToArray();
+            Require(league.Balance == balance + 200 && MatchMailCredit(league) == credit + 2 &&
+                rows.Length == 2 && rows.All(row => (long)ReadRegionalCup(row, "amount") == 100),
+                "Each receipt must contribute one ledger entry even when the amounts and dates match.");
+            Debug.Log("Same-day MOBA match finance passed: two receipt keys, separate payments and pending state after reload.");
         }
     }
 }

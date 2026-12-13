@@ -20,7 +20,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct Entry
         {
-            public int candidate, wage, length, penalty, fee;
+            public int candidate, wage, length, penalty, fee, matchBonus;
             public long signedTicks;
         }
 
@@ -42,15 +42,12 @@ namespace ESportsClub.Club
 
         internal readonly struct Choice
         {
-            internal readonly int Wage, Length, Penalty, Fee;
+            internal readonly int Wage, Length, Penalty, Fee, MatchBonus;
 
-            internal Choice(int wage, int length, int penalty, int fee)
-            {
-                Wage = wage;
-                Length = length;
-                Penalty = penalty;
-                Fee = fee;
-            }
+            internal Choice(int wage, int length, int penalty, int fee) : this(wage, length, penalty, fee, 0) { }
+
+            internal Choice(int wage, int length, int penalty, int fee, int matchBonus) =>
+                (Wage, Length, Penalty, Fee, MatchBonus) = (wage, length, penalty, fee, matchBonus);
         }
 
         internal readonly struct Offer
@@ -96,7 +93,7 @@ namespace ESportsClub.Club
             }
 
             internal bool Contains(Choice choice) =>
-                InRange(choice.Wage, 0) && InRange(choice.Length, 1) && InRange(choice.Penalty, 2) && InRange(choice.Fee, 3);
+                InRange(choice.Wage, 0) && InRange(choice.Length, 1) && InRange(choice.Penalty, 2) && InRange(choice.Fee, 3) && InRange(choice.MatchBonus, 4);
 
             private bool InRange(int index, int clause) => index >= 0 && index < Choices[clause].Length;
 
@@ -111,7 +108,7 @@ namespace ESportsClub.Club
             {
                 int[][] scores = satisfaction[player.Growth.ContractAttitudeId];
                 int points = scores[0][starting ? 0 : 1] + scores[1][choice.Wage] + scores[2][choice.Length] +
-                    scores[3][choice.Penalty] + scores[4][choice.Fee] + scores[5][0] + scores[6][0];
+                    scores[3][choice.Penalty] + scores[4][choice.Fee] + scores[5][choice.MatchBonus] + scores[6][0];
 
                 var initial = contracts.CreatePlayer(player, day);
                 long baseSalary = initial.MonthlySalary;
@@ -121,7 +118,8 @@ namespace ESportsClub.Club
                 long penalty = Convert.ToInt64(Choices[2][choice.Penalty] * baseSalary);
                 bool special = player.TemplateId is 1999999 or 2999999;
                 long fee = choice.Fee == 0 && special ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
-                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty, starting), fee, points > 0);
+                long matchBonus = Convert.ToInt64(Choices[4][choice.MatchBonus] * baseSalary);
+                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty, starting, matchBonus), fee, points > 0);
             }
         }
 
@@ -356,7 +354,7 @@ namespace ESportsClub.Club
             signed.Add(new Entry
             {
                 candidate = candidate.Sequence, signedTicks = day.Ticks,
-                wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, fee = choice.Fee
+                wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, fee = choice.Fee, matchBonus = choice.MatchBonus
             });
         }
 
@@ -376,7 +374,7 @@ namespace ESportsClub.Club
             foreach (Entry entry in entries)
             {
                 var signedDay = new DateTime(entry.signedTicks);
-                var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.fee);
+                var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.fee, entry.matchBonus);
                 if (signedDay < marketDay || signedDay > day || signedDay != signedDay.Date || !Rules.Contains(choice))
                     throw new InvalidDataException("The free-agent signing journal has an invalid date or contract.");
                 var candidate = Market(signedDay).FirstOrDefault(player => player.Sequence == entry.candidate);

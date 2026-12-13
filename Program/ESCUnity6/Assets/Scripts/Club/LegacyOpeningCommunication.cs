@@ -95,7 +95,7 @@ namespace ESportsClub.Club
 
         internal static IReadOnlyList<(int Days, int EnduranceCost)> TrainingOptions => OriginalRules.Value.Options;
         internal IReadOnlyList<Offer> Offers => offers.AsReadOnly();
-        internal int AvailableCredit => league.InitialCredit - spentCredit - league.SpentEndorsementCredit;
+        internal int AvailableCredit => checked(league.InitialCredit + league.MatchMail.EarnedCredit - spentCredit - league.SpentEndorsementCredit);
         internal int UnreadCount => offers.Count(offer => IsMailVisible(offer) && !offer.IsRead)
             + offers.Count(offer => IsCompletionMailVisible(offer) && !offer.IsCompletionRead);
         internal bool HasPending => offers.Any(offer =>
@@ -386,7 +386,7 @@ namespace ESportsClub.Club
 
             latestDay = ReadDay(saved.latestDay);
             if (latestDay < league.OpeningDate.Date || day < latestDay || saved.spentCredit < 0 ||
-                saved.spentCredit > league.InitialCredit || saved.week is < 0 or > 54 ||
+                saved.week is < 0 or > 54 ||
                 (saved.week == 0 ? saved.tradeWeekday != 0 || saved.trainingWeekday != 0 :
                     saved.tradeWeekday is < 1 or > 7 || saved.trainingWeekday is < 1 or > 7))
                 throw new InvalidDataException("Invalid club communication clock or credit.");

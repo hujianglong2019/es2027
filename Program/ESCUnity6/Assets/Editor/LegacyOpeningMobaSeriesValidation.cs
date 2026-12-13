@@ -103,6 +103,40 @@ namespace ESportsClub.Editor
             }
         }
 
+        internal static void ValidateMatchSettlement()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Series Settlement", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = CreateLeague(config, club);
+            var fixture = InstallSeriesFixture(league, 3);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.MatchResult, true);
+            var mail = typeof(LegacyOpeningLeague).GetProperty("MatchMail", PrivateInstance).GetValue(league);
+            var record = mail.GetType().GetMethod("RecordResult", PrivateInstance);
+            var visible = mail.GetType().GetMethod("Visible", PrivateInstance);
+            var earned = mail.GetType().GetProperty("EarnedCredit", PrivateInstance);
+            long balance = league.Balance;
+            for (int game = 1; game <= 3; game++)
+            {
+                var draft = league.CreateDueMobaDraft(fixture.Date, _ => false);
+                var input = CompleteDraft(draft);
+                Require(league.TryRecordMobaResult(input, Finish(game == 2 ? 1 : 0), default, default),
+                    "The BO3 cash test must store all three real series positions.");
+                record.Invoke(mail, new object[] { fixture });
+                var letters = ((IEnumerable)visible.Invoke(mail, new object[] { fixture.Date })).Cast<object>().ToArray();
+                Require(letters.Length == (game == 3 ? 1 : 0) && league.Balance == balance,
+                    "Only a decided BO3 may prepare its 801 and funds stay pending until it is confirmed.");
+                if (game == 3)
+                {
+                    var acknowledge = mail.GetType().GetMethod("TryAcknowledge", PrivateInstance);
+                    Require((bool)acknowledge.Invoke(mail, new[] { letters[0] }) &&
+                        !(bool)acknowledge.Invoke(mail, new[] { letters[0] }) &&
+                        (int)earned.GetValue(mail) == 3 && league.Balance == balance + 500,
+                        "A completed 2-1 BO3 must pay one level-two win and three credits.");
+                }
+            }
+            Debug.Log("MOBA match finance passed: a 2-1 BO3 produces one 801, one receipt and three credits.");
+        }
+
         internal static void ValidateHealthForLineupChange()
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);

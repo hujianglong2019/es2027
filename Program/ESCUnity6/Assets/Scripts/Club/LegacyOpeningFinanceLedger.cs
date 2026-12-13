@@ -12,7 +12,7 @@ namespace ESportsClub.Club
         {
             Sponsorship, TournamentPrize, DiplomacyIncome,
             Payroll, Construction, Transfer, DiplomacyExpense,
-            MediaExpense, ProductRevenue, TransferIncome, Treatment
+            MediaExpense, ProductRevenue, TransferIncome, Treatment, MatchRevenue
         }
 
         [Serializable]
@@ -84,6 +84,7 @@ namespace ESportsClub.Club
             Kind.ProductRevenue => "周边收入",
             Kind.TransferIncome => "转会收入",
             Kind.Treatment => "选手治疗",
+            Kind.MatchRevenue => "比赛收入",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 
@@ -166,7 +167,8 @@ namespace ESportsClub.Club
         private bool Valid(Entry entry, DateTime day) =>
             entry.dateTicks >= league.OpeningDate.Ticks && entry.dateTicks <= day.Date.Ticks &&
             entry.dateTicks % TimeSpan.TicksPerDay == 0 && !string.IsNullOrWhiteSpace(entry.title) &&
-            Enum.IsDefined(typeof(Kind), entry.kind) && (IncomeKind(entry.kind) ? entry.amount > 0 : entry.amount < 0);
+            Enum.IsDefined(typeof(Kind), entry.kind) &&
+            (entry.kind == Kind.MatchRevenue ? entry.amount != 0 : IncomeKind(entry.kind) ? entry.amount > 0 : entry.amount < 0);
 
         private static IEnumerable<(long, Kind, long, string)> Comparable(IEnumerable<Entry> source) =>
             source.OrderBy(entry => entry.dateTicks).ThenBy(entry => entry.kind).ThenBy(entry => entry.amount)
@@ -217,6 +219,8 @@ namespace ESportsClub.Club
                 FacilityMaintenance.Restore(maintenance, day);
             publicity?.CheckFacilityHistory();
             endorsements?.CheckRestoredState();
+            if (Communication.AvailableCredit < 0)
+                throw new InvalidDataException("Saved club operations spent more credit than was earned.");
             long adjustment = Communication.RestoreTradeCash();
             Balance = checked(Balance + adjustment);
             FinanceLedger.Restore(saved, day, adjustment);

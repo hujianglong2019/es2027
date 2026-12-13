@@ -15,10 +15,10 @@ namespace ESportsClub.Club
         private readonly Action changed, returned;
         private readonly RectTransform root, panel, entries, clauses;
         private readonly Text heading, details, costs, feedback, pages;
-        private readonly Text[] selections = new Text[5];
+        private readonly Text[] selections = new Text[6];
         private readonly Button previous, next, offer, confirm, transferHistory;
         private LegacyOpeningTransferHistoryView history;
-        private readonly int[] choice = new int[4];
+        private readonly int[] choice = new int[5];
         private LegacyOpeningLeague league;
         private DateTime date;
         private int page;
@@ -51,15 +51,16 @@ namespace ESportsClub.Club
             sale = Button("Manage Player Listing", panel, "挂牌出售", OpenListing,
                 0.44f, 0.39f, 0.68f, 0.44f);
             clauses = Rect("Renewal Clauses", panel, 0.44f, 0.46f, 0.975f, 0.70f);
-            string[] labels = { "阵容承诺", "月薪", "合同长度", "违约金", "签字费" };
+            string[] labels = { "阵容承诺", "月薪", "合同长度", "违约金", "签字费", "胜场奖金" };
             for (int i = 0; i < selections.Length; i++)
             {
                 int index = i;
-                float top = 1f - i * 0.20f;
-                Label("Renewal Clause " + i, clauses, labels[i], 17, 0, top - 0.17f, 0.32f, top);
-                Button("Previous Renewal Clause " + i, clauses, "‹", () => Alter(index, -1), 0.32f, top - 0.17f, 0.43f, top);
-                selections[i] = Label("Renewal Value " + i, clauses, "", 17, 0.44f, top - 0.17f, 0.88f, top, TextAnchor.MiddleCenter);
-                Button("Next Renewal Clause " + i, clauses, "›", () => Alter(index, 1), 0.89f, top - 0.17f, 1, top);
+                float top = 1f - i / (float)selections.Length;
+                float bottom = top - 0.15f;
+                Label("Renewal Clause " + i, clauses, labels[i], 17, 0, bottom, 0.32f, top);
+                Button("Previous Renewal Clause " + i, clauses, "‹", () => Alter(index, -1), 0.32f, bottom, 0.43f, top);
+                selections[i] = Label("Renewal Value " + i, clauses, "", 17, 0.44f, bottom, 0.88f, top, TextAnchor.MiddleCenter);
+                Button("Next Renewal Clause " + i, clauses, "›", () => Alter(index, 1), 0.89f, bottom, 1, top);
             }
             Close();
         }
@@ -189,8 +190,9 @@ namespace ESportsClub.Club
                 selections[2].text = $"{quote.Terms.Seasons} 赛季";
                 selections[3].text = Money(quote.Terms.Penalty);
                 selections[4].text = Money(quote.SigningFee);
+                selections[5].text = Money(quote.Terms.MatchBonus);
                 costs.text = $"拟于 {quote.Terms.StartDate:yyyy-MM-dd} 生效，{quote.Terms.EndDate:yyyy-MM-dd} 到期\n" +
-                    $"协商机会 {market.PatienceRemaining(member, date)} · 无比赛奖金";
+                    $"协商机会 {market.PatienceRemaining(member, date)}";
                 if (reason.Length == 0 && !league.Recruitment.CanAfford(quote))
                     reason = "签字费超出可用资金。";
             }
@@ -214,7 +216,7 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private Choice CurrentChoice() => new(choice[0], choice[1], choice[2], choice[3]);
+        private Choice CurrentChoice() => new(choice[0], choice[1], choice[2], choice[3], choice[4]);
 
         private void Submit()
         {

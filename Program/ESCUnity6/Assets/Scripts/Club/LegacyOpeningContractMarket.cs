@@ -24,7 +24,7 @@ namespace ESportsClub.Club
         internal struct Record
         {
             public Operation operation;
-            public int memberId, wage, length, penalty, signingFee;
+            public int memberId, wage, length, penalty, signingFee, matchBonus;
             public bool starter;
             public long dayTicks;
         }
@@ -375,7 +375,7 @@ namespace ESportsClub.Club
             {
                 operation = type, memberId = member.Id, dayTicks = day.Date.Ticks,
                 wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, signingFee = choice.Fee,
-                starter = starter
+                starter = starter, matchBonus = choice.MatchBonus
             });
 
         private bool ClaimAchieved(Member member, int id, DateTime day)
@@ -450,7 +450,7 @@ namespace ESportsClub.Club
                 else
                 {
                     var player = league.AllPlayerMembers.FirstOrDefault(member => member.Id == entry.memberId);
-                    var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.signingFee);
+                    var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.signingFee, entry.matchBonus);
                     applied = player != null && (entry.operation switch
                     {
                         Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true),

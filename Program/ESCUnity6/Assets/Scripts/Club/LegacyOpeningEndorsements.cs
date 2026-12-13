@@ -306,8 +306,8 @@ namespace ESportsClub.Club
 
         internal void CheckRestoredState()
         {
-            if (league.Communication.AvailableCredit < 0 || plans.Any(plan => !UnlockedSlot(plan.slot, plan.Start)))
-                throw new InvalidDataException("Saved business activity exceeds the club's credit or facility capacity.");
+            if (plans.Any(plan => !UnlockedSlot(plan.slot, plan.Start)))
+                throw new InvalidDataException("Saved business activity exceeds the club's facility capacity.");
         }
 
         internal bool UnlockedSlot(int slot, DateTime day) =>
