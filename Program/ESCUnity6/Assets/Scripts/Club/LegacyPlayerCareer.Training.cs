@@ -99,8 +99,8 @@ namespace ESportsClub.Club
 
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
-        internal int Stamina => Math.Min(Original.startingStamina,
-            Original.startingStamina - (ActiveTraining.charged ? ActiveCareerTrainingPlan.stamina : 0) + MealStamina) - LadderSpentStamina;
+        internal int Stamina => StaminaAfterMorning(current, CareerDayOffset,
+            ActiveTraining.charged ? ActiveCareerTrainingPlan.stamina : 0) - LadderSpentStamina;
         internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
         internal float AccumulatedExperience(int memberId) => AccumulatedExperience(current, memberId);
 
@@ -111,8 +111,9 @@ namespace ESportsClub.Club
             int completed = (save.training.settled ? 1 : 0) + (save.morningTraining.settled ? 1 : 0);
             float training = completed * Training.plan.exp;
             return !IsThirdDay(save.node) ? training : training + SettledPracticeExperience(save, memberId) +
-                (save.ladder.history?.Sum(receipt => receipt.experience) ?? 0f) +
-                CalendarTrainingExperience(save.calendar, memberId) + AprilExperience(save, memberId) + MayExperience(save, memberId);
+                (save.ladder.history?.Sum(receipt => LadderExperienceValue(save, receipt, memberId)) ?? 0f) +
+                CalendarTrainingExperience(save.calendar, memberId) + EarlyTrainingExperience(save, memberId) +
+                AprilExperience(save, memberId) + MayExperience(save, memberId);
         }
 
         internal int HeroUnderstanding(int heroId) => GrossHeroUnderstanding(current, heroId) - SpecificResearchSpent(heroId);
@@ -139,8 +140,8 @@ namespace ESportsClub.Club
                     understanding++;
             }
 
-            return understanding + CalendarTrainingUnderstanding(save, heroId) + QualifierUnderstanding(save, heroId) + (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won && receipt.hero == heroId) ?? 0)
-                + (save.ladder.history?.Where(receipt => receipt.hero == heroId).Sum(receipt => receipt.understanding) ?? 0);
+            return understanding + CalendarTrainingUnderstanding(save, heroId) + QualifierUnderstanding(save, heroId) + EveningPracticeUnderstanding(save, heroId)
+                + (save.ladder.history?.Where(receipt => receipt.hero == heroId).Sum(receipt => LadderUnderstandingValue(save, receipt)) ?? 0);
         }
         internal int ResearchStep => current.researchStep;
 

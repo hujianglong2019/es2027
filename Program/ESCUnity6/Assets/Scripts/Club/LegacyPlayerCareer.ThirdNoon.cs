@@ -23,7 +23,8 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct NoonRest
         {
-            public int day, priorLadderGames, kind;
+            public int day, priorLadderGames;
+            public MealKind kind;
         }
 
         private static bool IsCalendarBedroom(string id) => id == "calendar:noon:room" ||
@@ -43,10 +44,11 @@ namespace ESportsClub.Club
         private static bool ValidNoonRests(Checkpoint save)
         {
             var calendar = save.calendar;
-            int previousDay = 0, games = 0, kind = 0;
+            int previousDay = 0, games = 0;
+            MealKind kind = MealKind.None;
             foreach (var rest in calendar.noonRests ?? Array.Empty<NoonRest>())
             {
-                if (rest.kind is not (0 or HotPotKind) || rest.day <= previousDay || rest.day > calendar.dayOffset || IsOfficialDay(rest.day) ||
+                if (rest.kind is < MealKind.None or > MealKind.Noodles || rest.day <= previousDay || rest.day > calendar.dayOffset || IsOfficialDay(rest.day) ||
                     rest.priorLadderGames < games || rest.priorLadderGames > calendar.ladderBaseline)
                     return false;
                 previousDay = rest.day;
@@ -54,10 +56,11 @@ namespace ESportsClub.Club
                 kind = rest.kind;
             }
             bool today = previousDay > 0 && previousDay == calendar.dayOffset;
-            if (IsHotPotReceipt(save.node))
-                return today && kind == HotPotKind && games == calendar.ladderBaseline;
+            if (IsMealReceipt(save.node))
+                return today && kind != MealKind.None && games == calendar.ladderBaseline &&
+                    save.node.StartsWith(MealReceipt(kind), StringComparison.Ordinal);
             if (save.node is "calendar:noon:rest-stress" or "calendar:noon:rest-time")
-                return today && kind == 0 && games == calendar.ladderBaseline;
+                return today && kind == MealKind.None && games == calendar.ladderBaseline;
             if (!today)
                 return true;
             return games == calendar.ladderBaseline && (save.node is "calendar:evening:transition" or "evening3:free" ||
@@ -66,7 +69,7 @@ namespace ESportsClub.Club
                 save.node.StartsWith("may:june:ladder:", StringComparison.Ordinal));
         }
 
-        private static void RecordNoonRest(ref Checkpoint next, int kind = 0)
+        private static void RecordNoonRest(ref Checkpoint next, MealKind kind = MealKind.None)
         {
             var records = next.calendar.noonRests ?? Array.Empty<NoonRest>();
             if (records.Length != 0 && records[^1].day >= next.calendar.dayOffset)
@@ -142,7 +145,12 @@ namespace ESportsClub.Club
                     continue;
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);
                 int ladder = rest.priorLadderGames * LadderStressCost;
-                float relief = rest.kind == HotPotKind ? HotPotStressRelief : BedroomStressRelief;
+                float relief = rest.kind switch
+                {
+                    MealKind.HotPot => HotPotStressRelief,
+                    MealKind.None => BedroomStressRelief,
+                    _ => 0f
+                };
                 stress = Mathf.Max(0, stress + ladder - relief) - ladder;
                 matchDay = rest.day;
             }

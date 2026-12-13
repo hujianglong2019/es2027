@@ -81,7 +81,12 @@ namespace ESportsClub.Club
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/draft_roles").text).roles);
         private static readonly Lazy<SourceRole[]> PreliminaryRoles = new(() =>
             JsonUtility.FromJson<Definition>(Resources.Load<TextAsset>("PlayerCareer/Qualifier/preliminary_roles").text).roles);
-        internal static Talent QualifierTalent(uint id) => QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles).Concat(LegacyPlayerCareer.JuneDraftRoles).SelectMany(role => role.talents)
+        internal static readonly Talent CoachDefenseTalent = new()
+        {
+            id = 30003, name = "意志的声援", cost = 50, characters = new[] { 4 },
+            icon = "PlayerCareer/Practice/TalentIcons/talent_4"
+        };
+        internal static Talent QualifierTalent(uint id) => id == CoachDefenseTalent.id ? CoachDefenseTalent : QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles).Concat(LegacyPlayerCareer.JuneDraftRoles).SelectMany(role => role.talents)
             .FirstOrDefault(talent => talent.id == id);
 
         private static Dictionary<int, SourceRole> roleCatalog;

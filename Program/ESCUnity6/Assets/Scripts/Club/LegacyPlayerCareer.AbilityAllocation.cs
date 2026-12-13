@@ -114,7 +114,8 @@ namespace ESportsClub.Club
                     };
                 case AllocationSource.Training:
                     if (save.node is "calendar:train:stamina" or "calendar:train:end03" && save.calendar.training.settled)
-                        return CalendarTrainingPlan(save.calendar).exp * (HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||
+                        return CalendarTrainingPlan(save.calendar).exp * (HasEarlyTrainingAward(save, save.calendar.dayOffset, 0) ||
+                            HasAprilTrainingAward(save, save.calendar.dayOffset, 0) ||
                             HasMayTrainingAward(save, save.calendar.dayOffset, 0) ? 1.8f : 1f);
                     return (save.node is "training:stamina" or "training:end03" && save.training.settled) ||
                         (save.node is "morning3:stamina" or "morning3:end03" && save.morningTraining.settled) ? Training.plan.exp : 0f;
@@ -123,7 +124,7 @@ namespace ESportsClub.Club
                         id => OriginalMemberLevel(save, id));
                 case AllocationSource.FriendlyMatch when save.node == FriendlyCloseNode &&
                     save.eveningPractice.receipts is { Length: > 0 } friendlies:
-                    return ExperienceFor(friendlies[^1], 0);
+                    return ExperienceFor(save, friendlies[^1], 0);
                 case AllocationSource.AprilPreliminary when save.node == AprilPrelimWin:
                     return QualifierExperience(save.april.preliminary, 0);
                 case AllocationSource.MayKnockout when save.node == MayKnockoutWin:
@@ -140,7 +141,7 @@ namespace ESportsClub.Club
                     return MayStreamTrainingExperience;
                 case AllocationSource.Ladder when save.node == "evening3:free" &&
                     save.ladder.attempt.hero == 0 && save.ladder.history is { Length: > 0 } played:
-                    return played[^1].experience;
+                    return LadderExperienceValue(save, played[^1], 0);
                 default:
                     return 0f;
             }

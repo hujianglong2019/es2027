@@ -7,9 +7,9 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareer
     {
-        private const int HotPotKind = 1, HotPotStressRelief = 30;
-        internal const int HotPotPrice = 50, HotPotStamina = 40;
-        private const string HotPotReceipt = "calendar:noon:hotpot:receipt";
+        private const int HotPotStressRelief = 30;
+        internal const int MealPrice = 50, MealRecovery = 40;
+        internal enum MealKind { None, HotPot, FastFood, Noodles }
         internal bool CanVisitFreeTime => Node.id == "calendar:noon:free" || HasCalendarDay && CanVisitEveningCoach;
         internal bool IsNoonFreeTime => Node.id == "calendar:noon:free";
 
@@ -25,8 +25,16 @@ namespace ESportsClub.Club
         internal sealed class FreeTimeConfig
         {
             public FreeTimeLocation[] locations;
-            public string[] hotpotGreeting, hotpotMeal;
-            public string hotpotChoice;
+            public FreeTimeMeal[] meals;
+        }
+
+        [Serializable]
+        internal sealed class FreeTimeMeal
+        {
+            public int scene;
+            public MealKind kind;
+            public string[] greeting, story;
+            public string label;
         }
 
         private static readonly Lazy<FreeTimeConfig> FreeTimeSceneSource = new(() => JsonUtility.FromJson<FreeTimeConfig>(
@@ -37,35 +45,58 @@ namespace ESportsClub.Club
         {
             get
             {
-                for (int i = 0; i < FreeTime.hotpotMeal.Length; i++)
+                foreach (var menu in FreeTime.meals)
+                {
+                    string receipt = MealReceipt(menu.kind);
+                    for (int i = 0; i < menu.story.Length; i++)
+                        yield return new StoryNode
+                        {
+                            id = receipt + ":" + i,
+                            text = menu.story[i],
+                            next = new[] { i + 1 < menu.story.Length ? receipt + ":" + (i + 1) : receipt }
+                        };
+                    string effect = menu.kind switch
+                    {
+                        MealKind.HotPot => $"并降低最多 {HotPotStressRelief} 点压力",
+                        MealKind.FastFood => "，当天比赛的英雄理解奖励翻倍",
+                        _ => "，当天比赛获得的个人经验翻倍"
+                    };
                     yield return new StoryNode
                     {
-                        id = HotPotReceipt + ":" + i,
-                        text = FreeTime.hotpotMeal[i],
-                        next = new[] { i + 1 < FreeTime.hotpotMeal.Length ? HotPotReceipt + ":" + (i + 1) : HotPotReceipt }
+                        id = receipt,
+                        text = $"用餐完成，花费 {MealPrice}G，恢复最多 {MealRecovery} 点行动力{effect}。",
+                        next = new[] { "calendar:evening:transition" }
                     };
-                yield return new StoryNode
-                {
-                    id = HotPotReceipt,
-                    text = $"用餐完成，花费 {HotPotPrice}G，恢复最多 {HotPotStamina} 点行动力并降低最多 {HotPotStressRelief} 点压力。",
-                    next = new[] { "calendar:evening:transition" }
-                };
+                }
             }
         }
 
-        internal bool TryDineAtHotPot()
+        internal bool TryDine(MealKind kind)
         {
-            if (!IsNoonFreeTime || Money < HotPotPrice)
+            if (!IsNoonFreeTime || Money < MealPrice || kind is < MealKind.HotPot or > MealKind.Noodles)
                 return false;
             var next = current;
-            RecordNoonRest(ref next, HotPotKind);
-            Commit(next, HotPotReceipt + ":0");
+            RecordNoonRest(ref next, kind);
+            Commit(next, MealReceipt(kind) + ":0");
             return true;
         }
 
-        private static bool IsHotPotReceipt(string node) => node.StartsWith(HotPotReceipt, StringComparison.Ordinal);
-        private int MealSpending => (current.calendar.noonRests ?? Array.Empty<NoonRest>()).Count(rest => rest.kind == HotPotKind) * HotPotPrice;
-        private int MealStamina => (current.calendar.noonRests ?? Array.Empty<NoonRest>())
-            .Any(rest => rest.day == CareerDayOffset && rest.kind == HotPotKind) ? HotPotStamina : 0;
+        private static string MealReceipt(MealKind kind) => kind == MealKind.HotPot
+            ? "calendar:noon:hotpot:receipt" : $"calendar:noon:meal:{(int)kind}";
+
+        private static bool IsMealReceipt(string node) => node.StartsWith("calendar:noon:meal:", StringComparison.Ordinal) ||
+            node.StartsWith("calendar:noon:hotpot:receipt", StringComparison.Ordinal);
+
+        private int MealSpending => (current.calendar.noonRests ?? Array.Empty<NoonRest>()).Count(rest => rest.kind != MealKind.None) * MealPrice;
+        private static MealKind MealOn(Checkpoint save, int day)
+        {
+            var rests = save.calendar.noonRests;
+            if (rests == null)
+                return MealKind.None;
+            return Array.Find(rests, rest => rest.day == day).kind;
+        }
+        private static int StaminaAfterMorning(Checkpoint save, int day, int trainingCost) =>
+            Math.Min(Original.startingStamina, Original.startingStamina - trainingCost +
+                (MealOn(save, day) == MealKind.None ? 0 : MealRecovery));
     }
 }

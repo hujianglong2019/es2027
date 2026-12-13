@@ -15,12 +15,14 @@ namespace ESportsClub.Club
         private readonly Text caption, dialogue;
         private readonly Button visit, nextLine, order, up;
         private readonly Button[] sites = new Button[8];
-        private readonly Action openRoom, openCoach, orderMeal;
+        private readonly Action openRoom, openCoach;
+        private readonly Action<int> orderMeal;
         private LegacyPlayerCareer career;
         private Scene selected;
+        private LegacyPlayerCareer.FreeTimeMeal menu;
         private int parent, line;
 
-        internal LegacyPlayerCareerFreeTimeView(Transform owner, Font font, Action openRoom, Action openCoach, Action orderMeal)
+        internal LegacyPlayerCareerFreeTimeView(Transform owner, Font font, Action openRoom, Action openCoach, Action<int> orderMeal)
         {
             this.openRoom = openRoom;
             this.openCoach = openCoach;
@@ -47,7 +49,7 @@ namespace ESportsClub.Club
             dialogue = Label("Free Time Dialogue", paper, font, "", 22, new Vector2(.026f, .46f), new Vector2(.97f, .95f), TextAnchor.MiddleLeft);
             visit = AddButton("Enter Free Time Activity", paper, font, "", new Vector2(.60f, .10f), new Vector2(.96f, .43f), Visit);
             nextLine = AddButton("Advance Free Time Dialogue", paper, font, "继续", new Vector2(.78f, .10f), new Vector2(.96f, .43f), NextLine);
-            order = AddButton("Order Career Hot Pot", paper, font, "", new Vector2(.56f, .10f), new Vector2(.96f, .43f), () => orderMeal());
+            order = AddButton("Order Career Lunch", paper, font, "", new Vector2(.56f, .10f), new Vector2(.96f, .43f), () => orderMeal((int)menu.kind));
             Hide();
         }
 
@@ -106,9 +108,10 @@ namespace ESportsClub.Club
             fit.aspectRatio = background.texture == null ? 16f / 9f : (float)background.texture.width / background.texture.height;
             dialogue.text = "";
             line = -1;
-            visit.gameObject.SetActive(scene.id is 2 or 10);
+            menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
+            visit.gameObject.SetActive(scene.id == 2 || menu != null);
             dialogue.transform.parent.gameObject.SetActive(visit.gameObject.activeSelf);
-            visit.GetComponentInChildren<Text>().text = scene.id == 10 ? "与店员交谈" : career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
+            visit.GetComponentInChildren<Text>().text = menu != null ? "与店员交谈" : career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
             order.gameObject.SetActive(false);
             nextLine.gameObject.SetActive(false);
         }
@@ -129,14 +132,13 @@ namespace ESportsClub.Club
 
         private void NextLine()
         {
-            var config = LegacyPlayerCareer.FreeTime;
             line++;
-            bool more = line < config.hotpotGreeting.Length;
-            dialogue.text = more ? career.Substitute(config.hotpotGreeting[line]) : career.Money < LegacyPlayerCareer.HotPotPrice ? "现金不足" : "";
+            bool more = line < menu.greeting.Length;
+            dialogue.text = more ? career.Substitute(menu.greeting[line]) : career.Money < LegacyPlayerCareer.MealPrice ? "现金不足" : "";
             nextLine.gameObject.SetActive(more);
             order.gameObject.SetActive(!more);
-            order.interactable = career.Money >= LegacyPlayerCareer.HotPotPrice;
-            order.GetComponentInChildren<Text>().text = $"{config.hotpotChoice} · {LegacyPlayerCareer.HotPotPrice}G";
+            order.interactable = career.Money >= LegacyPlayerCareer.MealPrice;
+            order.GetComponentInChildren<Text>().text = $"{menu.label} · {LegacyPlayerCareer.MealPrice}G";
         }
     }
 }

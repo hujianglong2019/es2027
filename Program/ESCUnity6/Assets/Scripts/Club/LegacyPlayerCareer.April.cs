@@ -90,10 +90,12 @@ namespace ESportsClub.Club
                 (save.april.trainingAwards[index] & (1 << member)) != 0;
         }
 
+        private static float EarlyTrainingExperience(Checkpoint save, int member) =>
+            BoostedTrainingExperience(save, member, EarlyTrainingDays, HasEarlyTrainingAward);
+
         private static float AprilExperience(Checkpoint save, int member)
         {
-            return BoostedTrainingExperience(save, member, EarlyTrainingDays, HasEarlyTrainingAward) +
-                BoostedTrainingExperience(save, member, SpecialTrainingDays, HasAprilTrainingAward) +
+            return BoostedTrainingExperience(save, member, SpecialTrainingDays, HasAprilTrainingAward) +
                 (member == 0 && save.april.streamTrainingPaid ? 40f : 0f);
         }
 

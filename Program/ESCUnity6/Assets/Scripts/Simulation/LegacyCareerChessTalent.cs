@@ -38,6 +38,7 @@ namespace ESportsClub.Simulation
         private static readonly Dictionary<uint, Talent> Talents = new[]
         {
             new Talent(30001, 50, 1f, TalentTarget.Self, TalentRole.Tank),
+            new Talent(30003, 50, 1f, TalentTarget.Self, TalentRole.Tank),
             new Talent(20001, 50, 1.5f, TalentTarget.Enemy, TalentRole.Fighter, 1f),
             new Talent(10001, 50, 2.5f, TalentTarget.Enemy, TalentRole.Assassin, 1.5f),
             new Talent(40003, 50, 3.5f, TalentTarget.Enemy, TalentRole.Shooter, 1.5f),
@@ -232,6 +233,7 @@ namespace ESportsClub.Simulation
                         ShiftNextTo(caster, recipient);
                         break;
                     case 30001: AddTalentBuff(recipient, new TalentBuff(3, 20 + score * 10)); break;
+                    case 30003: AddTalentBuff(recipient, new TalentBuff(4, 20 + score * 10)); break;
                     case 20001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 60); break;
                     case 10001: ShiftNextTo(caster, recipient); break;
                     case 40003: AddTalentBuff(caster, new TalentBuff(speedMultiplier: -0.3f)); break;

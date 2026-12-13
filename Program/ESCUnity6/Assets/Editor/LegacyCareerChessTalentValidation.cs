@@ -14,6 +14,7 @@ namespace ESportsClub.Editor
         public static void Run()
         {
             CheckDefense();
+            CheckCoachDefense();
             CheckActionLossAndReserve();
             CheckShiftAndEviction();
             CheckSpeedBuff();
@@ -25,7 +26,7 @@ namespace ESportsClub.Editor
             CheckAcGameShift(15302, 2, 8);
             CheckIBoxTalents();
             CheckCityFinal();
-            Debug.Log("Original FFG, CrazyPink, ACGame, IBOX and LG chess talents passed, including defense, action effects and kill reset.");
+            Debug.Log("Original FFG, CrazyPink, ACGame, IBOX and LG chess talents passed, including defence, action effects, kill reset and the coach relation talent.");
         }
 
         private static void CheckDefense()
@@ -60,6 +61,23 @@ namespace ESportsClub.Editor
                 Require(test.Board.TryAttack(test.Piece(0).Location), "The reference physical attack must reach the caster.");
                 return test.Board.LastAttack.Damage;
             }
+        }
+
+        private static void CheckCoachDefense()
+        {
+            var test = new Fixture(Player(14, 30003), Player(4, 0));
+            test.ArrangeAdjacent(Vector2Int.right);
+            test.Activate(0);
+            Require(test.Board.ActiveTalentCost == 50 && test.Board.TryUseTalent(test.Piece(0).Location) &&
+                test.Piece(0).Spirit == 0 && test.TalentAbilityChange(0, 3) == 0f &&
+                Mathf.Approximately(test.TalentAbilityChange(0, 4), 90f),
+                "The original coach relation talent must increase only the caster's magic defence.");
+            for (int turn = 0; turn < 2; turn++)
+            {
+                test.Activate(0);
+                Require(test.Board.EndTurn(), "The caster must be able to finish the next scripted turn.");
+            }
+            Require(test.TalentAbilityChange(0, 4) == 0f, "The level-one coach buff must expire after two turns.");
         }
 
         private static void CheckActionLossAndReserve()

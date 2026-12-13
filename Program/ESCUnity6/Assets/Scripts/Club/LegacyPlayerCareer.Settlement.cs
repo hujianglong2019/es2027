@@ -19,7 +19,8 @@ namespace ESportsClub.Club
 
         internal PracticeResultProgress? CurrentPracticeResult => current.practiceResult.tick > 0 ? current.practiceResult : null;
         internal int PracticeMoneyReward => CurrentPracticeResult is { Won: true } ? (IsQualifierMatch ? QualifierMoney : 100) : 0;
-        internal int PracticeUnderstandingReward => CurrentPracticeResult is { Won: true } && PracticeRewardHero != 0 ? 1 : 0;
+        internal int PracticeUnderstandingReward => CurrentPracticeResult is { Won: true } && PracticeRewardHero != 0
+            ? IsEveningPractice && MealOn(current, CareerDayOffset) == MealKind.FastFood ? 2 : 1 : 0;
         internal int Money => Original.startingMoney + (IsThirdDay(Node.id)
             ? (OpeningPracticeResult.Won && OpeningPracticeResult.tick > 0 ? 100 : 0) +
                 EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 +
@@ -98,7 +99,10 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal float PracticeExperienceReward(int member) => CurrentPracticeResult is { } result
+        internal float PracticeExperienceReward(int member) => BasePracticeExperienceReward(member) *
+            (IsEveningPractice && member == 0 && MealOn(current, CareerDayOffset) == MealKind.Noodles ? 2 : 1);
+
+        private float BasePracticeExperienceReward(int member) => CurrentPracticeResult is { } result
             ? PracticeExperienceFor(ActivePracticeOpponent, result.Won, current.practice, member,
                 IsFollowUpMatch ? SettledMemberLevel : OriginalMemberLevel) : 0f;
 

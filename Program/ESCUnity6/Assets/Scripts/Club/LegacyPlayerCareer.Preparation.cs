@@ -86,8 +86,15 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerDraftRules.Decision PracticePick(int side, int position) =>
             PracticeDraftDecisions.Single(pick => !pick.IsBan && pick.Side == side && pick.Slot == position);
 
-        internal IReadOnlyList<LegacyPlayerCareerDraftRules.Talent> PracticeOwnedTalents(int side, int position) =>
-            Array.AsReadOnly(RoleFor(side, position).talents);
+        internal IReadOnlyList<LegacyPlayerCareerDraftRules.Talent> PracticeOwnedTalents(int side, int position)
+        {
+            var talents = RoleFor(side, position).talents;
+            return MemberIdFor(side, position) == 0 ? PlayerTalents(current, talents).ToArray() : Array.AsReadOnly(talents);
+        }
+
+        private static IEnumerable<LegacyPlayerCareerDraftRules.Talent> PlayerTalents(Checkpoint save,
+            IEnumerable<LegacyPlayerCareerDraftRules.Talent> starter) =>
+            save.calendar.coach.relationLevel >= 1 ? starter.Append(LegacyPlayerCareerDraftRules.CoachDefenseTalent) : starter;
 
         internal bool PracticeTalentEligible(LegacyPlayerCareerDraftRules.Talent talent, int heroId) =>
             MeetsHeroRequirement(talent, heroId);
@@ -105,7 +112,7 @@ namespace ESportsClub.Club
         {
             if (Node.action != "PracticeTalents" || (uint)position >= 5 || MemberIdFor(0, position) != 0 ||
                 PracticeSelectedTalent(0, position) == talent ||
-                talent != 0 && !RoleFor(0, position).talents.Any(option => option.id == talent &&
+                talent != 0 && !PracticeOwnedTalents(0, position).Any(option => option.id == talent &&
                     MeetsHeroRequirement(option, PracticePick(0, position).HeroId)))
                 return false;
 
@@ -286,9 +293,10 @@ namespace ESportsClub.Club
             if (state.talent == 0)
                 return true;
             int role = Original.roles[save.position].id;
-            int hero = LegacyPlayerCareerDraftRules.PlayAgainst(state.draftSeed, state.lineup, role, state.draftTurn,
-                PracticeOpponentFor(state.opponent, save.rosterVersion)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
-            return LegacyPlayerCareerDraftRules.Original.roles.Single(config => config.id == role).talents
+            var opponent = PracticeOpponentFor(state.opponent, save.rosterVersion);
+            int hero = LegacyPlayerCareerDraftRules.PlayConfigured(role, opponent, state, DraftResearch(save))
+                .Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
+            return PlayerTalents(save, LegacyPlayerCareerDraftRules.GetRole(role).talents)
                 .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));
         }
 

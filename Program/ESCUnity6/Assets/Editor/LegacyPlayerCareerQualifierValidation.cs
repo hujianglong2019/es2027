@@ -26,8 +26,8 @@ namespace ESportsClub.Editor
         private static readonly DateTime MatchDate = new(2017, 4, 15);
         // The shipped Unity 5 role bundle sets all five FFG players to level three.
         internal const int VictoryDraftSeed = 110656;
-        internal const int VictoryRandomState = 64;
-        private const int VictorySimulationSeed = 512996334;
+        internal const int VictoryRandomState = 17;
+        private const int VictorySimulationSeed = 122763490;
         private const int FfgRoleLevel = 3;
         private const int MaximumRewardedLevel = FfgRoleLevel + 5;
         private const float VictoryExperiencePool = 5 * 6.05f;

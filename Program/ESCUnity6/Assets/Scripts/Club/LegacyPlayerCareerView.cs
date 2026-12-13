@@ -615,7 +615,7 @@ namespace ESportsClub.Club
             if (!career.CanVisitFreeTime)
                 return;
             freeTime ??= new LegacyPlayerCareerFreeTimeView(root, font, () => Progress(() => career.Advance(1)),
-                OpenEveningCoach, () => Progress(career.TryDineAtHotPot));
+                OpenEveningCoach, kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)));
             freeTime.Show(career);
         }
 

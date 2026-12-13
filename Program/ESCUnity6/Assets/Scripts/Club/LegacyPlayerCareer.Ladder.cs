@@ -25,7 +25,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct LadderReceipt
         {
-            public int hero, winnerSide, points, goalFlags;
+            public int hero, winnerSide, points, goalFlags, mealBonusDay;
             public float experience;
             public int understanding;
             internal bool Won => winnerSide == 0;
@@ -56,8 +56,14 @@ namespace ESportsClub.Club
         internal int LadderSpentStamina => (LadderHistory.Count - CalendarLadderBaseline +
             (PendingLadderResult.HasValue ? 1 : 0)) * LadderStaminaCost;
         internal int LadderAccumulatedStress => (LadderHistory.Count + (PendingLadderResult.HasValue ? 1 : 0)) * LadderStressCost;
-        internal float LadderExperience(int memberId) => TeamMembers().Contains(memberId) ? LadderHistory.Sum(result => result.experience) : 0f;
-        internal int LadderUnderstanding(int heroId) => LadderHistory.Where(result => result.hero == heroId).Sum(result => result.understanding);
+        internal float LadderReceiptExperience(LadderReceipt receipt, int member) => LadderExperienceValue(current, receipt, member);
+        internal int LadderReceiptUnderstanding(LadderReceipt receipt) => LadderUnderstandingValue(current, receipt);
+
+        private static float LadderExperienceValue(Checkpoint save, LadderReceipt receipt, int member) =>
+            member == 0 && MealOn(save, receipt.mealBonusDay) == MealKind.Noodles ? receipt.experience * 2 : receipt.experience;
+
+        private static int LadderUnderstandingValue(Checkpoint save, LadderReceipt receipt) =>
+            MealOn(save, receipt.mealBonusDay) == MealKind.FastFood ? receipt.understanding * 2 : receipt.understanding;
         internal IEnumerable<ThirdEveningReward> LadderRewards => RewardsFromFlags(current.thirdEvening.claimedGoals);
         internal (int Level, float Experience) LadderMemberProgress(int member)
         {
@@ -149,6 +155,8 @@ namespace ESportsClub.Club
                     points = points,
                     experience = outcome.WinnerSide == 0 ? 1 : 0,
                     understanding = outcome.WinnerSide == 0 ? 1 : 0,
+                    mealBonusDay = outcome.WinnerSide == 0 && MealOn(next, CareerDayOffset) is MealKind.FastFood or MealKind.Noodles
+                        ? CareerDayOffset : 0,
                     goalFlags = reached.claimedGoals & ~next.thirdEvening.claimedGoals
                 };
             }
@@ -217,9 +225,20 @@ namespace ESportsClub.Club
             if (save.calendar.priorTrainingPlans is { Length: > 0 } plans)
                 priorMaximum += plans.Sum(id =>
                     (Original.startingStamina - TrainingPlanFor(id).stamina) / LadderStaminaCost - trainedDailyMaximum);
+            foreach (var meal in save.calendar.noonRests ?? Array.Empty<NoonRest>())
+            {
+                if (meal.kind == MealKind.None || meal.day >= save.calendar.dayOffset ||
+                    meal.day > CareerCalendar.authoredDays.Length && !AprilTrainingDay(meal.day))
+                    continue;
+                int cost = PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(meal.day)).stamina;
+                priorMaximum += StaminaAfterMorning(save, meal.day, cost) / LadderStaminaCost -
+                    (Original.startingStamina - cost) / LadderStaminaCost;
+            }
+
+            int dailyStamina = StaminaAfterMorning(save, save.calendar.dayOffset, trainingStamina);
             if (!EveningUnlockedAt(save.node) || !save.thirdEvening.unlocked ||
                 save.calendar.ladderBaseline > priorMaximum ||
-                playedToday > (Original.startingStamina - trainingStamina) / LadderStaminaCost)
+                playedToday > dailyStamina / LadderStaminaCost)
                 return false;
             var phase = save.thirdEvening;
             phase.claimedGoals = 0;
@@ -228,7 +247,7 @@ namespace ESportsClub.Club
             {
                 phase.mayUnlocked = save.thirdEvening.mayUnlocked && index >= save.may.ladderHistoryBeforeUnlock;
                 phase.juneUnlocked = save.thirdEvening.juneUnlocked && index >= save.may.june.ladderHistoryBeforeUnlock;
-                if (!ReceiptValid(history[index], ref phase, ref score))
+                if (!ReceiptValid(history[index], ref phase, ref score) || !LadderMealBonusValid(save, history[index], index))
                     return false;
             }
             phase.mayUnlocked = save.thirdEvening.mayUnlocked;
@@ -242,11 +261,25 @@ namespace ESportsClub.Club
                 attempt.kind != BattleKind(attempt.seed) || attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;
-            int beforeStamina = Original.startingStamina - trainingStamina - playedToday * LadderStaminaCost;
+            int beforeStamina = dailyStamina - playedToday * LadderStaminaCost;
             if (!HasLadderStressCapacity(beforeStress) || beforeStamina < LadderStaminaCost)
                 return false;
             return ladder.result.hero == 0 ? ladder.result.Equals(default(LadderReceipt)) : attempt.control != LadderControl.None &&
-                ladder.result.hero == attempt.hero && ReceiptValid(ladder.result, ref phase, ref score);
+                ladder.result.hero == attempt.hero && ReceiptValid(ladder.result, ref phase, ref score) &&
+                LadderMealBonusValid(save, ladder.result, history.Length);
+        }
+
+        private static bool LadderMealBonusValid(Checkpoint save, LadderReceipt receipt, int index)
+        {
+            int day = receipt.mealBonusDay;
+            if (day == 0)
+                return true;
+            if (!receipt.Won || day < 0 || day > save.calendar.dayOffset ||
+                (day == save.calendar.dayOffset) != (index >= save.calendar.ladderBaseline) ||
+                save.calendar.noonRests == null)
+                return false;
+            var meal = Array.Find(save.calendar.noonRests, item => item.day == day);
+            return meal.kind is MealKind.FastFood or MealKind.Noodles && index >= meal.priorLadderGames;
         }
 
         private static bool ReceiptValid(LadderReceipt result, ref ThirdEveningProgress phase, ref int score)

@@ -209,13 +209,16 @@ namespace ESportsClub.Editor
                 int beforeMoney = Read<int>(career, "Money"), beforeStamina = Read<int>(career, "Stamina");
                 float beforeStress = Read<float>(career, "Stress");
                 var freeTimeType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareerFreeTimeView", true);
+                var mealKind = type.GetNestedType("MealKind", BindingFlags.NonPublic);
+                var hotPot = Enum.Parse(mealKind, "HotPot");
+                string noon = File.ReadAllText(path);
                 int orders = 0;
                 var travel = Activator.CreateInstance(freeTimeType, Members, null, new object[]
                 {
                     canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
-                    (Action)(() => { }), (Action)(() => { }), (Action)(() =>
+                    (Action)(() => { }), (Action)(() => { }), (Action<int>)(kind =>
                     {
-                        if (Pass("TryDineAtHotPot"))
+                        if (Pass("TryDine", Enum.ToObject(mealKind, kind)))
                             orders++;
                     })
                 }, null);
@@ -233,8 +236,8 @@ namespace ESportsClub.Editor
                     Click("Advance Free Time Dialogue");
                     yield return null;
                 }
-                Click("Order Career Hot Pot");
-                Require(orders == 1 && !Pass("TryDineAtHotPot"), "An original order from the scene can consume the free slot only once.");
+                Click("Order Career Lunch");
+                Require(orders == 1 && !Pass("TryDine", hotPot), "An original order from the scene can consume the free slot only once.");
                 career = Reload();
                 Require(Read<int>(career, "Money") == beforeMoney - 50 && Read<int>(career, "Stamina") == Math.Min(90, beforeStamina + 40) &&
                     Mathf.Approximately(Read<float>(career, "Stress"), Mathf.Max(0, beforeStress - 30)),
@@ -242,13 +245,77 @@ namespace ESportsClub.Editor
                 for (int line = 0; line < 6; line++)
                     Require(Pass("Advance", 0), "The original meal and its receipt must advance.");
                 Require(Pass("TryContinueCareerCalendarTransition") && Read<bool>(career, "CanVisitFreeTime") &&
-                    !Read<bool>(career, "IsNoonFreeTime") && !Pass("TryDineAtHotPot"),
+                    !Read<bool>(career, "IsNoonFreeTime") && !Pass("TryDine", hotPot),
                     "The meal must reach evening free time without reopening noon dining.");
                 Invoke(travel, "Show", career);
                 Require(HasSite("深夜酒吧") && !HasSite("网吧") && !HasSite("美食街"),
                     "Night free time must close day-only destinations and open the bar.");
                 Invoke(travel, "Hide");
-                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices, saved bonuses and hot pot receipt.");
+                var automatic = Enum.Parse(type.GetNestedType("LadderControl", BindingFlags.NonPublic), "Automatic");
+                for (int game = 0; game < 6; game++)
+                {
+                    Require(Pass("TrySelectLadderHero", 1, 19000 + game),
+                        "The original meal should grant enough action points to start all six evening ladder games.");
+                    var chess = (LegacyCareerChessBoard)Invoke(career, "TryStartLadderBoard", automatic);
+                    for (int step = 0; step < 6000 && !chess.IsComplete; step++)
+                    {
+                        if (chess.Capture().ActiveIndex < 0)
+                            chess.Advance(1f);
+                        else
+                            chess.TryAutoTurn();
+                    }
+                    Require(chess.IsComplete && Pass("TryRecordLadderResult", chess) && Pass("TryConfirmLadderResult"),
+                        "Each evening ladder game must finish and settle live before exercise validation continues.");
+                    LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
+                    career = Reload();
+                }
+                Require(Read<int>(career, "Stamina") == 30 && Pass("TryAdvanceEveningCalendar"),
+                    "The saved same-day meal allowance must permit six matches before daily reset.");
+                career = Reload();
+                Require(Read<DateTime>(career, "Date") == new DateTime(2017, 4, 15) && Read<int>(career, "Stamina") == 90,
+                    "A later day must accept the six recorded ladder receipts and reset meal recovery.");
+                foreach (var (kind, destination, expectedExp, expectedUnderstanding) in new[]
+                {
+                    ("FastFood", "菜多多快餐店", 1f, 2), ("Noodles", "康帅傅牛肉面馆", 2f, 1)
+                })
+                {
+                    File.WriteAllText(path, noon);
+                    career = Reload();
+                    Require(Pass("TryDine", Enum.Parse(mealKind, kind)), "The original meal branch should make its actual purchase.");
+                    career = Reload();
+                    for (int line = 0; line < 5; line++)
+                        Require(Pass("Advance", 0), "Each meal script should deliver its saved ending and receipt.");
+                    Require(Pass("TryContinueCareerCalendarTransition"), "The meal should open the next time slot.");
+                    Require(Read<int>(career, "Money") == beforeMoney - 50 && Read<int>(career, "Stamina") == 90,
+                        "Each original meal should have one charge and restore action points.");
+                    float startExp = (float)Invoke(career, "AccumulatedExperience", 0);
+                    int startUnderstanding = (int)Invoke(career, "HeroUnderstanding", 1);
+                    string prepared = File.ReadAllText(path);
+                    bool won = false;
+                    for (int seed = 19000; seed < 19016 && !won; seed++)
+                    {
+                        File.WriteAllText(path, prepared);
+                        career = Reload();
+                        Require(Pass("TrySelectLadderHero", 1, seed), "The actual ladder should accept the selected hero.");
+                        var board = (LegacyCareerChessBoard)Invoke(career, "TryStartLadderBoard", automatic);
+                        for (int i = 0; i < 6000 && !board.IsComplete; i++)
+                            if (board.Capture().ActiveIndex < 0)
+                                board.Advance(1f);
+                            else
+                                board.TryAutoTurn();
+                        Require(board.IsComplete, "The meal test ladder game must reach an actual ending.");
+                        if (board.Outcome.WinnerSide != 0)
+                            continue;
+                        won = true;
+                        Require(Pass("TryRecordLadderResult", board) && Pass("TryConfirmLadderResult"), "The actual victory must pay once.");
+                        career = Reload();
+                        Require(Mathf.Approximately((float)Invoke(career, "AccumulatedExperience", 0), startExp + expectedExp) &&
+                            (int)Invoke(career, "HeroUnderstanding", 1) == startUnderstanding + expectedUnderstanding,
+                            destination + " must keep the original day's exact bonus after reloading.");
+                    }
+                    Require(won, destination + " must yield an actual ladder victory for the reward check.");
+                }
+                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices, saved bonuses, hot pot and six ladder saves. Three meals and original buffs validated.");
 
                 bool HasSite(string destination) => Sites().Any(button => button.GetComponentInChildren<Text>().text == destination);
 

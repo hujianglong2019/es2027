@@ -238,7 +238,7 @@ namespace ESportsClub.Club
             if (!ValidNoonRests(save))
                 return false;
             // All bedroom steps have the same date and training prerequisites as the entry point.
-            if (IsCalendarBedroom(save.node) || IsHotPotReceipt(save.node))
+            if (IsCalendarBedroom(save.node) || IsMealReceipt(save.node))
                 save.node = "calendar:noon:free";
             var calendar = save.calendar;
             var history = calendar.priorTrainingHeroes ?? Array.Empty<int>();

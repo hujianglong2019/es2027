@@ -130,7 +130,7 @@ namespace ESportsClub.Club
             {
                 opponent = next.practice.opponent, seed = next.practice.simulationSeed,
                 hero = PracticeRewardHero, starters = starters, result = next.practiceResult,
-                experience = starters.Select(PracticeExperienceReward).ToArray(), priorLadderGames = LadderHistory.Count,
+                experience = starters.Select(BasePracticeExperienceReward).ToArray(), priorLadderGames = LadderHistory.Count,
                 dayOffset = CareerDayOffset
             };
             next.eveningPractice.receipts = EveningPracticeReceipts.Append(receipt).ToArray();
@@ -160,17 +160,22 @@ namespace ESportsClub.Club
         private PracticeProgress OpeningPracticeLineup => IsFollowUpMatch ? current.eveningPractice.openingPractice : current.practice;
 
         private static float EveningPracticeExperience(Checkpoint save, int member) =>
-            save.eveningPractice.receipts?.Sum(receipt => ExperienceFor(receipt, member)) ?? 0f;
+            save.eveningPractice.receipts?.Sum(receipt => ExperienceFor(save, receipt, member)) ?? 0f;
 
-        private static float ExperienceFor(EveningPracticeReceipt receipt, int member)
+        private static float ExperienceFor(Checkpoint save, EveningPracticeReceipt receipt, int member)
         {
             int index = Array.IndexOf(receipt.starters, member);
-            return index < 0 ? 0f : receipt.experience[index];
+            return index < 0 ? 0f : receipt.experience[index] *
+                (member == 0 && MealOn(save, receipt.dayOffset) == MealKind.Noodles ? 2 : 1);
         }
 
         internal int SettledPracticeUnderstanding(int hero) =>
             hero == 0 ? 0 : (OpeningPracticeResult.tick > 0 && OpeningPracticeResult.Won && RewardHero(OpeningPracticeLineup) == hero ? 1 : 0) +
-                EveningPracticeReceipts.Count(receipt => receipt.result.Won && receipt.hero == hero);
+                EveningPracticeUnderstanding(current, hero);
+
+        private static int EveningPracticeUnderstanding(Checkpoint save, int hero) =>
+            save.eveningPractice.receipts?.Where(receipt => receipt.result.Won && receipt.hero == hero)
+                .Sum(receipt => MealOn(save, receipt.dayOffset) == MealKind.FastFood ? 2 : 1) ?? 0;
 
         private int RewardHero(PracticeProgress state)
         {

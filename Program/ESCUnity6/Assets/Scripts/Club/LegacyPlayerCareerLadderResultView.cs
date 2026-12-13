@@ -85,7 +85,7 @@ namespace ESportsClub.Club
                 playerLevel.enabled = true;
                 playerLevel.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
-                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level, experience, receipt.experience);
+                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level, experience, career.LadderReceiptExperience(receipt, member));
                 At(panel, "EXP/Text").verticalOverflow = VerticalWrapMode.Overflow;
                 At(panel, "EXP/ExpText").verticalOverflow = VerticalWrapMode.Overflow;
                 panel.Find("Hero").gameObject.SetActive(member == 0 && receipt.understanding > 0);
@@ -96,7 +96,7 @@ namespace ESportsClub.Club
                     continue;
                 var hero = LegacyPlayerCareer.Training.heroes.Single(candidate => candidate.id == receipt.hero);
                 At(specific, "Text").text = "英雄理解";
-                At(specific, "Understand").text = $"+ {receipt.understanding}";
+                At(specific, "Understand").text = $"+ {career.LadderReceiptUnderstanding(receipt)}";
                 At(specific, "Hero/Name").text = hero.name;
                 specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
                 foreach (var part in new[] { "Level", "UnderstandCount", "Select" })
