@@ -280,8 +280,11 @@ namespace ESportsClub.Editor
             yield return null;
             Click(input, Nav("staff"));
             yield return null;
-            Require(roster.transform.Find("Manager Staff Tutorial") == null, "The staff briefing must appear only once.");
-            Click(input, back);
+            var staffCenter = home.transform.Find("Staff Center Layer");
+            Require(staffCenter != null && staffCenter.gameObject.activeInHierarchy &&
+                roster.transform.Find("Manager Staff Tutorial") == null,
+                "After the briefing, the staff navigation must open the regular staff center.");
+            Click(input, ButtonNamed(staffCenter, "Close Staff Center"));
             yield return null;
 
             Click(input, Nav("scouting"));

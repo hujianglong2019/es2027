@@ -178,7 +178,79 @@ namespace ESportsClub.Editor
                 Require(Read<int>(career, "CompletedEveningPracticeCount") == 2 && Read<int>(career, "DailyPracticeRemaining") == 0 &&
                     Read<DateTime>(career, "Date") == new DateTime(2017, 4, 11),
                     "Each day must retain its own legitimate result after reloading the second evening.");
-                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}), real morning rewards and daily reset verified.");
+                LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
+                OpenMorning(12, "教练不在");
+                string april12 = File.ReadAllText(path);
+                VerifyTraining(1, playerBonus: true, teammateBonus: false);
+                File.WriteAllText(path, april12);
+                career = Reload();
+                VerifyTraining(0, playerBonus: false, teammateBonus: true);
+                FinishMorning();
+
+                OpenMorning(13, "");
+                ChoosePlanAndHero();
+                while (CurrentAction() != "TrainingResult")
+                    Require(Pass("Advance", 0), "April 13 must keep its normal training.");
+                Require(Pass("SettleTraining"), "Normal training should settle.");
+                FinishMorning();
+
+                OpenMorning(14, "训练");
+                string april14 = File.ReadAllText(path);
+                for (int choice = 0; choice < 3; choice++)
+                {
+                    File.WriteAllText(path, april14);
+                    career = Reload();
+                    VerifyTraining(choice, playerBonus: choice != 1, teammateBonus: choice != 0);
+                }
+                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices and saved bonuses.");
+
+                void OpenMorning(int dayNumber, string firstLine)
+                {
+                    Require(Pass("TryAdvanceEveningCalendar") && Pass("TryContinueCareerCalendarTransition"),
+                        "The next date must open at the scheduled morning.");
+                    career = Reload();
+                    Require(Read<DateTime>(career, "Date") == new DateTime(2017, 4, dayNumber) &&
+                        Read<string>(Read<object>(career, "Node"), "text").Contains(firstLine),
+                        "The actual morning must reload at the first authored dialogue.");
+                }
+
+                void ChoosePlanAndHero()
+                {
+                    for (int line = 0; line < 24 && CurrentAction() != "TrainingPlan"; line++)
+                        Require(Pass("Advance", 0), "The morning dialogue should advance to the training plan.");
+                    Require(Pass("ChooseTrainingPlan", 10001) && Pass("ChooseTrainingHero", 1),
+                        "The morning should retain the original training plan and hero picker.");
+                }
+
+                void VerifyTraining(int choice, bool playerBonus, bool teammateBonus)
+                {
+                    float playerBefore = (float)Invoke(career, "AccumulatedExperience", 0);
+                    float teammateBefore = (float)Invoke(career, "AccumulatedExperience", 18);
+                    ChoosePlanAndHero();
+                    career = Reload();
+                    for (int line = 0; line < 12 && Read<string[]>(Read<object>(career, "Node"), "choices")?.Length is not > 0; line++)
+                        Require(Pass("Advance", 0), "The new exercise must open its original branch.");
+                    career = Reload();
+                    Require(Read<string[]>(Read<object>(career, "Node"), "choices")?.Length > choice &&
+                        Pass("Advance", choice), "Each original exercise choice must be selectable after load.");
+                    for (int line = 0; line < 12 && CurrentAction() != "TrainingResult"; line++)
+                        Require(Pass("Advance", 0), "The original exercise must conclude at its training receipt.");
+                    career = Reload();
+                    Require(Pass("SettleTraining"), "Each original exercise branch must settle its training.");
+                    career = Reload();
+                    Require(Mathf.Approximately((float)Invoke(career, "AccumulatedExperience", 0), playerBefore + (playerBonus ? 7.2f : 4f)) &&
+                        Mathf.Approximately((float)Invoke(career, "AccumulatedExperience", 18), teammateBefore + (teammateBonus ? 7.2f : 4f)),
+                        "The 80% exercise bonus must survive reloading and apply to the original recipients once.");
+                }
+
+                void FinishMorning()
+                {
+                    while (CurrentAction() != "CareerCalendarTransition")
+                        Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career) || Pass("Advance", 0),
+                            "The morning ending must advance after settlement.");
+                    Require(Pass("TryContinueCareerCalendarTransition") && Pass("Advance", 0) &&
+                        Pass("TryContinueCareerCalendarTransition"), "The midday and evening slots must remain available.");
+                }
 
                 object Reload()
                 {

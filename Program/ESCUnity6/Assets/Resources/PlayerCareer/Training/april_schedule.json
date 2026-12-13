@@ -64,7 +64,326 @@
       "train": false
     }
   ],
+  "earlyDays": [
+    {
+      "offset": 2,
+      "entry": "april:early-training:2:intro:2",
+      "exercise": "april:early-training:2:exercise:2",
+      "train": true
+    },
+    {
+      "offset": 4,
+      "entry": "april:early-training:4:intro:2",
+      "exercise": "april:early-training:4:exercise:2",
+      "train": true
+    }
+  ],
   "story": [
+    {
+      "id": "april:early-training:2:intro:2",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:intro:4"
+      ],
+      "actor": 18,
+      "text": "诶？今天难得教练不在啊。"
+    },
+    {
+      "id": "april:early-training:2:intro:4",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:intro:6"
+      ],
+      "actor": 18,
+      "text": "训练了！训练了！"
+    },
+    {
+      "id": "april:early-training:2:intro:6",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:intro:8"
+      ],
+      "actor": 18,
+      "text": "趁着教练不在，咱们主动点，训练完好赶紧休息。"
+    },
+    {
+      "id": "april:early-training:2:intro:8",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:intro:10"
+      ],
+      "actor": 18,
+      "text": "哎，{player:nickname}，一会休息的时候去哪吃饭啊？"
+    },
+    {
+      "id": "april:early-training:2:intro:10",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 18,
+      "text": "……啊，算了，到时候再说，训练训练。"
+    },
+    {
+      "id": "april:early-training:2:exercise:2",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:exercise:4"
+      ],
+      "actor": 18,
+      "text": "哎，{player:nickname}帮个忙，gank一下。"
+    },
+    {
+      "id": "april:early-training:2:exercise:4",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:exercise:10",
+        "april:early-training:2:exercise:22"
+      ],
+      "choices": [
+        "帮助IceSword",
+        "专注自身"
+      ]
+    },
+    {
+      "id": "april:early-training:2:exercise:10",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:exercise:12"
+      ],
+      "actor": 0,
+      "text": "Gank成功抓到对面的中单，团战获得了巨大优势。"
+    },
+    {
+      "id": "april:early-training:2:exercise:12",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:exercise:20"
+      ],
+      "action": "AprilEarlyTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "april:early-training:2:exercise:20",
+      "scene": 2,
+      "next": [
+        "calendar:train:result"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "april:early-training:2:exercise:22",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:exercise:24"
+      ],
+      "actor": 0,
+      "text": "对面的中单虽然跑掉了，但多打了几轮并线，以经济优势击败了对方。感觉自身的训练效率提高了。"
+    },
+    {
+      "id": "april:early-training:2:exercise:24",
+      "scene": 2,
+      "next": [
+        "april:early-training:2:exercise:20"
+      ],
+      "action": "AprilEarlyTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "april:early-training:4:intro:2",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:4"
+      ],
+      "actor": 18,
+      "text": "今天又有训练了……"
+    },
+    {
+      "id": "april:early-training:4:intro:4",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:6"
+      ],
+      "actor": 18,
+      "text": "对了{player:nickname}，你喜欢看电影吗？"
+    },
+    {
+      "id": "april:early-training:4:intro:6",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:8"
+      ],
+      "actor": 0,
+      "text": "看IceSword的表情好像最近发现了什么好看的电影。"
+    },
+    {
+      "id": "april:early-training:4:intro:8",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:10"
+      ],
+      "actor": 18,
+      "text": "最近我打算去看一部恋爱电影，剧情和演员感觉不错，要一起去不？"
+    },
+    {
+      "id": "april:early-training:4:intro:10",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:12"
+      ],
+      "actor": 18,
+      "text": "对了，先给你看看宣传海报再说……"
+    },
+    {
+      "id": "april:early-training:4:intro:12",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:14"
+      ],
+      "actor": 0,
+      "text": "从IceSword的手机上看到了电影的宣传海报……"
+    },
+    {
+      "id": "april:early-training:4:intro:14",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:16"
+      ],
+      "actor": 0,
+      "text": "海报上面是一个很漂亮的女明星……"
+    },
+    {
+      "id": "april:early-training:4:intro:16",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:18"
+      ],
+      "actor": 18,
+      "text": "唉……算了，还是我自己去看吧，两个男人去看恋爱电影——"
+    },
+    {
+      "id": "april:early-training:4:intro:18",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:intro:20"
+      ],
+      "actor": 18,
+      "text": "感觉很奇怪啊。"
+    },
+    {
+      "id": "april:early-training:4:intro:20",
+      "scene": 2,
+      "next": [
+        "calendar:train:start00"
+      ],
+      "actor": 18,
+      "text": "啊，该训练了。"
+    },
+    {
+      "id": "april:early-training:4:exercise:2",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:4"
+      ],
+      "actor": 18,
+      "text": "{player:nickname}麻烦支援一下中路吧！"
+    },
+    {
+      "id": "april:early-training:4:exercise:4",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:6"
+      ],
+      "actor": 18,
+      "text": "或者埋伏一下对面打野也行，我有预感对面打野一会要来抓我了。"
+    },
+    {
+      "id": "april:early-training:4:exercise:6",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:14",
+        "april:early-training:4:exercise:23",
+        "april:early-training:4:exercise:33"
+      ],
+      "choices": [
+        "专注自身发育，带崩对面兵线。",
+        "支援中路，开启小规模团战。",
+        "提前进入中路草丛，埋伏对面打野。"
+      ]
+    },
+    {
+      "id": "april:early-training:4:exercise:14",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:16"
+      ],
+      "actor": 0,
+      "text": "发育自身，虽然IceSword中路的压力变大了，但上路被带崩，兵线推上了高地。"
+    },
+    {
+      "id": "april:early-training:4:exercise:16",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:21"
+      ],
+      "action": "AprilEarlyTrainingBonus",
+      "award": 1
+    },
+    {
+      "id": "april:early-training:4:exercise:21",
+      "scene": 2,
+      "next": [
+        "calendar:train:result"
+      ],
+      "actor": 0,
+      "text": "训练结束了。"
+    },
+    {
+      "id": "april:early-training:4:exercise:23",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:25"
+      ],
+      "actor": 0,
+      "text": "成功支援中路，赢得了局部团战的胜利。"
+    },
+    {
+      "id": "april:early-training:4:exercise:25",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:21"
+      ],
+      "action": "AprilEarlyTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "april:early-training:4:exercise:33",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:35"
+      ],
+      "actor": 0,
+      "text": "对面打野遭遇了我方的埋伏，团队buff易主，获得了巨大的战局优势。"
+    },
+    {
+      "id": "april:early-training:4:exercise:35",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:43"
+      ],
+      "action": "AprilEarlyTrainingBonus",
+      "award": 262144
+    },
+    {
+      "id": "april:early-training:4:exercise:43",
+      "scene": 2,
+      "next": [
+        "april:early-training:4:exercise:21"
+      ],
+      "action": "AprilEarlyTrainingBonus",
+      "award": 1
+    },
     {
       "id": "april:weekend:morning",
       "scene": 5,

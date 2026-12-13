@@ -147,7 +147,7 @@ namespace ESportsClub.Club
                 "calendar:day:transition" when CareerDayOffset == QualifierWeekendOffset => "qualifier:next-morning",
                 "calendar:day:transition" when IsSalaryDay(CareerDayOffset) => SalaryMorning,
                 "calendar:day:transition" when CareerDayOffset > SalaryDayOffset => AprilDay(CareerDayOffset)?.entry,
-                "calendar:day:transition" => CareerCalendar.authoredDays[CareerDayOffset - 1],
+                "calendar:day:transition" => AprilDay(CareerDayOffset)?.entry ?? CareerCalendar.authoredDays[CareerDayOffset - 1],
                 "qualifier:win:noon" => "qualifier:win:noon:story",
                 "april:prelim:noon" => "april:prelim:meal:6",
                 MayKnockoutPrefix + "noon" => MayKnockoutPrefix + "meal:6",
@@ -278,6 +278,20 @@ namespace ESportsClub.Club
 
             if (IsSalaryDay(calendar.dayOffset) && IsSalaryNode(save.node))
                 return calendar.training.Equals(default(TrainingProgress));
+            if (save.node.StartsWith(EarlyTrainingPrefix, StringComparison.Ordinal))
+            {
+                var day = AprilDay(calendar.dayOffset);
+                if (day?.entry == null)
+                    return false;
+                if (!save.node.StartsWith($"{EarlyTrainingPrefix}{calendar.dayOffset}:", StringComparison.Ordinal))
+                    return false;
+                return save.node.Contains(":intro:", StringComparison.Ordinal) ? calendar.training.Equals(default(TrainingProgress)) :
+                    TrainingPlanAvailable(save, calendar.training.plan) && Training.heroes.Any(hero => hero.id == calendar.training.hero) &&
+                    !calendar.training.charged && !calendar.training.settled;
+            }
+            if (calendar.dayOffset <= SalaryDayOffset && save.node is "april:training:start02" or "april:training:start03")
+                return AprilDay(calendar.dayOffset)?.exercise != null && TrainingPlanAvailable(save, calendar.training.plan) &&
+                    Training.heroes.Any(hero => hero.id == calendar.training.hero) && !calendar.training.charged && !calendar.training.settled;
             if (calendar.dayOffset > SalaryDayOffset)
             {
                 foreach (var fixture in Fixtures.Value)

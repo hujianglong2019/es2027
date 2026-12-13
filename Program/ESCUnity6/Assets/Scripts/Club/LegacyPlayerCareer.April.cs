@@ -11,12 +11,14 @@ namespace ESportsClub.Club
         private const string AprilPrefix = "april:";
         private const string AprilPrelimPrefix = "april:prelim:";
         private const string AprilLivePrefix = "april:live:";
+        private static readonly int[] EarlyTrainingDays = { 2, 4 };
+        private const string EarlyTrainingPrefix = "april:early-training:";
         private static readonly int[] SpecialTrainingDays = { 10, 14, 17 };
 
         [Serializable]
         internal struct AprilProgress
         {
-            public int[] trainingAwards;
+            public int[] trainingAwards, earlyTrainingAwards;
             public int streamRoute, streamLadderBaseline, streamSettledRounds;
             public bool streamTrainingPaid;
             public AprilStreamChoice[] streamChoices;
@@ -48,7 +50,7 @@ namespace ESportsClub.Club
         [Serializable]
         private sealed class AprilScheduleDefinition
         {
-            public AprilScheduleDay[] days;
+            public AprilScheduleDay[] days, earlyDays;
             public AprilStoryNode[] story;
         }
 
@@ -57,6 +59,8 @@ namespace ESportsClub.Club
         private static IEnumerable<StoryNode> AprilStoryNodes => AprilScheduleSource.Value.story;
         private static AprilScheduleDay AprilDay(int offset)
         {
+            if (offset <= SalaryDayOffset)
+                return AprilScheduleSource.Value.earlyDays.FirstOrDefault(day => day.offset == offset);
             int index = offset - SalaryDayOffset - 1;
             return (uint)index < Schedule.Value.Length ? Schedule.Value[index] : null;
         }
@@ -69,7 +73,15 @@ namespace ESportsClub.Club
             (offset > SalaryDayOffset ? 1 : 0) + Schedule.Value.Count(day => day.train && day.offset < offset);
 
         internal float AprilTrainingReward(int memberId) => ActiveCareerTrainingPlan.exp * (1f +
-            (HasAprilTrainingAward(current, CareerDayOffset, memberId) || HasMayTrainingAward(current, CareerDayOffset, memberId) ? .8f : 0f));
+            (HasEarlyTrainingAward(current, CareerDayOffset, memberId) || HasAprilTrainingAward(current, CareerDayOffset, memberId) ||
+                HasMayTrainingAward(current, CareerDayOffset, memberId) ? .8f : 0f));
+
+        private static bool HasEarlyTrainingAward(Checkpoint save, int day, int member)
+        {
+            int index = Array.IndexOf(EarlyTrainingDays, day);
+            return index >= 0 && save.april.earlyTrainingAwards is { Length: 2 } awards &&
+                (awards[index] & (1 << member)) != 0;
+        }
 
         private static bool HasAprilTrainingAward(Checkpoint save, int day, int member)
         {
@@ -80,7 +92,8 @@ namespace ESportsClub.Club
 
         private static float AprilExperience(Checkpoint save, int member)
         {
-            return BoostedTrainingExperience(save, member, SpecialTrainingDays, HasAprilTrainingAward) +
+            return BoostedTrainingExperience(save, member, EarlyTrainingDays, HasEarlyTrainingAward) +
+                BoostedTrainingExperience(save, member, SpecialTrainingDays, HasAprilTrainingAward) +
                 (member == 0 && save.april.streamTrainingPaid ? 40f : 0f);
         }
 
@@ -181,6 +194,15 @@ namespace ESportsClub.Club
                 return ApplyMayStoryAction(ref next, node);
             if (node.action == "AprilContinue")
                 return true;
+            if (node.action == "AprilEarlyTrainingBonus")
+            {
+                int index = Array.IndexOf(EarlyTrainingDays, next.calendar.dayOffset);
+                var previous = next.april.earlyTrainingAwards;
+                var history = previous?.Length == EarlyTrainingDays.Length ? (int[])previous.Clone() : new int[EarlyTrainingDays.Length];
+                history[index] |= node.award;
+                next.april.earlyTrainingAwards = history;
+                return true;
+            }
             if (node.action == "AprilTrainingBonus")
             {
                 int index = Array.IndexOf(SpecialTrainingDays, next.calendar.dayOffset);
@@ -203,8 +225,21 @@ namespace ESportsClub.Club
         {
             var april = save.april;
             int date = save.calendar.dayOffset;
+            if (april.earlyTrainingAwards is { Length: > 0 } earlyAwards)
+            {
+                const int player = 1, teammate = 1 << 18;
+                if (earlyAwards.Length != EarlyTrainingDays.Length ||
+                    (earlyAwards[0] & ~(player | teammate)) != 0 || earlyAwards[0] == (player | teammate) ||
+                    (earlyAwards[1] & ~(player | teammate)) != 0)
+                    return false;
+                for (int index = 0; index < earlyAwards.Length; index++)
+                    if (earlyAwards[index] != 0 && date < EarlyTrainingDays[index])
+                        return false;
+            }
             if (date <= SalaryDayOffset)
-                return !IsAprilStory(save.node) && (april.trainingAwards?.Length ?? 0) == 0 &&
+                return (!IsAprilStory(save.node) || save.node.StartsWith(EarlyTrainingPrefix, StringComparison.Ordinal) ||
+                    save.node is "april:training:start02" or "april:training:start03") &&
+                    (april.trainingAwards?.Length ?? 0) == 0 &&
                     april.streamRoute == 0 && april.streamLadderBaseline == 0 && april.streamSettledRounds == 0 &&
                     !april.streamTrainingPaid && (april.streamChoices?.Length ?? 0) == 0 && april.dinnerCompanion == 0;
             if (april.trainingAwards is { Length: > 0 } awards)
