@@ -20,12 +20,84 @@ namespace ESportsClub.Editor
         [MenuItem("Tools/ESports Club/Validate Coach and Recruitment Tiers")]
         public static void RunCoach() => LegacyOpeningRegularSeasonValidation.ValidateCoachRecruitment();
 
+        [MenuItem("Tools/ESports Club/Validate Staff Unlock Mail")]
+        public static void RunUnlocks() => LegacyOpeningRegularSeasonValidation.ValidateStaffUnlockMail();
+
         [MenuItem("Tools/ESports Club/Validate Higher Staff Recruitment Tiers")]
         public static void RunOptions() => LegacyOpeningRegularSeasonValidation.ValidateStaffRecruitmentTiers();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        internal static void ValidateStaffUnlockMail()
+        {
+            var league = CreateLeague();
+            var model = RetireProperty(league, "StaffRecruitment");
+            var dates = league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct().ToArray();
+            var type = LegacyOpeningSettings.EmailType.StaffPositionUnlock;
+            league.Settings.SetEmailAutoConfirmed(type, false);
+
+            object[] Notices(DateTime date) => RegionalCupItems(InvokeRetirement(model, "VisibleUnlocks", date));
+            void Advance(DateTime date)
+            {
+                InvokeRetirement(model, "AdvanceThrough", date);
+                InvokeRetirement(model, "AdvanceStaffUnlocks", date);
+            }
+
+            foreach (DateTime date in dates.Take(2))
+            {
+                league.AdvanceAiMatchesThrough(date);
+                SettleStaffFixture(league, date);
+                Advance(date);
+                Require(Notices(date).Length == 0, "Fewer than three matches must not unlock the second observer slot.");
+            }
+            DateTime third = dates[2];
+            league.AdvanceAiMatchesThrough(third);
+            Advance(third);
+            SettleStaffFixture(league, third);
+            DateTime delivered = third.AddDays(1);
+            Advance(delivered);
+            Advance(delivered);
+            Require(Notices(delivered).Length == 1 &&
+                ((int[])RecruitmentField(Notices(delivered).Single(), "slots")).SequenceEqual(new[] { 1 }) &&
+                (bool)RetireProperty(model, "HasPending"), "The next day must announce the second observer slot once.");
+
+            (league, _) = Reload(league, delivered);
+            model = RetireProperty(league, "StaffRecruitment");
+            var pending = Notices(delivered).Single();
+            Require((bool)InvokeRetirement(pending, "Confirm") && !(bool)InvokeRetirement(pending, "Confirm"),
+                "The restored unlock must accept one response.");
+
+            for (int i = 3; i < 5; i++)
+            {
+                league.AdvanceAiMatchesThrough(dates[i]);
+                SettleStaffFixture(league, dates[i]);
+                Advance(dates[i]);
+            }
+            Require(Notices(dates[4]).Length == 2 && (bool)RetireProperty(model, "HasPending"),
+                "The fifth win must announce the third observer slot.");
+
+            for (int i = 5; i < dates.Length; i++)
+            {
+                league.AdvanceAiMatchesThrough(dates[i]);
+                SettleStaffFixture(league, dates[i]);
+            }
+            DateTime next = league.NextSeasonStartDate;
+            InvokeRetirement(league, "AdvancePromotionThrough", next);
+            Advance(next);
+            var promotion = Notices(next).Where(notice => (DateTime)RetireProperty(notice, "Day") == next).ToArray();
+            Require(promotion.Length == 3 && promotion.Count(notice => (int)RecruitmentField(notice, "methodId") != 0) == 2,
+                "Promotion must announce the regional methods for both roles and the fourth observer slot.");
+            (league, _) = Reload(league, next);
+            model = RetireProperty(league, "StaffRecruitment");
+            Advance(next);
+            Require(Notices(next).Count(notice => (DateTime)RetireProperty(notice, "Day") == next) == 3 &&
+                Notices(next).Count(notice => (bool)InvokeRetirement(notice, "Confirm")) == 4 &&
+                !(bool)RetireProperty(model, "HasPending"),
+                "Reload and repeated processing must preserve the three promotion notices and one unconfirmed earlier slot.");
+            Debug.Log("Staff unlock mail validated: three matches, five wins, promotion slot and methods, single response and reload.");
+        }
+
         internal static void ValidateStaffRecruitmentTiers()
         {
             var league = CreateLeague();

@@ -62,6 +62,8 @@ namespace ESportsClub.Club
             public Campaign[] campaigns;
             public Offer[] offers;
             public SavedContracts contracts;
+            public long unlockBaselineTicks;
+            public Unlock[] unlocks;
         }
 
         [Serializable]
@@ -98,8 +100,8 @@ namespace ESportsClub.Club
         private Method FindMethod(int id) => id == 0 ? City : Methods.SingleOrDefault(method => method.Id == id);
         internal Campaign Active => ActiveFor(Role.Observer);
         internal Campaign ActiveFor(Role role) => campaigns.LastOrDefault(item => !item.completed && MethodFor(item).Role == role);
-        internal bool HasPending => campaigns.Any(item => item.delivered && !item.finished);
-        internal int Unread => campaigns.Count(item => item.delivered && !item.read);
+        internal bool HasPending => campaigns.Any(item => item.delivered && !item.finished) || unlocks.Any(item => item.Pending);
+        internal int Unread => campaigns.Count(item => item.delivered && !item.read) + VisibleUnlocks(league.StaffDate).Count(item => !item.read);
         internal IEnumerable<Campaign> Visible(Date day) => campaigns.Where(item => item.delivered && EndsOn(item) <= day.Date)
             .OrderByDescending(item => EndsOn(item)).ThenBy(item => MethodFor(item).Role);
 
@@ -112,7 +114,7 @@ namespace ESportsClub.Club
         internal bool IsAvailable(Method method, Date day)
         {
             var (kind, values) = config.ContractMarketRules.Claim(method.UnlockClaim);
-            return kind == "LeagueIn" && league.StaffLeagueLevel(day) >= int.Parse(values[0], CultureInfo.InvariantCulture);
+            return kind == "LeagueIn" && league.ReachedStaffLeagueLevel(day, int.Parse(values[0], CultureInfo.InvariantCulture));
         }
 
         internal string MethodRequirement(Method method) => method.Tier switch
@@ -284,7 +286,10 @@ namespace ESportsClub.Club
         }
 
         internal Saved Capture() => new()
-            { campaigns = campaigns.ToArray(), offers = offers.ToArray(), contracts = CaptureContracts() };
+        {
+            campaigns = campaigns.ToArray(), offers = offers.ToArray(), contracts = CaptureContracts(),
+            unlockBaselineTicks = (unlockBaseline ?? league.OpeningDate).Ticks, unlocks = unlocks.ToArray()
+        };
 
         internal void Restore(Saved saved, Date day)
         {

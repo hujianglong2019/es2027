@@ -3090,6 +3090,10 @@ MonoBehaviour:
       label: "比赛结果"
     - type: 903
       label: "战队赛季结果"
+    - type: 1200
+      label: "职员席位解锁"
+    - type: 1201
+      label: "职员招募方式解锁"
     - type: 1100
       label: "团建结果 改善选手间关系"
     - type: 1101

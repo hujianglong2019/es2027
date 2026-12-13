@@ -494,6 +494,7 @@ namespace ESportsClub.Club
                     league.CupRegistration.Restore(cupRegistrations, day);
                 league.FinishRestoringWorldCupCareer(day);
                 league.AdvanceWorldCupRewardsThrough(day);
+                league.StaffRecruitment.RestoreUnlocks(staffRecruitment, day);
                 league.MatchMail.Restore(matchMail, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
@@ -588,6 +589,7 @@ namespace ESportsClub.Club
                         completed.ReportRead = true;
                 }
                 league.Payroll.Restore(payroll, day);
+                league.StaffRecruitment.RestoreUnlocks(staffRecruitment, day);
                 league.MatchMail.Restore(matchMail, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);

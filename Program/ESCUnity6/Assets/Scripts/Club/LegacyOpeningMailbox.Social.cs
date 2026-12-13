@@ -44,6 +44,20 @@ namespace ESportsClub.Club
 
         private IEnumerable<SocialMail> SocialMailOnDate()
         {
+            foreach (var unlock in league.StaffRecruitment.VisibleUnlocks(currentDate))
+            {
+                string role = unlock.role == LegacyOpeningStaff.Role.Coach ? "教练" : "分析师";
+                string subject = unlock.methodId == 0 ? $"{role}席位解锁" : $"{role}招募方式解锁";
+                yield return new SocialMail(unlock.Type, unlock.MailId, unlock.Day, subject, SecretaryName,
+                    league.StaffRecruitment.UnlockBody(unlock), () => unlock.read, () => unlock.Pending,
+                    () =>
+                    {
+                        unlock.read = true;
+                        if (league.Settings.IsEmailAutoConfirmed(unlock.Type))
+                            unlock.Confirm();
+                    }, unlock.Confirm);
+            }
+
             foreach (var project in league.MobaResearch.Visible(currentDate))
             {
                 string status = project.Status switch
