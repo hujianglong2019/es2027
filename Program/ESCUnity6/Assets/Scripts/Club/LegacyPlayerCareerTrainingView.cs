@@ -157,13 +157,23 @@ namespace ESportsClub.Club
             selectedPlan = choice;
             for (int i = 0; i < planCards.Count; i++)
                 planCards[i].transform.Find("Selected").gameObject.SetActive(i == index);
-            selectPlan.interactable = career.Stamina >= choice.stamina;
+            selectPlan.interactable = career.CanPayTraining(choice);
             var info = plan.Find("Right/Detail");
             TextAt(info, "Exp/Value").text = $"+ {choice.exp}";
             TextAt(info, "Hero/Value").text = choice.heroCount.ToString();
             TextAt(info, "Understand/Value").text = $"+ {choice.understand}";
+            string heroClass = career.TrainingPlanClass(choice);
+            TextAt(info, "Understand/Info").text = heroClass.Length == 0 ? "专用英雄理解" : $"{heroClass}理解";
             TextAt(info, "Stamina/Value").text = $"- {choice.stamina}";
-            info.Find("Stamina/Warning").gameObject.SetActive(!selectPlan.interactable);
+            info.Find("Stamina/Warning").gameObject.SetActive(career.Stamina < choice.stamina);
+            info.Find("Fans").gameObject.SetActive(choice.fans > 0);
+            TextAt(info, "Fans/Info").text = "粉丝";
+            TextAt(info, "Fans/Value").text = $"- {choice.fans}";
+            info.Find("Fans/Warning").gameObject.SetActive(!career.CanPayTrainingFans(choice));
+            info.Find("Character").gameObject.SetActive(choice.roleCharacterAbility > 0);
+            TextAt(info, "Character/Info").text = "品格点数";
+            TextAt(info, "Character/Value").text = career.TrainingPlanTraitCost(choice);
+            info.Find("Character/Warning").gameObject.SetActive(!career.CanPayTrainingTrait(choice));
         }
 
         private void BindPlanLabels()

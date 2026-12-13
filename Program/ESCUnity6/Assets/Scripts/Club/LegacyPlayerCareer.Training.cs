@@ -22,7 +22,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal sealed class TrainingPlan
         {
-            public int id, level, exp, heroCount, understand, stamina, fans, stress, roleCharacterAbility;
+            public int id, level, exp, heroCount, understand, stamina, fans, stress, character, roleCharacter, roleCharacterAbility;
             public string name, icon;
             public bool isCommon, isAll;
         }
@@ -54,7 +54,15 @@ namespace ESportsClub.Club
         private TrainingProgress ActiveTraining => HasCalendarDay ? CalendarTraining :
             IsThirdDay(Node.id) ? current.morningTraining : current.training;
         private static TrainingPlan TrainingPlanFor(int id) => id == 0 || id == Training.plan.id ? Training.plan :
-            Training.ladderPlans.FirstOrDefault(plan => plan.id == id);
+            Training.ladderPlans.FirstOrDefault(plan => plan.id == id) ?? TrainingOfferForPlan(id)?.plan;
+
+        private static bool TrainingHeroAllowed(TrainingPlan plan, int id) => plan != null &&
+            Training.heroes.Any(hero => hero.id == id) && (plan.isAll ||
+                LegacyPlayerCareerDraftRules.Original.champions.Any(hero => hero.id == id && hero.characters.Contains(plan.character)));
+        private static bool TrainingHeroAllowed(int plan, int id) => TrainingHeroAllowed(TrainingPlanFor(plan), id);
+        internal bool CanTrainHero(int id) => TrainingHeroAllowed(ActiveCareerTrainingPlan, id);
+        internal bool CanPayTraining(TrainingPlan plan) =>
+            Stamina >= plan.stamina && CanPayTrainingFans(plan) && CanPayTrainingTrait(plan);
 
         // The old June migration awarded 265/315 XP. Retain those definitions only for
         // sessions already chosen before the first selection under the shipped rules.
@@ -74,6 +82,8 @@ namespace ESportsClub.Club
                 return true;
             if (save.calendar.dayOffset <= 0 || TrainingPlanFor(id) == null)
                 return false;
+            if (TrainingOfferForPlan(id) is { } offer)
+                return PurchasedBeforeTraining(save, offer, historyIndex);
             int unlockDay = id switch
             {
                 10101 or 10102 => 0,
@@ -92,8 +102,9 @@ namespace ESportsClub.Club
         }
 
         internal IReadOnlyList<TrainingPlan> AvailableCareerTrainingPlans => Training.ladderPlans
+            .Concat(ShopPurchases(current).Select(purchase => TrainingOffers.Value[purchase.good].Offer.plan))
             .Where(plan => TrainingPlanAvailable(current, plan.id)).Append(Training.plan)
-            .OrderByDescending(plan => plan.level).ToArray();
+            .OrderByDescending(plan => plan.level).ThenByDescending(plan => plan.id).ToArray();
         internal TrainingPlan ActiveCareerTrainingPlan => HasCalendarDay
             ? CalendarTrainingPlan(current.calendar) : TrainingPlanFor(ActiveTraining.plan);
 
@@ -148,7 +159,7 @@ namespace ESportsClub.Club
         internal bool ChooseTrainingPlan(int planId)
         {
             var plan = TrainingPlanFor(planId);
-            if (Node.action != "TrainingPlan" || !TrainingPlanAvailable(current, planId) || Stamina < plan.stamina)
+            if (Node.action != "TrainingPlan" || !TrainingPlanAvailable(current, planId) || !CanPayTraining(plan))
                 return false;
             var session = ActiveTraining;
             session.plan = planId;
@@ -168,7 +179,7 @@ namespace ESportsClub.Club
         {
             var session = ActiveTraining;
             if (Node.action != "TrainingHero" || !TrainingPlanAvailable(current, session.plan) ||
-                !Training.heroes.Any(hero => hero.id == heroId))
+                !CanPayTraining(ActiveCareerTrainingPlan) || !CanTrainHero(heroId))
                 return false;
             session.hero = heroId;
             CommitTraining(session, Node.next[0]);

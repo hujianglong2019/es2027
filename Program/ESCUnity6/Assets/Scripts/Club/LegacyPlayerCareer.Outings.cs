@@ -259,7 +259,8 @@ namespace ESportsClub.Club
         private static IEnumerable<OutingReceipt> PlayerOutingStressChanges(Checkpoint save) =>
             Receipts(save).Where(receipt => IsStressEffect(OutingNodesById.Value[receipt.node].operation));
         private static bool IsStressEffect(OutingEffect effect) => effect is OutingEffect.TeamStress or OutingEffect.PersonalStress;
-        private static int TraitValue(Checkpoint save, int attribute) => (int)OutingTotal(save, OutingEffect.Trait, attribute);
+        private static int TraitValue(Checkpoint save, int attribute) =>
+            (int)OutingTotal(save, OutingEffect.Trait, attribute) - TrainingShopTraits(save, attribute);
         private static int TraitProgress(Checkpoint save, int attribute)
         {
             int amount = TraitValue(save, attribute);

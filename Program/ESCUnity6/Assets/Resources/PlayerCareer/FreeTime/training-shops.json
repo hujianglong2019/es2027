@@ -1,0 +1,1105 @@
+{
+  "shops": [
+    {
+      "scene": 1,
+      "month": 4,
+      "requiredTrait": -1,
+      "requiredLevel": 0,
+      "name": "角落的卡座",
+      "merchant": "神秘人",
+      "greeting": [
+        "你有多少粉丝啊？",
+        "就算有很多可实际上却没什么作用吧？如果把他们给我，我可以给你一些更实际的好处哦,呵......呵......"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵......呵......我会等待你的再次光临的.....呵......",
+      "approved": [],
+      "refused": [],
+      "goods": [
+        {
+          "id": 12101,
+          "price": 4000,
+          "plan": {
+            "id": 30001,
+            "name": "粉丝驱动战士训练1",
+            "level": 3,
+            "exp": 14,
+            "heroCount": 1,
+            "character": 1,
+            "understand": 7,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12102,
+          "price": 4000,
+          "plan": {
+            "id": 30002,
+            "name": "粉丝驱动坦克训练1",
+            "level": 3,
+            "exp": 14,
+            "heroCount": 1,
+            "character": 4,
+            "understand": 7,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12103,
+          "price": 4000,
+          "plan": {
+            "id": 30003,
+            "name": "粉丝驱动法师训练1",
+            "level": 3,
+            "exp": 14,
+            "heroCount": 1,
+            "character": 2,
+            "understand": 7,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12104,
+          "price": 4000,
+          "plan": {
+            "id": 30004,
+            "name": "粉丝驱动刺客训练1",
+            "level": 3,
+            "exp": 14,
+            "heroCount": 1,
+            "character": 3,
+            "understand": 7,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12105,
+          "price": 4000,
+          "plan": {
+            "id": 30005,
+            "name": "粉丝驱动射手训练1",
+            "level": 3,
+            "exp": 14,
+            "heroCount": 1,
+            "character": 5,
+            "understand": 7,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12106,
+          "price": 4000,
+          "plan": {
+            "id": 30006,
+            "name": "粉丝驱动辅助训练1",
+            "level": 3,
+            "exp": 14,
+            "heroCount": 1,
+            "character": 6,
+            "understand": 7,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 1,
+      "month": 5,
+      "requiredTrait": -1,
+      "requiredLevel": 0,
+      "name": "角落的卡座",
+      "merchant": "神秘人",
+      "greeting": [
+        "你有多少粉丝啊？",
+        "就算有很多可实际上却没什么作用吧？如果把他们给我，我可以给你一些更实际的好处哦,呵......呵......"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵......呵......我会等待你的再次光临的.....呵......",
+      "approved": [],
+      "refused": [],
+      "goods": [
+        {
+          "id": 12107,
+          "price": 4000,
+          "plan": {
+            "id": 30101,
+            "name": "粉丝驱动战士训练2",
+            "level": 6,
+            "exp": 35,
+            "heroCount": 1,
+            "character": 1,
+            "understand": 20,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12108,
+          "price": 4000,
+          "plan": {
+            "id": 30102,
+            "name": "粉丝驱动坦克训练2",
+            "level": 6,
+            "exp": 35,
+            "heroCount": 1,
+            "character": 4,
+            "understand": 20,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12109,
+          "price": 4000,
+          "plan": {
+            "id": 30103,
+            "name": "粉丝驱动法师训练2",
+            "level": 6,
+            "exp": 35,
+            "heroCount": 1,
+            "character": 2,
+            "understand": 20,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12110,
+          "price": 4000,
+          "plan": {
+            "id": 30104,
+            "name": "粉丝驱动刺客训练2",
+            "level": 6,
+            "exp": 35,
+            "heroCount": 1,
+            "character": 3,
+            "understand": 20,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12111,
+          "price": 4000,
+          "plan": {
+            "id": 30105,
+            "name": "粉丝驱动射手训练2",
+            "level": 6,
+            "exp": 35,
+            "heroCount": 1,
+            "character": 5,
+            "understand": 20,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12112,
+          "price": 4000,
+          "plan": {
+            "id": 30106,
+            "name": "粉丝驱动辅助训练2",
+            "level": 6,
+            "exp": 35,
+            "heroCount": 1,
+            "character": 6,
+            "understand": 20,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 1,
+      "month": 6,
+      "requiredTrait": -1,
+      "requiredLevel": 0,
+      "name": "角落的卡座",
+      "merchant": "神秘人",
+      "greeting": [
+        "你有多少粉丝啊？",
+        "就算有很多可实际上却没什么作用吧？如果把他们给我，我可以给你一些更实际的好处哦,呵......呵......"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵......呵......我会等待你的再次光临的.....呵......",
+      "approved": [],
+      "refused": [],
+      "goods": [
+        {
+          "id": 12113,
+          "price": 4000,
+          "plan": {
+            "id": 30201,
+            "name": "粉丝驱动战士训练3",
+            "level": 9,
+            "exp": 85,
+            "heroCount": 1,
+            "character": 1,
+            "understand": 30,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12114,
+          "price": 4000,
+          "plan": {
+            "id": 30202,
+            "name": "粉丝驱动坦克训练3",
+            "level": 9,
+            "exp": 85,
+            "heroCount": 1,
+            "character": 4,
+            "understand": 30,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12115,
+          "price": 4000,
+          "plan": {
+            "id": 30203,
+            "name": "粉丝驱动法师训练3",
+            "level": 9,
+            "exp": 85,
+            "heroCount": 1,
+            "character": 2,
+            "understand": 30,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12116,
+          "price": 4000,
+          "plan": {
+            "id": 30204,
+            "name": "粉丝驱动刺客训练3",
+            "level": 9,
+            "exp": 85,
+            "heroCount": 1,
+            "character": 3,
+            "understand": 30,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12117,
+          "price": 4000,
+          "plan": {
+            "id": 30205,
+            "name": "粉丝驱动射手训练3",
+            "level": 9,
+            "exp": 85,
+            "heroCount": 1,
+            "character": 5,
+            "understand": 30,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12118,
+          "price": 4000,
+          "plan": {
+            "id": 30206,
+            "name": "粉丝驱动辅助训练3",
+            "level": 9,
+            "exp": 85,
+            "heroCount": 1,
+            "character": 6,
+            "understand": 30,
+            "stamina": 90,
+            "fans": 50,
+            "roleCharacter": 3,
+            "roleCharacterAbility": 0,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 4,
+      "requiredTrait": 0,
+      "requiredLevel": 1,
+      "name": "一个网吧座位上",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:0}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:0}等级太低了......",
+        "等你把{ability:0}提升到1级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12001,
+          "price": 6000,
+          "plan": {
+            "id": 20103,
+            "name": "经验强化战士训练3",
+            "level": 3,
+            "exp": 20,
+            "heroCount": 1,
+            "character": 1,
+            "understand": 6,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 5,
+      "requiredTrait": 0,
+      "requiredLevel": 2,
+      "name": "一个网吧座位上",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:0}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:0}等级太低了......",
+        "等你把{ability:0}提升到2级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12002,
+          "price": 6000,
+          "plan": {
+            "id": 20106,
+            "name": "经验强化战士训练6",
+            "level": 6,
+            "exp": 44,
+            "heroCount": 1,
+            "character": 1,
+            "understand": 16,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 6,
+      "requiredTrait": 0,
+      "requiredLevel": 3,
+      "name": "一个网吧座位上",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:0}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:0}等级太低了......",
+        "等你把{ability:0}提升到3级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12003,
+          "price": 6000,
+          "plan": {
+            "id": 20109,
+            "name": "经验强化战士训练9",
+            "level": 9,
+            "exp": 120,
+            "heroCount": 1,
+            "character": 1,
+            "understand": 24,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 4,
+      "requiredTrait": 4,
+      "requiredLevel": 1,
+      "name": "结账吧台",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:4}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:4}等级太低了......",
+        "等你把{ability:4}升到1级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12013,
+          "price": 6000,
+          "plan": {
+            "id": 20503,
+            "name": "经验强化射手训练3",
+            "level": 3,
+            "exp": 20,
+            "heroCount": 1,
+            "character": 5,
+            "understand": 6,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 5,
+      "requiredTrait": 4,
+      "requiredLevel": 2,
+      "name": "结账吧台",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:4}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:4}等级太低了......",
+        "等你把{ability:4}升到2级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12014,
+          "price": 6000,
+          "plan": {
+            "id": 20506,
+            "name": "经验强化射手训练6",
+            "level": 6,
+            "exp": 44,
+            "heroCount": 1,
+            "character": 5,
+            "understand": 16,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 6,
+      "requiredTrait": 4,
+      "requiredLevel": 3,
+      "name": "结账吧台",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:4}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:4}等级太低了......",
+        "等你把{ability:4}升到3级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12015,
+          "price": 6000,
+          "plan": {
+            "id": 20509,
+            "name": "经验强化射手训练9",
+            "level": 9,
+            "exp": 120,
+            "heroCount": 1,
+            "character": 5,
+            "understand": 24,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 4,
+      "requiredTrait": 1,
+      "requiredLevel": 1,
+      "name": "书架后方",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:1}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:1}等级太低了......",
+        "等你把{ability:1}提升到1级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12004,
+          "price": 6000,
+          "plan": {
+            "id": 20203,
+            "name": "经验强化坦克训练3",
+            "level": 3,
+            "exp": 20,
+            "heroCount": 1,
+            "character": 4,
+            "understand": 6,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12016,
+          "price": 6000,
+          "plan": {
+            "id": 20603,
+            "name": "经验强化辅助训练3",
+            "level": 3,
+            "exp": 20,
+            "heroCount": 1,
+            "character": 6,
+            "understand": 6,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 5,
+      "requiredTrait": 1,
+      "requiredLevel": 2,
+      "name": "书架后方",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:1}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:1}等级太低了......",
+        "等你把{ability:1}提升到2级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12005,
+          "price": 6000,
+          "plan": {
+            "id": 20206,
+            "name": "经验强化坦克训练6",
+            "level": 6,
+            "exp": 44,
+            "heroCount": 1,
+            "character": 4,
+            "understand": 16,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12017,
+          "price": 6000,
+          "plan": {
+            "id": 20606,
+            "name": "经验强化辅助训练6",
+            "level": 6,
+            "exp": 44,
+            "heroCount": 1,
+            "character": 6,
+            "understand": 16,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 6,
+      "requiredTrait": 1,
+      "requiredLevel": 3,
+      "name": "书架后方",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:1}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:1}等级太低了......",
+        "等你把{ability:1}提升到3级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12006,
+          "price": 6000,
+          "plan": {
+            "id": 20209,
+            "name": "经验强化坦克训练9",
+            "level": 9,
+            "exp": 120,
+            "heroCount": 1,
+            "character": 4,
+            "understand": 24,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        },
+        {
+          "id": 12018,
+          "price": 6000,
+          "plan": {
+            "id": 20609,
+            "name": "经验强化辅助训练9",
+            "level": 9,
+            "exp": 120,
+            "heroCount": 1,
+            "character": 6,
+            "understand": 24,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 4,
+      "requiredTrait": 2,
+      "requiredLevel": 1,
+      "name": "奇怪的自动售货机",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:2}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:2}等级太低了......",
+        "等你把{ability:2}提升到1级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12007,
+          "price": 6000,
+          "plan": {
+            "id": 20303,
+            "name": "经验强化法师训练3",
+            "level": 3,
+            "exp": 20,
+            "heroCount": 1,
+            "character": 2,
+            "understand": 6,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 5,
+      "requiredTrait": 2,
+      "requiredLevel": 2,
+      "name": "奇怪的自动售货机",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:2}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:2}等级太低了......",
+        "等你把{ability:2}提升到2级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12008,
+          "price": 6000,
+          "plan": {
+            "id": 20306,
+            "name": "经验强化法师训练6",
+            "level": 6,
+            "exp": 44,
+            "heroCount": 1,
+            "character": 2,
+            "understand": 16,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 6,
+      "requiredTrait": 2,
+      "requiredLevel": 3,
+      "name": "奇怪的自动售货机",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:2}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:2}等级太低了......",
+        "等你把{ability:2}提升到3级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12009,
+          "price": 6000,
+          "plan": {
+            "id": 20309,
+            "name": "经验强化法师训练9",
+            "level": 9,
+            "exp": 120,
+            "heroCount": 1,
+            "character": 2,
+            "understand": 24,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 4,
+      "requiredTrait": 3,
+      "requiredLevel": 1,
+      "name": "休息区的借阅架",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:3}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:3}等级太低了......",
+        "等你把{ability:3}提升到1级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12010,
+          "price": 6000,
+          "plan": {
+            "id": 20403,
+            "name": "经验强化刺客训练3",
+            "level": 3,
+            "exp": 20,
+            "heroCount": 1,
+            "character": 3,
+            "understand": 6,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 5,
+      "requiredTrait": 3,
+      "requiredLevel": 2,
+      "name": "休息区的借阅架",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:3}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:3}等级太低了......",
+        "等你把{ability:3}提升到2级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12011,
+          "price": 6000,
+          "plan": {
+            "id": 20406,
+            "name": "经验强化刺客训练6",
+            "level": 6,
+            "exp": 44,
+            "heroCount": 1,
+            "character": 3,
+            "understand": 16,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 6,
+      "requiredTrait": 3,
+      "requiredLevel": 3,
+      "name": "休息区的借阅架",
+      "merchant": "神秘人",
+      "greeting": [
+        "你很清楚好的方案对职业选手的重要性吧？",
+        "我有一个特别的训练方案你想要吗？"
+      ],
+      "choices": [
+        "让我看看",
+        "不用了"
+      ],
+      "decline": "呵呵~",
+      "approved": [
+        "恩，你的{ability:3}等级足够了，那就好好看看吧。"
+      ],
+      "refused": [
+        "哦，你的{ability:3}等级太低了......",
+        "等你把{ability:3}提升到3级再来找我把，哈哈。"
+      ],
+      "goods": [
+        {
+          "id": 12012,
+          "price": 6000,
+          "plan": {
+            "id": 20409,
+            "name": "经验强化刺客训练9",
+            "level": 9,
+            "exp": 120,
+            "heroCount": 1,
+            "character": 3,
+            "understand": 24,
+            "stamina": 90,
+            "fans": 0,
+            "roleCharacter": 0,
+            "roleCharacterAbility": 12,
+            "icon": "PlayerCareer/FreeTime/training-shop-plan"
+          }
+        }
+      ]
+    }
+  ]
+}

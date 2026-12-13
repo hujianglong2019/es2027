@@ -296,6 +296,8 @@ namespace ESportsClub.Editor
                     "The original half-price sale changes the bag and cash without replenishing the sold-out store.");
                 VerifyFoodWeekend();
                 VerifyBarPromotion();
+                foreach (var frame in VerifyTrainingShops())
+                    yield return frame;
                 File.WriteAllText(path, noon);
                 career = Reload();
                 Invoke(travel, "Show", career);
@@ -725,6 +727,166 @@ namespace ESportsClub.Editor
                         Require(!Pass("CanStartOuting", 1, false), "The bar promoter must be absent on Thursday.");
                     }
                     Debug.Log("Original bar promotion passed: weekday gate, insufficient fans and refusal, and both saved real roll outcomes.");
+                }
+
+                IEnumerable VerifyTrainingShops()
+                {
+                    var final = LegacyPlayerCareerJuneValidation.WriteCityFinalSlots(directory);
+                    var june = new DateTime(2017, 6, 14);
+                    File.WriteAllText(path, final.Noon);
+                    career = Reload();
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, june, "calendar:noon:free");
+                    Require(Invoke(career, "TrainingShopAt", 1) == null && !Pass("TryBuyTraining", 14, 12018),
+                        "The bar merchant is closed at noon and the bookstore requires June intelligence level three.");
+                    Invoke(travel, "Show", career);
+                    yield return null;
+                    TravelTo("购物广场");
+                    yield return null;
+                    TravelTo("闲适书馆");
+                    foreach (var frame in MerchantDialogue())
+                        yield return frame;
+                    Require(!Shown("Career Training Plan Stock"), "A visitor below the trait requirement must hear the refusal.");
+                    Click("Close Career Training Shop");
+                    Invoke(travel, "Hide");
+
+                    // Seed only the visitor's trait and fan prerequisites. Purchases, training, and
+                    // the interactions with the salary and calendar run through the actual game.
+                    var start = new DateTime(2017, 4, 10);
+                    int currentFans = Read<int>(career, "CareerFans");
+                    int fanCount = Math.Max(0, (4100 - currentFans + 199) / 200);
+                    var prerequisites = new List<(int Day, string Node, int Amount)>();
+                    AddPrerequisite(new DateTime(2017, 6, 8), "calendar:outing:6:0:30", 10, 20);
+                    AddPrerequisite(new DateTime(2017, 6, 8), "calendar:outing:6:2:22", 200, fanCount);
+                    AddPrerequisite(new DateTime(2017, 6, 9), "calendar:outing:14:0:38", 10, 18);
+                    var checkpointType = type.GetNestedType("Checkpoint", BindingFlags.NonPublic);
+                    var calendarField = checkpointType.GetField("calendar");
+                    var checkpoint = JsonUtility.FromJson(File.ReadAllText(path), checkpointType);
+                    var calendar = calendarField.GetValue(checkpoint);
+                    var receipts = calendar.GetType().GetField("outingReceipts");
+                    var existing = (Array)receipts.GetValue(calendar);
+                    Require(existing == null || existing.Length == 0, "Expected an outing-free June fixture.");
+                    var receiptType = receipts.FieldType.GetElementType();
+                    var seeded = Array.CreateInstance(receiptType, prerequisites.Count);
+                    for (int index = 0; index < prerequisites.Count; index++)
+                    {
+                        var (day, node, amount) = prerequisites[index];
+                        var receipt = Activator.CreateInstance(receiptType);
+                        receiptType.GetField("day").SetValue(receipt, day);
+                        receiptType.GetField("node").SetValue(receipt, node);
+                        receiptType.GetField("amount").SetValue(receipt, (float)amount);
+                        seeded.SetValue(receipt, index);
+                    }
+                    receipts.SetValue(calendar, seeded);
+                    calendarField.SetValue(checkpoint, calendar);
+                    File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+                    career = Reload();
+                    int money = Read<int>(career, "Money"), fans = Read<int>(career, "CareerFans");
+                    Require(fans >= 4100 && (int)Invoke(career, "OutingTrait", 0) == 200 &&
+                        (int)Invoke(career, "OutingTrait", 1) == 180, "The seeded purchase prerequisites must survive reload.");
+                    Invoke(travel, "Show", career);
+                    yield return null;
+                    TravelTo("购物广场");
+                    yield return null;
+                    TravelTo("闲适书馆");
+                    foreach (var frame in MerchantDialogue())
+                        yield return frame;
+                    Click("Advance Career Training Merchant");
+                    yield return null;
+                    Click("Select Career Training Offer 1");
+                    Click("Buy Career Training Plan");
+                    Require(Read<int>(career, "Money") == money, "Selecting purchase confirmation must not charge yet.");
+                    Click("Buy Career Training Plan");
+                    Click("Close Career Training Shop");
+                    Invoke(travel, "Hide");
+                    career = Reload();
+                    Require(Read<int>(career, "Money") == money - 6000 && !Pass("TryBuyTraining", 14, 12018) &&
+                        Invoke(career, "TrainingShopAt", 14) != null,
+                        "The June support plan must be unlocked once for 6000G without using the noon outing.");
+
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, june, "evening3:free");
+                    Invoke(travel, "Show", career);
+                    yield return null;
+                    TravelTo("深夜酒吧");
+                    foreach (var frame in MerchantDialogue())
+                        yield return frame;
+                    Click("Buy Career Training Plan");
+                    Click("Buy Career Training Plan");
+                    Click("Close Career Training Shop");
+                    Invoke(travel, "Hide");
+                    career = Reload();
+                    Require(Read<int>(career, "CareerFans") == fans - 4000 && !Pass("TryBuyTraining", 1, 12113) &&
+                        !Pass("TryBuyTraining", 1, 12101) && Read<int>(career, "Money") == money - 6000,
+                        "The June fan plan must charge only 4000 fans, and all prior-month offers must be closed.");
+
+                    var nextDay = june.AddDays(1);
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, nextDay, "calendar:train:plan");
+                    string morning = File.ReadAllText(path);
+                    object training = Activator.CreateInstance(assembly.GetType("ESportsClub.Club.LegacyPlayerCareerTrainingView", true),
+                        Members, null, new object[]
+                        {
+                            canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                            (Action<Func<bool>>)(proceed => Require(proceed(), "Paid training UI must commit the selected action.")),
+                            (Action)(() => { })
+                        }, null);
+                    foreach (int plan in new[] { 20609, 30201 })
+                    {
+                        File.WriteAllText(path, morning);
+                        career = Reload();
+                        int priorFans = Read<int>(career, "CareerFans");
+                        int priorTrait = (int)Invoke(career, "OutingTrait", 0);
+                        Invoke(training, "Show", career);
+                        yield return null;
+                        Click($"Select Player Career Training Plan {plan}");
+                        Click("Confirm Player Career Training Plan");
+                        career = Reload();
+                        int allowed = Enumerable.Range(1, 60).First(id => Pass("CanTrainHero", id));
+                        int excluded = Enumerable.Range(1, 60).First(id => !Pass("CanTrainHero", id));
+                        Invoke(training, "Show", career);
+                        yield return null;
+                        Require(!Pass("ChooseTrainingHero", excluded) &&
+                            !canvas.GetComponentsInChildren<Button>().Any(button => button.name == $"Select Player Career Training Hero {excluded}"),
+                            "The hero chooser and model must both exclude other roles.");
+                        Click($"Select Player Career Training Hero {allowed}");
+                        yield return null;
+                        Click("Confirm Player Career Training Hero");
+                        Invoke(training, "Hide");
+                        int priorUnderstanding = (int)Invoke(career, "HeroUnderstanding", allowed);
+                        int understanding = Read<int>(Read<object>(career, "ActiveCareerTrainingPlan"), "understand");
+                        float priorExperience = (float)Invoke(career, "AccumulatedExperience", 0);
+                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, nextDay, "calendar:train:result");
+                        Require(Read<int>(career, "Stamina") == 0 &&
+                            Read<int>(career, "CareerFans") == priorFans - (plan == 30201 ? 50 : 0) &&
+                            (int)Invoke(career, "OutingTrait", 0) == priorTrait - (plan == 20609 ? 12 : 0) &&
+                            (int)Invoke(career, "OutingTrait", 1) == 180,
+                            "The result checkpoint must persist the original stamina and fan or virtue cost exactly once.");
+                        float experience = (float)Invoke(career, "AprilTrainingReward", 0);
+                        Require(Pass("SettleTraining"), "The paid training round must settle.");
+                        career = Reload();
+                        Require((int)Invoke(career, "HeroUnderstanding", allowed) == priorUnderstanding + understanding &&
+                            Mathf.Approximately((float)Invoke(career, "AccumulatedExperience", 0), priorExperience + experience),
+                            "Reloading the paid training result must preserve the earned experience and hero understanding.");
+                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, nextDay.AddDays(1), "calendar:day:transition");
+                        Require((int)Invoke(career, "HeroUnderstanding", allowed) == priorUnderstanding + understanding,
+                            "The spent plan and its hero must remain valid in historical training after midnight.");
+                    }
+                    Debug.Log("Original training plan merchants passed: named locations, June stock, dialogue refusal, cash and fan purchases, paid training, and prior-day save reload.");
+
+                    IEnumerable MerchantDialogue()
+                    {
+                        foreach (string button in new[] { "Open Career Training Merchant", "Advance Career Training Merchant",
+                                     "Advance Career Training Merchant", "Accept Career Training Merchant" })
+                        {
+                            yield return null;
+                            Click(button);
+                        }
+                        yield return null;
+                    }
+
+                    void AddPrerequisite(DateTime date, string node, int amount, int count)
+                    {
+                        for (int index = 0; index < count; index++)
+                            prerequisites.Add(((date - start).Days, node, amount));
+                    }
                 }
 
                 object Reload()

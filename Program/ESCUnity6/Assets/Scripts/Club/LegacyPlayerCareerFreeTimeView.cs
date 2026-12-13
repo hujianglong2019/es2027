@@ -13,8 +13,9 @@ namespace ESportsClub.Club
         private readonly RectTransform root, list, paper, phone;
         private readonly RawImage background;
         private readonly Text caption, dialogue, profile, post;
-        private readonly Button visit, nextLine, order, up, exit, encounter, shop, bag;
+        private readonly Button visit, nextLine, order, up, exit, encounter, shop, bag, plans;
         private readonly LegacyPlayerCareerFoodView foodView;
+        private readonly LegacyPlayerCareerTrainingShopView trainingShop;
         private readonly Button[] answers = new Button[2];
         private readonly Button[] sites = new Button[8];
         private readonly Action openRoom, openCoach;
@@ -70,6 +71,12 @@ namespace ESportsClub.Club
             order = AddButton("Order Career Lunch", paper, font, "", new Vector2(.56f, .10f), new Vector2(.96f, .43f), () => orderMeal((int)menu.kind));
             shop = AddButton("Open Career Restaurant Shop", paper, font, "购买特制商品", new Vector2(.06f, .10f), new Vector2(.52f, .43f),
                 () => foodView.Show(career, selected.id));
+            plans = AddButton("Open Career Training Merchant", root, font, "神秘人", new Vector2(.29f, .28f), new Vector2(.48f, .35f),
+                () =>
+                {
+                    if (career.TrainingShopAt(selected.id) is { } merchant)
+                        trainingShop.Show(career, merchant);
+                });
             for (int index = 0; index < answers.Length; index++)
             {
                 int choice = index;
@@ -82,6 +89,7 @@ namespace ESportsClub.Club
             Label("Career Outing Social Title", phone, font, "社交动态", 25, new Vector2(.06f, .76f), new Vector2(.94f, .95f), TextAnchor.MiddleLeft);
             post = Label("Career Outing Social Copy", phone, font, "", 22, new Vector2(.06f, .10f), new Vector2(.94f, .72f), TextAnchor.UpperLeft);
             foodView = new LegacyPlayerCareerFoodView(root, font, RefreshProfile);
+            trainingShop = new LegacyPlayerCareerTrainingShopView(root, font, RefreshProfile);
             Hide();
         }
 
@@ -108,6 +116,7 @@ namespace ESportsClub.Club
             exit.gameObject.SetActive(false);
             bag.gameObject.SetActive(false);
             foodView.Hide();
+            trainingShop.Hide();
             background.color = state.OutingBlackout ? Color.black : Color.white;
             paper.gameObject.SetActive(true);
             dialogue.text = career.OutingCopy(node);
@@ -138,6 +147,7 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             foodView.Hide();
+            trainingShop.Hide();
             root.gameObject.SetActive(false);
         }
 
@@ -145,7 +155,7 @@ namespace ESportsClub.Club
         {
             if (!root.gameObject.activeInHierarchy || career.InOuting)
                 return false;
-            if (!foodView.TryClose())
+            if (!trainingShop.TryClose() && !foodView.TryClose())
                 Hide();
             return true;
         }
@@ -189,6 +199,10 @@ namespace ESportsClub.Club
             dialogue.text = "";
             line = -1;
             menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
+            var merchant = career.InOuting ? null : career.TrainingShopAt(scene.id);
+            plans.gameObject.SetActive(merchant != null);
+            if (merchant != null)
+                plans.GetComponentInChildren<Text>().text = merchant.merchant;
             visit.gameObject.SetActive(!career.InOuting && (scene.id == 2 && (career.IsNoonFreeTime || career.CanVisitEveningCoach) ||
                 menu != null || career.CanStartOuting(scene.id, false)));
             encounter.gameObject.SetActive(!career.InOuting && career.CanStartOuting(scene.id, true));

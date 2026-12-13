@@ -56,7 +56,7 @@ namespace ESportsClub.Club
                 (save.may.june.ibox.seed != 0 && save.may.june.ibox.result.Won ? QualifierMoney : 0) +
                 (save.may.june.lg.seed != 0 && save.may.june.lg.result.Won ? QualifierMoney : 0) +
                 (save.salaryPaid ? AprilSalary(save) : 0) + save.may.salaryPaidAmount + save.may.june.salaryPaidAmount -
-                MealSpending(save) + (int)OutingTotal(save, OutingEffect.Cash) + FoodCash(save);
+                MealSpending(save) + (int)OutingTotal(save, OutingEffect.Cash) + FoodCash(save) - TrainingShopCash(save);
         }
 
         internal int PracticeRewardHero

@@ -17,13 +17,14 @@ namespace ESportsClub.Club
         private readonly Dictionary<int, Transform> cards = new();
         private readonly Dictionary<int, int[]> categories;
         private readonly Dictionary<int, Transform> categoryButtons = new();
+        private readonly bool ladder;
         private LegacyPlayerCareer career;
         private int chosen, category;
 
         internal LegacyPlayerCareerTrainingHeroes(Transform parent, Font font, Action<Func<bool>> act,
             Action<int> onLadderConfirmed = null, Action onLadderBack = null)
         {
-            bool ladder = onLadderConfirmed != null;
+            ladder = onLadderConfirmed != null;
             string context = ladder ? "Ladder" : "Training";
             root = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/hero_select"), parent, false).transform;
             root.name = $"Original Player Career {context} Heroes";
@@ -158,7 +159,7 @@ namespace ESportsClub.Club
             {
                 var card = cards[id];
                 bool visible = (category == 0 || categories[id].Contains(category)) &&
-                    (filter.value == 0 || SkillLevel(id) == 6 - filter.value);
+                    (filter.value == 0 || SkillLevel(id) == 6 - filter.value) && (ladder || career.CanTrainHero(id));
                 card.gameObject.SetActive(visible);
                 card.SetAsLastSibling();
                 card.Find("UnderstandCount").GetComponent<Text>().text = career.HeroUnderstanding(id).ToString();

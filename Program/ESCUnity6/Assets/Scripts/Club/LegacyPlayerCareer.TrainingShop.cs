@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        [Serializable]
+        internal sealed class TrainingShop
+        {
+            public int scene, month, requiredTrait, requiredLevel;
+            public string name, merchant, decline;
+            public string[] greeting, choices, approved, refused;
+            public TrainingOffer[] goods;
+            public bool CostsFans => requiredTrait < 0;
+        }
+
+        [Serializable]
+        internal sealed class TrainingOffer
+        {
+            public int id, price;
+            public TrainingPlan plan;
+        }
+
+        [Serializable]
+        private sealed class TrainingShopCatalog
+        {
+            public TrainingShop[] shops;
+        }
+
+        [Serializable]
+        internal struct TrainingShopPurchase
+        {
+            public int day, good;
+        }
+
+        [Serializable]
+        internal struct TrainingShopUse
+        {
+            public int day, plan;
+        }
+
+        private static readonly Lazy<TrainingShop[]> TrainingShops = new(() =>
+            JsonUtility.FromJson<TrainingShopCatalog>(
+                Resources.Load<TextAsset>("PlayerCareer/FreeTime/training-shops").text).shops);
+        private static readonly Lazy<IReadOnlyDictionary<int, (TrainingShop Shop, TrainingOffer Offer)>> TrainingOffers =
+            new(() => TrainingShops.Value.SelectMany(shop => shop.goods.Select(offer => (Shop: shop, Offer: offer)))
+                .ToDictionary(entry => entry.Offer.id));
+        private static readonly Lazy<IReadOnlyDictionary<int, TrainingOffer>> TrainingPlansById =
+            new(() => TrainingOffers.Value.Values.ToDictionary(entry => entry.Offer.plan.id, entry => entry.Offer));
+
+        internal TrainingShop TrainingShopAt(int scene) => (scene == 1 ? CanVisitEveningOutings : IsNoonFreeTime)
+            ? TrainingShops.Value.FirstOrDefault(shop => shop.scene == scene && shop.month == Date.Month) : null;
+        internal bool CanTradeForTraining(TrainingShop shop) => shop.CostsFans ||
+            TraitValue(current, shop.requiredTrait) >= TraitLevels[shop.requiredLevel - 1];
+        internal bool IsTrainingOfferSold(int good) => ShopPurchases(current).Any(purchase => purchase.good == good);
+        internal bool CanBuyTraining(TrainingShop shop, TrainingOffer offer) => TrainingShopAt(shop.scene) == shop &&
+            CanTradeForTraining(shop) && !IsTrainingOfferSold(offer.id) &&
+            (shop.CostsFans ? CareerFans : Money) > offer.price;
+
+        internal bool TryBuyTraining(int scene, int good)
+        {
+            if (!TrainingOffers.Value.TryGetValue(good, out var entry) || scene != entry.Shop.scene ||
+                !CanBuyTraining(entry.Shop, entry.Offer))
+                return false;
+            var next = current;
+            next.calendar.trainingPurchases = ShopPurchases(next).Append(new TrainingShopPurchase
+            {
+                day = CareerDayOffset, good = good
+            }).ToArray();
+            Commit(next, current.node);
+            return true;
+        }
+
+        internal string TrainingPlanClass(TrainingPlan plan) => plan.isAll ? "" :
+            TrainingHeroClasses[plan.character];
+        private static readonly string[] TrainingHeroClasses =
+            { "", "战士", "法师", "刺客", "坦克", "射手", "辅助" };
+
+        internal string TrainingPlanTraitCost(TrainingPlan plan) => plan.roleCharacterAbility == 0 ? "" :
+            $"- {plan.roleCharacterAbility} {TraitNames[plan.roleCharacter]}";
+        internal bool CanPayTrainingTrait(TrainingPlan plan) => plan.roleCharacterAbility == 0 ||
+            TraitProgress(current, plan.roleCharacter) >= plan.roleCharacterAbility;
+        internal bool CanPayTrainingFans(TrainingPlan plan) => plan.fans == 0 || CareerFans >= plan.fans;
+
+        private static TrainingShopPurchase[] ShopPurchases(Checkpoint save) =>
+            save.calendar.trainingPurchases ?? Array.Empty<TrainingShopPurchase>();
+        private static TrainingShopUse[] ShopUses(Checkpoint save) =>
+            save.calendar.paidTraining ?? Array.Empty<TrainingShopUse>();
+        private static TrainingOffer TrainingOfferForPlan(int plan) => TrainingPlansById.Value.GetValueOrDefault(plan);
+        private static int TrainingShopCash(Checkpoint save) => ShopPurchases(save)
+            .Select(purchase => TrainingOffers.Value[purchase.good]).Where(entry => !entry.Shop.CostsFans)
+            .Sum(entry => entry.Offer.price);
+        private static int TrainingShopFans(Checkpoint save, int lastDay) => ShopPurchases(save)
+            .Where(purchase => purchase.day <= lastDay).Select(purchase => TrainingOffers.Value[purchase.good])
+            .Where(entry => entry.Shop.CostsFans).Sum(entry => entry.Offer.price) +
+            ShopUses(save).Where(use => use.day <= lastDay).Sum(use => TrainingOfferForPlan(use.plan).plan.fans);
+        private static int TrainingShopTraits(Checkpoint save, int attribute, int lastDay = int.MaxValue) => ShopUses(save)
+            .Where(use => use.day <= lastDay).Select(use => TrainingOfferForPlan(use.plan).plan)
+            .Where(plan => plan.roleCharacter == attribute).Sum(plan => plan.roleCharacterAbility);
+
+        private static bool PurchasedBeforeTraining(Checkpoint save, TrainingOffer offer, int? historyIndex) =>
+            ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < save.calendar.dayOffset &&
+                (!historyIndex.HasValue || historyIndex.Value >= PriorCalendarTrainingCount(purchase.day + 1)));
+
+        private static bool ValidTrainingPurchases(Checkpoint save)
+        {
+            int lastDay = 0;
+            var bought = new HashSet<int>();
+            foreach (var purchase in ShopPurchases(save))
+            {
+                if (purchase.day < 1 || purchase.day < lastDay || purchase.day > save.calendar.dayOffset ||
+                    purchase.day > FinalDay || IsOfficialDay(purchase.day) || !bought.Add(purchase.good) ||
+                    !TrainingOffers.Value.TryGetValue(purchase.good, out var entry) ||
+                    Original.Starts.AddDays(purchase.day + 2).Month != entry.Shop.month)
+                    return false;
+                lastDay = purchase.day;
+            }
+
+            var history = save.calendar.priorTrainingPlans ?? Array.Empty<int>();
+            int recorded = 0;
+            lastDay = 0;
+            int paidChoices = history.Count(id => id >= 20000 && TrainingOfferForPlan(id) != null);
+            bool activePaid = save.calendar.training.charged && save.calendar.training.plan >= 20000 &&
+                TrainingOfferForPlan(save.calendar.training.plan) != null;
+            var uses = ShopUses(save);
+            if (uses.Length != paidChoices + (activePaid ? 1 : 0))
+                return false;
+            foreach (var use in uses)
+            {
+                if (use.day <= lastDay || use.day > save.calendar.dayOffset || use.day > FinalDay ||
+                    TrainingOfferForPlan(use.plan) is not { } offer ||
+                    !ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < use.day))
+                    return false;
+                int index = PriorCalendarTrainingCount(use.day);
+                if (use.day == save.calendar.dayOffset
+                    ? !activePaid || save.calendar.training.plan != use.plan
+                    : PriorCalendarTrainingCount(use.day + 1) == index || (uint)index >= history.Length ||
+                        index < recorded || history[index] != use.plan)
+                    return false;
+                recorded = index + 1;
+                lastDay = use.day;
+            }
+            return true;
+        }
+    }
+}

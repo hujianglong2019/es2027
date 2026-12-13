@@ -76,12 +76,14 @@ namespace ESportsClub.Club
             StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans + InterviewReward(save, JuneInterviewDay).Fans +
             InterviewReward(save, FinalInterviewDay).Fans + StreamFansFor(save.may.june.stream);
 
-        private static int TotalCareerFans(Checkpoint save) => StoryFans(save) + OutingFans(save);
+        private static int TotalCareerFans(Checkpoint save) => StoryFans(save) + NetFreeTimeFans(save);
+        private static int NetFreeTimeFans(Checkpoint save, int lastDay = int.MaxValue) =>
+            OutingFans(save, lastDay) - TrainingShopFans(save, lastDay);
 
         private static int SalaryForFans(int fans) => Original.salary +
             Array.FindLastIndex(FanSalaryThresholds, threshold => fans >= threshold) * 100;
 
-        private static int AprilSalary(Checkpoint save) => SalaryForFans(InterviewReward(save, InterviewDayOffset).Fans + OutingFans(save, SalaryDayOffset - 1));
+        private static int AprilSalary(Checkpoint save) => SalaryForFans(InterviewReward(save, InterviewDayOffset).Fans + NetFreeTimeFans(save, SalaryDayOffset - 1));
 
         private static void PayScheduledSalary(ref Checkpoint next)
         {
@@ -215,7 +217,7 @@ namespace ESportsClub.Club
                 !ValidScheduledInterview(save, FinalInterviewDay) || save.salaryPaid != SalaryPostedBy(save, SalaryDayOffset))
                 return false;
             var june = save.may.june;
-            int fansAtPayday = StoryFans(save) - StreamFansFor(june.stream) + OutingFans(save, JuneSalaryDay - 1);
+            int fansAtPayday = StoryFans(save) - StreamFansFor(june.stream) + NetFreeTimeFans(save, JuneSalaryDay - 1);
             if (SalaryPostedBy(save, JuneSalaryDay)
                     ? june.salaryFans != fansAtPayday || june.salaryPaidAmount != SalaryForFans(fansAtPayday)
                     : june.salaryPaidAmount != 0 || june.salaryFans != 0)
