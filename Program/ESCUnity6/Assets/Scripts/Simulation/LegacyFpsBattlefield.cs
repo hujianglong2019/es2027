@@ -186,11 +186,19 @@ namespace ESportsClub.Simulation
             return null;
         }
 
-        private static IReadOnlyList<LegacyFpsTacticOption> BuildTacticOptions(Tactic[] tactics, bool defense)
+        private IReadOnlyList<LegacyFpsTacticOption> BuildTacticOptions(Tactic[] tactics, bool defense)
         {
             var result = new LegacyFpsTacticOption[tactics.Length];
             for (int index = 0; index < result.Length; index++)
-                result[index] = new LegacyFpsTacticOption(tactics[index].id, tactics[index].name, defense);
+            {
+                Tactic tactic = tactics[index];
+                foreach (TacticPlayer player in tactic.players)
+                    foreach (Order order in player.orders)
+                        if (order.kind is 2 or 3 or 4 && (order.throwTarget == null ||
+                            (uint)order.throwTarget.x >= (uint)Width || (uint)order.throwTarget.y >= (uint)Height))
+                            throw new InvalidOperationException($"Missing or invalid throw destination in {Name} tactic {tactic.id}.");
+                result[index] = new LegacyFpsTacticOption(tactic.id, tactic.name, defense);
+            }
             return Array.AsReadOnly(result);
         }
 
@@ -237,8 +245,17 @@ namespace ESportsClub.Simulation
             public int x = 0;
             public int y = 0;
             public int wait = 0;
+            // The throw destination is separate from the place where the player performs the action.
+            public ThrowTarget throwTarget = null;
 
             public Vector2Int Position => new Vector2Int(x, y);
+        }
+
+        [Serializable]
+        internal sealed class ThrowTarget
+        {
+            public int x = 0;
+            public int y = 0;
         }
     }
 }

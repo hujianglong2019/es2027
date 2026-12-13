@@ -53,7 +53,6 @@ namespace ESportsClub.Simulation
 
     public sealed partial class LegacyFpsMatchSimulation
     {
-        public const int ReplayRulesVersion = 1;
         private readonly List<LegacyFpsTacticCommand> tacticCommands = new List<LegacyFpsTacticCommand>();
         private readonly LegacyFpsTacticCommand[] nextPlans = new LegacyFpsTacticCommand[2];
         private readonly LegacyFpsTacticCommand[] openingPlans = new LegacyFpsTacticCommand[2];

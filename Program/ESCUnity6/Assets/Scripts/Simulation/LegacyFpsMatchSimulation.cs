@@ -11,6 +11,7 @@ namespace ESportsClub.Simulation
         public const int OvertimeRounds = 6;
         public const int RoundDurationTicks = 230;
         public const int BombDurationTicks = 80;
+        private const int PlantTicks = 4;
         public const int MaxMoney = 16000;
         public const int MaxHealth = 100;
 
@@ -22,6 +23,7 @@ namespace ESportsClub.Simulation
         private static readonly Weapon M4A1 = new Weapon("M4A1", 33, 600, 0.70f, 0.97f, 3100);
         private static readonly Weapon Ak47 = new Weapon("AK47", 36, 600, 0.775f, 0.98f, 2700);
 
+        private readonly LegacyFpsRulesVersion rules;
         private readonly Random random;
         private readonly Player[][] teams = { new Player[5], new Player[5] };
         private readonly Player[] reactionOrder = new Player[10];
@@ -64,6 +66,7 @@ namespace ESportsClub.Simulation
             if (input == null)
                 throw new ArgumentNullException(nameof(input));
 
+            rules = input.Rules;
             Battlefield = new LegacyFpsBattlefield(input.MapId);
             random = new Random(input.Seed);
             defenseSide = input.FirstOnDefense ? 0 : 1;
@@ -137,8 +140,25 @@ namespace ESportsClub.Simulation
             return new LegacyFpsMatchFrame(rounds.Count + (roundEnded ? 0 : 1), roundTick,
                 bombPlanted ? bombTime : roundTime, score[0], score[1], overtime, defenseSide == 0,
                 bombPlanted, bombPosition.x, bombPosition.y, winner, rounds.Count == 0 ? null : rounds[rounds.Count - 1],
-                players, events.ToArray(), tacticNames[0], tacticNames[1]);
+                players, events.ToArray(), tacticNames[0], tacticNames[1], CaptureBombAction());
         }
+
+        private LegacyFpsBombAction? CaptureBombAction()
+        {
+            if (rules == LegacyFpsRulesVersion.V1 || roundEnded)
+                return null;
+            if (bombPlanted)
+            {
+                return !bombDefused && defuseProgress > 0 && defuser is { IsAlive: true } && defuser.Position == bombPosition
+                    ? new LegacyFpsBombAction(LegacyFpsBombActionKind.Defuse, defuser.Side, defuser.Slot, defuseProgress, DefuseTicks(defuser))
+                    : null;
+            }
+            return plantProgress > 0 && carrier is { IsAlive: true } && carrier.Position == plantTarget
+                ? new LegacyFpsBombAction(LegacyFpsBombActionKind.Plant, carrier.Side, carrier.Slot, plantProgress, PlantTicks)
+                : null;
+        }
+
+        private static int DefuseTicks(Player player) => player.DefuseKit ? 6 : 11;
 
         private LegacyFpsPlayerFrame CapturePlayer(Player player)
         {
@@ -151,7 +171,8 @@ namespace ESportsClub.Simulation
                 player.IsAlive && player.Weapon.Price > 0 ? player.Weapon.Name : "",
                 player.IsAlive ? player.Secondary.Name : "", hasArmor ? Mathf.CeilToInt(player.Armor) : 0,
                 hasArmor && player.Helmet, hasKit, player.RoundSpend, player.TotalSpend, equipment, player.Shots, player.Hits,
-                player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player));
+                player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player),
+                player.IsAlive ? player.Flashbangs : 0, player.IsAlive && player.Grenade, player.IsAlive && player.Smoke);
         }
 
         private static int EquipmentValue(Player player)
@@ -315,7 +336,7 @@ namespace ESportsClub.Simulation
                     return;
                 }
 
-                if (player == defuser && ++defuseProgress > (player.DefuseKit ? 5 : 10))
+                if (player == defuser && ++defuseProgress >= DefuseTicks(player))
                 {
                     bombDefused = true;
                     Award(player, 300);
@@ -339,7 +360,7 @@ namespace ESportsClub.Simulation
                 MoveTo(player, plantTarget);
                 return;
             }
-            if (player == carrier && ++plantProgress > 3)
+            if (player == carrier && ++plantProgress >= PlantTicks)
             {
                 bombPlanted = true;
                 planter = player;

@@ -29,7 +29,7 @@ namespace ESportsClub.Club
         private readonly Graphic[] teamHeaders = new Graphic[2];
         private readonly RosterRow[,] rows = new RosterRow[2, TeamSize];
         private readonly Image[,] markers = new Image[2, TeamSize];
-        private readonly Text mainClock, playbackClock, speedLabel, roundMessage;
+        private readonly Text mainClock, playbackClock, speedLabel, roundMessage, bombAction;
         private readonly Image bombOnScoreboard, bombOnMap;
         private readonly RectTransform map;
         private readonly Button play, speed, finish, tacticButton, previousRound, nextRound;
@@ -66,7 +66,8 @@ namespace ESportsClub.Club
             input = IsReplay ? archive.Replay.Input :
                 new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId,
                     tacticRatings: league.FpsMatchTacticRatings(fixture, mapId),
-                    firstOnDefense: firstOnDefense ?? true, includesKnifeRound: firstOnDefense.HasValue);
+                    firstOnDefense: firstOnDefense ?? true, includesKnifeRound: firstOnDefense.HasValue,
+                    rules: LegacyFpsRulesVersion.V2);
             if (IsReplay)
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
             else
@@ -97,6 +98,18 @@ namespace ESportsClub.Club
             bombOnScoreboard = score.Find("bomb").GetComponent<Image>();
             bombOnMap.sprite = bombOnScoreboard.sprite;
             mainClock = LegacyOpeningFpsPresentation.Label(score, "txt_roundTime");
+            bombAction = new GameObject("FPS Bomb Action", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            bombAction.transform.SetParent(map, false);
+            bombAction.rectTransform.anchorMin = bombAction.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            bombAction.rectTransform.sizeDelta = new Vector2(144f, 24f);
+            bombAction.font = mainClock.font;
+            bombAction.fontSize = 18;
+            bombAction.alignment = TextAnchor.MiddleCenter;
+            bombAction.color = Color.white;
+            bombAction.raycastTarget = false;
+            var outline = bombAction.gameObject.AddComponent<Outline>();
+            outline.effectColor = Color.black;
+            outline.effectDistance = new Vector2(1f, -1f);
 
             var headerBars = Enumerable.Range(0, hud.childCount).Select(hud.GetChild)
                 .Where(item => item.name == "TeamSwitch")
@@ -540,6 +553,17 @@ namespace ESportsClub.Club
                 marker.color = selectedSlot < 0 || (selectedSide == player.Side && selectedSlot == player.Slot)
                     ? Color.white : new Color(1, 1, 1, .7f);
                 Position(marker, player.X, player.Y);
+            }
+
+            bombAction.gameObject.SetActive(frame.BombAction.HasValue);
+            if (frame.BombAction is { } action)
+            {
+                var position = markers[action.Side, action.Slot].rectTransform.anchoredPosition;
+                var limit = (map.rect.size - bombAction.rectTransform.rect.size) * .5f;
+                bombAction.rectTransform.anchoredPosition = new Vector2(
+                    Mathf.Clamp(position.x, -limit.x, limit.x), Mathf.Clamp(position.y + 25f, -limit.y, limit.y));
+                string label = action.Kind == LegacyFpsBombActionKind.Plant ? "安包" : "拆包";
+                bombAction.text = $"{label} {action.CompletedTicks * 100 / action.RequiredTicks}%";
             }
         }
 

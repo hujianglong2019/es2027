@@ -287,6 +287,10 @@ namespace ESportsClub.Editor
                 object liveSpectator = ReadRegionalCup(home, "fpsSpectator");
                 void AdvanceSpectator(float seconds) => InvokeRegionalCup(liveSpectator, "Advance", seconds);
                 var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
+                var liveInput = (LegacyFpsMatchInput)ReadRegionalCup(liveSpectator, "input");
+                var actionLabel = spectator.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();
+                Require(liveInput.Rules == LegacyFpsRulesVersion.V2 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
+                    "The current rules must start with an inactive C4 HUD that permits clicks on the map.");
                 var opening = spectator.Find("FPS Round Tactics");
                 AdvanceSpectator(1f);
                 Require(opening != null && opening.Find("GameScoreBoard/txt_roundTip").GetComponent<Text>().text.Contains(" 1 ") &&
@@ -340,6 +344,10 @@ namespace ESportsClub.Editor
                 {
                     AdvanceSpectator(.25f);
                     var live = simulation.Capture();
+                    Require(actionLabel.gameObject.activeSelf == live.BombAction.HasValue &&
+                        (live.BombAction is not { } action || actionLabel.text.EndsWith(
+                            $"{action.CompletedTicks * 100 / action.RequiredTicks}%", StringComparison.Ordinal)),
+                        "The C4 HUD must track the current simulation frame.");
                     foreach (var shot in live.Events.Where(entry => entry.Kind == LegacyFpsMatchEventKind.Shot))
                     {
                         var line = mapEffects.Find($"Trajectory {shot.Side}-{shot.Slot}")?.GetComponent<Image>();

@@ -109,7 +109,7 @@ namespace ESportsClub.Club
         internal Saved CaptureCheckpoint() => new()
         {
             version = FormatVersion,
-            rules = LegacyFpsMatchSimulation.ReplayRulesVersion,
+            rules = (int)Input.Rules,
             finishedTick = FinishedTick,
             firstOnOffense = !Input.FirstOnDefense,
             knifeRound = Input.IncludesKnifeRound,
@@ -136,8 +136,9 @@ namespace ESportsClub.Club
 
             internal LegacyOpeningFpsReplay Restore(int seed, int mapId)
             {
-                // Previous score-only saves and recordings for another rules revision retain their result page.
-                if (version != FormatVersion || rules != LegacyFpsMatchSimulation.ReplayRulesVersion)
+                // Score-only saves and recordings with unknown versions retain their result page.
+                var matchRules = (LegacyFpsRulesVersion)rules;
+                if (version != FormatVersion || matchRules is not (LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2))
                     return null;
                 if (tactics?.Length != 4 || first?.players?.Length != 5 || second?.players?.Length != 5)
                     throw new InvalidDataException("The FPS replay is missing its original tactics or starters.");
@@ -145,7 +146,7 @@ namespace ESportsClub.Club
                 {
                     var input = new LegacyFpsMatchInput(seed, first.RestoreStarters(), second.RestoreStarters(),
                         Decode(tactics[0]), Decode(tactics[1]), Decode(tactics[2]), Decode(tactics[3]), mapId, tacticRatings,
-                        firstOnDefense: !firstOnOffense, includesKnifeRound: knifeRound);
+                        firstOnDefense: !firstOnOffense, includesKnifeRound: knifeRound, rules: matchRules);
                     return new LegacyOpeningFpsReplay(input, first.RestoreAppearance(), second.RestoreAppearance(),
                         (commands ?? Array.Empty<SavedCommand>()).Select(command => command.Restore()).ToArray(), finishedTick);
                 }

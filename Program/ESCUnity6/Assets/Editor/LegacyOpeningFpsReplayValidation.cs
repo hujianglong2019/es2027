@@ -229,6 +229,8 @@ namespace ESportsClub.Editor
         public static void Run()
         {
             RunArchivedMirage();
+            RunTacticTargets();
+            RunMatchActions();
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("FPS history", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);
@@ -294,12 +296,147 @@ namespace ESportsClub.Editor
                 playback.Capture().WinnerSide == frame.WinnerSide,
                 "Replaying the serialized snapshot must reproduce every captured tick of the original native battle.");
 
-            string oldRules = json.Replace("\"rules\":" + LegacyFpsMatchSimulation.ReplayRulesVersion, "\"rules\":-1");
+            string oldRules = json.Replace("\"rules\":" + (int)LegacyFpsRulesVersion.V1, "\"rules\":-1");
             var (outdated, _) = Reload(checkpoint, oldRules);
             Require(Result(outdated, fixture.Date.Date) is { Replay: null, MapId: 3 },
                 "An unsupported replay revision must keep its original historical score and suppress the recording.");
             Debug.Log($"FPS replay validated: Mirage {result.PlayerRounds}-{result.OpponentRounds} at {replay.FinishedTick} ticks, " +
                 $"{replay.Commands.Count} instructions, digest {received.Hash:X16}, original portraits, revised roster and legacy scores.");
+        }
+
+        private static void RunTacticTargets()
+        {
+            var expected = new[]
+            {
+                (Map: 1, Count: 56, Hash: "DEB536A67263F5F3A3026C509A87BE79E2246CD2BB7F550B5D927901A434817F"),
+                (Map: 2, Count: 50, Hash: "D17C54426A801E96C9BF34F70434B15FAD65D3E38D11E7CFA644DBD91EC845CD"),
+                (Map: 3, Count: 39, Hash: "94FA72141D073359D0DF363557A587D0391E5DECCB554E764CA3DF57970D63FA"),
+                (Map: 4, Count: 37, Hash: "9C095AD703412297DA4588018F509E228A7527353929BEA4D78413B140A8B544"),
+                (Map: 5, Count: 72, Hash: "EE8D336F01CEEA445697F133847E754E80EED8B209082EA46BBD6E536BC23CA5")
+            };
+            var constructor = typeof(LegacyFpsBattlefield).GetConstructor(BindingFlags.NonPublic | BindingFlags.Instance,
+                null, new[] { typeof(int) }, null);
+            using var sha256 = System.Security.Cryptography.SHA256.Create();
+            foreach (var map in expected)
+            {
+                var grid = (LegacyFpsBattlefield)constructor.Invoke(new object[] { map.Map });
+                var targets = new List<string>();
+                foreach (bool defense in new[] { true, false })
+                    foreach (var option in (IReadOnlyList<LegacyFpsTacticOption>)Invoke(grid, "GetTacticOptions", defense))
+                    {
+                        var tactic = Invoke(grid, "GetTactic", defense, (int?)option.Id);
+                        var players = (IEnumerable)tactic.GetType().GetField("players").GetValue(tactic);
+                        foreach (var player in players)
+                        {
+                            var orders = (IEnumerable)player.GetType().GetField("orders").GetValue(player);
+                            foreach (var order in orders)
+                            {
+                                Type type = order.GetType();
+                                if ((int)type.GetField("kind").GetValue(order) is not (2 or 3 or 4))
+                                    continue;
+                                var target = type.GetField("throwTarget").GetValue(order);
+                                int x = (int)target.GetType().GetField("x").GetValue(target);
+                                int y = (int)target.GetType().GetField("y").GetValue(target);
+                                Require(x != (int)type.GetField("x").GetValue(order) ||
+                                    y != (int)type.GetField("y").GetValue(order), "A throw endpoint must not be replaced by the player's waypoint.");
+                                targets.Add($"{x},{y}");
+                            }
+                        }
+                    }
+                byte[] sequence = System.Text.Encoding.ASCII.GetBytes(string.Join(";", targets));
+                string digest = BitConverter.ToString(sha256.ComputeHash(sequence)).Replace("-", "");
+                Require(targets.Count == map.Count && digest == map.Hash, $"The throw destinations for {grid.Name} changed.");
+            }
+            Debug.Log($"FPS tactic data validated: {expected.Sum(map => map.Count)} throw destinations across five original maps.");
+        }
+
+        private static void RunMatchActions()
+        {
+            const int seed = 102729, mapId = 3;
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("FPS Actions", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(31);
+            league.ConfirmTeam();
+            var fixture = league.GetDuePlayerFixture(league.FriendlyFixtures[0].Date, _ => false);
+            var (first, second) = league.GetFpsLineups(fixture);
+            var input = new LegacyFpsMatchInput(seed, Input(first), Input(second), mapId: mapId, rules: LegacyFpsRulesVersion.V2);
+            var simulation = new LegacyFpsMatchSimulation(input);
+            var draft = Invoke(simulation, "CreateOpeningEquipmentDraft", 0);
+            var equipment = new[] { (Id: 10001, Payer: 0), (Id: 10002, Payer: 1), (Id: 10003, Payer: 2) };
+            foreach (var item in equipment)
+                Require((bool)Invoke(draft, "TryBuy", item.Id, item.Payer, 0), "All three opening purchases must reach the selected player.");
+            Require(simulation.TrySetOpeningRoundPlan(0, null, LegacyFpsBuyMode.Custom, EquipmentOrders(draft)),
+                "The first-round equipment must be recorded as a replay command.");
+
+            var liveTrace = new Trace();
+            var progress = new List<LegacyFpsBombAction?>();
+            var inventories = new List<(int Flashbangs, bool HasGrenade, bool HasSmoke)[]>();
+            int plants = 0, defuses = 0;
+            var frame = simulation.Capture();
+            while (true)
+            {
+                liveTrace.Add(frame);
+                progress.Add(frame.BombAction);
+                inventories.Add(frame.Players.Select(player => (player.Flashbangs, player.HasGrenade, player.HasSmoke)).ToArray());
+                if (simulation.ElapsedTicks == 1)
+                    Require(inventories[1][0] == (1, true, true) && inventories[0][0] == (0, false, false),
+                        "The captured inventory must reflect purchases only when the first round advances.");
+                if (frame.BombAction is { } action)
+                {
+                    var actor = frame.Players[action.Side * 5 + action.Slot];
+                    int requiredTicks = action.Kind == LegacyFpsBombActionKind.Plant ? 4 : actor.HasDefuseKit ? 6 : 11;
+                    Require(actor.IsAlive && action.CompletedTicks > 0 && action.CompletedTicks < requiredTicks &&
+                        action.RequiredTicks == requiredTicks && frame.BombPlanted == (action.Kind == LegacyFpsBombActionKind.Defuse),
+                        "The action must describe a living player, the correct phase and the actual number of required ticks.");
+                }
+                foreach (var entry in frame.Events.Where(entry => entry.Kind is LegacyFpsMatchEventKind.BombPlanted or LegacyFpsMatchEventKind.BombDefused))
+                {
+                    LegacyFpsBombActionKind kind = entry.Kind == LegacyFpsMatchEventKind.BombPlanted
+                        ? LegacyFpsBombActionKind.Plant : LegacyFpsBombActionKind.Defuse;
+                    var previous = progress[^2];
+                    Require(previous.HasValue && previous.Value.Kind == kind && previous.Value.Side == entry.Side &&
+                        previous.Value.Slot == entry.Slot && previous.Value.CompletedTicks + 1 == previous.Value.RequiredTicks &&
+                        !frame.BombAction.HasValue, "Completing the action must clear the progress of the last active player.");
+                    if (kind == LegacyFpsBombActionKind.Plant) plants++;
+                    else defuses++;
+                }
+                if (frame.WinnerSide.HasValue)
+                    break;
+                Require(simulation.ElapsedTicks < 25000, "The V2 reference must end.");
+                simulation.AdvanceTick();
+                frame = simulation.Capture();
+            }
+            Require(plants > 0 && defuses > 0, $"Expected both actions in the reference match. Plants={plants}, defuses={defuses}.");
+            var teamA = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team1Id);
+            var teamB = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team2Id);
+            var recording = LegacyOpeningFpsReplay.Capture(input, teamA, teamB, simulation.TacticCommands, simulation.ElapsedTicks);
+            Require(league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, mapId, recording),
+                "The league must settle and store a V2 match.");
+            var checkpoint = Invoke(league, "CaptureCheckpoint", fixture.Date.Date);
+            string json = JsonUtility.ToJson(checkpoint);
+            var (loaded, day) = Reload(checkpoint, json);
+            var result = Result(loaded, day);
+            Require(result.Replay.Input.Rules == LegacyFpsRulesVersion.V2 && result.Replay.Commands.Count == 1 && json.Contains("\"rules\":2", StringComparison.Ordinal),
+                "The replay must retain the V2 rules and opening commands.");
+            var playback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
+            var replayTrace = new Trace();
+            for (int tick = 0; tick <= result.Replay.FinishedTick; tick++)
+            {
+                var played = playback.Capture();
+                replayTrace.Add(played);
+                Require(Nullable.Equals(played.BombAction, progress[tick]) && inventories[tick].SequenceEqual(
+                        played.Players.Select(player => (player.Flashbangs, player.HasGrenade, player.HasSmoke))),
+                    $"Saved V2 action progress and equipment must reproduce tick {tick}.");
+                if (tick < result.Replay.FinishedTick)
+                    playback.AdvanceTick();
+            }
+            Require(replayTrace.Hash == liveTrace.Hash, "The V2 match must reproduce the score, economy, combat and round results.");
+            var (future, _) = Reload(checkpoint, json.Replace("\"rules\":2", "\"rules\":99"));
+            var unsupported = Result(future, day);
+            Require(unsupported.Replay == null && unsupported.PlayerRounds == result.PlayerRounds &&
+                unsupported.OpponentRounds == result.OpponentRounds, "Future rules must keep the original score.");
+            Debug.Log($"FPS V2 replay validated: {plants} plants, {defuses} defuses at {playback.ElapsedTicks} ticks, opening equipment and unknown rules.");
         }
 
         private static (LegacyFpsMatchSimulation Simulation, LegacyFpsMatchFrame Frame, Trace Trace) Play(
