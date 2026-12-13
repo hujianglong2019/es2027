@@ -212,7 +212,20 @@ namespace ESportsClub.Editor
                     restarted.Outcome.WinnerSide == resumed.Outcome.WinnerSide &&
                     PieceState(restarted.Capture()).SequenceEqual(PieceState(resumed.Capture())),
                     "Equal commands after the save must produce the same terminal result and state.");
-                Debug.Log($"Original career ladder Play Mode passed. Board winner side {outcome.WinnerSide}, score change {points}, saved manual move and deterministic outcome.");
+                string migrationBackup = file + ".pre-release.bak";
+                Require(File.ReadAllText(migrationBackup) == day,
+                    "The first player career change must retain the exact old data through further writes.");
+                File.WriteAllText(file, "{");
+                InvokeRegionalCup(view, "Show");
+                Require(Visible("Continue Player Career") == false || !host.GetComponentsInChildren<Button>()
+                    .Single(item => item.name == "Continue Player Career").IsInteractable(),
+                    "A damaged active archive must be rejected.");
+                File.Copy(migrationBackup, file, true);
+                InvokeRegionalCup(view, "Show");
+                Open();
+                Require(Value<int>("LadderScore") == 2000 && Value<int>("Stamina") == initialStamina,
+                    "Restoring the retained old checkpoint must recover the original rank and action points.");
+                Debug.Log($"Original career ladder Play Mode passed. Board winner side {outcome.WinnerSide}, score change {points}, saved manual move, deterministic outcome and old checkpoint recovery.");
 
                 static IEnumerable<(int Hero, Vector2Int Cell, int Moves, int Turns, float Action, float Hp, float Spirit, float Stress)>
                     PieceState(LegacyCareerChessFrame frame) => frame.Pieces.Select(piece =>

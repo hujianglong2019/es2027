@@ -155,6 +155,7 @@ namespace ESportsClub.Club
         internal sealed class Checkpoint
         {
             public int version = 1;
+            public bool releaseSave;
             public string clubName, manager, badge, nation, region, saveName;
             public int leagueId, gameSeed, unitySeed, days;
             public string game;
@@ -824,6 +825,7 @@ namespace ESportsClub.Club
 
         private readonly string path;
         private string previous, displayName;
+        private bool previousReleaseSave;
         internal string FileName { get; }
 
         internal LegacyOpeningSave(string directory) : this(directory, LegacyOpeningCareerLibrary.OriginalFile) { }
@@ -842,12 +844,15 @@ namespace ESportsClub.Club
             var data = previous == null ? null : JsonUtility.FromJson<Checkpoint>(previous)
                 ?? throw new InvalidDataException("Opening checkpoint is empty.");
             displayName = data?.saveName;
+            previousReleaseSave = data?.releaseSave == true;
             return data;
         }
 
         internal bool PrepareOverwrite()
         {
             previous = ReadFile();
+            try { previousReleaseSave = previous != null && JsonUtility.FromJson<Checkpoint>(previous)?.releaseSave == true; }
+            catch (ArgumentException) { previousReleaseSave = false; }
             return previous != null;
         }
 
@@ -870,6 +875,7 @@ namespace ESportsClub.Club
             if (ReadFile() != previous)
                 throw new IOException("The opening checkpoint has changed in another game instance.");
             data.saveName = name ?? displayName;
+            data.releaseSave = true;
             string next = JsonUtility.ToJson(data);
             if (next == previous)
                 return;
@@ -881,8 +887,12 @@ namespace ESportsClub.Club
                 if (previous == null)
                     File.Move(temporary, path);
                 else
-                    File.Replace(temporary, path, null);
+                {
+                    string backup = path + ".pre-release.bak";
+                    File.Replace(temporary, path, !previousReleaseSave && !File.Exists(backup) ? backup : null);
+                }
                 previous = next;
+                previousReleaseSave = true;
                 displayName = data.saveName;
             }
             finally

@@ -57,6 +57,7 @@ namespace ESportsClub.Club
         internal struct Checkpoint
         {
             public int version, chapter, position, rosterVersion;
+            public bool releaseSave;
             public string node, name, nickname, team, logo;
             public TrainingProgress training, morningTraining;
             public int researchStep;
@@ -252,6 +253,7 @@ namespace ESportsClub.Club
         internal readonly string FileName;
         private readonly string path;
         private string previous;
+        private bool previousReleaseSave;
 
         internal sealed class Entry
         {
@@ -303,6 +305,7 @@ namespace ESportsClub.Club
             if (!LegacyPlayerCareer.CanResume(data) || !LegacyPlayerCareer.CanRestoreSavedLadder(data))
                 throw new InvalidDataException("Invalid player career checkpoint.");
             previous = json;
+            previousReleaseSave = data.releaseSave;
             return data;
         }
 
@@ -313,6 +316,7 @@ namespace ESportsClub.Club
             string onDisk = File.Exists(path) ? File.ReadAllText(path) : null;
             if (onDisk != previous)
                 throw new IOException("The player career has changed in another game instance.");
+            checkpoint.releaseSave = true;
             string json = JsonUtility.ToJson(checkpoint);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -321,8 +325,12 @@ namespace ESportsClub.Club
                 if (previous == null)
                     File.Move(temporary, path);
                 else
-                    File.Replace(temporary, path, null);
+                {
+                    string backup = path + ".pre-release.bak";
+                    File.Replace(temporary, path, !previousReleaseSave && !File.Exists(backup) ? backup : null);
+                }
                 previous = json;
+                previousReleaseSave = true;
             }
             finally
             {

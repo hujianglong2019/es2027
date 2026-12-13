@@ -152,6 +152,14 @@ namespace ESportsClub.Editor
                 Require(File.ReadAllText(priorPath).Contains("\"clubName\":\"" + originalClub + "\"", StringComparison.Ordinal) &&
                     File.ReadAllText(priorPath).Contains("\"saveName\":\"Prior Club\"", StringComparison.Ordinal),
                     "Overwrite must replace only the selected file with the current full checkpoint under the selected display name.");
+                string upgradeBackup = priorPath + ".pre-release.bak";
+                Require(File.ReadAllText(upgradeBackup) == priorData && !File.Exists(branchPath + ".pre-release.bak"),
+                    "The first replacement must retain the exact old format and a new slot must have no upgrade backup.");
+                var previousStore = ReadRegionalCup(host, "save");
+                var written = InvokeRegionalCup(previousStore, "Load");
+                InvokeRegionalCup(previousStore, "WriteNamed", written, "Modified again", null);
+                Require(File.ReadAllText(upgradeBackup) == priorData,
+                    "Later changes must not overwrite the original pre-release backup.");
 
                 Click("Close Manager Save Panel");
                 yield return null;
