@@ -69,9 +69,11 @@ namespace ESportsClub.Club
                     ability = Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray();
                     growth = PlayerRole.addAbilityPerLevel;
                     skills = PlayerRole.skills;
-                    talents = PlayerRole.talents;
-                    spiritLimit = QualifierSquad.playerSpirit;
-                    stressLimit = PlayerStressLimit;
+                    talents = attempt.relationRules == 0 ? PlayerRole.talents : PlayerRole.talents
+                        .Concat(NpcEarnedRewards(current).Where(reward => reward.talent is > 0 and < 100000)
+                            .Select(reward => reward.talent)).Distinct().ToArray();
+                    spiritLimit = attempt.relationRules == 0 ? QualifierSquad.playerSpirit : SpiritLimit;
+                    stressLimit = attempt.relationRules == 0 ? PlayerStressLimit : StressLimit;
                 }
                 else
                 {
@@ -160,7 +162,7 @@ namespace ESportsClub.Club
         private static bool LadderTalentEligible(int id, int hero)
         {
             var talent = LegacyPlayerCareerDraftRules.Original.roles.SelectMany(role => role.talents)
-                .FirstOrDefault(entry => entry.id == id);
+                .FirstOrDefault(entry => entry.id == id) ?? LegacyPlayerCareerDraftRules.AuthoredRelationTalent((uint)id);
             return talent != null && MeetsHeroRequirement(talent, hero);
         }
 

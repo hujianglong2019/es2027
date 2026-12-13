@@ -82,6 +82,10 @@ namespace ESportsClub.Club
 
         // The release role manager defines 90 + 0 per level for all five player roles.
         internal static float PlayerStressLimit => QualifierSquad.playerStressLimit;
+        internal float StressLimit => StressLimitFor(current);
+        internal float SpiritLimit => QualifierSquad.playerSpirit + NpcRewardTotal(current, 81);
+        private static float StressLimitFor(Checkpoint save, int throughDay = int.MaxValue) =>
+            PlayerStressLimit + NpcRewardTotal(save, 71, throughDay);
 
         internal float Stress => !IsThirdDay(Node.id) ? 0f : EveningUnlockedAt(Node.id) || IsThirdEvening(Node.id)
             ? ThirdEveningBaseStress(current) + LadderAccumulatedStress
@@ -155,7 +159,7 @@ namespace ESportsClub.Club
             {
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);
                 int ladder = rest.Ladder * LadderStressCost;
-                stress = Mathf.Clamp(stress + ladder - rest.Relief, 0, PlayerStressLimit) - ladder;
+                stress = Mathf.Clamp(stress + ladder - rest.Relief, 0, StressLimitFor(save, rest.day)) - ladder;
                 matchDay = rest.day;
             }
             return StoryStressThrough(save, stress, matchDay, save.calendar.dayOffset);
@@ -177,7 +181,8 @@ namespace ESportsClub.Club
                 stress = ApplyInterviewStress(save, JuneInterviewDay, stress);
             if (matchDay < FinalInterviewDay && FinalInterviewDay <= end)
                 stress = ApplyInterviewStress(save, FinalInterviewDay, stress);
-            return matchDay < JuneStreamDay && JuneStreamDay <= end ? ApplyStreamStress(save.may.june.stream, stress) : stress;
+            return matchDay < JuneStreamDay && JuneStreamDay <= end
+                ? ApplyStreamStress(save.may.june.stream, stress, StressLimitFor(save, JuneStreamDay)) : stress;
         }
 
         internal bool UseRoomExit()

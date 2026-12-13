@@ -132,7 +132,7 @@ namespace ESportsClub.Club
             TextAt("LadderScoreText").text = "当前天梯积分";
             TextAt("StressText").text = "当前压力 / 上限";
             TextAt("StressText/StressLimit").text = $"{career.Stress:0.#}/";
-            TextAt("StressText/StressLimit/StressCurrent").text = LegacyPlayerCareer.PlayerStressLimit.ToString(CultureInfo.InvariantCulture);
+            TextAt("StressText/StressLimit/StressCurrent").text = career.StressLimit.ToString(CultureInfo.InvariantCulture);
             TextAt("StaminaText").text = "当前行动力 / 上限";
             TextAt("StaminaText/StressLimit").text = $"{career.Stamina}/";
             TextAt("StaminaText/StressLimit/StressCurrent").text = LegacyPlayerCareer.Original.startingStamina.ToString(CultureInfo.InvariantCulture);

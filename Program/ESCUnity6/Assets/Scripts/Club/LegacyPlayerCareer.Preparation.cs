@@ -96,8 +96,10 @@ namespace ESportsClub.Club
             LegacyPlayerCareerDraftRules.SourceRole role) => LegacyPlayerCareerDraftRules.StarterTalents(role, save.starterTalentVersion);
 
         private static IEnumerable<LegacyPlayerCareerDraftRules.Talent> PlayerTalents(Checkpoint save,
-            IEnumerable<LegacyPlayerCareerDraftRules.Talent> starter) =>
-            save.calendar.coach.relationLevel >= 1 ? starter.Append(LegacyPlayerCareerDraftRules.CoachDefenseTalent) : starter;
+            IEnumerable<LegacyPlayerCareerDraftRules.Talent> starter) => starter.Concat(NpcEarnedRewards(save)
+                .Where(reward => reward.talent is > 0 and < 100000).Select(reward => (uint)reward.talent)
+                .Distinct().Select(LegacyPlayerCareerDraftRules.AuthoredRelationTalent).Where(talent => talent != null))
+                .GroupBy(talent => talent.id).Select(group => group.First());
 
         internal bool PracticeTalentEligible(LegacyPlayerCareerDraftRules.Talent talent, int heroId) =>
             MeetsHeroRequirement(talent, heroId);
@@ -231,7 +233,7 @@ namespace ESportsClub.Club
         {
             float[] ability = member.id == 0 ? Enumerable.Range(0, 5).Select(CareerBattleAbility).ToArray() : member.ability;
             if (member.id == 0)
-                return (ability, QualifierSquad.playerSpirit, PlayerStressLimit);
+                return (ability, SpiritLimit, StressLimit);
             if (CareerDayOffset < QualifierDayOffset || member.id < 0)
                 return (ability, member.spirit, member.stressLimit);
             var growth = QualifierSquad.members.Single(role => role.id == member.id);

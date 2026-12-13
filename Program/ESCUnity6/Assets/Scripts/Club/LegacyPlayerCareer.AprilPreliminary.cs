@@ -108,7 +108,7 @@ namespace ESportsClub.Club
                     (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
                     (match.allocatedAbility?.Length ?? 0) == 0 && match.result.IsEmpty;
             if (save.calendar.dayOffset < day || match.result.Won != wonStage ||
-                !ValidFinishedPractice(match.result, match.seed, QualifierSquad.playerStressLimit) ||
+                !ValidFinishedPractice(match.result, match.seed, StressLimitFor(save, AprilPrelimDay)) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
                 match.starters is not { Length: 5 } || match.starters.Distinct().Count() != 5 ||
                 !match.starters.All(Original.roster.Append(0).Contains) || match.experience is not { Length: 5 } ||

@@ -251,7 +251,7 @@ namespace ESportsClub.Club
             if (stress == 0)
                 return baseStress;
             int ladder = InterviewAt(ref save, day).ladderBefore * LadderStressCost;
-            return Mathf.Clamp(baseStress + ladder + stress, 0, QualifierSquad.playerStressLimit) - ladder;
+            return Mathf.Clamp(baseStress + ladder + stress, 0, StressLimitFor(save, day)) - ladder;
         }
     }
 }

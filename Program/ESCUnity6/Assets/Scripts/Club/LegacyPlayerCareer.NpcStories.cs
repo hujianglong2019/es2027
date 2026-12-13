@@ -12,7 +12,7 @@ namespace ESportsClub.Club
         internal struct NpcDialogueProgress
         {
             public string line;
-            public int npc, scene, sum;
+            public int npc, scene, sum, rewardLevel;
             public bool blackout, phone;
         }
 
@@ -24,11 +24,25 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal struct NpcRankReceipt
+        {
+            public int day, npc, level;
+        }
+
+        [Serializable]
         internal sealed class NpcActor
         {
             public int id, maxLevel;
             public string name, nickname;
             public NpcVisit[] visits;
+            public NpcReward[] rewards;
+        }
+
+        [Serializable]
+        internal sealed class NpcReward
+        {
+            public int level, talent, item;
+            public float amount;
         }
 
         [Serializable]
@@ -81,7 +95,19 @@ namespace ESportsClub.Club
             OriginalNpcCatalog.Value.dialogues.SelectMany(dialogue => dialogue.nodes).ToDictionary(node => node.id));
 
         internal bool InNpcDialogue => !string.IsNullOrEmpty(current.calendar.npcDialogue.line);
-        internal NpcLine ActiveNpcLine => InNpcDialogue ? NpcLines.Value[current.calendar.npcDialogue.line] : null;
+        internal NpcLine ActiveNpcLine
+        {
+            get
+            {
+                if (!InNpcDialogue)
+                    return null;
+                var progress = current.calendar.npcDialogue;
+                var line = NpcLines.Value[progress.line];
+                return progress.rewardLevel > 0
+                    ? new NpcLine { speaker = line.attribute, text = NpcRewardCopy(line.attribute, progress.rewardLevel) }
+                    : line;
+            }
+        }
         internal int NpcDialogueScene => current.calendar.npcDialogue.scene;
         internal bool NpcDialogueBlackout => current.calendar.npcDialogue.blackout;
         internal bool NpcDialoguePhone => current.calendar.npcDialogue.phone;
@@ -106,9 +132,11 @@ namespace ESportsClub.Club
 
         private bool AdvanceNpcDialogue(int choice)
         {
-            var line = ActiveNpcLine;
+            var next = current;
+            var line = NpcLines.Value[next.calendar.npcDialogue.line];
             int options = line.choices is { Length: > 0 } ? line.choices.Length : 1;
-            return (uint)choice < options && RunNpcDialogue(current, NpcDestination(line, choice));
+            next.calendar.npcDialogue.rewardLevel = 0;
+            return (uint)choice < options && RunNpcDialogue(next, NpcDestination(line, choice));
         }
 
         private bool RunNpcDialogue(Checkpoint next, string destination)
@@ -159,7 +187,18 @@ namespace ESportsClub.Club
                         ChangeNpcRelation(ref next, node.attribute, node.useSum ? progress.sum : node.amount, false);
                         break;
                     case "RaiseLevel":
+                        int oldLevel = NpcRelationFor(next, node.attribute).level;
                         ChangeNpcRelation(ref next, node.attribute, node.amount, true);
+                        int newLevel = NpcRelationFor(next, node.attribute).level;
+                        if (newLevel > oldLevel)
+                        {
+                            next.calendar.npcRanks = NpcRanks(next).Concat(Enumerable.Range(oldLevel + 1, newLevel - oldLevel)
+                                .Select(level => new NpcRankReceipt { day = current.calendar.dayOffset, npc = node.attribute, level = level })).ToArray();
+                            progress.line = node.id;
+                            progress.rewardLevel = newLevel;
+                            Commit(next, Node.id);
+                            return;
+                        }
                         break;
                     case "Scene":
                         progress.scene = node.attribute;
@@ -220,12 +259,57 @@ namespace ESportsClub.Club
         }
 
         private static NpcRelation[] NpcRelations(Checkpoint save) => save.calendar.npcRelations ?? Array.Empty<NpcRelation>();
+        private static NpcRankReceipt[] NpcRanks(Checkpoint save) => save.calendar.npcRanks ?? Array.Empty<NpcRankReceipt>();
 
         private static NpcRelation NpcRelationFor(Checkpoint save, int id)
         {
             if (id == 16)
                 return new NpcRelation { npc = id, level = save.calendar.coach.relationLevel, points = (int)save.calendar.coach.relationValue };
             return NpcRelations(save).FirstOrDefault(relation => relation.npc == id);
+        }
+
+        private static IEnumerable<NpcReward> NpcEarnedRewards(Checkpoint save)
+        {
+            foreach (var relation in NpcRelations(save))
+            {
+                if (relation.level <= 0)
+                    continue;
+                foreach (var reward in NpcActors.Value[relation.npc].rewards)
+                    if (reward.level <= relation.level)
+                        yield return reward;
+            }
+            if (save.calendar.coach.relationLevel > 0)
+                foreach (var reward in NpcActors.Value[16].rewards)
+                    if (reward.level <= save.calendar.coach.relationLevel)
+                        yield return reward;
+        }
+
+        private static float NpcRewardTotal(Checkpoint save, int item, int throughDay = int.MaxValue)
+        {
+            if (throughDay >= save.calendar.dayOffset)
+                return NpcEarnedRewards(save).Where(reward => reward.item == item && reward.talent == 0).Sum(reward => reward.amount);
+            return NpcRanks(save).Where(rank => rank.day <= throughDay)
+                .SelectMany(rank => NpcActors.Value[rank.npc].rewards.Where(reward => reward.level == rank.level &&
+                    reward.item == item && reward.talent == 0)).Sum(reward => reward.amount);
+        }
+
+        private static string NpcRewardCopy(int npc, int level)
+        {
+            var reward = NpcActors.Value[npc].rewards.FirstOrDefault(item => item.level == level);
+            string heading = $"关系等级升到 {level}";
+            if (reward == null)
+                return heading;
+            string award = reward.talent > 0
+                ? LegacyPlayerCareerDraftRules.AuthoredRelationTalent((uint)reward.talent)?.name ??
+                    ResearchRules.effects.FirstOrDefault(item => item.id == reward.talent)?.name
+                : reward.item switch
+                {
+                    22 => $"技巧上限 +{reward.amount:0}",
+                    71 => $"压力上限 +{reward.amount:0}",
+                    81 => $"精神上限 +{reward.amount:0}",
+                    _ => ""
+                };
+            return string.IsNullOrEmpty(award) ? heading : $"{heading}\n获得 {award}";
         }
 
         private static void ChangeNpcRelation(ref Checkpoint save, int id, int amount, bool level)
@@ -253,9 +337,22 @@ namespace ESportsClub.Club
                 relations.Any(item => item.npc == 16 || !NpcActors.Value.TryGetValue(item.npc, out var actor) ||
                     item.level < 0 || item.level > actor.maxLevel || item.points is < 0 or > 100))
                 return false;
+            var ranks = NpcRanks(save);
+            int lastDay = 0;
+            var lastLevels = new Dictionary<int, int>();
+            foreach (var rank in ranks)
+            {
+                if (rank.day < 1 || rank.day < lastDay || rank.day > save.calendar.dayOffset ||
+                    !NpcActors.Value.ContainsKey(rank.npc) || rank.level <= lastLevels.GetValueOrDefault(rank.npc) ||
+                    rank.level > NpcRelationFor(save, rank.npc).level)
+                    return false;
+                lastDay = rank.day;
+                lastLevels[rank.npc] = rank.level;
+            }
             var progress = save.calendar.npcDialogue;
             if (string.IsNullOrEmpty(progress.line))
-                return progress.npc == 0 && progress.scene == 0 && progress.sum == 0 && !progress.blackout && !progress.phone;
+                return progress.npc == 0 && progress.scene == 0 && progress.sum == 0 && progress.rewardLevel == 0 &&
+                    !progress.blackout && !progress.phone;
             if (save.calendar.dayOffset < 1 || save.node is not ("calendar:noon:free" or "evening3:free" or FriendlyCloseNode))
                 return false;
             var date = CareerDateFor(save);
@@ -263,7 +360,10 @@ namespace ESportsClub.Club
             return NpcActors.Value.TryGetValue(progress.npc, out var npc) &&
                 npc.visits.Any(visit => visit.slot == slot && visit.weekday == (int)date.DayOfWeek && visit.earliest <= NpcDateKey(date)) &&
                 FreeTime.locations.Any(scene => scene.id == progress.scene) &&
-                progress.sum is >= 0 and <= 1000 && NpcLines.Value.TryGetValue(progress.line, out var line) && line.kind == "Line";
+                progress.sum is >= 0 and <= 1000 && NpcLines.Value.TryGetValue(progress.line, out var line) &&
+                (progress.rewardLevel == 0 ? line.kind == "Line" :
+                    line.kind == "RaiseLevel" && ranks.Length > 0 && ranks[^1].npc == line.attribute &&
+                    ranks[^1].level == progress.rewardLevel && ranks[^1].day == save.calendar.dayOffset);
         }
     }
 }

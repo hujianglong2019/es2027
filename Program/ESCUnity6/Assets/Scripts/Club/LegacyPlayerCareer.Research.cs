@@ -68,6 +68,8 @@ namespace ESportsClub.Club
             JsonUtility.FromJson<ResearchCatalog>(Resources.Load<TextAsset>("PlayerCareer/Research/catalog").text);
 
         internal bool CanOpenResearch => HasPlayer && IsThirdDay(Node.id) && Node.action == "ThirdEveningFree" && !HasPendingLadder;
+        internal int ResearchCapacity => ResearchCapacityFor(current);
+        private static int ResearchCapacityFor(Checkpoint save) => ResearchRules.capacity + (int)NpcRewardTotal(save, 22);
         internal bool HasResearchChanges => current.research.history is { Length: > 0 } ||
             current.research.forgottenStartingSkills is { Length: > 0 };
 
@@ -141,7 +143,7 @@ namespace ESportsClub.Club
         {
             if (!CanOpenResearch || PendingResearch.HasValue)
                 return "当前无法研发技巧";
-            if (ResearchDraftSkills.Count >= ResearchRules.capacity)
+            if (ResearchDraftSkills.Count >= ResearchCapacity)
                 return "技巧池已满，请先遗忘一项技巧";
             if (!ValidResearchTarget(hero, character, level, out var champion) ||
                 !ResearchLevelUnlocked(current, champion, character, level))
@@ -260,7 +262,7 @@ namespace ESportsClub.Club
                     return false;
             }
             var active = ActiveResearchSkills(save, roleId).ToArray();
-            return active.Length <= ResearchRules.capacity && active.Select(skill => skill.index).Distinct().Count() == active.Length &&
+            return active.Length <= ResearchCapacityFor(save) && active.Select(skill => skill.index).Distinct().Count() == active.Length &&
                 (selected.Equals(default(ResearchSelection)) || (selected.opponent > 0 && selected.draftSeed > 0 &&
                     ResearchChampion(selected.hero) is { } selectedHero &&
                     active.Any(skill => skill.index == selected.index && ResearchSkillFits(skill, selectedHero))));
@@ -320,7 +322,8 @@ namespace ESportsClub.Club
 
         private static bool ResearchEffectUnlocked(Checkpoint save, int effect) =>
             ResearchRules.effects.Any(item => item.id == effect &&
-                (item.initial || ResearchRewards(save).Any(reward => reward.kind == ThirdEveningRewardKind.SkillEffect && reward.itemId == effect)));
+                (item.initial || ResearchRewards(save).Any(reward => reward.kind == ThirdEveningRewardKind.SkillEffect && reward.itemId == effect) ||
+                    NpcEarnedRewards(save).Any(reward => reward.talent == effect)));
 
         private static bool ResearchEffectFits(int effect, int type) => ResearchRules.effects.Any(item =>
             item.id == effect && (item.types is not { Length: > 0 } || item.types.Contains(type)));

@@ -86,10 +86,19 @@ namespace ESportsClub.Club
             id = 30003, name = "意志的声援", cost = 50, characters = new[] { 4 },
             icon = "PlayerCareer/Practice/TalentIcons/talent_4"
         };
-        internal static Talent QualifierTalent(uint id) => id == CoachDefenseTalent.id ? CoachDefenseTalent :
+        internal static Talent QualifierTalent(uint id) => AuthoredRelationTalent(id) ??
             QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles)
                 .Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles)
                 .Concat(LegacyPlayerCareer.JuneDraftRoles).SelectMany(role => role.talents).FirstOrDefault(talent => talent.id == id);
+
+        internal static Talent AuthoredRelationTalent(uint id)
+        {
+            if (id == CoachDefenseTalent.id)
+                return CoachDefenseTalent;
+            return LegacyCareerRelationTalents.TryGet(id, out var source)
+                ? new Talent { id = source.id, name = source.name, icon = source.icon, cost = source.cost, characters = source.characters }
+                : null;
+        }
 
         internal static int ReleasedTalentId(int id) => id switch
         {

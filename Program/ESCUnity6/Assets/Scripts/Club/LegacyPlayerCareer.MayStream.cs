@@ -90,16 +90,17 @@ namespace ESportsClub.Club
         private static int StreamFansFor(MayStreamProgress stream) => (stream.choices ?? Array.Empty<AprilStreamChoice>())
             .Take(stream.settledRounds).Sum(choice => choice.choice == 0 ? 40 : choice.roll <= 40 ? 100 : 0);
 
-        private static float ApplyMayStreamStress(Checkpoint save, float baseStress) => ApplyStreamStress(save.may.stream, baseStress);
+        private static float ApplyMayStreamStress(Checkpoint save, float baseStress) =>
+            ApplyStreamStress(save.may.stream, baseStress, StressLimitFor(save, MayStreamDay));
 
-        private static float ApplyStreamStress(MayStreamProgress stream, float baseStress)
+        private static float ApplyStreamStress(MayStreamProgress stream, float baseStress, float stressLimit)
         {
             int added = (stream.choices ?? Array.Empty<AprilStreamChoice>()).Take(stream.settledRounds)
                 .Count(choice => choice.roll > 40) * 20;
             if (added == 0)
                 return baseStress;
             int ladder = stream.ladderBaseline * LadderStressCost;
-            return Mathf.Clamp(baseStress + ladder + added, 0, QualifierSquad.playerStressLimit) - ladder;
+            return Mathf.Clamp(baseStress + ladder + added, 0, stressLimit) - ladder;
         }
 
         private static bool ValidMayStream(Checkpoint save)

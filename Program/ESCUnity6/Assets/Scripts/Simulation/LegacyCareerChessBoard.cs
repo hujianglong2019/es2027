@@ -84,7 +84,7 @@ namespace ESportsClub.Simulation
                 float unused = 0f;
                 AdvanceTechniqueBuffs(actor, false, ref unused);
                 actor.TurnOrigin = actor.Location;
-                actor.MoveRemaining = actor.Participant.MoveRange;
+                actor.MoveRemaining = actor.TalentMoveLocked ? 0 : actor.Participant.MoveRange;
                 actor.SafeRounds++;
                 turns++;
                 return true;
@@ -160,6 +160,7 @@ namespace ESportsClub.Simulation
                 actor.ResetTurns--;
             }
             AdvanceTechniqueBuffs(actor, true, ref reset);
+            FinishRelationTalentBuffs(actor, ref reset);
             if (actor.TalentReset.HasValue)
             {
                 reset = actor.TalentReset.Value;
@@ -292,6 +293,7 @@ namespace ESportsClub.Simulation
             internal Vector2Int TurnOrigin;
             internal float Action;
             internal int? TalentReset;
+            internal bool TalentMoveLocked;
             internal float ActionSpeed;
             internal int Level;
             internal float Health;

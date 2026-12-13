@@ -101,17 +101,53 @@ def compile_dialogue(path, source, strings):
     return {"key": str(path), "entry": ids[graph["primeNode"]["$ref"]] if raw_nodes else "", "nodes": nodes}
 
 
+def formula(tokens):
+    values = []
+    for token in tokens:
+        kind = token["_type"]
+        assert kind in (0, 1, 21, 28, 31, 32, 33, 34)
+        values.append({"kind": kind, "number": token["_percent"] / 100 if kind == 1 else token["_value"],
+                       "argument": token["_character"] if kind == 21 else 0,
+                       "opposite": bool(token["_opposite"])})
+    return values
+
+
+def talent_effect(source):
+    kind = source["_type"]
+    assert kind in (0, 11, 12, 14, 19, 21, 31, 32, 40, 50, 51, 52, 70)
+    ability_fields = {11: "_targetChampionAbilityTemp", 12: "_championAbilityTemp",
+                      31: "_selfChampionAbilityPercentTemp", 32: "_targetChampionAbilityPercentTemp"}
+    return {"kind": kind, "timed": bool(source["_entry"]), "damageType": source["_damageType"],
+            "ability": source[ability_fields[kind]] if kind in ability_fields else 0,
+            "duration": formula(source["_entryTime"]), "value": formula(source["_value"])}
+
+
+def compile_talent(source, icon, strings):
+    assert not source["_cross"]
+    assert source["_target"] in (0, 1, 2, 3) and source["_targetCount"] in (0, 1, 2)
+    special = source["_specialEffects"] if source["_haveSpecialEffect"] else []
+    assert all(effect["_condition"] == 0 for effect in special)
+    return {"id": source["ID"], "name": strings[source["_name"]],
+            "icon": "PlayerCareer/Practice/TalentIcons/" + icon, "characters": source["_heroRequire"],
+            "cost": source["_cost"], "range": source["_range"], "area": source["_area"],
+            "target": source["_target"], "count": source["_targetCount"],
+            "chance": formula(source["_successRate"]),
+            "effects": [talent_effect(effect) for effect in source["_effects"]],
+            "onDeath": [talent_effect(effect) for item in special for effect in item["_effects"]]}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("career_data", type=Path)
     parser.add_argument("strings_pot", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--talents", type=Path)
     args = parser.parse_args()
     strings = read_strings(args.strings_pot)
     objects = {obj.path_id: obj for obj in UnityPy.load(str(args.career_data)).objects}
     sample = objects[NPC_TEMPLATE]
     script = sample.read_typetree()["m_Script"]
-    actors, dialogues = [], {}
+    actors, dialogues, talents = [], {}, {}
 
     def resolve(ref):
         return objects[ref["m_PathID"]].read_typetree()
@@ -142,6 +178,9 @@ def main():
             item = reward["_item"]["_item"]
             actor["rewards"].append({"level": reward["_level"], "talent": talent.get("ID", 0),
                                      "item": item["_type"], "amount": item["_itemCount"]})
+            if args.talents and talent and 0 < talent["ID"] < 100_000 and reward["_level"] <= actor["maxLevel"]:
+                icon = objects[talent["_imageIcon"]["m_PathID"]].read().m_Name
+                talents[talent["ID"]] = compile_talent(talent, icon, strings)
         for activity in npc["_activities"]:
             if not activity["_summery"].startswith("npc story"):
                 continue
@@ -171,6 +210,10 @@ def main():
     args.output.write_text(
         '{\n  "actors": [\n' + ordered_actors + '\n  ],\n  "dialogues": [\n    ' + body + "\n  ]\n}\n",
         encoding="utf8")
+    if args.talents:
+        assert len(talents) == 26
+        body = ",\n    ".join(render(talents[key]) for key in sorted(talents))
+        args.talents.write_text('{\n  "talents": [\n    ' + body + "\n  ]\n}\n", encoding="utf8")
 
 
 if __name__ == "__main__":

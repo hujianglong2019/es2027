@@ -118,7 +118,7 @@ namespace ESportsClub.Club
             if (added == 0)
                 return baseStress;
             int ladder = save.april.streamLadderBaseline * LadderStressCost;
-            return Mathf.Clamp(baseStress + ladder + added, 0, QualifierSquad.playerStressLimit) - ladder;
+            return Mathf.Clamp(baseStress + ladder + added, 0, StressLimitFor(save, AprilLiveDay)) - ladder;
         }
 
         private bool AdvanceApril(AprilStoryNode node, int choice)

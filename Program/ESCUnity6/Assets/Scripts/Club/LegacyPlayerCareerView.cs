@@ -493,7 +493,7 @@ namespace ESportsClub.Club
                 "Rest" => "在家休息",
                 "OpeningComplete" => "战队已经成立。",
                 "ThirdNoonFree" or "ThirdEveningFree" => "自由时间",
-                "CalendarNoonFree" => $"自由时间　压力 {career.Stress:0.#}/{LegacyPlayerCareer.PlayerStressLimit:0.#}　午休可减轻 20 点压力",
+                "CalendarNoonFree" => $"自由时间　压力 {career.Stress:0.#}/{career.StressLimit:0.#}　午休可减轻 20 点压力",
                 "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
                 "PracticeChess" => "训练赛赛前设置已确认。",
                 _ => career.Substitute(node.text)

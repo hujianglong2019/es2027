@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct LadderAttempt
         {
-            public int hero, seed;
+            public int hero, seed, relationRules;
             public LadderBattleKind kind;
             public LadderControl control;
         }
@@ -74,10 +74,10 @@ namespace ESportsClub.Club
             return (level, experience);
         }
 
-        private static bool HasLadderStressCapacity(float stress) => stress + LadderStressCost <= PlayerStressLimit;
+        private static bool HasLadderStressCapacity(Checkpoint save, float stress) => stress + LadderStressCost <= StressLimitFor(save);
 
         internal string LadderStartBlock => Node.action != "ThirdEveningFree" || !current.thirdEvening.unlocked
-            ? "天梯尚未开放" : !HasLadderStressCapacity(Stress) ? "压力将超过上限"
+            ? "天梯尚未开放" : !HasLadderStressCapacity(current, Stress) ? "压力将超过上限"
             : Stamina < LadderStaminaCost ? "行动力不足" : null;
 
         internal bool TrySelectLadderHero(int heroId, int seed)
@@ -85,7 +85,7 @@ namespace ESportsClub.Club
             if (HasPendingLadder || LadderStartBlock != null || seed <= 0 || !Training.heroes.Any(hero => hero.id == heroId))
                 return false;
             var next = current;
-            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed) };
+            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = 1 };
             Commit(next, Node.id);
             return true;
         }
@@ -258,11 +258,12 @@ namespace ESportsClub.Club
             if (attempt.hero == 0)
                 return attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt));
             if (save.node != "evening3:free" || !Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
-                attempt.kind != BattleKind(attempt.seed) || attempt.control is < LadderControl.None or > LadderControl.Automatic)
+                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is not (0 or 1) ||
+                attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;
             int beforeStamina = dailyStamina - playedToday * LadderStaminaCost;
-            if (!HasLadderStressCapacity(beforeStress) || beforeStamina < LadderStaminaCost)
+            if (!HasLadderStressCapacity(save, beforeStress) || beforeStamina < LadderStaminaCost)
                 return false;
             return ladder.result.hero == 0 ? ladder.result.Equals(default(LadderReceipt)) : attempt.control != LadderControl.None &&
                 ladder.result.hero == attempt.hero && ReceiptValid(ladder.result, ref phase, ref score) &&

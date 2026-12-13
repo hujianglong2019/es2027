@@ -25,6 +25,7 @@ namespace ESportsClub.Club
             public TrainingShopUse[] paidTraining;
             public CareerSocialNotice[] socialNotices;
             public NpcRelation[] npcRelations;
+            public NpcRankReceipt[] npcRanks;
             public NpcDialogueProgress npcDialogue;
             public bool outingBlackout, outingPhone, outingFromFriendly;
             public CoachProgress coach;

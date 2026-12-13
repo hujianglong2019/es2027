@@ -95,7 +95,7 @@ namespace ESportsClub.Simulation
         {
             Vector2Int[] bestPath = Array.Empty<Vector2Int>();
             float priority = float.MaxValue;
-            bool usesTalent = Talents.TryGetValue(actor.Participant.TalentId, out var talent) && HasTalentBudget(actor, talent);
+            bool usesTalent = TryTalent(actor.Participant.TalentId, out var talent) && HasTalentBudget(actor, talent);
             foreach (Actor enemy in actors)
             {
                 if (!enemy.IsAlive || enemy.Side == actor.Side || enemy.Health > priority)

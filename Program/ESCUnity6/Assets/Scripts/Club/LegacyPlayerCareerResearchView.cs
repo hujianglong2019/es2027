@@ -119,7 +119,7 @@ namespace ESportsClub.Club
             }
             if (!career.CanOpenResearch)
                 return;
-            if (career.ResearchDraftSkills.Count >= ResearchRules.capacity)
+            if (career.ResearchDraftSkills.Count >= career.ResearchCapacity)
             {
                 OpenManageFromResearch();
                 return;
@@ -449,7 +449,7 @@ namespace ESportsClub.Club
         {
             learned.Clear();
             var skills = career.ResearchDraftSkills;
-            Label(manage, "Top/ForgetTitle/Count", $"{skills.Count}/{ResearchRules.capacity}");
+            Label(manage, "Top/ForgetTitle/Count", $"{skills.Count}/{career.ResearchCapacity}");
             Set(manage, "Top/ForgetTitle", selectHero == 0);
             Set(manage, "Top/SelectTitle", selectHero > 0);
             var compatible = selectHero > 0 ? career.CompatibleResearchSkills(selectHero).Select(skill => skill.index).ToHashSet() : null;
@@ -476,7 +476,7 @@ namespace ESportsClub.Club
 
         private void BackFromManagement()
         {
-            bool backToResearch = manageFromResearch && career.ResearchDraftSkills.Count < ResearchRules.capacity;
+            bool backToResearch = manageFromResearch && career.ResearchDraftSkills.Count < career.ResearchCapacity;
             if (backToResearch)
                 ShowResearch(career);
             else

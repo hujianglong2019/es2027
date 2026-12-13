@@ -138,7 +138,8 @@ namespace ESportsClub.Simulation
             var attack = attacker.Participant.Combat.Attack;
             ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.BeforeAttack);
             bool hit = (float)random.NextDouble() <= attack.success;
-            float damage = hit ? CalculateDamage(attacker, defender) : 0;
+            float damage = hit ? DamageAfterTalentShields(defender, CalculateDamage(attacker, defender),
+                attack.kind == 0 ? attacker.Participant.Combat.IsMagic : attack.kind % 2 == 0) : 0;
             bool killed = hit && (attack.kind == 0 || attacker.Side != defender.Side) && ApplyDamage(attacker, defender, damage);
 
             LastAttack = new LegacyCareerChessAttack(attacker.Side, attacker.Participant.Position, attacker.Location,
@@ -201,7 +202,7 @@ namespace ESportsClub.Simulation
             return ScaleChessDamage(attacker, target, power, magic, common ? 1 : Restraint(attack.tag, to.Attack.tag));
 
             float AttackAbility(int ability) =>
-                Mathf.Max(0, from.Ability(ability, attacker.Level) + TalentAbilityChange(attacker, ability));
+                Mathf.Max(0, TalentAdjustedAbility(attacker, ability, from.Ability(ability, attacker.Level)));
         }
 
         private float ScaleChessDamage(Actor attacker, Actor target, float power, bool magic, float restraint)

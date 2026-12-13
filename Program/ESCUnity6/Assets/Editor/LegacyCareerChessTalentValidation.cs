@@ -26,7 +26,68 @@ namespace ESportsClub.Editor
             CheckAcGameShift(15302, 2, 8);
             CheckIBoxTalents();
             CheckCityFinal();
+            CheckRelationshipTalents();
             Debug.Log("Original FFG, CrazyPink, ACGame, IBOX and LG chess talents passed, including defence, action effects, kill reset and the coach relation talent.");
+        }
+
+        private static void CheckRelationshipTalents()
+        {
+            uint[] restored = { 10002, 10003, 10004, 10005, 10010, 20002, 20003, 20005, 20006, 20007,
+                20008, 20009, 30002, 30004, 30005, 30006, 30009, 40002, 40004, 40006, 40009, 40010,
+                50001, 50005, 50007 };
+            foreach (uint id in restored)
+            {
+                int hero = (id / 10000) switch { 1 => 3, 2 => 4, 3 => 14, 4 => 8, _ => 9 };
+                var test = new Fixture(Player(hero, id), Player(14, 0));
+                test.ArrangeAdjacent(Vector2Int.right);
+                test.Activate(0);
+                int cost = id == 40009 ? 15 : 50;
+                Vector2Int target = id is 30002 or 30004 or 30005 or 50007 ? test.Piece(0).Location : test.Piece(1).Location;
+                Require(test.Board.GetLegalTalentTargets().Contains(target) && test.Board.TryUseTalent(target) &&
+                    test.Board.LastTalent is { } use && use.TalentId == id && use.SpiritCost == cost &&
+                    test.Piece(0).Spirit == 50 - cost && test.Board.Capture().ActivePiece == null,
+                    $"Relationship talent {id} must execute its authored target, budget, and action transition.");
+            }
+
+            var assassin = new Fixture(Player(3, 10005), Player(14, 0));
+            assassin.ArrangeAdjacent(Vector2Int.one);
+            assassin.Health(1, 1);
+            assassin.Activate(0);
+            Require(assassin.Board.TryUseTalent(assassin.Piece(1).Location) && assassin.Piece(1).Health == 0 &&
+                assassin.Piece(0).ActionValue == 80 && assassin.Random.Floats == 2,
+                "10005 must execute the death rider without sampling a third success roll.");
+
+            var tank = new Fixture(Player(14, 30006), Player(4, 0));
+            tank.ArrangeAdjacent(Vector2Int.right);
+            tank.Activate(0);
+            Require(tank.Board.TryUseTalent(tank.Piece(1).Location) && Mathf.Approximately(tank.TalentAbilityChange(0, 3), 55),
+                "30006 must add 55 armor for the role score of 7.");
+            tank.Activate(1);
+            Require(tank.Board.GetLegalMoves().Count == 0 && tank.Board.GetLegalAttackTargets().Count > 0 && tank.Board.EndTurn(),
+                "30006 must lock movement for one target turn while retaining attacks.");
+            tank.Activate(1);
+            Require(tank.Board.GetLegalMoves().Count > 0 && tank.Board.EndTurn(),
+                "30006 movement must unlock at the end of the target's first action.");
+
+            var shield = new Fixture(Player(14, 30002), Player(4, 0));
+            shield.ArrangeAdjacent(Vector2Int.right);
+            shield.Activate(0);
+            Require(shield.Board.TryUseTalent(shield.Piece(0).Location) &&
+                    shield.Absorb(0, 4, false) == 4 && shield.Absorb(0, 1, true) == 0 &&
+                    shield.Absorb(0, 1, true) == 1 && shield.Absorb(0, 5, true) == 5,
+                "30002 must preserve the release's magic-only capacity of two and its equality branch.");
+
+            var support = new Fixture(Player(9, 50005), Player(14, 0), otherEnemy: Player(4, 0, slot: 1));
+            support.ArrangeAdjacent(Vector2Int.right);
+            support.Place(2, support.GroundCells.First(cell => cell != support.Piece(0).Location && cell != support.Piece(1).Location));
+            support.Activate(0);
+            support.Action(1, 66);
+            support.Action(2, 72);
+            Require(support.Board.TryUseTalent(support.Piece(1).Location) &&
+                support.Board.LastTalent.Targets.Count == 2 && support.Piece(1).ActionValue == 34 &&
+                support.Piece(2).ActionValue == 40 && support.Random.Floats == 2,
+                "50005 must reach both living enemies and independently apply the authored 4× support-rating action loss.");
+            Debug.Log("Original relationship chess talents passed: 25 new casts, targeted movement lock, death reset, typed shields, and all-enemy action loss.");
         }
 
         private static void CheckDefense()
@@ -319,10 +380,11 @@ namespace ESportsClub.Editor
             internal readonly Vector2Int[] GroundCells;
 
             internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
-                LegacyCareerChessParticipant otherAlly = null)
+                LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null)
             {
                 Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Teamfight,
-                    0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly }, new[] { enemy }));
+                    0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly },
+                    otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }));
                 var frame = Board.Capture();
                 actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
                 GroundCells = Enumerable.Range(0, frame.Width * frame.Height)
@@ -338,8 +400,12 @@ namespace ESportsClub.Editor
             internal void Health(int index, float value) => Set(index, "Health", value);
             internal float Speed(int index) => (float)Field(index, "ActionSpeed").GetValue(actors[index]);
             internal float TalentAbilityChange(int index, int ability) =>
-                (float)typeof(LegacyCareerChessBoard).GetMethod("TalentAbilityChange", Instance)
-                    .Invoke(Board, new[] { actors[index], ability });
+                (float)typeof(LegacyCareerChessBoard).GetMethod("TalentAdjustedAbility", Instance)
+                    .Invoke(Board, new[] { actors[index], ability, 0f });
+
+            internal float Absorb(int index, float damage, bool magic) =>
+                (float)typeof(LegacyCareerChessBoard).GetMethod("DamageAfterTalentShields", Instance)
+                    .Invoke(Board, new[] { actors[index], damage, magic });
 
             internal (Vector2Int Target, Vector2Int Origin) AdjacentPair(Vector2Int offset)
             {

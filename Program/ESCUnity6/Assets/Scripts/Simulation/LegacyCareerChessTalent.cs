@@ -20,7 +20,7 @@ namespace ESportsClub.Simulation
     public sealed partial class LegacyCareerChessBoard
     {
         // Equipment in the opening qualifier and elimination rounds comes from the original career_data assets.
-        private enum TalentTarget { Self, Enemy, AllAllies, AllEnemies, EnemyArea }
+        private enum TalentTarget { Self, Enemy, AllAllies, AllEnemies, EnemyArea, Ally, Any }
         private enum TalentRole { Fighter = 1, Caster = 2, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
         private readonly struct Talent
         {
@@ -30,10 +30,12 @@ namespace ESportsClub.Simulation
             internal readonly TalentTarget Target;
             internal readonly TalentRole Role;
             internal readonly float DamageFactor, BaseDamage, Area;
+            internal readonly LegacyCareerRelationTalents.Definition Relation;
 
             internal Talent(uint id, int cost, float range, TalentTarget target, TalentRole role,
-                float damageFactor = 0, float baseDamage = 50, float area = 0) =>
-                (Id, Cost, Range, Target, Role, DamageFactor, BaseDamage, Area) = (id, cost, range, target, role, damageFactor, baseDamage, area);
+                float damageFactor = 0, float baseDamage = 50, float area = 0, LegacyCareerRelationTalents.Definition relation = null) =>
+                (Id, Cost, Range, Target, Role, DamageFactor, BaseDamage, Area, Relation) =
+                (id, cost, range, target, role, damageFactor, baseDamage, area, relation);
         }
         private static readonly Dictionary<uint, Talent> Talents = new[]
         {
@@ -81,24 +83,29 @@ namespace ESportsClub.Simulation
         }
 
         private readonly Dictionary<Actor, List<TalentBuff>> talentBuffs = new();
+        private enum TalentBuffKind { Attribute, AttributeScale, ActionReset, MoveLock, Shield, PhysicalShield, MagicShield }
         private sealed class TalentBuff
         {
             internal readonly int Ability;
             internal readonly float Value, SpeedMultiplier;
+            internal readonly TalentBuffKind Kind;
             internal int Turns = 2;
+            internal float Shield;
 
-            internal TalentBuff(int ability = -1, float value = 0, float speedMultiplier = 0) =>
-                (Ability, Value, SpeedMultiplier) = (ability, value, speedMultiplier);
+            internal TalentBuff(int ability = -1, float value = 0, float speedMultiplier = 0, TalentBuffKind kind = TalentBuffKind.Attribute) =>
+                (Ability, Value, SpeedMultiplier, Kind) = (ability, value, speedMultiplier, kind);
+
+            internal bool EndsAfterTurn => Kind is TalentBuffKind.ActionReset or TalentBuffKind.MoveLock;
         }
 
         public uint ActiveTalentId => CanFight && activeIndex >= 0 && !IsComplete &&
-            Talents.ContainsKey(actors[activeIndex].Participant.TalentId) ? actors[activeIndex].Participant.TalentId : 0;
-        public int ActiveTalentCost => Talents.TryGetValue(ActiveTalentId, out var talent) ? talent.Cost : 0;
+            TryTalent(actors[activeIndex].Participant.TalentId, out _) ? actors[activeIndex].Participant.TalentId : 0;
+        public int ActiveTalentCost => TryTalent(ActiveTalentId, out var talent) ? talent.Cost : 0;
         public LegacyCareerChessTalentUse LastTalent { get; private set; }
 
         public IReadOnlyList<Vector2Int> GetLegalTalentTargets()
         {
-            if (!Talents.TryGetValue(ActiveTalentId, out var talent))
+            if (!TryTalent(ActiveTalentId, out var talent))
                 return Array.Empty<Vector2Int>();
             Actor caster = actors[activeIndex];
             if (!HasTalentBudget(caster, talent))
@@ -109,7 +116,7 @@ namespace ESportsClub.Simulation
 
         public bool TryUseTalent(Vector2Int cell)
         {
-            if (!Talents.TryGetValue(ActiveTalentId, out var talent))
+            if (!TryTalent(ActiveTalentId, out var talent))
                 return false;
             Actor caster = actors[activeIndex];
             Actor target = Occupant(cell);
@@ -131,12 +138,14 @@ namespace ESportsClub.Simulation
                 TalentTarget.AllAllies => target.Side == caster.Side,
                 TalentTarget.AllEnemies => target.Side != caster.Side,
                 TalentTarget.Enemy or TalentTarget.EnemyArea => target.Side != caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
+                TalentTarget.Ally => target.Side == caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
+                TalentTarget.Any => (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
                 _ => false
             });
 
         private Actor FindAutoTalentTarget(Actor caster, Vector2Int origin)
         {
-            if (!Talents.TryGetValue(caster.Participant.TalentId, out var talent) || !HasTalentBudget(caster, talent))
+            if (!TryTalent(caster.Participant.TalentId, out var talent) || !HasTalentBudget(caster, talent))
                 return null;
             Actor result = null;
             foreach (Actor candidate in actors)
@@ -161,6 +170,11 @@ namespace ESportsClub.Simulation
             };
             LastTalent = new LegacyCareerChessTalentUse(talent.Id, caster.Side, caster.Participant.Position,
                 talent.Cost, targets.Select(actor => actor.Location).ToArray());
+            if (talent.Relation != null)
+            {
+                LaunchRelationTalent(caster, targets, talent.Relation);
+                return CompleteTalent(caster, talent.Cost);
+            }
             int score = TalentRoles.Value[caster.Participant.HeroId].scores[(int)talent.Role];
 
             if (talent.DamageFactor != 0)
@@ -171,6 +185,7 @@ namespace ESportsClub.Simulation
                     var stats = caster.Participant.Combat;
                     float power = talent.BaseDamage + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
                     float damage = ScaleChessDamage(caster, recipient, power, stats.IsMagic, 1f);
+                    damage = DamageAfterTalentShields(recipient, damage, stats.IsMagic);
                     bool killed = ApplyDamage(caster, recipient, damage);
                     LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
                         recipient.Side, recipient.Participant.Position, recipient.Location, talent.Id, damage, killed);
@@ -258,8 +273,13 @@ namespace ESportsClub.Simulation
             if ((talent.Id is 15301 or 15302) && !target.IsAlive)
                 caster.TalentReset = 80;
 
-            caster.Spirit -= talent.Cost;
-            caster.SkillSpiritSpent += talent.Cost;
+            return CompleteTalent(caster, talent.Cost);
+        }
+
+        private bool CompleteTalent(Actor caster, int cost)
+        {
+            caster.Spirit -= cost;
+            caster.SkillSpiritSpent += cost;
             FinishTurn(0);
             CheckForOutcome();
             return true;
@@ -287,6 +307,8 @@ namespace ESportsClub.Simulation
             for (int index = buffs.Count - 1; index >= 0; index--)
             {
                 var buff = buffs[index];
+                if (buff.EndsAfterTurn)
+                    continue;
                 if (--buff.Turns > 0)
                     continue;
                 // Shipped Buff.OnStart and OnEnd both recalculate before the list mutation.
@@ -297,10 +319,24 @@ namespace ESportsClub.Simulation
         }
 
         private float ChessDefense(Actor actor, int ability) => Mathf.Max(0,
-            TechniqueAdjustedAbility(actor, ability, actor.Participant.Combat.Ability(ability, actor.Level)) + TalentAbilityChange(actor, ability));
+            TalentAdjustedAbility(actor, ability, TechniqueAdjustedAbility(actor, ability, actor.Participant.Combat.Ability(ability, actor.Level))));
 
-        private float TalentAbilityChange(Actor actor, int ability) =>
-            talentBuffs.TryGetValue(actor, out var buffs) ? buffs.Where(buff => buff.Ability == ability).Sum(buff => buff.Value) : 0;
+        private float TalentAdjustedAbility(Actor actor, int ability, float baseline)
+        {
+            if (!talentBuffs.TryGetValue(actor, out var buffs))
+                return baseline;
+            float delta = 0, scale = 1;
+            foreach (var buff in buffs)
+            {
+                if (buff.Ability != ability)
+                    continue;
+                if (buff.Kind == TalentBuffKind.Attribute)
+                    delta += buff.Value;
+                else if (buff.Kind == TalentBuffKind.AttributeScale)
+                    scale += buff.Value;
+            }
+            return baseline * scale + delta;
+        }
 
         private void PushFromOrigin(Actor actor)
         {

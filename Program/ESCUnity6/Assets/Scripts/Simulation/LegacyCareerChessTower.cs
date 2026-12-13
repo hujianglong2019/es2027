@@ -45,8 +45,8 @@ namespace ESportsClub.Simulation
             // Original tower firing suspends the queue during its animation. Only the damage and ready gauge survive it.
             towerAction = 0;
             float defense = Mathf.Max(0,
-                towerTarget.Participant.Combat.Ability(3, towerTarget.Level) + TalentAbilityChange(towerTarget, 3));
-            float damage = TowerPower * (100 / (100 + defense));
+                TalentAdjustedAbility(towerTarget, 3, towerTarget.Participant.Combat.Ability(3, towerTarget.Level)));
+            float damage = DamageAfterTalentShields(towerTarget, TowerPower * (100 / (100 + defense)), false);
             bool killed = ApplyDamage(null, towerTarget, damage);
             LastAttack = new LegacyCareerChessAttack(1 - input.AttackingSide, -1, tower, towerTarget.Side,
                 towerTarget.Participant.Position, towerTarget.Location, 0, damage, killed);
