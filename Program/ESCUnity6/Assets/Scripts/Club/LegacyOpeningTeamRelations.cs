@@ -287,6 +287,7 @@ namespace ESportsClub.Club
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date <= through)
                 return;
             var owned = league.AllPlayerMembers.ToDictionary(member => member.Id);
+            moodTransitions.RemoveAll(item => !owned.ContainsKey(item.memberId));
             while (through < day.Date)
             {
                 through = through.AddDays(1);

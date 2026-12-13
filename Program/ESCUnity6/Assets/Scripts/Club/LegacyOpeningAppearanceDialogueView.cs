@@ -36,7 +36,39 @@ namespace ESportsClub.Club
         private static readonly Lazy<Script> SalaryScript = new(() => LoadScript("SalaryDialogue"));
         private static Script LoadScript(string name) => JsonUtility.FromJson<Script>(
             Resources.Load<TextAsset>("Configuration/LegacyOpening/" + name).text);
-        private static Script ScriptFor(Concern kind) => kind == Concern.Salary ? SalaryScript.Value : AppearanceScript.Value;
+        private static Script ScriptFor(Dialogue dialogue) =>
+            dialogue.Transition is { } mood ? MoodScript(mood, Nickname(dialogue.Member.Draft.PlayerIdentity)) :
+                dialogue.Kind == Concern.Salary ? SalaryScript.Value : AppearanceScript.Value;
+
+        private static Script MoodScript(LegacyOpeningTeamRelations.MoodTransition transition, string name)
+        {
+            string cause = transition.cause switch
+            {
+                Concern.Salary => "工资",
+                Concern.Appearance => "出场次数",
+                _ => "出售队友"
+            };
+            var (title, speech, result) = transition.change switch
+            {
+                LegacyOpeningTeamRelations.MoodChange.Relieved => ("消除不满",
+                    "太棒了，你能做到这些，让我非常满意", $"选手对{cause}不满消除"),
+                LegacyOpeningTeamRelations.MoodChange.BrokenPromise => ("观望变为愤怒",
+                    $"对于{cause}我观望了这么长时间，你没有兑现你的承诺，这让我很愤怒",
+                    $"{name}选手情绪：观望情绪转化成愤怒，选手的情绪无法再调解"),
+                _ => ("不满变为愤怒",
+                    $"对于{cause}我表达了不满情绪这么长时间，你依然毫无作为，让我真的很失望",
+                    $"{name}选手情绪：不满情绪转化成愤怒，选手的情绪无法再调解")
+            };
+            return new Script
+            {
+                start = 1, title = title, description = cause,
+                nodes = new[]
+                {
+                    new Node { id = 1, speaker = "player", text = speech, options = Array.Empty<string>(), next = new[] { 2 } },
+                    new Node { id = 2, speaker = "hint", text = result, options = Array.Empty<string>(), next = Array.Empty<int>() }
+                }
+            };
+        }
 
         private readonly MonoBehaviour owner;
         private readonly RectTransform button, listing, listContent, listTemplate, modal, animation, lineTemplate;
@@ -49,6 +81,7 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private Dialogue[] notices = Array.Empty<Dialogue>();
         private Dialogue current;
+        private Script currentScript;
         private Coroutine listHide;
         private bool hoveredButton, hoveredList;
         private int lineCount;
@@ -90,7 +123,12 @@ namespace ESportsClub.Club
             backdrop.color = new Color(0, 0, 0, 0.45f);
             animation = (RectTransform)modal.Find("Animation");
             lineTemplate = (RectTransform)animation.Find("Item");
-            done = Bind(animation, "Button_Cancel", "Confirm Player Dialogue", () => modal.gameObject.SetActive(false));
+            done = Bind(animation, "Button_Cancel", "Confirm Player Dialogue", () =>
+            {
+                modal.gameObject.SetActive(false);
+                if (current.Transition != null && league.TeamRelations.TryDismissMoodTransition(current.Transition))
+                    changed();
+            });
             lineTemplate.gameObject.SetActive(false);
             listing.gameObject.SetActive(false);
             modal.gameObject.SetActive(false);
@@ -153,7 +191,7 @@ namespace ESportsClub.Club
                 var identity = notices[index].Member.Draft.PlayerIdentity;
                 LegacyOpeningContractPortrait.Show(row.Find("Head"), identity);
                 row.Find("communicate/title").GetComponent<Text>().text = Nickname(identity);
-                var script = ScriptFor(notices[index].Kind);
+                var script = ScriptFor(notices[index]);
                 row.Find("communicate/msg").GetComponent<Text>().text = script.title + " , " + script.description;
             }
             listContent.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 80 * notices.Length);
@@ -196,8 +234,8 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(false);
             lineCount = 0;
             done.gameObject.SetActive(false);
-            var script = ScriptFor(dialogue.Kind);
-            owner.StartCoroutine(Speak(script.At(script.start)));
+            currentScript = ScriptFor(dialogue);
+            owner.StartCoroutine(Speak(currentScript.At(currentScript.start)));
         }
 
         private IEnumerator Speak(Node node, int answer = -1)
@@ -230,7 +268,7 @@ namespace ESportsClub.Club
             var label = node.speaker == "player" ? row.Find("Player1/communicate/msg").GetComponent<TMP_Text>() :
                 row.Find("Tip/msg").GetComponent<TMP_Text>();
             string text = node.text;
-            if (current.Kind == Concern.Salary && node.id == ScriptFor(current.Kind).start)
+            if (current.Kind == Concern.Salary && node.id == currentScript.start)
             {
                 string Money(long value) => LegacyTitleGameSettings.FormatMoney(value).Replace(",", string.Empty);
                 var contract = league.ContractAt(current.Member, league.TeamRelations.CurrentConcernDate);
@@ -238,7 +276,7 @@ namespace ESportsClub.Club
             }
             yield return TypeLine(label, text);
             if (node.next.Length != 0)
-                yield return Speak(ScriptFor(current.Kind).At(node.next[0]), answer);
+                yield return Speak(currentScript.At(node.next[0]), answer);
             else
             {
                 if (answer >= 0 && (current.Kind == Concern.Salary
@@ -262,7 +300,7 @@ namespace ESportsClub.Club
         private IEnumerator ContinueReply(TMP_Text label, Node node, int option)
         {
             yield return TypeLine(label, node.options[option]);
-            yield return Speak(ScriptFor(current.Kind).At(node.next[option]), option);
+            yield return Speak(currentScript.At(node.next[option]), option);
         }
 
         private static IEnumerator TypeLine(TMP_Text label, string text)

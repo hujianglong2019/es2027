@@ -46,6 +46,7 @@ namespace ESportsClub.Club
             public ResultEntry[] results;
             public SalaryConcern[] salaryConcerns;
             public SalaryChange[] salaryChanges;
+            public MoodTransition[] moodTransitions;
         }
 
         [Serializable]
@@ -99,11 +100,13 @@ namespace ESportsClub.Club
 
         private void ExpireConcerns()
         {
-            foreach (var player in players.Values)
+            foreach (var (memberId, player) in players)
                 if (!player.angry && player.concern != Concern.None &&
                     (player.waitingUntilTicks != 0 ? player.waitingUntilTicks <= through.Ticks :
                         player.discontentUntilTicks != 0 && player.discontentUntilTicks <= through.Ticks))
                 {
+                    AddMoodTransition(memberId, player.concern,
+                        player.waitingUntilTicks != 0 ? MoodChange.BrokenPromise : MoodChange.Ignored);
                     player.waitingUntilTicks = 0;
                     player.appearancePromise = false;
                     player.angry = true;
@@ -207,6 +210,7 @@ namespace ESportsClub.Club
                 salaryConcerns = salaryConcerns.Values.Where(salary => owned.Contains(salary.memberId)).OrderBy(salary => salary.memberId)
                     .Select(salary => salary.Copy()).ToArray(),
                 salaryChanges = salaryChanges.ToArray(),
+                moodTransitions = moodTransitions.Where(item => owned.Contains(item.memberId)).ToArray(),
                 players = players.Where(item => owned.Contains(item.Key)).OrderBy(item => item.Key).Select(item =>
                 {
                     var player = item.Value;
@@ -251,6 +255,7 @@ namespace ESportsClub.Club
             nextId = saved.nextId;
             var owned = league.AllPlayerMembers.Select(member => member.Id).ToHashSet();
             RestoreSalary(saved, owned, day.Date);
+            RestoreMoodTransitions(saved.moodTransitions, owned);
             foreach (var entry in saved.players ?? Array.Empty<PlayerEntry>())
             {
                 if (!owned.Contains(entry.memberId) || players.ContainsKey(entry.memberId) || !float.IsFinite(entry.baseMorale) ||

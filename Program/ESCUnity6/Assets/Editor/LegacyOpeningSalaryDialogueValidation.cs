@@ -132,6 +132,26 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(laterModel, "SalaryDialogueFor", member.Id) != null,
                 "The original postpone answer keeps the complaint and permits renewed discussion without opening a mediation.");
 
+            var (waiting, _) = Reload(league, due);
+            var waitingModel = ReadRegionalCup(waiting, "TeamRelations");
+            Require((bool)InvokeRegionalCup(waitingModel, "TryAnswerSalary", SalaryNotices(waitingModel).Single(), 1),
+                "The second branch must enter the 60-day observation.");
+            DateTime expiresOn = due.AddDays(60);
+            foreach (var branch in new[] { (League: later, Model: laterModel, Expected: "Ignored"),
+                (League: waiting, Model: waitingModel, Expected: "BrokenPromise") })
+            {
+                InvokeRegionalCup(branch.Model, "AdvanceThrough", expiresOn.AddDays(-1));
+                Require(MoodNotices(branch.Model, member.Id).Length == 0, "The escalation dialogue must wait until expiry.");
+                InvokeRegionalCup(branch.Model, "AdvanceThrough", expiresOn);
+                InvokeRegionalCup(branch.Model, "AdvanceThrough", expiresOn);
+                var (restoredMood, _) = Reload(branch.League, expiresOn);
+                var restoredModel = ReadRegionalCup(restoredMood, "TeamRelations");
+                var mood = MoodNotices(restoredModel, member.Id).Single();
+                Require(DialogueField(mood, "change").ToString() == branch.Expected &&
+                    (long)DialogueField(mood, "dayTicks") == expiresOn.Ticks,
+                    "Expired discontent and broken promises must preserve their respective transition exactly once.");
+            }
+
             var canvas = new GameObject("Salary Dialogue Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
@@ -243,6 +263,24 @@ namespace ESportsClub.Editor
                 var salary = RegionalCupItems(ReadRegionalCup(statement, "Salaries"))
                     .Single(line => (string)DialogueField(line, "name") == reloaded.Draft.PlayerIdentity.Nickname);
                 Require((long)DialogueField(salary, "salary") == demand - reduction, "The normal monthly payroll must use the new wage.");
+                model = ReadRegionalCup(league, "TeamRelations");
+                Require(DialogueField(MoodNotices(model, member.Id).Single(), "change").ToString() == "Relieved",
+                    "An agreed salary must leave a separate resolution notice after reloading.");
+                InvokeRegionalCup(relations, "Close");
+                InvokeRegionalCup(view, "Refresh", league);
+                yield return null;
+                Click("Original Player Dialogue Notifications");
+                yield return null;
+                Click("Open Player Dialogue 0");
+                foreach (var frame in WaitFor("Confirm Player Dialogue"))
+                    yield return frame;
+                Require(canvas.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains("不满消除")),
+                    "The independent read-only resolution dialogue must show the cause and result.");
+                Click("Confirm Player Dialogue");
+                (league, _) = Reload(league, monthEnd);
+                model = ReadRegionalCup(league, "TeamRelations");
+                Require(saves == 3 && MoodNotices(model, member.Id).Length == 0,
+                    "Confirming the notice must persist it exactly once without replaying the wage.");
                 Debug.Log($"Original salary dialogue Play Mode passed: {due:yyyy-MM-dd}, original {original}, demand {demand}, mediated {demand - reduction}, all replies and persistent payroll.");
             }
             finally
@@ -251,6 +289,10 @@ namespace ESportsClub.Editor
                 Object.Destroy(input.gameObject);
             }
         }
+
+        private static object[] MoodNotices(object model, int memberId) => RegionalCupItems(ReadRegionalCup(model, "PlayerDialogues"))
+            .Select(notice => DialogueField(notice, "Transition")).Where(item => item != null &&
+                (int)DialogueField(item, "memberId") == memberId).ToArray();
 
         private static object[] SalaryNotices(object model) => RegionalCupItems(ReadRegionalCup(model, "PlayerDialogues"))
             .Where(notice => DialogueField(notice, "Kind").ToString() == "Salary").ToArray();

@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         internal DateTime CurrentConcernDate => through;
 
-        internal IEnumerable<AppearanceDialogue> PlayerDialogues => AppearanceDialogues.Concat(SalaryDialogues)
+        internal IEnumerable<AppearanceDialogue> PlayerDialogues => AppearanceDialogues.Concat(SalaryDialogues).Concat(MoodDialogues)
             .OrderByDescending(item => item.Day).ThenByDescending(item => item.Member.Id);
 
         private IEnumerable<AppearanceDialogue> SalaryDialogues => league.AllPlayerMembers
@@ -124,6 +124,8 @@ namespace ESportsClub.Club
                     new DateTime(salary.complainedTicks).AddDays(ConcernDuration).Ticks;
                 if (due <= through.Ticks)
                 {
+                    AddMoodTransition(salary.memberId, Concern.Salary,
+                        salary.waitingTicks != 0 ? MoodChange.BrokenPromise : MoodChange.Ignored);
                     salary.angry = true;
                     salary.waitingTicks = 0;
                 }
@@ -151,6 +153,7 @@ namespace ESportsClub.Club
 
         private void ClearSalary(SalaryConcern salary)
         {
+            AddMoodTransition(salary.memberId, Concern.Salary, MoodChange.Relieved);
             salary.cooldownTicks = through.Ticks;
             salary.demand = 0;
             if (players.TryGetValue(salary.memberId, out var player) && player.concern == Concern.None)
