@@ -294,6 +294,7 @@ namespace ESportsClub.Club
                 var available = ActivitiesOn(through).Select(activity => activity.Id).ToHashSet();
                 UpdateSalaryConcerns(owned);
                 UpdateAppearanceConcerns(owned);
+                UpdateTeammateConcerns(owned);
                 ExpireConcerns();
                 for (int index = plans.Count - 1; index >= 0; index--)
                 {

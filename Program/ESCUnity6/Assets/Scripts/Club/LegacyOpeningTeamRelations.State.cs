@@ -33,6 +33,7 @@ namespace ESportsClub.Club
             internal bool angry, appearancePending, appearancePromise;
             internal long appearanceComplaintTicks;
             internal int successfulMediations;
+            internal TeammateConcern teammate;
         }
 
         [Serializable]
@@ -60,6 +61,7 @@ namespace ESportsClub.Club
             public long appearanceComplaintTicks;
             public long moodUntilTicks, waitingUntilTicks, discontentUntilTicks;
             public long[] moraleJoins;
+            public TeammateConcern teammate;
         }
 
         [Serializable]
@@ -109,6 +111,8 @@ namespace ESportsClub.Club
                         player.waitingUntilTicks != 0 ? MoodChange.BrokenPromise : MoodChange.Ignored);
                     player.waitingUntilTicks = 0;
                     player.appearancePromise = false;
+                    if (player.concern == Concern.Teammate)
+                        player.teammate.pending = false;
                     player.angry = true;
                 }
         }
@@ -222,6 +226,7 @@ namespace ESportsClub.Club
                         angry = player.angry, salaryDemand = player.salaryDemand, successfulMediations = player.successfulMediations,
                         appearanceComplaintTicks = player.appearanceComplaintTicks, appearancePending = player.appearancePending,
                         appearancePromise = player.appearancePromise,
+                        teammate = player.teammate?.Copy(),
                         moraleJoins = player.moraleJoins.Where(joined => (through - joined).Days < 5).Select(joined => joined.Ticks).ToArray()
                     };
                 }).ToArray(),
@@ -279,6 +284,7 @@ namespace ESportsClub.Club
                     (entry.concern != Concern.Appearance || player.appearanceComplaintTicks == 0 ||
                      (entry.appearancePending && entry.appearancePromise)))
                     throw new InvalidDataException("Invalid appearance dialogue in checkpoint.");
+                RestoreTeammateConcern(entry, player);
                 player.appearancePending = entry.appearancePending;
                 player.appearancePromise = entry.appearancePromise;
                 foreach (long joined in entry.moraleJoins ?? Array.Empty<long>())

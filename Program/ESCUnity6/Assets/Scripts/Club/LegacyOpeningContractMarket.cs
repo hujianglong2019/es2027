@@ -398,6 +398,33 @@ namespace ESportsClub.Club
             };
         }
 
+        internal int MissingTeammateClaim(Member member, DateTime day) => member.TeamClaims.FirstOrDefault(id =>
+            config.ContractMarketRules.Claim(id).Type == "MemberAbility" && !ClaimAchieved(member, id, day));
+
+        internal bool HasTeammateClaim(Member member, int id) =>
+            member.TeamClaims.Contains(id) && config.ContractMarketRules.Claim(id).Type == "MemberAbility";
+
+        internal bool SatisfiesTeammateClaim(Member member, int id, DateTime day) => ClaimAchieved(member, id, day);
+
+        internal string DescribeTeammateClaim(int id)
+        {
+            var (_, values) = config.ContractMarketRules.Claim(id);
+            string position = PrimaryPosition(int.Parse(values[2], CultureInfo.InvariantCulture));
+            return $"队内拥有{values[0]}名{values[1]}星{LegacyOpeningCoachView.TrainingPositionName(position)}选手";
+        }
+
+        internal string LastSoldTeammate(int id, DateTime day)
+        {
+            var (_, values) = config.ContractMarketRules.Claim(id);
+            float stars = float.Parse(values[1], CultureInfo.InvariantCulture);
+            string position = PrimaryPosition(int.Parse(values[2], CultureInfo.InvariantCulture));
+            return league.OutgoingSaleReceipts.Where(batch => batch.Key <= day.Date.Ticks).OrderByDescending(batch => batch.Key)
+                .SelectMany(batch => batch).Select(league.SoldPlayerProfile)
+                .FirstOrDefault(player => player.Draft.Positions[0] == position &&
+                    player.Draft.GetOverallRating(config.Contracts.RatingMagnification) >= stars * 20f)
+                ?.Draft.PlayerIdentity.Nickname ?? "";
+        }
+
         private enum FpsPrimaryPosition { EntryFragger, Support, Lurker, IGL, Sniper }
 
         private string PrimaryPosition(int index) => config.GameType == Game.FPS

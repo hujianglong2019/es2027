@@ -36,9 +36,49 @@ namespace ESportsClub.Club
         private static readonly Lazy<Script> SalaryScript = new(() => LoadScript("SalaryDialogue"));
         private static Script LoadScript(string name) => JsonUtility.FromJson<Script>(
             Resources.Load<TextAsset>("Configuration/LegacyOpening/" + name).text);
-        private static Script ScriptFor(Dialogue dialogue) =>
-            dialogue.Transition is { } mood ? MoodScript(mood, Nickname(dialogue.Member.Draft.PlayerIdentity)) :
-                dialogue.Kind == Concern.Salary ? SalaryScript.Value : AppearanceScript.Value;
+        private Script ScriptFor(Dialogue dialogue) => dialogue.Transition is { } mood
+            ? MoodScript(mood, Nickname(dialogue.Member.Draft.PlayerIdentity))
+            : dialogue.Kind switch
+            {
+                Concern.Salary => SalaryScript.Value,
+                Concern.Teammate => TeammateScript(dialogue),
+                _ => AppearanceScript.Value
+            };
+
+        private Script TeammateScript(Dialogue dialogue)
+        {
+            string sold = league.ContractMarket.LastSoldTeammate(dialogue.ClaimId, dialogue.Day);
+            string requirement = league.ContractMarket.DescribeTeammateClaim(dialogue.ClaimId);
+            string opening = sold.Length == 0 ? $"我对队内阵容不满，我的要求是{requirement}" :
+                $"我非常不满选手{sold}离队，我的要求是{requirement}";
+            string cup = dialogue.CupLevel switch { 1 => "城市杯", 2 => "地区杯", 3 => "洲际杯", _ => "全球杯" };
+            return new Script
+            {
+                start = 1, title = "选手不满", description = "出售队友",
+                nodes = new[]
+                {
+                    Line(1, "player", opening, 2),
+                    new Node
+                    {
+                        id = 2, speaker = "club", text = "",
+                        options = new[] { "我们正在寻找更好的选手加入我们", "他对战队不重要", "下次再谈" },
+                        next = new[] { 3, 4, 5 }
+                    },
+                    Line(3, "player", "好的，希望能尽快补强这个位置的能力", 6),
+                    Line(4, "player", "好吧，希望能证明我们能取得好的成绩，我就不会再有这样的不满了", 7),
+                    Line(5, "player", "好吧，但我真的不希望这样", 8),
+                    Line(6, "hint", $"60 天内补强阵容以满足要求，可解除不满。选手的要求为{requirement}。"),
+                    Line(7, "hint", $"60 天内取得{cup}或更高级别的杯赛冠军，可解除不满。"),
+                    Line(8, "hint", "选手维持不满情绪，继续搁置可能使不满转为愤怒。")
+                }
+            };
+
+            static Node Line(int id, string speaker, string text, int next = 0) => new()
+            {
+                id = id, speaker = speaker, text = text, options = Array.Empty<string>(),
+                next = next == 0 ? Array.Empty<int>() : new[] { next }
+            };
+        }
 
         private static Script MoodScript(LegacyOpeningTeamRelations.MoodTransition transition, string name)
         {
@@ -279,9 +319,12 @@ namespace ESportsClub.Club
                 yield return Speak(currentScript.At(node.next[0]), answer);
             else
             {
-                if (answer >= 0 && (current.Kind == Concern.Salary
-                    ? league.TeamRelations.TryAnswerSalary(current, answer)
-                    : league.TeamRelations.TryAnswerAppearance(current, answer == 0)))
+                if (answer >= 0 && (current.Kind switch
+                {
+                    Concern.Salary => league.TeamRelations.TryAnswerSalary(current, answer),
+                    Concern.Teammate => league.TeamRelations.TryAnswerTeammate(current, answer),
+                    _ => league.TeamRelations.TryAnswerAppearance(current, answer == 0)
+                }))
                     changed();
                 done.gameObject.SetActive(true);
             }

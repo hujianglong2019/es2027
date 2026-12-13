@@ -37,7 +37,7 @@ namespace ESportsClub.Club
 
         internal DateTime CurrentConcernDate => through;
 
-        internal IEnumerable<AppearanceDialogue> PlayerDialogues => AppearanceDialogues.Concat(SalaryDialogues).Concat(MoodDialogues)
+        internal IEnumerable<AppearanceDialogue> PlayerDialogues => AppearanceDialogues.Concat(SalaryDialogues).Concat(TeammateDialogues).Concat(MoodDialogues)
             .OrderByDescending(item => item.Day).ThenByDescending(item => item.Member.Id);
 
         private IEnumerable<AppearanceDialogue> SalaryDialogues => league.AllPlayerMembers
@@ -167,7 +167,8 @@ namespace ESportsClub.Club
             if (!salaryConcerns.TryGetValue(memberId, out var salary) || !salary.Active || !salary.Waiting(through))
                 return null;
             return !players.TryGetValue(memberId, out var other) || !LegacyWaiting(other) ||
-                salary.complainedTicks <= other.appearanceComplaintTicks ? salary : null;
+                salary.complainedTicks <= (other.concern == Concern.Teammate ? other.teammate.startedTicks : other.appearanceComplaintTicks)
+                ? salary : null;
         }
 
         private bool HasUnsettledConcern(int id) =>

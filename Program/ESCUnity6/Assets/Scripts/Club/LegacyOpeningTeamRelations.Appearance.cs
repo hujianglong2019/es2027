@@ -14,10 +14,11 @@ namespace ESportsClub.Club
             internal readonly Concern Kind;
             internal readonly long Salary;
             internal readonly MoodTransition Transition;
+            internal readonly int ClaimId, CupLevel;
 
             internal AppearanceDialogue(Member member, DateTime day, Concern kind = Concern.Appearance, long salary = 0,
-                MoodTransition transition = null) =>
-                (Member, Day, Kind, Salary, Transition) = (member, day, kind, salary, transition);
+                MoodTransition transition = null, int claimId = 0, int cupLevel = 0) =>
+                (Member, Day, Kind, Salary, Transition, ClaimId, CupLevel) = (member, day, kind, salary, transition, claimId, cupLevel);
         }
 
         private const int AppearanceMinimumContractDays = 30;
@@ -85,6 +86,11 @@ namespace ESportsClub.Club
         private void ClearConcern(int memberId, PlayerState player)
         {
             AddMoodTransition(memberId, player.concern, MoodChange.Relieved);
+            if (player.concern == Concern.Teammate)
+            {
+                player.teammate.resolvedTicks = through.Ticks;
+                player.teammate.pending = false;
+            }
             player.concern = Concern.None;
             player.waitingUntilTicks = player.discontentUntilTicks = 0;
             player.salaryDemand = 0;
