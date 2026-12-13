@@ -79,10 +79,12 @@ namespace ESportsClub.Editor
 
             var support = new Fixture(Player(9, 50005), Player(14, 0), otherEnemy: Player(4, 0, slot: 1));
             support.ArrangeAdjacent(Vector2Int.right);
-            support.Place(2, support.GroundCells.First(cell => cell != support.Piece(0).Location && cell != support.Piece(1).Location));
+            support.Place(2, support.GroundCells.First(cell => (support.Piece(0).Location - cell).sqrMagnitude > 3.5f * 3.5f));
             support.Activate(0);
             support.Action(1, 66);
             support.Action(2, 72);
+            Require(!support.Board.GetLegalTalentTargets().Contains(support.Piece(2).Location) &&
+                !support.Board.TryUseTalent(support.Piece(2).Location), "50005 requires an in-range manual target to start the cast.");
             Require(support.Board.TryUseTalent(support.Piece(1).Location) &&
                 support.Board.LastTalent.Targets.Count == 2 && support.Piece(1).ActionValue == 34 &&
                 support.Piece(2).ActionValue == 40 && support.Random.Floats == 2,

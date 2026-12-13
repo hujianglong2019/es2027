@@ -1055,6 +1055,123 @@ namespace ESportsClub.Editor
                     Invoke(preparation, "Hide");
                     Invoke(travel, "Hide");
                     Debug.Log("Original coach relationship passed: dated arena and dormitory visits, reloadable rewards, and original preparation with both NPC talents.");
+
+                    VerifyOtherRelationships(final.Noon, checkpointType, calendarField);
+                    VerifyHighRankRewards(final.Noon, checkpointType, calendarField);
+                }
+
+                void VerifyOtherRelationships(string juneNoon, Type checkpointType, FieldInfo calendarField)
+                {
+                    var visits = new (int Npc, int Day, int Scene, bool Evening)[]
+                    {
+                        (12, 19, 4, false), (13, 21, 6, true), (17, 13, 2, false), (18, 16, 6, false),
+                        (19, 13, 2, false), (20, 14, 2, false), (21, 13, 2, false), (22, 14, 4, false), (26, 15, 14, false)
+                    };
+                    foreach (var visit in visits)
+                    {
+                        File.WriteAllText(path, juneNoon);
+                        career = Reload();
+                        var date = new DateTime(2017, 6, visit.Day);
+                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, visit.Evening ? "evening3:free" : "calendar:noon:free");
+                        if (visit.Npc == 13)
+                        {
+                            string original = File.ReadAllText(path);
+                            Require(Pass("TryStartNpc", visit.Scene, visit.Npc), "The original netbar visit must open below the trait gate.");
+                            bool sawTraitHint = false;
+                            for (int step = 0; Read<bool>(career, "InNpcDialogue") && step < 8; step++)
+                            {
+                                var line = Read<object>(career, "ActiveNpcLine");
+                                sawTraitHint |= (Read<string>(line, "text") ?? "").Contains("等级3");
+                                Require(Pass("Advance", 0), "The original below-threshold route must continue to the trait hint.");
+                                career = Reload();
+                            }
+                            Require(sawTraitHint && !Read<bool>(career, "InNpcDialogue") && Read<DateTime>(career, "Date") == date,
+                                "The netbar visitor must refuse the relationship without consuming the evening below trait level three.");
+
+                            // Restore the same evening with eighteen earlier netbar receipts of ten trait points.
+                            var checkpoint = JsonUtility.FromJson(original, checkpointType);
+                            var calendar = calendarField.GetValue(checkpoint);
+                            int today = Read<int>(career, "CareerDayOffset");
+                            var receiptsField = calendar.GetType().GetField("outingReceipts");
+                            var receiptType = receiptsField.FieldType.GetElementType();
+                            var receipts = Array.CreateInstance(receiptType, 18);
+                            int index = 0;
+                            for (int daysAgo = 19; daysAgo > 0; daysAgo--)
+                            {
+                                if (date.AddDays(-daysAgo).Day == 10)
+                                    continue;
+                                var receipt = Activator.CreateInstance(receiptType);
+                                receiptType.GetField("day").SetValue(receipt, today - daysAgo);
+                                receiptType.GetField("node").SetValue(receipt, "calendar:outing:6:0:30");
+                                receiptType.GetField("amount").SetValue(receipt, 10f);
+                                receipts.SetValue(receipt, index++);
+                            }
+                            receiptsField.SetValue(calendar, receipts);
+                            calendarField.SetValue(checkpoint, calendar);
+                            File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+                            career = Reload();
+                            Require((int)Invoke(career, "OutingTrait", 0) == 180, "The qualified netbar fixture must reach trait level three.");
+                            Debug.Log("Original NPC 13 trait gate passed: below-threshold refusal and qualified saved netbar history.");
+                        }
+                        Require(Pass("TryStartNpc", visit.Scene, visit.Npc) && !Pass("TryStartNpc", visit.Scene, visit.Npc),
+                            $"Relationship visit {visit.Npc} must open in the authored slot and block a duplicate start.");
+                        bool sawReceipt = false;
+                        int lines = 0;
+                        for (; Read<bool>(career, "InNpcDialogue") && lines < 100; lines++)
+                        {
+                            career = Reload();
+                            var line = Read<object>(career, "ActiveNpcLine");
+                            sawReceipt |= (Read<string>(line, "text") ?? "").Contains("关系等级升到 1");
+                            Require(Pass("Advance", 0), $"Relationship visit {visit.Npc} must advance after reload.");
+                        }
+                        career = Reload();
+                        Require(lines > 0 && !Read<bool>(career, "InNpcDialogue") && sawReceipt,
+                            $"Relationship visit {visit.Npc} must reach its level-one reward.");
+                        Debug.Log($"Original relationship visit passed: NPC {visit.Npc}, {date:MM/dd}, scene {visit.Scene}, {lines} reloadable dialogue lines and level-one receipt.");
+                    }
+                }
+
+                void VerifyHighRankRewards(string juneNoon, Type checkpointType, FieldInfo calendarField)
+                {
+                    int[] effects = { 40401011, 40401012, 40401013, 40401014, 40401016, 40401017,
+                        40402011, 40402012, 40402013, 40402015, 40402016, 40403011, 40403013, 40403014,
+                        40403016, 40403017, 40404011, 40404012, 40404015, 40404016 };
+                    File.WriteAllText(path, juneNoon);
+                    career = Reload();
+                    Require(effects.All(effect => !Pass("ResearchEffectUnlocked", effect)),
+                        "The relationship effects start locked in the unmodified June fixture.");
+                    int capacity = Read<int>(career, "ResearchCapacity");
+                    float stress = Read<float>(career, "StressLimit"), spirit = Read<float>(career, "SpiritLimit");
+
+                    // Set known original ranks in a separate test copy to exercise high-rank rewards on reload.
+                    var checkpoint = JsonUtility.FromJson(juneNoon, checkpointType);
+                    var calendar = calendarField.GetValue(checkpoint);
+                    var coachField = calendar.GetType().GetField("coach");
+                    var coach = coachField.GetValue(calendar);
+                    coach.GetType().GetField("relationLevel").SetValue(coach, 7);
+                    coachField.SetValue(calendar, coach);
+                    var ranks = new (int Npc, int Rank)[] { (12, 10), (13, 7), (15, 10), (17, 10), (18, 7),
+                        (19, 10), (20, 10), (21, 10), (22, 6), (26, 4) };
+                    var relationsField = calendar.GetType().GetField("npcRelations");
+                    var relationType = relationsField.FieldType.GetElementType();
+                    var relations = Array.CreateInstance(relationType, ranks.Length);
+                    for (int index = 0; index < ranks.Length; index++)
+                    {
+                        var relation = Activator.CreateInstance(relationType);
+                        relationType.GetField("npc").SetValue(relation, ranks[index].Npc);
+                        relationType.GetField("level").SetValue(relation, ranks[index].Rank);
+                        relations.SetValue(relation, index);
+                    }
+                    relationsField.SetValue(calendar, relations);
+                    calendarField.SetValue(checkpoint, calendar);
+                    File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+                    career = Reload();
+                    Require(effects.All(effect => Pass("ResearchEffectUnlocked", effect)) &&
+                        Read<int>(career, "ResearchCapacity") == capacity + 11 &&
+                        Mathf.Approximately(Read<float>(career, "StressLimit"), stress + 32) &&
+                        Mathf.Approximately(Read<float>(career, "SpiritLimit"), spirit + 34),
+                        "Original high-rank relations must unlock their effects and sum all authored capacity, stress, and spirit awards.");
+                    Debug.Log($"Original high-rank reward fixture passed: {effects.Length} research effects, 11 technique slots, 32 stress limit, and 34 spirit limit.");
                 }
                 string CurrentAction() => Read<string>(Read<object>(career, "Node"), "action");
                 bool Pass(string method, params object[] args) => (bool)Invoke(career, method, args);

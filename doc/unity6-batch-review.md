@@ -25,7 +25,13 @@
 | 存档升级与失败恢复 | 旧经理档首次覆盖保留原始内容，后续变更保留备份。两轮隔离包生成三份与输入逐字节相同的旧选手档备份。当前格式的 LG 档继续写入原槽。Play Mode 通过写锁重试、损坏档拒绝、恢复旧副本、自动存档及回到已加载的经理档 |
 | 尚待实点 | B6 常规包选手登记、标题续玩和完整 6 月赛程，FPS 粒子与扬声器，F2 的分辨率与简体中文实屏检查。桌面连接多次返回 `Transport closed` |
 
-常规包回归用后台窗口。两套隔离包加载了与常规包相同的游戏内容，并通过 Unity 界面射线检测执行操作。登记文字的实际渲染尺寸可在证据包两个 `Preview-new.log` 内查看。发布标签仍待 B6 桌面验收。E1 未结事项见[选手生涯](modules/player-career.md#待迁移)。
+常规包回归用后台窗口。两套隔离包加载了与常规包相同的游戏内容，并通过 Unity 界面射线检测执行操作。登记文字的实际渲染尺寸可在证据包两个 `Preview-new.log` 内查看。发布标签仍待 B6 桌面验收。
+
+## 选手关系迁移专项
+
+代码提交 `aaae69d` 已通过 25 项关系天赋的实际棋盘施放，以及宿舍和城市赛场的对话、奖励、读档与赛前选择。另用原版发行数据复查了三种结局对白的菜单出口，并重新提取关系与天赋数据，所得两个 JSON 的 SHA-256 与 Git 版本一致。[关系奖励与玩法](modules/player-career.md#关系等级奖励与高阶天赋) · [原版结局范围](modules/player-career.md#第-1-章结局范围)
+
+证据包 `Program/ESCUnity6/Builds/RelationProgress-20261213-205446/ES2027-NPC-Rewards-Evidence-aaae69d.zip`，SHA-256 为 `dfd4b2e9cf9ad36f804411d8add1deea7449a00aeb6d49e235fe61c85f9251b2`。包内含 `combat/Talents.log`、`career/Calendar.log`、原版结局核对输出、两份提取数据以及逐文件校验清单。对应 Unity 入口为 `LegacyCareerChessTalentValidation.Run` 和 `LegacyPlayerCareerCalendarValidation.Run`。后者在 Play Mode 完成后自行退出。
 
 ## 存档与程序回退
 

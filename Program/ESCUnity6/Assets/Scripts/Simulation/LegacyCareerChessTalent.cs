@@ -136,7 +136,8 @@ namespace ESportsClub.Simulation
                 TalentTarget.Self => caster == target,
                 // TalentTargetCount.All bypasses the authored range and includes the caster.
                 TalentTarget.AllAllies => target.Side == caster.Side,
-                TalentTarget.AllEnemies => target.Side != caster.Side,
+                TalentTarget.AllEnemies => target.Side != caster.Side &&
+                    (talent.Relation == null || !caster.Participant.IsManual || (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range),
                 TalentTarget.Enemy or TalentTarget.EnemyArea => target.Side != caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
                 TalentTarget.Ally => target.Side == caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
                 TalentTarget.Any => (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,

@@ -90,6 +90,7 @@ namespace ESportsClub.Club
                     plan.gameObject.SetActive(true);
                     stamina.text = $"{state.Stamina}/";
                     TextAt(plan, "Left/StressText/StressCurrent").text = $"{state.Stress:0.#}/";
+                    TextAt(plan, "Left/StressText/StressCurrent/StressLimit").text = $"{state.StressLimit:0.#}";
                     BindPlans(state.AvailableCareerTrainingPlans);
                     break;
                 case "TrainingHero":
@@ -182,7 +183,6 @@ namespace ESportsClub.Club
             TextAt(plan, "Left/StressText").text = "当前压力 / 上限";
             TextAt(plan, "Left/StaminaText/StaminaCurrent/StaminaLimit").text = LegacyPlayerCareer.Original.startingStamina.ToString();
             TextAt(plan, "Left/StressText/StressCurrent").text = "0/";
-            TextAt(plan, "Left/StressText/StressCurrent/StressLimit").text = LegacyPlayerCareer.PlayerStressLimit.ToString("0.#");
             plan.Find("Left/Sort").gameObject.SetActive(false);
             var info = plan.Find("Right/Detail");
             TextAt(info, "Exp/Info").text = "选手经验";
