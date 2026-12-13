@@ -64,6 +64,7 @@ namespace ESportsClub.Simulation
             if (activeIndex >= 0 || IsComplete)
                 return false;
 
+            TrackCommand(CommandKind.Advance, seconds: deltaSeconds);
             if (actorCursor == 0)
                 UpdateTower(deltaSeconds);
             if (IsComplete)
@@ -118,6 +119,7 @@ namespace ESportsClub.Simulation
             if (path.Length == 0)
                 return false;
             Actor actor = actors[activeIndex];
+            TrackCommand(CommandKind.Move, destination);
             actor.Location = destination;
             actor.MoveRemaining = actor.Participant.IsManual ? 0 : actor.MoveRemaining - (path.Length - 1);
             CheckForOutcome();
@@ -132,6 +134,7 @@ namespace ESportsClub.Simulation
             if (!CanUndoMove)
                 return false;
             Actor actor = actors[activeIndex];
+            TrackCommand(CommandKind.Undo);
             actor.Location = actor.TurnOrigin;
             actor.MoveRemaining = actor.Participant.MoveRange;
             return true;
@@ -142,6 +145,7 @@ namespace ESportsClub.Simulation
             if (activeIndex < 0 || IsComplete)
                 return false;
 
+            TrackCommand(CommandKind.Wait);
             FinishTurn(actors[activeIndex].Participant.Judgement / 5);
             CheckForOutcome();
             return true;

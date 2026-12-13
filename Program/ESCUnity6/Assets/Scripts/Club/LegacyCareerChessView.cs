@@ -19,7 +19,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root, viewport, progress, healthContainer;
         private readonly RectTransform turnBadge;
         private readonly GameObject actionPanel;
-        private readonly Button move, attack, talent, undo, wait, finish;
+        private readonly Button move, attack, talent, undo, wait, finish, save;
         private readonly Text talentName, talentCost;
         private readonly Image talentIcon;
         private LegacyCareerChessTalentUse lastTalent;
@@ -33,7 +33,7 @@ namespace ESportsClub.Club
         private IReadOnlyList<Vector2Int> targets = Array.Empty<Vector2Int>();
         private string[] teamNames;
         private Func<int, int, string> memberName;
-        private Action onChanged;
+        private Action onChanged, onSave;
         private float nextAutoAt;
         private Selection selection;
         private Vector2Int? hovered;
@@ -116,6 +116,9 @@ namespace ESportsClub.Club
                     if (board?.Outcome != null)
                         close();
                 });
+            save = AddButton("Save Player Career Chess Progress", root, font, "保存并返回",
+                new Vector2(.035f, .05f), new Vector2(.23f, .113f), () => onSave?.Invoke());
+            save.gameObject.SetActive(false);
             teams = Label("Player Career Chess Teams", root, font, "", 23, new Vector2(.27f, .928f), new Vector2(.73f, .982f));
             teams.supportRichText = false;
             lastAction = Label("Player Career Chess Action", root, font, "", 22, new Vector2(.25f, .125f), new Vector2(.75f, .173f));
@@ -176,6 +179,12 @@ namespace ESportsClub.Club
             teams.text = $"{blueName}    vs    {redName}";
             RenderFrame();
             RefreshTargets();
+        }
+
+        internal void SetSaveAction(Action action)
+        {
+            onSave = action;
+            save.gameObject.SetActive(action != null);
         }
 
         internal void Hide()
@@ -336,6 +345,7 @@ namespace ESportsClub.Club
         {
             var active = frame.ActivePiece;
             bool complete = board.Outcome != null;
+            save.interactable = !complete;
             bool manual = !complete && active?.Participant.IsManual == true;
             actionPanel.SetActive(manual);
             if (manual)

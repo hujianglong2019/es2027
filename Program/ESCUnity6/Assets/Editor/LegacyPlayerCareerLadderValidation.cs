@@ -89,7 +89,7 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(host, "OpenPlayerCareer");
                 var view = ReadRegionalCup(host, "playerCareer");
                 Open();
-                Click("Open Player Career Ladder Goals");
+                OpenLadder();
                 Require(Visible("Original Player Career Evening Ladder") && Value<int>("LadderScore") == 2000,
                     "An older checkpoint must open the original ladder with its original starting rank.");
                 int initialStamina = Value<int>("Stamina");
@@ -157,7 +157,7 @@ namespace ESportsClub.Editor
                 Require(Value<int>("LadderScore") == 2000 + points && File.ReadAllText(file) == confirmed,
                     "The settled balance must survive loading without any rewrite.");
 
-                Click("Open Player Career Ladder Goals");
+                OpenLadder();
                 Click("Start Player Career Ladder");
                 Click("Select Player Career Ladder Hero 1");
                 Click("Confirm Player Career Ladder Hero");
@@ -176,7 +176,76 @@ namespace ESportsClub.Editor
                     .SequenceEqual(pieces.Select(piece => (piece.Participant.HeroId, piece.Location))) &&
                     Value<int>("Stamina") == initialStamina - 10,
                     "Reloading a live board must reconstruct the same offer, starting positions and uncharged cost.");
-                Debug.Log($"Original career ladder Play Mode passed. Board winner side {outcome.WinnerSide}, score change {points}, result and manual restart preserved.");
+                // Save an actual action phase rather than a freshly created encounter.
+                for (int step = 0; step < 1000 && (restarted.Capture().ActivePiece?.Participant.IsManual != true ||
+                    restarted.GetLegalMoves().Count == 0); step++)
+                    Followup(restarted);
+                Require(restarted.Capture().ActivePiece?.Participant.IsManual == true &&
+                    restarted.TryMove(restarted.GetLegalMoves().First()) && restarted.CanUndoMove,
+                    "The resumption fixture must include a genuine, undoable player move.");
+                var storedFrame = restarted.Capture();
+                var targets = restarted.GetLegalAttackTargets().ToArray();
+                var talents = restarted.GetLegalTalentTargets().ToArray();
+                Click("Save Player Career Chess Progress");
+                string duringBattle = File.ReadAllText(file);
+                Require(duringBattle.Contains("\"replayVersion\":1") && !Visible("Original Player Career Chess"),
+                    "The board save action must write the in-progress journal and return to the career.");
+                Open();
+                EnsureOpen();
+                var resumed = (LegacyCareerChessBoard)ReadRegionalCup(ReadRegionalCup(view, "eveningLadder"), "board");
+                var resumedFrame = resumed.Capture();
+                Require(resumedFrame.Map == storedFrame.Map && resumedFrame.Formation == storedFrame.Formation &&
+                    resumedFrame.Turn == storedFrame.Turn && resumedFrame.ActiveIndex == storedFrame.ActiveIndex &&
+                    resumedFrame.Tiles.SequenceEqual(storedFrame.Tiles) &&
+                    PieceState(resumedFrame).SequenceEqual(PieceState(storedFrame)) && resumed.CanUndoMove &&
+                    resumed.GetLegalAttackTargets().SequenceEqual(targets) && resumed.GetLegalTalentTargets().SequenceEqual(talents) &&
+                    Value<int>("Stamina") == initialStamina - 10,
+                    "A loaded move must preserve terrain, turn, range, health, action and undo without charging another encounter.");
+
+                Require(restarted.TryUndoMove() && resumed.TryUndoMove(), "Both boards must be able to undo the saved move.");
+                for (int step = 0; step < 5000 && !restarted.IsComplete && !resumed.IsComplete; step++)
+                {
+                    Followup(restarted);
+                    Followup(resumed);
+                }
+                Require(restarted.Outcome != null && resumed.Outcome != null &&
+                    restarted.Outcome.WinnerSide == resumed.Outcome.WinnerSide &&
+                    PieceState(restarted.Capture()).SequenceEqual(PieceState(resumed.Capture())),
+                    "Equal commands after the save must produce the same terminal result and state.");
+                Debug.Log($"Original career ladder Play Mode passed. Board winner side {outcome.WinnerSide}, score change {points}, saved manual move and deterministic outcome.");
+
+                static IEnumerable<(int Hero, Vector2Int Cell, int Moves, int Turns, float Action, float Hp, float Spirit, float Stress)>
+                    PieceState(LegacyCareerChessFrame frame) => frame.Pieces.Select(piece =>
+                        (piece.Participant.HeroId, piece.Location, piece.MovesRemaining, piece.TurnsTaken, piece.ActionValue,
+                            piece.Health, piece.Spirit, piece.Stress));
+
+                static void Followup(LegacyCareerChessBoard chess)
+                {
+                    var frame = chess.Capture();
+                    var active = frame.ActivePiece;
+                    if (active == null)
+                    {
+                        chess.Advance(.25f);
+                        return;
+                    }
+                    if (!active.Participant.IsManual)
+                    {
+                        chess.TryAutoTurn();
+                        return;
+                    }
+                    var attacks = chess.GetLegalAttackTargets();
+                    if (attacks.Count > 0)
+                    {
+                        chess.TryAttack(attacks[0]);
+                        return;
+                    }
+                    var enemy = frame.Pieces.Where(piece => piece.Side != active.Side && piece.IsAlive)
+                        .OrderBy(piece => (piece.Location - active.Location).sqrMagnitude).FirstOrDefault();
+                    var moves = chess.GetLegalMoves();
+                    if (enemy != null && moves.Count > 0)
+                        chess.TryMove(moves.OrderBy(cell => (cell - enemy.Location).sqrMagnitude).First());
+                    chess.EndTurn();
+                }
 
                 object Career() => ReadRegionalCup(view, "career");
                 T Value<T>(string property) => (T)ReadRegionalCup(Career(), property);
@@ -213,8 +282,15 @@ namespace ESportsClub.Editor
                 }
                 void EnsureOpen()
                 {
-                    if (Visible("Open Player Career Ladder Goals"))
-                        Click("Open Player Career Ladder Goals");
+                    if (!Visible("Original Player Career Evening Ladder") && Visible("Open Player Career Evening Coach"))
+                        OpenLadder();
+                }
+                void OpenLadder()
+                {
+                    if (Visible("Open Player Career Evening Coach"))
+                        Click("Open Player Career Evening Coach");
+                    Click("Player Career Coach Choice 2");
+                    Click("Advance Player Career Coach Dialogue");
                 }
             }
             finally

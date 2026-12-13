@@ -134,6 +134,7 @@ namespace ESportsClub.Simulation
             if (defender == null || !CanTarget(attacker, defender, attacker.Location))
                 return false;
 
+            TrackCommand(CommandKind.Attack, target);
             var attack = attacker.Participant.Combat.Attack;
             ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.BeforeAttack);
             bool hit = (float)random.NextDouble() <= attack.success;
@@ -166,6 +167,7 @@ namespace ESportsClub.Simulation
         {
             if (GetRetreatBlocker(side) != LegacyCareerChessRetreatBlocker.None)
                 return false;
+            TrackCommand(CommandKind.Retreat, new Vector2Int(side, 0));
             EndEncounter(1 - side, true);
             return true;
         }

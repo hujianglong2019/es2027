@@ -22,6 +22,8 @@ namespace ESportsClub.Club
         private readonly Button start, close;
         private readonly RectTransform host;
         private readonly Font font;
+        private readonly Action leaveLadder;
+        private readonly Button saveAutomatic;
         private readonly LegacyPlayerCareerTrainingHeroes heroes;
         private LegacyPlayerCareerLadderResultView result;
         private LegacyCareerChessView chess;
@@ -34,6 +36,7 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose)
         {
             this.font = font;
+            leaveLadder = onClose;
             host = Rect("Player Career Ladder", parent, Vector2.zero, Vector2.one);
             root = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/evening_ladder"), host, false);
             root.name = "Original Player Career Evening Ladder";
@@ -92,6 +95,8 @@ namespace ESportsClub.Club
             running = modal.gameObject;
             automatic = Label("Playing Player Career Ladder Automatically", modal, font, "天梯训练进行中……",
                 32, new Vector2(.1f, .40f), new Vector2(.9f, .60f), TextAnchor.MiddleCenter);
+            saveAutomatic = LegacyOpeningBusinessView.AddButton("Save Automatic Ladder Progress", modal, font, "保存并返回",
+                new Vector2(.39f, .31f), new Vector2(.61f, .39f), SaveAndReturn);
             modal.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(_ => UpdateBattle(), null, null, null);
             var retry = Rect("Player Career Ladder Save Error", host, Vector2.zero, Vector2.one);
             saveRetry = retry.gameObject;
@@ -233,12 +238,31 @@ namespace ESportsClub.Club
             autoplay = control == LegacyPlayerCareer.LadderControl.Automatic;
             running.SetActive(true);
             automatic.gameObject.SetActive(autoplay);
+            saveAutomatic.gameObject.SetActive(autoplay);
             if (autoplay)
                 return;
             chess ??= new LegacyCareerChessView(host, font, CompleteBoard);
+            chess.SetSaveAction(SaveAndReturn);
             var pieces = board.Capture().Pieces;
             chess.Show(board, "蓝方", "红方", (side, id) => id == 0 ? career.PlayerNickname :
                 Positions[pieces.First(piece => piece.Side == side && piece.Participant.MemberId == id).Participant.Position], CompleteBoard);
+        }
+
+        private void SaveAndReturn()
+        {
+            try
+            {
+                if (!career.TrySaveLadderProgress())
+                    return;
+                Hide();
+                leaveLadder();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                running.SetActive(false);
+                chess?.Hide();
+                OfferSaveRetry(SaveAndReturn);
+            }
         }
 
         private void UpdateBattle()

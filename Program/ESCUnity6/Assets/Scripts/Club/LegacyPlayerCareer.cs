@@ -300,7 +300,7 @@ namespace ESportsClub.Club
         {
             string json = File.ReadAllText(path);
             var data = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(json);
-            if (!LegacyPlayerCareer.CanResume(data))
+            if (!LegacyPlayerCareer.CanResume(data) || !LegacyPlayerCareer.CanRestoreSavedLadder(data))
                 throw new InvalidDataException("Invalid player career checkpoint.");
             previous = json;
             return data;

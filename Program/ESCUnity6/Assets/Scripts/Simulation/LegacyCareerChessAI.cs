@@ -13,7 +13,21 @@ namespace ESportsClub.Simulation
             Actor actor = actors[activeIndex];
             if (actor.Participant.IsManual)
                 return false;
+            TrackCommand(CommandKind.Automatic);
+            bool wasSimulating = simulatingCommand;
+            simulatingCommand = true;
+            try
+            {
+                return CompleteAutomaticTurn(actor);
+            }
+            finally
+            {
+                simulatingCommand = wasSimulating;
+            }
+        }
 
+        private bool CompleteAutomaticTurn(Actor actor)
+        {
             if (TryAutoOffense(actor))
                 return true;
             if (!HasSurvivors(1 - actor.Side))

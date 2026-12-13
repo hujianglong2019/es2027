@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
@@ -36,6 +37,8 @@ namespace ESportsClub.Club
             public LadderAttempt attempt;
             public LadderReceipt result;
             public LadderReceipt[] history;
+            public int replayVersion;
+            public LegacyCareerChessBoard.Command[] commands;
         }
 
         private static readonly int[] LadderThresholds = { 0, 3001, 4001, 5001, 6001, 7001 };
@@ -97,11 +100,35 @@ namespace ESportsClub.Club
                 next.ladder.attempt = attempt;
                 Commit(next, Node.id);
             }
+            var board = BuildLadderBoard(attempt, current.ladder.commands, out ladderRandom);
+            if (board == null)
+                throw new InvalidDataException("The saved ladder commands do not match the encounter.");
+            return ladderBoard = board;
+        }
+
+        private LegacyCareerChessBoard BuildLadderBoard(LadderAttempt attempt, LegacyCareerChessBoard.Command[] commands,
+            out LegacyMobaRandom random)
+        {
             var matchmaking = new LegacyMobaRandom(attempt.seed);
             matchmaking.Next(); // The offer has already drawn the encounter type.
-            ladderRandom = new LegacyMobaRandom(matchmaking.Next());
-            var input = CreateLadderInput(attempt, matchmaking, ladderRandom);
-            return ladderBoard = new LegacyCareerChessBoard(ladderRandom, input);
+            random = new LegacyMobaRandom(matchmaking.Next());
+            var input = CreateLadderInput(attempt, matchmaking, random);
+            var board = new LegacyCareerChessBoard(random, input);
+            return board.BeginRecording(commands) && !board.IsComplete ? board : null;
+        }
+
+        internal bool TrySaveLadderProgress()
+        {
+            if (ladderBoard == null || ladderBoard.IsComplete || PendingLadderResult.HasValue)
+                return false;
+            var commands = ladderBoard.CaptureCommands();
+            if (commands.Length > LegacyCareerChessBoard.CommandLimit)
+                throw new IOException("The ladder command journal exceeds the saved encounter format.");
+            var next = current;
+            next.ladder.replayVersion = commands.Length == 0 ? 0 : LegacyCareerChessBoard.CommandVersion;
+            next.ladder.commands = commands;
+            Commit(next, Node.id);
+            return true;
         }
 
         internal bool TryRecordLadderResult(LegacyCareerChessBoard board)
@@ -126,6 +153,8 @@ namespace ESportsClub.Club
                 };
             }
             next.ladder.result = ladderReceipt.Value;
+            next.ladder.replayVersion = 0;
+            next.ladder.commands = null;
             Commit(next, Node.id);
             ladderReceipt = null;
             return true;
@@ -148,6 +177,14 @@ namespace ESportsClub.Club
             .Where((_, index) => (flags & (1 << index)) != 0)
             .SelectMany(goal => goal.rewards);
 
+        internal static bool CanRestoreSavedLadder(Checkpoint save)
+        {
+            if (save.ladder.commands is not { Length: > 0 } commands)
+                return true;
+            var model = new LegacyPlayerCareer(null) { current = save };
+            return model.BuildLadderBoard(save.ladder.attempt, commands, out _) != null;
+        }
+
         private static LadderBattleKind BattleKind(int seed) => (LadderBattleKind)Roll(new LegacyMobaRandom(seed), 1, 5);
         private static int Score(IEnumerable<LadderReceipt> results) => (results ?? Enumerable.Empty<LadderReceipt>())
             .Aggregate(Original.ladderScore, (score, result) => Math.Max(0, score + result.points));
@@ -161,6 +198,11 @@ namespace ESportsClub.Club
         {
             var ladder = save.ladder;
             var history = ladder.history ?? Array.Empty<LadderReceipt>();
+            var commands = ladder.commands ?? Array.Empty<LegacyCareerChessBoard.Command>();
+            if (commands.Length == 0 ? ladder.replayVersion != 0 :
+                ladder.replayVersion != LegacyCareerChessBoard.CommandVersion || commands.Length > LegacyCareerChessBoard.CommandLimit ||
+                ladder.attempt.control == LadderControl.None || ladder.result.hero != 0 || commands.Any(command => !command.Valid))
+                return false;
             if (ladder.attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt)) && history.Length == 0)
                 return true;
             bool trainedToday = save.calendar.dayOffset > 0 ? save.calendar.training.charged : save.morningTraining.charged;

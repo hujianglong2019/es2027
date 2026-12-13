@@ -112,8 +112,11 @@ namespace ESportsClub.Simulation
                 return false;
             Actor caster = actors[activeIndex];
             Actor target = Occupant(cell);
-            return target != null && HasTalentBudget(caster, talent) &&
+            bool used = target != null && HasTalentBudget(caster, talent) &&
                 CanTalentTarget(caster, target, caster.Location, talent) && LaunchTalent(caster, target, talent);
+            if (used)
+                TrackCommand(CommandKind.Talent, cell);
+            return used;
         }
 
         private static bool HasTalentBudget(Actor caster, Talent talent) =>
