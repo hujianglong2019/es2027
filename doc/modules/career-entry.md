@@ -30,3 +30,8 @@ Windows 发布版先播放原 `UISplash` 工作室动画和 `UIStartGame` 平台
 - `LegacyManagerPauseSaveValidation.Run` 用真实临时文件和鼠标射线验证命名、覆盖、取消、损坏档保护、载入和删除。
 - `LegacyManagerPauseSaveValidation.RunAutosave` 验证实际日推进、自动档与手动档独立、以及标题继续后保留恢复进度。
 - `LegacyTitleSettingsValidation.Run` 验证设置确认、取消、真实经理 HUD 刷新和六档保存周期。
+
+
+## 经理开档组合
+
+专项覆盖中国开档下 MOBA、FPS 各三档初始资金，共 6 种当前支持的组合。每种组合生成五名首发，完成 1 月 22 日首场友谊赛，并从存档恢复对阵、胜方、注册顺序和余额。三档余额分别为 100,000、300,000 和 600,000。[开档矩阵专项](../../Program/ESCUnity6/Assets/Editor/LegacyOpeningManagerStartMatrixValidation.cs)

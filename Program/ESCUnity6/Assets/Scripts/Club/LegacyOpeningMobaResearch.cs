@@ -96,7 +96,10 @@ namespace ESportsClub.Club
             return league.Communication.HeroUnderstanding(memberId, target) < Cost(level) ? "英雄理解不足。" : "";
         }
 
-        internal bool TryStart(int memberId, int target, string type, int level, DateTime day, out string error)
+        internal bool TryStart(int memberId, int target, string type, int level, DateTime day, out string error) =>
+            TryStartWithCoach(memberId, target, type, level, day, null, out error);
+
+        internal bool TryStartWithCoach(int memberId, int target, string type, int level, DateTime day, int? coachId, out string error)
         {
             error = StartBlocker(memberId, target, type, level);
             if (error.Length != 0 || day.Date < latest)
@@ -106,7 +109,7 @@ namespace ESportsClub.Club
             var effects = Original.Value.Effects[type];
             var random = For(id, day.Date, memberId);
             var member = FindMember(memberId);
-            var coach = league.CoachesOn(day).FirstOrDefault().Staff;
+            var coach = league.CoachesOn(day).FirstOrDefault(item => !coachId.HasValue || item.Staff.Id == coachId).Staff;
             if (coach == null)
             {
                 error = "需要在任教练指导。";

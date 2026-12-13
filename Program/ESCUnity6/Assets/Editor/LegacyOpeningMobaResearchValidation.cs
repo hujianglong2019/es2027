@@ -55,7 +55,11 @@ namespace ESportsClub.Editor
             int earned = Understanding(league, memberId, target);
             Require(earned >= 10, "Actual joint training supplies the research balance.");
 
-            Require((bool)Invoke(model, "TryStart", memberId, target, skillType, 1, start, null) &&
+            int coachId = league.Coach.Value.Staff.Id;
+            Require(!(bool)Invoke(model, "TryStartWithCoach", memberId, target, skillType, 1, start, int.MaxValue, null) &&
+                Understanding(league, memberId, target) == earned,
+                "An unavailable selected coach cannot consume understanding.");
+            Require((bool)Invoke(model, "TryStartWithCoach", memberId, target, skillType, 1, start, coachId, null) &&
                 Understanding(league, memberId, target) == earned - 10,
                 "Starting consumes 10 actual hero understanding once.");
             Require(!(bool)Invoke(model, "TryStart", memberId, target, skillType, 1, start, null) &&
@@ -66,6 +70,7 @@ namespace ESportsClub.Editor
             object project = Entries(model, "Projects").Single();
             DateTime due = start.AddDays(3);
             Require(Read<DateTime>(project, "DueOn") == due && Read(project, "Status").ToString() == "Running" &&
+                Read<int>(project, "CoachId") == coachId &&
                 Understanding(league, memberId, target) == earned - 10,
                 "Career save preserves paid project, scheduled finish and actual understanding.");
             Invoke(model, "AdvanceThrough", due.AddDays(-1));
@@ -206,6 +211,11 @@ namespace ESportsClub.Editor
                 yield return null;
                 Require(Read<DateTime>(home, "CurrentDate") == due && Read<bool>(model, "HasPending"),
                     "The original calendar must pause on the completed research report.");
+                var mailbox = Field<LegacyOpeningMailbox>(home, "mailbox");
+                var playerCategory = (int)typeof(LegacyOpeningMailbox).GetField("PlayerCategory",
+                    BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+                Field<UnityEngine.UI.Dropdown>(mailbox, "category").value = playerCategory;
+                yield return null;
                 Click("View MOBA Research From Mail");
 
                 var blocker = (string)Invoke(model, "LearnBlocker", Read<int>(project, "Id"));

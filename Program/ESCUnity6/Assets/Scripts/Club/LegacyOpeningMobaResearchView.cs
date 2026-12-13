@@ -24,7 +24,7 @@ namespace ESportsClub.Club
         private readonly Action close;
         private readonly RectTransform form, results;
         private readonly Text memberLabel, formInfo, resultInfo, mastered, feedback;
-        private readonly Button start, learn, discard, forget, priorTarget, nextTarget, priorProject, nextProject;
+        private readonly Button start, switchCoach, learn, discard, forget, priorTarget, nextTarget, priorProject, nextProject;
         private readonly Button[] targetRows = new Button[8], levelRows = new Button[5], typeRows = new Button[4];
         private readonly Button[] skillRows = new Button[4], tabs = new Button[2];
         private LegacyOpeningLeague league;
@@ -33,6 +33,8 @@ namespace ESportsClub.Club
         private int[] targets;
         private string[] types;
         private Research.Project[] projects;
+        private LegacyOpeningStaff.Appointment[] coaches;
+        private int coachIndex;
         private int memberIndex, page, target, level, typeIndex, projectIndex, skillPage, selectedSkill;
         private bool showingResults, confirmForget, confirmDiscard;
 
@@ -91,6 +93,7 @@ namespace ESportsClub.Club
                 typeRows[i] = ButtonAt($"Research Type {i}", form, "", x, y, x + 0.255f, y + 0.10f,
                     () => { typeIndex = index; ResetConfirmation(); Refresh(); });
             }
+            switchCoach = ButtonAt("Select MOBA Research Coach", form, "换教练", 0.41f, 0.043f, 0.585f, 0.145f, ChangeCoach);
             start = ButtonAt("Start MOBA Research", form, "开始研发", 0.60f, 0.043f, 0.955f, 0.145f, Start);
 
             resultInfo = Line("Research Project Details", results, "", 21, 0.06f, 0.36f, 0.94f, 0.97f);
@@ -132,7 +135,7 @@ namespace ESportsClub.Club
             targets = Enumerable.Range(1, 6).Select(role => -role)
                 .Concat(league.DevelopmentRules.Champions.Select(hero => hero.Id)).ToArray();
             target = targets[0];
-            page = skillPage = projectIndex = 0;
+            page = skillPage = projectIndex = coachIndex = 0;
             typeIndex = selectedSkill = -1;
             level = 1;
             showingResults = projectId.HasValue;
@@ -169,7 +172,10 @@ namespace ESportsClub.Club
         private void RefreshForm(Member member)
         {
             int days = Research.Days(level), cost = Research.Cost(level);
-            string coach = league.CoachesOn(day).FirstOrDefault().Staff?.Name ?? "尚无教练";
+            coaches = league.CoachesOn(day).ToArray();
+            coachIndex = Math.Clamp(coachIndex, 0, Math.Max(0, coaches.Length - 1));
+            string coach = coaches.Length == 0 ? "尚无教练" : coaches[coachIndex].Staff.Name;
+            switchCoach.gameObject.SetActive(coaches.Length > 1);
             formInfo.text = $"{TargetName(target)}\n{league.Communication.HeroUnderstanding(member.Id, target)} 理解可用 · 消耗 {cost}\n{days} 天 · {Research.RequiredStars(level):0.#} 星门槛\n指导教练 {coach}";
             for (int i = 0; i < targetRows.Length; i++)
             {
@@ -286,9 +292,20 @@ namespace ESportsClub.Club
             Refresh();
         }
 
+        private void ChangeCoach()
+        {
+            if (coaches.Length <= 1)
+                return;
+            coachIndex = (coachIndex + 1) % coaches.Length;
+            Refresh();
+        }
+
         private void Start()
         {
-            if (!league.MobaResearch.TryStart(CurrentMember.Id, target, types[typeIndex], level, day, out string error))
+            if (coaches.Length == 0 || typeIndex < 0 || typeIndex >= types.Length)
+                return;
+            if (!league.MobaResearch.TryStartWithCoach(CurrentMember.Id, target, types[typeIndex], level, day,
+                coaches[coachIndex].Staff.Id, out string error))
             {
                 feedback.text = error;
                 return;
