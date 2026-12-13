@@ -67,6 +67,8 @@ namespace ESportsClub.Club
                 foreach (var reserve in dismissed)
                     Scouting.OnTransferred(reserve.Id, null);
             }
+            if (dismissed.Count != 0)
+                ReleaseAiReserves(teamId, day.Date, dismissed);
         }
     }
 }

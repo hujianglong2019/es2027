@@ -3,9 +3,21 @@ using System.Collections;
 using System.Linq;
 using ESportsClub.Club;
 using UnityEngine;
+using UnityEditor;
 
 namespace ESportsClub.Editor
 {
+    public static class LegacyOpeningAiDismissalValidation
+    {
+        [MenuItem("Tools/ESports Club/Validate AI Dismissed Free Agents")]
+        public static void Run()
+        {
+            LegacyOpeningRegularSeasonValidation.ValidateAiPublicRecruitment();
+            LegacyOpeningRegularSeasonValidation.ValidateAiHiddenDailyAndClosingRegeneration();
+            LegacyOpeningRegularSeasonValidation.ValidateAiDismissedFreeAgents();
+        }
+    }
+
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
         public static void ValidateAiPublicRecruitment()
@@ -19,6 +31,79 @@ namespace ESportsClub.Editor
         {
             ValidateAiDailyHiddenRecruitment();
             ValidateAiClosingRegeneration();
+        }
+
+        internal static void ValidateAiDismissedFreeAgents()
+        {
+            var league = CreateLeague();
+            var market = RetireProperty(league, "Recruitment");
+            DateTime day = league.OpeningDate.AddDays(1);
+            int grade = (int)InvokeRetirement(league, "PublicMarketGrade", day);
+            var player = (LegacyOpeningLeague.LeagueTeam)RetireProperty(league, "PlayerTeam");
+            var club = league.Teams.Where(team => team.Id != player.Id)
+                .OrderByDescending(team => team.Members.Count).First();
+            var sourceType = typeof(LegacyOpeningLeague).GetNestedType("AiFreeAgentSource",
+                System.Reflection.BindingFlags.NonPublic);
+            var publicDaily = Enum.Parse(sourceType, "PublicDaily");
+            object[] Dismissals(LegacyOpeningLeague current, DateTime date) =>
+                RegionalCupItems(InvokeRetirement(current, "DismissedFreeAgents", date));
+            LegacyOpeningLeague.LeagueMember ReleasedMember(object departure) =>
+                (LegacyOpeningLeague.LeagueMember)DialogueField(departure, "Member");
+
+            for (int purchase = 0; purchase < 7 && Dismissals(league, day).Length == 0; purchase++)
+            {
+                var candidate = AiMorningMarket(market, day, grade).First();
+                InvokeRetirement(league, "SignPublicAiCandidate", club.Id, 0, candidate, day, grade, publicDaily);
+                InvokeRetirement(market, "FinishAiMarketDay", day);
+                day = day.AddDays(1);
+            }
+            var release = Dismissals(league, day).Single();
+            var released = ReleasedMember(release);
+            Require(released.TeamId == 0 && !MembersOf(league, club.Id).Any(member => member.Id == released.Id) &&
+                Dismissals(league, day.AddDays(-1)).Length == 0 &&
+                !(bool)RetireProperty(league, "HasPendingContractDeparture"),
+                "The overflow reserve must leave the club, become available the next day and send no player-club mail.");
+
+            var (restored, _) = Reload(league, day);
+            var reopened = ReleasedMember(Dismissals(restored, day).Single());
+            var recycleDay = (DateTime)DialogueField(release, "RecyclesOn");
+            Require(reopened.Id == released.Id && reopened.Draft.Abilities.SequenceEqual(released.Draft.Abilities) &&
+                reopened.Draft.PlayerIdentity.Nickname == released.Draft.PlayerIdentity.Nickname &&
+                Dismissals(restored, recycleDay.AddDays(1)).Length == 0,
+                "Save replay must preserve identity, development and the original expiry window.");
+
+            var buyer = restored.Teams.Where(team => team.Id != player.Id && team.Id != club.Id)
+                .OrderBy(team => team.Members.Count).First();
+            long value = (long)InvokeRetirement(ReadRegionalCup(InvokeRetirement(restored, "GetTransferSellerConfig", buyer.Id),
+                "Contracts"), "PlayerValue", reopened.Draft);
+            var signingType = typeof(LegacyOpeningLeague).GetNestedType("SavedAiFreeAgentSigning", System.Reflection.BindingFlags.NonPublic);
+            var signing = Activator.CreateInstance(signingType);
+            foreach (var (field, fieldValue) in new (string, object)[]
+            {
+                ("clubId", buyer.Id), ("memberId", reopened.Id), ("poolGrade", grade),
+                ("dayTicks", day.Ticks), ("freeSinceTicks", day.AddDays(-1).Ticks),
+                ("price", value / 2), ("source", Enum.Parse(sourceType, "HiddenDaily"))
+            })
+                signingType.GetField(field).SetValue(signing, fieldValue);
+            InvokeRetirement(restored, "RegisterAiFreeAgentSigning", signing);
+            (restored, _) = Reload(restored, day);
+            // A full second roster may dismiss the same reserve again during its post-signing lineup update.
+            var rehired = MembersOf(restored, buyer.Id).SingleOrDefault(member => member.Id == reopened.Id) ??
+                ReleasedMember(Dismissals(restored, day.AddDays(1)).Single(item =>
+                    ReleasedMember(item).Id == reopened.Id && (DateTime)DialogueField(item, "Day") == day));
+            Require(rehired.Contract.StartDate == day &&
+                RegionalCupItems(InvokeRetirement(restored, "ReleasedFreeAgents", day)).All(item => ReleasedMember(item).Id != reopened.Id),
+                "A later AI signing must retain the dismissed identity and remove it from the available pool after replay.");
+
+            var saved = InvokeRetirement(league, "CaptureCheckpoint", day);
+            var type = saved.GetType();
+            type.GetField("aiDismissalPoolTicks").SetValue(saved, 0L);
+            var legacy = JsonUtility.FromJson(JsonUtility.ToJson(saved), type);
+            var (upgraded, _) = ((LegacyOpeningLeague, DateTime))InvokeRetirement(legacy, "Restore");
+            Require(Dismissals(upgraded, day).Length == 0 &&
+                MembersOf(upgraded, club.Id).Select(member => member.Id).SequenceEqual(MembersOf(league, club.Id).Select(member => member.Id)),
+                "An old archive must reconstruct its roster without retroactively changing the free pool.");
+            Debug.Log("AI dismissed free agents validated: roster overflow, available next day, expiry, save replay and old pool compatibility.");
         }
 
         private static void ValidateAiDailyHiddenRecruitment()

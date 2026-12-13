@@ -127,7 +127,7 @@ namespace ESportsClub.Club
                 if (item.Day.AddDays(lifetime - 1) >= day)
                     yield return (item.Id, item.Day, item.League, true, draft);
             }
-            foreach (var item in contractDepartures)
+            foreach (var item in contractDepartures.Concat(DismissedFreeAgents(day)))
                 if (item.Day <= day && item.RecyclesOn >= day && !WasHiddenFreeAgentSigned(item.Member.Id, day, item.Day))
                     yield return (item.Member.Id, item.Day, ReleasedLeague(item), false, item.Member.Draft);
         }
@@ -163,7 +163,8 @@ namespace ESportsClub.Club
 
         private LeagueMember ResolveReleasedAgent(int memberId, DateTime since, DateTime day, int competition)
         {
-            var departure = contractDepartures.FirstOrDefault(item => item.Member.Id == memberId && item.Day == since);
+            var departure = contractDepartures.Concat(DismissedFreeAgents(day))
+                .FirstOrDefault(item => item.Member.Id == memberId && item.Day == since);
             if (departure == null)
             {
                 var saved = contractDepartureReplay.FirstOrDefault(item => item.memberId == memberId && item.Day == since);

@@ -84,13 +84,14 @@ namespace ESportsClub.Club
         }
 
         internal IEnumerable<ContractDeparture> ReleasedFreeAgents(DateTime day) =>
-            contractDepartures.Where(item => item.Day <= day.Date && item.RecyclesOn > day.Date &&
-                !WasHiddenFreeAgentSigned(item.Member.Id, day, item.Day));
+            contractDepartures.Concat(DismissedFreeAgents(day)).Where(item => item.Day <= day.Date &&
+                item.RecyclesOn > day.Date && !WasHiddenFreeAgentSigned(item.Member.Id, day, item.Day));
 
         internal int SpecialReleasedFreeAgentsAtRefill(DateTime day, int grade = 0)
         {
             var records = contractDepartureReplay.Length != 0 ? contractDepartureReplay : contractDepartures.Select(item => item.Record);
-            var eligible = records.Where(item => item.special && item.recycleDays != 0 && item.Day <= day.Date &&
+            var eligible = records.Concat(DismissedFreeAgents(day).Select(item => item.Record))
+                .Where(item => item.special && item.recycleDays != 0 && item.Day <= day.Date &&
                 item.RecyclesOn >= day.Date && !WasHiddenFreeAgentSigned(item.memberId, day, item.Day)).ToArray();
             if (eligible.Length == 0)
                 return 0;

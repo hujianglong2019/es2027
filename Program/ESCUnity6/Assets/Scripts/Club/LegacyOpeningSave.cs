@@ -197,7 +197,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeague.ContractReminder[] contractReminders;
             public LegacyOpeningLeague.SavedOutgoingSale[] outgoingSales;
             public LegacyOpeningLeague.SavedAiRetirement[] aiRetirements;
-            public long publicFreeMarketPhaseTicks;
+            public long publicFreeMarketPhaseTicks, aiDismissalPoolTicks;
             public LegacyOpeningLeague.SavedAiFreeAgentSigning[] aiFreeAgentSignings;
             public LegacyOpeningLeague.SavedAiReserveDeal[] aiReserveDeals;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
@@ -453,6 +453,7 @@ namespace ESportsClub.Club
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
                 league.RestoreAiPublicMarketPhases(publicFreeMarketPhaseTicks, day);
+                league.RestoreAiDismissalPool(aiDismissalPoolTicks, day);
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
                 if (recruitment is { Length: > 0 })
@@ -561,6 +562,7 @@ namespace ESportsClub.Club
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
                 league.RestoreAiPublicMarketPhases(publicFreeMarketPhaseTicks, day);
+                league.RestoreAiDismissalPool(aiDismissalPoolTicks, day);
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
@@ -710,6 +712,7 @@ namespace ESportsClub.Club
                     retirementReports = league.CaptureRetirementReports(),
                     aiRetirements = league.CaptureAiRetirements(),
                     publicFreeMarketPhaseTicks = league.CaptureAiPublicMarketPhases(),
+                    aiDismissalPoolTicks = league.CaptureAiDismissalPool(),
                     aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                     aiReserveDeals = league.CaptureAiReserveDeals(),
                     matchMail = league.MatchMail.Capture(),
@@ -750,6 +753,7 @@ namespace ESportsClub.Club
                 contractDepartures = league.CaptureContractDepartures(),
                 aiRetirements = league.CaptureAiRetirements(),
                 publicFreeMarketPhaseTicks = league.CaptureAiPublicMarketPhases(),
+                aiDismissalPoolTicks = league.CaptureAiDismissalPool(),
                 aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                 aiReserveDeals = league.CaptureAiReserveDeals(),
                 retirementReports = league.CaptureRetirementReports(),
