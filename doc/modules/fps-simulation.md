@@ -96,10 +96,20 @@ Unity 6 `ValidateRetirementEndFlows` 验证亚洲乙级首季亚军按上级联�
 
 `ValidateFpsContinuingCareer` 验证 2024 至 2025 年的 88 场玩家正赛和同联赛 440 场 AI 正赛、2024 年闰年夏窗、2025 年 BO1 保级附加赛失利后降入甲级并从夏窗读档，以及 2026 年 1 月的赛程和读档。提交 `7a19355` 的 `Builds/Win64-FPS-Career/ESportsClub.exe` 通过 Windows x64 构建与 Direct3D 11 启动检查。
 
+## C2 规则版本、安拆包和投掷落点
+
+代码 `6a1e816` 将录像文件格式和模拟规则版本分别保存。新开赛进入 V2，旧录像按保存的 V1 进入模拟器。未知规则版本仍可打开历史比分。每次回放跳转都从存档中的规则版本重建模拟器。
+
+V2 的安包和拆包进度由当前回合的选手、已用步数和实际所需步数驱动。安包需要 4 步，拆包有工具时需 6 步，否则需 11 步。行动完成、中断、选手阵亡或回合结束时清掉进度，既有比分和结算逻辑沿用原值。帧快照同时记录活跃选手的闪光弹数量和烟雾弹、高爆弹库存。回放使用与直播相同的 HUD。
+
+从旧工程的 `StreamingAssets/FpsMapDataFile` 读取路线，先对照全部地图网格、战术编号及动作顺序，再从 `TacticsAction._params` 补回 254 个投掷落点。Dust2 56、Cache 50、Mirage 39、Train 37、Inferno 72。每个落点都与该动作的队员位置不同。载入地图时校验落点范围，编辑器回归校验每张图的顺序和摘要。原 `MoveTactic` 在到达执行位置后扣库存并发送落点。旧工程的 `CSPlayerCombatThrow` 会派发三类投掷事件，但闪光、烟雾、高爆的效果处理均已注释。发行构建的实际效果仍待核对。后续会先验证库存与事件，对会改变比赛结果的规则使用新的录像版本。
+
+`-Suite Replay` 从固定 Mirage V1 序列验证 16–13、1681 步、四条指令和摘要 `EBE4F64BA51A723B`。相同指令用 V2 重跑时有 74 帧 C4 进度，进度和库存摘要为 `82B55DB77CE6AB3E`。另用 V2 在游戏中模拟、结算、写入 JSON 并重载一场带开局购买的比赛，1569 步内实际完成 18 次安包和 1 次拆包，逐帧比对通过。Play Mode 从经理模式的原入口检查按帧刷新 HUD。常规 Win64 构建、五项 Play Mode 和 15 次独立进程验收通过。独立包和编辑器的 V1 与 V2 文件逐字节相同，V1 也与 B6 候选包的记录相同。两端逐帧文件和进程日志归档在本机 `Program/ESCUnity6/Builds/Check-20261213-091312-327/ES2027-FPS-C2-6a1e816-verification.zip`，SHA-256 为 `76b63fd5eaad6a8a703991b83212f0588b4716fa811b1abfc38f1a8ba14d6ea3`。
+
 ## 待迁移
 
 - Steam 发布资源保留旧 `UITeamTacticFPSNew`、`UIFpsMapTacticEditorSetting` 和五张图的 `StreamingAssets/FpsMapEdit` 数据。实际俱乐部入口由原 `UITeamTactic`、`UIPerGame` 加载 `UIFPSTacticManagerHome`，仅绑定攻守战术研发，新增按钮为隐藏。独立 `FPSMapEdit` 场景未进入发布版 BuildSettings。原 `CSTeam.ChooseTactic` 以熟练度记录的战术 ID 从比赛地图取路线。因此未开放旧路线编辑，也未增加自定义路线存档字段。
-- 投掷物现阶段可购买并计入装备，投掷行为与闪光、烟雾、高爆实战效果仍待迁移。C4 安拆进度视觉、安拆开始音效和换弹音效也尚待补齐。
+- 投掷物可购买、计入装备并出现在帧快照，落点数据已迁移。后续用有投掷动作的战术验证投掷事件、库存扣减和闪光、烟雾、高爆效果，再接粒子与音效。安拆开始音效和换弹音效待补。
 - 原行为树的其余战斗与走位分支、购买后投掷物的实际路线和物理行为。
 - 原 Unity 5 真实对局的同种子逐 tick 对照；专项当前验证 Unity 6 同输入重放一致性。
 
