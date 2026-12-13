@@ -23,8 +23,9 @@ namespace ESportsClub.Editor
         public static void RunMixed()
         {
             var allowed = Career.GetMethod("HasLadderStressCapacity", Statics);
-            Require((bool)allowed.Invoke(null, new object[] { 42f }) && (bool)allowed.Invoke(null, new object[] { 80f }) &&
-                !(bool)allowed.Invoke(null, new object[] { 81f }), "Only stress above 80 should block a ten-point ladder charge.");
+            var save = JsonUtility.FromJson(LegacyCareerPracticeMatchValidation.PracticeFixture(1, false), Save);
+            bool Allows(float stress) => (bool)allowed.Invoke(null, new[] { save, (object)stress });
+            Require(Allows(42f) && Allows(80f) && !Allows(81f), "Only stress above 80 should block a ten-point ladder charge.");
             Run(true);
         }
 
