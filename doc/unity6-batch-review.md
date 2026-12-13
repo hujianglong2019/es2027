@@ -1,6 +1,6 @@
 # Unity 6 迁移集中复查
 
-2026-12-14 · 分支 `development/unity6-jun24` · 当前 Win64 代码 `27f6438` · Unity 6000.3.30f1
+2026-12-14 · 分支 `development/unity6-jun24` · 已验收 Win64 代码 `3a6a522` · Unity 6000.3.30f1
 
 ## 上一轮 694f7a4 复查包与证据
 
@@ -69,6 +69,17 @@
 
 常规包桌面档案 `ES2027-Desktop-Acceptance-27f6438.zip` 位于同一构建目录，SHA-256 为 `de03aded3762bf5ad986560b4b671aa2a89d7b277e82460851776dd904ef8532`。归档包含两种分辨率的文字和点按证据、Train 与 Mirage 实际系统输出回录及十人结算、LG 开赛与败局快照、常规包和行动时钟对照日志。LG 实打在第 776 步以 11–16 落败。B6、F2 和试玩标签待棋盘时钟修正后的常规包复验。[桌面实测记录](unity6-jun24-candidate.md#27f6438-常规包桌面实测2026-12-14)
 
+## 3a6a522 Win64 最终包
+
+构建和本机证据位于 `Program/ESCUnity6/Builds/Review-3a6a522-20261214-Desktop/`。`3a6a522281b15ffe1c2e587e9d52eb38ba337e91` 修正棋盘的行动时钟。常规 ZIP 干净解压后，149 个运行文件分别通过 SHA-256 核对。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `ES2027-Review-Win64-3a6a522.zip` | `4a4485349308fabb512b42d5ff4b3e68af4223a7c0a8ee30547824560637a8b6` |
+| `ES2027-Desktop-Acceptance-3a6a522.zip` | `ca5d5d16a42b41193ed3fd7311c31b9d546ab06accea66e5e2fcb1ee0b8e74f7` |
+
+档案的 CRC 和 328 份文件散列已验证。内容包括实点操作日志、截图、胜前至回退的五份快照、两种分辨率的隔离日志及快照、两个系统输出 WAV、原声匹配和回放散列。Win64 构建、棋盘 Play Mode、完整冠军路线和 8 项 Domain 检查通过。`8bccbbe` 修复了补跑中发现的编辑器天梯断言漏传存档参数，常规包的构建代码为 `3a6a522`。[B6／F2 最终桌面记录](unity6-jun24-candidate.md#3a6a522-常规包最终验收)
+
 ## 存档与程序回退
 
 1. 退出游戏。将 `%USERPROFILE%/AppData/LocalLow/DefaultCompany/ESCUnity6` 复制到一个新目录作为完整副本。升级后游戏第一次覆盖旧槽时，会在同目录保留该槽的 `.pre-release.bak`。载入旧档和「另存为」通常保留原槽，无需从备份还原。
@@ -82,4 +93,4 @@
 - [MOBA／FPS 五年回归](unity6-five-year-regression.md)
 - [经理比赛历史、录像与原始轨迹](modules/moba-match.md#比赛历史与录像)
 - [四月晨练、天梯续玩和生涯覆盖](modules/player-career.md)
-- [B6 剩余桌面验收](unity6-jun24-candidate.md#发布前剩余验收)
+- [B6 与 F2 最终桌面验收](unity6-jun24-candidate.md#3a6a522-常规包最终验收)
