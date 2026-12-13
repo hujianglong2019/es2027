@@ -200,6 +200,29 @@ namespace ESportsClub.Club
         private bool LegacyWaiting(PlayerState player) => player.concern != Concern.None &&
             (player.angry ? player.waitingUntilTicks != 0 : player.waitingUntilTicks > through.Ticks);
 
+        internal void RecordMatchMorale(LegacyOpeningLeague.PlayerFixture fixture, bool won,
+            IEnumerable<(int MemberId, float Rating)> lineup)
+        {
+            var ranked = lineup.OrderByDescending(item => item.Rating).ToArray();
+            var (chance, gain) = league.Construction.RoomBonusOn("DiningRoom", fixture.Date);
+            foreach (var starter in ranked)
+            {
+                if (FindMember(starter.MemberId) == null)
+                    continue;
+                var state = Player(starter.MemberId);
+                if (won && state.baseMorale < 5f)
+                {
+                    var random = new System.Random(unchecked(seed * 397 ^ fixture.SeasonId ^ fixture.MatchId * 47 ^ starter.MemberId));
+                    float amount = 1f + (float)random.NextDouble() * 0.5f;
+                    if (chance > 0f && random.NextDouble() <= chance)
+                        amount += gain;
+                    state.baseMorale += amount;
+                }
+                else if (!won && state.baseMorale > -5f && Array.FindIndex(ranked, item => item.Rating == starter.Rating) >= 2)
+                    state.baseMorale -= 1f;
+            }
+        }
+
         internal float GetMoraleAdjustment(int memberId)
         {
             float baseMorale = players.TryGetValue(memberId, out var player) ? player.baseMorale : 0f;

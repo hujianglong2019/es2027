@@ -17,6 +17,7 @@ namespace ESportsClub.Club
         private static readonly string[] Positions = { "Top", "Jungle", "Mid", "Adc", "Support" };
         private static readonly IReadOnlyList<float> NoFacilityBonus = Array.AsReadOnly(new float[Positions.Length]);
         private static readonly Lazy<Rules> TrainingRules = new(() => new Rules());
+        private readonly Dictionary<int, float> recoveryCredits = new();
 
         private sealed class Rules
         {
@@ -139,7 +140,7 @@ namespace ESportsClub.Club
         internal struct PlayerEntry
         {
             public int id, endurance;
-            public float experience;
+            public float experience, recoveryCredit;
             public float[] abilities;
         }
 
@@ -255,7 +256,11 @@ namespace ESportsClub.Club
             return active.Remove(memberId);
         }
 
-        internal void RemoveRetiredPlayer(int memberId) => active.Remove(memberId);
+        internal void RemoveRetiredPlayer(int memberId)
+        {
+            active.Remove(memberId);
+            recoveryCredits.Remove(memberId);
+        }
 
         internal void DetachCoach(int coachId)
         {
@@ -287,7 +292,7 @@ namespace ESportsClub.Club
                 foreach (var member in members)
                 {
                     var draft = member.Draft;
-                    int endurance = recover ? Math.Min(draft.Endurance + 1, draft.Growth.Endurance) : draft.Endurance;
+                    int endurance = recover ? RecoverEndurance(member, through) : draft.Endurance;
                     var abilities = draft.Abilities;
                     if (active.TryGetValue(member.Id, out var course))
                     {
@@ -315,6 +320,27 @@ namespace ESportsClub.Club
                 league.Aging.AdvanceOn(through);
                 league.Injuries.AdvanceTo(through);
             }
+        }
+
+        private int RecoverEndurance(Member member, DateTime day)
+        {
+            var (bedChance, bedGain) = league.Construction.RoomBonusOn("BedRoom", day);
+            var (healthChance, healthGain) = league.Construction.RoomBonusOn("HealthCenter", day);
+            int endurance = member.Draft.Endurance;
+            int limit = member.Draft.Growth.Endurance;
+            if (bedChance > 0f && FacilityRoll(gameSeed, member.Id, -1, day, day) <= bedChance)
+            {
+                float credit = recoveryCredits.GetValueOrDefault(member.Id) + bedGain;
+                if (credit > 1f)
+                {
+                    endurance = Math.Min(limit, endurance + 1);
+                    credit -= 1f;
+                }
+                recoveryCredits[member.Id] = credit;
+            }
+            if (endurance <= 3 && healthChance > 0f && FacilityRoll(gameSeed, member.Id, -2, day, day) <= healthChance)
+                endurance += (int)healthGain;
+            return Math.Min(limit, endurance + 1);
         }
 
         private (IReadOnlyList<float> Abilities, IReadOnlyList<float> Added) CompleteFacilityTraining(
@@ -482,6 +508,7 @@ namespace ESportsClub.Club
                 players = owned.Select(member => new PlayerEntry
                 {
                     id = member.Id, endurance = member.Draft.Endurance, experience = member.Experience,
+                    recoveryCredit = recoveryCredits.GetValueOrDefault(member.Id),
                     abilities = member.Draft.Abilities.ToArray()
                 }).ToArray(),
                 courses = owned.Select(member => GetActive(member.Id)).Where(course => course != null)
@@ -525,9 +552,12 @@ namespace ESportsClub.Club
             {
                 if (!owned.TryGetValue(entry.id, out var member) || !float.IsFinite(entry.experience) ||
                     entry.experience < 0f || entry.experience > member.Draft.Growth.ExperienceMax ||
-                    entry.endurance < 0 || entry.endurance > member.Draft.Growth.Endurance)
+                    entry.endurance < 0 || entry.endurance > member.Draft.Growth.Endurance ||
+                    !float.IsFinite(entry.recoveryCredit) || entry.recoveryCredit is < 0f or > 1f)
                     throw new InvalidDataException("Invalid opening player development.");
                 league.ReplaceTrainingMember(member, entry.experience, SavedAbilities(entry.abilities), entry.endurance);
+                if (entry.recoveryCredit > 0f)
+                    recoveryCredits.Add(entry.id, entry.recoveryCredit);
             }
             foreach (var entry in saved.courses ?? Array.Empty<CourseEntry>())
             {

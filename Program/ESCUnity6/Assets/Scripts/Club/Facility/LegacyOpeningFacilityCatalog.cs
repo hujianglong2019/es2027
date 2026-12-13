@@ -44,6 +44,7 @@ namespace ESportsClub.Club
         private readonly string[][] roomsByBaseLevel;
         private readonly TrainingEffect[] trainingEffects;
         private readonly (float Chance, float Gain)[] gymFollowers;
+        private readonly Dictionary<string, (float Chance, float Gain)[]> bonuses = new(StringComparer.Ordinal);
 
         internal int InitialLevel(string room) => starting.TryGetValue(room, out int level) ? level : 0;
         internal int UnlockLevel(string room) => unlock[room];
@@ -54,6 +55,8 @@ namespace ESportsClub.Club
             level > 0 && level <= trainingEffects.Length ? trainingEffects[level - 1] : default;
         internal (float Chance, float Gain) GetGymFollowers(int level) =>
             level > 0 && level <= gymFollowers.Length ? gymFollowers[level - 1] : default;
+        internal (float Chance, float Gain) GetBonus(string room, int level) =>
+            level > 0 && bonuses.TryGetValue(room, out var values) && level <= values.Length ? values[level - 1] : default;
         internal static string Name(string id) => Array.Find(Rooms, room => room.Id == id).Title;
 
         internal LegacyOpeningFacilityCatalog()
@@ -142,6 +145,30 @@ namespace ESportsClub.Club
                     !(chance is > 0 and <= 1) || !(gain is > 0 and <= 1))
                     throw new InvalidDataException($"Invalid gym effect at level {level}.");
                 gymFollowers[level - 1] = ((float)chance, (float)gain);
+            }
+
+            AddBonus("BedRoom", "EnduranceRecoverChanceAdd");
+            AddBonus("HealthCenter", "LowEnduranceRecoverChanceAdd");
+            AddBonus("DiningRoom", "WinMoralChanceAdd");
+
+            void AddBonus(string room, string function)
+            {
+                string name = "Cfg" + room;
+                using var rows = scope.Get<string, LuaTable>(name) ?? throw new InvalidDataException($"{name} is missing.");
+                if (rows.Length != MaxLevel(room))
+                    throw new InvalidDataException($"{room} construction and function levels differ.");
+                var result = new (float, float)[rows.Length];
+                for (int level = 1; level <= rows.Length; level++)
+                {
+                    using var row = GetRow(rows, level);
+                    double chance = LegacyOpeningConfig.Number(row, "chance", name);
+                    double gain = LegacyOpeningConfig.Number(row, "value", name);
+                    if (row.Get<int>("level") != level || row.Get<string>("func") != function ||
+                        !(chance is > 0 and <= 1) || !(gain is > 0 and <= 1))
+                        throw new InvalidDataException($"Invalid {room} effect at level {level}.");
+                    result[level - 1] = ((float)chance, (float)gain);
+                }
+                bonuses.Add(room, result);
             }
         }
 

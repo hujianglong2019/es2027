@@ -40,7 +40,7 @@ namespace ESportsClub.Club
             if (string.IsNullOrWhiteSpace(name))
                 name = $"选手 {memberId}";
             return new Treatment(memberId, day.Date, state.channel, state.injuryId,
-                league.PlayerTreatmentFee(member), "治疗 " + name);
+                league.PlayerTreatmentFee(member, day), "治疗 " + name);
         }
 
         internal bool TryTreat(Treatment approved)
@@ -91,6 +91,7 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningLeague
     {
-        internal long PlayerTreatmentFee(Member player) => config.Contracts.PlayerValue(player.Draft) / 24;
+        internal long PlayerTreatmentFee(Member player, DateTime day) =>
+            config.Contracts.PlayerValueForFans(player.Draft, Endorsements.Fans(player, day)) / 24;
     }
 }

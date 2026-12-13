@@ -538,7 +538,11 @@ namespace ESportsClub.Club
                 MobaResearch.RecordGame(input, finish.WinnerSide);
                 result.Development = Training.RecordGame(result);
                 if (matchResults.ContainsKey(input.Fixture))
+                {
                     Injuries.RecordSeries(input.Fixture);
+                    TeamRelations.RecordMatchMorale(input.Fixture, result.WinnerTeamId == PlayerTeam.Id,
+                        statistics.Player.Select(line => (line.MemberId, LegacyOpeningTraining.MatchRating(line.Kills, line.Deaths, line.Assists))));
+                }
             }
             if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
                 RecordWorldCupPlayerResult(input.Fixture);

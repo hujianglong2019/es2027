@@ -238,6 +238,9 @@ namespace ESportsClub.Club
             {
                 var result = GetFpsMatchResult(fixture);
                 result.Development = Training.RecordGame(result);
+                TeamRelations.RecordMatchMorale(fixture, result.WinnerTeamId == PlayerTeam.Id,
+                    statistics.Players.Where(line => line.Side == 0)
+                        .Select(line => (line.MemberId, LegacyOpeningTraining.MatchRating(line.Kills, line.Deaths, line.Assists))));
             }
             FpsTactics.AwardMapExperience(fixture, seed, mapId);
             MatchMail.RecordResult(fixture);
