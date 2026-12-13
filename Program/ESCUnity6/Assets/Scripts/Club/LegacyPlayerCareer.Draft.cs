@@ -86,8 +86,25 @@ namespace ESportsClub.Club
             id = 30003, name = "意志的声援", cost = 50, characters = new[] { 4 },
             icon = "PlayerCareer/Practice/TalentIcons/talent_4"
         };
-        internal static Talent QualifierTalent(uint id) => id == CoachDefenseTalent.id ? CoachDefenseTalent : QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles).Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles).Concat(LegacyPlayerCareer.JuneDraftRoles).SelectMany(role => role.talents)
-            .FirstOrDefault(talent => talent.id == id);
+        internal static Talent QualifierTalent(uint id) => id == CoachDefenseTalent.id ? CoachDefenseTalent :
+            QualifierRoles.Value.Concat(PreliminaryRoles.Value).Concat(LegacyPlayerCareer.MayDraftRoles)
+                .Concat(LegacyPlayerCareer.MayKnockoutDraftRoles).Concat(LegacyPlayerCareer.MayAcGameDraftRoles)
+                .Concat(LegacyPlayerCareer.JuneDraftRoles).SelectMany(role => role.talents).FirstOrDefault(talent => talent.id == id);
+
+        internal static int ReleasedTalentId(int id) => id switch
+        {
+            1001 => 10001,
+            2001 => 20001,
+            3001 => 30001,
+            4001 => 40001,
+            4003 => 40003,
+            5004 => 50004,
+            _ => id
+        };
+
+        internal static IEnumerable<Talent> StarterTalents(SourceRole role, int version) => version == 0
+            ? role.talents : role.talents.Select(talent => ReleasedTalentId(talent.id) == talent.id
+                ? talent : QualifierTalent((uint)ReleasedTalentId(talent.id)));
 
         private static Dictionary<int, SourceRole> roleCatalog;
         internal static SourceRole GetRole(int id) => (roleCatalog ??= Original.roles.Concat(

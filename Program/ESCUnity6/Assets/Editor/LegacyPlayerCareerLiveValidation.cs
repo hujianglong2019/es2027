@@ -224,9 +224,9 @@ namespace ESportsClub.Editor
                 string winner = Search(input, new[] { "FFG" }, 2, 1, true, null, 1720500717, 642);
                 foreach (var (team, trial, seed, tick, target, daysOff) in new[]
                 {
-                    ("CrazyPink", 30, 1242593854, 688, 0, 0),
+                    ("CrazyPink", 5, 934760956, 682, 0, 0),
                     ("KingBilil", 1, 752298621, 642, 0, 0),
-                    ("ACGame", 1, 138080317, 689, 2250, 1),
+                    ("ACGame", 1, 138080317, 738, 2250, 1),
                     ("IBOX", 1, 1071936507, 621, 2750, 1),
                     ("LG", 2, 1621759454, 675, 2750, 3)
                 })
@@ -243,7 +243,7 @@ namespace ESportsClub.Editor
                     if (team == "LG")
                         Debug.Log("Release LG inputs: " + input);
                     winner = Search(input, new[] { team }, trial, 1, true, bans, seed, tick,
-                        prefer28: true, position: team == "LG" ? 2 : -1);
+                        prefer28: true, position: team is "CrazyPink" or "LG" ? 2 : -1);
                 }
                 VerifyChampion(winner);
             }
@@ -290,6 +290,7 @@ namespace ESportsClub.Editor
         private static void VerifyChampion(string winner)
         {
             string source = Directory.GetFiles(Path.Combine(winner, "LG"), "*.json").Single();
+            int before = (int)Property(Load(source + ".prepared"), "Money");
             var folder = Directory.CreateDirectory(Path.Combine(winner, "ending"));
             string path = Path.Combine(folder.FullName, Path.GetFileName(source));
             File.Copy(source, path);
@@ -297,14 +298,14 @@ namespace ESportsClub.Editor
             var date = new DateTime(2017, 6, 24);
             LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, "may:lg:win:options");
             career = Load(path);
-            if ((string)Property(career, "QualifierTitle") != "城市冠军" || (int)Property(career, "Money") != 20100)
+            if ((string)Property(career, "QualifierTitle") != "城市冠军" || (int)Property(career, "Money") != before + 500)
                 throw new InvalidOperationException("The live champion title or payout did not survive reload.");
             File.Copy(path, path + ".champion");
             Invoke(career, "TryRetryQualifier");
             career = Load(path);
             var node = Property(career, "Node");
             if ((string)node.GetType().GetField("id").GetValue(node) != "may:lg:morning:6" ||
-                (int)Property(career, "Money") != 19600 || (string)Property(career, "QualifierTitle") == "城市冠军")
+                (int)Property(career, "Money") != before || (string)Property(career, "QualifierTitle") == "城市冠军")
                 throw new InvalidOperationException("Returning from the championship failed to undo the reward.");
             Debug.Log("Release champion route and rollback passed. Ending: " + folder.FullName);
         }

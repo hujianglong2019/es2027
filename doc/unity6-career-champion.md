@@ -39,6 +39,21 @@
 - 胜局使用集火操作（`focusFire=true`），FFG 后的禁用顺序为 8、12、9。正式赛副本用不同禁选或战术跑败局，同一种子可以产生不同胜负。每场胜局在确认前、确认后和再次读取时检查资金，败局读回结局后重试，检查日期、节点和余额。
 - ACGame 和 IBOX 前各留一晚，LG 前留三晚不打友谊赛。决赛赛前压力为 0，本人 30 级，队友均为 22 级，LG 五人均为 25 级。通过首发调整操作将本人改到中路（位置 2），选英雄 28，技巧 302。决赛胜利后读回 `may:lg:win:options`，回退后读回 `may:lg:morning:6`。
 
+## 恢复晨练后的连续回归
+
+2026-12-13 的 `ReleaseRoute` 从带 Steam 阵容版本的 Gaint 赛前档出发。4 月 12 日和 14 日实际获得晨练奖励。CrazyPink 和 LG 赛前将本人调整到中路，其余场次沿用原先站位。六场均实战拆毁基地，奖金各 500G，五场目标赛各用赛前副本检查败局、读档和重试。冠军档重载后为 20100G，回到赛前恢复为 19600G。
+
+| 对手 | 胜局配置 | 模拟种子 | 终局步数 | 击杀 |
+| --- | ---: | ---: | ---: | --- |
+| FFG | 2 | 1720500717 | 642 | 15–11 |
+| CrazyPink | 5 | 934760956 | 682 | 17–15 |
+| KingBilil | 1 | 752298621 | 642 | 15–12 |
+| ACGame | 1 | 138080317 | 738 | 14–10 |
+| IBOX | 1 | 1071936507 | 621 | 12–12 |
+| LG | 2 | 1621759454 | 675 | 12–8 |
+
+本机验证日志为 `Builds/RevisedChampion-20261213-180904/Champion.log`。这一份 4 月至 6 月的成长档保留了历史初始天赋规则。新建档的发行版天赋由同目录的 `Starter.log` 单独验证。
+
 ## 复跑
 
 在仓库根目录运行[核验脚本](../Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1)。先关闭占用同一工程的 Unity 实例。每次写入独立的 `Program/ESCUnity6/Builds/Check-*`。
@@ -50,7 +65,7 @@ $check = './Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1'
 & $check -Suite All
 ```
 
-- `ReleaseRoute` 复跑上表，检查固定种子、胜方、终局步数、奖励和结局回退。日志中 `Training inputs` 与 `Live match results` 分别指向六场赛前、赛后目录，`RETRY` 与 `PAYOUT` 列出复验结果。末行标志为 `Release champion route and rollback passed.`，后附结局目录。
+- `ReleaseRoute` 复跑恢复晨练后的线路，检查固定种子、胜方、终局步数、奖励和结局回退。日志中 `Training inputs` 与 `Live match results` 分别指向六场赛前、赛后目录，`RETRY` 与 `PAYOUT` 列出复验结果。末行标志为 `Release champion route and rollback passed.`，后附结局目录。
 - `Route` 仍使用未写版本的旧档路线，连续胜至 IBOX 并读回 LG 赛前。`All` 含两条路线、逻辑专项、Play Mode 和 Win64 构建。
 - `ArchivedRosters` 另需[第二轮](unity6-career-followup.md#本地验证与归档)的旧档目录，含 `lineup/LG/*.json` 与 `results/{KingBilil,ACGame,IBOX}` 下的 `.json` 和同名 `.json.receipt`。命令使用副本结算。不要传本轮新版存档。
 - [阵容核验工具](../Program/ESCUnity6/Migration/Validation/compare_career_teams.py)需 Python、UnityPy 及本机的 `career_data`。下列路径为示例占位符。`--save` 依据档案选用版本并核算经验，省略时默认用新档规则，`--legacy` 可单独查看旧配置差异。

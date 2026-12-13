@@ -116,7 +116,8 @@ namespace ESportsClub.Club
                     attack = known.Length == 0 ? 0 : (uint)known[Roll(random, 0, known.Length)].skill;
                 }
                 var owned = talents.Where(id => LadderTalentEligible(id, hero)).ToArray();
-                uint talent = owned.Length == 0 ? 0 : (uint)owned[Roll(matchmaking, 0, owned.Length)];
+                int pickedTalent = owned.Length == 0 ? 0 : owned[Roll(matchmaking, 0, owned.Length)];
+                uint talent = (uint)(current.starterTalentVersion == 0 ? pickedTalent : LegacyPlayerCareerDraftRules.ReleasedTalentId(pickedTalent));
                 remaining.Remove(hero);
                 positions[side].Remove(position);
                 int level = battleLevel + Roll(random, -1, 2);

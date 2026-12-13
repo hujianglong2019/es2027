@@ -85,6 +85,41 @@ namespace ESportsClub.Editor
 
         public static void RunStartingPlayer() => RunToFinish(playerBenched: false);
 
+        public static void RunStarterTalents()
+        {
+            var originalIds = new Dictionary<int, int>
+            {
+                { 1001, 10001 }, { 2001, 20001 }, { 3001, 30001 },
+                { 4001, 40001 }, { 4003, 40003 }, { 5004, 50004 }
+            };
+            var oldCareer = CreateCareer(734, playerBenched: false);
+            var newCareer = CreateCareer(734, playerBenched: false, starterTalentVersion: 1);
+            var legacy = Members(oldCareer);
+            var released = Members(newCareer);
+            Require(legacy.Any(member => originalIds.ContainsKey(member.TalentId)), "The old fixture needs an eligible starter talent.");
+            Require(legacy.Zip(released, (before, after) => before.HeroId == after.HeroId &&
+                after.TalentId == originalIds.GetValueOrDefault(before.TalentId, before.TalentId)).All(match => match),
+                "Release talents must enter the real match with the same drafted heroes and legacy saves must keep their rule version.");
+
+            var expected = released.Select(member => (uint)member.TalentId).Where(id => id != 0).ToHashSet();
+            var match = CreatePractice(734, starterTalentVersion: 1);
+            for (int tick = 0; tick < 280 && Read(match, "PendingEncounter") == null; tick++)
+                Invoke(match, "AdvanceTick");
+            var encounter = Read(match, "PendingEncounter");
+            Require(encounter != null, "The practice match must reach an actual starter-talent board.");
+            var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
+            var boardTalents = request.Blue.Concat(request.Red).Select(member => member.TalentId).Where(id => id != 0).ToArray();
+            Require(boardTalents.Length > 0 && boardTalents.All(expected.Contains), "The live board must receive the released talent IDs.");
+            Debug.Log("Released starter talents reached live practice chess; old checkpoint talents remained deterministic.");
+
+            static (int HeroId, int TalentId)[] Members(object career)
+            {
+                var setup = Read(career, "PracticeChessSetup");
+                return ((IEnumerable<object>)Read(setup, "Blue")).Concat((IEnumerable<object>)Read(setup, "Red"))
+                    .Select(member => ((int)Read(member, "HeroId"), (int)Read(member, "TalentId"))).ToArray();
+            }
+        }
+
         private static void RunToFinish(bool playerBenched)
         {
             var match = CreatePractice(0, playerBenched);
@@ -146,17 +181,25 @@ namespace ESportsClub.Editor
             LegacyCareerBoardValidation.ResolveBoard(board, ref moves, ref attacks, focusFire: true);
         }
 
-        private static object CreatePractice(int simulationSeed, bool playerBenched = false)
+        private static object CreatePractice(int simulationSeed, bool playerBenched = false, int starterTalentVersion = 0)
+        {
+            var assembly = typeof(LegacyOpeningLeague).Assembly;
+            var career = CreateCareer(simulationSeed, playerBenched, starterTalentVersion);
+            return Activator.CreateInstance(assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true),
+                Instance, null, new object[] { career, simulationSeed }, null);
+        }
+
+        private static object CreateCareer(int simulationSeed, bool playerBenched, int starterTalentVersion = 0)
         {
             var assembly = typeof(LegacyOpeningLeague).Assembly;
             var careerType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
             var saveType = careerType.GetNestedType("Checkpoint", BindingFlags.NonPublic);
             string json = PracticeFixture(simulationSeed, playerBenched);
             var saved = JsonUtility.FromJson(json, saveType);
+            if (starterTalentVersion != 0)
+                saveType.GetField("starterTalentVersion").SetValue(saved, starterTalentVersion);
             var constructor = careerType.GetConstructors(Instance).Single();
-            var career = constructor.Invoke(new[] { null, saved });
-            return Activator.CreateInstance(assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true),
-                Instance, null, new object[] { career, simulationSeed }, null);
+            return constructor.Invoke(new[] { null, saved });
         }
 
         internal static string PracticeFixture(int simulationSeed, bool playerBenched)

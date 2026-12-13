@@ -75,6 +75,7 @@ try {
         Invoke-Es2027UnityCheck LegacyPlayerCareerMayValidation.Run 'perfect and zero exams, and reloading.'
         Invoke-Es2027UnityCheck LegacyPlayerCareerJuneValidation.Run 'Six ladder training plans and mixed legacy/release XP passed.'
         Invoke-Es2027UnityCheck LegacyCareerChessTalentValidation.Run 'LG chess talents passed'
+        Invoke-Es2027UnityCheck LegacyCareerPracticeMatchValidation.RunStarterTalents 'Released starter talents reached live practice chess'
     }
     if ($Suite -in 'All','Domain','Replay') {
         Invoke-Es2027UnityCheck LegacyOpeningFpsReplayValidation.Run 'FPS replay validated:'
