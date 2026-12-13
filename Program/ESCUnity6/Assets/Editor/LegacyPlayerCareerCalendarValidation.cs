@@ -230,7 +230,11 @@ namespace ESportsClub.Editor
                     }),
                     (Action<int>)(choice =>
                     {
-                        if (Pass("Advance", choice) && Read<bool>(career, "InOuting"))
+                        if (!Pass("Advance", choice))
+                            return;
+                        if (Read<bool>(career, "InNpcDialogue"))
+                            Invoke(travel, "ShowNpc", career);
+                        else if (Read<bool>(career, "InOuting"))
                             Invoke(travel, "ShowOuting", career, Read<object>(career, "Node"));
                     })
                 }, null);
@@ -299,6 +303,8 @@ namespace ESportsClub.Editor
                 foreach (var frame in VerifyTrainingShops())
                     yield return frame;
                 foreach (var frame in VerifySocialNotices())
+                    yield return frame;
+                foreach (var frame in VerifyCoachRelationship())
                     yield return frame;
                 File.WriteAllText(path, noon);
                 career = Reload();
@@ -934,6 +940,78 @@ namespace ESportsClub.Editor
                 {
                     var store = Activator.CreateInstance(storeType, Members, null, new object[] { directory, name }, null);
                     return Activator.CreateInstance(type, Members, null, new[] { store, Invoke(store, "Load") }, null);
+                }
+
+                IEnumerable VerifyCoachRelationship()
+                {
+                    string qualified = (string)typeof(LegacyPlayerCareerInterviewValidation)
+                        .GetMethod("WriteWonWeekend", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { directory });
+                    File.WriteAllText(path, File.ReadAllText(qualified));
+                    career = Reload();
+                    var aprilWednesday = new DateTime(2017, 4, 19);
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, aprilWednesday, "calendar:noon:free");
+                    Invoke(travel, "BindNpcVisits", (Action<int, int>)((scene, npc) =>
+                    {
+                        Require(Pass("TryStartNpc", scene, npc), "The authored NPC visit must be playable.");
+                        Invoke(travel, "ShowNpc", career);
+                    }));
+                    Invoke(travel, "Show", career);
+                    yield return null;
+                    TravelTo("战队基地");
+                    yield return null;
+                    TravelTo("选手宿舍");
+                    yield return null;
+                    Click(canvas.GetComponentsInChildren<Button>().Single(button =>
+                        button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
+                        button.GetComponentInChildren<Text>().text == "网络喷子").name);
+                    career = Reload();
+                    Require(Read<bool>(career, "InNpcDialogue") && Read<int>(career, "NpcDialogueScene") == 5,
+                        "The original dormitory visitor must be reachable and reloadable at scene five.");
+                    Invoke(travel, "Hide");
+
+                    var final = LegacyPlayerCareerJuneValidation.WriteCityFinalSlots(directory);
+                    var tuesday = new DateTime(2017, 6, 13);
+                    File.WriteAllText(path, final.Noon);
+                    career = Reload();
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, tuesday, "calendar:noon:free");
+                    Require(Read<int>(career, "CoachRelationLevel") == 0 && !Pass("TryStartNpc", 6, 16),
+                        "The original coach relationship must begin at level zero during the city arena visit.");
+                    Invoke(travel, "Show", career);
+                    yield return null;
+                    TravelTo("城市赛场");
+                    yield return null;
+                    var coach = canvas.GetComponentsInChildren<Button>().Single(button =>
+                        button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
+                        button.GetComponentInChildren<Text>().text == "赵峰");
+                    Click(coach.name);
+                    Require(Read<bool>(career, "InNpcDialogue"), "The city arena must open the original coach scene.");
+                    int steps = 0, choices = 0;
+                    bool sawBookstore = false;
+                    while (Read<bool>(career, "InNpcDialogue") && steps++ < 65)
+                    {
+                        career = Reload();
+                        sawBookstore |= Read<int>(career, "NpcDialogueScene") == 14;
+                        var line = Read<object>(career, "ActiveNpcLine");
+                        bool decision = Read<string[]>(line, "choices") is { Length: > 0 };
+                        choices += decision ? 1 : 0;
+                        Invoke(travel, "ShowNpc", career);
+                        yield return null;
+                        Click(decision ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
+                    }
+                    career = Reload();
+                    Require(choices == 3 && sawBookstore && !Read<bool>(career, "InNpcDialogue") &&
+                        Read<int>(career, "CoachRelationLevel") == 1 &&
+                        Read<object>(career, "Node") is { } finished && Read<string>(finished, "id") == "calendar:evening:transition",
+                        "The ordinary save must be able to visit the bookstore with the coach, advance the original choices and save level one.");
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, tuesday, "evening3:free");
+                    Require(Pass("TryOpenEveningPracticeOpponents") && Pass("SelectPracticeOpponent", 101),
+                        "The newly unlocked relationship must allow the normal practice entry.");
+                    var members = ((IReadOnlyList<int>)Invoke(career, "TeamMembers")).ToList();
+                    var talents = (IEnumerable)Invoke(career, "PracticeOwnedTalents", 0, members.IndexOf(0));
+                    Require(talents.Cast<object>().Any(talent => Read<int>(talent, "id") == 30003),
+                        "The unlocked coach talent must be owned by the player in practice.");
+                    Invoke(travel, "Hide");
+                    Debug.Log("Original coach relationship passed: dated city arena visit, bookstore choices, reload at every line, and owned talent 30003.");
                 }
                 string CurrentAction() => Read<string>(Read<object>(career, "Node"), "action");
                 bool Pass(string method, params object[] args) => (bool)Invoke(career, method, args);

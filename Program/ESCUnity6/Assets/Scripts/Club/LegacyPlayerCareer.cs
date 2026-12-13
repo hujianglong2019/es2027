@@ -120,7 +120,7 @@ namespace ESportsClub.Club
                 save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1 or 2) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
                 (uint)save.position >= Original.roles.Length || !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
-                !ValidSocialNotices(save) || !ValidateOutingProgress(ref save) ||
+                !ValidSocialNotices(save) || !ValidNpcStories(save) || !ValidateOutingProgress(ref save) ||
                 !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
@@ -172,6 +172,8 @@ namespace ESportsClub.Club
 
         internal bool Advance(int choice = 0)
         {
+            if (InNpcDialogue)
+                return AdvanceNpcDialogue(choice);
             var node = Node;
             if (node.action == SettlementLevelUpAction)
                 return choice == 0 && OpenSettlementAllocation();

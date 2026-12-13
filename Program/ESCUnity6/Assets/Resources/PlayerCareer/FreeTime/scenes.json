@@ -30,6 +30,15 @@
       ]
     },
     {
+      "id": 5,
+      "parent": 13,
+      "label": "选手宿舍",
+      "image": "PlayerCareer/Room/bedroom_afternoon",
+      "slots": [
+        1
+      ]
+    },
+    {
       "id": 1,
       "parent": 0,
       "label": "深夜酒吧",

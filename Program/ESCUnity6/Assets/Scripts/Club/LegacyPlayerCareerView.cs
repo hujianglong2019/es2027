@@ -326,6 +326,13 @@ namespace ESportsClub.Club
         {
             notice.text = "";
             var node = career.Node;
+            if (career.InNpcDialogue)
+            {
+                SetPanel(null);
+                FreeTimeView.ShowNpc(career);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
             if (career.HasPendingLadder)
             {
                 OpenEveningLadder();
@@ -633,14 +640,24 @@ namespace ESportsClub.Club
             FreeTimeView.Show(career);
         }
 
-        private LegacyPlayerCareerFreeTimeView FreeTimeView => freeTime ??= new LegacyPlayerCareerFreeTimeView(root, font,
-            () => Progress(() => career.Advance(1)), OpenEveningCoach,
-            kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
-            (site, random) => Progress(() => career.TryStartOuting(site, random)), choice =>
+        private LegacyPlayerCareerFreeTimeView FreeTimeView
+        {
+            get
             {
-                if (Progress(() => career.Advance(choice)) && career.CanVisitFreeTime)
-                    freeTime.ReturnToLocation(career);
-            });
+                if (freeTime != null)
+                    return freeTime;
+                freeTime = new LegacyPlayerCareerFreeTimeView(root, font,
+                    () => Progress(() => career.Advance(1)), OpenEveningCoach,
+                    kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
+                    (site, random) => Progress(() => career.TryStartOuting(site, random)), choice =>
+                    {
+                        if (Progress(() => career.Advance(choice)) && career.CanVisitFreeTime && !career.InNpcDialogue)
+                            freeTime.ReturnToLocation(career);
+                    });
+                freeTime.BindNpcVisits((scene, npc) => Progress(() => career.TryStartNpc(scene, npc)));
+                return freeTime;
+            }
+        }
 
         private void SetPanel(RectTransform panel, bool keepBedroom = false)
         {

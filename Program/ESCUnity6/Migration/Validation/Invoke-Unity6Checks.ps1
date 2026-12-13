@@ -91,7 +91,7 @@ try {
         Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunCareerMenu 'local save slots Play Mode validation passed' -PlayMode
         Invoke-Es2027UnityCheck LegacyPlayerCareerInterviewValidation.Run 'LG lineup passed pointer and reload validation' -PlayMode
         Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunFpsPresentation 'mailbox and replay Play Mode validation passed' -PlayMode
-        Invoke-Es2027UnityCheck LegacyPlayerCareerCalendarValidation.Run 'Original career social history passed' -PlayMode
+        Invoke-Es2027UnityCheck LegacyPlayerCareerCalendarValidation.Run 'Original coach relationship passed' -PlayMode
     }
     if ($Suite -eq 'Inputs') {
         Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.CaptureInputs 'June 12-24 verified'

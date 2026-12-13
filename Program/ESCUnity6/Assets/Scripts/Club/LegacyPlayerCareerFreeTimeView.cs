@@ -16,12 +16,14 @@ namespace ESportsClub.Club
         private readonly Button visit, nextLine, order, up, exit, encounter, shop, bag, plans;
         private readonly LegacyPlayerCareerFoodView foodView;
         private readonly LegacyPlayerCareerTrainingShopView trainingShop;
-        private readonly Button[] answers = new Button[2];
+        private readonly Button[] answers = new Button[5];
+        private readonly Button[] visitors = new Button[4];
         private readonly Button[] sites = new Button[8];
         private readonly Action openRoom, openCoach;
         private readonly Action<int> orderMeal;
         private readonly Action<int, bool> startOuting;
         private readonly Action<int> advanceOuting;
+        private Action<int, int> startNpc;
         private LegacyPlayerCareer career;
         private Scene selected;
         private LegacyPlayerCareer.FreeTimeMeal menu;
@@ -63,7 +65,7 @@ namespace ESportsClub.Club
                 () => startOuting(selected.id, true));
             nextLine = AddButton("Advance Free Time Dialogue", paper, font, "继续", new Vector2(.78f, .10f), new Vector2(.96f, .43f), () =>
             {
-                if (career.InOuting)
+                if (career.InOuting || career.InNpcDialogue)
                     advanceOuting(0);
                 else
                     NextLine();
@@ -84,6 +86,12 @@ namespace ESportsClub.Club
                 answers[index] = AddButton("Career Outing Choice " + index, paper, font, "", new Vector2(left, .08f),
                     new Vector2(left + .45f, .42f), () => advanceOuting(choice));
             }
+            for (int index = 0; index < visitors.Length; index++)
+            {
+                float left = .27f + index * .17f;
+                visitors[index] = AddButton($"Talk to Career NPC {index}", root, font, "",
+                    new Vector2(left, .76f), new Vector2(left + .158f, .826f), () => { });
+            }
             phone = Rect("Career Outing Social Post", root, new Vector2(.43f, .29f), new Vector2(.79f, .73f));
             phone.gameObject.AddComponent<Image>().color = new Color(.032f, .05f, .069f, .96f);
             Label("Career Outing Social Title", phone, font, "社交动态", 25, new Vector2(.06f, .76f), new Vector2(.94f, .95f), TextAnchor.MiddleLeft);
@@ -92,6 +100,8 @@ namespace ESportsClub.Club
             trainingShop = new LegacyPlayerCareerTrainingShopView(root, font, RefreshProfile);
             Hide();
         }
+
+        internal void BindNpcVisits(Action<int, int> start) => startNpc = start;
 
         internal void Show(LegacyPlayerCareer state)
         {
@@ -120,18 +130,49 @@ namespace ESportsClub.Club
             background.color = state.OutingBlackout ? Color.black : Color.white;
             paper.gameObject.SetActive(true);
             dialogue.text = career.OutingCopy(node);
-            bool hasChoices = node.choices is { Length: > 0 };
-            nextLine.gameObject.SetActive(!hasChoices);
-            for (int index = 0; index < answers.Length; index++)
-            {
-                bool shown = hasChoices && index < node.choices.Length;
-                answers[index].gameObject.SetActive(shown);
-                if (shown)
-                    answers[index].GetComponentInChildren<Text>().text = career.OutingCopy(node.choices[index]);
-            }
+            SetChoices(node.choices, career.OutingCopy);
             phone.gameObject.SetActive(state.OutingPhone);
             if (state.OutingPhone)
                 post.text = career.OutingCopy(career.OutingPost);
+        }
+
+        internal void ShowNpc(LegacyPlayerCareer state)
+        {
+            career = state;
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            Select(LegacyPlayerCareer.FreeTime.locations.Single(scene => scene.id == career.NpcDialogueScene));
+            list.gameObject.SetActive(false);
+            up.gameObject.SetActive(false);
+            exit.gameObject.SetActive(false);
+            bag.gameObject.SetActive(false);
+            background.color = career.NpcDialogueBlackout ? Color.black : Color.white;
+            paper.gameObject.SetActive(true);
+            var node = career.ActiveNpcLine;
+            string speaker = node.speaker == 0 ? "" : career.NpcName(node.speaker);
+            dialogue.text = (speaker.Length == 0 ? "" : speaker + "　") + career.NpcLineCopy(node.text);
+            SetChoices(node.choices, career.NpcLineCopy);
+            phone.gameObject.SetActive(career.NpcDialoguePhone);
+            if (career.NpcDialoguePhone)
+                post.text = string.Join("\n", career.CareerSocialHistory.Take(3).Select(career.CareerSocialCopy));
+        }
+
+        private void SetChoices(string[] options, Func<string, string> copy)
+        {
+            int count = options?.Length ?? 0;
+            nextLine.gameObject.SetActive(count == 0);
+            for (int index = 0; index < answers.Length; index++)
+            {
+                var button = answers[index];
+                button.gameObject.SetActive(index < count);
+                if (index >= count)
+                    continue;
+                float width = .94f / Math.Max(count, 2);
+                var rect = (RectTransform)button.transform;
+                rect.anchorMin = new Vector2(.04f + index * width, .08f);
+                rect.anchorMax = new Vector2(.02f + (index + 1) * width, .42f);
+                button.GetComponentInChildren<Text>().text = copy(options[index]);
+            }
         }
 
         internal void ReturnToLocation(LegacyPlayerCareer state)
@@ -153,7 +194,7 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
-            if (!root.gameObject.activeInHierarchy || career.InOuting)
+            if (!root.gameObject.activeInHierarchy || career.InOuting || career.InNpcDialogue)
                 return false;
             if (!trainingShop.TryClose() && !foodView.TryClose())
                 Hide();
@@ -166,7 +207,8 @@ namespace ESportsClub.Club
             up.gameObject.SetActive(parent != 0);
             selected = null;
             int slot = career.IsNoonFreeTime ? 1 : 2;
-            var locations = LegacyPlayerCareer.FreeTime.locations.Where(scene => scene.parent == parent && scene.slots.Contains(slot)).ToArray();
+            var locations = LegacyPlayerCareer.FreeTime.locations.Where(scene => scene.parent == parent &&
+                (scene.slots.Contains(slot) || startNpc != null && career.NpcsAt(scene.id).Any())).ToArray();
             Scene defaultScene = locations.FirstOrDefault(scene => !string.IsNullOrEmpty(scene.image));
             foreach (var (button, index) in sites.Select((button, index) => (button, index)))
             {
@@ -192,23 +234,27 @@ namespace ESportsClub.Club
         {
             selected = scene;
             caption.text = $"{(career.IsNoonFreeTime || career.InOuting && !career.InEveningOuting ? "午间" : "晚间")}　{scene.label}";
-            background.texture = Resources.Load<Texture2D>("PlayerCareer/FreeTime/" + scene.image);
+            string image = scene.image.StartsWith("PlayerCareer/", StringComparison.Ordinal)
+                ? scene.image : "PlayerCareer/FreeTime/" + scene.image;
+            background.texture = Resources.Load<Texture2D>(image);
             background.color = Color.white;
             var fit = background.GetComponent<AspectRatioFitter>();
             fit.aspectRatio = background.texture == null ? 16f / 9f : (float)background.texture.width / background.texture.height;
             dialogue.text = "";
             line = -1;
             menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
-            var merchant = career.InOuting ? null : career.TrainingShopAt(scene.id);
+            bool inDialogue = career.InOuting || career.InNpcDialogue;
+            var merchant = inDialogue ? null : career.TrainingShopAt(scene.id);
             plans.gameObject.SetActive(merchant != null);
             if (merchant != null)
                 plans.GetComponentInChildren<Text>().text = merchant.merchant;
-            visit.gameObject.SetActive(!career.InOuting && (scene.id == 2 && (career.IsNoonFreeTime || career.CanVisitEveningCoach) ||
+            visit.gameObject.SetActive(!inDialogue && (scene.id == 5 && career.IsNoonFreeTime ||
+                scene.id == 2 && (career.IsNoonFreeTime || career.CanVisitEveningCoach) ||
                 menu != null || career.CanStartOuting(scene.id, false)));
-            encounter.gameObject.SetActive(!career.InOuting && career.CanStartOuting(scene.id, true));
+            encounter.gameObject.SetActive(!inDialogue && career.CanStartOuting(scene.id, true));
             paper.gameObject.SetActive(visit.gameObject.activeSelf || encounter.gameObject.activeSelf);
             visit.GetComponentInChildren<Text>().text = menu != null ? "与店员交谈" :
-                scene.id != 2 ? scene.id == 1 ? "推广合作" : career.IsNoonFreeTime ? "开始活动" : "与店员交谈" :
+                scene.id is not (2 or 5) ? scene.id == 1 ? "推广合作" : career.IsNoonFreeTime ? "开始活动" : "与店员交谈" :
                 career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
             order.gameObject.SetActive(false);
             shop.gameObject.SetActive(false);
@@ -216,12 +262,24 @@ namespace ESportsClub.Club
             phone.gameObject.SetActive(false);
             foreach (var answer in answers)
                 answer.gameObject.SetActive(false);
+            var npcs = inDialogue || startNpc == null ? Array.Empty<LegacyPlayerCareer.NpcActor>() : career.NpcsAt(scene.id).ToArray();
+            for (int index = 0; index < visitors.Length; index++)
+            {
+                var button = visitors[index];
+                button.gameObject.SetActive(index < npcs.Length);
+                if (index >= npcs.Length)
+                    continue;
+                var npc = npcs[index];
+                button.GetComponentInChildren<Text>().text = npc.name;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => startNpc(scene.id, npc.id));
+            }
             RefreshProfile();
         }
 
         private void Visit()
         {
-            if (selected.id == 2)
+            if (selected.id is 2 or 5)
             {
                 if (career.IsNoonFreeTime)
                     openRoom();
