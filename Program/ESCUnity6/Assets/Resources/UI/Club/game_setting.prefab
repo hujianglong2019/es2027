@@ -3090,6 +3090,8 @@ MonoBehaviour:
       label: "比赛结果"
     - type: 903
       label: "战队赛季结果"
+    - type: 300
+      label: "球探搜寻结果"
     - type: 1200
       label: "职员席位解锁"
     - type: 1201

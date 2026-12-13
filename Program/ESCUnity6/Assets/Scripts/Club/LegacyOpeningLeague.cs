@@ -227,7 +227,7 @@ namespace ESportsClub.Club
             (facilityMaintenance?.HasPending ?? false) || publicity?.HasPending == true || endorsements?.HasPending == true || Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
             HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true || mobaResearch?.HasPending == true ||
             HasPendingTeamRelations || communication?.HasPending == true || matchMail?.HasPending == true || HasPendingSponsorMail ||
-            staffRecruitment?.HasPending == true || leagueResultMail?.HasPendingTeamSeason == true ||
+            staffRecruitment?.HasPending == true || leagueResultMail?.HasPendingTeamSeason == true || scouting?.HasPendingSeek == true ||
             memberEvents?.HasPending == true || HasPendingRetirementMail || HasPendingContractDeparture || UnpaidOutgoingSaleReceipts != 0 || UnconfirmedContractReminders != 0;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + (financeLedger?.UnreadRiskCount ?? 0) +
@@ -235,7 +235,7 @@ namespace ESportsClub.Club
             CupRewardsUnread + CupRegistrationUnread +
             WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) + (mobaResearch?.UnreadCount ?? 0) +
             TeamRelationsUnread + (communication?.UnreadCount ?? 0) + (memberEvents?.UnreadCount ?? 0) +
-            (staffRecruitment?.Unread ?? 0) + (staffRecruitment?.ContractUnread ?? 0) +
+            (staffRecruitment?.Unread ?? 0) + (staffRecruitment?.ContractUnread ?? 0) + (scouting?.UnreadSeeks ?? 0) +
             (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0) + RetirementUnread + UnreadContractDepartures + UnpaidOutgoingSaleReceipts + UnconfirmedContractReminders;
 
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +

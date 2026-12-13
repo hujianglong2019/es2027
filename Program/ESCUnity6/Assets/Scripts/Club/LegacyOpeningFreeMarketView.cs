@@ -13,7 +13,8 @@ namespace ESportsClub.Club
         private static readonly Color Muted = new(0.69f, 0.77f, 0.86f);
         private static readonly string[] Roles = { "上路", "打野", "中路", "下路", "辅助" };
 
-        private readonly RectTransform root, candidates, reserves, contract;
+        private readonly RectTransform root, candidateViewport, candidates, reserves, contract;
+        private readonly ScrollRect candidateScroll;
         private readonly Font font;
         private readonly Action changed;
         private readonly Text count, details, total, status;
@@ -46,7 +47,17 @@ namespace ESportsClub.Club
 
             Label("Available Heading", panel, "自由选手", 19, 0.025f, 0.81f, 0.30f, 0.9f).color = Muted;
             Label("Reserve Heading", panel, "俱乐部替补 · 点击换入推荐位置", 17, 0.025f, 0.41f, 0.39f, 0.48f).color = Muted;
-            candidates = Rect("Free Players", panel, 0.025f, 0.49f, 0.38f, 0.81f);
+            candidateViewport = Rect("Free Player Viewport", panel, 0.025f, 0.49f, 0.38f, 0.81f);
+            candidateViewport.gameObject.AddComponent<RectMask2D>();
+            candidateViewport.gameObject.AddComponent<Image>().color = Color.clear;
+            candidates = Rect("Free Players", candidateViewport, 0f, 1f, 1f, 1f);
+            candidates.pivot = Vector2.up;
+            candidateScroll = candidateViewport.gameObject.AddComponent<ScrollRect>();
+            candidateScroll.viewport = candidateViewport;
+            candidateScroll.content = candidates;
+            candidateScroll.horizontal = false;
+            candidateScroll.movementType = ScrollRect.MovementType.Clamped;
+            candidateScroll.scrollSensitivity = 35f;
             reserves = Rect("Signed Reserves", panel, 0.025f, 0.065f, 0.38f, 0.41f);
 
             contract = Rect("Free Agent Contract", panel, 0.41f, 0.065f, 0.975f, 0.87f);
@@ -104,12 +115,14 @@ namespace ESportsClub.Club
             var available = market.Market(date);
             count.text = $"队员 {league.AllPlayerMembers.Count()}/{LegacyOpeningRecruitment.RosterLimit}";
             Clear(candidates);
+            int candidateRows = Math.Max(5, available.Count);
+            candidates.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, candidateViewport.rect.height * candidateRows / 5f);
             for (int i = 0; i < available.Count; i++)
             {
                 var candidate = available[i];
                 var player = candidate.Player;
                 Row(candidates, "Free Agent", $"{player.PlayerIdentity.Nickname}  ·  {Role(player)}", i,
-                    () => Select(candidate), candidate == selected);
+                    () => Select(candidate), candidate == selected, rowCount: candidateRows);
             }
 
             Clear(reserves);
@@ -127,6 +140,8 @@ namespace ESportsClub.Club
             var draft = selected.Player;
             details.text = $"{draft.PlayerIdentity.Nickname}  ·  {Role(draft)}\n" +
                 $"{draft.PlayerIdentity.Nation} · {draft.PlayerIdentity.Region}  |  能力 {draft.GetOverallRating(league.RatingMagnification):0.0}";
+            if (selected.ScoutKnowledge is { } knowledge)
+                details.text += $"\n球探了解加成 · 当前 {knowledge.Current:P0} · 潜力 {knowledge.Potential:P0}";
             var offer = market.Quote(selected, date, Choice());
             clauses[0].text = Dollars(offer.Terms.MonthlySalary);
             clauses[1].text = $"{offer.Terms.Seasons} 赛季 · {offer.Terms.EndDate:yyyy-MM-dd} 到期";
@@ -209,10 +224,10 @@ namespace ESportsClub.Club
             ? player.Positions[0] : Roles[RoleIndex(player)];
 
         private void Row(RectTransform parent, string name, string text, int index, Action click,
-            bool selected = false, bool enabled = true)
+            bool selected = false, bool enabled = true, int rowCount = 5)
         {
-            float top = 1f - 0.2f * index;
-            var button = Button(name, parent, text, click, 0, top - 0.18f, 1, top);
+            float top = 1f - (float)index / rowCount;
+            var button = Button(name, parent, text, click, 0, top - 0.9f / rowCount, 1, top);
             button.interactable = enabled;
             if (selected)
                 button.image.color = Highlight;

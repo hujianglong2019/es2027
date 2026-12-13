@@ -222,7 +222,7 @@ namespace ESportsClub.Club
                     Add(group, notice.Day, PlayerCategory, () => !notice.IsAcknowledged);
             }
             foreach (var item in visibleSocial)
-                Add(socialGroups[item.Key], item.Day, item.Key.Type == Email.PlayerResearch ? PlayerCategory : TeamCategory, item.Pending);
+                Add(socialGroups[item.Key], item.Day, item.Category, item.Pending);
             foreach (var notice in league.MemberEvents.Visible(currentDate))
             {
                 if (memberEventGroups.TryGetValue(notice.Id, out var group))

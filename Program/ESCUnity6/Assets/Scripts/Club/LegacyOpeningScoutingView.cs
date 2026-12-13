@@ -18,8 +18,8 @@ namespace ESportsClub.Club
         private readonly RectTransform root, clubs, players, tasks;
         private readonly Font font;
         private readonly Action onChanged;
-        private readonly Text observer, candidate, knowledge, status, capacity;
-        private readonly Button assign, cancel, selectObserver;
+        private readonly Text observer, candidate, knowledge, status, capacity, searchState;
+        private readonly Button assign, cancel, selectObserver, seek;
         private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.LeagueTeam[] opponents;
@@ -53,6 +53,8 @@ namespace ESportsClub.Club
             cancel = MakeButton("Cancel Investigation", panel, "取消当前考察", Cancel, 0.785f, 0.37f, 0.975f, 0.445f);
             capacity = Label("Task Capacity", panel, "", 18, TextAnchor.MiddleLeft, 0.58f, 0.27f, 0.975f, 0.35f);
             tasks = Rect("Active Investigations", panel, new Vector2(0.58f, 0.04f), new Vector2(0.975f, 0.27f));
+            searchState = Label("Scouting Search Status", panel, "", 16, TextAnchor.MiddleLeft, 0.33f, 0.89f, 0.545f, 0.97f);
+            seek = MakeButton("Find Free Agent Candidates", panel, "搜寻选手", Search, 0.55f, 0.9f, 0.685f, 0.96f);
             Close();
         }
 
@@ -150,6 +152,11 @@ namespace ESportsClub.Club
                 report.Completed > 0 ? "已完成 " + report.Completed + " 次考察" : "考察耗时 " + scouting.Duration + " 天";
             assign.interactable = scouting.CanAssignTo(member.Id, date, analystId);
             cancel.interactable = report.Remaining > 0;
+            var search = scouting.CurrentSeek(analystId);
+            searchState.text = search == null ? $"搜寻用时 {scouting.SeekDays} 天" :
+                $"搜寻中 · 剩余 {Math.Max(0, (search.Start.AddDays(scouting.SeekDays) - date).Days)} 天";
+            seek.GetComponentInChildren<Text>().text = search == null ? "搜寻选手" : "取消搜寻";
+            seek.interactable = search != null || scouting.CanSeek(analystId, date);
             capacity.text = "进行中 " + active + " / " + LegacyOpeningScouting.Capacity;
 
             Clear(tasks);
@@ -173,6 +180,13 @@ namespace ESportsClub.Club
         {
             selectedObserver = (selectedObserver + 1) % league.ObserversOn(date).Count();
             Refresh();
+        }
+
+        private void Search()
+        {
+            int analyst = SelectedObserverId();
+            var scouting = league.Scouting;
+            UpdateTask(scouting.CurrentSeek(analyst) == null ? scouting.TrySeek(analyst, date) : scouting.StopSeek(analyst, date));
         }
 
         private void Assign() => UpdateTask(league.Scouting.TryAssignTo(opponents[teamIndex].Members[memberIndex].Id, date, SelectedObserverId()));

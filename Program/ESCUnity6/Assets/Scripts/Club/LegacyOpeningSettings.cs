@@ -13,6 +13,7 @@ namespace ESportsClub.Club
             ClubFacilityRomeLevelUp = 201,
             ClubPublicityResult = 202,
             ClubEndorsementResult = 204,
+            PlayerMarket = 300,
             StaffRecruitResult = 302,
             StaffEmail = 400,
             PlayerRenewal = 402,

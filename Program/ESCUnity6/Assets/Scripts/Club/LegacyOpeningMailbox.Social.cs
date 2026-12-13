@@ -25,6 +25,7 @@ namespace ESportsClub.Club
             internal readonly Action MarkRead;
             internal readonly Func<bool> Acknowledge;
             internal readonly int? OfferId, ResearchId;
+            internal int Category => Key.Type switch { Email.PlayerResearch => PlayerCategory, Email.PlayerMarket => TransferCategory, _ => TeamCategory };
 
             internal SocialMail(Email type, int id, DateTime day, string title, string sender, string body,
                 Func<bool> isRead, Func<bool> pending, Action markRead, Func<bool> acknowledge, int? offerId = null,
@@ -44,6 +45,19 @@ namespace ESportsClub.Club
 
         private IEnumerable<SocialMail> SocialMailOnDate()
         {
+            foreach (var report in league.Scouting.VisibleSeeks(currentDate))
+            {
+                var names = league.Scouting.SeekResults(report).Select(candidate => candidate.Player.PlayerIdentity.Nickname);
+                yield return new SocialMail(Email.PlayerMarket, report.id, report.End,
+                    "球探搜寻完成", league.Scouting.ScoutName(report), "自由市场已加入以下候选人\n" + string.Join("、", names),
+                    () => report.read, () => report.Pending, () =>
+                    {
+                        report.read = true;
+                        if (league.Settings.IsEmailAutoConfirmed(Email.PlayerMarket))
+                            league.Scouting.TryConfirmSeek(report);
+                    }, () => league.Scouting.TryConfirmSeek(report));
+            }
+
             foreach (var unlock in league.StaffRecruitment.VisibleUnlocks(currentDate))
             {
                 string role = unlock.role == LegacyOpeningStaff.Role.Coach ? "教练" : "分析师";
@@ -132,9 +146,8 @@ namespace ESportsClub.Club
         {
             foreach (var group in socialGroups.Values)
                 group.gameObject.SetActive(false);
-            visibleSocial = category.value is 0 or TeamCategory or PlayerCategory ? SocialMailOnDate()
-                .Where(item => category.value == 0 || (item.Key.Type == Email.PlayerResearch
-                    ? category.value == PlayerCategory : category.value == TeamCategory))
+            visibleSocial = category.value is 0 or TeamCategory or PlayerCategory or TransferCategory ? SocialMailOnDate()
+                .Where(item => category.value == 0 || category.value == item.Category)
                 .OrderByDescending(item => item.Day).ThenBy(item => item.Key.Type).ThenByDescending(item => item.Key.Id)
                 .ToArray() : Array.Empty<SocialMail>();
             foreach (var item in visibleSocial)
@@ -146,7 +159,7 @@ namespace ESportsClub.Club
                     group.name = "Club Social Mail";
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                    group.Initialize(item.Key.Type == Email.PlayerResearch ? "选手" : "队伍", () =>
+                    group.Initialize(category.options[item.Category].text, () =>
                     {
                         var selected = visibleSocial.FirstOrDefault(mail => mail.Key == key);
                         if (selected != null)

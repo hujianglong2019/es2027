@@ -6,22 +6,25 @@ using XLua;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningScouting
+    internal sealed partial class LegacyOpeningScouting
     {
         internal const int Capacity = 3;
 
-        internal sealed class Rules
+        internal sealed partial class Rules
         {
             internal readonly int Days;
             internal readonly (float Min, float Max) InitialCurrent, InitialPotential;
 
-            internal Rules(LuaTable common)
+            internal Rules(LuaTable common, LuaTable members, LuaTable leagues, LegacyOpeningConfig.Game game)
             {
                 using var investigate = LegacyOpeningConfig.Table(common, "investigateCostTime", "CfgCommon");
                 Days = LegacyOpeningConfig.Integer(investigate, "value", "CfgCommon.investigateCostTime");
+                using var seeking = LegacyOpeningConfig.Table(common, "seekCostTime", "CfgCommon");
+                SeekDays = LegacyOpeningConfig.Integer(seeking, "value", "CfgCommon.seekCostTime");
+                LoadSeekPools(members, leagues, game);
                 InitialCurrent = ReadRange(common, "AIPlayerCurrentUnderstanting");
                 InitialPotential = ReadRange(common, "AIPlayerPotentialUnderstanting");
-                if (Days <= 0)
+                if (Days <= 0 || SeekDays <= 0)
                     throw new InvalidDataException("The original investigation duration must be positive.");
             }
 
@@ -179,6 +182,7 @@ namespace ESportsClub.Club
         internal void OnObserverDismissed(int observerId, DateTime date)
         {
             int day = Day(date);
+            StopSeek(observerId, date);
             bool primary = observerId == league.Observer?.Staff.Id;
             assignments.RemoveAll(item => (item.observerId == observerId || (primary && item.observerId == 0)) &&
                 item.startedDay <= day && day - item.startedDay < rules.Days);

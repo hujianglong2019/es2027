@@ -123,6 +123,9 @@ namespace ESportsClub.Club
             if (specialTemplates.Count != 1)
                 throw new InvalidDataException($"Expected one original {config.GameType} special free-agent template.");
             FreeAgent = LoadTemplate(specialTemplates[0]);
+            if (config.Scouting != null)
+                foreach (int id in config.Scouting.SeekTemplateIds)
+                    LoadTemplate(id);
 
             var freeDivisions = config.GameType == Game.FPS ? new[] { "AFME", "NASA", "AS", "EU" } : new[] { "WC", "EU", "NA" };
             var freeNations = freeDivisions.Select(_ => new List<FreeAgentNation>()).ToArray();

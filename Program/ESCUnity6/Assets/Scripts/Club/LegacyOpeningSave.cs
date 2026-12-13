@@ -188,6 +188,7 @@ namespace ESportsClub.Club
             public LegacyOpeningConstruction.Order[] construction;
             public LegacyOpeningStaffRecruitment.Saved staffRecruitment;
             public LegacyOpeningScouting.Assignment[] scouting;
+            public LegacyOpeningScouting.Seek[] scoutSearches;
             public long readConstructionReportTicks;
             public LegacyOpeningPayroll.Entry[] payroll;
             public LegacyOpeningWinterTransfer.Saved winterTransfer;
@@ -452,6 +453,7 @@ namespace ESportsClub.Club
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
+                league.Scouting.RestoreSeekCandidates(scoutSearches, day);
                 league.RestoreAiPublicMarketPhases(publicFreeMarketPhaseTicks, day);
                 league.RestoreAiDismissalPool(aiDismissalPoolTicks, day);
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
@@ -468,6 +470,7 @@ namespace ESportsClub.Club
                 league.FinishAiRetirementReplay(day);
                 league.StaffRecruitment.Restore(staffRecruitment, day);
                 league.Scouting.Restore(scouting, day);
+                league.Scouting.ValidateSeekObservers();
                 league.FinishOutgoingSalesReplay();
                 league.RestoreStartingLineup(lineup);
                 league.FinishContractDepartureReplay(lineup);
@@ -561,6 +564,7 @@ namespace ESportsClub.Club
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
+                league.Scouting.RestoreSeekCandidates(scoutSearches, day);
                 league.RestoreAiPublicMarketPhases(publicFreeMarketPhaseTicks, day);
                 league.RestoreAiDismissalPool(aiDismissalPoolTicks, day);
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
@@ -579,6 +583,7 @@ namespace ESportsClub.Club
                 league.RestoreContractReminders(contractReminders, day);
                 league.StaffRecruitment.Restore(staffRecruitment, day);
                 league.Scouting.Restore(scouting, day);
+                league.Scouting.ValidateSeekObservers();
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
@@ -719,6 +724,7 @@ namespace ESportsClub.Club
                     leagueResultMail = league.LeagueResultMail.Capture(),
                     staffRecruitment = league.CaptureStaffRecruitment(),
                     scouting = league.Scouting.Capture(),
+                    scoutSearches = league.Scouting.CaptureSeeks(),
                     training = league.Training.Capture(day),
                     aging = league.Aging.Capture(),
                     injuries = league.Injuries.Capture(),
@@ -810,6 +816,7 @@ namespace ESportsClub.Club
                 bans = team.MobaTactics.BanPreferences.ToArray(),
                 staffRecruitment = league.CaptureStaffRecruitment(),
                 scouting = league.Scouting.Capture(),
+                scoutSearches = league.Scouting.CaptureSeeks(),
                 picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)
                     .Select(slot => new PickOrder { heroes = team.MobaTactics.GetPickPreferences(slot).ToArray() }).ToArray()
             };

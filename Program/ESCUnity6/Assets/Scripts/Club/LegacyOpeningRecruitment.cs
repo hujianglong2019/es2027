@@ -30,9 +30,12 @@ namespace ESportsClub.Club
             internal readonly LegacyStarterRoster.Starter Player;
             internal readonly DateTime AvailableSince;
             internal readonly DateTime Expires;
+            internal readonly (float Current, float Potential)? ScoutKnowledge;
 
-            internal Candidate(int sequence, LegacyStarterRoster.Starter player, DateTime availableSince, DateTime expires)
+            internal Candidate(int sequence, LegacyStarterRoster.Starter player, DateTime availableSince, DateTime expires,
+                (float Current, float Potential)? scoutKnowledge = null)
             {
+                ScoutKnowledge = scoutKnowledge;
                 Sequence = sequence;
                 Player = player;
                 AvailableSince = availableSince;
@@ -171,7 +174,9 @@ namespace ESportsClub.Club
         internal IReadOnlyList<Candidate> Market(DateTime day)
         {
             AdvanceThrough(day.Date);
-            return PoolForDay(day.Date, league.PublicMarketGrade(day)).Available;
+            var offers = PoolForDay(day.Date, league.PublicMarketGrade(day)).Available;
+            var found = league.Scouting.SeekCandidates(day).Where(candidate => !signed.Any(entry => entry.candidate == candidate.Sequence)).ToArray();
+            return found.Length == 0 ? offers : offers.Concat(found).ToArray();
         }
 
         internal void BeginAiMarketDay(DateTime day)
@@ -190,7 +195,12 @@ namespace ESportsClub.Club
         internal IReadOnlyList<Candidate> MarketForAi(DateTime day, int grade)
         {
             if (!league.UsesAiPublicMarketPhases(day))
-                return grade == league.PublicMarketGrade(day) ? Market(day) : Array.Empty<Candidate>();
+            {
+                if (grade != league.PublicMarketGrade(day))
+                    return Array.Empty<Candidate>();
+                AdvanceThrough(day.Date);
+                return primary.Available;
+            }
             BeginAiMarketDay(day);
             return PoolForDay(day, grade).Available;
         }
@@ -349,7 +359,8 @@ namespace ESportsClub.Club
                 league.PlayerTeam.Id, player, offer.Terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
                 new Dictionary<int, float>());
             league.RegisterPlayerRecruit(member);
-            RemoveAiMarketCandidate(candidate);
+            if (issuedMarket.ContainsKey(candidate.Sequence))
+                RemoveAiMarketCandidate(candidate);
             completedSignings.Add(new LegacyOpeningTransferHistory.Entry(member, day, null, offer.SigningFee));
             signed.Add(new Entry
             {

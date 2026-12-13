@@ -321,6 +321,8 @@ namespace ESportsClub.Club
                     });
                 }
                 using var badge = LuaConfigLoader.LoadTable(lua, Asset("Configuration/LegacyCreateClub/badge.lua"), "CfgClubIcon");
+                if (supportedOpening)
+                    config.Scouting = new LegacyOpeningScouting.Rules(common, memberScope, leagues, game);
                 config.StarterRules = new LegacyStarterRules(config, nations, badge, rerolls, members, positions, abilities,
                     abilityKeys, growth, development, memberScope, names, requirePlayerRerollSchemes: supportedOpening);
                 config.RetirementRules = new LegacyOpeningRetirementRules(memberScope);
@@ -336,7 +338,6 @@ namespace ESportsClub.Club
                 using var staff = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgStaff.lua"));
                 using var training = LoadTable(lua, "CfgTraining");
                 config.Staff = new LegacyOpeningStaff.Catalog(config, staff, nations, leagues, training, growth);
-                config.Scouting = new LegacyOpeningScouting.Rules(common);
                 using var media = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgMedia.lua"));
                 config.MatchMedia = new LegacyOpeningMatchMedia(media);
                 using var friendly = Table(common, "friendlyMatchOpponentClubPool", "CfgCommon");

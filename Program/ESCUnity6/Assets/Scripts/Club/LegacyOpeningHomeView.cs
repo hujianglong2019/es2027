@@ -336,6 +336,7 @@ namespace ESportsClub.Club
                 league.FacilityMaintenance.ProcessDay(currentDate);
                 league.StaffRecruitment.AdvanceThrough(currentDate);
                 league.StaffRecruitment.AdvanceStaffUnlocks(currentDate);
+                league.Scouting.AdvanceSeek(currentDate);
                 league.Training.AdvanceThrough(currentDate);
                 league.Payroll.ProcessDay(currentDate);
                 league.ProcessContractDepartures(currentDate);
