@@ -131,13 +131,12 @@ namespace ESportsClub.Club
                 return;
             }
 
-            DateTime day = LegacyPlayerCareer.DateFor(save.node);
+            DateTime day = LegacyPlayerCareer.CareerDateFor(save);
             Set("Text", day.ToString("MM/dd"));
             Set("Text (1)", "\u661f\u671f" + Weekdays[(int)day.DayOfWeek]);
-            Set("Text (2)", day == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(save.node)
-                ? "\u665a\u4e0a" : LegacyPlayerCareer.IsAfternoon(save.node) ? "\u4e2d\u5348" : "\u4e0a\u5348");
+            Set("Text (2)", LegacyPlayerCareer.TimeLabel(day, save.node));
             Set("Text (3)", save.nickname);
-            Set("Text (4)", $"LV {LegacyPlayerCareer.Original.roles[save.position].level}");
+            Set("Text (4)", $"LV {LegacyPlayerCareer.CheckpointMemberLevel(save, 0)}");
             Set("Text (5)/Text (6)", entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
             card.Find("Mod").gameObject.SetActive(false);
 

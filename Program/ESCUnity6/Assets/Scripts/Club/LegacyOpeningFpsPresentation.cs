@@ -268,7 +268,7 @@ namespace ESportsClub.Club
             var root = page.transform;
             var teams = root.Find("Team");
             var statistics = root.Find("Common/Statistics");
-            var scorecard = result.Statistics;
+            var scorecard = result.DisplayStatistics();
             Label(root, "Score1").text = result.PlayerRounds.ToString();
             Label(root, "Score2").text = result.OpponentRounds.ToString();
             teams.Find("ResultWin").gameObject.SetActive(result.WinnerTeamId == fixture.Team1Id);

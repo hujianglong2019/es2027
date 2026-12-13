@@ -444,6 +444,12 @@ namespace ESportsClub.Editor
             var result = Result(loaded, day);
             Require(result.Replay?.Input.Rules == LegacyFpsRulesVersion.V3,
                 "Career reload must select the saved V3 rules.");
+            var recovered = (LegacyOpeningFpsScorecard)Invoke(result, "DisplayStatistics");
+            Require(result.Statistics == null && recovered.Players.Count == 10 &&
+                recovered.Players.Sum(player => player.Kills) == frame.Players.Sum(player => player.Kills) &&
+                recovered.Players.Sum(player => player.TotalSpend) == frame.Players.Sum(player => player.TotalSpend) &&
+                ReferenceEquals(recovered, Invoke(result, "DisplayStatistics")),
+                "A replay-only result must recover and cache the original ten players' settled statistics.");
             string tracePath = Environment.GetEnvironmentVariable("ES2027_MIRAGE_TRACE");
             string directory = tracePath == null ? null : System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(tracePath));
             string archive = LegacyMirageValidation.WriteUtilityFixture(result.Replay, result.PlayerRounds, result.OpponentRounds,

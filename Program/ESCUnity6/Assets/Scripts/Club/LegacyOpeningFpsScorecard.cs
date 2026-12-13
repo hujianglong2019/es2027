@@ -24,6 +24,9 @@ namespace ESportsClub.Club
             internal TeamSnapshot(Team team) =>
                 (teamId, name, badgeFigure) = (team.Id, team.Name, team.BadgeFigure);
 
+            internal TeamSnapshot(LegacyOpeningFpsReplay.TeamAppearance team) =>
+                (teamId, name, badgeFigure) = (team.TeamId, team.Name, team.BadgeFigure);
+
             internal bool IsValid
             {
                 get
@@ -61,10 +64,12 @@ namespace ESportsClub.Club
             internal float OverallAbility => overallAbility;
 
             internal Player(LegacyFpsPlayerFrame frame, LegacyStarterRoster.Starter starter)
+                : this(frame, starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure, starter.GetOverallAbility()) { }
+
+            internal Player(LegacyFpsPlayerFrame frame, string figure, string customFigure, float overallAbility)
             {
                 (side, slot, memberId, nickname) = (frame.Side, frame.Slot, frame.MemberId, frame.Nickname);
-                (figure, customFigure) = (starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
-                overallAbility = starter.GetOverallAbility();
+                (this.figure, this.customFigure, this.overallAbility) = (figure, customFigure, overallAbility);
                 (kills, deaths, assists) = (frame.Kills, frame.Deaths, frame.Assists);
                 (shots, hits, headshots, headshotKills) = (frame.Shots, frame.Hits, frame.Headshots, frame.HeadshotKills);
                 (totalSpend, damage, rating) = (frame.TotalSpend, frame.Damage, frame.Rating);
@@ -134,6 +139,24 @@ namespace ESportsClub.Club
             }
             return new LegacyOpeningFpsScorecard(finalFrame.FirstScore, finalFrame.SecondScore, new TeamSnapshot(firstTeam),
                 new TeamSnapshot(secondTeam), players);
+        }
+
+        internal static LegacyOpeningFpsScorecard CaptureReplay(LegacyOpeningFpsReplay replay, int firstRounds, int secondRounds)
+        {
+            var playback = replay.CreatePlayback(firstRounds, secondRounds);
+            while (playback.ElapsedTicks < replay.FinishedTick)
+                playback.AdvanceTick();
+
+            var finalFrame = playback.Capture();
+            var players = finalFrame.Players.Select(frame =>
+            {
+                var team = frame.Side == 0 ? replay.FirstTeam : replay.SecondTeam;
+                var starters = frame.Side == 0 ? replay.Input.First : replay.Input.Second;
+                var portrait = team.Portraits[frame.Slot];
+                return new Player(frame, portrait.Figure, portrait.CustomFigure, starters[frame.Slot].Abilities.Average());
+            }).ToArray();
+            return new LegacyOpeningFpsScorecard(finalFrame.FirstScore, finalFrame.SecondScore,
+                new TeamSnapshot(replay.FirstTeam), new TeamSnapshot(replay.SecondTeam), players);
         }
 
         internal bool Matches(LegacyOpeningLeague.PlayerFixture fixture, int playerRounds, int opponentRounds, LegacyOpeningFpsReplay replay) =>

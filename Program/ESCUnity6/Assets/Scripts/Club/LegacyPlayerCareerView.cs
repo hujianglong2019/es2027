@@ -457,10 +457,8 @@ namespace ESportsClub.Club
             }
 
             SetPanel(story);
-            string time = career.Date == LegacyPlayerCareer.Original.Starts || LegacyPlayerCareer.IsEvening(node.id) ||
-                LegacyPlayerCareer.IsThirdEvening(node.id) || LegacyPlayerCareer.IsCalendarEvening(node.id) ? "  晚上" :
-                LegacyPlayerCareer.IsAfternoon(node.id) ? "  中午" : "  上午";
-            date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + time;
+            date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + "  " +
+                LegacyPlayerCareer.TimeLabel(career.Date, node.id);
             var role = career.PlayerRole;
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :

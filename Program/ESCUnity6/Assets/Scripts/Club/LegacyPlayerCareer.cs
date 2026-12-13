@@ -114,6 +114,10 @@ namespace ESportsClub.Club
             node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" || IsAfternoon(node) || IsEvening(node) ?
                 Original.Starts.AddDays(1) : Original.Starts;
 
+        internal static string TimeLabel(DateTime day, string node) =>
+            day == Original.Starts || IsEvening(node) || IsCalendarEvening(node) ? "晚上" :
+            IsAfternoon(node) ? "中午" : "上午";
+
         internal static bool CanResume(Checkpoint save)
         {
             if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) ||
@@ -154,6 +158,8 @@ namespace ESportsClub.Club
                 .Replace("{training:stamina}", ActiveCareerTrainingPlan.stamina.ToString(System.Globalization.CultureInfo.InvariantCulture));
             foreach (var actor in actors.Values)
                 copy = copy.Replace($"{{npc:{actor.id}:name}}", actor.name).Replace($"{{npc:{actor.id}:nickname}}", actor.nickname);
+            for (int index = 0; index < TraitNames.Length; index++)
+                copy = copy.Replace($"{{ability:{index}}}", TraitNames[index]);
             return copy;
         }
 

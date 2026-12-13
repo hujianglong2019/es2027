@@ -116,6 +116,18 @@ namespace ESportsClub.Editor
                 yield return null;
             frame = board.Capture();
             Require(frame.ActivePiece?.Participant.IsManual == true, "The live clock and AI must reach the first manual turn.");
+            var attackLabel = root.GetComponentsInChildren<Button>().Single(button => button.name == "Player Career Chess Attack")
+                .transform.Find("Text_NAME").GetComponent<Text>();
+            var turnLabel = root.GetComponentsInChildren<Text>().Single(label => label.name == "Player Career Chess Turn");
+            var actionLabel = root.GetComponentsInChildren<Text>().Single(label => label.name == "Player Career Chess Action");
+            Canvas.ForceUpdateCanvases();
+            var turnCorners = new Vector3[4];
+            var actionCorners = new Vector3[4];
+            turnLabel.rectTransform.GetWorldCorners(turnCorners);
+            actionLabel.rectTransform.GetWorldCorners(actionCorners);
+            Require(attackLabel.isActiveAndEnabled && attackLabel.text == "普攻" && attackLabel.cachedTextGenerator.vertexCount > 4 &&
+                actionCorners[1].y < turnCorners[0].y,
+                "The basic attack label must render, and the damage line must sit below the turn and result badge.");
             Vector2Int destination = board.GetLegalMoves().First();
             Vector2Int origin = frame.ActivePiece.Location;
             ClickButton("Player Career Chess Move");

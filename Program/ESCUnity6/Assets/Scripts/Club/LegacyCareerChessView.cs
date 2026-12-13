@@ -121,7 +121,7 @@ namespace ESportsClub.Club
             save.gameObject.SetActive(false);
             teams = Label("Player Career Chess Teams", root, font, "", 23, new Vector2(.27f, .928f), new Vector2(.73f, .982f));
             teams.supportRichText = false;
-            lastAction = Label("Player Career Chess Action", root, font, "", 22, new Vector2(.25f, .125f), new Vector2(.75f, .173f));
+            lastAction = Label("Player Career Chess Action", turnBadge, font, "", 22, new Vector2(-.34f, -.90f), new Vector2(1.34f, -.12f));
             lastAction.supportRichText = false;
             foreach (var element in root.GetComponentsInChildren<Transform>(true))
                 element.gameObject.layer = parent.gameObject.layer;
@@ -140,6 +140,7 @@ namespace ESportsClub.Club
                     hit.color = new Color(1f, 1f, 1f, .012f);
                 var label = item.Find("Text_NAME")?.GetComponent<Text>() ??
                     Label(name + " Label", item, font, caption, 17, new Vector2(-.2f, -.43f), new Vector2(1.2f, -.04f));
+                label.gameObject.SetActive(true);
                 label.text = caption;
                 label.raycastTarget = false;
                 button.onClick.AddListener(update);

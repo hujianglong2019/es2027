@@ -91,6 +91,10 @@ namespace ESportsClub.Club
                     string initial = File.ReadAllText(path);
                     Press("Open Player Career Slots");
                     yield return null;
+                    var card = ButtonFor("Player Career Title Save Slot 0").transform.Find("Panel");
+                    Require(card.Find("Text").GetComponent<Text>().text == (writing ? "06/11" : "06/12") &&
+                        card.Find("Text (4)").GetComponent<Text>().text == "LV 17",
+                        "The title card must display the archived June story's saved date and settled level.");
                     Press("Confirm Player Career Title Load");
                     yield return null;
                     Press("Load Selected Player Career");

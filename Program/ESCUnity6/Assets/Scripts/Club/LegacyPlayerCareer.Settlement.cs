@@ -155,7 +155,10 @@ namespace ESportsClub.Club
 
         private int OriginalMemberLevel(int id) => OriginalMemberLevel(current, id);
 
-        internal int SettledMemberLevel(int member) => LevelAfterExperience(OriginalMemberLevel(member), AccumulatedExperience(member));
+        internal int SettledMemberLevel(int member) => CheckpointMemberLevel(current, member);
+
+        internal static int CheckpointMemberLevel(Checkpoint save, int member) =>
+            LevelAfterExperience(OriginalMemberLevel(save, member), AccumulatedExperience(save, member));
 
         private static int LevelAfterExperience(int level, float experience)
         {

@@ -286,13 +286,7 @@ namespace ESportsClub.Club
             return OutingCopy(node.text);
         }
 
-        internal string OutingCopy(string copy)
-        {
-            copy = Substitute(copy).Replace("{moneyunit}", "G");
-            for (int index = 0; index < TraitNames.Length; index++)
-                copy = copy.Replace($"{{ability:{index}}}", TraitNames[index]);
-            return copy;
-        }
+        internal string OutingCopy(string copy) => Substitute(copy).Replace("{moneyunit}", "G");
 
         private static bool ValidateOutingProgress(ref Checkpoint save)
         {

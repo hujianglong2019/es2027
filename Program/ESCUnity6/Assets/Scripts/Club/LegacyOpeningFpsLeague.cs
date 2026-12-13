@@ -19,11 +19,32 @@ namespace ESportsClub.Club
         public IReadOnlyList<LegacyOpeningMatchDevelopment> Development { get; internal set; } =
             Array.Empty<LegacyOpeningMatchDevelopment>();
         public int WinnerTeamId => PlayerRounds > OpponentRounds ? Fixture.Team1Id : Fixture.Team2Id;
+        private LegacyOpeningFpsScorecard replayStatistics;
+        private bool attemptedReplayStatistics;
 
         internal LegacyOpeningFpsMatchResult(LegacyOpeningLeague.PlayerFixture fixture, int seed,
             int playerRounds, int opponentRounds, int mapId, LegacyOpeningFpsReplay replay, LegacyOpeningFpsScorecard statistics) =>
             (Fixture, Seed, PlayerRounds, OpponentRounds, MapId, Replay, Statistics) =
                 (fixture, seed, playerRounds, opponentRounds, mapId, replay, statistics);
+
+        internal LegacyOpeningFpsScorecard DisplayStatistics()
+        {
+            if (Statistics != null || Replay == null)
+                return Statistics;
+            if (!attemptedReplayStatistics)
+            {
+                attemptedReplayStatistics = true;
+                try
+                {
+                    replayStatistics = LegacyOpeningFpsScorecard.CaptureReplay(Replay, PlayerRounds, OpponentRounds);
+                }
+                catch (InvalidDataException exception)
+                {
+                    UnityEngine.Debug.LogWarning($"The FPS recording could not supply player statistics: {exception.Message}");
+                }
+            }
+            return replayStatistics;
+        }
     }
 
     public sealed partial class LegacyOpeningLeague

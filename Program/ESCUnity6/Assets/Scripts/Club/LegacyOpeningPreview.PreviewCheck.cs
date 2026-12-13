@@ -278,6 +278,19 @@ namespace ESportsClub.Club
                 }
                 Debug.Log($"Preview step {career.Date:MM-dd} {node.id} {node.action}");
                 bool choices = node.choices is { Length: > 0 };
+                if (choices && node.id.StartsWith("may:june:live:", StringComparison.Ordinal) &&
+                    node.choices.Any(choice => choice.Contains("{ability:", StringComparison.Ordinal)))
+                {
+                    string[] names = { "德行", "智力", "体质", "审美", "劳动" };
+                    for (int index = 0; index < names.Length; index++)
+                    {
+                        int option = Array.FindIndex(node.choices, choice => choice.Contains($"{{ability:{index}}}", StringComparison.Ordinal));
+                        var button = GetComponentsInChildren<Button>().Single(button => button.name == $"Player Career April Choice {option}");
+                        string label = button.GetComponentInChildren<Text>().text;
+                        require(label.Contains(names[index], StringComparison.Ordinal) && !label.Contains("{ability:", StringComparison.Ordinal),
+                            "The June stream response button must display its localized trait.");
+                    }
+                }
                 string id = node.action switch
                 {
                     "TrainingPlan" => "Confirm Player Career Training Plan",
