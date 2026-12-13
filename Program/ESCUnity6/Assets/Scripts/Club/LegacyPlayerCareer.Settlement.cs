@@ -29,7 +29,7 @@ namespace ESportsClub.Club
                 (current.may.acGame.seed != 0 && current.may.acGame.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? AprilSalary(current) : 0) +
                 (current.may.june.ibox.seed != 0 && current.may.june.ibox.result.Won ? QualifierMoney : 0) +
                 (current.may.june.lg.seed != 0 && current.may.june.lg.result.Won ? QualifierMoney : 0) +
-                current.may.salaryPaidAmount + current.may.june.salaryPaidAmount : 0);
+                current.may.salaryPaidAmount + current.may.june.salaryPaidAmount - MealSpending : 0);
 
         internal int PracticeRewardHero
         {

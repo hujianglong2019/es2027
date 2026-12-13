@@ -1,0 +1,145 @@
+{
+  "locations": [
+    {
+      "id": 7,
+      "parent": 0,
+      "label": "烧烤摊",
+      "image": "barbecue",
+      "slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 6,
+      "parent": 0,
+      "label": "网吧",
+      "image": "netbar",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 2,
+      "parent": 13,
+      "label": "训练室",
+      "image": "club",
+      "slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 1,
+      "parent": 0,
+      "label": "深夜酒吧",
+      "image": "bar",
+      "slots": [
+        2
+      ]
+    },
+    {
+      "id": 4,
+      "parent": 0,
+      "label": "城市赛场",
+      "image": "arena",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 10,
+      "parent": 9,
+      "label": "辣出火火锅店",
+      "image": "hotpot",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 11,
+      "parent": 9,
+      "label": "菜多多快餐店",
+      "image": "fastfood",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 12,
+      "parent": 9,
+      "label": "康帅傅牛肉面馆",
+      "image": "noodles",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 14,
+      "parent": 8,
+      "label": "闲适书馆",
+      "image": "books",
+      "slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 15,
+      "parent": 8,
+      "label": "花花健身馆",
+      "image": "gym",
+      "slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 16,
+      "parent": 8,
+      "label": "星光电影院",
+      "image": "cinema",
+      "slots": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 8,
+      "label": "购物广场",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 9,
+      "label": "美食街",
+      "slots": [
+        1
+      ]
+    },
+    {
+      "id": 13,
+      "label": "战队基地",
+      "slots": [
+        1,
+        2
+      ]
+    }
+  ],
+  "hotpotGreeting": [
+    "辣出火火锅店。",
+    "“最地道的辣，最难忘的味！”",
+    "单人自助火锅，售价是50G。",
+    "每周末还有特殊的菜品出售。",
+    "要怎么做呢？"
+  ],
+  "hotpotChoice": "单人自助火锅",
+  "hotpotMeal": [
+    "店员很快就将火锅端了上来。",
+    "第一口就让你感受到了他们自豪的辣！",
+    "这辣刺激的你食欲大开，好像吃的有平常的三倍多……",
+    "天色已经很晚了……",
+    "决定返回俱乐部了。"
+  ]
+}

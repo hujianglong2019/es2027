@@ -99,7 +99,8 @@ namespace ESportsClub.Club
 
         internal Hero TrainedHero => Training.heroes.FirstOrDefault(hero => hero.id == ActiveTraining.hero);
         internal Hero LastTrainedHero => TrainedHero ?? Training.heroes.FirstOrDefault(hero => hero.id == current.training.hero);
-        internal int Stamina => Original.startingStamina - (ActiveTraining.charged ? ActiveCareerTrainingPlan.stamina : 0) - LadderSpentStamina;
+        internal int Stamina => Math.Min(Original.startingStamina,
+            Original.startingStamina - (ActiveTraining.charged ? ActiveCareerTrainingPlan.stamina : 0) + MealStamina) - LadderSpentStamina;
         internal int GameExperience(int memberId) => Mathf.FloorToInt(AccumulatedExperience(memberId));
         internal float AccumulatedExperience(int memberId) => AccumulatedExperience(current, memberId);
 

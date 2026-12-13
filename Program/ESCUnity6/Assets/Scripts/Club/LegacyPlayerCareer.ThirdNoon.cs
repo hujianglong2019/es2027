@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct NoonRest
         {
-            public int day, priorLadderGames;
+            public int day, priorLadderGames, kind;
         }
 
         private static bool IsCalendarBedroom(string id) => id == "calendar:noon:room" ||
@@ -43,18 +43,21 @@ namespace ESportsClub.Club
         private static bool ValidNoonRests(Checkpoint save)
         {
             var calendar = save.calendar;
-            int previousDay = 0, games = 0;
+            int previousDay = 0, games = 0, kind = 0;
             foreach (var rest in calendar.noonRests ?? Array.Empty<NoonRest>())
             {
-                if (rest.day <= previousDay || rest.day > calendar.dayOffset || IsOfficialDay(rest.day) ||
+                if (rest.kind is not (0 or HotPotKind) || rest.day <= previousDay || rest.day > calendar.dayOffset || IsOfficialDay(rest.day) ||
                     rest.priorLadderGames < games || rest.priorLadderGames > calendar.ladderBaseline)
                     return false;
                 previousDay = rest.day;
                 games = rest.priorLadderGames;
+                kind = rest.kind;
             }
             bool today = previousDay > 0 && previousDay == calendar.dayOffset;
+            if (IsHotPotReceipt(save.node))
+                return today && kind == HotPotKind && games == calendar.ladderBaseline;
             if (save.node is "calendar:noon:rest-stress" or "calendar:noon:rest-time")
-                return today && games == calendar.ladderBaseline;
+                return today && kind == 0 && games == calendar.ladderBaseline;
             if (!today)
                 return true;
             return games == calendar.ladderBaseline && (save.node is "calendar:evening:transition" or "evening3:free" ||
@@ -63,14 +66,14 @@ namespace ESportsClub.Club
                 save.node.StartsWith("may:june:ladder:", StringComparison.Ordinal));
         }
 
-        private static void RecordNoonRest(ref Checkpoint next)
+        private static void RecordNoonRest(ref Checkpoint next, int kind = 0)
         {
             var records = next.calendar.noonRests ?? Array.Empty<NoonRest>();
             if (records.Length != 0 && records[^1].day >= next.calendar.dayOffset)
                 throw new InvalidOperationException("A noon rest was already recorded for this date.");
             next.calendar.noonRests = records.Append(new NoonRest
             {
-                day = next.calendar.dayOffset, priorLadderGames = next.calendar.ladderBaseline
+                day = next.calendar.dayOffset, priorLadderGames = next.calendar.ladderBaseline, kind = kind
             }).ToArray();
         }
 
@@ -139,7 +142,8 @@ namespace ESportsClub.Club
                     continue;
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);
                 int ladder = rest.priorLadderGames * LadderStressCost;
-                stress = Mathf.Max(0, stress + ladder - BedroomStressRelief) - ladder;
+                float relief = rest.kind == HotPotKind ? HotPotStressRelief : BedroomStressRelief;
+                stress = Mathf.Max(0, stress + ladder - relief) - ladder;
                 matchDay = rest.day;
             }
             return StoryStressThrough(save, stress, matchDay, save.calendar.dayOffset);

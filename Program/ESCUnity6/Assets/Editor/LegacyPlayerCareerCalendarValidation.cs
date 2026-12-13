@@ -202,7 +202,59 @@ namespace ESportsClub.Editor
                     career = Reload();
                     VerifyTraining(choice, playerBonus: choice != 1, teammateBonus: choice != 0);
                 }
-                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices and saved bonuses.");
+                while (CurrentAction() != "CareerCalendarTransition")
+                    Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career) || Pass("Advance", 0),
+                        "The last April 14 branch must reach noon.");
+                Require(Pass("TryContinueCareerCalendarTransition") && Read<bool>(career, "IsNoonFreeTime"), "The correct noon slot must open.");
+                int beforeMoney = Read<int>(career, "Money"), beforeStamina = Read<int>(career, "Stamina");
+                float beforeStress = Read<float>(career, "Stress");
+                var freeTimeType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareerFreeTimeView", true);
+                int orders = 0;
+                var travel = Activator.CreateInstance(freeTimeType, Members, null, new object[]
+                {
+                    canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                    (Action)(() => { }), (Action)(() => { }), (Action)(() =>
+                    {
+                        if (Pass("TryDineAtHotPot"))
+                            orders++;
+                    })
+                }, null);
+                Invoke(travel, "Show", career);
+                yield return null;
+                Require(HasSite("网吧") && !HasSite("深夜酒吧"), "The original afternoon map must use actual time conditions.");
+                TravelTo("美食街");
+                yield return null;
+                TravelTo("辣出火火锅店");
+                yield return null;
+                Click("Enter Free Time Activity");
+                yield return null;
+                for (int line = 0; line < 5; line++)
+                {
+                    Click("Advance Free Time Dialogue");
+                    yield return null;
+                }
+                Click("Order Career Hot Pot");
+                Require(orders == 1 && !Pass("TryDineAtHotPot"), "An original order from the scene can consume the free slot only once.");
+                career = Reload();
+                Require(Read<int>(career, "Money") == beforeMoney - 50 && Read<int>(career, "Stamina") == Math.Min(90, beforeStamina + 40) &&
+                    Mathf.Approximately(Read<float>(career, "Stress"), Mathf.Max(0, beforeStress - 30)),
+                    "The original hot pot purchase, recovery and time slot must survive immediate reload.");
+                for (int line = 0; line < 6; line++)
+                    Require(Pass("Advance", 0), "The original meal and its receipt must advance.");
+                Require(Pass("TryContinueCareerCalendarTransition") && Read<bool>(career, "CanVisitFreeTime") &&
+                    !Read<bool>(career, "IsNoonFreeTime") && !Pass("TryDineAtHotPot"),
+                    "The meal must reach evening free time without reopening noon dining.");
+                Invoke(travel, "Show", career);
+                Require(HasSite("深夜酒吧") && !HasSite("网吧") && !HasSite("美食街"),
+                    "Night free time must close day-only destinations and open the bar.");
+                Invoke(travel, "Hide");
+                Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices, saved bonuses and hot pot receipt.");
+
+                bool HasSite(string destination) => Sites().Any(button => button.GetComponentInChildren<Text>().text == destination);
+
+                void TravelTo(string destination) => Click(Sites().Single(button => button.GetComponentInChildren<Text>().text == destination).name);
+
+                IEnumerable<Button> Sites() => canvas.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Free Time Site", StringComparison.Ordinal));
 
                 void OpenMorning(int dayNumber, string firstLine)
                 {

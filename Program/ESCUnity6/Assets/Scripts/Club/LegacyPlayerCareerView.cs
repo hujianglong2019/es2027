@@ -22,7 +22,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
         private readonly Button eveningCoachButton;
-        private readonly Button noonRoomButton;
+        private readonly Button noonRoomButton, freeTimeButton;
         private readonly Button[] choices, slotButtons = new Button[6];
         private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
         private readonly Text[] abilityLabels;
@@ -43,6 +43,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerPreparationView preparation;
         private LegacyPlayerCareerSettlementView settlement;
         private LegacyPlayerCareerRoomView bedroom;
+        private LegacyPlayerCareerFreeTimeView freeTime;
         private LegacyPlayerCareerEveningLadderView eveningLadder;
         private LegacyPlayerCareerEveningOpponentView eveningOpponents;
         private LegacyPlayerCareerCoachView eveningCoach;
@@ -110,6 +111,8 @@ namespace ESportsClub.Club
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), OpenEveningCoach);
             noonRoomButton = AddButton("Open Player Career Noon Bedroom", paper, font, "选手宿舍",
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), () => Progress(() => career.Advance(1)));
+            freeTimeButton = AddButton("Open Player Career Free Time", paper, font, "外出",
+                new Vector2(.44f, .064f), new Vector2(.63f, .28f), OpenFreeTime);
             choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
             AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
@@ -459,6 +462,7 @@ namespace ESportsClub.Club
             advance.gameObject.SetActive(!hasChoices && (node.next.Length > 0 || career.CanAdvanceEveningCalendar));
             eveningCoachButton.gameObject.SetActive(career.CanVisitEveningCoach);
             noonRoomButton.gameObject.SetActive(node.action == "CalendarNoonFree");
+            freeTimeButton.gameObject.SetActive(career.CanVisitFreeTime);
             eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable ? "查看教练预约" : "前往战队基地";
             dialogue.text = node.action switch
             {
@@ -606,6 +610,15 @@ namespace ESportsClub.Club
             notice.transform.SetAsLastSibling();
         }
 
+        private void OpenFreeTime()
+        {
+            if (!career.CanVisitFreeTime)
+                return;
+            freeTime ??= new LegacyPlayerCareerFreeTimeView(root, font, () => Progress(() => career.Advance(1)),
+                OpenEveningCoach, () => Progress(career.TryDineAtHotPot));
+            freeTime.Show(career);
+        }
+
         private void SetPanel(RectTransform panel, bool keepBedroom = false)
         {
             ClosePracticeMatch();
@@ -626,6 +639,7 @@ namespace ESportsClub.Club
             research?.Hide();
             qualifierStory?.Hide();
             qualifierPoints?.Hide();
+            freeTime?.Hide();
             if (!keepBedroom)
                 bedroom?.Hide();
         }
