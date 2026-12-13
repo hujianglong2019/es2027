@@ -147,7 +147,7 @@ Steam Build 3483620 的 `career_data/ModScheduleManager` 在 4 月 12 日使用 
 
 金币不足时，书店与电影院走原版的缺款分支。健身馆的课程对白直接扣 50G，原版允许余额变负。回归用 25G 复现了这三条路径，也核对了网吧随机事件的判断力 -1、书店社交帖的随机粉丝奖励和存档加锁后重试。Play Mode 实点网吧入口及拒绝选项，并逐步读档推进五条日常活动和 20 条随机事件的选项。
 
-数据由 [提取工具](../../Program/ESCUnity6/Migration/Validation/extract_career_outings.py) 从 Steam Build 3483620 的 `career_data` 和同目录的 `strings.pot` 提取。复跑入口为 `Invoke-Unity6Checks.ps1 -Suite Play` 中的 `LegacyPlayerCareerCalendarValidation.Run`。
+数据由 [提取工具](../../Program/ESCUnity6/Migration/Validation/extract_career_outings.py) 从 Steam Build 3483620 的 `career_data` 和同目录的 `strings.pot` 提取。重新提取的 26 张图、664 个节点、65 项菜单选项与入库 JSON 逐字节一致。复跑入口为 `Invoke-Unity6Checks.ps1 -Suite Play` 中的 `LegacyPlayerCareerCalendarValidation.Run`。
 
 晚间烧烤用原版 `DT_BarbecueStoreKeeper_Night` 对话。可在友谊赛结算后赴约。拒绝时停留当晚，买单时扣 300G，全体队员最多各减 60 压力，然后进入次日。新建选手档会保存首发队员实际赛后压力，后续开赛沿用。缺少队员压力记录的旧档保留原有比赛起始数据。Play Mode 从同一场实战的赛后档走了拒绝和买单分支，比较读档后的余额、日期、全队压力，以及有无聚餐时的两次实际比赛开局。
 
@@ -168,6 +168,6 @@ Steam Build 3483620 的 `career_data/ModScheduleManager` 在 4 月 12 日使用 
 ## 待迁移
 
 - [五场真实胜局与 LG 结局](../unity6-career-champion.md)已通过。连续样本覆盖实战天梯升分和高级计划。
-- 自由活动中的社交兑换和库存商品仍待迁移。原版三家餐厅分别按星期开放三种可购买并赠给队员的商品，使用效果涉及压力和精神。
+- 自由活动中的社交兑换和库存商品仍待迁移。原版餐厅各有一件可赠给自己或队员的商品，售价 100G，每次刷新有三件，周日补货。火锅店周末开放购买，快餐店在周一、周三、周五开放，面馆在周二、周四、周五开放。火锅降低压力和精神，快餐降低压力，面馆提高精神。需验证购买与赠送分别读档、跨周库存和下一局实际精神值。
 - 教练的城市赛场事件以 `ModNPCManager` 的 NPC 16 为入口。其主图 `6118118298783192551` 含 6 月 10 日起的日期条件，人际对白图 `-5171989827806683943` 含性格等级、前置关系与地点调整。继续接入从普通存档达成条件、选择对白、升一级关系、取得 30003、赛前生效的完整链路，以及其他 NPC 的专属天赋。
 - 采访引起的社交升级通知和时间上限终局仍需按发行包复验界面与读档行为。
