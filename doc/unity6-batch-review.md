@@ -1,8 +1,8 @@
 # Unity 6 迁移集中复查
 
-2026-12-13 · 分支 `development/unity6-jun24` · Win64 代码 `694f7a4` · Unity 6000.3.30f1
+2026-12-13 · 分支 `development/unity6-jun24` · 当前 Win64 代码 `1544d85` · Unity 6000.3.30f1
 
-## 复查包与证据
+## 上一轮 694f7a4 复查包与证据
 
 本机目录 `Program/ESCUnity6/Builds/Review-694f7a4-20261213-201605/`。构建来自新检出的独立工作树。常规包逐文件核对 149 个运行文件，解压后可运行 `ESportsClub.exe`。Git 保存代码、复跑入口和报告。
 
@@ -32,6 +32,27 @@
 代码提交 `aaae69d` 已通过 25 项关系天赋的实际棋盘施放，以及宿舍和城市赛场的对话、奖励、读档与赛前选择。另用原版发行数据复查了三种结局对白的菜单出口，并重新提取关系与天赋数据，所得两个 JSON 的 SHA-256 与 Git 版本一致。[关系奖励与玩法](modules/player-career.md#关系等级奖励与高阶天赋) · [原版结局范围](modules/player-career.md#第-1-章结局范围)
 
 证据包 `Program/ESCUnity6/Builds/RelationProgress-20261213-205446/ES2027-NPC-Rewards-Evidence-aaae69d.zip`，SHA-256 为 `dfd4b2e9cf9ad36f804411d8add1deea7449a00aeb6d49e235fe61c85f9251b2`。包内含 `combat/Talents.log`、`career/Calendar.log`、原版结局核对输出、两份提取数据以及逐文件校验清单。对应 Unity 入口为 `LegacyCareerChessTalentValidation.Run` 和 `LegacyPlayerCareerCalendarValidation.Run`。后者在 Play Mode 完成后自行退出。
+
+提交 `1544d85` 已通过另外 9 位 NPC 的一级领奖和逐段读档。两次网吧老板测试分别使用低品格样本和含有效历史活动回执的三级品格样本，确认资格门槛和领奖。高等级关系存档夹具通过 20 项技巧和三项累计上限检查。棋盘专项增加了全体敌方天赋 50005 的手动目标范围检查。追加证据包 `Program/ESCUnity6/Builds/Review-1544d85-20261213-211336/ES2027-Career-Verification-1544d85.zip`，SHA-256 为 `42fa2e55e10ba408007ab526da33670f59e975fd60c52fb3188f8102ea06a647`。
+
+## 1544d85 Win64 候选包
+
+从干净检出的 `1544d85` 构建，产物位于 `Program/ESCUnity6/Builds/Review-1544d85-20261213-211336/`。两份 ZIP 均通过 CRC 和文件校验。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `ES2027-Review-Win64-1544d85.zip` | `833256db1bc95a8cddc411e8e07e924b9f649b4c72b231d7284d00994dfa0b62` |
+| `ES2027-Review-Evidence-1544d85.zip` | `d34a3298f43944e180c90a079709f9e48a9442d19b332c4a4fca7143bf85025f` |
+
+| 验收项 | 1544d85 结果 |
+| --- | --- |
+| 常规包 | 解压后的 149 个运行文件逐一与构建核对。720p 后台启动观察 120 秒、1080p 观察 20 秒，进程可响应，日志无崩溃。脚本结束两次诊断进程，默认存档目录的四份 JSON 哈希一致 |
+| 双分辨率隔离包 | 各通过 15 次独立启动和 376 次界面点按命中检查，共保留 206 份存档快照。两种分辨率均生成登记文字的渲染记录。6 月 11 日旧档续玩、两份实际 LG 胜局、败局重启后重试、冠军回退及新档重启均通过 |
+| 存档升级与恢复 | 各有一份 6 月 11 日旧档备份，720p 另产生一份旧 LG 开赛档备份，三份均与各自的原始输入逐字节一致。经理模式的损坏档拒绝、保留原始备份、自动存档和恢复槽续玩通过。两项 Play Mode 仍记录 Unity 编辑器 `SearchDatabase.EnumerateAll` 的既有越界异常，退出码为 0 |
+| 录像与视效 | 四份 FPS 回放记录在编辑器、Win64 及两个分辨率逐字节一致。Train V3 的六个落点、三种粒子以及结算清理通过隔离包断言 |
+| 发布前桌面复验 | 常规包的真实点按、实屏文字、FPS 画面与扬声器听感待验。桌面连接返回 `Transport closed`，`unity6-jun24-preview` 尚未创建 |
+
+复跑使用[原 Win64 验收脚本](unity6-jun24-candidate.md#复跑)。两种分辨率使用各自的独立产品标识和不同成长历史的 LG 输入。证据 ZIP 内的 `verified-counts.txt` 记录总数，`SHA256SUMS.txt` 可校验各文件。
 
 ## 存档与程序回退
 
