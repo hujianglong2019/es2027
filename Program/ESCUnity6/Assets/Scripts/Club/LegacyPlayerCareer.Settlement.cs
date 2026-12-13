@@ -21,16 +21,24 @@ namespace ESportsClub.Club
         internal int PracticeMoneyReward => CurrentPracticeResult is { Won: true } ? (IsQualifierMatch ? QualifierMoney : 100) : 0;
         internal int PracticeUnderstandingReward => CurrentPracticeResult is { Won: true } && PracticeRewardHero != 0
             ? IsEveningPractice && MealOn(current, CareerDayOffset) == MealKind.FastFood ? 2 : 1 : 0;
-        internal int Money => Original.startingMoney + (IsThirdDay(Node.id)
-            ? (OpeningPracticeResult.Won && OpeningPracticeResult.tick > 0 ? 100 : 0) +
-                EveningPracticeReceipts.Count(receipt => receipt.result.Won) * 100 +
-                (QualifiedForPreliminaries ? QualifierMoney : 0) +
-                (current.april.preliminary.seed != 0 && current.april.preliminary.result.Won ? QualifierMoney : 0) +
-                (current.may.knockout.seed != 0 && current.may.knockout.result.Won ? QualifierMoney : 0) +
-                (current.may.acGame.seed != 0 && current.may.acGame.result.Won ? QualifierMoney : 0) + (current.salaryPaid ? AprilSalary(current) : 0) +
-                (current.may.june.ibox.seed != 0 && current.may.june.ibox.result.Won ? QualifierMoney : 0) +
-                (current.may.june.lg.seed != 0 && current.may.june.lg.result.Won ? QualifierMoney : 0) +
-                current.may.salaryPaidAmount + current.may.june.salaryPaidAmount - MealSpending : 0);
+        internal int Money => MoneyFor(current);
+
+        private static int MoneyFor(Checkpoint save)
+        {
+            if (!IsThirdDay(save.node))
+                return Original.startingMoney;
+            var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
+            return Original.startingMoney + (opening.Won && opening.tick > 0 ? 100 : 0) +
+                (save.eveningPractice.receipts?.Count(receipt => receipt.result.Won) ?? 0) * 100 +
+                (save.qualifier.seed != 0 && save.qualifier.result.Won ? QualifierMoney : 0) +
+                (save.april.preliminary.seed != 0 && save.april.preliminary.result.Won ? QualifierMoney : 0) +
+                (save.may.knockout.seed != 0 && save.may.knockout.result.Won ? QualifierMoney : 0) +
+                (save.may.acGame.seed != 0 && save.may.acGame.result.Won ? QualifierMoney : 0) +
+                (save.may.june.ibox.seed != 0 && save.may.june.ibox.result.Won ? QualifierMoney : 0) +
+                (save.may.june.lg.seed != 0 && save.may.june.lg.result.Won ? QualifierMoney : 0) +
+                (save.salaryPaid ? AprilSalary(save) : 0) + save.may.salaryPaidAmount + save.may.june.salaryPaidAmount -
+                MealSpending(save) + (int)OutingTotal(save, OutingEffect.Cash);
+        }
 
         internal int PracticeRewardHero
         {

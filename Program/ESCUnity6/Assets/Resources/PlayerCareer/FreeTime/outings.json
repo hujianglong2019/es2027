@@ -1,0 +1,5043 @@
+{
+  "outings": [
+    {
+      "site": 6,
+      "weekdays": [
+        1,
+        4
+      ],
+      "graphs": [
+        {
+          "entry": "calendar:outing:6:0:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:6:0:2",
+              "next": [
+                "calendar:outing:6:0:4"
+              ],
+              "text": "四处闲逛了一下。"
+            },
+            {
+              "id": "calendar:outing:6:0:4",
+              "next": [
+                "calendar:outing:6:0:6"
+              ],
+              "text": "发现有几个年轻人在一起玩MOBA游戏。"
+            },
+            {
+              "id": "calendar:outing:6:0:6",
+              "next": [
+                "calendar:outing:6:0:8"
+              ],
+              "text": "但是水平不高，老是输，非常丧气。"
+            },
+            {
+              "id": "calendar:outing:6:0:8",
+              "next": [
+                "calendar:outing:6:0:10"
+              ],
+              "text": "要不要去帮他们一下？"
+            },
+            {
+              "id": "calendar:outing:6:0:10",
+              "next": [
+                "calendar:outing:6:0:16",
+                "calendar:outing:6:0:66"
+              ],
+              "choices": [
+                "帮忙",
+                "下次再说"
+              ]
+            },
+            {
+              "id": "calendar:outing:6:0:16",
+              "next": [
+                "calendar:outing:6:0:18"
+              ],
+              "text": "经过你的指点。"
+            },
+            {
+              "id": "calendar:outing:6:0:18",
+              "next": [
+                "calendar:outing:6:0:20"
+              ],
+              "text": "他们最终赢得了胜利，一扫之前的低沉气氛。"
+            },
+            {
+              "id": "calendar:outing:6:0:20",
+              "next": [
+                "calendar:outing:6:0:22"
+              ],
+              "text": "他们很好奇你的MOBA操作为什么这么好。"
+            },
+            {
+              "id": "calendar:outing:6:0:22",
+              "next": [
+                "calendar:outing:6:0:28",
+                "calendar:outing:6:0:46"
+              ],
+              "choices": [
+                "来自于平常的练习，他们如果努力也能做到",
+                "主要是天赋"
+              ]
+            },
+            {
+              "id": "calendar:outing:6:0:28",
+              "next": [
+                "calendar:outing:6:0:30"
+              ],
+              "text": "听了你的话，他们都有点兴奋，接下来的游戏氛围更热烈了。"
+            },
+            {
+              "id": "calendar:outing:6:0:30",
+              "next": [
+                "calendar:outing:6:0:38"
+              ],
+              "operation": 2,
+              "amount": 10,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:6:0:38",
+              "next": [
+                "calendar:outing:6:0:40"
+              ],
+              "text": "天色很晚了……"
+            },
+            {
+              "id": "calendar:outing:6:0:40",
+              "next": [
+                "calendar:outing:6:0:42"
+              ],
+              "text": "你决定回到{base}。"
+            },
+            {
+              "id": "calendar:outing:6:0:42",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:6:0:46",
+              "next": [
+                "calendar:outing:6:0:48"
+              ],
+              "text": "你的话引起了他们的崇拜，并合照上传到了社交网络上。"
+            },
+            {
+              "id": "calendar:outing:6:0:48",
+              "next": [
+                "calendar:outing:6:0:52"
+              ],
+              "operation": 2,
+              "amount": 5,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:6:0:52",
+              "next": [
+                "calendar:outing:6:0:56"
+              ],
+              "operation": 4,
+              "amount": 50,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "没想到原来我也有这么多支持者~谢谢大家的支持，今后我会更努力的！！！"
+            },
+            {
+              "id": "calendar:outing:6:0:56",
+              "next": [
+                "calendar:outing:6:0:60"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:6:0:60",
+              "next": [
+                "calendar:outing:6:0:62"
+              ],
+              "text": "上传了在网吧帮新手打MOBA的照片"
+            },
+            {
+              "id": "calendar:outing:6:0:62",
+              "next": [
+                "calendar:outing:6:0:38"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:6:0:66",
+              "next": [],
+              "text": "接下来干点什么呢……"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:6:1:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:6:1:2",
+              "next": [
+                "calendar:outing:6:1:4"
+              ],
+              "text": "网吧中总是不乏游戏的爱好者。"
+            },
+            {
+              "id": "calendar:outing:6:1:4",
+              "next": [
+                "calendar:outing:6:1:6"
+              ],
+              "text": "而且……"
+            },
+            {
+              "id": "calendar:outing:6:1:6",
+              "next": [
+                "calendar:outing:6:1:8"
+              ],
+              "text": "有关游戏爱好者的小规模冲突，也总会在这里发生。"
+            },
+            {
+              "id": "calendar:outing:6:1:8",
+              "next": [
+                "calendar:outing:6:1:10"
+              ],
+              "text": "因为在网吧表现得过于活跃，成为了一些人“讨伐”的目标。"
+            },
+            {
+              "id": "calendar:outing:6:1:10",
+              "next": [
+                "calendar:outing:6:1:12"
+              ],
+              "text": "不过最终的决定权还是在自己这里的……"
+            },
+            {
+              "id": "calendar:outing:6:1:12",
+              "next": [
+                "calendar:outing:6:1:14"
+              ],
+              "text": "要不要应战和对方在游戏中较量一下呢？"
+            },
+            {
+              "id": "calendar:outing:6:1:14",
+              "next": [
+                "calendar:outing:6:1:20",
+                "calendar:outing:6:1:56"
+              ],
+              "choices": [
+                "轻松应战吧。",
+                "可能影响不好，避嫌吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:6:1:20",
+              "next": [
+                "calendar:outing:6:1:22"
+              ],
+              "text": "很轻松地赢得了了比赛，熄灭了对手嚣张的气焰。"
+            },
+            {
+              "id": "calendar:outing:6:1:22",
+              "next": [
+                "calendar:outing:6:1:26",
+                "calendar:outing:6:1:48"
+              ],
+              "requirement": 2,
+              "amount": 240
+            },
+            {
+              "id": "calendar:outing:6:1:26",
+              "next": [
+                "calendar:outing:6:1:30"
+              ],
+              "operation": 4,
+              "amount": -200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天偶遇了MOBA游戏同好，互相较量了一下。轻松赢得比赛，真失望，还以为会有高手挑战呢……"
+            },
+            {
+              "id": "calendar:outing:6:1:30",
+              "next": [
+                "calendar:outing:6:1:34"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:6:1:34",
+              "next": [
+                "calendar:outing:6:1:36"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:6:1:36",
+              "next": [
+                "calendar:outing:6:1:40"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:6:1:40",
+              "next": [
+                "calendar:outing:6:1:42"
+              ],
+              "text": "发出微博后，粉丝数减少了……"
+            },
+            {
+              "id": "calendar:outing:6:1:42",
+              "next": [
+                "calendar:outing:6:1:44"
+              ],
+              "text": "不过感觉正义感涌上心头，{ability:0}提升了。"
+            },
+            {
+              "id": "calendar:outing:6:1:44",
+              "next": [
+                "calendar:outing:6:1:48"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:6:1:48",
+              "next": [
+                "calendar:outing:6:1:50"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:6:1:50",
+              "next": [
+                "calendar:outing:6:1:52"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:6:1:52",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:6:1:56",
+              "next": [
+                "calendar:outing:6:1:58"
+              ],
+              "text": "在对方轻蔑的挑衅下，隐忍退让了。"
+            },
+            {
+              "id": "calendar:outing:6:1:58",
+              "next": [
+                "calendar:outing:6:1:60"
+              ],
+              "text": "今天就不在网吧玩了……"
+            },
+            {
+              "id": "calendar:outing:6:1:60",
+              "next": [
+                "calendar:outing:6:1:62"
+              ],
+              "text": "时间也不早了……"
+            },
+            {
+              "id": "calendar:outing:6:1:62",
+              "next": [
+                "calendar:outing:6:1:52"
+              ],
+              "text": "该回{base}了。"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:6:2:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:6:2:2",
+              "next": [
+                "calendar:outing:6:2:4"
+              ],
+              "text": "今天网吧格外热闹……"
+            },
+            {
+              "id": "calendar:outing:6:2:4",
+              "next": [
+                "calendar:outing:6:2:6"
+              ],
+              "text": "看来是在举办什么活动。"
+            },
+            {
+              "id": "calendar:outing:6:2:6",
+              "next": [
+                "calendar:outing:6:2:8"
+              ],
+              "text": "而且人手似乎有些不够用了……"
+            },
+            {
+              "id": "calendar:outing:6:2:8",
+              "next": [
+                "calendar:outing:6:2:10"
+              ],
+              "text": "要不要给网吧这边帮帮忙？"
+            },
+            {
+              "id": "calendar:outing:6:2:10",
+              "next": [
+                "calendar:outing:6:2:16",
+                "calendar:outing:6:2:52"
+              ],
+              "choices": [
+                "帮忙好了。",
+                "今天已经很累了，还是算了吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:6:2:16",
+              "next": [
+                "calendar:outing:6:2:18"
+              ],
+              "text": "在吧台帮忙收账和送饮料、零食，忙了一身汗。"
+            },
+            {
+              "id": "calendar:outing:6:2:18",
+              "next": [
+                "calendar:outing:6:2:22",
+                "calendar:outing:6:2:44"
+              ],
+              "requirement": 3,
+              "amount": 15,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:6:2:22",
+              "next": [
+                "calendar:outing:6:2:26"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "在经常去的网吧忙了一天，充实！"
+            },
+            {
+              "id": "calendar:outing:6:2:26",
+              "next": [
+                "calendar:outing:6:2:30"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:6:2:30",
+              "next": [
+                "calendar:outing:6:2:32"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:6:2:32",
+              "next": [
+                "calendar:outing:6:2:36"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:6:2:36",
+              "next": [
+                "calendar:outing:6:2:38"
+              ],
+              "text": "发出微博后，粉丝数上涨了！"
+            },
+            {
+              "id": "calendar:outing:6:2:38",
+              "next": [
+                "calendar:outing:6:2:40"
+              ],
+              "text": "但有评论指责不务正业，{ability:0}略微下降了……"
+            },
+            {
+              "id": "calendar:outing:6:2:40",
+              "next": [
+                "calendar:outing:6:2:44"
+              ],
+              "operation": 2,
+              "amount": -15,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:6:2:44",
+              "next": [
+                "calendar:outing:6:2:46"
+              ],
+              "text": "活动结束了。"
+            },
+            {
+              "id": "calendar:outing:6:2:46",
+              "next": [
+                "calendar:outing:6:2:48"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:6:2:48",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:6:2:52",
+              "next": [
+                "calendar:outing:6:2:54"
+              ],
+              "text": "为了不给网吧的人添乱，到外面自己溜达了一会。"
+            },
+            {
+              "id": "calendar:outing:6:2:54",
+              "next": [
+                "calendar:outing:6:2:56"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:6:2:56",
+              "next": [
+                "calendar:outing:6:2:58"
+              ],
+              "text": "时间过得真快。"
+            },
+            {
+              "id": "calendar:outing:6:2:58",
+              "next": [
+                "calendar:outing:6:2:48"
+              ],
+              "text": "该回{base}了。"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:6:3:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:6:3:2",
+              "next": [
+                "calendar:outing:6:3:4"
+              ],
+              "text": "看到网吧的大厅屏幕上直播着最近的国际比赛……"
+            },
+            {
+              "id": "calendar:outing:6:3:4",
+              "next": [
+                "calendar:outing:6:3:6"
+              ],
+              "text": "战局相当激烈，不由得驻足看了一会。"
+            },
+            {
+              "id": "calendar:outing:6:3:6",
+              "next": [
+                "calendar:outing:6:3:8"
+              ],
+              "text": "身边有几个陌生的同龄人同样在看。"
+            },
+            {
+              "id": "calendar:outing:6:3:8",
+              "next": [
+                "calendar:outing:6:3:10"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:6:3:10",
+              "next": [
+                "calendar:outing:6:3:12"
+              ],
+              "text": "他们好像在聊比赛局势，可惜分析的一塌糊涂……"
+            },
+            {
+              "id": "calendar:outing:6:3:12",
+              "next": [
+                "calendar:outing:6:3:14"
+              ],
+              "text": "要不要指正对方的错误呢？"
+            },
+            {
+              "id": "calendar:outing:6:3:14",
+              "next": [
+                "calendar:outing:6:3:20",
+                "calendar:outing:6:3:46"
+              ],
+              "choices": [
+                "说出来吧，别再误导了其他人。",
+                "容易惹人嫌，算了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:6:3:20",
+              "next": [
+                "calendar:outing:6:3:22"
+              ],
+              "text": "试着委婉地说出了比较理性的分析，对方也接受了这种说法。"
+            },
+            {
+              "id": "calendar:outing:6:3:22",
+              "next": [
+                "calendar:outing:6:3:26",
+                "calendar:outing:6:3:38"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:6:3:26",
+              "next": [
+                "calendar:outing:6:3:28"
+              ],
+              "text": "似乎因为指正错误的行为，{ability:0}提升了。"
+            },
+            {
+              "id": "calendar:outing:6:3:28",
+              "next": [
+                "calendar:outing:6:3:32"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:6:3:32",
+              "next": [
+                "calendar:outing:6:3:34"
+              ],
+              "text": "但因为比赛结果爆冷……感觉最近的训练好像也白练了。"
+            },
+            {
+              "id": "calendar:outing:6:3:34",
+              "next": [
+                "calendar:outing:6:3:38"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:6:3:38",
+              "next": [
+                "calendar:outing:6:3:40"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:6:3:40",
+              "next": [
+                "calendar:outing:6:3:42"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:6:3:42",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:6:3:46",
+              "next": [
+                "calendar:outing:6:3:48"
+              ],
+              "text": "容易惹人嫌，算了。"
+            },
+            {
+              "id": "calendar:outing:6:3:48",
+              "next": [
+                "calendar:outing:6:3:50"
+              ],
+              "text": "没想到最后比赛竟然爆冷了。"
+            },
+            {
+              "id": "calendar:outing:6:3:50",
+              "next": [
+                "calendar:outing:6:3:38"
+              ],
+              "text": "幸好没有走出来辩论。"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:6:4:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:6:4:2",
+              "next": [
+                "calendar:outing:6:4:4"
+              ],
+              "text": "来网吧玩了一会游戏……"
+            },
+            {
+              "id": "calendar:outing:6:4:4",
+              "next": [
+                "calendar:outing:6:4:6"
+              ],
+              "text": "新开的一局，要轻松地玩还是严谨一些？"
+            },
+            {
+              "id": "calendar:outing:6:4:6",
+              "next": [
+                "calendar:outing:6:4:12",
+                "calendar:outing:6:4:50"
+              ],
+              "choices": [
+                "既然来放松就轻松一些吧。",
+                "保证状态，严谨一些吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:6:4:12",
+              "next": [
+                "calendar:outing:6:4:14"
+              ],
+              "text": "放松地打了一局，很容易就带着全队carry了。"
+            },
+            {
+              "id": "calendar:outing:6:4:14",
+              "next": [
+                "calendar:outing:6:4:18",
+                "calendar:outing:6:4:42"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:6:4:18",
+              "next": [
+                "calendar:outing:6:4:22"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天天梯带人carry！（点击查看小视频）"
+            },
+            {
+              "id": "calendar:outing:6:4:22",
+              "next": [
+                "calendar:outing:6:4:26"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:6:4:26",
+              "next": [
+                "calendar:outing:6:4:28"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:6:4:28",
+              "next": [
+                "calendar:outing:6:4:32"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:6:4:32",
+              "next": [
+                "calendar:outing:6:4:34"
+              ],
+              "text": "发出微博后，粉丝数上涨了！"
+            },
+            {
+              "id": "calendar:outing:6:4:34",
+              "next": [
+                "calendar:outing:6:4:36"
+              ],
+              "text": "又继续玩了一会……"
+            },
+            {
+              "id": "calendar:outing:6:4:36",
+              "next": [
+                "calendar:outing:6:4:38"
+              ],
+              "text": "因为过于放松状态下滑……感觉最近的训练好像也白练了。"
+            },
+            {
+              "id": "calendar:outing:6:4:38",
+              "next": [
+                "calendar:outing:6:4:42"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:6:4:42",
+              "next": [
+                "calendar:outing:6:4:44"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:6:4:44",
+              "next": [
+                "calendar:outing:6:4:46"
+              ],
+              "text": "回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:6:4:46",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:6:4:50",
+              "next": [
+                "calendar:outing:6:4:52"
+              ],
+              "text": "像训练一样打完一局，队友惊讶自己的实力，但听到赞许后不是很有实感。"
+            },
+            {
+              "id": "calendar:outing:6:4:52",
+              "next": [
+                "calendar:outing:6:4:54"
+              ],
+              "text": "又继续玩了一会……"
+            },
+            {
+              "id": "calendar:outing:6:4:54",
+              "next": [
+                "calendar:outing:6:4:56"
+              ],
+              "text": "时间很快就到了。"
+            },
+            {
+              "id": "calendar:outing:6:4:56",
+              "next": [
+                "calendar:outing:6:4:46"
+              ],
+              "text": "该回{base}了。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": 7,
+      "weekdays": [
+        2,
+        5
+      ],
+      "graphs": [
+        {
+          "entry": "calendar:outing:7:0:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:7:0:2",
+              "next": [
+                "calendar:outing:7:0:4"
+              ],
+              "text": "不好意思啊……"
+            },
+            {
+              "id": "calendar:outing:7:0:4",
+              "next": [
+                "calendar:outing:7:0:6"
+              ],
+              "text": "现在店里人太多了，可能没有位置了。"
+            },
+            {
+              "id": "calendar:outing:7:0:6",
+              "next": [
+                "calendar:outing:7:0:8"
+              ],
+              "text": "你要不晚上再来吧？"
+            },
+            {
+              "id": "calendar:outing:7:0:8",
+              "next": [
+                "calendar:outing:7:0:10"
+              ],
+              "text": "感觉烧烤店挺忙的，要不要帮帮店老板？"
+            },
+            {
+              "id": "calendar:outing:7:0:10",
+              "next": [
+                "calendar:outing:7:0:16",
+                "calendar:outing:7:0:18"
+              ],
+              "choices": [
+                "晚上再说",
+                "哦，好啊。"
+              ]
+            },
+            {
+              "id": "calendar:outing:7:0:16",
+              "next": [],
+              "text": "离开了烧烤店。"
+            },
+            {
+              "id": "calendar:outing:7:0:18",
+              "next": [
+                "calendar:outing:7:0:20"
+              ],
+              "text": "能帮忙的话真是太好了！"
+            },
+            {
+              "id": "calendar:outing:7:0:20",
+              "next": [
+                "calendar:outing:7:0:22"
+              ],
+              "text": "帮烧烤店老板忙了很长时间……"
+            },
+            {
+              "id": "calendar:outing:7:0:22",
+              "next": [
+                "calendar:outing:7:0:24"
+              ],
+              "text": "哈哈，真是不好意思，还让你忙这么长时间。"
+            },
+            {
+              "id": "calendar:outing:7:0:24",
+              "next": [
+                "calendar:outing:7:0:26"
+              ],
+              "text": "老板又烤了些吃的东西，想要送给你。"
+            },
+            {
+              "id": "calendar:outing:7:0:26",
+              "next": [
+                "calendar:outing:7:0:28"
+              ],
+              "text": "麻烦你帮忙了，这些烧烤拿回去吃吧。"
+            },
+            {
+              "id": "calendar:outing:7:0:28",
+              "next": [
+                "calendar:outing:7:0:30"
+              ],
+              "text": "要不要接受老板的馈赠呢？"
+            },
+            {
+              "id": "calendar:outing:7:0:30",
+              "next": [
+                "calendar:outing:7:0:36",
+                "calendar:outing:7:0:50"
+              ],
+              "choices": [
+                "劳有所得，应该的。",
+                "还是花钱买下来吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:7:0:36",
+              "next": [
+                "calendar:outing:7:0:38"
+              ],
+              "text": "把烧烤带回了{base}和大家一起吃的很开心。"
+            },
+            {
+              "id": "calendar:outing:7:0:38",
+              "next": [
+                "calendar:outing:7:0:42"
+              ],
+              "operation": 2,
+              "amount": 10,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:7:0:42",
+              "next": [
+                "calendar:outing:7:0:44"
+              ],
+              "text": "天色很晚了……"
+            },
+            {
+              "id": "calendar:outing:7:0:44",
+              "next": [
+                "calendar:outing:7:0:46"
+              ],
+              "text": "你决定回到{base}。"
+            },
+            {
+              "id": "calendar:outing:7:0:46",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:0:50",
+              "next": [
+                "calendar:outing:7:0:54",
+                "calendar:outing:7:0:76"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:7:0:54",
+              "next": [
+                "calendar:outing:7:0:58"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:7:0:58",
+              "next": [
+                "calendar:outing:7:0:62"
+              ],
+              "operation": 2,
+              "amount": 5,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:7:0:62",
+              "next": [
+                "calendar:outing:7:0:66"
+              ],
+              "operation": 4,
+              "amount": 50,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "劳动真光荣！"
+            },
+            {
+              "id": "calendar:outing:7:0:66",
+              "next": [
+                "calendar:outing:7:0:70"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:7:0:70",
+              "next": [
+                "calendar:outing:7:0:72"
+              ],
+              "text": "上传了买到的烧烤和烧烤店的照片。"
+            },
+            {
+              "id": "calendar:outing:7:0:72",
+              "next": [
+                "calendar:outing:7:0:42"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:7:0:76",
+              "next": [
+                "calendar:outing:7:0:78"
+              ],
+              "text": "唉，手里钱不是很够……"
+            },
+            {
+              "id": "calendar:outing:7:0:78",
+              "next": [
+                "calendar:outing:7:0:80"
+              ],
+              "text": "该怎么办呢？"
+            },
+            {
+              "id": "calendar:outing:7:0:80",
+              "next": [
+                "calendar:outing:7:0:36"
+              ],
+              "choices": [
+                "还是接受老板的馈赠吧……"
+              ]
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:7:1:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:7:1:2",
+              "next": [
+                "calendar:outing:7:1:4"
+              ],
+              "text": "今天烧烤摊的顾客仍然很多……"
+            },
+            {
+              "id": "calendar:outing:7:1:4",
+              "next": [
+                "calendar:outing:7:1:6"
+              ],
+              "text": "不过还是有空位的，就是稍微有些挤……"
+            },
+            {
+              "id": "calendar:outing:7:1:6",
+              "next": [
+                "calendar:outing:7:1:8"
+              ],
+              "text": "要不打包拿回{base}吃好了。"
+            },
+            {
+              "id": "calendar:outing:7:1:8",
+              "next": [
+                "calendar:outing:7:1:10"
+              ],
+              "text": "或者……帮老板忙活忙活？"
+            },
+            {
+              "id": "calendar:outing:7:1:10",
+              "next": [
+                "calendar:outing:7:1:16",
+                "calendar:outing:7:1:56"
+              ],
+              "choices": [
+                "帮忙烧烤店老板。",
+                "打包烧烤，回去吃。"
+              ]
+            },
+            {
+              "id": "calendar:outing:7:1:16",
+              "next": [
+                "calendar:outing:7:1:20",
+                "calendar:outing:7:1:48"
+              ],
+              "requirement": 2,
+              "amount": 240
+            },
+            {
+              "id": "calendar:outing:7:1:20",
+              "next": [
+                "calendar:outing:7:1:22"
+              ],
+              "text": "帮烧烤店老板忙了很长时间……一直到店里的客人少下来为止。"
+            },
+            {
+              "id": "calendar:outing:7:1:22",
+              "next": [
+                "calendar:outing:7:1:24"
+              ],
+              "text": "离店之前，老板为了感谢帮忙送了一些烧烤作为工作餐。"
+            },
+            {
+              "id": "calendar:outing:7:1:24",
+              "next": [
+                "calendar:outing:7:1:28"
+              ],
+              "operation": 4,
+              "amount": -200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "工作餐见图！今天又在烧烤摊帮忙了挺长时间，忙到连饭都忘记吃了。"
+            },
+            {
+              "id": "calendar:outing:7:1:28",
+              "next": [
+                "calendar:outing:7:1:32"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:7:1:32",
+              "next": [
+                "calendar:outing:7:1:34"
+              ],
+              "text": "上传了工作餐烧烤的照片。"
+            },
+            {
+              "id": "calendar:outing:7:1:34",
+              "next": [
+                "calendar:outing:7:1:38"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:7:1:38",
+              "next": [
+                "calendar:outing:7:1:40"
+              ],
+              "text": "发出微博后……很长时间才有人浏览。"
+            },
+            {
+              "id": "calendar:outing:7:1:40",
+              "next": [
+                "calendar:outing:7:1:42"
+              ],
+              "text": "好像此条微博的浏览量被限流了……甚至粉丝数也因此下降了。"
+            },
+            {
+              "id": "calendar:outing:7:1:42",
+              "next": [
+                "calendar:outing:7:1:44"
+              ],
+              "text": "在烧烤摊帮忙后，{ability:4}上升了！"
+            },
+            {
+              "id": "calendar:outing:7:1:44",
+              "next": [
+                "calendar:outing:7:1:48"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:7:1:48",
+              "next": [
+                "calendar:outing:7:1:50"
+              ],
+              "text": "时间不早了……"
+            },
+            {
+              "id": "calendar:outing:7:1:50",
+              "next": [
+                "calendar:outing:7:1:52"
+              ],
+              "text": "回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:1:52",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:1:56",
+              "next": [
+                "calendar:outing:7:1:60",
+                "calendar:outing:7:1:68"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:7:1:60",
+              "next": [
+                "calendar:outing:7:1:64"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:7:1:64",
+              "next": [
+                "calendar:outing:7:1:66"
+              ],
+              "text": "少点了一些烧烤打包打算回去吃……"
+            },
+            {
+              "id": "calendar:outing:7:1:66",
+              "next": [
+                "calendar:outing:7:1:48"
+              ],
+              "text": "但因为客人太多，光是排队就等到了很晚……"
+            },
+            {
+              "id": "calendar:outing:7:1:68",
+              "next": [
+                "calendar:outing:7:1:70"
+              ],
+              "text": "唉，手里钱不是很够……"
+            },
+            {
+              "id": "calendar:outing:7:1:70",
+              "next": [
+                "calendar:outing:7:1:48"
+              ],
+              "text": "还是不吃了吧。"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:7:2:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:7:2:2",
+              "next": [
+                "calendar:outing:7:2:4"
+              ],
+              "text": "烧烤摊上推出了酬宾优惠的活动……"
+            },
+            {
+              "id": "calendar:outing:7:2:4",
+              "next": [
+                "calendar:outing:7:2:6"
+              ],
+              "text": "需要拍照发布微博，然后给店家看就能打折……"
+            },
+            {
+              "id": "calendar:outing:7:2:6",
+              "next": [
+                "calendar:outing:7:2:8"
+              ],
+              "text": "要参加活动吗？"
+            },
+            {
+              "id": "calendar:outing:7:2:8",
+              "next": [
+                "calendar:outing:7:2:14",
+                "calendar:outing:7:2:70"
+              ],
+              "choices": [
+                "挺有趣的，参加好了。",
+                "比较反感这种营销手段，不参加。"
+              ]
+            },
+            {
+              "id": "calendar:outing:7:2:14",
+              "next": [
+                "calendar:outing:7:2:18",
+                "calendar:outing:7:2:58"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:7:2:18",
+              "next": [
+                "calendar:outing:7:2:22"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:7:2:22",
+              "next": [
+                "calendar:outing:7:2:24"
+              ],
+              "text": "因为活动的原因，队伍排的比以往的更长，等了很长时间才吃到……"
+            },
+            {
+              "id": "calendar:outing:7:2:24",
+              "next": [
+                "calendar:outing:7:2:28",
+                "calendar:outing:7:2:50"
+              ],
+              "requirement": 3,
+              "amount": 15,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:7:2:28",
+              "next": [
+                "calendar:outing:7:2:32"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "饭点放毒！这家烧烤的味道还是一如既往地赞！"
+            },
+            {
+              "id": "calendar:outing:7:2:32",
+              "next": [
+                "calendar:outing:7:2:36"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:7:2:36",
+              "next": [
+                "calendar:outing:7:2:38"
+              ],
+              "text": "上传了参加优惠活动的烧烤照片。"
+            },
+            {
+              "id": "calendar:outing:7:2:38",
+              "next": [
+                "calendar:outing:7:2:42"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:7:2:42",
+              "next": [
+                "calendar:outing:7:2:44"
+              ],
+              "text": "没想到照片被点赞了！粉丝上涨了！"
+            },
+            {
+              "id": "calendar:outing:7:2:44",
+              "next": [
+                "calendar:outing:7:2:46"
+              ],
+              "text": "被粉丝问及了为什么今天没有去烧烤摊打工帮忙……{ability:4}略微下降了。"
+            },
+            {
+              "id": "calendar:outing:7:2:46",
+              "next": [
+                "calendar:outing:7:2:50"
+              ],
+              "operation": 2,
+              "amount": -15,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:7:2:50",
+              "next": [
+                "calendar:outing:7:2:52"
+              ],
+              "text": "享用完烧烤之后，时间也不早了……"
+            },
+            {
+              "id": "calendar:outing:7:2:52",
+              "next": [
+                "calendar:outing:7:2:54"
+              ],
+              "text": "先回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:2:54",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:2:58",
+              "next": [
+                "calendar:outing:7:2:60"
+              ],
+              "text": "唉，手里钱不是很够……"
+            },
+            {
+              "id": "calendar:outing:7:2:60",
+              "next": [
+                "calendar:outing:7:2:62"
+              ],
+              "text": "还是不吃了吧。"
+            },
+            {
+              "id": "calendar:outing:7:2:62",
+              "next": [
+                "calendar:outing:7:2:64"
+              ],
+              "text": "时间已经很晚了。"
+            },
+            {
+              "id": "calendar:outing:7:2:64",
+              "next": [
+                "calendar:outing:7:2:66"
+              ],
+              "text": "还是回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:2:66",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:2:70",
+              "next": [
+                "calendar:outing:7:2:74",
+                "calendar:outing:7:2:90"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:7:2:74",
+              "next": [
+                "calendar:outing:7:2:78"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:7:2:78",
+              "next": [
+                "calendar:outing:7:2:80"
+              ],
+              "text": "没有参加活动……"
+            },
+            {
+              "id": "calendar:outing:7:2:80",
+              "next": [
+                "calendar:outing:7:2:82"
+              ],
+              "text": "而且排队的人太多了，所以等了很长时间也没能轮到自己……"
+            },
+            {
+              "id": "calendar:outing:7:2:82",
+              "next": [
+                "calendar:outing:7:2:84"
+              ],
+              "text": "时间已经很晚了。"
+            },
+            {
+              "id": "calendar:outing:7:2:84",
+              "next": [
+                "calendar:outing:7:2:86"
+              ],
+              "text": "还是回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:2:86",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:2:90",
+              "next": [
+                "calendar:outing:7:2:92"
+              ],
+              "text": "唉，手里钱不是很够……"
+            },
+            {
+              "id": "calendar:outing:7:2:92",
+              "next": [
+                "calendar:outing:7:2:94"
+              ],
+              "text": "还是不吃了吧。"
+            },
+            {
+              "id": "calendar:outing:7:2:94",
+              "next": [
+                "calendar:outing:7:2:96"
+              ],
+              "text": "时间已经很晚了。"
+            },
+            {
+              "id": "calendar:outing:7:2:96",
+              "next": [
+                "calendar:outing:7:2:98"
+              ],
+              "text": "还是回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:2:98",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:7:3:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:7:3:2",
+              "next": [
+                "calendar:outing:7:3:4"
+              ],
+              "text": "一如既往的……烧烤摊的顾客爆满了。"
+            },
+            {
+              "id": "calendar:outing:7:3:4",
+              "next": [
+                "calendar:outing:7:3:6"
+              ],
+              "text": "不过今天用不着帮忙，店家似乎临时雇佣了帮手。"
+            },
+            {
+              "id": "calendar:outing:7:3:6",
+              "next": [
+                "calendar:outing:7:3:8"
+              ],
+              "text": "也因此，很快就轮到点单了。"
+            },
+            {
+              "id": "calendar:outing:7:3:8",
+              "next": [
+                "calendar:outing:7:3:10"
+              ],
+              "text": "临时的店员推荐了新出的烧烤品类……"
+            },
+            {
+              "id": "calendar:outing:7:3:10",
+              "next": [
+                "calendar:outing:7:3:12"
+              ],
+              "text": "不知道是在执行什么营销手段还是怎么了，要尝尝鲜吗？"
+            },
+            {
+              "id": "calendar:outing:7:3:12",
+              "next": [
+                "calendar:outing:7:3:18",
+                "calendar:outing:7:3:72"
+              ],
+              "choices": [
+                "尝尝吧，相信店长的技术。",
+                "这次就算了吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:7:3:18",
+              "next": [
+                "calendar:outing:7:3:22",
+                "calendar:outing:7:3:64"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:7:3:22",
+              "next": [
+                "calendar:outing:7:3:26"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:7:3:26",
+              "next": [
+                "calendar:outing:7:3:28"
+              ],
+              "text": "品尝了烧烤摊的新品，感觉还挺不错的……这一顿吃得很开心。"
+            },
+            {
+              "id": "calendar:outing:7:3:28",
+              "next": [
+                "calendar:outing:7:3:32",
+                "calendar:outing:7:3:56"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:7:3:32",
+              "next": [
+                "calendar:outing:7:3:36"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "还是那家店！今天推出了新产品！超好吃！"
+            },
+            {
+              "id": "calendar:outing:7:3:36",
+              "next": [
+                "calendar:outing:7:3:40"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:7:3:40",
+              "next": [
+                "calendar:outing:7:3:42"
+              ],
+              "text": "上传了新产品的照片。"
+            },
+            {
+              "id": "calendar:outing:7:3:42",
+              "next": [
+                "calendar:outing:7:3:46"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:7:3:46",
+              "next": [
+                "calendar:outing:7:3:48"
+              ],
+              "text": "发布微博后，很快照片就被点赞了！粉丝上涨了！"
+            },
+            {
+              "id": "calendar:outing:7:3:48",
+              "next": [
+                "calendar:outing:7:3:50"
+              ],
+              "text": "吃完后感觉稍微有些不舒服……"
+            },
+            {
+              "id": "calendar:outing:7:3:50",
+              "next": [
+                "calendar:outing:7:3:54"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:7:3:54",
+              "next": [
+                "calendar:outing:7:3:56"
+              ],
+              "text": "不过没有什么大碍，又坐了一会，感觉好多了。"
+            },
+            {
+              "id": "calendar:outing:7:3:56",
+              "next": [
+                "calendar:outing:7:3:58"
+              ],
+              "text": "时间不早了……"
+            },
+            {
+              "id": "calendar:outing:7:3:58",
+              "next": [
+                "calendar:outing:7:3:60"
+              ],
+              "text": "先回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:3:60",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:3:64",
+              "next": [
+                "calendar:outing:7:3:66"
+              ],
+              "text": "不过……手里钱不是很够。"
+            },
+            {
+              "id": "calendar:outing:7:3:66",
+              "next": [
+                "calendar:outing:7:3:68"
+              ],
+              "text": "今天还是不吃了……"
+            },
+            {
+              "id": "calendar:outing:7:3:68",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:3:72",
+              "next": [
+                "calendar:outing:7:3:76",
+                "calendar:outing:7:3:90"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:7:3:76",
+              "next": [
+                "calendar:outing:7:3:80"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:7:3:80",
+              "next": [
+                "calendar:outing:7:3:82"
+              ],
+              "text": "还是点了以前经常吃的东西……"
+            },
+            {
+              "id": "calendar:outing:7:3:82",
+              "next": [
+                "calendar:outing:7:3:84"
+              ],
+              "text": "享用了烧烤……"
+            },
+            {
+              "id": "calendar:outing:7:3:84",
+              "next": [
+                "calendar:outing:7:3:86"
+              ],
+              "text": "先回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:3:86",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:3:90",
+              "next": [
+                "calendar:outing:7:3:92"
+              ],
+              "text": "不过……手里钱不是很够。"
+            },
+            {
+              "id": "calendar:outing:7:3:92",
+              "next": [
+                "calendar:outing:7:3:94"
+              ],
+              "text": "今天还是不吃了……"
+            },
+            {
+              "id": "calendar:outing:7:3:94",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:7:4:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:7:4:2",
+              "next": [
+                "calendar:outing:7:4:4"
+              ],
+              "text": "不用说，今天的烧烤摊生意依旧很好。"
+            },
+            {
+              "id": "calendar:outing:7:4:4",
+              "next": [
+                "calendar:outing:7:4:6"
+              ],
+              "text": "所以今天又来帮忙了……"
+            },
+            {
+              "id": "calendar:outing:7:4:6",
+              "next": [
+                "calendar:outing:7:4:8"
+              ],
+              "text": "不知道今天是什么日子，几个人成伙的顾客很多，所以格外地忙。"
+            },
+            {
+              "id": "calendar:outing:7:4:8",
+              "next": [
+                "calendar:outing:7:4:10"
+              ],
+              "text": "偶尔出现了一两个人的顾客，店长建议让他们拼一下桌……"
+            },
+            {
+              "id": "calendar:outing:7:4:10",
+              "next": [
+                "calendar:outing:7:4:12"
+              ],
+              "text": "嗯……要和顾客建议吗？"
+            },
+            {
+              "id": "calendar:outing:7:4:12",
+              "next": [
+                "calendar:outing:7:4:18",
+                "calendar:outing:7:4:46"
+              ],
+              "choices": [
+                "建议一下吧。",
+                "还是算了，避免节外生枝。"
+              ]
+            },
+            {
+              "id": "calendar:outing:7:4:18",
+              "next": [
+                "calendar:outing:7:4:20"
+              ],
+              "text": "建议了顾客拼桌，有些人比较在意所以没能成功，不过大部分还都接受了这样的建议……"
+            },
+            {
+              "id": "calendar:outing:7:4:20",
+              "next": [
+                "calendar:outing:7:4:22"
+              ],
+              "text": "店长表示很满意，所以用餐高峰期错过去后请你喝了一杯……"
+            },
+            {
+              "id": "calendar:outing:7:4:22",
+              "next": [
+                "calendar:outing:7:4:26",
+                "calendar:outing:7:4:38"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:7:4:26",
+              "next": [
+                "calendar:outing:7:4:28"
+              ],
+              "text": "感觉这段时间过得挺充实的，{ability:4}上升了！"
+            },
+            {
+              "id": "calendar:outing:7:4:28",
+              "next": [
+                "calendar:outing:7:4:32"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 4
+            },
+            {
+              "id": "calendar:outing:7:4:32",
+              "next": [
+                "calendar:outing:7:4:34"
+              ],
+              "text": "但喝酒的时候有些着急……"
+            },
+            {
+              "id": "calendar:outing:7:4:34",
+              "next": [
+                "calendar:outing:7:4:38"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:7:4:38",
+              "next": [
+                "calendar:outing:7:4:40"
+              ],
+              "text": "时间不早了……"
+            },
+            {
+              "id": "calendar:outing:7:4:40",
+              "next": [
+                "calendar:outing:7:4:42"
+              ],
+              "text": "先回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:4:42",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:7:4:46",
+              "next": [
+                "calendar:outing:7:4:48"
+              ],
+              "text": "没有建议拼桌，店长稍微有些抱怨地方不够。"
+            },
+            {
+              "id": "calendar:outing:7:4:48",
+              "next": [
+                "calendar:outing:7:4:50"
+              ],
+              "text": "最后还是从隔壁店里借了些折叠椅、桌子在外面摆开才解决了问题。"
+            },
+            {
+              "id": "calendar:outing:7:4:50",
+              "next": [
+                "calendar:outing:7:4:52"
+              ],
+              "text": "时间过得很快，忙完之后已经很晚了。"
+            },
+            {
+              "id": "calendar:outing:7:4:52",
+              "next": [
+                "calendar:outing:7:4:54"
+              ],
+              "text": "先回{base}吧。"
+            },
+            {
+              "id": "calendar:outing:7:4:54",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": 14,
+      "weekdays": [
+        2,
+        5
+      ],
+      "graphs": [
+        {
+          "entry": "calendar:outing:14:0:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:14:0:2",
+              "next": [
+                "calendar:outing:14:0:4"
+              ],
+              "text": "闲适书馆。"
+            },
+            {
+              "id": "calendar:outing:14:0:4",
+              "next": [
+                "calendar:outing:14:0:6"
+              ],
+              "text": "读一本好书，分享一点思考。"
+            },
+            {
+              "id": "calendar:outing:14:0:6",
+              "next": [
+                "calendar:outing:14:0:8"
+              ],
+              "text": "书店门口摆着标识了以上字样的海报……"
+            },
+            {
+              "id": "calendar:outing:14:0:8",
+              "next": [
+                "calendar:outing:14:0:10"
+              ],
+              "text": "看起来里面正在举行读书分享交流会，而且报名费也只需要50{moneyunit}。"
+            },
+            {
+              "id": "calendar:outing:14:0:10",
+              "next": [
+                "calendar:outing:14:0:12"
+              ],
+              "text": "要参加读书交流会吗？"
+            },
+            {
+              "id": "calendar:outing:14:0:12",
+              "next": [
+                "calendar:outing:14:0:18",
+                "calendar:outing:14:0:74"
+              ],
+              "choices": [
+                "偶尔参加一次应该也不错？",
+                "算了"
+              ]
+            },
+            {
+              "id": "calendar:outing:14:0:18",
+              "next": [
+                "calendar:outing:14:0:22",
+                "calendar:outing:14:0:70"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:14:0:22",
+              "next": [
+                "calendar:outing:14:0:26"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:14:0:26",
+              "next": [
+                "calendar:outing:14:0:28"
+              ],
+              "text": "报名并参加了交流会。"
+            },
+            {
+              "id": "calendar:outing:14:0:28",
+              "next": [
+                "calendar:outing:14:0:30"
+              ],
+              "text": "交流会上，遇到了同样喜欢读书的朋友，要和他们一起讨论吗？"
+            },
+            {
+              "id": "calendar:outing:14:0:30",
+              "next": [
+                "calendar:outing:14:0:36",
+                "calendar:outing:14:0:50"
+              ],
+              "choices": [
+                "一起讨论最近读的书。",
+                "还是在一旁认真听着好了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:14:0:36",
+              "next": [
+                "calendar:outing:14:0:38"
+              ],
+              "text": "和几名同好读者分享了自己最近的读书感悟，讨论一番后，又领教了很多新奇的想法。"
+            },
+            {
+              "id": "calendar:outing:14:0:38",
+              "next": [
+                "calendar:outing:14:0:42"
+              ],
+              "operation": 2,
+              "amount": 10,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:0:42",
+              "next": [
+                "calendar:outing:14:0:44"
+              ],
+              "text": "天色很晚了……"
+            },
+            {
+              "id": "calendar:outing:14:0:44",
+              "next": [
+                "calendar:outing:14:0:46"
+              ],
+              "text": "你决定回到{base}。"
+            },
+            {
+              "id": "calendar:outing:14:0:46",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:14:0:50",
+              "next": [
+                "calendar:outing:14:0:52"
+              ],
+              "text": "听几名同好读者分享自己最近读的书……"
+            },
+            {
+              "id": "calendar:outing:14:0:52",
+              "next": [
+                "calendar:outing:14:0:56"
+              ],
+              "operation": 2,
+              "amount": 5,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:0:56",
+              "next": [
+                "calendar:outing:14:0:60"
+              ],
+              "operation": 4,
+              "amount": 50,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天参加了读书交流会，感觉受益良多。"
+            },
+            {
+              "id": "calendar:outing:14:0:60",
+              "next": [
+                "calendar:outing:14:0:64"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:14:0:64",
+              "next": [
+                "calendar:outing:14:0:66"
+              ],
+              "text": "上传了读书交流会的海报、现场照片。"
+            },
+            {
+              "id": "calendar:outing:14:0:66",
+              "next": [
+                "calendar:outing:14:0:42"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:14:0:70",
+              "next": [
+                "calendar:outing:14:0:72"
+              ],
+              "text": "手里钱不是很够……"
+            },
+            {
+              "id": "calendar:outing:14:0:72",
+              "next": [],
+              "text": "还是算了……"
+            },
+            {
+              "id": "calendar:outing:14:0:74",
+              "next": [],
+              "text": "离开了书店……"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:14:1:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:14:1:2",
+              "next": [
+                "calendar:outing:14:1:4"
+              ],
+              "text": "新书上架！"
+            },
+            {
+              "id": "calendar:outing:14:1:4",
+              "next": [
+                "calendar:outing:14:1:6"
+              ],
+              "text": "书店门口的海报更换了，虽然文字内容依旧趋同，但明显能看出来……"
+            },
+            {
+              "id": "calendar:outing:14:1:6",
+              "next": [
+                "calendar:outing:14:1:8"
+              ],
+              "text": "又有新的畅销书躺在了书店中最显眼的架子上。"
+            },
+            {
+              "id": "calendar:outing:14:1:8",
+              "next": [
+                "calendar:outing:14:1:10"
+              ],
+              "text": "要去看看新的畅销书吗？"
+            },
+            {
+              "id": "calendar:outing:14:1:10",
+              "next": [
+                "calendar:outing:14:1:16",
+                "calendar:outing:14:1:52"
+              ],
+              "choices": [
+                "看看吧。",
+                "不想从众，还是找别的看吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:14:1:16",
+              "next": [
+                "calendar:outing:14:1:18"
+              ],
+              "text": "这次的畅销书内容还挺丰富的，从中感悟到了不少心得。"
+            },
+            {
+              "id": "calendar:outing:14:1:18",
+              "next": [
+                "calendar:outing:14:1:22",
+                "calendar:outing:14:1:44"
+              ],
+              "requirement": 2,
+              "amount": 240
+            },
+            {
+              "id": "calendar:outing:14:1:22",
+              "next": [
+                "calendar:outing:14:1:26"
+              ],
+              "operation": 4,
+              "amount": -200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "谁读过这本书？感觉还不错。"
+            },
+            {
+              "id": "calendar:outing:14:1:26",
+              "next": [
+                "calendar:outing:14:1:30"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:14:1:30",
+              "next": [
+                "calendar:outing:14:1:32"
+              ],
+              "text": "上传了书的图片。"
+            },
+            {
+              "id": "calendar:outing:14:1:32",
+              "next": [
+                "calendar:outing:14:1:36"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:14:1:36",
+              "next": [
+                "calendar:outing:14:1:38"
+              ],
+              "text": "发出微博后，粉丝数减少了……"
+            },
+            {
+              "id": "calendar:outing:14:1:38",
+              "next": [
+                "calendar:outing:14:1:40"
+              ],
+              "text": "但因为从书中感悟到了心得，{ability:1}提升了。"
+            },
+            {
+              "id": "calendar:outing:14:1:40",
+              "next": [
+                "calendar:outing:14:1:44"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:1:44",
+              "next": [
+                "calendar:outing:14:1:46"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:14:1:46",
+              "next": [
+                "calendar:outing:14:1:48"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:1:48",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:14:1:52",
+              "next": [
+                "calendar:outing:14:1:54"
+              ],
+              "text": "在别的书架上找到了以前看的书的续集，看了一会……"
+            },
+            {
+              "id": "calendar:outing:14:1:54",
+              "next": [
+                "calendar:outing:14:1:56"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:14:1:56",
+              "next": [
+                "calendar:outing:14:1:58"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:1:58",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:14:2:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:14:2:2",
+              "next": [
+                "calendar:outing:14:2:4"
+              ],
+              "text": "书店内正在举办“随机书单”的分享活动。"
+            },
+            {
+              "id": "calendar:outing:14:2:4",
+              "next": [
+                "calendar:outing:14:2:6"
+              ],
+              "text": "所有参与者可以将自己的书单写在统一的表格当中，并且提交到书店的微博号上……"
+            },
+            {
+              "id": "calendar:outing:14:2:6",
+              "next": [
+                "calendar:outing:14:2:8"
+              ],
+              "text": "再通过微博随机抽奖的形式将随机的书单分享到不同人的手中……"
+            },
+            {
+              "id": "calendar:outing:14:2:8",
+              "next": [
+                "calendar:outing:14:2:10"
+              ],
+              "text": "如果抽到的书单仍旧是自己的书单，还能获得一份购书券……"
+            },
+            {
+              "id": "calendar:outing:14:2:10",
+              "next": [
+                "calendar:outing:14:2:12"
+              ],
+              "text": "看起来挺有趣的，要参加吗？"
+            },
+            {
+              "id": "calendar:outing:14:2:12",
+              "next": [
+                "calendar:outing:14:2:18",
+                "calendar:outing:14:2:62"
+              ],
+              "choices": [
+                "试着参加吧。",
+                "参加的人挺多的，算了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:14:2:18",
+              "next": [
+                "calendar:outing:14:2:20"
+              ],
+              "text": "提交了自己的书单后，便在一旁边看书边等待着活动的最终结果。"
+            },
+            {
+              "id": "calendar:outing:14:2:20",
+              "next": [
+                "calendar:outing:14:2:22"
+              ],
+              "text": "返还书单的结果公布了！"
+            },
+            {
+              "id": "calendar:outing:14:2:22",
+              "next": [
+                "calendar:outing:14:2:24"
+              ],
+              "text": "拿到了一个陌生的书单……"
+            },
+            {
+              "id": "calendar:outing:14:2:24",
+              "next": [
+                "calendar:outing:14:2:28",
+                "calendar:outing:14:2:60"
+              ],
+              "requirement": 3,
+              "amount": 15,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:2:28",
+              "next": [
+                "calendar:outing:14:2:32"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "参加了书店的“随机书单”分享活动，各位感觉书单上的书怎么样呢？推荐一下~"
+            },
+            {
+              "id": "calendar:outing:14:2:32",
+              "next": [
+                "calendar:outing:14:2:36"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:14:2:36",
+              "next": [
+                "calendar:outing:14:2:38"
+              ],
+              "text": "上传了书单的图片。"
+            },
+            {
+              "id": "calendar:outing:14:2:38",
+              "next": [
+                "calendar:outing:14:2:42"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:14:2:42",
+              "next": [
+                "calendar:outing:14:2:44"
+              ],
+              "text": "发出微博后，经过几次转发，粉丝数增加了！"
+            },
+            {
+              "id": "calendar:outing:14:2:44",
+              "next": [
+                "calendar:outing:14:2:46"
+              ],
+              "text": "看了几本书单上的书籍……很多鸡汤书籍……"
+            },
+            {
+              "id": "calendar:outing:14:2:46",
+              "next": [
+                "calendar:outing:14:2:48"
+              ],
+              "text": "感觉{ability:1}下降了……"
+            },
+            {
+              "id": "calendar:outing:14:2:48",
+              "next": [
+                "calendar:outing:14:2:52"
+              ],
+              "operation": 2,
+              "amount": -15,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:2:52",
+              "next": [
+                "calendar:outing:14:2:54"
+              ],
+              "text": "活动结束了。"
+            },
+            {
+              "id": "calendar:outing:14:2:54",
+              "next": [
+                "calendar:outing:14:2:56"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:2:56",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:14:2:60",
+              "next": [
+                "calendar:outing:14:2:52"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:14:2:62",
+              "next": [
+                "calendar:outing:14:2:64"
+              ],
+              "text": "在书店找了个安静的角落，找了本之前感兴趣的书看了一会……"
+            },
+            {
+              "id": "calendar:outing:14:2:64",
+              "next": [
+                "calendar:outing:14:2:66"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:14:2:66",
+              "next": [
+                "calendar:outing:14:2:68"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:2:68",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:14:3:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:14:3:2",
+              "next": [
+                "calendar:outing:14:3:4"
+              ],
+              "text": "今天的书店人很多……"
+            },
+            {
+              "id": "calendar:outing:14:3:4",
+              "next": [
+                "calendar:outing:14:3:6"
+              ],
+              "text": "稍微打听了一下，原来里面正在举办某书籍的签售活动。"
+            },
+            {
+              "id": "calendar:outing:14:3:6",
+              "next": [
+                "calendar:outing:14:3:8"
+              ],
+              "text": "本身对签售活动不是很感冒，但在走进书店的时候被人拜托帮忙排队……"
+            },
+            {
+              "id": "calendar:outing:14:3:8",
+              "next": [
+                "calendar:outing:14:3:10"
+              ],
+              "text": "要帮忙排队吗？"
+            },
+            {
+              "id": "calendar:outing:14:3:10",
+              "next": [
+                "calendar:outing:14:3:16",
+                "calendar:outing:14:3:30"
+              ],
+              "choices": [
+                "也没什么事，帮他好了。",
+                "谢绝他……"
+              ]
+            },
+            {
+              "id": "calendar:outing:14:3:16",
+              "next": [
+                "calendar:outing:14:3:18"
+              ],
+              "text": "帮忙排队签售活动……"
+            },
+            {
+              "id": "calendar:outing:14:3:18",
+              "next": [
+                "calendar:outing:14:3:20"
+              ],
+              "text": "能看出粉丝的热情很高，很长时间才到自己。"
+            },
+            {
+              "id": "calendar:outing:14:3:20",
+              "next": [
+                "calendar:outing:14:3:22"
+              ],
+              "text": "微妙地替人参加了签售活动……"
+            },
+            {
+              "id": "calendar:outing:14:3:22",
+              "next": [
+                "calendar:outing:14:3:24"
+              ],
+              "text": "时间就这样过去了。"
+            },
+            {
+              "id": "calendar:outing:14:3:24",
+              "next": [
+                "calendar:outing:14:3:26"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:3:26",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:14:3:30",
+              "next": [
+                "calendar:outing:14:3:32"
+              ],
+              "text": "因为书店里排队签售活动的人太多，想要进去看书也只能跟着排队了……"
+            },
+            {
+              "id": "calendar:outing:14:3:32",
+              "next": [
+                "calendar:outing:14:3:36",
+                "calendar:outing:14:3:64"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:3:36",
+              "next": [
+                "calendar:outing:14:3:40"
+              ],
+              "operation": 4,
+              "amount": 0,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天书店人真多……想正常去看本书好难orz"
+            },
+            {
+              "id": "calendar:outing:14:3:40",
+              "next": [
+                "calendar:outing:14:3:44"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:14:3:44",
+              "next": [
+                "calendar:outing:14:3:46"
+              ],
+              "text": "上传了书店签售活动排队的照片。"
+            },
+            {
+              "id": "calendar:outing:14:3:46",
+              "next": [
+                "calendar:outing:14:3:50"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:14:3:50",
+              "next": [
+                "calendar:outing:14:3:52"
+              ],
+              "text": "感觉还不如帮人排队参加签售活动了……"
+            },
+            {
+              "id": "calendar:outing:14:3:52",
+              "next": [
+                "calendar:outing:14:3:54"
+              ],
+              "text": "但最终还是挤进去看了会书。"
+            },
+            {
+              "id": "calendar:outing:14:3:54",
+              "next": [
+                "calendar:outing:14:3:56"
+              ],
+              "text": "在夹缝中“艰难地”获取知识，感觉{ability:1}上升了！"
+            },
+            {
+              "id": "calendar:outing:14:3:56",
+              "next": [
+                "calendar:outing:14:3:60"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:3:60",
+              "next": [
+                "calendar:outing:14:3:64"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:3:64",
+              "next": [
+                "calendar:outing:14:3:66"
+              ],
+              "text": "签售活动结束后，书也看的差不多了。"
+            },
+            {
+              "id": "calendar:outing:14:3:66",
+              "next": [
+                "calendar:outing:14:3:68"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:3:68",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:14:4:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:14:4:2",
+              "next": [
+                "calendar:outing:14:4:4"
+              ],
+              "text": "书店今天也在举办读书交流会……"
+            },
+            {
+              "id": "calendar:outing:14:4:4",
+              "next": [
+                "calendar:outing:14:4:6"
+              ],
+              "text": "这次的交流会主题很有趣——"
+            },
+            {
+              "id": "calendar:outing:14:4:6",
+              "next": [
+                "calendar:outing:14:4:8"
+              ],
+              "text": "以辩论会的形式，对某本小说中的提出的思想进行讨论……"
+            },
+            {
+              "id": "calendar:outing:14:4:8",
+              "next": [
+                "calendar:outing:14:4:10"
+              ],
+              "text": "然后每一位参与者都要选择一方并作出相应的支持……"
+            },
+            {
+              "id": "calendar:outing:14:4:10",
+              "next": [
+                "calendar:outing:14:4:12"
+              ],
+              "text": "要选择哪方呢……"
+            },
+            {
+              "id": "calendar:outing:14:4:12",
+              "next": [
+                "calendar:outing:14:4:18",
+                "calendar:outing:14:4:60"
+              ],
+              "choices": [
+                "支持正方，人多势众。",
+                "支持反方，有理有据。"
+              ]
+            },
+            {
+              "id": "calendar:outing:14:4:18",
+              "next": [
+                "calendar:outing:14:4:20"
+              ],
+              "text": "支持了正方观点，很快就以压倒式力量击败了反方，取得了辩论的胜利！"
+            },
+            {
+              "id": "calendar:outing:14:4:20",
+              "next": [
+                "calendar:outing:14:4:22"
+              ],
+              "text": "因为正方人多势众，即便反方立场有理有据，但最终还是失败了。"
+            },
+            {
+              "id": "calendar:outing:14:4:22",
+              "next": [
+                "calendar:outing:14:4:26",
+                "calendar:outing:14:4:52"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:4:26",
+              "next": [
+                "calendar:outing:14:4:30"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "没想到交流会也能这样办……"
+            },
+            {
+              "id": "calendar:outing:14:4:30",
+              "next": [
+                "calendar:outing:14:4:34"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:14:4:34",
+              "next": [
+                "calendar:outing:14:4:36"
+              ],
+              "text": "上传了书友会辩论的照片和本期书友会海报。"
+            },
+            {
+              "id": "calendar:outing:14:4:36",
+              "next": [
+                "calendar:outing:14:4:38"
+              ],
+              "text": "上传了书友会辩论的小视频。"
+            },
+            {
+              "id": "calendar:outing:14:4:38",
+              "next": [
+                "calendar:outing:14:4:42"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:14:4:42",
+              "next": [
+                "calendar:outing:14:4:44"
+              ],
+              "text": "发布微博后，粉丝数上涨了！"
+            },
+            {
+              "id": "calendar:outing:14:4:44",
+              "next": [
+                "calendar:outing:14:4:46"
+              ],
+              "text": "但因为选择的反方立场人数太少……"
+            },
+            {
+              "id": "calendar:outing:14:4:46",
+              "next": [
+                "calendar:outing:14:4:48"
+              ],
+              "text": "感觉有些丧气……。"
+            },
+            {
+              "id": "calendar:outing:14:4:48",
+              "next": [
+                "calendar:outing:14:4:52"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 1
+            },
+            {
+              "id": "calendar:outing:14:4:52",
+              "next": [
+                "calendar:outing:14:4:54"
+              ],
+              "text": "活动结束了。"
+            },
+            {
+              "id": "calendar:outing:14:4:54",
+              "next": [
+                "calendar:outing:14:4:56"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:4:56",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:14:4:60",
+              "next": [
+                "calendar:outing:14:4:62"
+              ],
+              "text": "支持了反方立场，但因为支持的人数并不多，所以辩论的过程有些艰难……"
+            },
+            {
+              "id": "calendar:outing:14:4:62",
+              "next": [
+                "calendar:outing:14:4:64"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:14:4:64",
+              "next": [
+                "calendar:outing:14:4:66"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:14:4:66",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": 15,
+      "weekdays": [
+        3,
+        0
+      ],
+      "graphs": [
+        {
+          "entry": "calendar:outing:15:0:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:15:0:2",
+              "next": [
+                "calendar:outing:15:0:4"
+              ],
+              "text": "花花健身馆。"
+            },
+            {
+              "id": "calendar:outing:15:0:4",
+              "next": [
+                "calendar:outing:15:0:6"
+              ],
+              "text": "每天几小时，给您一个完美身材~"
+            },
+            {
+              "id": "calendar:outing:15:0:6",
+              "next": [
+                "calendar:outing:15:0:8"
+              ],
+              "text": "正在开设健身课程，一节课收费50{moneyunit}。"
+            },
+            {
+              "id": "calendar:outing:15:0:8",
+              "next": [
+                "calendar:outing:15:0:10"
+              ],
+              "text": "要购买并花费一段时间来锻炼身体吗？"
+            },
+            {
+              "id": "calendar:outing:15:0:10",
+              "next": [
+                "calendar:outing:15:0:16",
+                "calendar:outing:15:0:72"
+              ],
+              "choices": [
+                "购买并锻炼身体",
+                "算了"
+              ]
+            },
+            {
+              "id": "calendar:outing:15:0:16",
+              "next": [
+                "calendar:outing:15:0:18"
+              ],
+              "text": "购买并参加了课程。"
+            },
+            {
+              "id": "calendar:outing:15:0:18",
+              "next": [
+                "calendar:outing:15:0:22"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:15:0:22",
+              "next": [
+                "calendar:outing:15:0:24"
+              ],
+              "text": "呼~"
+            },
+            {
+              "id": "calendar:outing:15:0:24",
+              "next": [
+                "calendar:outing:15:0:26"
+              ],
+              "text": "呼~呼~"
+            },
+            {
+              "id": "calendar:outing:15:0:26",
+              "next": [
+                "calendar:outing:15:0:28"
+              ],
+              "text": "呼~呼~……呼~呼~"
+            },
+            {
+              "id": "calendar:outing:15:0:28",
+              "next": [
+                "calendar:outing:15:0:30"
+              ],
+              "text": "在教练的指导下做了大量的运动……"
+            },
+            {
+              "id": "calendar:outing:15:0:30",
+              "next": [
+                "calendar:outing:15:0:32"
+              ],
+              "text": "还要坚持再练一会吗？"
+            },
+            {
+              "id": "calendar:outing:15:0:32",
+              "next": [
+                "calendar:outing:15:0:38",
+                "calendar:outing:15:0:52"
+              ],
+              "choices": [
+                "再练一会。",
+                "有点累，先这样好了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:15:0:38",
+              "next": [
+                "calendar:outing:15:0:40"
+              ],
+              "text": "又练了一会，肌肉开始有些酸痛，但也更有活力了。"
+            },
+            {
+              "id": "calendar:outing:15:0:40",
+              "next": [
+                "calendar:outing:15:0:44"
+              ],
+              "operation": 2,
+              "amount": 10,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:15:0:44",
+              "next": [
+                "calendar:outing:15:0:46"
+              ],
+              "text": "时间不早了……"
+            },
+            {
+              "id": "calendar:outing:15:0:46",
+              "next": [
+                "calendar:outing:15:0:48"
+              ],
+              "text": "回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:15:0:48",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:15:0:52",
+              "next": [
+                "calendar:outing:15:0:54"
+              ],
+              "text": "休息之余，拍了几张自拍。"
+            },
+            {
+              "id": "calendar:outing:15:0:54",
+              "next": [
+                "calendar:outing:15:0:58"
+              ],
+              "operation": 2,
+              "amount": 5,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:15:0:58",
+              "next": [
+                "calendar:outing:15:0:62"
+              ],
+              "operation": 4,
+              "amount": 50,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天锻炼得成果！"
+            },
+            {
+              "id": "calendar:outing:15:0:62",
+              "next": [
+                "calendar:outing:15:0:66"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:15:0:66",
+              "next": [
+                "calendar:outing:15:0:68"
+              ],
+              "text": "上传了健身的自拍照。"
+            },
+            {
+              "id": "calendar:outing:15:0:68",
+              "next": [
+                "calendar:outing:15:0:44"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:15:0:72",
+              "next": [],
+              "text": "离开了健身房……"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:15:1:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:15:1:2",
+              "next": [
+                "calendar:outing:15:1:4"
+              ],
+              "text": "今天健身馆的私教休息，所以课程取消了。"
+            },
+            {
+              "id": "calendar:outing:15:1:4",
+              "next": [
+                "calendar:outing:15:1:6"
+              ],
+              "text": "很多健身馆学员等着前台处理退款……"
+            },
+            {
+              "id": "calendar:outing:15:1:6",
+              "next": [
+                "calendar:outing:15:1:8"
+              ],
+              "text": "要不要自己在这里锻炼一会？还是……"
+            },
+            {
+              "id": "calendar:outing:15:1:8",
+              "next": [
+                "calendar:outing:15:1:14",
+                "calendar:outing:15:1:50"
+              ],
+              "choices": [
+                "在这里自己锻炼一会。",
+                "去前台排队吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:15:1:14",
+              "next": [
+                "calendar:outing:15:1:16"
+              ],
+              "text": "自己在器材上练了一会，但因为没有私教的帮助和管理，今天的训练有些吃力……"
+            },
+            {
+              "id": "calendar:outing:15:1:16",
+              "next": [
+                "calendar:outing:15:1:20",
+                "calendar:outing:15:1:42"
+              ],
+              "requirement": 2,
+              "amount": 240
+            },
+            {
+              "id": "calendar:outing:15:1:20",
+              "next": [
+                "calendar:outing:15:1:24"
+              ],
+              "operation": 4,
+              "amount": -200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天私教不在，自己练了一会，但好像用姿不是很正确……累坏我了。"
+            },
+            {
+              "id": "calendar:outing:15:1:24",
+              "next": [
+                "calendar:outing:15:1:28"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:15:1:28",
+              "next": [
+                "calendar:outing:15:1:30"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:15:1:30",
+              "next": [
+                "calendar:outing:15:1:34"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:15:1:34",
+              "next": [
+                "calendar:outing:15:1:36"
+              ],
+              "text": "发出微博后，因为没有图片被质疑偷懒，粉丝数减少了……"
+            },
+            {
+              "id": "calendar:outing:15:1:36",
+              "next": [
+                "calendar:outing:15:1:38"
+              ],
+              "text": "自己摸索着锻炼，起到了学习的效果，{ability:2}上升了。"
+            },
+            {
+              "id": "calendar:outing:15:1:38",
+              "next": [
+                "calendar:outing:15:1:42"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:15:1:42",
+              "next": [
+                "calendar:outing:15:1:44"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:15:1:44",
+              "next": [
+                "calendar:outing:15:1:46"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:1:46",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:15:1:50",
+              "next": [
+                "calendar:outing:15:1:52"
+              ],
+              "text": "在前台排了很长时间队……"
+            },
+            {
+              "id": "calendar:outing:15:1:52",
+              "next": [
+                "calendar:outing:15:1:54"
+              ],
+              "text": "等到自己退款的时候时间已经过去了……"
+            },
+            {
+              "id": "calendar:outing:15:1:54",
+              "next": [
+                "calendar:outing:15:1:56"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:1:56",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:15:2:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:15:2:2",
+              "next": [
+                "calendar:outing:15:2:4"
+              ],
+              "text": "今天健身馆的私教休息了，被安排了其他的私教……"
+            },
+            {
+              "id": "calendar:outing:15:2:4",
+              "next": [
+                "calendar:outing:15:2:6"
+              ],
+              "text": "这位代班私教建议加强今天的锻炼强度……"
+            },
+            {
+              "id": "calendar:outing:15:2:6",
+              "next": [
+                "calendar:outing:15:2:8"
+              ],
+              "text": "本来就已经很累了，要听代班私教的建议吗？"
+            },
+            {
+              "id": "calendar:outing:15:2:8",
+              "next": [
+                "calendar:outing:15:2:14",
+                "calendar:outing:15:2:50"
+              ],
+              "choices": [
+                "再坚持一下吧。",
+                "坚持不下去，还是算了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:15:2:14",
+              "next": [
+                "calendar:outing:15:2:16"
+              ],
+              "text": "又坚持了一会，感觉更累了，但好像暂时没有什么效果……"
+            },
+            {
+              "id": "calendar:outing:15:2:16",
+              "next": [
+                "calendar:outing:15:2:20",
+                "calendar:outing:15:2:42"
+              ],
+              "requirement": 3,
+              "amount": 15,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:15:2:20",
+              "next": [
+                "calendar:outing:15:2:24"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "累死我了……今天就不该换私教……"
+            },
+            {
+              "id": "calendar:outing:15:2:24",
+              "next": [
+                "calendar:outing:15:2:28"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:15:2:28",
+              "next": [
+                "calendar:outing:15:2:30"
+              ],
+              "text": "上传了健身后的自拍。"
+            },
+            {
+              "id": "calendar:outing:15:2:30",
+              "next": [
+                "calendar:outing:15:2:34"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:15:2:34",
+              "next": [
+                "calendar:outing:15:2:36"
+              ],
+              "text": "发出微博后，自拍照片被点赞了！粉丝数上涨了！"
+            },
+            {
+              "id": "calendar:outing:15:2:36",
+              "next": [
+                "calendar:outing:15:2:38"
+              ],
+              "text": "但因为过度锻炼……{ability:2}下降了。"
+            },
+            {
+              "id": "calendar:outing:15:2:38",
+              "next": [
+                "calendar:outing:15:2:42"
+              ],
+              "operation": 2,
+              "amount": -15,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:15:2:42",
+              "next": [
+                "calendar:outing:15:2:44"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:15:2:44",
+              "next": [
+                "calendar:outing:15:2:46"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:2:46",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:15:2:50",
+              "next": [
+                "calendar:outing:15:2:52"
+              ],
+              "text": "没有听代班私教的建议……"
+            },
+            {
+              "id": "calendar:outing:15:2:52",
+              "next": [
+                "calendar:outing:15:2:54"
+              ],
+              "text": "到休息区休息了半天……"
+            },
+            {
+              "id": "calendar:outing:15:2:54",
+              "next": [
+                "calendar:outing:15:2:56"
+              ],
+              "text": "时间过得很快。"
+            },
+            {
+              "id": "calendar:outing:15:2:56",
+              "next": [
+                "calendar:outing:15:2:58"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:2:58",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:15:3:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:15:3:2",
+              "next": [
+                "calendar:outing:15:3:4"
+              ],
+              "text": "今天的健身房新进了一批器材。"
+            },
+            {
+              "id": "calendar:outing:15:3:4",
+              "next": [
+                "calendar:outing:15:3:6"
+              ],
+              "text": "虽然训练计划上没有，但私教说想要在今后的健身计划中添加上……"
+            },
+            {
+              "id": "calendar:outing:15:3:6",
+              "next": [
+                "calendar:outing:15:3:8"
+              ],
+              "text": "要趁着今天先试用一下吗？"
+            },
+            {
+              "id": "calendar:outing:15:3:8",
+              "next": [
+                "calendar:outing:15:3:14",
+                "calendar:outing:15:3:54"
+              ],
+              "choices": [
+                "趁早适应一下吧。",
+                "今天够累了，还是算了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:15:3:14",
+              "next": [
+                "calendar:outing:15:3:16"
+              ],
+              "text": "适应了一下新器材，感觉很新奇，但同样也有些别扭，似乎是因为突然接触了新器材的原因。"
+            },
+            {
+              "id": "calendar:outing:15:3:16",
+              "next": [
+                "calendar:outing:15:3:20",
+                "calendar:outing:15:3:46"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:15:3:20",
+              "next": [
+                "calendar:outing:15:3:24"
+              ],
+              "operation": 4,
+              "amount": 0,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "试用了健身房的新器材，大家看看怎么样？"
+            },
+            {
+              "id": "calendar:outing:15:3:24",
+              "next": [
+                "calendar:outing:15:3:28"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:15:3:28",
+              "next": [
+                "calendar:outing:15:3:30"
+              ],
+              "text": "上传了和私教的合照。"
+            },
+            {
+              "id": "calendar:outing:15:3:30",
+              "next": [
+                "calendar:outing:15:3:34"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:15:3:34",
+              "next": [
+                "calendar:outing:15:3:36"
+              ],
+              "text": "用了新器材，体质上升了！"
+            },
+            {
+              "id": "calendar:outing:15:3:36",
+              "next": [
+                "calendar:outing:15:3:40"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:15:3:40",
+              "next": [
+                "calendar:outing:15:3:42"
+              ],
+              "text": "但因为不适应新器材的原因……"
+            },
+            {
+              "id": "calendar:outing:15:3:42",
+              "next": [
+                "calendar:outing:15:3:46"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:15:3:46",
+              "next": [
+                "calendar:outing:15:3:48"
+              ],
+              "text": "锻炼结束后，冲个澡……"
+            },
+            {
+              "id": "calendar:outing:15:3:48",
+              "next": [
+                "calendar:outing:15:3:50"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:3:50",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:15:3:54",
+              "next": [
+                "calendar:outing:15:3:56"
+              ],
+              "text": "和私教说了下次再熟悉，去休息区稍微休息了一会……"
+            },
+            {
+              "id": "calendar:outing:15:3:56",
+              "next": [
+                "calendar:outing:15:3:58"
+              ],
+              "text": "时间过得很快，匆匆冲个澡。"
+            },
+            {
+              "id": "calendar:outing:15:3:58",
+              "next": [
+                "calendar:outing:15:3:60"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:3:60",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:15:4:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:15:4:2",
+              "next": [
+                "calendar:outing:15:4:4"
+              ],
+              "text": "享受健康！健身餐今日半价！"
+            },
+            {
+              "id": "calendar:outing:15:4:4",
+              "next": [
+                "calendar:outing:15:4:6"
+              ],
+              "text": "健身房推出了新活动……"
+            },
+            {
+              "id": "calendar:outing:15:4:6",
+              "next": [
+                "calendar:outing:15:4:8"
+              ],
+              "text": "原价50{moneyunit}的健身餐只需要25{moneyunit}。"
+            },
+            {
+              "id": "calendar:outing:15:4:8",
+              "next": [
+                "calendar:outing:15:4:10"
+              ],
+              "text": "要试试吗？"
+            },
+            {
+              "id": "calendar:outing:15:4:10",
+              "next": [
+                "calendar:outing:15:4:16",
+                "calendar:outing:15:4:68"
+              ],
+              "choices": [
+                "正好感觉有些饿了，尝尝看好了。",
+                "不是很饿，还是去训练吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:15:4:16",
+              "next": [
+                "calendar:outing:15:4:20",
+                "calendar:outing:15:4:64"
+              ],
+              "requirement": 1,
+              "amount": 75
+            },
+            {
+              "id": "calendar:outing:15:4:20",
+              "next": [
+                "calendar:outing:15:4:24"
+              ],
+              "operation": 1,
+              "amount": -25,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:15:4:24",
+              "next": [
+                "calendar:outing:15:4:26"
+              ],
+              "text": "健身餐的味道很不错，吃得很饱……"
+            },
+            {
+              "id": "calendar:outing:15:4:26",
+              "next": [
+                "calendar:outing:15:4:28"
+              ],
+              "text": "健身前不能吃太多东西……因为提前吃了健身餐，所以今天的健身计划被私教搁置了……"
+            },
+            {
+              "id": "calendar:outing:15:4:28",
+              "next": [
+                "calendar:outing:15:4:32",
+                "calendar:outing:15:4:54"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:15:4:32",
+              "next": [
+                "calendar:outing:15:4:36"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "虽然今天没有训练，但健身餐真的好吃……"
+            },
+            {
+              "id": "calendar:outing:15:4:36",
+              "next": [
+                "calendar:outing:15:4:40"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:15:4:40",
+              "next": [
+                "calendar:outing:15:4:42"
+              ],
+              "text": "上传了健身餐的照片。"
+            },
+            {
+              "id": "calendar:outing:15:4:42",
+              "next": [
+                "calendar:outing:15:4:46"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:15:4:46",
+              "next": [
+                "calendar:outing:15:4:48"
+              ],
+              "text": "发出微博后，健身餐的照片被转发了！粉丝数上涨了！"
+            },
+            {
+              "id": "calendar:outing:15:4:48",
+              "next": [
+                "calendar:outing:15:4:50"
+              ],
+              "text": "不过因为今天没有锻炼，精神状态和身体状态都不是很好……"
+            },
+            {
+              "id": "calendar:outing:15:4:50",
+              "next": [
+                "calendar:outing:15:4:54"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 0
+            },
+            {
+              "id": "calendar:outing:15:4:54",
+              "next": [
+                "calendar:outing:15:4:56"
+              ],
+              "text": "在休息区等到休息后，跟着私教稍微练了一会。"
+            },
+            {
+              "id": "calendar:outing:15:4:56",
+              "next": [
+                "calendar:outing:15:4:58"
+              ],
+              "text": "冲个澡……"
+            },
+            {
+              "id": "calendar:outing:15:4:58",
+              "next": [
+                "calendar:outing:15:4:60"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:4:60",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:15:4:64",
+              "next": [
+                "calendar:outing:15:4:66"
+              ],
+              "text": "钱不够吃健身餐的……"
+            },
+            {
+              "id": "calendar:outing:15:4:66",
+              "next": [],
+              "text": "还是去别的地方看看吧。"
+            },
+            {
+              "id": "calendar:outing:15:4:68",
+              "next": [
+                "calendar:outing:15:4:72",
+                "calendar:outing:15:4:86"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:15:4:72",
+              "next": [
+                "calendar:outing:15:4:76"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:15:4:76",
+              "next": [
+                "calendar:outing:15:4:78"
+              ],
+              "text": "今天还是正常锻炼，在私教的指导下出了一身汗。"
+            },
+            {
+              "id": "calendar:outing:15:4:78",
+              "next": [
+                "calendar:outing:15:4:80"
+              ],
+              "text": "训练结束了，匆匆冲个澡。"
+            },
+            {
+              "id": "calendar:outing:15:4:80",
+              "next": [
+                "calendar:outing:15:4:82"
+              ],
+              "text": "该回{base}了。"
+            },
+            {
+              "id": "calendar:outing:15:4:82",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:15:4:86",
+              "next": [
+                "calendar:outing:15:4:88"
+              ],
+              "text": "钱不够健身了……"
+            },
+            {
+              "id": "calendar:outing:15:4:88",
+              "next": [],
+              "text": "还是去别的地方看看吧。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "site": 16,
+      "weekdays": [
+        4,
+        1
+      ],
+      "graphs": [
+        {
+          "entry": "calendar:outing:16:0:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:16:0:2",
+              "next": [
+                "calendar:outing:16:0:4"
+              ],
+              "text": "星光电影院。"
+            },
+            {
+              "id": "calendar:outing:16:0:4",
+              "next": [
+                "calendar:outing:16:0:6"
+              ],
+              "text": "最近上映了不少电影……"
+            },
+            {
+              "id": "calendar:outing:16:0:6",
+              "next": [
+                "calendar:outing:16:0:8"
+              ],
+              "text": "挑一部来看吧……"
+            },
+            {
+              "id": "calendar:outing:16:0:8",
+              "next": [
+                "calendar:outing:16:0:10"
+              ],
+              "text": "票价是50{moneyunit}。"
+            },
+            {
+              "id": "calendar:outing:16:0:10",
+              "next": [
+                "calendar:outing:16:0:12"
+              ],
+              "text": "要购票并花费一段时间来观看吗？"
+            },
+            {
+              "id": "calendar:outing:16:0:12",
+              "next": [
+                "calendar:outing:16:0:18",
+                ""
+              ],
+              "choices": [
+                "购买并观看",
+                "算了"
+              ]
+            },
+            {
+              "id": "calendar:outing:16:0:18",
+              "next": [
+                "calendar:outing:16:0:22",
+                "calendar:outing:16:0:116"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:0:22",
+              "next": [
+                "calendar:outing:16:0:26"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:0:26",
+              "next": [
+                "calendar:outing:16:0:28"
+              ],
+              "text": "购买了电影票，等待电影开场……"
+            },
+            {
+              "id": "calendar:outing:16:0:28",
+              "next": [
+                "calendar:outing:16:0:30"
+              ],
+              "text": "看到购物区的爆米花套餐……售价是50{moneyunit}。"
+            },
+            {
+              "id": "calendar:outing:16:0:30",
+              "next": [
+                "calendar:outing:16:0:34",
+                "calendar:outing:16:0:114"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:0:34",
+              "next": [
+                "calendar:outing:16:0:36"
+              ],
+              "text": "要买个爆米花套餐吗？"
+            },
+            {
+              "id": "calendar:outing:16:0:36",
+              "next": [
+                "calendar:outing:16:0:42",
+                "calendar:outing:16:0:68"
+              ],
+              "choices": [
+                "不买，来就是看电影的。",
+                "买吧，休闲一下。"
+              ]
+            },
+            {
+              "id": "calendar:outing:16:0:42",
+              "next": [
+                "calendar:outing:16:0:46"
+              ],
+              "operation": 7
+            },
+            {
+              "id": "calendar:outing:16:0:46",
+              "next": [
+                "calendar:outing:16:0:48"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:0:48",
+              "next": [
+                "calendar:outing:16:0:50"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:0:50",
+              "next": [
+                "calendar:outing:16:0:52"
+              ],
+              "text": "安静地看完了电影……可能是因为平时训练太枯燥，意外的发现电影挺好看的。"
+            },
+            {
+              "id": "calendar:outing:16:0:52",
+              "next": [
+                "calendar:outing:16:0:56"
+              ],
+              "operation": 2,
+              "amount": 10,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:16:0:56",
+              "next": [
+                "calendar:outing:16:0:60"
+              ],
+              "operation": 8
+            },
+            {
+              "id": "calendar:outing:16:0:60",
+              "next": [
+                "calendar:outing:16:0:62"
+              ],
+              "text": "天色不早了……"
+            },
+            {
+              "id": "calendar:outing:16:0:62",
+              "next": [
+                "calendar:outing:16:0:64"
+              ],
+              "text": "你决定回到{base}。"
+            },
+            {
+              "id": "calendar:outing:16:0:64",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:0:68",
+              "next": [
+                "calendar:outing:16:0:72"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:0:72",
+              "next": [
+                "calendar:outing:16:0:74"
+              ],
+              "text": "购买了爆米花套餐。"
+            },
+            {
+              "id": "calendar:outing:16:0:74",
+              "next": [
+                "calendar:outing:16:0:78"
+              ],
+              "operation": 7
+            },
+            {
+              "id": "calendar:outing:16:0:78",
+              "next": [
+                "calendar:outing:16:0:80"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:0:80",
+              "next": [
+                "calendar:outing:16:0:82"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:0:82",
+              "next": [
+                "calendar:outing:16:0:86"
+              ],
+              "operation": 8
+            },
+            {
+              "id": "calendar:outing:16:0:86",
+              "next": [
+                "calendar:outing:16:0:88"
+              ],
+              "text": "看完了电影，爆米花套餐也很好吃，放松了心情。"
+            },
+            {
+              "id": "calendar:outing:16:0:88",
+              "next": [
+                "calendar:outing:16:0:92"
+              ],
+              "operation": 4,
+              "amount": 50,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天去电影院看了电影，挺好看的，推荐给大家。"
+            },
+            {
+              "id": "calendar:outing:16:0:92",
+              "next": [
+                "calendar:outing:16:0:96"
+              ],
+              "operation": 2,
+              "amount": 5,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:16:0:96",
+              "next": [
+                "calendar:outing:16:0:100"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:16:0:100",
+              "next": [
+                "calendar:outing:16:0:102"
+              ],
+              "text": "上传了电影票根和爆米花套餐的照片。"
+            },
+            {
+              "id": "calendar:outing:16:0:102",
+              "next": [
+                "calendar:outing:16:0:106"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:16:0:106",
+              "next": [
+                "calendar:outing:16:0:108"
+              ],
+              "text": "天色不早了……"
+            },
+            {
+              "id": "calendar:outing:16:0:108",
+              "next": [
+                "calendar:outing:16:0:110"
+              ],
+              "text": "你决定回到{base}。"
+            },
+            {
+              "id": "calendar:outing:16:0:110",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:0:114",
+              "next": [
+                "calendar:outing:16:0:42"
+              ],
+              "text": "手里的钱不够了……只看电影好了。"
+            },
+            {
+              "id": "calendar:outing:16:0:116",
+              "next": [
+                "calendar:outing:16:0:118"
+              ],
+              "text": "手里钱不够啊……"
+            },
+            {
+              "id": "calendar:outing:16:0:118",
+              "next": [],
+              "text": "没能买成电影票……"
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:16:1:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:16:1:2",
+              "next": [
+                "calendar:outing:16:1:4"
+              ],
+              "text": "今天的电影院在举行活动……"
+            },
+            {
+              "id": "calendar:outing:16:1:4",
+              "next": [
+                "calendar:outing:16:1:6"
+              ],
+              "text": "稍微了解了一下，原来是在举行“评影有奖”的活动。"
+            },
+            {
+              "id": "calendar:outing:16:1:6",
+              "next": [
+                "calendar:outing:16:1:8"
+              ],
+              "text": "只要在微博提交观影影评截图就能获得免费的爆米花套餐兑换券。"
+            },
+            {
+              "id": "calendar:outing:16:1:8",
+              "next": [
+                "calendar:outing:16:1:10"
+              ],
+              "text": "要参加活动吗？"
+            },
+            {
+              "id": "calendar:outing:16:1:10",
+              "next": [
+                "calendar:outing:16:1:16",
+                "calendar:outing:16:1:76"
+              ],
+              "choices": [
+                "还挺有趣的，参加活动吧。",
+                "感觉有些麻烦，还是算了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:16:1:16",
+              "next": [
+                "calendar:outing:16:1:20",
+                "calendar:outing:16:1:64"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:1:20",
+              "next": [
+                "calendar:outing:16:1:24"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:1:24",
+              "next": [
+                "calendar:outing:16:1:26"
+              ],
+              "text": "买了电影票参加活动，在观影结束后写了影评……"
+            },
+            {
+              "id": "calendar:outing:16:1:26",
+              "next": [
+                "calendar:outing:16:1:30",
+                "calendar:outing:16:1:62"
+              ],
+              "requirement": 2,
+              "amount": 240
+            },
+            {
+              "id": "calendar:outing:16:1:30",
+              "next": [
+                "calendar:outing:16:1:34"
+              ],
+              "operation": 4,
+              "amount": -200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天看了电影，还参加了电影院的影评活动~[点击查看网页链接]"
+            },
+            {
+              "id": "calendar:outing:16:1:34",
+              "next": [
+                "calendar:outing:16:1:38"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:16:1:38",
+              "next": [
+                "calendar:outing:16:1:40"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:1:40",
+              "next": [
+                "calendar:outing:16:1:44"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:16:1:44",
+              "next": [
+                "calendar:outing:16:1:46"
+              ],
+              "text": "今天看了电影，还参加了电影院的影评活动~[点击查看网页链接]"
+            },
+            {
+              "id": "calendar:outing:16:1:46",
+              "next": [
+                "calendar:outing:16:1:48"
+              ],
+              "text": "不久就有粉丝私信觉得影评内容太过主观……粉丝数量减少了。"
+            },
+            {
+              "id": "calendar:outing:16:1:48",
+              "next": [
+                "calendar:outing:16:1:50"
+              ],
+              "text": "但看了电影，有自己的理解，{ability:3}上升了。"
+            },
+            {
+              "id": "calendar:outing:16:1:50",
+              "next": [
+                "calendar:outing:16:1:54"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:16:1:54",
+              "next": [
+                "calendar:outing:16:1:56"
+              ],
+              "text": "……时间不早了。"
+            },
+            {
+              "id": "calendar:outing:16:1:56",
+              "next": [
+                "calendar:outing:16:1:58"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:1:58",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:1:62",
+              "next": [
+                "calendar:outing:16:1:54"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:1:64",
+              "next": [
+                "calendar:outing:16:1:66"
+              ],
+              "text": "算计了一下……感觉手里钱好像不够买票的。"
+            },
+            {
+              "id": "calendar:outing:16:1:66",
+              "next": [
+                "calendar:outing:16:1:68"
+              ],
+              "text": "还是去别的地方看看能干什么吧……"
+            },
+            {
+              "id": "calendar:outing:16:1:68",
+              "next": [
+                "calendar:outing:16:1:70"
+              ],
+              "text": "在外面闲逛了一会……"
+            },
+            {
+              "id": "calendar:outing:16:1:70",
+              "next": [
+                "calendar:outing:16:1:72"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:1:72",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:1:76",
+              "next": [
+                "calendar:outing:16:1:80",
+                "calendar:outing:16:1:98"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:1:80",
+              "next": [
+                "calendar:outing:16:1:82"
+              ],
+              "text": "避开参加活动的放映厅，买了张其他电影的票……"
+            },
+            {
+              "id": "calendar:outing:16:1:82",
+              "next": [
+                "calendar:outing:16:1:84"
+              ],
+              "text": "购买了电影票。"
+            },
+            {
+              "id": "calendar:outing:16:1:84",
+              "next": [
+                "calendar:outing:16:1:88"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:1:88",
+              "next": [
+                "calendar:outing:16:1:90"
+              ],
+              "text": "看了电影，放松了心情。"
+            },
+            {
+              "id": "calendar:outing:16:1:90",
+              "next": [
+                "calendar:outing:16:1:92"
+              ],
+              "text": "走出电影院时，已经挺晚了……"
+            },
+            {
+              "id": "calendar:outing:16:1:92",
+              "next": [
+                "calendar:outing:16:1:94"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:1:94",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:1:98",
+              "next": [
+                "calendar:outing:16:1:100"
+              ],
+              "text": "算计了一下……感觉手里钱好像不够买票的。"
+            },
+            {
+              "id": "calendar:outing:16:1:100",
+              "next": [
+                "calendar:outing:16:1:102"
+              ],
+              "text": "还是去别的地方看看能干什么吧……"
+            },
+            {
+              "id": "calendar:outing:16:1:102",
+              "next": [
+                "calendar:outing:16:1:104"
+              ],
+              "text": "在外面闲逛了一会……"
+            },
+            {
+              "id": "calendar:outing:16:1:104",
+              "next": [
+                "calendar:outing:16:1:106"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:1:106",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:16:2:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:16:2:2",
+              "next": [
+                "calendar:outing:16:2:4"
+              ],
+              "text": "电影院今天人很多……"
+            },
+            {
+              "id": "calendar:outing:16:2:4",
+              "next": [
+                "calendar:outing:16:2:6"
+              ],
+              "text": "大厅里很多人都在排队。"
+            },
+            {
+              "id": "calendar:outing:16:2:6",
+              "next": [
+                "calendar:outing:16:2:8"
+              ],
+              "text": "询问了旁人——原来今天这里在举办首映式，而且一会还有主演明星的签名活动。"
+            },
+            {
+              "id": "calendar:outing:16:2:8",
+              "next": [
+                "calendar:outing:16:2:10"
+              ],
+              "text": "看起来挺热闹的，要参加吗？"
+            },
+            {
+              "id": "calendar:outing:16:2:10",
+              "next": [
+                "calendar:outing:16:2:16",
+                "calendar:outing:16:2:54"
+              ],
+              "choices": [
+                "跟着凑凑热闹好了。",
+                "还是买张票看电影吧……"
+              ]
+            },
+            {
+              "id": "calendar:outing:16:2:16",
+              "next": [
+                "calendar:outing:16:2:18"
+              ],
+              "text": "和粉丝一起等着明星出现，等到明星出现的时候却被挤出了隔离带，被人抓拍了下来……"
+            },
+            {
+              "id": "calendar:outing:16:2:18",
+              "next": [
+                "calendar:outing:16:2:22",
+                "calendar:outing:16:2:46"
+              ],
+              "requirement": 3,
+              "amount": 15,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:16:2:22",
+              "next": [
+                "calendar:outing:16:2:26"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "出糗了，今天跟着凑热闹摔了一跤……"
+            },
+            {
+              "id": "calendar:outing:16:2:26",
+              "next": [
+                "calendar:outing:16:2:30"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:16:2:30",
+              "next": [
+                "calendar:outing:16:2:32"
+              ],
+              "text": "上传了自己摔倒时不小心拍下来的照片。"
+            },
+            {
+              "id": "calendar:outing:16:2:32",
+              "next": [
+                "calendar:outing:16:2:36"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:16:2:36",
+              "next": [
+                "calendar:outing:16:2:38"
+              ],
+              "text": "发布微博后，粉丝竟然上涨了？！"
+            },
+            {
+              "id": "calendar:outing:16:2:38",
+              "next": [
+                "calendar:outing:16:2:40"
+              ],
+              "text": "重新查看图片……原来自己摔倒的图片里有明星的身影。"
+            },
+            {
+              "id": "calendar:outing:16:2:40",
+              "next": [
+                "calendar:outing:16:2:42"
+              ],
+              "text": "上了热门话题，感觉出了糗，{ability:3}下降了……"
+            },
+            {
+              "id": "calendar:outing:16:2:42",
+              "next": [
+                "calendar:outing:16:2:46"
+              ],
+              "operation": 2,
+              "amount": -15,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:16:2:46",
+              "next": [
+                "calendar:outing:16:2:48"
+              ],
+              "text": "因为这件事情耽误了挺多时间……"
+            },
+            {
+              "id": "calendar:outing:16:2:48",
+              "next": [
+                "calendar:outing:16:2:50"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:2:50",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:2:54",
+              "next": [
+                "calendar:outing:16:2:58",
+                "calendar:outing:16:2:74"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:2:58",
+              "next": [
+                "calendar:outing:16:2:60"
+              ],
+              "text": "买了一张票，看了一场电影。"
+            },
+            {
+              "id": "calendar:outing:16:2:60",
+              "next": [
+                "calendar:outing:16:2:64"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:2:64",
+              "next": [
+                "calendar:outing:16:2:66"
+              ],
+              "text": "……"
+            },
+            {
+              "id": "calendar:outing:16:2:66",
+              "next": [
+                "calendar:outing:16:2:68"
+              ],
+              "text": "走出电影院时，已经挺晚了……"
+            },
+            {
+              "id": "calendar:outing:16:2:68",
+              "next": [
+                "calendar:outing:16:2:70"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:2:70",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:2:74",
+              "next": [
+                "calendar:outing:16:2:76"
+              ],
+              "text": "算计了一下……感觉手里钱好像不够买票的。"
+            },
+            {
+              "id": "calendar:outing:16:2:76",
+              "next": [
+                "calendar:outing:16:2:78"
+              ],
+              "text": "还是去别的地方看看能干什么吧……"
+            },
+            {
+              "id": "calendar:outing:16:2:78",
+              "next": [
+                "calendar:outing:16:2:80"
+              ],
+              "text": "改天再看电影吧……"
+            },
+            {
+              "id": "calendar:outing:16:2:80",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:16:3:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:16:3:2",
+              "next": [
+                "calendar:outing:16:3:4"
+              ],
+              "text": "今天电影院的人不是很多……"
+            },
+            {
+              "id": "calendar:outing:16:3:4",
+              "next": [
+                "calendar:outing:16:3:6"
+              ],
+              "text": "前场的观影结束后，受到了爱好者热情的推荐……"
+            },
+            {
+              "id": "calendar:outing:16:3:6",
+              "next": [
+                "calendar:outing:16:3:8"
+              ],
+              "text": "要看电影吗？"
+            },
+            {
+              "id": "calendar:outing:16:3:8",
+              "next": [
+                "calendar:outing:16:3:14",
+                "calendar:outing:16:3:64"
+              ],
+              "choices": [
+                "也没什么事情，进去看看吧。",
+                "感觉有些乏了，还是先算了。"
+              ]
+            },
+            {
+              "id": "calendar:outing:16:3:14",
+              "next": [
+                "calendar:outing:16:3:18",
+                "calendar:outing:16:3:56"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:3:18",
+              "next": [
+                "calendar:outing:16:3:22"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:3:22",
+              "next": [
+                "calendar:outing:16:3:24"
+              ],
+              "text": "出来后和电影爱好者进行了讨论，感觉思想受到了冲击……"
+            },
+            {
+              "id": "calendar:outing:16:3:24",
+              "next": [
+                "calendar:outing:16:3:28"
+              ],
+              "operation": 4,
+              "amount": 0,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "今天看了电影，而且还遇到了同样的爱好者~"
+            },
+            {
+              "id": "calendar:outing:16:3:28",
+              "next": [
+                "calendar:outing:16:3:30"
+              ],
+              "text": "今天看了电影，而且还遇到了同样的爱好者~"
+            },
+            {
+              "id": "calendar:outing:16:3:30",
+              "next": [
+                "calendar:outing:16:3:34",
+                "calendar:outing:16:3:54"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:16:3:34",
+              "next": [
+                "calendar:outing:16:3:36"
+              ],
+              "text": "和电影爱好者的交流受益很多……{ability:3}提升了。"
+            },
+            {
+              "id": "calendar:outing:16:3:36",
+              "next": [
+                "calendar:outing:16:3:40"
+              ],
+              "operation": 2,
+              "amount": 15,
+              "showReceipt": true,
+              "attribute": 3
+            },
+            {
+              "id": "calendar:outing:16:3:40",
+              "next": [
+                "calendar:outing:16:3:42"
+              ],
+              "text": "因为玩了很长时间微博……"
+            },
+            {
+              "id": "calendar:outing:16:3:42",
+              "next": [
+                "calendar:outing:16:3:46"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:16:3:46",
+              "next": [
+                "calendar:outing:16:3:48"
+              ],
+              "text": "走出电影院时，已经挺晚了……"
+            },
+            {
+              "id": "calendar:outing:16:3:48",
+              "next": [
+                "calendar:outing:16:3:50"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:3:50",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:3:54",
+              "next": [
+                "calendar:outing:16:3:46"
+              ],
+              "text": "因为玩了很长时间微博……"
+            },
+            {
+              "id": "calendar:outing:16:3:56",
+              "next": [
+                "calendar:outing:16:3:58"
+              ],
+              "text": "手里的钱不是很多……"
+            },
+            {
+              "id": "calendar:outing:16:3:58",
+              "next": [
+                "calendar:outing:16:3:60"
+              ],
+              "text": "还是换个地方休闲吧……"
+            },
+            {
+              "id": "calendar:outing:16:3:60",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:3:64",
+              "next": [
+                "calendar:outing:16:3:66"
+              ],
+              "text": "那今天就先这样吧。"
+            },
+            {
+              "id": "calendar:outing:16:3:66",
+              "next": [
+                "calendar:outing:16:3:68"
+              ],
+              "text": "走出电影院时，已经挺晚了……"
+            },
+            {
+              "id": "calendar:outing:16:3:68",
+              "next": [
+                "calendar:outing:16:3:70"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:3:70",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        },
+        {
+          "entry": "calendar:outing:16:4:2",
+          "nodes": [
+            {
+              "id": "calendar:outing:16:4:2",
+              "next": [
+                "calendar:outing:16:4:4"
+              ],
+              "text": "电影院门口似乎有很多人聚在一起，不知道在干什么？"
+            },
+            {
+              "id": "calendar:outing:16:4:4",
+              "next": [
+                "calendar:outing:16:4:6"
+              ],
+              "text": "询问了一下，原来是电影爱好者们在组织观影聚会。"
+            },
+            {
+              "id": "calendar:outing:16:4:6",
+              "next": [
+                "calendar:outing:16:4:8"
+              ],
+              "text": "看起来他们还有名额，要参加吗？"
+            },
+            {
+              "id": "calendar:outing:16:4:8",
+              "next": [
+                "calendar:outing:16:4:14",
+                "calendar:outing:16:4:64"
+              ],
+              "choices": [
+                "总的来说也是看电影，参加吧。",
+                "觉得有些吵，还是自己看吧。"
+              ]
+            },
+            {
+              "id": "calendar:outing:16:4:14",
+              "next": [
+                "calendar:outing:16:4:18",
+                "calendar:outing:16:4:56"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:4:18",
+              "next": [
+                "calendar:outing:16:4:20"
+              ],
+              "text": "向组织者交了电影票钱，加入了观影聚会，一起进行了精彩的观影体验。"
+            },
+            {
+              "id": "calendar:outing:16:4:20",
+              "next": [
+                "calendar:outing:16:4:24"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:4:24",
+              "next": [
+                "calendar:outing:16:4:28",
+                "calendar:outing:16:4:48"
+              ],
+              "requirement": 4,
+              "amount": 1,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:16:4:28",
+              "next": [
+                "calendar:outing:16:4:32"
+              ],
+              "operation": 4,
+              "amount": 200,
+              "showReceipt": false,
+              "randomAmount": true,
+              "notice": "很高兴今天能参加观影聚会！感受到了一次完全不同的观影体验！"
+            },
+            {
+              "id": "calendar:outing:16:4:32",
+              "next": [
+                "calendar:outing:16:4:36"
+              ],
+              "operation": 5
+            },
+            {
+              "id": "calendar:outing:16:4:36",
+              "next": [
+                "calendar:outing:16:4:38"
+              ],
+              "text": "上传了观影聚会的现场照片。"
+            },
+            {
+              "id": "calendar:outing:16:4:38",
+              "next": [
+                "calendar:outing:16:4:42"
+              ],
+              "operation": 6
+            },
+            {
+              "id": "calendar:outing:16:4:42",
+              "next": [
+                "calendar:outing:16:4:44"
+              ],
+              "text": "发布微博后，粉丝数量上涨了！"
+            },
+            {
+              "id": "calendar:outing:16:4:44",
+              "next": [
+                "calendar:outing:16:4:48"
+              ],
+              "operation": 3,
+              "amount": -1,
+              "showReceipt": true,
+              "attribute": 2
+            },
+            {
+              "id": "calendar:outing:16:4:48",
+              "next": [
+                "calendar:outing:16:4:50"
+              ],
+              "text": "走出电影院时，已经挺晚了……"
+            },
+            {
+              "id": "calendar:outing:16:4:50",
+              "next": [
+                "calendar:outing:16:4:52"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:4:52",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:4:56",
+              "next": [
+                "calendar:outing:16:4:58"
+              ],
+              "text": "不过手里的钱并不够看电影的……"
+            },
+            {
+              "id": "calendar:outing:16:4:58",
+              "next": [
+                "calendar:outing:16:4:60"
+              ],
+              "text": "糗了，今天就算了吧……"
+            },
+            {
+              "id": "calendar:outing:16:4:60",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:4:64",
+              "next": [
+                "calendar:outing:16:4:68",
+                "calendar:outing:16:4:84"
+              ],
+              "requirement": 1,
+              "amount": 50
+            },
+            {
+              "id": "calendar:outing:16:4:68",
+              "next": [
+                "calendar:outing:16:4:70"
+              ],
+              "text": "找了一部新电影，安静地享受了一会……"
+            },
+            {
+              "id": "calendar:outing:16:4:70",
+              "next": [
+                "calendar:outing:16:4:72"
+              ],
+              "text": "购买了电影票。"
+            },
+            {
+              "id": "calendar:outing:16:4:72",
+              "next": [
+                "calendar:outing:16:4:76"
+              ],
+              "operation": 1,
+              "amount": -50,
+              "showReceipt": true
+            },
+            {
+              "id": "calendar:outing:16:4:76",
+              "next": [
+                "calendar:outing:16:4:78"
+              ],
+              "text": "看完电影的时候，时间已经不早了。"
+            },
+            {
+              "id": "calendar:outing:16:4:78",
+              "next": [
+                "calendar:outing:16:4:80"
+              ],
+              "text": "先回到{base}吧。"
+            },
+            {
+              "id": "calendar:outing:16:4:80",
+              "next": [],
+              "operation": 9
+            },
+            {
+              "id": "calendar:outing:16:4:84",
+              "next": [
+                "calendar:outing:16:4:86"
+              ],
+              "text": "不过手里的钱并不够看电影的……"
+            },
+            {
+              "id": "calendar:outing:16:4:86",
+              "next": [
+                "calendar:outing:16:4:88"
+              ],
+              "text": "糗了，今天就算了吧……"
+            },
+            {
+              "id": "calendar:outing:16:4:88",
+              "next": [],
+              "operation": 9
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

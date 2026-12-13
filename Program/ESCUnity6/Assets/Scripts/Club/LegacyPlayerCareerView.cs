@@ -402,6 +402,14 @@ namespace ESportsClub.Club
                 return;
             }
 
+            if (node is LegacyPlayerCareer.OutingNode outing)
+            {
+                SetPanel(null);
+                FreeTimeView.ShowOuting(career, outing);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
+
             if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening" or "CareerCalendarTransition")
             {
                 SetPanel(null);
@@ -443,7 +451,7 @@ namespace ESportsClub.Club
             var rules = LegacyPlayerCareer.Original;
             profile.text = role == null ? "" :
                 $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{career.SettledMemberLevel(0)}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {career.LadderScore}";
-            if (career.Date >= new DateTime(2017, 4, 17))
+            if (career.Date >= new DateTime(2017, 4, 17) || career.CareerFans != 0)
                 profile.text += $"   粉丝 {career.CareerFans}";
             if (career.GameExperience(0) > 0)
             {
@@ -614,10 +622,17 @@ namespace ESportsClub.Club
         {
             if (!career.CanVisitFreeTime)
                 return;
-            freeTime ??= new LegacyPlayerCareerFreeTimeView(root, font, () => Progress(() => career.Advance(1)),
-                OpenEveningCoach, kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)));
-            freeTime.Show(career);
+            FreeTimeView.Show(career);
         }
+
+        private LegacyPlayerCareerFreeTimeView FreeTimeView => freeTime ??= new LegacyPlayerCareerFreeTimeView(root, font,
+            () => Progress(() => career.Advance(1)), OpenEveningCoach,
+            kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
+            (site, random) => Progress(() => career.TryStartOuting(site, random)), choice =>
+            {
+                if (Progress(() => career.Advance(choice)) && career.IsNoonFreeTime)
+                    freeTime.ReturnToLocation(career);
+            });
 
         private void SetPanel(RectTransform panel, bool keepBedroom = false)
         {

@@ -19,6 +19,8 @@ namespace ESportsClub.Club
             // One-based session index. A zero in an older save preserves all existing June training.
             public int releasePlansFrom;
             public NoonRest[] noonRests;
+            public OutingReceipt[] outingReceipts;
+            public bool outingBlackout, outingPhone;
             public CoachProgress coach;
         }
 
@@ -32,7 +34,8 @@ namespace ESportsClub.Club
         private static CalendarDefinition calendarDefinition;
         private static CalendarDefinition CareerCalendar => calendarDefinition ??= JsonUtility.FromJson<CalendarDefinition>(
             Resources.Load<TextAsset>("PlayerCareer/Training/career_calendar").text);
-        private static IEnumerable<StoryNode> CalendarNodes => CareerCalendar.story.Concat(CalendarBedroomNodes.Value).Concat(FreeTimeNodes);
+        private static IEnumerable<StoryNode> CalendarNodes => CareerCalendar.story.Concat(CalendarBedroomNodes.Value)
+            .Concat(FreeTimeNodes).Concat(OutingStory);
         private static bool IsCareerCalendarNode(string node) => node.StartsWith("calendar:", StringComparison.Ordinal);
         private const string FriendlyOpponentNode = "calendar:friendly:opponents";
         private const string FriendlyCloseNode = "calendar:friendly:close";

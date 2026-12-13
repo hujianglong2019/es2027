@@ -80,6 +80,7 @@ namespace ESportsClub.Editor
             string name = "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json";
             string path = Path.Combine(directory, name);
             var random = UnityEngine.Random.state;
+            var noonByWeekday = new Dictionary<DayOfWeek, string>();
             UnityEngine.Random.InitState(1729);
             var testCanvas = new GameObject("Career Calendar Play Mode Test Surface",
                 typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -168,8 +169,7 @@ namespace ESportsClub.Editor
                 while (CurrentAction() != "CareerCalendarTransition")
                     Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career) || Pass("Advance", 0),
                         "April 11 must present the original morning ending.");
-                Require(Pass("TryContinueCareerCalendarTransition") && Pass("Advance", 0) &&
-                    Pass("TryContinueCareerCalendarTransition"), "The original midday and evening slots must progress.");
+                FinishNoon();
                 career = Reload();
                 Require(Read<bool>(career, "CanVisitEveningCoach") && !Read<bool>(career, "CoachAppointmentAvailable"),
                     "The following evening must restore the coach, keeping the same relationship level's response.");
@@ -212,19 +212,52 @@ namespace ESportsClub.Editor
                 var mealKind = type.GetNestedType("MealKind", BindingFlags.NonPublic);
                 var hotPot = Enum.Parse(mealKind, "HotPot");
                 string noon = File.ReadAllText(path);
+                noonByWeekday.Add(DayOfWeek.Friday, noon);
                 int orders = 0;
-                var travel = Activator.CreateInstance(freeTimeType, Members, null, new object[]
+                object travel = null;
+                travel = Activator.CreateInstance(freeTimeType, Members, null, new object[]
                 {
                     canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
                     (Action)(() => { }), (Action)(() => { }), (Action<int>)(kind =>
                     {
                         if (Pass("TryDine", Enum.ToObject(mealKind, kind)))
                             orders++;
+                    }),
+                    (Action<int, bool>)((site, randomEvent) =>
+                    {
+                        if (Pass("TryStartOuting", site, randomEvent))
+                            Invoke(travel, "ShowOuting", career, Read<object>(career, "Node"));
+                    }),
+                    (Action<int>)(choice =>
+                    {
+                        if (Pass("Advance", choice) && Read<bool>(career, "InOuting"))
+                            Invoke(travel, "ShowOuting", career, Read<object>(career, "Node"));
                     })
                 }, null);
                 Invoke(travel, "Show", career);
                 yield return null;
                 Require(HasSite("网吧") && !HasSite("深夜酒吧"), "The original afternoon map must use actual time conditions.");
+                TravelTo("网吧");
+                yield return null;
+                Click("Enter Free Time Activity");
+                yield return null;
+                for (int step = 0; step < 10 && !HasOutingChoice(); step++)
+                {
+                    Click("Advance Free Time Dialogue");
+                    yield return null;
+                }
+                Require(HasOutingChoice() && !Read<bool>(career, "IsNoonFreeTime"), "Starting the actual netbar dialogue must persist its own stage.");
+                Click("Career Outing Choice 1");
+                Require(Pass("Advance", 0), "The original refusal must return to the same noon slot.");
+                career = Reload();
+                Require(Read<bool>(career, "IsNoonFreeTime") && Read<int>(career, "Money") == beforeMoney &&
+                    (int)Invoke(career, "OutingTrait", 0) == 0, "Leaving the netbar must have no charge or trait reward.");
+
+                VerifyOutings();
+                File.WriteAllText(path, noon);
+                career = Reload();
+                Invoke(travel, "Show", career);
+                yield return null;
                 TravelTo("美食街");
                 yield return null;
                 TravelTo("辣出火火锅店");
@@ -367,8 +400,135 @@ namespace ESportsClub.Editor
                     while (CurrentAction() != "CareerCalendarTransition")
                         Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career) || Pass("Advance", 0),
                             "The morning ending must advance after settlement.");
-                    Require(Pass("TryContinueCareerCalendarTransition") && Pass("Advance", 0) &&
-                        Pass("TryContinueCareerCalendarTransition"), "The midday and evening slots must remain available.");
+                    FinishNoon();
+                }
+
+                void FinishNoon()
+                {
+                    Require(Pass("TryContinueCareerCalendarTransition") && Read<bool>(career, "IsNoonFreeTime"),
+                        "The original morning needs to reach noon.");
+                    noonByWeekday.Add(Read<DateTime>(career, "Date").DayOfWeek, File.ReadAllText(path));
+                    Require(Pass("Advance", 0) && Pass("TryContinueCareerCalendarTransition"),
+                        "The midday and evening slots must remain available.");
+                }
+
+                bool HasOutingChoice() => Read<string[]>(Read<object>(career, "Node"), "choices") is { Length: > 0 };
+
+                void VerifyOutings()
+                {
+                    foreach (var (site, trait, cost) in new[] { (6, 0, 0), (7, 4, 0), (14, 1, 50), (15, 2, 50), (16, 3, 50) })
+                    {
+                        File.WriteAllText(path, noon);
+                        career = Reload();
+                        Require(Pass("TryStartOuting", site, false) && !Pass("TryStartOuting", site, false),
+                            "A single active dialogue must exclude another outing.");
+                        WalkOuting(site == 7 ? new[] { 1, 0 } : new[] { 0, 0 });
+                        Require(Read<int>(career, "Money") == beforeMoney - cost && (int)Invoke(career, "OutingTrait", trait) == 10 &&
+                            Read<string>(Read<object>(career, "Node"), "id") == "calendar:evening:transition",
+                            $"Site {site} must use the authored charge and trait award and end noon exactly once.");
+                    }
+
+                    File.WriteAllText(path, noon);
+                    career = Reload();
+                    UnityEngine.Random.InitState(128);
+                    int fans = Read<int>(career, "CareerFans");
+                    Require(Pass("TryStartOuting", 14, false), "The bookstore must open on a normal weekday.");
+                    int bookChoices = 0;
+                    for (int step = 0; step < 24 && !Read<bool>(career, "OutingPhone"); step++)
+                    {
+                        if (Read<string>(Read<object>(career, "Node"), "id") == "calendar:outing:14:0:52")
+                        {
+                            string beforePost = File.ReadAllText(path);
+                            var beforeRoll = UnityEngine.Random.state;
+                            using (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+                            {
+                                bool failed = false;
+                                try { Pass("Advance", 0); }
+                                catch (TargetInvocationException error) when (error.InnerException is IOException) { failed = true; }
+                                Require(failed && File.ReadAllText(path) == beforePost && beforeRoll.Equals(UnityEngine.Random.state),
+                                    "A write lock must preserve the story, money, reward and random stream until the successful retry.");
+                            }
+                        }
+                        int choice = HasOutingChoice() ? bookChoices++ : 0;
+                        Require(Pass("Advance", choice), "The original bookstore choices must reach the social post.");
+                        career = Reload();
+                    }
+                    int added = Read<int>(career, "CareerFans") - fans;
+                    Require(Read<bool>(career, "OutingPhone") && added is >= 45 and <= 54 &&
+                        !string.IsNullOrEmpty(Read<string>(career, "OutingPost")) && (int)Invoke(career, "OutingTrait", 1) == 5,
+                        "The original alternative must persist the one rolled post award and five intelligence.");
+                    WalkOuting(Array.Empty<int>());
+                    Require(Read<int>(career, "CareerFans") == fans + added && Read<int>(career, "Money") == beforeMoney - 50,
+                        "Completing the post and advancing the time must not pay the outing again.");
+
+                    foreach (var (site, day) in new[] { (6, DayOfWeek.Thursday), (7, DayOfWeek.Friday), (14, DayOfWeek.Friday),
+                         (15, DayOfWeek.Wednesday), (16, DayOfWeek.Thursday) })
+                    {
+                        var rollSeeds = Enumerable.Range(1, 100).GroupBy(seed =>
+                        {
+                            UnityEngine.Random.InitState(seed);
+                            return UnityEngine.Random.Range(1, 5);
+                        }).Select(roll => (Choice: roll.Key, Seed: roll.First())).ToArray();
+                        Require(rollSeeds.Length == 4, "Every original variant must be selectable.");
+                        foreach (var (variant, seed) in rollSeeds)
+                            foreach (int answer in new[] { 0, 1 })
+                            {
+                                File.WriteAllText(path, noonByWeekday[day]);
+                                career = Reload();
+                                UnityEngine.Random.InitState(seed);
+                                Require(Pass("TryStartOuting", site, true), $"Site {site} must offer its encounter on {day}.");
+                                career = Reload();
+                                Require(Read<string>(Read<object>(career, "Node"), "id").StartsWith($"calendar:outing:{site}:{variant}:", StringComparison.Ordinal),
+                                    "A loaded random dialogue must retain its original rolled branch.");
+                                float judgement = (float)Invoke(career, "CareerBattleAbility", 4);
+                                WalkOuting(new[] { answer });
+                                if (site == 6 && variant == 4 && answer == 0)
+                                    Require((float)Invoke(career, "CareerBattleAbility", 4) == judgement - 1,
+                                        "The netbar's easy-match branch must post the original judgement penalty to live match abilities.");
+                            }
+                    }
+                    File.WriteAllText(path, noon);
+                    career = Reload();
+                    Require(!Pass("TryStartOuting", 6, true) && !Pass("TryStartOuting", 15, true),
+                        "A legal noon location must still hide its encounter on the wrong weekday.");
+                    VerifyLowFunds();
+                    Debug.Log("Original free-time outings passed: five repeatable activities, both choices in twenty weekday encounters, saved cash, traits and SNS rewards.");
+                }
+
+                void VerifyLowFunds()
+                {
+                    var original = type.GetProperty("Original", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+                    var startMoney = original.GetType().GetField("startingMoney");
+                    int startingBalance = (int)startMoney.GetValue(original);
+                    try
+                    {
+                        startMoney.SetValue(original, startingBalance - beforeMoney + 25);
+                        foreach (int site in new[] { 14, 15, 16 })
+                        {
+                            File.WriteAllText(path, noon);
+                            career = Reload();
+                            Require(Read<int>(career, "Money") == 25 && Pass("TryStartOuting", site, false),
+                                "Every purchase fixture must begin with only 25G.");
+                            WalkOuting(new[] { 0, 0 });
+                            Require(Read<int>(career, "Money") == (site == 15 ? -25 : 25),
+                                "The bookstore and cinema must enforce the money checks and the gym must retain its authored direct charge.");
+                        }
+                    }
+                    finally { startMoney.SetValue(original, startingBalance); }
+                }
+
+                void WalkOuting(IEnumerable<int> choices)
+                {
+                    var selected = new Queue<int>(choices);
+                    for (int step = 0; step < 90 && Read<bool>(career, "InOuting"); step++)
+                    {
+                        var nodeChoices = Read<string[]>(Read<object>(career, "Node"), "choices");
+                        int choice = nodeChoices is { Length: > 0 } && selected.Count > 0
+                            ? Math.Min(selected.Dequeue(), nodeChoices.Length - 1) : 0;
+                        Require(Pass("Advance", choice), "An original outing must advance every reachable choice.");
+                        career = Reload();
+                    }
+                    Require(!Read<bool>(career, "InOuting"), "Every checked outing branch must terminate.");
                 }
 
                 object Reload()

@@ -55,8 +55,11 @@ namespace ESportsClub.Club
 
         private static int InvestedIn(int[] values, int index) => values is { Length: 5 } ? values[index] : 0;
 
-        internal float CareerBattleAbility(int index) => PlayerRole.baseAbility[index] +
-            InvestedIn(current.qualifier.allocatedAbility, index) + InvestedIn(current.abilityAllocation.invested, index);
+        internal float CareerBattleAbility(int index) => CareerBattleAbilityFor(current, index);
+
+        private static float CareerBattleAbilityFor(Checkpoint save, int index) => Original.roles[save.position].baseAbility[index] +
+            InvestedIn(save.qualifier.allocatedAbility, index) + InvestedIn(save.abilityAllocation.invested, index) +
+            OutingTotal(save, OutingEffect.BattleAbility, index);
 
         internal int AvailableAbilityPoints => PointsEarned(current) - (current.qualifier.allocatedAbility?.Sum() ?? 0) -
             (current.abilityAllocation.invested?.Sum() ?? 0);
@@ -65,7 +68,7 @@ namespace ESportsClub.Club
         {
             if (Node.action != AllocatePointsAction || !ValidAbilityIncreases(increases, current.position) ||
                 increases.Sum() > AvailableAbilityPoints || increases.Where((value, index) =>
-                    value > 100 - (int)CareerBattleAbility(index)).Any())
+                    value > Math.Max(0, 100 - (int)CareerBattleAbility(index))).Any())
                 return false;
 
             var next = current;

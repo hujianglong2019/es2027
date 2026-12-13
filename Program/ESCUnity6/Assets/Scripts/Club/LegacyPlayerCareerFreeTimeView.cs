@@ -10,23 +10,29 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerFreeTimeView
     {
-        private readonly RectTransform root, list;
+        private readonly RectTransform root, list, paper, phone;
         private readonly RawImage background;
-        private readonly Text caption, dialogue;
-        private readonly Button visit, nextLine, order, up;
+        private readonly Text caption, dialogue, profile, post;
+        private readonly Button visit, nextLine, order, up, exit, encounter;
+        private readonly Button[] answers = new Button[2];
         private readonly Button[] sites = new Button[8];
         private readonly Action openRoom, openCoach;
         private readonly Action<int> orderMeal;
+        private readonly Action<int, bool> startOuting;
+        private readonly Action<int> advanceOuting;
         private LegacyPlayerCareer career;
         private Scene selected;
         private LegacyPlayerCareer.FreeTimeMeal menu;
         private int parent, line;
 
-        internal LegacyPlayerCareerFreeTimeView(Transform owner, Font font, Action openRoom, Action openCoach, Action<int> orderMeal)
+        internal LegacyPlayerCareerFreeTimeView(Transform owner, Font font, Action openRoom, Action openCoach,
+            Action<int> orderMeal, Action<int, bool> startOuting, Action<int> advanceOuting)
         {
             this.openRoom = openRoom;
             this.openCoach = openCoach;
             this.orderMeal = orderMeal;
+            this.startOuting = startOuting;
+            this.advanceOuting = advanceOuting;
             root = Rect("Career Free Time", owner, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(.03f, .048f, .06f);
             var art = Rect("Original Career Scene", root, new Vector2(.258f, .06f), new Vector2(.96f, .89f));
@@ -35,7 +41,8 @@ namespace ESportsClub.Club
             background.raycastTarget = false;
             picture.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             caption = Label("Free Time Location", root, font, "", 26, new Vector2(.260f, .888f), new Vector2(.69f, .975f), TextAnchor.MiddleLeft);
-            AddButton("Exit Career Free Time", root, font, "返回日程", new Vector2(.835f, .906f), new Vector2(.96f, .96f), Hide);
+            exit = AddButton("Exit Career Free Time", root, font, "返回日程", new Vector2(.835f, .906f), new Vector2(.96f, .96f), Hide);
+            profile = Label("Career Outing Status", root, font, "", 18, new Vector2(.526f, .89f), new Vector2(.822f, .97f), TextAnchor.MiddleRight);
             list = Rect("Free Time Sites", root, new Vector2(.035f, .115f), new Vector2(.227f, .88f));
             for (int i = 0; i < sites.Length; i++)
             {
@@ -44,12 +51,31 @@ namespace ESportsClub.Club
             }
             up = AddButton("Back to Free Time Map", root, font, "上一级", new Vector2(.035f, .05f), new Vector2(.227f, .102f),
                 () => OpenGroup(0));
-            var paper = Rect("Free Time Interaction", root, new Vector2(.262f, .06f), new Vector2(.958f, .24f));
+            paper = Rect("Free Time Interaction", root, new Vector2(.262f, .06f), new Vector2(.958f, .24f));
             paper.gameObject.AddComponent<Image>().color = new Color(.032f, .05f, .069f, .94f);
             dialogue = Label("Free Time Dialogue", paper, font, "", 22, new Vector2(.026f, .46f), new Vector2(.97f, .95f), TextAnchor.MiddleLeft);
-            visit = AddButton("Enter Free Time Activity", paper, font, "", new Vector2(.60f, .10f), new Vector2(.96f, .43f), Visit);
-            nextLine = AddButton("Advance Free Time Dialogue", paper, font, "继续", new Vector2(.78f, .10f), new Vector2(.96f, .43f), NextLine);
+            visit = AddButton("Enter Free Time Activity", paper, font, "", new Vector2(.64f, .10f), new Vector2(.96f, .43f), Visit);
+            encounter = AddButton("Enter Free Time Encounter", paper, font, "附近见闻", new Vector2(.31f, .10f), new Vector2(.61f, .43f),
+                () => startOuting(selected.id, true));
+            nextLine = AddButton("Advance Free Time Dialogue", paper, font, "继续", new Vector2(.78f, .10f), new Vector2(.96f, .43f), () =>
+            {
+                if (career.InOuting)
+                    advanceOuting(0);
+                else
+                    NextLine();
+            });
             order = AddButton("Order Career Lunch", paper, font, "", new Vector2(.56f, .10f), new Vector2(.96f, .43f), () => orderMeal((int)menu.kind));
+            for (int index = 0; index < answers.Length; index++)
+            {
+                int choice = index;
+                float left = .04f + .47f * index;
+                answers[index] = AddButton("Career Outing Choice " + index, paper, font, "", new Vector2(left, .08f),
+                    new Vector2(left + .45f, .42f), () => advanceOuting(choice));
+            }
+            phone = Rect("Career Outing Social Post", root, new Vector2(.43f, .29f), new Vector2(.79f, .73f));
+            phone.gameObject.AddComponent<Image>().color = new Color(.032f, .05f, .069f, .96f);
+            Label("Career Outing Social Title", phone, font, "社交动态", 25, new Vector2(.06f, .76f), new Vector2(.94f, .95f), TextAnchor.MiddleLeft);
+            post = Label("Career Outing Social Copy", phone, font, "", 22, new Vector2(.06f, .10f), new Vector2(.94f, .72f), TextAnchor.UpperLeft);
             Hide();
         }
 
@@ -58,14 +84,53 @@ namespace ESportsClub.Club
             career = state;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
+            list.gameObject.SetActive(true);
+            exit.gameObject.SetActive(true);
             OpenGroup(0);
+        }
+
+        internal void ShowOuting(LegacyPlayerCareer state, LegacyPlayerCareer.OutingNode node)
+        {
+            career = state;
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            var scene = LegacyPlayerCareer.FreeTime.locations.Single(site => site.id == node.Site);
+            Select(scene);
+            list.gameObject.SetActive(false);
+            up.gameObject.SetActive(false);
+            exit.gameObject.SetActive(false);
+            background.color = state.OutingBlackout ? Color.black : Color.white;
+            paper.gameObject.SetActive(true);
+            dialogue.text = career.OutingCopy(node);
+            bool hasChoices = node.choices is { Length: > 0 };
+            nextLine.gameObject.SetActive(!hasChoices);
+            for (int index = 0; index < answers.Length; index++)
+            {
+                bool shown = hasChoices && index < node.choices.Length;
+                answers[index].gameObject.SetActive(shown);
+                if (shown)
+                    answers[index].GetComponentInChildren<Text>().text = career.OutingCopy(node.choices[index]);
+            }
+            phone.gameObject.SetActive(state.OutingPhone);
+            if (state.OutingPhone)
+                post.text = career.OutingCopy(career.OutingPost);
+        }
+
+        internal void ReturnToLocation(LegacyPlayerCareer state)
+        {
+            var scene = selected;
+            Show(state);
+            if (scene == null)
+                return;
+            OpenGroup(scene.parent);
+            Select(scene);
         }
 
         internal void Hide() => root.gameObject.SetActive(false);
 
         internal bool TryBack()
         {
-            if (!root.gameObject.activeInHierarchy)
+            if (!root.gameObject.activeInHierarchy || career.InOuting)
                 return false;
             Hide();
             return true;
@@ -102,18 +167,25 @@ namespace ESportsClub.Club
         private void Select(Scene scene)
         {
             selected = scene;
-            caption.text = $"{(career.IsNoonFreeTime ? "午间" : "晚间")}　{scene.label}";
+            caption.text = $"{(career.IsNoonFreeTime || career.InOuting ? "午间" : "晚间")}　{scene.label}";
+            profile.text = $"资金 {career.Money}G　粉丝 {career.CareerFans}\n德 {career.OutingTrait(0)}　智 {career.OutingTrait(1)}　体 {career.OutingTrait(2)}　美 {career.OutingTrait(3)}　劳 {career.OutingTrait(4)}";
             background.texture = Resources.Load<Texture2D>("PlayerCareer/FreeTime/" + scene.image);
+            background.color = Color.white;
             var fit = background.GetComponent<AspectRatioFitter>();
             fit.aspectRatio = background.texture == null ? 16f / 9f : (float)background.texture.width / background.texture.height;
             dialogue.text = "";
             line = -1;
             menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
-            visit.gameObject.SetActive(scene.id == 2 || menu != null);
-            dialogue.transform.parent.gameObject.SetActive(visit.gameObject.activeSelf);
-            visit.GetComponentInChildren<Text>().text = menu != null ? "与店员交谈" : career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
+            visit.gameObject.SetActive(!career.InOuting && (scene.id == 2 || menu != null || career.CanStartOuting(scene.id, false)));
+            encounter.gameObject.SetActive(!career.InOuting && career.CanStartOuting(scene.id, true));
+            paper.gameObject.SetActive(visit.gameObject.activeSelf || encounter.gameObject.activeSelf);
+            visit.GetComponentInChildren<Text>().text = menu != null ? "与店员交谈" :
+                scene.id != 2 ? "开始活动" : career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
             order.gameObject.SetActive(false);
             nextLine.gameObject.SetActive(false);
+            phone.gameObject.SetActive(false);
+            foreach (var answer in answers)
+                answer.gameObject.SetActive(false);
         }
 
         private void Visit()
@@ -124,6 +196,11 @@ namespace ESportsClub.Club
                     openRoom();
                 else
                     openCoach();
+                return;
+            }
+            if (menu == null)
+            {
+                startOuting(selected.id, false);
                 return;
             }
             visit.gameObject.SetActive(false);

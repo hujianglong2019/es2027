@@ -117,7 +117,8 @@ namespace ESportsClub.Club
         {
             if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) || save.starterTalentVersion is not (0 or 1) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
-                (uint)save.position >= Original.roles.Length || !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
+                (uint)save.position >= Original.roles.Length || !ValidateOutingProgress(ref save) ||
+                !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
                 !ValidTraining(save) || !ValidPractice(save) || !ValidThirdEvening(save.thirdEvening, EveningUnlockedAt(save.node)) ||
@@ -175,6 +176,8 @@ namespace ESportsClub.Club
                 return AdvanceInterview(interview, choice);
             if (node is AprilStoryNode april)
                 return AdvanceApril(april, choice);
+            if (node is OutingNode outing)
+                return AdvanceOuting(outing, choice);
             if (choice == 0)
             {
                 if (node.action == "QualifierNextDay")

@@ -87,7 +87,8 @@ namespace ESportsClub.Club
         private static bool IsMealReceipt(string node) => node.StartsWith("calendar:noon:meal:", StringComparison.Ordinal) ||
             node.StartsWith("calendar:noon:hotpot:receipt", StringComparison.Ordinal);
 
-        private int MealSpending => (current.calendar.noonRests ?? Array.Empty<NoonRest>()).Count(rest => rest.kind != MealKind.None) * MealPrice;
+        private static int MealSpending(Checkpoint save) =>
+            (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Count(rest => rest.kind != MealKind.None) * MealPrice;
         private static MealKind MealOn(Checkpoint save, int day)
         {
             var rests = save.calendar.noonRests;
