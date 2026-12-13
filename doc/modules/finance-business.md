@@ -51,3 +51,10 @@ D1 验收覆盖两封同日杯赛邮件分别确认、BO3 以 2–1 完赛后发
 - B05 已接每月 15 日的原 101 设施维护费。确认后计入该日的设施建设费用分类；邮件与账目可分别查阅。[俱乐部设施](facility.md)
 - B01 的 `LegacyOpeningPublicityValidation.Run` 覆盖十张原平台卡、媒体室入口条件、开局 300G 报价、2 周 200% 的 12,000G 费用、取消/重复确认、日历拦截、202 正文，以及 MOBA/FPS 新旧状态恢复。
 - B02 的 `LegacyOpeningEndorsementValidation.Run` 检查原页面、两笔信用币解锁、同日 204 合并、分期、选手粉丝成本、邮件设置和 MOBA／FPS 旧档。Play Mode 验证了原目录筛选、信用币对话、安排、结算邮件的鼠标操作。
+
+
+## 联赛赛季奖金
+
+Steam Build 3483620 的 `EMCompetition` 在 `SeasonEndDay + 2` 触发 903。奖金使用 `CfgCompetition` 赛事总额和名次比例。名次超出原表范围时奖金为零。支付使用原单精度乘积和 `Convert.ToInt64`，正额计入赛事奖金。
+
+MOBA 与 FPS 共用待确认和领取记录。确认日期写入账本，重复点击、重载和超过 30 天的历史邮件均保留一次结算。Play Mode 覆盖 22 场 MOBA 实战、110 场 AI 联赛以及 FPS 常规赛晋级分支，验证比赛奖金、屏蔽、手动及自动确认。

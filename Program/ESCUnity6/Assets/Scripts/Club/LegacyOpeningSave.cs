@@ -495,8 +495,8 @@ namespace ESportsClub.Club
                 league.FinishRestoringWorldCupCareer(day);
                 league.AdvanceWorldCupRewardsThrough(day);
                 league.MatchMail.Restore(matchMail, day);
-                league.RestoreFinanceLedger(financeLedger, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
+                league.RestoreFinanceLedger(financeLedger, day);
                 return (league, day);
             }
 
@@ -589,6 +589,7 @@ namespace ESportsClub.Club
                 }
                 league.Payroll.Restore(payroll, day);
                 league.MatchMail.Restore(matchMail, day);
+                league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
                 return (league, day);
             }
@@ -710,6 +711,7 @@ namespace ESportsClub.Club
                     aiFreeAgentSignings = league.CaptureAiFreeAgentSignings(),
                     aiReserveDeals = league.CaptureAiReserveDeals(),
                     matchMail = league.MatchMail.Capture(),
+                    leagueResultMail = league.LeagueResultMail.Capture(),
                     staffRecruitment = league.CaptureStaffRecruitment(),
                     scouting = league.Scouting.Capture(),
                     training = league.Training.Capture(day),

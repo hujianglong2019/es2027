@@ -9,6 +9,7 @@ using UnityEngine.UI;
 using Round = ESportsClub.Club.LegacyOpeningLeagueResultMail.Round;
 using Season = ESportsClub.Club.LegacyOpeningLeagueResultMail.Season;
 using Rank = ESportsClub.Club.LegacyOpeningLeagueResultMail.Rank;
+using TeamSeason = ESportsClub.Club.LegacyOpeningLeagueResultMail.TeamSeason;
 
 namespace ESportsClub.Club
 {
@@ -48,7 +49,10 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(false);
             var active = league.LeagueResultMail.Visible(currentDate).ToArray();
             var activeSeasons = league.LeagueResultMail.VisibleSeasons(currentDate).ToArray();
-            foreach (var id in leagueResultGroups.Keys.Except(active.Select(item => item.Id).Concat(activeSeasons.Select(item => item.Id))).ToArray())
+            var activeTeamSeasons = league.LeagueResultMail.VisibleTeamSeasons(currentDate).ToArray();
+            var activeIds = active.Select(item => item.Id).Concat(activeSeasons.Select(item => item.Id))
+                .Concat(activeTeamSeasons.Select(item => item.Id));
+            foreach (var id in leagueResultGroups.Keys.Except(activeIds).ToArray())
             {
                 var group = leagueResultGroups[id];
                 if (group.Row.parent != group.transform)
@@ -59,21 +63,26 @@ namespace ESportsClub.Club
             }
             visibleLeagueResults = category.value is 0 or CupCompetitionCategory ? active : Array.Empty<Round>();
             visibleSeasonResults = category.value is 0 or CupCompetitionCategory ? activeSeasons : Array.Empty<Season>();
+            visibleTeamSeasonResults = category.value is 0 or TeamCategory ? activeTeamSeasons : Array.Empty<TeamSeason>();
             foreach (var round in visibleLeagueResults)
                 AddGroup(round.Id, round.CompetitionId, round.Day, RoundResultSubject, round.IsRead,
-                    () => OpenLeagueResultMail(round));
+                    () => OpenLeagueResultMail(round), CupCompetitionCategory);
             foreach (var season in visibleSeasonResults)
                 AddGroup(season.Id, season.CompetitionId, season.Day, SeasonResultSubject, season.Data.read,
-                    () => OpenLeagueSeasonMail(season));
+                    () => OpenLeagueSeasonMail(season), CupCompetitionCategory);
+            foreach (var season in visibleTeamSeasonResults)
+                AddGroup(season.Id, season.CompetitionId, season.Day, TeamSeasonSubject(season), season.Data.read,
+                    () => OpenTeamSeasonMail(season), TeamCategory);
 
-            void AddGroup((int Season, int Round) id, int competition, DateTime day, string subject, bool read, Action open)
+            void AddGroup((int Season, int Round) id, int competition, DateTime day, string subject, bool read, Action open,
+                int mailCategory)
             {
                 if (!leagueResultGroups.TryGetValue(id, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                    group.Initialize(category.options[CupCompetitionCategory].text,
+                    group.Initialize(category.options[mailCategory].text,
                         () => leagueResultOpeners[id]());
                     leagueResultGroups.Add(id, group);
                 }
@@ -103,6 +112,9 @@ namespace ESportsClub.Club
                 leagueResultGroups[shownLeagueResult.Id].SetReadState(shownLeagueResult.IsRead, selected: false);
             if (shownSeasonResult != null)
                 leagueResultGroups[shownSeasonResult.Id].SetReadState(shownSeasonResult.Data.read, selected: false);
+            if (shownTeamSeasonResult != null)
+                leagueResultGroups[shownTeamSeasonResult.Id].SetReadState(shownTeamSeasonResult.Data.read, selected: false);
+            shownTeamSeasonResult = null;
             shownLeagueResult = null;
             shownSeasonResult = null;
             if (leagueResultPaper != null)

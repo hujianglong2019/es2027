@@ -227,7 +227,7 @@ namespace ESportsClub.Club
             (facilityMaintenance?.HasPending ?? false) || publicity?.HasPending == true || endorsements?.HasPending == true || Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
             HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true || mobaResearch?.HasPending == true ||
             HasPendingTeamRelations || communication?.HasPending == true || matchMail?.HasPending == true || HasPendingSponsorMail ||
-            staffRecruitment?.HasPending == true ||
+            staffRecruitment?.HasPending == true || leagueResultMail?.HasPendingTeamSeason == true ||
             memberEvents?.HasPending == true || HasPendingRetirementMail || HasPendingContractDeparture || UnpaidOutgoingSaleReceipts != 0 || UnconfirmedContractReminders != 0;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
             (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + (financeLedger?.UnreadRiskCount ?? 0) +

@@ -57,6 +57,7 @@ namespace ESportsClub.Club
             public readonly int Id, Level, ClubCount;
             public readonly string NameKey, RuleKey, Icon, Abbreviation;
             public readonly long TotalPrize, ChampionPrize;
+            private readonly long[] rankPrizes;
             public readonly DateTime SeasonStart, SeasonEnd;
 
             internal LeagueOption(int id, int level, LuaTable row)
@@ -71,19 +72,24 @@ namespace ESportsClub.Club
                 Abbreviation = row.Get<string>("abbreviation");
                 int prize = Integer(row, "bonus", context);
                 using var rates = Table(row, "bonusRate", context);
-                double rate = Number(rates, 1, $"{context}.bonusRate");
+                var bonusRates = Enumerable.Range(1, rates.Length)
+                    .Select(rank => Number(rates, rank, $"{context}.bonusRate")).ToArray();
                 using var start = Table(row, "startDay", context);
                 using var end = Table(row, "endDay", context);
                 int startDay = Integer(start, 1, $"{context}.startDay"), endDay = Integer(end, 1, $"{context}.endDay");
                 if (ClubCount < 2 || new[] { NameKey, RuleKey, Icon, Abbreviation }.Any(string.IsNullOrWhiteSpace) ||
-                    prize < 0 || rate < 0 || rate > 1 || startDay < 1 || endDay < startDay || endDay > 365)
+                    prize < 0 || bonusRates.Length == 0 || bonusRates.Any(rate => rate < 0 || rate > 1) ||
+                    startDay < 1 || endDay < startDay || endDay > 365)
                     throw new InvalidDataException($"{context} has invalid league selection details.");
                 TotalPrize = prize;
-                ChampionPrize = (int)((float)prize * (float)rate);
+                ChampionPrize = (long)((float)prize * (float)bonusRates[0]);
+                rankPrizes = bonusRates.Select(rate => Convert.ToInt64((float)prize * (float)rate)).ToArray();
                 var yearStart = new DateTime(StartDate.Year, 1, 1);
                 SeasonStart = yearStart.AddDays(startDay - 1);
                 SeasonEnd = yearStart.AddDays(endDay - 1);
             }
+
+            internal long RankPrize(int rank) => rank >= 1 && rank <= rankPrizes.Length ? rankPrizes[rank - 1] : 0;
         }
 
         private const string ResourcePath = "Configuration/LegacyOpening/";

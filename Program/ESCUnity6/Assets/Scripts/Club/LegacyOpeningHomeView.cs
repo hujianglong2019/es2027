@@ -319,12 +319,12 @@ namespace ESportsClub.Club
                 {
                     league.AdvancePromotionThrough(currentDate);
                     league.AdvanceWinterPromotionThrough(currentDate);
-                    league.AdvanceLeagueResultMail(currentDate);
                     league.AdvanceOpeningCupThrough(currentDate);
                     league.AdvanceWorldCupRewardsThrough(currentDate);
                 }
                 else if (currentDate >= league.RegularSeasonEndDate)
                     league.AdvancePromotionThrough(currentDate);
+                league.AdvanceLeagueResultMail(currentDate);
                 league.AdvanceRetirements(currentDate);
                 league.MatchMail.AdvanceThrough(currentDate);
                 league.Publicity.Advance(currentDate);

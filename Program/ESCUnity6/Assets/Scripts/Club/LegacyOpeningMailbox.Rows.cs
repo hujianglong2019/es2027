@@ -130,7 +130,7 @@ namespace ESportsClub.Club
                 HideStaffContractNotice();
             if (shownMemberEvent == null || memberEventGroups[shownMemberEvent.Id] != source)
                 HideMemberEvent();
-            var shownResults = shownLeagueResult?.Id ?? shownSeasonResult?.Id;
+            var shownResults = shownLeagueResult?.Id ?? shownSeasonResult?.Id ?? shownTeamSeasonResult?.Id;
             if (!shownResults.HasValue || leagueResultGroups[shownResults.Value] != source)
                 HideLeagueResultMail();
             if (shownFinanceRisk == null || financeRiskGroups[shownFinanceRisk] != source)
@@ -202,6 +202,8 @@ namespace ESportsClub.Club
                 Add(leagueResultGroups[report.Id], report.Day, CupCompetitionCategory);
             foreach (var result in visibleSeasonResults)
                 Add(leagueResultGroups[result.Id], result.Day, CupCompetitionCategory);
+            foreach (var result in visibleTeamSeasonResults)
+                Add(leagueResultGroups[result.Id], result.Day, TeamCategory, () => result.Pending);
             foreach (var notice in league.LeagueSponsorNotices(currentDate))
             {
                 if (sponsorGroups.TryGetValue(notice.Key, out var group))

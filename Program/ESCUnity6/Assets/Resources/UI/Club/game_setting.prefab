@@ -3063,6 +3063,8 @@ MonoBehaviour:
       label: "本轮比赛结果"
     - type: 902
       label: "本赛季结果"
+    - type: 903
+      label: "战队赛季结果"
     - type: 1002
       label: "杯赛赞助提示邮件"
     - type: 1003
@@ -3086,6 +3088,8 @@ MonoBehaviour:
       label: "每月设施维护费"
     - type: 801
       label: "比赛结果"
+    - type: 903
+      label: "战队赛季结果"
     - type: 1100
       label: "团建结果 改善选手间关系"
     - type: 1101
