@@ -125,7 +125,11 @@ namespace ESportsClub.Club
             string actorArt = node.actor == 16 ? "PlayerCareer/Coach/portrait" : $"PlayerCareer/Qualifier/actor_{node.actor}";
             portrait.sprite = node.actor == 0 ? null : Resources.Load<Sprite>(actorArt);
             portrait.gameObject.SetActive(portrait.sprite != null);
-            text.supportRichText = node.id == "salary:notice";
+            // These authored interview cues contain color tags and no save-dependent substitutions.
+            text.supportRichText = node.id == "salary:notice" ||
+                node is LegacyPlayerCareer.InterviewNode && node.text != null &&
+                !node.text.Contains("{", StringComparison.Ordinal) &&
+                node.text.Contains("<color=", StringComparison.Ordinal);
             text.text = career.Substitute(node.text);
             stressReceipt.SetActive(stress || experience || fans);
             subtitlesPanel.SetActive(!stress && !experience && !fans && (!hasChoices || !string.IsNullOrEmpty(node.text)));

@@ -150,12 +150,21 @@ namespace ESportsClub.Editor
                         "The authored 21-30 roll must select and persist original interview three.");
 
                     bool dynamicFixtureText = false;
+                    bool coloredInterviewCue = false;
                     for (int answer = 0; answer < fixture.Answers.Length; answer++)
                     {
                         for (int lines = 0; Read<string[]>(Read<object>(Career(), "Node"), "choices") is not { Length: > 0 }; lines++)
                         {
                             Require(lines < 16, "The authored interview must present its next original question.");
                             string raw = Read<string>(Read<object>(Career(), "Node"), "text") ?? "";
+                            if (raw.Contains("<color=", StringComparison.Ordinal))
+                            {
+                                var cue = host.GetComponentsInChildren<Text>().Single(label =>
+                                    label.name == "Player Career Qualifier Line");
+                                Require(cue.text == raw && cue.supportRichText,
+                                    "The media preference must display its color without literal tags.");
+                                coloredInterviewCue = true;
+                            }
                             if (raw.Contains("{nextmatch:", StringComparison.Ordinal))
                             {
                                 string visible = (string)Call(Career(), "Substitute", raw);
@@ -180,7 +189,8 @@ namespace ESportsClub.Editor
                                 layer.name == "Original Career Interview Black Screen" && layer.alpha == 1f),
                             "Every answer must restore the original blackout without rerolling or applying a second effect.");
                     }
-                    Require(dynamicFixtureText, "Interview three must use its authored next-match line.");
+                    Require(dynamicFixtureText && coloredInterviewCue,
+                        "Interview three must show the authored media preference and next-match line.");
                     bool sawStressReceipt = false;
                     for (int lines = 0; Node("id") != "calendar:noon:transition"; lines++)
                     {
