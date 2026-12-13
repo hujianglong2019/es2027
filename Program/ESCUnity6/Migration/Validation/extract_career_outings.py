@@ -25,9 +25,10 @@ CONDITIONS = {
 }
 # These orders match LegacyPlayerCareer.OutingEffect and OutingRequirement.
 OPERATIONS = [
-    "None", "Cash", "Trait", "BattleAbility", "Fans", "OpenPhone", "ClosePhone", "Blackout", "Light", "AdvanceTime", "TeamStress"
+    "None", "Cash", "Trait", "BattleAbility", "Fans", "OpenPhone", "ClosePhone", "Blackout", "Light", "AdvanceTime",
+    "TeamStress", "PersonalStress"
 ]
-REQUIREMENTS = ["None", "Money", "FanCount", "TraitProgress", "GameAbility"]
+REQUIREMENTS = ["None", "Money", "FanCount", "TraitProgress", "GameAbility", "RollAtMost"]
 
 
 def read_strings(path):
@@ -50,6 +51,21 @@ def read_strings(path):
 def extract_graph(data, prefix, strings):
     graph = json.loads(data["_serializedGraph"])
     nodes = []
+    original = {node["$id"]: node for node in graph["nodes"]}
+    links = {node: [] for node in original}
+    for connection in graph["connections"]:
+        links[connection["_sourceNode"]["$ref"]].append(connection["_targetNode"]["$ref"])
+    consumed_conditions = set()
+    rolls = {}
+    for local, node in original.items():
+        action = node.get("_action", {})
+        if action.get("$type") == "NodeCanvas.Tasks.Actions.SetIntRandom":
+            following, = links[local]
+            condition = original[following]["_condition"]
+            assert condition["$type"] == "NodeCanvas.Tasks.Conditions.CheckInt"
+            assert condition["checkType"] == "LessOrEqualTo" and condition["valueA"] == action["intVariable"]
+            consumed_conditions.add(following)
+            rolls[local] = (following, action["minValue"]["_value"], action["maxValue"]["_value"], condition["valueB"]["_value"])
 
     def show(text):
         return strings[text] if text.startswith("STRINGS.") else text
@@ -57,8 +73,9 @@ def extract_graph(data, prefix, strings):
     for raw in graph["nodes"]:
         kind = raw["$type"].rsplit(".", 1)[-1]
         local = raw["$id"]
-        targets = [prefix + connection["_targetNode"]["$ref"]
-                   for connection in graph["connections"] if connection["_sourceNode"]["$ref"] == local]
+        if local in consumed_conditions:
+            continue
+        targets = [prefix + target for target in links[local]]
         node = {"id": prefix + local, "next": targets}
         if kind == "StatementNode":
             node["text"] = show(raw["statement"]["_text"])
@@ -75,6 +92,10 @@ def extract_graph(data, prefix, strings):
                 node["attribute"] = TRAITS.index(requirement.get("_characterAbilityValue", TRAITS[0]))
             if node["requirement"] == "GameAbility":
                 node["attribute"] = ABILITIES.index(requirement.get("_gameAbility", "farm"))
+        elif local in rolls:
+            following, low, high, cutoff = rolls[local]
+            node.update(requirement="RollAtMost", rollMin=low, rollMax=high, amount=cutoff,
+                        next=[prefix + target for target in links[following]])
         elif kind == "ActionNode":
             effect = raw["_action"]["_effect"]
             operation = effect.get("_type", "GetItem")
@@ -82,7 +103,8 @@ def extract_graph(data, prefix, strings):
                 item = effect["_item"]
                 item_type = item["_type"]
                 node["operation"] = {
-                    "Money": "Cash", "Ability_Character": "Trait", "Ability_Battle": "BattleAbility", "Fans": "Fans"
+                    "Money": "Cash", "Ability_Character": "Trait", "Ability_Battle": "BattleAbility", "Fans": "Fans",
+                    "Stress": "PersonalStress"
                 }[item_type]
                 node["amount"] = int(item["_itemCount"])
                 node["showReceipt"] = effect.get("_showDialog", False)
@@ -131,13 +153,23 @@ def main():
                         if condition["_type"] == 1000)
         candidates = [reference["m_PathID"] for reference in random_root["_objectReferences"] if reference["m_PathID"]]
         assert len(candidates) == 4
+        root_graph = json.loads(random_root["_serializedGraph"])
+        pick = next(node["_action"] for node in root_graph["nodes"]
+                    if node.get("_action", {}).get("$type") == "NodeCanvas.Tasks.Actions.SetIntRandom")
+        equal = [int(node["_condition"]["valueB"].get("_value", 0)) for node in root_graph["nodes"] if "_condition" in node]
+        assert pick["minValue"].get("_value", 0) == 0 and pick["maxValue"]["_value"] == 4 and equal == [0, 1, 2]
         entries = [extract_graph(objects[pid].read_typetree(), f"calendar:outing:{site}:{number}:", strings)
                    for number, pid in enumerate([basic, *candidates])]
-        slot = {"site": site, "weekdays": weekdays, "graphs": entries}
+        slot = {"site": site, "weekdays": weekdays, "weekdayRolls": [1, 2, 3, 4, 4], "graphs": entries}
         if site == 7:
             slot["evening"] = extract_graph(objects[-7509647065355877306].read_typetree(),
                                             "calendar:outing:7:evening:", strings)
         slots.append(slot)
+    promoter = objects[-2785991256915448106].read_typetree()
+    weekdays = next(condition["_requiredWeekdayList"] for condition in promoter["_conditions"] if condition["_type"] == 1000)
+    slots.append({"site": 1, "graphs": [], "eveningWeekdays": weekdays,
+                  "evening": extract_graph(objects[promoter["_dTree"]["m_PathID"]].read_typetree(),
+                                           "calendar:outing:1:evening:", strings)})
     args.output.write_text(json.dumps({"outings": slots}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

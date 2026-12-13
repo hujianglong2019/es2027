@@ -194,7 +194,7 @@ namespace ESportsClub.Club
             encounter.gameObject.SetActive(!career.InOuting && career.CanStartOuting(scene.id, true));
             paper.gameObject.SetActive(visit.gameObject.activeSelf || encounter.gameObject.activeSelf);
             visit.GetComponentInChildren<Text>().text = menu != null ? "与店员交谈" :
-                scene.id != 2 ? career.IsNoonFreeTime ? "开始活动" : "与店员交谈" :
+                scene.id != 2 ? scene.id == 1 ? "推广合作" : career.IsNoonFreeTime ? "开始活动" : "与店员交谈" :
                 career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
             order.gameObject.SetActive(false);
             shop.gameObject.SetActive(false);

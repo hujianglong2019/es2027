@@ -295,6 +295,7 @@ namespace ESportsClub.Editor
                     (int)Invoke(career, "FoodStock", 2) == 0 && !Pass("TryBuyFood", 11, 2, 1),
                     "The original half-price sale changes the bag and cash without replenishing the sold-out store.");
                 VerifyFoodWeekend();
+                VerifyBarPromotion();
                 File.WriteAllText(path, noon);
                 career = Reload();
                 Invoke(travel, "Show", career);
@@ -506,12 +507,13 @@ namespace ESportsClub.Editor
                     foreach (var (site, day) in new[] { (6, DayOfWeek.Thursday), (7, DayOfWeek.Friday), (14, DayOfWeek.Friday),
                          (15, DayOfWeek.Wednesday), (16, DayOfWeek.Thursday) })
                     {
-                        var rollSeeds = Enumerable.Range(1, 100).GroupBy(seed =>
+                        var rollSeeds = Enumerable.Range(1, 150).GroupBy(seed =>
                         {
                             UnityEngine.Random.InitState(seed);
-                            return UnityEngine.Random.Range(1, 5);
-                        }).Select(roll => (Choice: roll.Key, Seed: roll.First())).ToArray();
-                        Require(rollSeeds.Length == 4, "Every original variant must be selectable.");
+                            return UnityEngine.Random.Range(0, 5);
+                        }).Select(roll => (Choice: Math.Min(roll.Key + 1, 4), Seed: roll.First())).ToArray();
+                        Require(rollSeeds.Length == 5 && rollSeeds.Count(roll => roll.Choice == 4) == 2,
+                            "All five inclusive random values must enter the four authored variants, including both final-branch values.");
                         foreach (var (variant, seed) in rollSeeds)
                             foreach (int answer in new[] { 0, 1 })
                             {
@@ -677,6 +679,52 @@ namespace ESportsClub.Editor
                         "Using food at noon must leave the evening practice entry open.");
                     Play(101, spiritReduction: new[] { 0, teammate });
                     Debug.Log("Original restaurant shelves passed: Friday buy/sell, Sunday restock, exact-cash rejection, saved gifts and native spirit carry.");
+                }
+
+                void VerifyBarPromotion()
+                {
+                    File.WriteAllText(path, noonByWeekday[DayOfWeek.Wednesday]);
+                    career = Reload();
+                    Require(Pass("Advance", 0) && Pass("TryContinueCareerCalendarTransition") && Pass("TryStartOuting", 1, false),
+                        "The bar promoter must be reachable on Wednesday evening.");
+                    WalkOuting(new[] { 0 });
+                    Require(Read<int>(career, "CareerFans") < 1000 && Read<DateTime>(career, "Date") == new DateTime(2017, 4, 12),
+                        "Insufficient fans must follow the original refusal without consuming the evening.");
+
+                    var final = LegacyPlayerCareerJuneValidation.WriteCityFinalSlots(directory);
+                    File.WriteAllText(path, final.Noon);
+                    career = Reload();
+                    var wednesday = new DateTime(2017, 6, 14);
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, wednesday, "evening3:free");
+                    string before = File.ReadAllText(path);
+                    int fans = Read<int>(career, "CareerFans"), money = Read<int>(career, "Money");
+                    float stress = Read<float>(career, "Stress");
+                    Require(fans >= 1000 && Pass("CanStartOuting", 1, false), "The June scenario must have enough fans for the actual promotion.");
+                    Require(Pass("TryStartOuting", 1, false), "The original approach must open.");
+                    WalkOuting(new[] { 1 });
+                    Require(Read<int>(career, "CareerFans") == fans && Read<int>(career, "Money") == money && Read<DateTime>(career, "Date") == wednesday,
+                        "Declining promotion must preserve cash, fans, and the date.");
+
+                    foreach (bool success in new[] { true, false })
+                    {
+                        File.WriteAllText(path, before);
+                        career = Reload();
+                        Require(Pass("TryStartOuting", 1, false), "Each actual promotion trial must start from the same valid checkpoint.");
+                        int seed = Enumerable.Range(1, 150).First(value =>
+                        {
+                            UnityEngine.Random.InitState(value);
+                            return (UnityEngine.Random.Range(1, 101) <= 10) == success;
+                        });
+                        UnityEngine.Random.InitState(seed);
+                        WalkOuting(new[] { 0 });
+                        Require(Read<int>(career, "CareerFans") == fans - 1000 && Read<int>(career, "Money") == money + (success ? 800 : 0) &&
+                            Mathf.Approximately(Read<float>(career, "Stress"), Mathf.Min(90, stress + (success ? 10 : 90))) &&
+                            Read<DateTime>(career, "Date") == wednesday.AddDays(1),
+                            "The original inclusive roll must durably post only the resolved cash, fan cost, and capped stress, then advance the day.");
+                        LegacyPlayerCareerJuneValidation.Reach(path, ref career, wednesday.AddDays(1), "evening3:free");
+                        Require(!Pass("CanStartOuting", 1, false), "The bar promoter must be absent on Thursday.");
+                    }
+                    Debug.Log("Original bar promotion passed: weekday gate, insufficient fans and refusal, and both saved real roll outcomes.");
                 }
 
                 object Reload()

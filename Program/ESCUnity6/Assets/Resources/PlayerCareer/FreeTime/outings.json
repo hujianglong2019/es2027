@@ -6,6 +6,13 @@
         1,
         4
       ],
+      "weekdayRolls": [
+        1,
+        2,
+        3,
+        4,
+        4
+      ],
       "graphs": [
         {
           "entry": "calendar:outing:6:0:2",
@@ -827,6 +834,13 @@
       "weekdays": [
         2,
         5
+      ],
+      "weekdayRolls": [
+        1,
+        2,
+        3,
+        4,
+        4
       ],
       "graphs": [
         {
@@ -2049,6 +2063,13 @@
         2,
         5
       ],
+      "weekdayRolls": [
+        1,
+        2,
+        3,
+        4,
+        4
+      ],
       "graphs": [
         {
           "entry": "calendar:outing:14:0:2",
@@ -2995,6 +3016,13 @@
         3,
         0
       ],
+      "weekdayRolls": [
+        1,
+        2,
+        3,
+        4,
+        4
+      ],
       "graphs": [
         {
           "entry": "calendar:outing:15:0:2",
@@ -3916,6 +3944,13 @@
       "weekdays": [
         4,
         1
+      ],
+      "weekdayRolls": [
+        1,
+        2,
+        3,
+        4,
+        4
       ],
       "graphs": [
         {
@@ -5159,6 +5194,217 @@
           ]
         }
       ]
+    },
+    {
+      "site": 1,
+      "graphs": [],
+      "eveningWeekdays": [
+        6,
+        3
+      ],
+      "evening": {
+        "entry": "calendar:outing:1:evening:2",
+        "nodes": [
+          {
+            "id": "calendar:outing:1:evening:2",
+            "next": [
+              "calendar:outing:1:evening:4"
+            ],
+            "text": "哦，你看起来好像是个电竞选手啊……"
+          },
+          {
+            "id": "calendar:outing:1:evening:4",
+            "next": [
+              "calendar:outing:1:evening:6"
+            ],
+            "text": "怎么样，你有粉丝吗？如果我们合作好像能够双赢啊。"
+          },
+          {
+            "id": "calendar:outing:1:evening:6",
+            "next": [
+              "calendar:outing:1:evening:8"
+            ],
+            "text": "他想让你利用粉丝来购买一些产品。"
+          },
+          {
+            "id": "calendar:outing:1:evening:8",
+            "next": [
+              "calendar:outing:1:evening:10"
+            ],
+            "text": "但是这些产品好像质量不怎么样，不过可能会赚到一些钱。"
+          },
+          {
+            "id": "calendar:outing:1:evening:10",
+            "next": [
+              "calendar:outing:1:evening:12"
+            ],
+            "text": "要试试吗？"
+          },
+          {
+            "id": "calendar:outing:1:evening:12",
+            "next": [
+              "calendar:outing:1:evening:18",
+              ""
+            ],
+            "choices": [
+              "试试",
+              "不要"
+            ]
+          },
+          {
+            "id": "calendar:outing:1:evening:18",
+            "next": [
+              "calendar:outing:1:evening:22",
+              "calendar:outing:1:evening:81"
+            ],
+            "requirement": 2,
+            "amount": 1000
+          },
+          {
+            "id": "calendar:outing:1:evening:22",
+            "next": [
+              "calendar:outing:1:evening:24"
+            ],
+            "text": "嘿嘿，交给我吧……"
+          },
+          {
+            "id": "calendar:outing:1:evening:24",
+            "next": [
+              "calendar:outing:1:evening:28"
+            ],
+            "operation": 7
+          },
+          {
+            "id": "calendar:outing:1:evening:28",
+            "next": [
+              "calendar:outing:1:evening:30"
+            ],
+            "text": "……"
+          },
+          {
+            "id": "calendar:outing:1:evening:30",
+            "next": [
+              "calendar:outing:1:evening:39",
+              "calendar:outing:1:evening:63"
+            ],
+            "requirement": 5,
+            "rollMin": 1,
+            "rollMax": 100,
+            "amount": 10
+          },
+          {
+            "id": "calendar:outing:1:evening:39",
+            "next": [
+              "calendar:outing:1:evening:41"
+            ],
+            "text": "配合着做了一些推广，确实卖出去了一些产品。"
+          },
+          {
+            "id": "calendar:outing:1:evening:41",
+            "next": [
+              "calendar:outing:1:evening:43"
+            ],
+            "text": "嘿嘿，效果还不错吧……"
+          },
+          {
+            "id": "calendar:outing:1:evening:43",
+            "next": [
+              "calendar:outing:1:evening:47"
+            ],
+            "operation": 4,
+            "amount": -1000,
+            "showReceipt": true,
+            "randomAmount": false
+          },
+          {
+            "id": "calendar:outing:1:evening:47",
+            "next": [
+              "calendar:outing:1:evening:51"
+            ],
+            "operation": 1,
+            "amount": 800,
+            "showReceipt": true
+          },
+          {
+            "id": "calendar:outing:1:evening:51",
+            "next": [
+              "calendar:outing:1:evening:55"
+            ],
+            "operation": 11,
+            "amount": 10,
+            "showReceipt": true
+          },
+          {
+            "id": "calendar:outing:1:evening:55",
+            "next": [
+              "calendar:outing:1:evening:57"
+            ],
+            "text": "……"
+          },
+          {
+            "id": "calendar:outing:1:evening:57",
+            "next": [
+              "calendar:outing:1:evening:59"
+            ],
+            "text": "时间很晚了，你回到俱乐部休息了。"
+          },
+          {
+            "id": "calendar:outing:1:evening:59",
+            "next": [],
+            "operation": 9
+          },
+          {
+            "id": "calendar:outing:1:evening:63",
+            "next": [
+              "calendar:outing:1:evening:65"
+            ],
+            "text": "配合着做了一些推广……"
+          },
+          {
+            "id": "calendar:outing:1:evening:65",
+            "next": [
+              "calendar:outing:1:evening:67"
+            ],
+            "text": "但是有个人发现产品质量有问题，怀疑你们是骗子……"
+          },
+          {
+            "id": "calendar:outing:1:evening:67",
+            "next": [
+              "calendar:outing:1:evening:69"
+            ],
+            "text": "解释了半天，最后狼狈的离开了……"
+          },
+          {
+            "id": "calendar:outing:1:evening:69",
+            "next": [
+              "calendar:outing:1:evening:73"
+            ],
+            "operation": 4,
+            "amount": -1000,
+            "showReceipt": true,
+            "randomAmount": false
+          },
+          {
+            "id": "calendar:outing:1:evening:73",
+            "next": [
+              "calendar:outing:1:evening:77"
+            ],
+            "operation": 11,
+            "amount": 90,
+            "showReceipt": true
+          },
+          {
+            "id": "calendar:outing:1:evening:77",
+            "next": [],
+            "operation": 9
+          },
+          {
+            "id": "calendar:outing:1:evening:81",
+            "next": [],
+            "text": "恩，不行，你的粉丝太少了，等你至少有2000粉丝后再来找我吧。"
+          }
+        ]
+      }
     }
   ]
 }

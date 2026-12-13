@@ -15,15 +15,15 @@ namespace ESportsClub.Club
         private static readonly int[] TraitLevels = { 30, 90, 180 };
         private const int TraitLimit = 300;
 
-        internal enum OutingEffect { None, Cash, Trait, BattleAbility, Fans, OpenPhone, ClosePhone, Blackout, Light, AdvanceTime, TeamStress }
-        internal enum OutingRequirement { None, Money, FanCount, TraitProgress, GameAbility }
+        internal enum OutingEffect { None, Cash, Trait, BattleAbility, Fans, OpenPhone, ClosePhone, Blackout, Light, AdvanceTime, TeamStress, PersonalStress }
+        internal enum OutingRequirement { None, Money, FanCount, TraitProgress, GameAbility, RollAtMost }
 
         [Serializable]
         internal sealed class OutingNode : StoryNode
         {
             public OutingEffect operation;
             public OutingRequirement requirement;
-            public int amount, attribute;
+            public int amount, attribute, rollMin, rollMax;
             public bool showReceipt, randomAmount;
             public string notice;
             internal int Site { get; set; }
@@ -42,7 +42,7 @@ namespace ESportsClub.Club
         private sealed class OutingSite
         {
             public int site;
-            public int[] weekdays;
+            public int[] weekdays, weekdayRolls, eveningWeekdays;
             public OutingGraph[] graphs;
             public OutingGraph evening;
         }
@@ -101,8 +101,8 @@ namespace ESportsClub.Club
         {
             if (!OutingSites.Value.TryGetValue(site, out var options))
                 return false;
-            return IsNoonFreeTime ? AvailableOn(options, random, Date) :
-                CanVisitEveningOutings && !random && options.evening?.nodes is { Length: > 0 };
+            return IsNoonFreeTime ? options.graphs is { Length: > 0 } && AvailableOn(options, random, false, Date) :
+                CanVisitEveningOutings && !random && options.evening?.nodes is { Length: > 0 } && AvailableOn(options, false, true, Date);
         }
 
         internal bool TryStartOuting(int site, bool random)
@@ -111,7 +111,9 @@ namespace ESportsClub.Club
                 return false;
             var options = OutingSites.Value[site];
             var beforeRoll = UnityEngine.Random.state;
-            var graph = IsNoonFreeTime ? options.graphs[random ? UnityEngine.Random.Range(1, options.graphs.Length) : 0] : options.evening;
+            var graph = IsNoonFreeTime
+                ? options.graphs[random ? options.weekdayRolls[UnityEngine.Random.Range(0, options.weekdayRolls.Length)] : 0]
+                : options.evening;
             return ContinueOuting(graph.entry, beforeRoll);
         }
 
@@ -209,6 +211,7 @@ namespace ESportsClub.Club
             OutingRequirement.FanCount => TotalCareerFans(save) >= node.amount,
             OutingRequirement.TraitProgress => TraitProgress(save, node.attribute) >= node.amount,
             OutingRequirement.GameAbility => CareerBattleAbilityFor(save, node.attribute) >= node.amount,
+            OutingRequirement.RollAtMost => UnityEngine.Random.Range(node.rollMin, node.rollMax + 1) <= node.amount,
             _ => true
         };
 
@@ -233,12 +236,13 @@ namespace ESportsClub.Club
             save.calendar.outingReceipts = Receipts(save).Append(new OutingReceipt
             {
                 day = save.calendar.dayOffset, node = node.id, amount = amount,
-                ladderBefore = node.operation == OutingEffect.TeamStress ? save.ladder.history?.Length ?? 0 : 0
+                ladderBefore = IsStressEffect(node.operation) ? save.ladder.history?.Length ?? 0 : 0
             }).ToArray();
         }
 
-        private static bool AvailableOn(OutingSite site, bool random, DateTime date) =>
-            !random || site.weekdays.Contains((int)date.DayOfWeek);
+        private static bool AvailableOn(OutingSite site, bool random, bool evening, DateTime date) => evening
+            ? site.eveningWeekdays is not { Length: > 0 } || site.eveningWeekdays.Contains((int)date.DayOfWeek)
+            : !random || site.weekdays.Contains((int)date.DayOfWeek);
 
         private static bool IsOuting(string node) => node?.StartsWith(OutingPrefix, StringComparison.Ordinal) == true;
         private static OutingReceipt[] Receipts(Checkpoint save) => save.calendar.outingReceipts ?? Array.Empty<OutingReceipt>();
@@ -252,6 +256,9 @@ namespace ESportsClub.Club
             (int)OutingTotal(save, OutingEffect.Fans, lastDay: lastDay);
         private static IEnumerable<OutingReceipt> TeamStressChanges(Checkpoint save) =>
             Receipts(save).Where(receipt => OutingNodesById.Value[receipt.node].operation == OutingEffect.TeamStress);
+        private static IEnumerable<OutingReceipt> PlayerOutingStressChanges(Checkpoint save) =>
+            Receipts(save).Where(receipt => IsStressEffect(OutingNodesById.Value[receipt.node].operation));
+        private static bool IsStressEffect(OutingEffect effect) => effect is OutingEffect.TeamStress or OutingEffect.PersonalStress;
         private static int TraitValue(Checkpoint save, int attribute) => (int)OutingTotal(save, OutingEffect.Trait, attribute);
         private static int TraitProgress(Checkpoint save, int attribute)
         {
@@ -270,6 +277,7 @@ namespace ESportsClub.Club
                 {
                     OutingEffect.Cash => "资金", OutingEffect.Trait => TraitNames[node.attribute],
                     OutingEffect.TeamStress => "全队压力最多",
+                    OutingEffect.PersonalStress => "压力",
                     OutingEffect.BattleAbility => BattleAbilityNames[node.attribute], _ => "粉丝"
                 };
                 return node.operation == OutingEffect.Cash ? $"{description} {amount:+0;-0;0}G" : $"{description} {amount:+0.#;-0.#;0}";
@@ -295,10 +303,10 @@ namespace ESportsClub.Club
             {
                 if (receipt.day < lastDay || receipt.day < 1 || receipt.day > save.calendar.dayOffset || IsOfficialDay(receipt.day) ||
                     string.IsNullOrEmpty(receipt.node) || !OutingNodesById.Value.TryGetValue(receipt.node, out var effect) ||
-                    !AvailableOn(OutingSites.Value[effect.Site], effect.IsRandom, Original.Starts.AddDays(2 + receipt.day)) ||
+                    !AvailableOn(OutingSites.Value[effect.Site], effect.IsRandom, effect.Evening, Original.Starts.AddDays(2 + receipt.day)) ||
                     !ValidOutingReceipt(save, receipt, effect))
                     return false;
-                if (effect.operation == OutingEffect.TeamStress)
+                if (IsStressEffect(effect.operation))
                 {
                     if (lastDinner == receipt.day)
                         return false;
@@ -309,7 +317,7 @@ namespace ESportsClub.Club
             if (!IsOuting(save.node))
                 return !save.calendar.outingBlackout && !save.calendar.outingPhone && !save.calendar.outingFromFriendly;
             if (save.calendar.dayOffset < 1 || !OutingNodesById.Value.TryGetValue(save.node, out var node) ||
-                !AvailableOn(OutingSites.Value[node.Site], node.IsRandom, CareerDateFor(save)) ||
+                !AvailableOn(OutingSites.Value[node.Site], node.IsRandom, node.Evening, CareerDateFor(save)) ||
                 node.operation != OutingEffect.None && !node.showReceipt ||
                 !node.Evening && save.calendar.outingFromFriendly ||
                 node.requirement != OutingRequirement.None &&
@@ -323,7 +331,7 @@ namespace ESportsClub.Club
 
         private static bool ValidOutingReceipt(Checkpoint save, OutingReceipt receipt, OutingNode node)
         {
-            if (node.operation == OutingEffect.TeamStress)
+            if (IsStressEffect(node.operation))
                 return receipt.amount == node.amount && receipt.ladderBefore >= 0 &&
                     receipt.ladderBefore <= (save.ladder.history?.Length ?? 0);
             if (receipt.ladderBefore != 0)

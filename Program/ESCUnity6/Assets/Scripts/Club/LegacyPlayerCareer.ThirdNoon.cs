@@ -146,7 +146,7 @@ namespace ESportsClub.Club
                     MealKind.None => BedroomStressRelief,
                     _ => 0f
                 }));
-            var night = TeamStressChanges(save).Where(dinner => dinner.day >= matchDay)
+            var night = PlayerOutingStressChanges(save).Where(dinner => dinner.day >= matchDay)
                 .Select(dinner => (dinner.day, Phase: 4, Ladder: dinner.ladderBefore, Relief: -dinner.amount));
             var gifts = FoodGiftsAfter(save, 0, matchDay).Select(gift => (gift.day,
                 Phase: gift.moment switch { FoodMoment.Noon => 0, FoodMoment.EveningBeforeMatch => 2, _ => 3 },
@@ -155,7 +155,7 @@ namespace ESportsClub.Club
             {
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);
                 int ladder = rest.Ladder * LadderStressCost;
-                stress = Mathf.Max(0, stress + ladder - rest.Relief) - ladder;
+                stress = Mathf.Clamp(stress + ladder - rest.Relief, 0, PlayerStressLimit) - ladder;
                 matchDay = rest.day;
             }
             return StoryStressThrough(save, stress, matchDay, save.calendar.dayOffset);
