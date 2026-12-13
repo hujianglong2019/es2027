@@ -86,4 +86,4 @@ Get-FileHash -LiteralPath "$regular/mirage-frames.txt","$test/mirage-frames.txt"
 
 1. 从最终常规包重开测试角色，核对实际回车提交、重启续玩和登记表的显示。
 2. 从旧档采访续跑训练、工资、直播和 LG 正赛。另验冠军开赛档，确认重载前后的结算、技能及关系记录一致。
-3. 用有完整录像的 FPS 存档复核常规包录像按钮和收支界面。通过后按[实施计划](unity6-execution-plan.md)标记内部试玩版。
+3. 用有完整录像的 FPS 存档复核常规包录像按钮、收支界面、投掷粒子及安拆和开局买枪声。FPS 视听代码与开发验证见[模块记录](modules/fps-simulation.md#c3-安拆开始与开局买枪音效)。通过后按[实施计划](unity6-execution-plan.md)标记内部试玩版。

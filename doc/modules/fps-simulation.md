@@ -127,11 +127,23 @@ Train 基准用第 1 套进攻战术和开局购买，19–21 步实际产生六
 本机交付目录为 `Program/ESCUnity6/Builds/Check-20261213-113152-213/`。`ES2027-FPS-Win64-6957da5.zip` 的 SHA-256 为 `4fc0282862a9773cda1f840c494513f1b919f146967be666885e8f5abda2ffd7`。`ES2027-FPS-C3-6957da5-verification.zip` 含发行版绑定、逐帧文件和验收日志，SHA-256 为 `cdbf614537153ef5b8301010e54e787c3920b9266c542d857a37223f5b9af213`。
 
 
+## C3 安拆开始与开局买枪音效
+
+Steam Build 3483620 的 `InstallC4.OnUpdate`、`DefuseC4.OnUpdate` 在动作开始时调用原版音效，对应 `C4_TAKE` 和 `C4_DEFUSE`。`CSPlayer.BuyWeapon` 扣除费用后，仅在正常观战速度下调用原版名为 `Reload1`、`Reload2`、`Reload3` 的声音。发行资源中的两个 `AudioManager` 都把狙击枪购买声绑定到 `glock_clipin`，步枪和冲锋枪用 `ak47_clipin`，手枪用 `awp_clipin`。移植沿用这组实际绑定，五段素材的时长、声道和采样率与发行资源一致。
+
+新比赛录像保存为 V4。安拆动作推进到第 1 步时记录开始事件，即使同一步内选手阵亡也保留这次触发。自动购买、预设购买和自定义购买在真正扣款时记录枪械与付款选手。队内分配已有装备不会产生买枪事件。同类买枪声复用一个音源。暂停、战术面板、倍速切换、跳回合及退出均按观战时序清理声音。V2、V3 仍可根据留存的第 1 步进度播放安拆开始声。
+
+当前代码 `278dc6f`。专项从真实开局购买及存档录像进入观战，检查同类原版声源绑定、安拆第 1 步、暂停、快进、跳回合及切换后的状态。固定 Mirage 仍为 16–13、1681 步，V4 记录 151 次买枪、19 次安包开始、3 次拆包开始。Train V4 复现了 V3 的六次落点和原逐帧摘要。V1、V2、V3 的逐帧文件与历史基准相同，V4 事件文件在编辑器及 Win64 逐字节一致，SHA-256 为 `f613fa6762e0a7c4770b14446df863618db8f5ddb3abcfb616023ccbd16f3fa5`。
+
+2026-12-13 回归通过 6 项 Play Mode 和 15 次 Win64 隔离进程验收，含 800、801 邮件专项。2018 春夏赛季回归涵盖 44 场玩家比赛、220 场 AI 比赛、冬窗签约与跨季读档。常规 Win64 包内五段音频的时长、声道和采样率完成核对。
+
+本机开发包及证据位于 `Program/ESCUnity6/Builds/Check-20261213-122922-717/`。`ES2027-FPS-Win64-278dc6f.zip` 的 SHA-256 为 `9d80714372a1ef8ce2fab827d7c4302488c2bb0b7ff6d364ec21f82eae250d68`。`ES2027-FPS-C3-278dc6f-verification.zip` 含发行版核对记录、逐帧结果、验收日志和包内音频清单，SHA-256 为 `de2b8015f80e8238ed0c45dbed4e1d16671141e95dffd2421f389de7527513a7`。
+
 ## 待迁移
 
 - Steam 发布资源保留旧 `UITeamTacticFPSNew`、`UIFpsMapTacticEditorSetting` 和五张图的 `StreamingAssets/FpsMapEdit` 数据。实际俱乐部入口由原 `UITeamTactic`、`UIPerGame` 加载 `UIFPSTacticManagerHome`，仅绑定攻守战术研发，新增按钮为隐藏。独立 `FPSMapEdit` 场景未进入发布版 BuildSettings。原 `CSTeam.ChooseTactic` 以熟练度记录的战术 ID 从比赛地图取路线。因此未开放旧路线编辑，也未增加自定义路线存档字段。
-- C3 的投掷落点视听和清理已接入。安拆开始时的音效、换弹事件和音效仍待迁移。常规包的桌面画面及实际扬声器听感待验。
-- 原行为树的其余战斗与走位分支待核对。现有战术投掷沿用发行版的同一步落点行为。
+- 在 B6 常规包桌面验收中复核 FPS 画面和实际扬声器听感。
+- 原行为树的其余战斗与走位分支待核对。Unity 6 现有自动购买在余额等于售价时也会扣款，发行版的 `CSPlayer.BuyWeapon` 要求可用余额严格大于售价。修正该边界会改变存量录像的经济结果，归入后续经济规则版本。
 - 原 Unity 5 真实对局的同种子逐 tick 对照；专项当前验证 Unity 6 同输入重放一致性。
 
 ## V1 固定录像回归
