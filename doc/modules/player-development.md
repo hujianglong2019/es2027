@@ -8,7 +8,7 @@
 
 Steam Build 3483620 中，`EMMatch.EndPlayerMatch` 在每局结束时更新耐力和经验。`Utility.GetRating` 按（击杀 ＋ 助攻）÷（死亡 ＋ 1）排序。FPS 的经验按对手首发中最高能力、队内排名、胜负和经验上限结算。旧档中已有的比分、录像和统计照常读取，新结算可查询个人成长明细。
 
-邮件确认的发放时点已核实。`EMMatch.SimMatch` 按赛事级别读取友谊赛或正式比赛的胜负收入，`UIEmailContentGameResult.OnClickConfirm` 确认 801 时才记入比赛收入、累计信用并增加选手粉丝。`EMEmail.SendMatchResult` 在生成胜场邮件时按当场出场选手的合同胜场奖金保存费用。整场收入、胜场奖金和信用币已接入 801，个人及球队粉丝仍待迁移。[比赛收入与信用币](finance-business.md#比赛收入与信用币)
+邮件确认的发放时点已核实。`EMMatch.SimMatch` 按赛事级别读取友谊赛或正式比赛的胜负收入，`UIEmailContentGameResult.OnClickConfirm` 确认 801 时才记入比赛收入、累计信用并增加选手粉丝。`EMEmail.SendMatchResult` 在生成胜场邮件时按当场出场选手的合同胜场奖金保存费用。整场收入、胜场奖金、信用币和粉丝已接入 801，选手资料从同一结算读取粉丝。球队总数按已注册成员汇总。[比赛收入与信用币](finance-business.md#比赛收入与信用币) · [比赛粉丝](finance-business.md#比赛粉丝)
 
 FPS 观战、MOBA 训练及 800、801 邮件专项通过。实测五名 FPS 首发成长、重复赛果入库、邮件待确认时重启及缺少成长明细的旧档，也验证了 MOBA 训练存档中保留已应用的成长记录。FPS 2018 春夏赛季覆盖 44 场玩家比赛及 220 场 AI 比赛。Win64 常规构建与 15 次隔离进程检查通过，四份 V1–V4 对照文件与前版逐字节一致。
 
