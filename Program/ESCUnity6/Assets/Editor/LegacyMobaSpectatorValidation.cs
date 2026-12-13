@@ -320,11 +320,24 @@ namespace ESportsClub.Editor
                 new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null).Invoke(home, new object[] { restored, date });
             var fixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague).GetMethod("GetScheduledPlayerFixture", Fields)
                 .Invoke(restored, new object[] { date });
-            Require(home.ShowMobaResult(restored.GetMobaResult(fixture)), "A restored result must open its replay entry.");
+            Click(Bound<Button>(home, "dateButton"));
+            Click(ArchiveButton("Open Match Archive"));
+            var row = home.GetComponentsInChildren<Text>().Single(item => item.name == "Archive Game 0");
+            Require(row.text.Contains(date.ToString("yyyy-MM-dd")) &&
+                row.text.Contains($"{result.Player.Kills} : {result.Opponent.Kills}"),
+                "The history must match the restored date and actual MOBA kills.");
+            Click(ArchiveButton("Archive Year"));
+            Click(ArchiveButton("Archive Filter Replays"));
+            Click(ArchiveButton("Archive Competition"));
+            Require(row.gameObject.activeInHierarchy, "The actual recording must match the year, league and has-replay filters.");
+            Click(ArchiveButton("Archive Competition"));
+            Require(!row.gameObject.activeInHierarchy, "A regular league result must be excluded by the cup filter.");
+            for (int step = 0; step < 3; step++)
+                Click(ArchiveButton("Archive Competition"));
+            Click(ArchiveButton("Archive Watch 0"));
             var resultPage = home.transform.Find("MOBA Result/Result Panel");
-            var watch = resultPage.Find("Watch MOBA Replay").GetComponent<Button>();
-            Require(watch.gameObject.activeInHierarchy, "The optional replay payload must survive the career checkpoint.");
-            Click(watch);
+
+            Button ArchiveButton(string name) => home.GetComponentsInChildren<Button>().Single(button => button.name == name);
             Transform overlay = null;
             Scrollbar bar = null;
             double until = Time.realtimeSinceStartupAsDouble + 10;
@@ -352,7 +365,7 @@ namespace ESportsClub.Editor
             Require(ActiveSpectator(home) == null && resultPage.gameObject.activeInHierarchy &&
                 restored.GetMobaGames(fixture).Count == 1,
                 "Leaving a replay returns to the scorecard without settling the game again.");
-            Debug.Log("Original replay progress passed checkpoint restore, exact final score, rewind, and exit without settlement.");
+            Debug.Log("Original replay progress passed history filters, checkpoint restore, exact final score, rewind, and exit without settlement.");
         }
 
 

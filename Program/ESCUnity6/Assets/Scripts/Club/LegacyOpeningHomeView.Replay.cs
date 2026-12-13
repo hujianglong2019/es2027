@@ -13,6 +13,19 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaSpectatorView mobaReplay;
         private Coroutine mobaReplayCoroutine;
 
+        private void OpenArchivedGame(LegacyOpeningLeague.ArchivedGame game, bool watch)
+        {
+            if (game.Moba is { } moba)
+            {
+                if (ShowMobaResultPage(moba, nowPlaying: false, fromMail: true, fromArchive: true) && watch)
+                    OpenMobaReplay(moba);
+            }
+            else if (watch)
+                OpenFpsReplay(game.Fps);
+            else
+                ShowSavedFpsResult(game.Fps);
+        }
+
         private void OpenMobaReplay(LegacyOpeningMobaResult result)
         {
             if (mobaResult?.IsOpen != true || mobaReplayCoroutine != null ||

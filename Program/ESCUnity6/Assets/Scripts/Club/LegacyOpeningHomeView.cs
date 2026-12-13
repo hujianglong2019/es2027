@@ -501,7 +501,7 @@ namespace ESportsClub.Club
 
         public bool ShowMobaResult(LegacyOpeningMobaResult result) => ShowMobaResultPage(result, nowPlaying: false);
 
-        private bool ShowMobaResultPage(LegacyOpeningMobaResult result, bool nowPlaying, bool fromMail = false)
+        private bool ShowMobaResultPage(LegacyOpeningMobaResult result, bool nowPlaying, bool fromMail = false, bool fromArchive = false)
         {
             if (league == null || result == null || DraftOpen || IsMobaMatchRunning || advancing != null ||
                 (fromMail ? !league.GetMobaGames(result.Fixture).Contains(result) : league.GetLatestMobaGame(result.Fixture) != result))
@@ -509,7 +509,7 @@ namespace ESportsClub.Club
 
             mobaResult ??= new LegacyOpeningMobaResultView(transform, funds.font, CloseMobaResult, OpenMobaReplay);
             bool onMatchDay = result.Fixture.Date.Date == currentDate;
-            bool nextGameDue = onMatchDay && league.GetMobaResult(result.Fixture) == null;
+            bool nextGameDue = !fromArchive && onMatchDay && league.GetMobaResult(result.Fixture) == null;
             bool nextFixtureDue = nowPlaying && onMatchDay && !nextGameDue &&
                 league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null;
             mobaResult.Show(league, result, nextGameDue || nextFixtureDue ? StartNextMobaGame : null, nextFixtureDue);
@@ -936,7 +936,8 @@ namespace ESportsClub.Club
             CloseFpsPregame();
             pregame?.Close();
             email.SetSelected(false);
-            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup, ShowSavedFpsResult);
+            schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup,
+                ShowSavedFpsResult, OpenArchivedGame);
             schedule.Show(league, currentDate);
             schedule.ShowTutorial(() => FinishManagerTutorial(LegacyManagerTutorial.Sequence.Calendar));
         }

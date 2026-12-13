@@ -87,6 +87,13 @@ namespace ESportsClub.Editor
             var saved = Invoke(league, "CaptureCheckpoint", fixture.Date.Date);
             var (restored, day) = Reload(saved, JsonUtility.ToJson(saved));
             var result = Result(restored, day);
+            var entry = ((IEnumerable)Invoke(restored, "GetMatchArchive", day)).Cast<object>().Single();
+            var archiveType = entry.GetType();
+            const BindingFlags recordFields = BindingFlags.Instance | BindingFlags.NonPublic;
+            Require(ReferenceEquals(archiveType.GetField("Fps", recordFields).GetValue(entry), result) &&
+                (bool)archiveType.GetProperty("HasReplay", recordFields).GetValue(entry) &&
+                ((IEnumerable)Invoke(restored, "GetMatchArchive", day.AddDays(-1))).Cast<object>().Count() == 0,
+                "Manager history must use the exact restored FPS score and recording on its recorded date.");
             var playback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
             Require(result.Replay.Input.IncludesKnifeRound && !result.Replay.Input.FirstOnDefense && !playback.Capture().FirstOnDefense,
                 "The recording must preserve the exact side and original knife random consumption.");

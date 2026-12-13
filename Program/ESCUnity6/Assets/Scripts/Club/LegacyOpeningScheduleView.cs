@@ -43,6 +43,7 @@ namespace ESportsClub.Club
         private LegacyOpeningAiResultsView aiResults;
         private LegacyOpeningMatchDayView matchDay;
         private LegacyOpeningWorldCupView worldCup;
+        private LegacyOpeningMatchArchiveView archive;
         private bool standingsOpen, aiResultsOpen;
         private LegacyOpeningLeague league;
         private DateTime today, month, firstMonth, lastMonth;
@@ -54,7 +55,8 @@ namespace ESportsClub.Club
         internal bool IsOpen => root.activeInHierarchy;
 
         internal LegacyOpeningScheduleView(Transform parent, Font font, Func<LegacyOpeningMobaResult, bool> showResult = null,
-            Action showCup = null, Func<LegacyOpeningFpsMatchResult, bool> showFpsResult = null)
+            Action showCup = null, Func<LegacyOpeningFpsMatchResult, bool> showFpsResult = null,
+            Action<LegacyOpeningLeague.ArchivedGame, bool> openArchivedGame = null)
         {
             this.font = font;
             this.showResult = showResult;
@@ -65,13 +67,19 @@ namespace ESportsClub.Club
 
             panel = Rect("Schedule Panel", overlay, new Vector2(0.075f, 0.105f), new Vector2(0.925f, 0.895f));
             panel.gameObject.AddComponent<Image>().color = Surface;
-            title = Label("Schedule Title", panel, font, "俱乐部赛程", 25, new Vector2(0.025f, 0.88f),
-                new Vector2(0.215f, 0.985f), TextAnchor.MiddleLeft);
+            title = Label("Schedule Title", panel, font, "俱乐部赛程", 22, new Vector2(0.025f, 0.88f),
+                new Vector2(0.156f, 0.985f), TextAnchor.MiddleLeft);
             monthTitle = Label("Month", panel, font, string.Empty, 24, new Vector2(0.40f, 0.88f), new Vector2(0.60f, 0.985f));
             previous = MakeButton("Previous Month", panel, font, "‹", 0.35f, 0.39f, () => MoveMonth(-1));
             next = MakeButton("Next Month", panel, font, "›", 0.61f, 0.65f, () => MoveMonth(1));
             var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", 0.69f, 0.78f, ToggleStandings);
             worldButton = MakeButton("Open World Cups", panel, font, "世界赛", 0.785f, 0.875f, OpenWorldCup);
+            if (openArchivedGame != null)
+                MakeButton("Open Match Archive", panel, font, "历史", .157f, .22f, () =>
+                {
+                    archive ??= new LegacyOpeningMatchArchiveView(root.transform, font, openArchivedGame);
+                    archive.Show(league, today);
+                });
             if (showCup != null)
                 cupButton = MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
@@ -169,7 +177,11 @@ namespace ESportsClub.Club
                 today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }
 
-        internal void Close() => root.SetActive(false);
+        internal void Close()
+        {
+            archive?.Close();
+            root.SetActive(false);
+        }
 
         internal void ShowTutorial(Action onFinished)
         {
