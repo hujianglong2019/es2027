@@ -10,6 +10,7 @@ namespace ESportsClub.Club
         private const string AudioPath = "Audio/Fps/";
         private readonly GameObject owner;
         private readonly Dictionary<string, AudioSource> voices = new();
+        private readonly List<AudioSource> utilityVoices = new();
         private AudioListener listener;
 
         internal LegacyOpeningFpsSpectatorAudio(Transform parent)
@@ -34,7 +35,32 @@ namespace ESportsClub.Club
                 case LegacyFpsMatchEventKind.BombExploded:
                     Play("BombExploded", "c4_exp_deb1", .6f);
                     break;
+                case LegacyFpsMatchEventKind.UtilityLanded:
+                    PlayUtility(entry.Utility);
+                    break;
             }
+        }
+
+        private void PlayUtility(LegacyFpsUtility? utility)
+        {
+            switch (utility)
+            {
+                case LegacyFpsUtility.Flashbang:
+                    Play("Flashbang", "flashbang_explode1", .2f, overlap: true);
+                    break;
+                case LegacyFpsUtility.Grenade:
+                    Play("Grenade", "explode4", .2f, overlap: true);
+                    break;
+                case LegacyFpsUtility.Smoke:
+                    Play("Smoke", "sg_explode", .1f, overlap: true);
+                    break;
+            }
+        }
+
+        internal void StopUtility()
+        {
+            foreach (var voice in utilityVoices)
+                voice.Stop();
         }
 
         internal void PlayRoundWin(LegacyFpsRoundResult round)
@@ -50,7 +76,7 @@ namespace ESportsClub.Club
                 voice.Stop();
         }
 
-        private void Play(string key, string clipName, float multiplier)
+        private void Play(string key, string clipName, float multiplier, bool overlap = false)
         {
             float volume = LegacyTitleSettingsView.EffectVolume * multiplier;
             if (clipName == null || volume <= 0)
@@ -63,6 +89,8 @@ namespace ESportsClub.Club
                 voice.playOnAwake = false;
                 voice.clip = Resources.Load<AudioClip>(AudioPath + clipName);
                 voices.Add(key, voice);
+                if (overlap)
+                    utilityVoices.Add(voice);
             }
             if (voice.clip == null)
                 return;
@@ -70,7 +98,10 @@ namespace ESportsClub.Club
                 listener = Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None)
                     .FirstOrDefault(candidate => candidate.isActiveAndEnabled) ?? owner.AddComponent<AudioListener>();
             voice.volume = volume;
-            voice.Play();
+            if (overlap)
+                voice.PlayOneShot(voice.clip);
+            else
+                voice.Play();
         }
 
         // The released AudioManager assigns the same asset to several distinct weapon IDs.

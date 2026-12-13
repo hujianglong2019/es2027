@@ -57,8 +57,9 @@ foreach ($mode in $modes) {
         }
         if ($UtilityReplay -and $phase -eq 'FPS-reload' -and
                 (!(Select-String -LiteralPath $log -SimpleMatch 'Train V3 replay passed:' -Quiet) -or
+                 !(Select-String -LiteralPath $log -SimpleMatch 'Train V3 presentation passed:' -Quiet) -or
                  !(Test-Path -LiteralPath (Join-Path $Build 'train-v3-frames.txt')))) {
-            throw "Missing V3 replay verification. See $log"
+            throw "Missing V3 replay or presentation verification. See $log"
         }
         $result = @(Select-String -LiteralPath $log -Pattern '^Standalone (manager|story) ')
         if ($mode -eq 'Preview') {

@@ -44,6 +44,7 @@ namespace ESportsClub.Club
         private float elapsed, finishElapsed;
         private int rate = 1, selectedSide = -1, selectedSlot = -1, lastReportedRound, seekRound;
         private bool paused, skipping, replayFailed;
+        private int lastPresentationRound;
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
         private LegacyOpeningFpsRoundReviewView roundReview;
         private LegacyFpsMatchFrame pendingRoundReview;
@@ -222,6 +223,7 @@ namespace ESportsClub.Club
 
                 void OpenTactics(Action<bool> closed, bool fromReview, bool openingRound = false)
                 {
+                    audio.StopUtility();
                     tacticsPanel = new LegacyOpeningFpsRoundTacticsView(hud, league, firstTeam, secondTeam, simulation,
                         fromReview, confirmed =>
                         {
@@ -296,7 +298,8 @@ namespace ESportsClub.Club
 
         internal void Advance(float delta)
         {
-            mapEffects.Advance(delta);
+            if (!paused && tacticsPanel == null && !replayFailed)
+                mapEffects.Advance(delta);
             if (tacticsPanel != null || replayFailed)
                 return;
             if (roundReview != null)
@@ -395,6 +398,8 @@ namespace ESportsClub.Club
             catch (InvalidDataException exception)
             {
                 replayFailed = true;
+                audio.Stop();
+                mapEffects.Clear();
                 SetPaused(true);
                 previousRound.interactable = nextRound.interactable = play.interactable = speed.interactable = false;
                 roundMessage.transform.parent.gameObject.SetActive(true);
@@ -407,6 +412,8 @@ namespace ESportsClub.Club
         private void SetPaused(bool value)
         {
             paused = value;
+            if (paused)
+                audio.StopUtility();
             play.image.sprite = FpsSprite(paused ? "btn_play" : "btn_pause");
         }
 
@@ -477,6 +484,12 @@ namespace ESportsClub.Club
         private bool Record(LegacyFpsMatchFrame frame, bool presentEffects = false)
         {
             int before = messages.Count;
+            if (lastPresentationRound != frame.Round)
+            {
+                audio.StopUtility();
+                mapEffects.ClearUtility();
+                lastPresentationRound = frame.Round;
+            }
             if (presentEffects)
                 mapEffects.Play(frame);
             foreach (var entry in frame.Events)
@@ -596,6 +609,7 @@ namespace ESportsClub.Club
         internal void Dispose()
         {
             CloseRoundBackground();
+            audio.Stop();
             mapEffects.Dispose();
             root.SetActive(false);
             UnityEngine.Object.Destroy(root);

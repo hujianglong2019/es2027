@@ -1,8 +1,11 @@
 #if UNITY_EDITOR || ES2027_STANDALONE_CHECK
 using System;
 using System.IO;
+using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
@@ -103,6 +106,69 @@ namespace ESportsClub.Club
                 $"The V3 replay diverged: {landings} landings and digest {trace.Hash:X16}.");
             Debug.Log($"Train V3 replay passed: {fixture.playerRounds}-{fixture.opponentRounds}, " +
                 $"{replay.FinishedTick} ticks, {landings} utility landings, digest {trace.Hash:X16}.");
+        }
+
+        internal static void CheckUtilityPresentation(string json)
+        {
+            var fixture = JsonUtility.FromJson<UtilityFixture>(json);
+            var replay = fixture.replay.Restore(fixture.seed, fixture.map);
+            var playback = replay.CreatePlayback(fixture.playerRounds, fixture.opponentRounds);
+            var map = new GameObject("FPS Utility Validation Map", typeof(RectTransform)).GetComponent<RectTransform>();
+            map.sizeDelta = new Vector2(936f, 936f);
+            var effects = new LegacyOpeningFpsMapEffects(map, playback.Battlefield);
+            try
+            {
+                int landings = 0;
+                for (int tick = 0; tick < 100 && landings < fixture.landings; tick++)
+                {
+                    effects.Advance(.25f);
+                    playback.AdvanceTick();
+                    var frame = playback.Capture();
+                    effects.Play(frame);
+                    foreach (var entry in frame.Events)
+                        if (entry.Kind == LegacyFpsMatchEventKind.UtilityLanded)
+                            landings++;
+                }
+                effects.Advance(.12f);
+                var images = map.GetComponentsInChildren<RawImage>();
+                Check(landings == fixture.landings && images.Length == 6, "Windows replay must render all six Train landings.");
+                foreach (string label in new[] { "Flashbang landing", "Smoke landing", "Grenade landing" })
+                {
+                    var image = Array.Find(images, item => item.name == label);
+                    Check(image != null && VisibleParticlePixels(image) > 12, $"Missing visible Win64 particles: {label}.");
+                }
+                effects.Clear();
+                Check(map.GetComponentsInChildren<RawImage>().Length == 0, "The Win64 overlay must clear all utility effects.");
+                Debug.Log("Train V3 presentation passed: six landings, three visible particle types and cleared overlays.");
+            }
+            finally
+            {
+                effects.Dispose();
+                Object.Destroy(map.gameObject);
+            }
+        }
+
+        public static int VisibleParticlePixels(RawImage overlay)
+        {
+            var texture = (RenderTexture)overlay.texture;
+            var pixels = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            var composite = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = composite;
+                GL.Clear(false, true, Color.clear);
+                Graphics.Blit(texture, composite, overlay.material);
+                RenderTexture.active = composite;
+                pixels.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                return pixels.GetPixels32().Count(pixel => pixel.a > 0 && pixel.r + pixel.g + pixel.b > 20);
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(composite);
+                Object.Destroy(pixels);
+            }
         }
 
         private static void Check(bool valid, string message)

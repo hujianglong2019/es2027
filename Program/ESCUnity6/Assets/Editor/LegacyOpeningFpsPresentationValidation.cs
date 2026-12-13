@@ -537,6 +537,7 @@ namespace ESportsClub.Editor
                 Click(replay.Find("Btn_Finish").GetComponent<Button>());
                 Require(page.gameObject.activeSelf && ReferenceEquals(result, league.GetFpsMatchResult(fixture)),
                     "Exiting the replay must return to the same result without another settlement.");
+                ValidateFpsUtilityPresentation(page.parent, Click);
                 Click(page.Find("Btn_Finish").GetComponent<Button>());
                 Click(BoundButton(home, "continueButton"));
                 yield return null;
@@ -595,6 +596,121 @@ namespace ESportsClub.Editor
             }
         }
 
+        private static void ValidateFpsUtilityPresentation(Transform parent, Action<Button> click)
+        {
+            var (league, result) = LegacyOpeningFpsReplayValidation.RunUtilityReplay();
+            Type viewType = typeof(LegacyOpeningPreview).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsSpectatorView");
+            object spectator = null;
+            bool disposed = false;
+            void Dispose()
+            {
+                if (disposed)
+                    return;
+                InvokeRegionalCup(spectator, "Dispose");
+                disposed = true;
+            }
+
+            spectator = Activator.CreateInstance(viewType, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { parent, league, result.Fixture, null, null, result.Seed, result.MapId,
+                    null, (Action)Dispose, result, false, null }, null);
+            try
+            {
+                var root = ((GameObject)ReadRegionalCup(spectator, "root")).transform;
+                var map = (RectTransform)root.Find("Battlefield");
+                var effects = map.Find("FPS Map Effects");
+                var mapEffects = ReadRegionalCup(spectator, "mapEffects");
+                var audio = root.Find("FPS Match Sounds");
+                Button Controller(string name) => root.Find("GameController/" + name).GetComponent<Button>();
+                void Advance(float seconds) => InvokeRegionalCup(spectator, "Advance", seconds);
+                LegacyFpsMatchFrame Frame() => (LegacyFpsMatchFrame)InvokeRegionalCup(spectator, "CaptureFrame");
+                RawImage[] Landings() => effects.GetComponentsInChildren<RawImage>()
+                    .Where(image => image.name.EndsWith(" landing", StringComparison.Ordinal)).ToArray();
+                void ToFirstLanding()
+                {
+                    for (int i = 0; i < 30 && !Frame().Events.Any(e => e.Kind == LegacyFpsMatchEventKind.UtilityLanded); i++)
+                        Advance(.25f);
+                    Require(Frame().Round == 1 && Frame().RoundTick == 19, "Replay must reach the recorded Train opening throw tick.");
+                }
+                bool AllSilent() => !audio.GetComponentsInChildren<AudioSource>(true).Any(voice => voice.isPlaying);
+
+                ToFirstLanding();
+                var first = Frame().Events.Where(e => e.Kind == LegacyFpsMatchEventKind.UtilityLanded).ToArray();
+                var images = Landings();
+                Require(first.Length == 4 && images.Length == first.Length &&
+                    images.Count(image => image.name == "Flashbang landing") == 3 &&
+                    images.Select(image => image.texture).Distinct().Count() == images.Length,
+                    "Simultaneous flash and smoke landings must each own a separate visible render target.");
+                for (int i = 0; i < first.Length; i++)
+                {
+                    Vector2 point = images[i].rectTransform.anchoredPosition;
+                    Require(!images[i].raycastTarget && Vector2.Distance(point, new Vector2(
+                        (first[i].TargetX / 40f - .5f) * map.rect.width,
+                        (first[i].TargetY / 40f - .5f) * map.rect.height)) < .01f,
+                        "The overlay position must use the recorded landing, not the thrower's waypoint.");
+                }
+                Advance(.13f);
+                Require(LegacyMirageValidation.VisibleParticlePixels(images[0]) > 12, "Flash particles must render visible pixels.");
+                Advance(.12f);
+                Advance(.25f);
+                Advance(.12f);
+                var grenade = Landings().Single(image => image.name == "Grenade landing");
+                var smoke = Landings().First(image => image.name == "Smoke landing");
+                Require(LegacyMirageValidation.VisibleParticlePixels(grenade) > 12 && LegacyMirageValidation.VisibleParticlePixels(smoke) > 12,
+                    "Grenade and smoke particles must render on the map.");
+                var flashVoice = audio.Find("Flashbang").GetComponent<AudioSource>();
+                var grenadeVoice = audio.Find("Grenade").GetComponent<AudioSource>();
+                var smokeVoice = audio.Find("Smoke").GetComponent<AudioSource>();
+                Require(flashVoice.clip.name == "flashbang_explode1" && grenadeVoice.clip.name == "explode4" &&
+                    smokeVoice.clip.name == "sg_explode" && Mathf.Approximately(smokeVoice.volume * 2, flashVoice.volume) &&
+                    Mathf.Approximately(grenadeVoice.volume, flashVoice.volume), "Use the three released sound bindings and relative volumes.");
+
+                var play = Controller("Btn_Play");
+                click(play);
+                Advance(5.1f);
+                Require(Landings().Length == 6 && Frame().RoundTick == 21 &&
+                    !flashVoice.isPlaying && !grenadeVoice.isPlaying && !smokeVoice.isPlaying,
+                    $"Pause must freeze the tick and particle lifetime and stop utility audio. Active={Landings().Length}, " +
+                    $"tick={Frame().RoundTick}, flash={flashVoice.isPlaying}, grenade={grenadeVoice.isPlaying}, smoke={smokeVoice.isPlaying}.");
+                click(play);
+                InvokeRegionalCup(mapEffects, "Advance", 1f);
+                Require(Landings().Length == 2 && Landings().All(image => image.name == "Smoke landing"),
+                    "Short effects must expire while smoke continues.");
+                InvokeRegionalCup(mapEffects, "Advance", 5f);
+                Require(Landings().Length == 0, "Smoke must expire without blocking the round.");
+
+                var speed = Controller("Btn_PlaySpeed");
+                click(speed);
+                Require(AllSilent(), "Switching playback speed must stop the utility voices.");
+                click(Controller("Btn_LastRound"));
+                click(play);
+                for (int i = 0; i < 12; i++) Advance(.25f);
+                Require(Frame().RoundTick >= 21 && Landings().Length == 0 && AllSilent(),
+                    "Fast playback must cross the same throw events silently and without particles.");
+                for (int speedStep = 0; speedStep < 3; speedStep++) click(speed);
+                Require(speed.GetComponentInChildren<Text>().text == "X1", "Playback must return to normal speed.");
+                click(Controller("Btn_LastRound"));
+                click(play);
+                ToFirstLanding();
+                Require(Landings().Length == 4, "A subsequent normal replay must render a single set of four landings.");
+                click(Controller("Btn_NextRound"));
+                Advance(.25f);
+                Require(Landings().Length == 0 && AllSilent(),
+                    "Jumping across the rest of the utility events must clear the effects and audio.");
+                click(Controller("Btn_LastRound"));
+                click(play);
+                ToFirstLanding();
+                var textures = Landings().Select(image => (RenderTexture)image.texture).ToArray();
+                click(root.Find("Btn_Finish").GetComponent<Button>());
+                Require(disposed && !root.gameObject.activeSelf && textures.All(texture => !texture.IsCreated()) && AllSilent(),
+                    "Replay exit must stop utility audio and release each render texture immediately.");
+                Debug.Log("FPS utility presentation passed: six recorded landings, three visible particle types, four simultaneous effects and replay lifecycle.");
+            }
+            finally
+            {
+                Dispose();
+            }
+        }
+
         private static void ValidateFpsExplosionTexture(object spectator, Transform effects, LegacyFpsMatchInput input)
         {
             LegacyFpsMatchFrame exploded = null;
@@ -621,26 +737,8 @@ namespace ESportsClub.Editor
             Require(c4?.texture is RenderTexture && !c4.raycastTarget &&
                 prefab.GetComponentsInChildren<ParticleSystem>(true).Length == 5,
                 "An actual C4 explosion must use the original five-system particle prefab and its isolated map texture.");
-            var texture = (RenderTexture)c4.texture;
-            var pixels = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
-            var composite = RenderTexture.GetTemporary(texture.width, texture.height, 0, RenderTextureFormat.ARGB32);
-            var previous = RenderTexture.active;
-            try
-            {
-                RenderTexture.active = composite;
-                GL.Clear(false, true, Color.clear);
-                Graphics.Blit(texture, composite, c4.material);
-                RenderTexture.active = composite;
-                pixels.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
-                Require(pixels.GetPixels32().Count(pixel => pixel.a > 0 && pixel.r + pixel.g + pixel.b > 20) > 12,
-                    "The original explosion must write visible particle pixels into the map overlay.");
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(composite);
-                Object.Destroy(pixels);
-            }
+            Require(LegacyMirageValidation.VisibleParticlePixels(c4) > 12,
+                "The original explosion must write visible particle pixels into the map overlay.");
             InvokeRegionalCup(mapEffects, "Clear");
             Require(!c4.gameObject.activeSelf, "An FPS seek, acceleration or match exit must clear the active explosion.");
             Debug.Log("FPS map effects verified original CT/T trajectories and a real C4 explosion GPU texture.");

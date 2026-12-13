@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -17,13 +18,11 @@ namespace ESportsClub.Club
         private readonly float[,] shotTimes = new float[2, 5];
         private readonly RectTransform effects;
         private readonly Sprite trajectory;
-        private GameObject particleStage, explosion;
-        private RawImage explosionImage;
-        private ParticleSystem particles;
+        private readonly List<ParticleEffect> utilityEffects = new();
+        private GameObject particleStage;
         private Camera camera;
-        private RenderTexture shadow, lit;
-        private Material composite;
-        private float explosionTime;
+        private ParticleEffect c4;
+        private int nextParticleSlot;
 
         internal LegacyOpeningFpsMapEffects(RectTransform map, LegacyFpsBattlefield battlefield)
         {
@@ -37,7 +36,7 @@ namespace ESportsClub.Club
             trajectory = Resources.Load<Sprite>(Assets + "trajectory");
         }
 
-        internal bool HoldingRound => explosionTime > ExplosionDuration - 1f;
+        internal bool HoldingRound => c4 != null && c4.Remaining > ExplosionDuration - 1f;
 
         internal void Play(LegacyFpsMatchFrame frame)
         {
@@ -47,6 +46,8 @@ namespace ESportsClub.Club
                     ShowShot(entry, (entry.Side == 0) == frame.FirstOnDefense);
                 else if (entry.Kind == LegacyFpsMatchEventKind.BombExploded)
                     ShowExplosion(entry);
+                else if (entry.Kind == LegacyFpsMatchEventKind.UtilityLanded)
+                    ShowUtility(entry);
             }
         }
 
@@ -92,68 +93,74 @@ namespace ESportsClub.Club
 
         private void ShowExplosion(LegacyFpsMatchEvent entry)
         {
-            if (particleStage == null && !CreateExplosion())
-                return;
-            explosion.SetActive(true);
-            particles.Simulate(0f, withChildren: true, restart: true, fixedTimeStep: false);
-            explosionImage.rectTransform.anchoredPosition = Position(new Vector2(entry.X, entry.Y));
-            explosionImage.gameObject.SetActive(true);
-            explosionTime = ExplosionDuration;
-            RenderExplosion();
+            c4 ??= CreateEffect("c4_explosion", "C4 Explosion");
+            c4?.Show(this, Position(new Vector2(entry.X, entry.Y)), ExplosionDuration);
         }
 
-        private bool CreateExplosion()
+        private void ShowUtility(LegacyFpsMatchEvent entry)
+        {
+            var settings = entry.Utility switch
+            {
+                LegacyFpsUtility.Flashbang => (asset: "flashbang_landing", label: "Flashbang landing", duration: 1f),
+                LegacyFpsUtility.Grenade => (asset: "grenade_landing", label: "Grenade landing", duration: 1f),
+                LegacyFpsUtility.Smoke => (asset: "smoke_landing", label: "Smoke landing", duration: 5f),
+                _ => default
+            };
+            if (settings.asset == null)
+                return;
+
+            var effect = utilityEffects.Find(item => item.Asset == settings.asset && item.Remaining <= 0);
+            if (effect == null)
+            {
+                effect = CreateEffect(settings.asset, settings.label);
+                if (effect == null)
+                    return;
+                utilityEffects.Add(effect);
+            }
+            effect.Show(this, Position(new Vector2(entry.TargetX, entry.TargetY)), settings.duration);
+        }
+
+        private ParticleEffect CreateEffect(string asset, string label)
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
-                return false;
-            var prefab = Resources.Load<GameObject>(Assets + "c4_explosion");
+                return null;
+            var prefab = Resources.Load<GameObject>(Assets + asset);
             var shader = Resources.Load<Shader>(Assets + "c4_composite");
             if (prefab == null || shader == null || !shader.isSupported)
-                return false;
-            particleStage = new GameObject("FPS C4 Particle Stage");
-            particleStage.transform.position = new Vector3(1000f, 1000f, 1000f);
-            explosion = Object.Instantiate(prefab, particleStage.transform, false);
-            particles = explosion.GetComponent<ParticleSystem>();
-            uint seed = 1;
-            foreach (var system in explosion.GetComponentsInChildren<ParticleSystem>(true))
+                return null;
+
+            if (particleStage == null)
             {
-                var main = system.main;
-                main.playOnAwake = false;
-                system.useAutoRandomSeed = false;
-                system.randomSeed = seed++;
+                particleStage = new GameObject("FPS Particle Stage");
+                particleStage.transform.position = new Vector3(1000f, 1000f, 1000f);
+                camera = new GameObject("Particle Camera", typeof(Camera)).GetComponent<Camera>();
+                camera.transform.SetParent(particleStage.transform, false);
+                camera.enabled = false;
+                camera.cullingMask = 1 << ParticleLayer;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.orthographic = true;
+                camera.orthographicSize = 8f;
             }
-            camera = new GameObject("Particle Camera", typeof(Camera)).GetComponent<Camera>();
-            camera.transform.SetParent(particleStage.transform, false);
-            camera.transform.localPosition = new Vector3(0f, 0f, -24f);
-            camera.enabled = false;
-            camera.cullingMask = 1 << ParticleLayer;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.orthographic = true;
-            camera.orthographicSize = 8f;
-            var format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
-                ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
-            shadow = new RenderTexture(256, 256, 0, format);
-            lit = new RenderTexture(256, 256, 0, format);
-            composite = new Material(shader);
-            composite.SetTexture("_WhiteTex", lit);
-            explosionImage = Graphic<RawImage>("C4 Explosion");
-            explosionImage.rectTransform.sizeDelta = Vector2.one * (16f * map.rect.width / 40f);
-            explosionImage.texture = shadow;
-            explosionImage.material = composite;
-            return true;
+
+            var source = Object.Instantiate(prefab, particleStage.transform, false);
+            // Keep each particle system outside the camera frustum for the other landings.
+            source.transform.localPosition = new Vector3(nextParticleSlot++ * 32f, 0f, 0f);
+            var overlay = Graphic<RawImage>(label);
+            overlay.rectTransform.sizeDelta = Vector2.one * (16f * map.rect.width / 40f);
+            return new ParticleEffect(asset, source, overlay, shader);
         }
 
-        private void RenderExplosion()
+        private void Render(ParticleEffect effect)
         {
-            // Unity 5 particle materials write RGB only. The white/black difference recovers
-            // coverage for the UI blend while keeping the original additive flash and sparks.
+            // Preserve coverage for both additive and alpha-blended legacy particle materials.
             var active = RenderTexture.active;
             try
             {
-                camera.targetTexture = shadow;
+                camera.transform.localPosition = effect.Source.transform.localPosition + new Vector3(0f, 0f, -24f);
+                camera.targetTexture = effect.Dark;
                 camera.backgroundColor = Color.black;
                 camera.Render();
-                camera.targetTexture = lit;
+                camera.targetTexture = effect.Light;
                 camera.backgroundColor = Color.white;
                 camera.Render();
             }
@@ -175,17 +182,9 @@ namespace ESportsClub.Club
                     if (shotTimes[side, slot] <= 0)
                         shots[side, slot].gameObject.SetActive(false);
                 }
-            if (explosionTime <= 0 || seconds <= 0)
-                return;
-            explosionTime -= seconds;
-            if (explosionTime <= 0)
-            {
-                explosionImage.gameObject.SetActive(false);
-                explosion.SetActive(false);
-                return;
-            }
-            particles.Simulate(seconds, withChildren: true, restart: false, fixedTimeStep: false);
-            RenderExplosion();
+            c4?.Advance(this, seconds);
+            foreach (var effect in utilityEffects)
+                effect.Advance(this, seconds);
         }
 
         internal void Clear()
@@ -194,26 +193,109 @@ namespace ESportsClub.Club
                 if (shot != null)
                     shot.gameObject.SetActive(false);
             System.Array.Clear(shotTimes, 0, shotTimes.Length);
-            if (explosionImage != null)
-            {
-                explosionImage.gameObject.SetActive(false);
-                explosion.SetActive(false);
-                explosionTime = 0;
-            }
+            c4?.Clear();
+            ClearUtility();
+        }
+
+        internal void ClearUtility()
+        {
+            foreach (var effect in utilityEffects)
+                effect.Clear();
         }
 
         internal void Dispose()
         {
-            if (particleStage == null)
-                return;
-            explosionImage.texture = null;
-            explosionImage.material = null;
-            Object.Destroy(particleStage);
-            shadow.Release();
-            lit.Release();
-            Object.Destroy(shadow);
-            Object.Destroy(lit);
-            Object.Destroy(composite);
+            Clear();
+            c4?.Dispose();
+            c4 = null;
+            foreach (var effect in utilityEffects)
+                effect.Dispose();
+            utilityEffects.Clear();
+            if (particleStage != null)
+            {
+                particleStage.SetActive(false);
+                Object.Destroy(particleStage);
+                particleStage = null;
+            }
+        }
+
+        private sealed class ParticleEffect
+        {
+            internal string Asset { get; }
+            internal GameObject Source { get; }
+            internal RenderTexture Dark { get; }
+            internal RenderTexture Light { get; }
+            internal float Remaining { get; private set; }
+            private readonly RawImage overlay;
+            private readonly ParticleSystem particles;
+            private readonly Material composite;
+
+            internal ParticleEffect(string asset, GameObject source, RawImage overlay, Shader shader)
+            {
+                Asset = asset;
+                Source = source;
+                this.overlay = overlay;
+                particles = source.GetComponent<ParticleSystem>();
+                uint seed = 1;
+                foreach (var system in source.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    var main = system.main;
+                    main.playOnAwake = false;
+                    system.useAutoRandomSeed = false;
+                    system.randomSeed = seed++;
+                }
+                var format = SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf)
+                    ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32;
+                Dark = new RenderTexture(256, 256, 0, format);
+                Light = new RenderTexture(256, 256, 0, format);
+                composite = new Material(shader);
+                composite.SetTexture("_WhiteTex", Light);
+                overlay.texture = Dark;
+                overlay.material = composite;
+                Clear();
+            }
+
+            internal void Show(LegacyOpeningFpsMapEffects host, Vector2 position, float duration)
+            {
+                Remaining = duration;
+                Source.SetActive(true);
+                particles.Simulate(0f, withChildren: true, restart: true, fixedTimeStep: false);
+                overlay.rectTransform.anchoredPosition = position;
+                overlay.gameObject.SetActive(true);
+                host.Render(this);
+            }
+
+            internal void Advance(LegacyOpeningFpsMapEffects host, float seconds)
+            {
+                if (Remaining <= 0 || seconds <= 0)
+                    return;
+                Remaining -= seconds;
+                if (Remaining <= 0)
+                {
+                    Clear();
+                    return;
+                }
+                particles.Simulate(seconds, withChildren: true, restart: false, fixedTimeStep: false);
+                host.Render(this);
+            }
+
+            internal void Clear()
+            {
+                Remaining = 0;
+                Source.SetActive(false);
+                overlay.gameObject.SetActive(false);
+            }
+
+            internal void Dispose()
+            {
+                overlay.texture = null;
+                overlay.material = null;
+                Dark.Release();
+                Light.Release();
+                Object.Destroy(Dark);
+                Object.Destroy(Light);
+                Object.Destroy(composite);
+            }
         }
     }
 }

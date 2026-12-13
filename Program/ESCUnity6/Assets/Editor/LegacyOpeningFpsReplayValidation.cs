@@ -351,7 +351,7 @@ namespace ESportsClub.Editor
             Debug.Log($"FPS tactic data validated: {expected.Sum(map => map.Count)} throw destinations across five original maps.");
         }
 
-        private static void RunUtilityReplay()
+        internal static (LegacyOpeningLeague League, LegacyOpeningFpsMatchResult Result) RunUtilityReplay()
         {
             const int seed = 102729, mapId = 4, route = 1;
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
@@ -444,6 +444,7 @@ namespace ESportsClub.Editor
             LegacyMirageValidation.CheckUtilityArchive(archive, directory == null ? null : System.IO.Path.Combine(directory, "train-v3-frames.txt"));
             if (directory != null)
                 System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "train-v3-utility.json"), archive);
+            return (loaded, result);
         }
 
         private static HashSet<(int, int, int, int, int, int)> ReadUtilityWaypoints(object tactic)
