@@ -213,6 +213,37 @@ namespace ESportsClub.Club
             return true;
         }
 
+        internal GroupStage RestoreGroupStage(int[] saved, int playerTeamId, IReadOnlyCollection<int> roster,
+            IReadOnlyDictionary<int, IReadOnlyList<int>> leagueRanks)
+        {
+            if (saved == null || saved.Length != groups.Sum(group => group.Seeds.Length) ||
+                saved.Distinct().Count() != saved.Length || saved.Any(team => !roster.Contains(team)))
+                throw new InvalidDataException("Invalid saved world cup entrants.");
+            int offset = 0;
+            var entrants = new int[groups.Length][];
+            bool playerQualified = false;
+            for (int groupIndex = 0; groupIndex < groups.Length; groupIndex++)
+            {
+                var seeds = groups[groupIndex].Seeds;
+                entrants[groupIndex] = new int[seeds.Length];
+                for (int slot = 0; slot < seeds.Length; slot++)
+                {
+                    int team = saved[offset++];
+                    var seed = seeds[slot];
+                    if (seed.Source == Source.LeagueRank)
+                    {
+                        if (!leagueRanks.TryGetValue(seed.Pool, out var registered) || !registered.Contains(team))
+                            throw new InvalidDataException("A saved world cup entrant was not registered in its qualifying division.");
+                        playerQualified |= team == playerTeamId;
+                    }
+                    else if (team == playerTeamId)
+                        throw new InvalidDataException("The player cannot enter via the world cup wildcard.");
+                    entrants[groupIndex][slot] = team;
+                }
+            }
+            return new GroupStage(this, entrants, playerQualified);
+        }
+
         public sealed class GroupStage
         {
             private readonly LegacyOpeningWorldCup cup;

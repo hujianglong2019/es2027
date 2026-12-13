@@ -270,7 +270,9 @@ namespace ESportsClub.Club
                 OpenEmail();
                 return;
             }
-            if (league.NeedsStartingPlayers)
+            bool needsPlayers = league.NeedsStartingPlayers;
+            if (needsPlayers && (league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null ||
+                league.Recruitment.Market(currentDate).Count != 0))
             {
                 OpenRecruitment();
                 return;
@@ -299,7 +301,8 @@ namespace ESportsClub.Club
                 : league.End2018CalendarDate;
             if (currentDate.Year == finalsEnd.Year && currentDate >= regularEnd && currentDate < finalsEnd && finalsEnd < milestone)
                 milestone = finalsEnd;
-            var target = nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
+            var target = needsPlayers && currentDate < milestone ? currentDate.AddDays(1) :
+                nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
             advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
 
@@ -311,50 +314,7 @@ namespace ESportsClub.Club
                 yield return delay;
                 DateTime previousDay = currentDate;
                 SetDate(previousDay.AddDays(1));
-                bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
-                if (!isFps)
-                    league.CupRegistration.ProcessDay(currentDate);
-                league.AdvanceAiMatchesThrough(currentDate);
-                if (!isFps)
-                {
-                    league.AdvancePromotionThrough(currentDate);
-                    league.AdvanceWinterPromotionThrough(currentDate);
-                    league.AdvanceOpeningCupThrough(currentDate);
-                    league.AdvanceWorldCupRewardsThrough(currentDate);
-                }
-                else if (currentDate >= league.RegularSeasonEndDate)
-                    league.AdvancePromotionThrough(currentDate);
-                league.AdvanceLeagueResultMail(currentDate);
-                league.AdvanceRetirements(currentDate);
-                league.MatchMail.AdvanceThrough(currentDate);
-                league.Publicity.Advance(currentDate);
-                league.AdvanceLeagueSponsors(currentDate);
-                league.IssueLeagueSponsorOffer(currentDate);
-                if (!isFps && (currentDate.Day == 1 || currentDate.Month == 1))
-                    league.CupSponsors.ProcessCalendarDay(currentDate);
-                league.Construction.AdvanceThrough(currentDate);
-                league.FacilityMaintenance.ProcessDay(currentDate);
-                league.StaffRecruitment.AdvanceThrough(currentDate);
-                league.StaffRecruitment.AdvanceStaffUnlocks(currentDate);
-                league.Scouting.AdvanceSeek(currentDate);
-                league.Training.AdvanceThrough(currentDate);
-                league.Payroll.ProcessDay(currentDate);
-                league.ProcessContractDepartures(currentDate);
-                league.AdvanceOutgoingSales(currentDate);
-                league.Endorsements.Advance(currentDate);
-                league.AdvanceAiReserveDeals(currentDate);
-                league.BackfillAiTransferReserves(currentDate);
-                league.CheckAiRetirementRequests(currentDate);
-                if (!isFps)
-                    league.ProcessWinterTransferWindow(currentDate);
-                league.TeamRelations.AdvanceThrough(currentDate);
-                if (!isFps)
-                {
-                    league.MemberEvents.AdvanceThrough(currentDate);
-                    league.Communication.AdvanceThrough(currentDate);
-                    league.MobaResearch.AdvanceThrough(currentDate);
-                }
-                league.FinanceLedger.CheckForBankruptcy(currentDate);
+                league.AdvanceManagementDay(currentDate);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 CalendarDayAdvanced?.Invoke(previousDay, currentDate);

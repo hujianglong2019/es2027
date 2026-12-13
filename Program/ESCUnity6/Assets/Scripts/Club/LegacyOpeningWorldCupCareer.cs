@@ -349,9 +349,6 @@ namespace ESportsClub.Club
 
                 internal void Load(Saved saved)
                 {
-                    if (saved.participants == null ||
-                        !groups.Participants.SelectMany(group => group).SequenceEqual(saved.participants))
-                        throw new InvalidDataException("The saved world cup no longer matches its qualifying tables.");
                     foreach (var result in saved.results ?? Array.Empty<LegacyOpeningAiMatchResult.Saved>())
                         if (!restoredAi.TryAdd(result.matchId, result))
                             throw new InvalidDataException("Duplicate saved world cup match.");
@@ -452,13 +449,23 @@ namespace ESportsClub.Club
                     ? league.GetTopRoster().Teams.Concat(league.worldAiDivisions.Values.Where(division => division.Config.Level == 4)
                         .SelectMany(division => division.Teams)).ToArray()
                     : league.GetWorldMobaTeams();
-                var random = new LegacyMobaRandom(unchecked((league.gameSeed ^ definition.Id ^ definition.FirstMatch.Year) & int.MaxValue));
-                if (!definition.TryCreateGroupStage(definition.QualificationDate, ranks, league.PlayerTeam.Id,
-                    roster.Select(team => team.Id).ToArray(), random, out var groups))
-                    return null;
+                int[] teamIds = roster.Select(team => team.Id).ToArray();
+                Cup.GroupStage groups;
+                if (pending.TryGetValue(key, out var saved))
+                    groups = definition.RestoreGroupStage(saved.participants, league.PlayerTeam.Id, teamIds, ranks);
+                else
+                {
+                    var random = new LegacyMobaRandom(unchecked((league.gameSeed ^ definition.Id ^ definition.FirstMatch.Year) & int.MaxValue));
+                    if (!definition.TryCreateGroupStage(definition.QualificationDate, ranks, league.PlayerTeam.Id,
+                        teamIds, random, out groups))
+                        return null;
+                }
                 edition = new Edition(league, definition, groups, standings, roster);
-                if (pending.Remove(key, out var saved))
+                if (saved != null)
+                {
                     edition.Load(saved);
+                    pending.Remove(key);
+                }
                 editions.Add(key, edition);
                 return edition;
             }
