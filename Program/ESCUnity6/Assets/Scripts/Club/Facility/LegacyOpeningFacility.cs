@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ESportsClub.Club
@@ -11,7 +12,8 @@ namespace ESportsClub.Club
         private static readonly Vector3 CameraOrigin = new(-28.3877f, 36.802661f, 16.286533f);
         private static readonly Quaternion CameraRotation = new(0.17829888f, 0.81966186f, -0.35169145f, 0.4155444f);
 
-        [SerializeField] private Transform _trainingRoom, _bedRoom, _entertainmentRoom;
+        [SerializeField] private Transform _trainingRoom, _bedRoom, _entertainmentRoom, _diningRoom;
+        [SerializeField] private Transform _gym, _healthCenter, _mediaRoom, _peripheralProducts;
         [SerializeField] private float _initOrthographicSize, _minOrthographicSize, _maxOrthographicSize;
 
         private Camera facilityCamera;
@@ -20,12 +22,10 @@ namespace ESportsClub.Club
         private Vector2 pan;
         private Vector2 dragStart, panStart;
         private bool dragging;
-        private GameObject bedRoom, entertainmentRoom;
+        private readonly Dictionary<string, int> displayed = new(StringComparer.Ordinal);
 
         internal void Show(Camera camera, Func<bool> modalOpen)
         {
-            MountRoom(_trainingRoom, "TrainingRoom");
-
             facilityCamera = camera;
             blocksInput = modalOpen;
             zoom = _initOrthographicSize;
@@ -36,31 +36,40 @@ namespace ESportsClub.Club
             gameObject.SetActive(true);
         }
 
-        internal void RefreshOpeningRooms(int bedRoomLevel, int entertainmentRoomLevel)
+        internal void RefreshRooms(LegacyOpeningConstruction construction, int baseLevel)
         {
-            if (bedRoomLevel > 0 && bedRoom == null)
-                bedRoom = MountRoom(_bedRoom, "BedRoom");
-            if (entertainmentRoomLevel > 0 && entertainmentRoom == null)
-                entertainmentRoom = MountRoom(_entertainmentRoom, "EntertainmentRoom");
-        }
+            ShowRoom("TrainingRoom", "TrainingRoom", _trainingRoom);
+            ShowRoom("BedRoom", "BedRoom", _bedRoom);
+            ShowRoom("EntertainmentRoom", "EntertainmentRoom", _entertainmentRoom);
+            ShowRoom("DiningRoom", "DiningRoom", _diningRoom);
+            ShowRoom("Gym", "GYMRoom", _gym);
+            ShowRoom("HealthCenter", "HealthCenterRoom", _healthCenter);
+            ShowRoom("Media", "MediaRoom", _mediaRoom);
+            ShowRoom("PeripheralProducts", "PeripheralProductsRoom", _peripheralProducts);
 
-        private static GameObject MountRoom(Transform attachment, string name)
-        {
-            string path = $"{OpeningRoomRoot}{name}/Level1/{name}1";
-            var prefab = Resources.Load<GameObject>(path);
-            if (prefab == null || attachment == null)
-                throw new InvalidOperationException($"The original room or its building attachment is missing: {path}.");
-
-            foreach (Transform placeholder in attachment)
+            void ShowRoom(string id, string resource, Transform attachment)
             {
-                placeholder.gameObject.SetActive(false);
-                Destroy(placeholder.gameObject);
+                int requested = construction.GetLevel(id);
+                if (attachment == null || requested <= 0 || displayed.GetValueOrDefault(id) == requested)
+                    return;
+                for (int level = requested; level > 0; level--)
+                {
+                    var prefab = Resources.Load<GameObject>($"{OpeningRoomRoot}{resource}/Level{baseLevel}/{resource}{level}");
+                    if (prefab == null)
+                        continue;
+                    foreach (Transform placeholder in attachment)
+                    {
+                        placeholder.gameObject.SetActive(false);
+                        Destroy(placeholder.gameObject);
+                    }
+                    var room = Instantiate(prefab, attachment, false);
+                    room.name = prefab.name;
+                    room.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    room.transform.localScale = Vector3.one;
+                    displayed[id] = requested;
+                    return;
+                }
             }
-            var room = Instantiate(prefab, attachment, false);
-            room.name = prefab.name;
-            room.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            room.transform.localScale = Vector3.one;
-            return room;
         }
 
         private void LateUpdate()

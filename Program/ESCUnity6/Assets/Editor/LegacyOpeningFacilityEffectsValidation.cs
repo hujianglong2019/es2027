@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Linq;
 using ESportsClub.Club;
 using UnityEditor;
@@ -10,10 +11,98 @@ namespace ESportsClub.Editor
     {
         [MenuItem("Tools/ESports Club/Validate Recovery and Dining Room Effects")]
         public static void Run() => LegacyOpeningRegularSeasonValidation.ValidateRecoveryAndDiningRoom();
+        [MenuItem("Tools/ESports Club/Validate Facility Model Assets")]
+        public static void RunScenes() => LegacyOpeningRegularSeasonValidation.ValidateFacilityModelAssets();
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        internal static IEnumerator ValidateFacilityUpgradeInHome()
+        {
+            var preview = UnityEngine.Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            var league = CreateLeague();
+            var field = typeof(LegacyOpeningPreview).GetField("league", Internal);
+            field.SetValue(preview, league);
+            InvokeRegionalCup(preview, "OpenHome", league.OpeningDate);
+            var before = (LegacyOpeningFacility)ReadRegionalCup(preview, "facility");
+            yield return null;
+            Require(before != null && HasRoom(before, "TrainingRoom1"), "The opening home should mount its original training room.");
+            DateTime day = new DateTime(2017, 3, 15);
+            BuildTreatmentFacility(league, day);
+            var upgraded = (LegacyOpeningFacility)ReadRegionalCup(preview, "facility");
+            yield return null;
+            Require(upgraded != null && upgraded != before && upgraded.name.StartsWith("BuildLevel3", StringComparison.Ordinal) &&
+                HasRoom(upgraded, "TrainingRoom1") && HasRoom(upgraded, "HealthCenterRoom1") && HasRoom(upgraded, "DiningRoom1"),
+                "Construction completion should switch the actual home and mount the level-three room models.");
+            var construction = ReadRegionalCup(league, "Construction");
+            Require((bool)InvokeRegionalCup(construction, "TryOrder", "TrainingRoom", day), "The room must support an actual level-two upgrade.");
+            var active = ReadRegionalCup(construction, "Active");
+            day = (DateTime)ReadRegionalCup(active, "CompletionDay");
+            InvokeRegionalCup(construction, "AdvanceThrough", day);
+            yield return null;
+            Require(HasRoom(upgraded, "TrainingRoom2") && !HasRoom(upgraded, "TrainingRoom1"),
+                "An upgraded room must replace its old live variant in the same building.");
+
+            var (restored, _) = Reload(league, day);
+            InvokeRegionalCup(preview, "ReleaseHome");
+            field.SetValue(preview, restored);
+            InvokeRegionalCup(preview, "OpenHome", day);
+            yield return null;
+            var reopened = (LegacyOpeningFacility)ReadRegionalCup(preview, "facility");
+            var camera = (Camera)ReadRegionalCup(preview, "facilityCamera");
+            Require(reopened != upgraded && HasRoom(reopened, "TrainingRoom2") && HasRoom(reopened, "HealthCenterRoom1") &&
+                Mathf.Approximately(camera.orthographicSize, 13f) && camera.cullingMask == 1536,
+                "The saved facility rooms and original level-three camera must reopen.");
+            Debug.Log("Facility home upgrade Play Mode passed: native construction, base and room swaps, camera and replayed save.");
+
+            static bool HasRoom(LegacyOpeningFacility facility, string name) =>
+                facility.GetComponentsInChildren<Transform>(false).Any(item => item.name == name);
+        }
+
+        internal static void ValidateFacilityModelAssets()
+        {
+            string[] names = { "TrainingRoom", "BedRoom", "EntertainmentRoom", "DiningRoom", "PeripheralProductsRoom",
+                "GYMRoom", "HealthCenterRoom", "MediaRoom" };
+            int count = 0;
+            for (int level = 1; level <= 3; level++)
+            {
+                string basePath = level == 1 ? "Assets/Content/Facility/BuildLevel1.prefab" :
+                    $"Assets/Resources/Build/Facility/Levels/BuildLevel{level}.prefab";
+                var facility = AssetDatabase.LoadAssetAtPath<GameObject>(basePath);
+                Require(facility != null && facility.GetComponent<LegacyOpeningFacility>() != null,
+                    $"The original level {level} should load as the manager facility.");
+                ValidateRenderers(facility, basePath);
+                foreach (string name in names.Take(level == 1 ? 3 : level == 2 ? 5 : 8))
+                    for (int roomLevel = 1; roomLevel <= 5; roomLevel++)
+                    {
+                        string path = $"Build/Facility/SceneUnit/{name}/Level{level}/{name}{roomLevel}";
+                        var room = Resources.Load<GameObject>(path);
+                        Require(room != null && room.GetComponentsInChildren<MeshRenderer>(true).Length > 0,
+                            $"The original authored room should load at {path}.");
+                        ValidateRenderers(room, path);
+                        count++;
+                    }
+            }
+            Debug.Log($"Original facility model assets validated: three bases and {count} room variants.");
+
+            static void ValidateRenderers(GameObject asset, string path)
+            {
+                Require(asset.GetComponentsInChildren<Transform>(true).All(node => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(node.gameObject) == 0),
+                    $"No original component should reference a missing script under {path}.");
+                foreach (var mesh in asset.GetComponentsInChildren<MeshFilter>(true))
+                    Require(mesh.sharedMesh != null, $"Missing {mesh.name} mesh under {path}.");
+                foreach (var renderer in asset.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                    Require(renderer.sharedMesh != null && renderer.rootBone != null, $"Missing {renderer.name} rig under {path}.");
+                foreach (var renderer in asset.GetComponentsInChildren<Renderer>(true).Where(item => item is not ParticleSystemRenderer))
+                    Require(renderer.sharedMaterials.All(material => material != null && material.shader != null && material.shader.isSupported),
+                        $"Missing or unsupported {renderer.name} material under {path}: " +
+                        string.Join(", ", renderer.sharedMaterials.Select(material => material == null ? "<null>" : material.shader?.name)));
+                foreach (var sprite in asset.GetComponentsInChildren<SpriteRenderer>(true))
+                    if (sprite.GetComponent<LegacyTrainingComputerScreen>() != null)
+                        Require(sprite.sprite != null, $"The training monitor must retain its original first sprite under {path}.");
+            }
+        }
+
         internal static void ValidateRecoveryAndDiningRoom()
         {
             var league = CreateLeague();

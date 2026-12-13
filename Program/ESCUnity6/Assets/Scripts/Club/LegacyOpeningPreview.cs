@@ -33,6 +33,7 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyOpeningHomeView home;
         private LegacyOpeningFacility facility;
+        private int visibleBaseLevel;
         private LegacyOpeningSave save;
         private LegacyOpeningCareerLibrary careerLibrary;
         private LegacyOpeningTitleSaves managerSaveDialog;
@@ -518,8 +519,6 @@ namespace ESportsClub.Club
         private void OpenHome(DateTime day)
         {
             home = Instantiate(homePrefab, transform, false);
-            facility = Instantiate(facilityPrefab);
-            facility.Show(facilityCamera, () => home.HasOpenPanel);
             if (hasMatchRunnerOverride)
                 home.SetMobaMatchRunner(matchRunner);
             else
@@ -569,6 +568,7 @@ namespace ESportsClub.Club
             }
             home = null;
             facility = null;
+            visibleBaseLevel = 0;
             league = null;
             ActivateSaveSlot(null, null);
             autoSaveSchedule = null;
@@ -577,7 +577,23 @@ namespace ESportsClub.Club
         private void RefreshFacilityRooms()
         {
             var construction = league.Construction;
-            facility.RefreshOpeningRooms(construction.GetLevel("BedRoom"), construction.GetLevel("EntertainmentRoom"));
+            int level = construction.GetLevel(LegacyOpeningFacilityCatalog.Home);
+            if (facility == null || visibleBaseLevel != level)
+            {
+                var template = level == 1 ? facilityPrefab :
+                    Resources.Load<LegacyOpeningFacility>($"Build/Facility/Levels/BuildLevel{level}");
+                if (template == null)
+                    throw new InvalidOperationException($"Missing the original facility view for level {level}.");
+                if (facility != null)
+                {
+                    facility.gameObject.SetActive(false);
+                    Destroy(facility.gameObject);
+                }
+                facility = Instantiate(template);
+                facility.Show(facilityCamera, () => home.HasOpenPanel);
+                visibleBaseLevel = level;
+            }
+            facility.RefreshRooms(construction, level);
         }
 
         private void OpenPlayerEditor(int index)

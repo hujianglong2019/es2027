@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, PracticeSettlement, PromotedSummer2017, PromotedSpring2018 }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018 }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -118,6 +118,8 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate Original MOBA Spectator")]
         public static void RunMobaSpectator() => EnterValidation(Scope.MobaSpectator);
+
+        public static void RunFacilityUpgrade() => EnterValidation(Scope.FacilityUpgrade);
 
         [MenuItem("Tools/ESports Club/Validate Original Match Mail")]
         public static void RunMatchMail() => EnterValidation(Scope.MatchMail);
@@ -237,6 +239,7 @@ namespace ESportsClub.Editor
                         Scope.FpsMatchMail => LegacyOpeningRegularSeasonValidation.ValidateFpsMatchMail(),
                         Scope.PracticeSettlement => LegacyOpeningRegularSeasonValidation.ValidatePracticeSettlement(),
                         Scope.OriginalFrontend => LegacyOpeningRegularSeasonValidation.ValidateOriginalFrontend(),
+                        Scope.FacilityUpgrade => LegacyOpeningRegularSeasonValidation.ValidateFacilityUpgradeInHome(),
                         _ => ValidateMatchesAndSeason()
                     };
                 }

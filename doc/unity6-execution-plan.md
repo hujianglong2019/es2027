@@ -68,8 +68,8 @@ B6 待继续做[常规包桌面验收](unity6-jun24-candidate.md#发布前剩余
   Steam Build 3483620 的 `EMMatch.EndPlayerMatch` 在单局结束时扣体力、发经验。`UIEmailContentGameResult.OnClickConfirm` 在整场结果确认时入账、增加信用和选手粉丝。当前 MOBA 和 FPS 已通过现有赛果保存单局体力与经验，记录首次入库的实际变化。801 已保存整场收入、胜场奖金、信用币和选手粉丝，确认后应用。球队总粉丝由注册成员汇总。详见[经理模式单局结算](modules/player-development.md#经理模式单局结算)与[比赛收入与信用币](modules/finance-business.md#比赛收入与信用币)。
 - [x] **D2 接入邮件和公关，依赖 D1。** 观众好感参与粉丝计算，赛果信、选手资料和财务读取相同结果。独立核对 903 赛季结果信与奖金。实测手动确认、自动确认和屏蔽，检查账本余额、粉丝、代言门槛和合同估值。[财务与商业](modules/finance-business.md) · [邮箱与设置](modules/mail-settings.md)
   801 的观众好感及粉丝已接入。MOBA 和 FPS 的 903 在联赛收官后第二天发出，按原名次比例在确认日入账。专项覆盖手动确认、自动确认、屏蔽、重复确认、邮件过期和重载。财务、15 次 Win64 隔离启动和 V1–V4 录像逐字节对照通过。[赛季奖金](modules/finance-business.md#联赛赛季奖金)
-- [ ] **D3 人员与设施，依赖 A2。** 按原触发条件补出售队友诉求、情绪升级与解除、职员解锁、教练研究成长、球探候选和 AI 解雇返池。核对其余房间效果与展示。每类事件覆盖触发前后、跨日、重载和条件不满足的情况。[队内关系](modules/team-relations.md) · [人员与转会](modules/personnel.md) · [设施](modules/facility.md)
-  已接入职员解锁、队友诉求、情绪提示、AI 裁员返池、球探搜寻、MOBA 教练选派和休息室、康复中心、餐厅的经营效果。通过触发、期限、重复处理、重载和候选签约专项。高阶 3D 展示待迁入。[职员](modules/personnel.md) · [队内关系](modules/team-relations.md) · [设施](modules/facility.md)
+- [x] **D3 人员与设施，依赖 A2。** 按原触发条件补出售队友诉求、情绪升级与解除、职员解锁、教练研究成长、球探候选和 AI 解雇返池。核对其余房间效果与展示。每类事件覆盖触发前后、跨日、重载和条件不满足的情况。[队内关系](modules/team-relations.md) · [人员与转会](modules/personnel.md) · [设施](modules/facility.md)
+  已接入职员解锁、队友诉求、情绪提示、AI 裁员返池、球探搜寻、MOBA 教练选派和休息室、康复中心、餐厅的经营效果。通过触发、期限、重复处理、重载和候选签约专项。三级基地和 80 套房间模型通过资源加载、建设时替换及存档重建验证。[职员](modules/personnel.md) · [队内关系](modules/team-relations.md) · [设施](modules/facility.md)
 - [x] **D4 长期回归，依赖 D2、D3。** 分别续跑 MOBA 和 FPS，目标覆盖五个赛季年度。记录每年期初余额、收支、期末余额、注册人数、退役补员、升降级和历史赛果。每年末重载并继续到下一窗口，逐年对账，异常保留首个复现档。
   2017–2021 年十个年度样本和 2022 年开窗已通过。补员空档卡住及世界赛读档错误均已修复。独立定向样本另行通过注册队员实际退役和空位签约重载。[五年回归与首个失败档](unity6-five-year-regression.md)
 
