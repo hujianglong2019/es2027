@@ -289,7 +289,7 @@ namespace ESportsClub.Editor
                 var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
                 var liveInput = (LegacyFpsMatchInput)ReadRegionalCup(liveSpectator, "input");
                 var actionLabel = spectator.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();
-                Require(liveInput.Rules == LegacyFpsRulesVersion.V2 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
+                Require(liveInput.Rules == LegacyFpsRulesVersion.V3 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
                     "The current rules must start with an inactive C4 HUD that permits clicks on the map.");
                 var opening = spectator.Find("FPS Round Tactics");
                 AdvanceSpectator(1f);

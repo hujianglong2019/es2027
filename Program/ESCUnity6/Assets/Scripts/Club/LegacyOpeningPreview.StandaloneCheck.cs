@@ -135,6 +135,10 @@ namespace ESportsClub.Club
                         string folder = Path.Combine(Application.dataPath, "..");
                         LegacyMirageValidation.CheckArchived(File.ReadAllText(Path.Combine(folder, "Samples", "mirage-v1.json")),
                             Path.Combine(folder, "..", "mirage-frames.txt"));
+                        string utilityArchive = Path.Combine(folder, "Samples", "train-v3-utility.json");
+                        if (File.Exists(utilityArchive))
+                            LegacyMirageValidation.CheckUtilityArchive(File.ReadAllText(utilityArchive),
+                                Path.Combine(folder, "..", "train-v3-frames.txt"));
                     }
                     if (parts[0] == "FPS")
                         Require(LegacyStarterRoster.FpsSlots.Select(LegacyOpeningCoachView.TrainingPositionName)

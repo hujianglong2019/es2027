@@ -231,6 +231,7 @@ namespace ESportsClub.Editor
             RunArchivedMirage();
             RunTacticTargets();
             RunMatchActions();
+            RunUtilityReplay();
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("FPS history", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);
@@ -348,6 +349,121 @@ namespace ESportsClub.Editor
                 Require(targets.Count == map.Count && digest == map.Hash, $"The throw destinations for {grid.Name} changed.");
             }
             Debug.Log($"FPS tactic data validated: {expected.Sum(map => map.Count)} throw destinations across five original maps.");
+        }
+
+        private static void RunUtilityReplay()
+        {
+            const int seed = 102729, mapId = 4, route = 1;
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("FPS Utility", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(31);
+            league.ConfirmTeam();
+            var fixture = league.GetDuePlayerFixture(league.FriendlyFixtures[0].Date, _ => false);
+            var (first, second) = league.GetFpsLineups(fixture);
+            var input = new LegacyFpsMatchInput(seed, Input(first), Input(second), mapId: mapId,
+                firstOnDefense: false, rules: LegacyFpsRulesVersion.V3);
+            var simulation = new LegacyFpsMatchSimulation(input);
+            var draft = Invoke(simulation, "CreateOpeningEquipmentDraft", 0);
+            var equipment = new[] { (Id: 10001, Slot: 0), (Id: 10001, Slot: 1), (Id: 10003, Slot: 2),
+                (Id: 10001, Slot: 3), (Id: 10002, Slot: 3), (Id: 10003, Slot: 3) };
+            foreach (var item in equipment)
+                Require((bool)Invoke(draft, "TryBuy", item.Id, item.Slot, item.Slot), "The opening utility purchases must fit their actual wallets.");
+            Require(simulation.TrySetOpeningRoundPlan(0, route, LegacyFpsBuyMode.Custom, EquipmentOrders(draft)),
+                "Record the purchases and the authored throw tactic before kickoff.");
+            var map = simulation.Battlefield;
+            var tactic = Invoke(map, "GetTactic", false, (int?)route);
+            var authored = ReadUtilityWaypoints(tactic);
+            var observed = new HashSet<(int, int, int, int, int, int)>();
+            int landings = 0;
+            var trace = new Trace();
+            var old = simulation.Capture();
+            trace.AddUtility(old);
+            LegacyFpsMatchFrame frame;
+            do
+            {
+                Require(simulation.ElapsedTicks < 25000, "The V3 test match must finish.");
+                simulation.AdvanceTick();
+                frame = simulation.Capture();
+                trace.AddUtility(frame);
+                foreach (var action in frame.Events.Where(entry => entry.Kind == LegacyFpsMatchEventKind.UtilityLanded))
+                {
+                    landings++;
+                    if (frame.Round != 1)
+                        continue;
+                    var key = (action.Slot, (int)action.Utility.Value, action.X, action.Y, action.TargetX, action.TargetY);
+                    Require(action.Side == 0 && authored.Contains(key) && observed.Add(key),
+                        "Only a stocked player reaching an authored throw waypoint can emit each landing.");
+                    var before = old.Players[action.Slot];
+                    var after = frame.Players[action.Slot];
+                    bool equipDecreased = action.Utility switch
+                    {
+                        LegacyFpsUtility.Flashbang => after.Flashbangs == before.Flashbangs - 1 &&
+                            after.HasGrenade == before.HasGrenade && after.HasSmoke == before.HasSmoke,
+                        LegacyFpsUtility.Grenade => before.HasGrenade && !after.HasGrenade &&
+                            after.Flashbangs == before.Flashbangs && after.HasSmoke == before.HasSmoke,
+                        LegacyFpsUtility.Smoke => before.HasSmoke && !after.HasSmoke &&
+                            after.Flashbangs == before.Flashbangs && after.HasGrenade == before.HasGrenade,
+                        _ => false
+                    };
+                    Require(before.IsAlive && (!after.IsAlive || equipDecreased) && after.Money == before.Money,
+                        "Each live throw must consume only its corresponding item without charging again.");
+                    Debug.Log($"V3 landing: tick={simulation.ElapsedTicks}, slot={action.Slot}, item={action.Utility}, " +
+                        $"waypoint=({action.X},{action.Y}), landing=({action.TargetX},{action.TargetY}).");
+                }
+                old = frame;
+            } while (!frame.WinnerSide.HasValue);
+            Require(observed.Select(landing => landing.Item2).Distinct().Count() == 3,
+                $"The opening must use all three items. Saw {string.Join(",", observed.Select(item => item.Item2))}.");
+
+            var noStock = new LegacyFpsMatchSimulation(input);
+            Require(noStock.TrySetOpeningRoundPlan(0, route), "The same tactic must be available without purchases.");
+            do
+            {
+                Require(noStock.ElapsedTicks < 400, "The no-purchase opening round must end.");
+                noStock.AdvanceTick();
+                var withoutPurchases = noStock.Capture();
+                Require(!withoutPurchases.Events.Any(e => e.Kind == LegacyFpsMatchEventKind.UtilityLanded),
+                    "A player without the required item must not produce a landing.");
+            } while (noStock.Rounds.Count == 0);
+
+            var teamA = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team1Id);
+            var teamB = (LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team2Id);
+            var movie = LegacyOpeningFpsReplay.Capture(input, teamA, teamB, simulation.TacticCommands, simulation.ElapsedTicks);
+            Require(league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, mapId, movie),
+                "The current rules must be saved through match settlement.");
+            var checkpoint = Invoke(league, "CaptureCheckpoint", fixture.Date.Date);
+            var (loaded, day) = Reload(checkpoint, JsonUtility.ToJson(checkpoint));
+            var result = Result(loaded, day);
+            Require(result.Replay?.Input.Rules == LegacyFpsRulesVersion.V3,
+                "Career reload must select the saved V3 rules.");
+            string tracePath = Environment.GetEnvironmentVariable("ES2027_MIRAGE_TRACE");
+            string directory = tracePath == null ? null : System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(tracePath));
+            string archive = LegacyMirageValidation.WriteUtilityFixture(result.Replay, result.PlayerRounds, result.OpponentRounds,
+                landings, trace.Hash);
+            LegacyMirageValidation.CheckUtilityArchive(archive, directory == null ? null : System.IO.Path.Combine(directory, "train-v3-frames.txt"));
+            if (directory != null)
+                System.IO.File.WriteAllText(System.IO.Path.Combine(directory, "train-v3-utility.json"), archive);
+        }
+
+        private static HashSet<(int, int, int, int, int, int)> ReadUtilityWaypoints(object tactic)
+        {
+            var result = new HashSet<(int, int, int, int, int, int)>();
+            foreach (var player in (IEnumerable)tactic.GetType().GetField("players").GetValue(tactic))
+            {
+                int slot = (int)player.GetType().GetField("slot").GetValue(player);
+                foreach (var order in (IEnumerable)player.GetType().GetField("orders").GetValue(player))
+                {
+                    Type type = order.GetType();
+                    int kind = (int)type.GetField("kind").GetValue(order);
+                    if (kind is not (2 or 3 or 4))
+                        continue;
+                    var target = type.GetField("throwTarget").GetValue(order);
+                    result.Add((slot, kind, (int)type.GetField("x").GetValue(order), (int)type.GetField("y").GetValue(order),
+                        (int)target.GetType().GetField("x").GetValue(target), (int)target.GetType().GetField("y").GetValue(target)));
+                }
+            }
+            return result;
         }
 
         private static void RunMatchActions()

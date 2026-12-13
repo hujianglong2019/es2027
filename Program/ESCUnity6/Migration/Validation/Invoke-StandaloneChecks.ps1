@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][string]$Build,
     [Parameter(Mandatory)][string]$Inputs,
-    [string]$ChampionEvidence
+    [string]$ChampionEvidence,
+    [string]$UtilityReplay
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,6 +32,9 @@ Copy-Item -LiteralPath $story[0].FullName -Destination (Join-Path $samples.FullN
 Copy-Item -LiteralPath $fps.FullName -Destination (Join-Path $samples.FullName 'FPS.json')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../Assets/Editor/mirage-v1.json') -Destination $samples.FullName
 if ($ChampionEvidence) { Copy-Item -LiteralPath $final[0].FullName -Destination (Join-Path $samples.FullName 'LG.json') }
+if ($UtilityReplay) {
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $UtilityReplay).Path -Destination (Join-Path $samples.FullName 'train-v3-utility.json')
+}
 $evidence = New-Item -Path (Join-Path $Build 'Standalone') -ItemType Directory
 foreach ($mode in $modes) {
     $expected = $null
@@ -50,6 +54,11 @@ foreach ($mode in $modes) {
         if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch "Standalone phase passed: $phase" -Quiet) -or
             (Select-String -LiteralPath $log -Pattern '^\w+(\.\w+)*Exception:|^Non-Legacy animations cannot be sampled|^Career slot could not be resumed:' -Quiet)) {
             throw "Standalone exit $($process.ExitCode) or invalid log. See $log"
+        }
+        if ($UtilityReplay -and $phase -eq 'FPS-reload' -and
+                (!(Select-String -LiteralPath $log -SimpleMatch 'Train V3 replay passed:' -Quiet) -or
+                 !(Test-Path -LiteralPath (Join-Path $Build 'train-v3-frames.txt')))) {
+            throw "Missing V3 replay verification. See $log"
         }
         $result = @(Select-String -LiteralPath $log -Pattern '^Standalone (manager|story) ')
         if ($mode -eq 'Preview') {

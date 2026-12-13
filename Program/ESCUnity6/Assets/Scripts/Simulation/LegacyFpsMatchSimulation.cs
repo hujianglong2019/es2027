@@ -430,10 +430,19 @@ namespace ESportsClub.Simulation
             while (player.OrderIndex < player.Orders.Length)
             {
                 LegacyFpsBattlefield.Order order = player.Orders[player.OrderIndex];
-                if (order.kind == 0 && player.Position != order.Position && MoveTo(player, order.Position))
+                bool throwOrder = rules == LegacyFpsRulesVersion.V3 && order.IsThrow;
+                if ((order.kind == 0 || throwOrder) && player.Position != order.Position && MoveTo(player, order.Position))
                     return true;
 
                 player.OrderIndex++;
+                if (throwOrder)
+                {
+                    if (player.Position != order.Position)
+                        continue; // An unreachable waypoint cannot trigger an action.
+                    ApplyUtilityOrder(player, order);
+                    player.WaitTicks = order.wait;
+                    return true;
+                }
                 if (order.wait > 0)
                 {
                     player.WaitTicks = order.wait;
@@ -441,6 +450,30 @@ namespace ESportsClub.Simulation
                 }
             }
             return false;
+        }
+
+        private void ApplyUtilityOrder(Player player, LegacyFpsBattlefield.Order order)
+        {
+            var item = (LegacyFpsUtility)order.kind;
+            switch (item)
+            {
+                case LegacyFpsUtility.Flashbang when player.Flashbangs > 0:
+                    player.Flashbangs--;
+                    break;
+                case LegacyFpsUtility.Grenade when player.Grenade:
+                    player.Grenade = false;
+                    break;
+                case LegacyFpsUtility.Smoke when player.Smoke:
+                    player.Smoke = false;
+                    break;
+                default:
+                    return;
+            }
+
+            // The original tactics queue their landing callback in the same tick.
+            // The available original source does not apply flash, damage or smoke effects.
+            events.Add(new LegacyFpsMatchEvent(LegacyFpsMatchEventKind.UtilityLanded, player.Side, player.Slot,
+                player.Position.x, player.Position.y, targetX: order.throwTarget.x, targetY: order.throwTarget.y, utility: item));
         }
 
         private bool MoveTo(Player player, Vector2Int destination)

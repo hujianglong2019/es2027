@@ -138,7 +138,7 @@ namespace ESportsClub.Club
             {
                 // Score-only saves and recordings with unknown versions retain their result page.
                 var matchRules = (LegacyFpsRulesVersion)rules;
-                if (version != FormatVersion || matchRules is not (LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2))
+                if (version != FormatVersion || !LegacyFpsMatchInput.Supports(matchRules))
                     return null;
                 if (tactics?.Length != 4 || first?.players?.Length != 5 || second?.players?.Length != 5)
                     throw new InvalidDataException("The FPS replay is missing its original tactics or starters.");

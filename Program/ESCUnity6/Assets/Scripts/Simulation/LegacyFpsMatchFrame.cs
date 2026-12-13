@@ -28,7 +28,7 @@ namespace ESportsClub.Simulation
         }
     }
 
-    public enum LegacyFpsRulesVersion { V1 = 1, V2 = 2 }
+    public enum LegacyFpsRulesVersion { V1 = 1, V2 = 2, V3 = 3 }
 
     public sealed class LegacyFpsMatchInput
     {
@@ -51,7 +51,7 @@ namespace ESportsClub.Simulation
             int mapId = LegacyFpsBattlefield.DefaultMapId, IReadOnlyList<LegacyFpsTacticRating> tacticRatings = null,
             bool firstOnDefense = true, bool includesKnifeRound = false, LegacyFpsRulesVersion rules = LegacyFpsRulesVersion.V1)
         {
-            if (rules is not (LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2))
+            if (!Supports(rules))
                 throw new ArgumentOutOfRangeException(nameof(rules));
             Rules = rules;
             Seed = seed;
@@ -66,6 +66,9 @@ namespace ESportsClub.Simulation
             SecondOffenseTacticId = secondOffenseTacticId;
             TacticRatings = LegacyFpsTacticRating.Copy(tacticRatings);
         }
+
+        internal static bool Supports(LegacyFpsRulesVersion rules) =>
+            rules is LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3;
 
         private static IReadOnlyList<LegacyFpsStarter> Copy(IReadOnlyList<LegacyFpsStarter> team)
         {
@@ -85,7 +88,9 @@ namespace ESportsClub.Simulation
     }
 
     public enum LegacyFpsRoundReason { Elimination, TimeExpired, BombExploded, BombDefused }
-    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied }
+    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied, UtilityLanded }
+    // These values are the authored map action IDs.
+    public enum LegacyFpsUtility { Flashbang = 2, Grenade = 3, Smoke = 4 }
 
     public sealed class LegacyFpsPlayerFrame
     {
@@ -169,10 +174,11 @@ namespace ESportsClub.Simulation
         public int TargetX { get; }
         public int TargetY { get; }
         public bool HitTarget { get; }
+        public LegacyFpsUtility? Utility { get; }
 
         internal LegacyFpsMatchEvent(LegacyFpsMatchEventKind kind, int side, int slot, int x, int y,
             int targetSide = -1, int targetSlot = -1, LegacyFpsTacticCommand plan = null, string weaponName = null,
-            int targetX = -1, int targetY = -1, bool hitTarget = false)
+            int targetX = -1, int targetY = -1, bool hitTarget = false, LegacyFpsUtility? utility = null)
         {
             Kind = kind;
             Side = side;
@@ -186,6 +192,7 @@ namespace ESportsClub.Simulation
             TargetX = targetX;
             TargetY = targetY;
             HitTarget = hitTarget;
+            Utility = utility;
         }
     }
 

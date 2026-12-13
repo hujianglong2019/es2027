@@ -194,7 +194,7 @@ namespace ESportsClub.Simulation
                 Tactic tactic = tactics[index];
                 foreach (TacticPlayer player in tactic.players)
                     foreach (Order order in player.orders)
-                        if (order.kind is 2 or 3 or 4 && (order.throwTarget == null ||
+                        if (order.IsThrow && (order.throwTarget == null ||
                             (uint)order.throwTarget.x >= (uint)Width || (uint)order.throwTarget.y >= (uint)Height))
                             throw new InvalidOperationException($"Missing or invalid throw destination in {Name} tactic {tactic.id}.");
                 result[index] = new LegacyFpsTacticOption(tactic.id, tactic.name, defense);
@@ -249,6 +249,7 @@ namespace ESportsClub.Simulation
             public ThrowTarget throwTarget = null;
 
             public Vector2Int Position => new Vector2Int(x, y);
+            public bool IsThrow => (LegacyFpsUtility)kind is LegacyFpsUtility.Flashbang or LegacyFpsUtility.Grenade or LegacyFpsUtility.Smoke;
         }
 
         [Serializable]

@@ -57,6 +57,54 @@ namespace ESportsClub.Club
                 Debug.Log($"Archived Mirage V1 passed: 16-13, 1681 ticks, digest {trace.Hash:X16}.");
         }
 
+        // Generated from a complete V3 match saved by the manager, then used as input in Win64.
+        [Serializable]
+        private sealed class UtilityFixture
+        {
+            public int seed, map, playerRounds, opponentRounds, landings;
+            public string digest;
+            public LegacyOpeningFpsReplay.Saved replay;
+        }
+
+        public static string WriteUtilityFixture(LegacyOpeningFpsReplay replay, int playerRounds, int opponentRounds,
+            int landings, ulong digest) => JsonUtility.ToJson(new UtilityFixture
+        {
+            seed = replay.Input.Seed,
+            map = replay.Input.MapId,
+            playerRounds = playerRounds,
+            opponentRounds = opponentRounds,
+            landings = landings,
+            digest = digest.ToString("X16"),
+            replay = replay.CaptureCheckpoint()
+        });
+
+        public static void CheckUtilityArchive(string json, string tracePath = null)
+        {
+            var fixture = JsonUtility.FromJson<UtilityFixture>(json);
+            var replay = fixture.replay.Restore(fixture.seed, fixture.map);
+            Check(replay?.Input.Rules == LegacyFpsRulesVersion.V3 && replay.Commands.Count > 0,
+                "The archive must restore the V3 rules and the opening buy plan.");
+            var playback = replay.CreatePlayback(fixture.playerRounds, fixture.opponentRounds);
+            using var values = tracePath == null ? null : new StreamWriter(tracePath);
+            var trace = new Trace(values);
+            int landings = 0;
+            for (int tick = 0; tick <= replay.FinishedTick; tick++)
+            {
+                if (tick > 0)
+                    playback.AdvanceTick();
+                var frame = playback.Capture();
+                trace.AddUtility(frame);
+                foreach (var entry in frame.Events)
+                    if (entry.Kind == LegacyFpsMatchEventKind.UtilityLanded)
+                        landings++;
+                values?.WriteLine();
+            }
+            Check(landings == fixture.landings && trace.Hash.ToString("X16") == fixture.digest,
+                $"The V3 replay diverged: {landings} landings and digest {trace.Hash:X16}.");
+            Debug.Log($"Train V3 replay passed: {fixture.playerRounds}-{fixture.opponentRounds}, " +
+                $"{replay.FinishedTick} ticks, {landings} utility landings, digest {trace.Hash:X16}.");
+        }
+
         private static void Check(bool valid, string message)
         {
             if (!valid) throw new InvalidOperationException(message);
@@ -73,6 +121,22 @@ namespace ESportsClub.Club
             {
                 Hash = unchecked((Hash ^ (uint)number) * 1099511628211UL);
                 values?.Write(number + " ");
+            }
+
+            public void AddUtility(LegacyFpsMatchFrame frame)
+            {
+                Add(frame);
+                AddActions(frame);
+                foreach (var entry in frame.Events)
+                {
+                    if (entry.Kind != LegacyFpsMatchEventKind.UtilityLanded)
+                        continue;
+                    Add((int)entry.Utility.Value);
+                    Add(entry.X);
+                    Add(entry.Y);
+                    Add(entry.TargetX);
+                    Add(entry.TargetY);
+                }
             }
 
             internal void AddActions(LegacyFpsMatchFrame frame)

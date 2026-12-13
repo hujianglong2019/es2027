@@ -67,7 +67,7 @@ namespace ESportsClub.Club
                 new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId,
                     tacticRatings: league.FpsMatchTacticRatings(fixture, mapId),
                     firstOnDefense: firstOnDefense ?? true, includesKnifeRound: firstOnDefense.HasValue,
-                    rules: LegacyFpsRulesVersion.V2);
+                    rules: LegacyFpsRulesVersion.V3);
             if (IsReplay)
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
             else
@@ -491,6 +491,17 @@ namespace ESportsClub.Club
                     Log(frame.Round, "炸弹已拆除");
                 else if (entry.Kind == LegacyFpsMatchEventKind.BombExploded)
                     Log(frame.Round, "炸弹已爆炸");
+                else if (entry.Kind == LegacyFpsMatchEventKind.UtilityLanded)
+                {
+                    string utility = entry.Utility switch
+                    {
+                        LegacyFpsUtility.Flashbang => "闪光弹",
+                        LegacyFpsUtility.Grenade => "高爆弹",
+                        LegacyFpsUtility.Smoke => "烟雾弹",
+                        _ => "投掷物"
+                    };
+                    Log(frame.Round, $"{Name(frame, entry.Side, entry.Slot)} 投掷{utility}");
+                }
                 else if (entry.Kind == LegacyFpsMatchEventKind.TacticApplied)
                     Log(frame.Round, $"{teamNames[entry.Side]} 采用战术 { (entry.Side == 0 ? frame.FirstTactic : frame.SecondTactic)}");
             }
