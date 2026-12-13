@@ -116,6 +116,19 @@ namespace ESportsClub.Editor
                 yield return null;
             frame = board.Capture();
             Require(frame.ActivePiece?.Participant.IsManual == true, "The live clock and AI must reach the first manual turn.");
+            var reference = new LegacyCareerChessBoard(new LegacyMobaRandom(1729), combat);
+            for (int step = 0; step < 64 && reference.Capture().ActivePiece?.Participant.IsManual != true; step++)
+            {
+                reference.Advance(.25f);
+                reference.TryAutoTurn();
+            }
+            var expected = reference.Capture();
+            Require(frame.ActiveIndex == expected.ActiveIndex && frame.Pieces.Select(ClockState).SequenceEqual(expected.Pieces.Select(ClockState)),
+                "The desktop clock must reach the same first manual turn as fixed-step validation.");
+
+            static (Vector2Int, float, float, int) ClockState(LegacyCareerChessPiece piece) =>
+                (piece.Location, piece.ActionValue, piece.Health, piece.TurnsTaken);
+
             var attackLabel = root.GetComponentsInChildren<Button>().Single(button => button.name == "Player Career Chess Attack")
                 .transform.Find("Text_NAME").GetComponent<Text>();
             var turnLabel = root.GetComponentsInChildren<Text>().Single(label => label.name == "Player Career Chess Turn");

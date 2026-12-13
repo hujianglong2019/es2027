@@ -34,7 +34,7 @@ namespace ESportsClub.Club
         private string[] teamNames;
         private Func<int, int, string> memberName;
         private Action onChanged, onSave;
-        private float nextAutoAt;
+        private float nextAutoAt, actionClockElapsed;
         private Selection selection;
         private Vector2Int? hovered;
 
@@ -171,6 +171,7 @@ namespace ESportsClub.Club
                 selection = Selection.Move;
                 hovered = null;
                 nextAutoAt = Time.unscaledTime + .35f;
+                actionClockElapsed = 0f;
                 lastAction.text = "";
                 lastTalent = null;
             }
@@ -201,10 +202,22 @@ namespace ESportsClub.Club
             var active = frame.ActivePiece;
             if (active == null)
             {
-                bool started = board.Advance(seconds);
+                // The simulation can suspend an actor pass for an input. Always give
+                // each pass the same step so render cadence cannot change turn order.
+                actionClockElapsed += seconds;
+                if (actionClockElapsed < LegacyCareerChessBoard.ActionClockStepSeconds)
+                    return;
+
+                bool started = false;
+                while (actionClockElapsed >= LegacyCareerChessBoard.ActionClockStepSeconds && !started && board.Outcome == null)
+                {
+                    actionClockElapsed -= LegacyCareerChessBoard.ActionClockStepSeconds;
+                    started = board.Advance(LegacyCareerChessBoard.ActionClockStepSeconds);
+                }
                 frame = board.Capture();
                 if (started)
                 {
+                    actionClockElapsed = 0f;
                     selection = Selection.Move;
                     hovered = null;
                     nextAutoAt = Time.unscaledTime + .35f;

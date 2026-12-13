@@ -7,6 +7,7 @@ namespace ESportsClub.Simulation
 {
     public sealed partial class LegacyCareerChessBoard
     {
+        internal const float ActionClockStepSeconds = .25f;
         private const float MaximumAction = 100;
         private const float MinimumAction = -25;
         private const float ActionClockSpeed = 5;

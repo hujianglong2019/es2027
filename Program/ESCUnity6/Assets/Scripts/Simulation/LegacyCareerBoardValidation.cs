@@ -42,7 +42,7 @@ namespace ESportsClub.Simulation
         {
             for (int step = 0; step < 10000 && board.Outcome == null; step++)
             {
-                board.Advance(0.25f);
+                board.Advance(LegacyCareerChessBoard.ActionClockStepSeconds);
                 var frame = board.Capture();
                 var active = frame.ActivePiece;
                 if (active == null || board.TryAutoTurn())
