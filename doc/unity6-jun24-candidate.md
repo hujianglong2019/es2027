@@ -99,6 +99,6 @@ Get-FileHash -LiteralPath "$regular/mirage-frames.txt","$test/mirage-frames.txt"
 | 存档 | 常规包桌面观察点 |
 | --- | --- |
 | FPS 桌面试听 | Train，2017-01-22，40–36。第 1 回合检查闪光、烟雾、高爆落点和声音，第 2 回合检查买枪声 |
-| FPS 拆包试听 | Mirage，2017-01-22，16–13。第 1 回合检查买枪、安包及拆包声 |
+| FPS 拆包试听 | Mirage，2017-01-22，16–13。第 1 回合检查安包及拆包声，第 2 回合检查买枪声 |
 
 四份测试存档、FPS 样本生成入口及两份日志已归档到集中复查目录的 `ES2027-Desktop-Review-Samples-1544d85.zip`，SHA-256 为 `581817f27dfb37721f54db30f56e03fc7b79a364378e9a4c6e31779017c15b3f`。常规包的桌面实测由操作记录、界面截图和扬声器观察确认。
