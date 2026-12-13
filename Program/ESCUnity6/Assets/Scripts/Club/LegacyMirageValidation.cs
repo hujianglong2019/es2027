@@ -119,24 +119,31 @@ namespace ESportsClub.Club
             try
             {
                 int landings = 0;
+                var pixelCounts = new System.Collections.Generic.Dictionary<string, int>();
                 for (int tick = 0; tick < 100 && landings < fixture.landings; tick++)
                 {
-                    effects.Advance(.25f);
+                    effects.Advance(.12f);
                     playback.AdvanceTick();
                     var frame = playback.Capture();
                     effects.Play(frame);
                     foreach (var entry in frame.Events)
                         if (entry.Kind == LegacyFpsMatchEventKind.UtilityLanded)
                             landings++;
+                    // The flash emission ends before all of the Train landings are present.
+                    effects.Advance(.13f);
+                    if (landings == 0)
+                        continue;
+                    foreach (var image in map.GetComponentsInChildren<RawImage>())
+                    {
+                        pixelCounts.TryGetValue(image.name, out int previous);
+                        if (previous <= 12)
+                            pixelCounts[image.name] = Math.Max(previous, VisibleParticlePixels(image));
+                    }
                 }
-                effects.Advance(.12f);
-                var images = map.GetComponentsInChildren<RawImage>();
-                Check(landings == fixture.landings && images.Length == 6, "Windows replay must render all six Train landings.");
+                Check(landings == fixture.landings && map.GetComponentsInChildren<RawImage>().Length == 6,
+                    "Windows replay must render all six Train landings.");
                 foreach (string label in new[] { "Flashbang landing", "Smoke landing", "Grenade landing" })
-                {
-                    var image = Array.Find(images, item => item.name == label);
-                    Check(image != null && VisibleParticlePixels(image) > 12, $"Missing visible Win64 particles: {label}.");
-                }
+                    Check(pixelCounts.TryGetValue(label, out int count) && count > 12, $"Missing visible Win64 particles: {label} ({count} pixels).");
                 effects.Clear();
                 Check(map.GetComponentsInChildren<RawImage>().Length == 0, "The Win64 overlay must clear all utility effects.");
                 Debug.Log("Train V3 presentation passed: six landings, three visible particle types and cleared overlays.");
