@@ -23,6 +23,7 @@ namespace ESportsClub.Club
             public FoodReceipt[] foodReceipts;
             public TrainingShopPurchase[] trainingPurchases;
             public TrainingShopUse[] paidTraining;
+            public CareerSocialNotice[] socialNotices;
             public bool outingBlackout, outingPhone, outingFromFriendly;
             public CoachProgress coach;
         }

@@ -298,6 +298,8 @@ namespace ESportsClub.Editor
                 VerifyBarPromotion();
                 foreach (var frame in VerifyTrainingShops())
                     yield return frame;
+                foreach (var frame in VerifySocialNotices())
+                    yield return frame;
                 File.WriteAllText(path, noon);
                 career = Reload();
                 Invoke(travel, "Show", career);
@@ -700,6 +702,7 @@ namespace ESportsClub.Editor
                     LegacyPlayerCareerJuneValidation.Reach(path, ref career, wednesday, "evening3:free");
                     string before = File.ReadAllText(path);
                     int fans = Read<int>(career, "CareerFans"), money = Read<int>(career, "Money");
+                    int previousLevel = Read<int>(career, "CareerSocialLevel");
                     float stress = Read<float>(career, "Stress");
                     Require(fans >= 1000 && Pass("CanStartOuting", 1, false), "The June scenario must have enough fans for the actual promotion.");
                     Require(Pass("TryStartOuting", 1, false), "The original approach must open.");
@@ -723,6 +726,12 @@ namespace ESportsClub.Editor
                             Mathf.Approximately(Read<float>(career, "Stress"), Mathf.Min(90, stress + (success ? 10 : 90))) &&
                             Read<DateTime>(career, "Date") == wednesday.AddDays(1),
                             "The original inclusive roll must durably post only the resolved cash, fan cost, and capped stress, then advance the day.");
+                        if (Read<int>(career, "CareerSocialLevel") < previousLevel)
+                        {
+                            var last = Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().First();
+                            Require(Read<int>(last, "change") == -1 && Read<int>(last, "level") == Read<int>(career, "CareerSocialLevel"),
+                                "FansChange must post the original rank downgrade on the promotion date.");
+                        }
                         LegacyPlayerCareerJuneValidation.Reach(path, ref career, wednesday.AddDays(1), "evening3:free");
                         Require(!Pass("CanStartOuting", 1, false), "The bar promoter must be absent on Thursday.");
                     }
@@ -804,6 +813,7 @@ namespace ESportsClub.Editor
                         "The June support plan must be unlocked once for 6000G without using the noon outing.");
 
                     LegacyPlayerCareerJuneValidation.Reach(path, ref career, june, "evening3:free");
+                    int noticesBeforePurchase = Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count();
                     Invoke(travel, "Show", career);
                     yield return null;
                     TravelTo("深夜酒吧");
@@ -815,7 +825,8 @@ namespace ESportsClub.Editor
                     Invoke(travel, "Hide");
                     career = Reload();
                     Require(Read<int>(career, "CareerFans") == fans - 4000 && !Pass("TryBuyTraining", 1, 12113) &&
-                        !Pass("TryBuyTraining", 1, 12101) && Read<int>(career, "Money") == money - 6000,
+                        !Pass("TryBuyTraining", 1, 12101) && Read<int>(career, "Money") == money - 6000 &&
+                        Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count() == noticesBeforePurchase,
                         "The June fan plan must charge only 4000 fans, and all prior-month offers must be closed.");
 
                     var nextDay = june.AddDays(1);
@@ -887,6 +898,36 @@ namespace ESportsClub.Editor
                         for (int index = 0; index < count; index++)
                             prerequisites.Add(((date - start).Days, node, amount));
                     }
+                }
+
+                IEnumerable VerifySocialNotices()
+                {
+                    string qualified = (string)typeof(LegacyPlayerCareerInterviewValidation)
+                        .GetMethod("WriteWonWeekend", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { directory });
+                    File.WriteAllText(path, File.ReadAllText(qualified));
+                    career = Reload();
+                    var april = new DateTime(2017, 4, 17);
+                    LegacyPlayerCareerJuneValidation.Reach(path, ref career, april, "calendar:noon:free", previewInterview: 3);
+                    career = Reload();
+                    var latest = Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Single();
+                    int level = Read<int>(career, "CareerSocialLevel");
+                    Require(Read<int>(career, "CareerFans") == 300 && level == 2 &&
+                        Read<int>(latest, "level") == level && Read<int>(latest, "change") == 1 &&
+                        Read<int>(latest, "second") is >= 8 * 3600 and < 15 * 3600,
+                        "The original 300-fan interview must record just the rank upgrade in the morning posting window.");
+                    object social = Activator.CreateInstance(assembly.GetType("ESportsClub.Club.LegacyPlayerCareerSocialView", true),
+                        Members, null, new object[] { canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf") }, null);
+                    Invoke(social, "Show", career);
+                    yield return null;
+                    string line = canvas.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Social Notice 0").text;
+                    Require(line.StartsWith("04/17 ", StringComparison.Ordinal) && line.Contains("升级到 2　社交新人"),
+                        "The social history must render the persisted interview upgrade at its original rank.");
+                    Click("Close Player Career Social");
+                    Require(Pass("Advance", 0), "Closing the feed must leave the current scene intact.");
+                    career = Reload();
+                    Require(Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count() == 1,
+                        "Continuing from the loaded interview day must not post duplicates.");
+                    Debug.Log("Original career social history passed: interview rank upgrade, reload, displayed title, and no duplicate on advance.");
                 }
 
                 object Reload()
