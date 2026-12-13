@@ -17,6 +17,8 @@ namespace ESportsClub.Club
             public int seasonId, matchId;
             public bool read, acknowledged;
             public FinanceSettlement finance;
+            public FollowerChange[] followers;
+            public long followerSettlementTicks;
 
             internal DateTime Day => new DateTime(fixtureTicks).Date.AddDays(type == Email.MatchPreAnalyze ? -1 : 0);
             internal (Email Type, long Ticks, int Season, int Match) Key => (type, fixtureTicks, seasonId, matchId);
@@ -32,12 +34,27 @@ namespace ESportsClub.Club
             internal long Net => revenue - bonus;
         }
 
+        [Serializable]
+        internal struct FollowerChange
+        {
+            public int memberId, baseAmount, audienceAmount, applied;
+            public string name;
+
+            internal int Quoted => baseAmount + audienceAmount;
+        }
+
         private readonly LegacyOpeningLeague league;
         private readonly Dictionary<(Email Type, long Ticks, int Season, int Match), Notice> notices = new();
+        private readonly Dictionary<int, List<(long Day, int Amount)>> followerHistory = new();
 
         internal LegacyOpeningMatchMail(LegacyOpeningLeague league) => this.league = league;
 
         internal int EarnedCredit { get; private set; }
+
+        internal long FanDelta(int memberId, DateTime day) => followerHistory.TryGetValue(memberId, out var history)
+            ? history.Where(change => change.Day <= day.Date.Ticks).Sum(change => (long)change.Amount)
+            : 0;
+
         internal int UnreadCount => notices.Values.Count(notice => !notice.read);
         internal bool HasPending => notices.Values.Any(notice => notice.Pending);
 
@@ -62,7 +79,7 @@ namespace ESportsClub.Club
         {
             if (league.Settings.IsEmailEnabled(Email.MatchResult) && HasResult(fixture) &&
                 !notices.ContainsKey((Email.MatchResult, fixture.Date.Ticks, fixture.SeasonId, fixture.MatchId)))
-                Add(Email.MatchResult, fixture, league.MatchSettlement(fixture));
+                Add(Email.MatchResult, fixture, league.MatchSettlement(fixture), league.MatchFollowerChanges(fixture));
         }
 
         private bool HasResult(Fixture fixture) => league.GameType == LegacyOpeningConfig.Game.FPS ?
@@ -74,11 +91,11 @@ namespace ESportsClub.Club
             ? fps.WinnerTeamId == fixture.Team1Id ? (1, 0) : (0, 1)
             : league.GetMobaSeriesScore(fixture);
 
-        private void Add(Email type, Fixture fixture, FinanceSettlement finance = null)
+        private void Add(Email type, Fixture fixture, FinanceSettlement finance = null, FollowerChange[] followers = null)
         {
             var mail = new Notice
             {
-                type = type, fixtureTicks = fixture.Date.Ticks, seasonId = fixture.SeasonId, matchId = fixture.MatchId, finance = finance
+                type = type, fixtureTicks = fixture.Date.Ticks, seasonId = fixture.SeasonId, matchId = fixture.MatchId, finance = finance, followers = followers
             };
             notices.TryAdd(mail.Key, mail);
         }
@@ -91,16 +108,55 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal bool TryAcknowledge(Notice notice)
+        internal bool TryAcknowledge(Notice notice) => notice != null && TryAcknowledgeOn(notice, notice.Day);
+
+        internal bool TryAcknowledgeOn(Notice notice, DateTime day)
         {
-            if (notice == null || !notice.Pending || !notices.TryGetValue(notice.Key, out var stored) || stored != notice)
+            if (notice == null || !notice.Pending || day.Date < notice.Day ||
+                !notices.TryGetValue(notice.Key, out var stored) || stored != notice)
                 return false;
-            Settle(notice);
+
+            FollowerChange[] applied = null;
+            if (notice.followers is { Length: > 0 })
+            {
+                var roster = league.AllPlayerMembers.ToDictionary(member => member.Id);
+                applied = (FollowerChange[])notice.followers.Clone();
+                for (int index = 0; index < applied.Length; index++)
+                {
+                    ref var row = ref applied[index];
+                    row.applied = row.Quoted;
+                    if (roster.TryGetValue(row.memberId, out var member))
+                    {
+                        int current = league.Endorsements.Fans(member, day);
+                        row.applied = Math.Clamp(row.applied, -current, int.MaxValue - current);
+                    }
+                }
+            }
+
+            SettleCash(notice);
+            if (applied != null)
+            {
+                notice.followers = applied;
+                notice.followerSettlementTicks = day.Date.Ticks;
+                RecordFollowers(notice);
+            }
             notice.read = notice.acknowledged = true;
             return true;
         }
 
-        private void Settle(Notice notice)
+        private void RecordFollowers(Notice notice)
+        {
+            foreach (var row in notice.followers ?? Array.Empty<FollowerChange>())
+            {
+                if (row.applied == 0)
+                    continue;
+                if (!followerHistory.TryGetValue(row.memberId, out var history))
+                    followerHistory.Add(row.memberId, history = new List<(long, int)>());
+                history.Add((notice.followerSettlementTicks, row.applied));
+            }
+        }
+
+        private void SettleCash(Notice notice)
         {
             if (notice.finance == null)
                 return;
@@ -133,11 +189,41 @@ namespace ESportsClub.Club
                     notice.Day > checkpoint.Date || notice.Day < league.OpeningDate || (notice.acknowledged && !notice.read) ||
                     FindFixture(notice) is not { } fixture ||
                     (notice.type == Email.MatchPreAnalyze ? !HasAnalysis(fixture) :
-                        !HasResult(fixture)) || !ValidSettlement(notice, fixture) || !notices.TryAdd(notice.Key, notice))
+                        !HasResult(fixture)) || !ValidSettlement(notice, fixture) ||
+                    !ValidFollowers(notice, fixture, checkpoint) || !notices.TryAdd(notice.Key, notice))
                     throw new InvalidDataException("Invalid saved match letter.");
                 if (notice.acknowledged)
-                    Settle(notice);
+                {
+                    SettleCash(notice);
+                    RecordFollowers(notice);
+                }
             }
+        }
+
+        private bool ValidFollowers(Notice notice, Fixture fixture, DateTime checkpoint)
+        {
+            if (notice.followers is not { Length: > 0 })
+                return notice.followerSettlementTicks == 0;
+            if (notice.type != Email.MatchResult || notice.finance == null ||
+                (notice.acknowledged
+                    ? notice.followerSettlementTicks < notice.Day.Ticks ||
+                        notice.followerSettlementTicks > checkpoint.Date.Ticks ||
+                        notice.followerSettlementTicks % TimeSpan.TicksPerDay != 0
+                    : notice.followerSettlementTicks != 0))
+                return false;
+
+            var ranks = league.MatchFollowerRanks(fixture);
+            var (blue, red) = SeriesScore(fixture);
+            bool won = blue > red;
+            foreach (var row in notice.followers)
+            {
+                long quote = (long)row.baseAmount + row.audienceAmount;
+                if (!ranks.Remove(row.memberId) || row.name == null ||
+                    (won ? row.baseAmount < 0 || quote is < 0 or > int.MaxValue : row.baseAmount > 0 || row.audienceAmount != 0) ||
+                    (!notice.acknowledged ? row.applied != 0 : row.applied < Math.Min(0, quote) || row.applied > Math.Max(0, quote)))
+                    return false;
+            }
+            return true;
         }
 
         private bool ValidSettlement(Notice notice, Fixture fixture)

@@ -43,6 +43,7 @@ namespace ESportsClub.Club
         private readonly Dictionary<string, int> unlock = new(StringComparer.Ordinal) { [Home] = 1 };
         private readonly string[][] roomsByBaseLevel;
         private readonly TrainingEffect[] trainingEffects;
+        private readonly (float Chance, float Gain)[] gymFollowers;
 
         internal int InitialLevel(string room) => starting.TryGetValue(room, out int level) ? level : 0;
         internal int UnlockLevel(string room) => unlock[room];
@@ -51,6 +52,8 @@ namespace ESportsClub.Club
         internal IReadOnlyList<string> AvailableRooms(int baseLevel) => roomsByBaseLevel[baseLevel - 1];
         internal TrainingEffect GetTrainingEffect(int level) =>
             level > 0 && level <= trainingEffects.Length ? trainingEffects[level - 1] : default;
+        internal (float Chance, float Gain) GetGymFollowers(int level) =>
+            level > 0 && level <= gymFollowers.Length ? gymFollowers[level - 1] : default;
         internal static string Name(string id) => Array.Find(Rooms, room => room.Id == id).Title;
 
         internal LegacyOpeningFacilityCatalog()
@@ -124,6 +127,21 @@ namespace ESportsClub.Club
                     !(chance is > 0 and <= 1) || !(growth is > 0 and <= 1))
                     throw new InvalidDataException($"Invalid training room effect at level {level}.");
                 trainingEffects[level - 1] = new TrainingEffect((float)chance, (float)growth);
+            }
+
+            using var gym = scope.Get<string, LuaTable>("CfgGym") ?? throw new InvalidDataException("CfgGym is missing.");
+            if (gym.Length != MaxLevel("Gym"))
+                throw new InvalidDataException("Gym construction and function levels differ.");
+            gymFollowers = new (float, float)[gym.Length];
+            for (int level = 1; level <= gym.Length; level++)
+            {
+                using var row = GetRow(gym, level);
+                double chance = LegacyOpeningConfig.Number(row, "chance", $"CfgGym[{level}]");
+                double gain = LegacyOpeningConfig.Number(row, "value", $"CfgGym[{level}]");
+                if (row.Get<string, int>("level") != level || row.Get<string, string>("func") != "FansChangeAdd" ||
+                    !(chance is > 0 and <= 1) || !(gain is > 0 and <= 1))
+                    throw new InvalidDataException($"Invalid gym effect at level {level}.");
+                gymFollowers[level - 1] = ((float)chance, (float)gain);
             }
         }
 

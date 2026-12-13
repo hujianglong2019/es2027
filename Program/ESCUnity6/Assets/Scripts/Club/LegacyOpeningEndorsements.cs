@@ -143,9 +143,10 @@ namespace ESportsClub.Club
         internal Plan PlanFor(ReceiptLine line) => plans[line.plan];
         internal Plan ActiveIn(int slot) => plans.FirstOrDefault(plan => plan.Active && plan.slot == slot);
 
-        internal int Fans(Member member, DateTime day) => Math.Max(0, member.Draft.Fans - plans
-            .Where(plan => plan.member == member.Id && plan.Start <= day.Date && plan.Product.CostType == Input.CostFans)
-            .Sum(plan => plan.Product.Cost));
+        internal int Fans(Member member, DateTime day) => (int)Math.Clamp(
+            member.Draft.Fans + league.MatchMail.FanDelta(member.Id, day) - plans
+                .Where(plan => plan.member == member.Id && plan.Start <= day.Date && plan.Product.CostType == Input.CostFans)
+                .Sum(plan => (long)plan.Product.Cost), 0, int.MaxValue);
 
         internal bool CanUnlock(Product product) => !IsUnlocked(product) &&
             league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && league.Communication.AvailableCredit >= product.Credit;

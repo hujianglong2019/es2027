@@ -36,7 +36,7 @@ namespace ESportsClub.Club
         private sealed class Rules
         {
             internal readonly Platform[] Platforms;
-            internal readonly (int Min, int Max, float Salary, float Transfer)[] Levels;
+            internal readonly (int Min, int Max, float Salary, float Transfer, float Followers)[] Levels;
             internal readonly float[] RepeatFactors;
             internal readonly int StrongGain;
 
@@ -57,7 +57,8 @@ namespace ESportsClub.Club
                     using var row = Table(levels, id, "CfgImpressionLevel");
                     var range = Integers(row, "value", "CfgImpressionLevel");
                     return (range[0], range[1], (float)Number(row, "salaryAdd", "CfgImpressionLevel"),
-                        (float)Number(row, "transferAdd", "CfgImpressionLevel"));
+                        (float)Number(row, "transferAdd", "CfgImpressionLevel"),
+                        (float)Number(row, "followAdd", "CfgImpressionLevel"));
                 }).ToArray();
                 using var repeat = Table(scope, "CfgProfitDebuf", "media");
                 RepeatFactors = Enumerable.Range(1, repeat.Length).Select(id =>
@@ -148,6 +149,7 @@ namespace ESportsClub.Club
 
         internal float PlayerSalary(DateTime day) => Original.Value.Levels[Level(Impression(Audience.Player, day))].Salary;
         internal float TransferCost(DateTime day) => Original.Value.Levels[Level(Impression(Audience.Club, day))].Transfer;
+        internal float AudienceFollowers(DateTime day) => Original.Value.Levels[Level(Impression(Audience.Audience, day))].Followers;
 
         internal bool CanStart(Platform platform, int weeks, float strength, DateTime day) =>
             league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && Active == null && platform != null &&

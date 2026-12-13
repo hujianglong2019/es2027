@@ -52,7 +52,8 @@ namespace ESportsClub.Club
             return schedule.Count > 0 ? CalculateStandings(schedule, throughDate.Date) : null;
         }
 
-        private LegacyOpeningStandings CalculateStandings(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime date)
+        private LegacyOpeningStandings CalculateStandings(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime date,
+            PlayerFixture beforeResult = null)
         {
             int playerId = PlayerTeam.Id;
             int seasonId = schedule[0].SeasonId;
@@ -61,7 +62,7 @@ namespace ESportsClub.Club
             var due = schedule.Where(fixture => fixture.Date.Date <= date).ToArray();
             int dueAi = due.Count(IsAiFixture);
             var settled = matchResults.Values.Where(result => result.Fixture.RegularFixture is { } fixture &&
-                fixture.SeasonId == seasonId && fixture.Date.Date <= date).ToArray();
+                fixture.SeasonId == seasonId && fixture.Date.Date <= date && result.Fixture != beforeResult).ToArray();
             var settledAi = aiMatchResults.Values.Where(result => result.Fixture.SeasonId == seasonId &&
                 result.Fixture.Date.Date <= date).ToArray();
 
@@ -88,7 +89,7 @@ namespace ESportsClub.Club
                         settledFpsAi++;
                     }
                 foreach (var (fixture, result) in fpsPlayerResults)
-                    if (fixture.RegularFixture is { } regular && regular.SeasonId == seasonId && fixture.Date.Date <= date)
+                    if (fixture != beforeResult && fixture.RegularFixture is { } regular && regular.SeasonId == seasonId && fixture.Date.Date <= date)
                     {
                         int winner = result.WinnerTeamId;
                         RecordWin(winner, winner == fixture.Team1Id ? fixture.Team2Id : fixture.Team1Id);

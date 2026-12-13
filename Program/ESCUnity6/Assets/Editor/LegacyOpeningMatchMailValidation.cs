@@ -88,6 +88,11 @@ namespace ESportsClub.Editor
                 var letter = Notice(Email.MatchResult, matchDay);
                 long beforeSettlement = league.Balance;
                 int beforeCredit = MatchMailCredit(league);
+                long beforeFans = MatchClubFollowers(league, matchDay);
+                var fans = MatchFollowerRows(letter);
+                Require(fans.Length == 5 && home.GetComponentsInChildren<Text>().Any(label =>
+                    label.name == "Match Followers Summary" && label.text.Contains("选手粉丝变化")),
+                    "The native MOBA result must show its five pending followers changes.");
                 long revenue = result.WinnerSide == 0 ? 500 : 200;
                 Require(MatchMailAmounts(letter) == (revenue, 0L, 1),
                     "The native MOBA result must preserve the level-two receipt before confirmation.");
@@ -121,8 +126,9 @@ namespace ESportsClub.Editor
                 Require(!(bool)ReadRegionalCup(Notice(Email.MatchResult, matchDay), "Pending") &&
                     !(bool)ReadRegionalCup(Notice(Email.MatchPreAnalyze, matchDay), "Pending"),
                     "The original automatic result reply and the earlier manual analysis response must both survive restore.");
-                Require(league.Balance == beforeSettlement + revenue && MatchMailCredit(league) == beforeCredit + 1,
-                    "The MOBA automatic confirmation must post the same cash and credit exactly once.");
+                Require(league.Balance == beforeSettlement + revenue && MatchMailCredit(league) == beforeCredit + 1 &&
+                    MatchClubFollowers(league, matchDay) == beforeFans + fans.Sum(row => (int)ReadRegionalCup(row, "Quoted")),
+                    "The MOBA automatic confirmation must post cash, credit and followers exactly once.");
                 InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "RecordResult", LookupSpring2020Fixture(league, matchDay));
                 Notice(Email.MatchResult, matchDay);
                 LegacyOpeningMobaSeriesValidation.ValidateMatchSettlement();

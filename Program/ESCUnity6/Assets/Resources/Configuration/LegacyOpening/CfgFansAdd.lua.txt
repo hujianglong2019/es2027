@@ -1,0 +1,40 @@
+--[[
+	队员粉丝配置表
+]]
+
+
+
+CfgFansAdd={
+	[1]={
+		leagueLevel=1,
+		addFans={1241,631,321},
+		maxFans={110000,80000,60000},
+		addFansRange={0.9,1.2},
+		reduceFansRange={0.5,0.6}
+
+	},
+	[2]={
+		leagueLevel=2,
+		addFans={7241,6631,5321},
+		maxFans={110000,80000,60000},
+		addFansRange={0.9,1.2},
+		reduceFansRange={0.5,0.6}
+
+	},
+	[3]={
+		leagueLevel=3,
+		addFans={16909,13909,10452},
+		maxFans={320000,220000,120000},
+		addFansRange={0.9,1.2},
+		reduceFansRange={0.5,0.6}
+
+	},
+	[4]={
+		leagueLevel=4,
+		addFans={51091,35818,20909},
+		maxFans={9600000,1000000,350000},
+		addFansRange={0.9,1.2},
+		reduceFansRange={0.5,0.6}
+
+	}
+}

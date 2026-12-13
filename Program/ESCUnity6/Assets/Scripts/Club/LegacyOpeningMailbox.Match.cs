@@ -15,7 +15,7 @@ namespace ESportsClub.Club
         private readonly Dictionary<(Email Type, long Ticks, int Season, int Match), LegacyOpeningMailGroup> matchMailGroups = new();
         private readonly List<Transform> matchMailRecentRows = new();
         private readonly List<Transform> matchMailGameRows = new();
-        private RectTransform matchMailPanel, matchMailAnalysis, matchMailResult, matchMailCash;
+        private RectTransform matchMailPanel, matchMailAnalysis, matchMailResult, matchMailCash, matchMailFans;
         private ScrollRect matchMailScroll;
         private Button matchMailConfirm;
         private Notice shownMatchMail;
@@ -115,8 +115,10 @@ namespace ESportsClub.Club
 
         private void ConfirmMatchMail()
         {
-            if (!league.MatchMail.TryAcknowledge(shownMatchMail))
+            if (!league.MatchMail.TryAcknowledgeOn(shownMatchMail, currentDate))
                 return;
+            if (shownMatchMail.type == Email.MatchResult)
+                ShowMatchFollowers();
             matchMailGroups[shownMatchMail.Key].SetReadState(read: true, selected: true);
             SetMatchMailConfirmState();
             RefreshUnreadCount();
@@ -205,6 +207,7 @@ namespace ESportsClub.Club
                 matchMailCash.GetComponent<Text>().text = $"比赛收入 {Money(settlement.revenue)}    " +
                     $"胜场奖金 {Money(settlement.bonus)}    净额 {Money(settlement.Net)}    信用币 +{settlement.credit}";
             }
+            ShowMatchFollowers();
             var body = section.Find("Mask0");
             var items = body.Find("Items");
             var games = league.GetMobaGames(fixture);
@@ -267,7 +270,31 @@ namespace ESportsClub.Club
             ((RectTransform)body).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             float contentHeight = 36 + (matchMailResultExpanded ? height : 0);
             matchMailCash.anchoredPosition = new Vector2(0, -contentHeight - 8);
-            ResizeMatchMailScroll(contentHeight + (matchMailCash.gameObject.activeSelf ? 40 : 0));
+            if (matchMailCash.gameObject.activeSelf)
+                contentHeight += 40;
+            matchMailFans.anchoredPosition = new Vector2(0, -contentHeight - 8);
+            if (matchMailFans.gameObject.activeSelf)
+                contentHeight += matchMailFans.rect.height + 12;
+            ResizeMatchMailScroll(contentHeight);
+        }
+
+        private void ShowMatchFollowers()
+        {
+            var changes = shownMatchMail.followers;
+            matchMailFans.gameObject.SetActive(changes is { Length: > 0 });
+            if (changes is not { Length: > 0 })
+                return;
+
+            static string Signed(int amount) => amount.ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture);
+            string total = league.ClubFollowers(currentDate).ToString("N0", CultureInfo.InvariantCulture);
+            var lines = changes.Select(row =>
+            {
+                int amount = shownMatchMail.acknowledged ? row.applied : row.Quoted;
+                string audience = row.audienceAmount == 0 ? "" : $"    观众好感 {Signed(row.audienceAmount)}";
+                return $"{row.name}    {Signed(amount)}{audience}";
+            });
+            matchMailFans.GetComponent<Text>().text = $"战队粉丝 {total}   选手粉丝变化\n" + string.Join("\n", lines);
+            matchMailFans.sizeDelta = new Vector2(0, 23 * (changes.Length + 1));
         }
 
         private void EnsureMatchMailRows(List<Transform> rows, Transform collection, int count)
@@ -380,6 +407,21 @@ namespace ESportsClub.Club
         private void ResizeMatchMailScroll(float height) =>
             matchMailScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
 
+        private RectTransform CreateResultSummary(string name)
+        {
+            var summary = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            summary.SetParent(matchMailResult, false);
+            summary.anchorMin = new Vector2(0.07f, 1);
+            summary.anchorMax = new Vector2(0.93f, 1);
+            summary.pivot = new Vector2(0.5f, 1);
+            summary.sizeDelta = new Vector2(0, 32);
+            MatchMailLabel(summary, "", 17);
+            var text = summary.GetComponent<Text>();
+            text.color = sender.color;
+            text.alignment = TextAnchor.UpperLeft;
+            return summary;
+        }
+
         private void CreateMatchMailPanel()
         {
             matchMailPanel = CreateMailPaper("Original Match Mail");
@@ -400,14 +442,8 @@ namespace ESportsClub.Club
             matchMailAnalysis = InstantiateMatchMailPart("UI/Club/MatchMail/Content_PreGameAnelyze", content);
             matchMailResult = InstantiateMatchMailPart("UI/Club/MatchMail/Content_GameEndResult", content);
             matchMailResult.anchoredPosition = Vector2.zero;
-            matchMailCash = new GameObject("Match Finance Summary", typeof(RectTransform)).GetComponent<RectTransform>();
-            matchMailCash.SetParent(matchMailResult, false);
-            matchMailCash.anchorMin = new Vector2(0.07f, 1);
-            matchMailCash.anchorMax = new Vector2(0.93f, 1);
-            matchMailCash.pivot = new Vector2(0.5f, 1);
-            matchMailCash.sizeDelta = new Vector2(0, 32);
-            MatchMailLabel(matchMailCash, "", 17);
-            matchMailCash.GetComponent<Text>().color = sender.color;
+            matchMailCash = CreateResultSummary("Match Finance Summary");
+            matchMailFans = CreateResultSummary("Match Followers Summary");
 
             var footer = InstantiateMatchMailPart("UI/Club/SponsorMail/SponsorMailControls", matchMailPanel);
             footer.anchorMin = Vector2.zero;

@@ -80,11 +80,11 @@ namespace ESportsClub.Club
         }
 
         internal long MinimumExpectedSalary(LegacyStarterRoster.Starter member, int fans) =>
-            (long)((PlayerValue(member, fans) / 84 + 400) * FreeAgentOffers.Choices[0][0]);
+            (long)((PlayerValueForFans(member, fans) / 84 + 400) * FreeAgentOffers.Choices[0][0]);
 
-        internal long PlayerValue(LegacyStarterRoster.Starter member) => PlayerValue(member, member.Fans);
+        internal long PlayerValue(LegacyStarterRoster.Starter member) => PlayerValueForFans(member, member.Fans);
 
-        private long PlayerValue(LegacyStarterRoster.Starter member, int fans)
+        internal long PlayerValueForFans(LegacyStarterRoster.Starter member, int fans)
         {
             float stars = member.GetOverallRating(RatingMagnification) / 20f;
             float gameWorth = stars switch

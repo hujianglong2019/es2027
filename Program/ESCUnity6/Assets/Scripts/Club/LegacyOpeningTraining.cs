@@ -443,7 +443,7 @@ namespace ESportsClub.Club
         }
 
         // EMMatch.DMatchResultPerson uses this rating for settlement in both game modes.
-        private static float MatchRating(int kills, int deaths, int assists) =>
+        internal static float MatchRating(int kills, int deaths, int assists) =>
             (kills + assists) / (float)(deaths + 1);
 
         private static string PlayerName(Member member)

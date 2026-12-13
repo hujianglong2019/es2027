@@ -104,7 +104,8 @@ namespace ESportsClub.Club
             salaryAndExpiration.text = retired ? LegacyTitleGameSettings.FormatDate(date) + " 退役" :
                 string.Format(CultureInfo.InvariantCulture, salaryFormat,
                     Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
-            playerValue.text = valueLabel + " " + Dollars(retired ? league.RetiredMarketValue(member) : contract.PlayerValue);
+            long valuation = retired ? league.RetiredMarketValue(member) : league.PlayerValuation(member, date, contract.PlayerValue);
+            playerValue.text = valueLabel + " " + Dollars(valuation);
             if (state.Confirmed && state.Owned)
             {
                 if (state.PendingContract is { } pending)

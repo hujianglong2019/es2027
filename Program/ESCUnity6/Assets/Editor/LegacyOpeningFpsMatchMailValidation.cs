@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using ESportsClub.Club;
 using ESportsClub.Simulation;
 using UnityEngine;
@@ -89,9 +88,11 @@ namespace ESportsClub.Editor
                     "An acknowledged 801 must restore the same cash and credit.");
 
                 league.Settings.SetEmailEnabled(Email.MatchResult, false);
-                PlayFpsMailFixture(league, days[1], 20273);
+                long beforeSuppressed = MatchClubFollowers(league, days[1]);
+                PlayFpsMailFixture(league, days[1], 20273, archiveStatistics: true);
                 Require(FpsMailCount(league, days[1]) == 1 && league.Balance == beforeFriendly + friendlyRevenue &&
-                    MatchMailCredit(league) == beforeCredit + 1, "Suppressing 801 must suppress the receipt and payment.");
+                    MatchMailCredit(league) == beforeCredit + 1 && MatchClubFollowers(league, days[1]) == beforeSuppressed,
+                    "Suppressing 801 must suppress both the cash and followers receipt.");
 
                 league.Settings.SetEmailEnabled(Email.MatchResult, true);
                 league.Settings.SetEmailAutoConfirmed(Email.MatchResult, true);
@@ -122,6 +123,10 @@ namespace ESportsClub.Editor
                 var official = PlayFpsMailFixture(league, days[2], 20274, archiveStatistics: true);
                 long officialRevenue = official.WinnerTeamId == official.Fixture.Team1Id ? 500 : 200;
                 long beforeOfficial = league.Balance;
+                long beforeFans = MatchClubFollowers(league, days[2]);
+                var fanRows = MatchFollowerRows(FpsLetter(league, days[2]));
+                Require(fanRows.Length == 5 && fanRows.All(row => (int)ReadRegionalCup(row, "applied") == 0),
+                    "The first native result must quote the five starters before paying followers.");
                 Require(MatchMailAmounts(FpsLetter(league, days[2])) == (officialRevenue, 0L, 1),
                     "The first official level-two FPS result must use its original revenue.");
                 Require(!official.Fixture.IsFriendly && FpsMailCount(league, days[2]) == 3,
@@ -135,8 +140,9 @@ namespace ESportsClub.Editor
                 Require(FpsMailCount(league, days[2]) == 3 && !(bool)ReadRegionalCup(FpsLetter(league, days[2]), "Pending") &&
                     !(bool)ReadRegionalCup(FpsLetter(league, analysisDay), "Pending"),
                     "Both replies and their separate analysis and result letters must survive the later checkpoint.");
-                Require(league.Balance == beforeOfficial + officialRevenue && MatchMailCredit(league) == beforeCredit + 2,
-                    "Automatic confirmation must settle the official receipt once across reload.");
+                Require(league.Balance == beforeOfficial + officialRevenue && MatchMailCredit(league) == beforeCredit + 2 &&
+                    MatchClubFollowers(league, days[2]) == beforeFans + fanRows.Sum(row => (int)ReadRegionalCup(row, "Quoted")),
+                    "Automatic confirmation must settle cash, credit and followers once across reload.");
                 var statistics = FpsArchivedResult(league, days[2]).Statistics;
                 Require(statistics.FirstTeam.Name == club.Name && statistics.FirstTeam.BadgeFigure == club.BadgeFigure &&
                     statistics.Players.Select(FpsMailPlayerKey).SequenceEqual(official.Statistics.Players.Select(FpsMailPlayerKey)) &&
@@ -159,6 +165,7 @@ namespace ESportsClub.Editor
                 Require(sameOpponentKda == (formerOpponent.Kills / 2, formerOpponent.Deaths / 2, formerOpponent.Assists / 2),
                     "When the opposing starter played our club, the season forecast must use that actual archived result.");
                 ValidateWinningMatchBonus(config, club);
+                ValidateFollowerRules();
                 Debug.Log("Original FPS 800/801 passed: linked native scorecard, series-day forecast and confirmation, original AI K/D/A, persisted replies, and old score-only Train save.");
             }
             finally
@@ -239,21 +246,85 @@ namespace ESportsClub.Editor
             long bonus = Convert.ToInt64(.8f * config.Contracts.CreatePlayer(reserve.Draft, league.OpeningDate).MonthlySalary);
             long balance = league.Balance;
             int credit = MatchMailCredit(league);
+            long beforeFans = MatchClubFollowers(league, day);
+            int reserveFans = CurrentMatchFollowers(league, reserve, day);
+            var quotes = MatchFollowerRows(FpsLetter(league, day));
+            int quotedGain = quotes.Sum(row => (int)ReadRegionalCup(row, "Quoted"));
+            int reserveGain = (int)ReadRegionalCup(quotes.Single(row => (int)ReadRegionalCup(row, "memberId") == reserve.Id), "Quoted");
+            Require(quotes.Length == 5 && reserveGain > 0, "The recruited winner must have a positive fans quote.");
             Require(game.Statistics.Players.Any(player => player.Side == 0 && player.MemberId == reserve.Id) &&
                 bonus > 100 && reserve.Contract.MatchBonus == bonus && MatchMailAmounts(FpsLetter(league, day)) == (100L, bonus, 1),
                 "The winning letter must freeze the starter bonus even when its net is negative.");
             (league, _) = Reload(league, day);
             var letter = FpsLetter(league, day);
             var loaded = league.GetFpsLineups(FpsArchivedResult(league, day).Fixture).Player.Single(member => member.Id == reserve.Id);
-            Require(loaded.Contract.MatchBonus == bonus && MatchMailAmounts(letter) == (100L, bonus, 1) && league.Balance == balance,
-                "The signing clause and its pending letter must restore independently.");
+            Require(loaded.Contract.MatchBonus == bonus && MatchMailAmounts(letter) == (100L, bonus, 1) && league.Balance == balance &&
+                MatchFollowerRows(letter).Sum(row => (int)ReadRegionalCup(row, "Quoted")) == quotedGain &&
+                MatchClubFollowers(league, day) == beforeFans,
+                "The signing clause and its pending cash and fans must restore without payment.");
             var mail = ReadRegionalCup(league, "MatchMail");
             Require((bool)InvokeRegionalCup(mail, "TryAcknowledge", letter) &&
                 !(bool)InvokeRegionalCup(mail, "TryAcknowledge", letter), "A negative-net claim must confirm once.");
             (league, _) = Reload(league, day);
-            Require(league.Balance == balance + 100 - bonus && MatchMailCredit(league) == credit + 1,
-                "The signed net cash and credit must survive a finance replay.");
+            loaded = league.GetFpsLineups(FpsArchivedResult(league, day).Fixture).Player.Single(member => member.Id == reserve.Id);
+            Require(league.Balance == balance + 100 - bonus && MatchMailCredit(league) == credit + 1 &&
+                MatchClubFollowers(league, day) == beforeFans + quotedGain &&
+                CurrentMatchFollowers(league, loaded, day) == reserveFans + reserveGain &&
+                MatchFollowerRows(FpsLetter(league, day)).Sum(row => (int)ReadRegionalCup(row, "applied")) == quotedGain,
+                "The cash, credit, player followers and registered club total must replay once after confirmation.");
+            long valuation = (long)InvokeRegionalCup(league, "PlayerValuation", loaded, day, loaded.Contract.PlayerValue);
+            long expectedSalary = (long)InvokeRegionalCup(league, "MinimumExpectedPlayerSalary", loaded, day);
+            int effectiveFans = CurrentMatchFollowers(league, loaded, day);
+            Require(valuation == (long)InvokeRegionalCup(config.Contracts, "PlayerValueForFans", loaded.Draft, effectiveFans) &&
+                valuation > loaded.Contract.PlayerValue && expectedSalary ==
+                    (long)InvokeRegionalCup(config.Contracts, "MinimumExpectedSalary", loaded.Draft, effectiveFans),
+                "Player valuation and salary expectations must read the same effective fans as endorsements.");
+
+            var checkpoint = InvokeRegionalCup(league, "CaptureCheckpoint", day);
+            var saved = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
+            var historical = RegionalCupItems(ReadRegionalCup(saved, "matchMail"))
+                .Single(notice => (Email)ReadRegionalCup(notice, "type") == Email.MatchResult);
+            historical.GetType().GetField("followers").SetValue(historical, null);
+            historical.GetType().GetField("followerSettlementTicks").SetValue(historical, 0L);
+            var (legacy, _) = ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(saved, "Restore");
+            Require(legacy.Balance == league.Balance && MatchMailCredit(legacy) == MatchMailCredit(league) &&
+                MatchClubFollowers(legacy, day) == beforeFans &&
+                !(bool)ReadRegionalCup(FpsLetter(legacy, day), "Pending"),
+                "A checkpoint written before follower settlements must preserve a confirmed financial receipt without backfilling fans.");
+            Debug.Log("FPS followers passed: five native winners, a signed starter, unchanged pending totals, valuation, confirmed reload and older financial saves.");
             Debug.Log("FPS match finance passed: original receipts, contract bonus, negative net, manual and automatic confirmation, suppression and checkpoint.");
+        }
+
+        private static object[] MatchFollowerRows(object notice) =>
+            RegionalCupItems(ReadRegionalCup(notice, "followers"));
+
+        private static long MatchClubFollowers(LegacyOpeningLeague league, DateTime day) =>
+            (long)InvokeRegionalCup(league, "ClubFollowers", day);
+
+        private static int CurrentMatchFollowers(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember member, DateTime day) =>
+            (int)InvokeRegionalCup(ReadRegionalCup(league, "Endorsements"), "Fans", member, day);
+
+        private static void ValidateFollowerRules()
+        {
+            var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningMatchFollowers");
+            var method = type.GetMethod("Calculate", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            (int Base, int Audience) Calculate(int clubRank, int playerRank, int current, bool won, float audience,
+                (float, float) gym) => ((int, int))method.Invoke(null,
+                    new object[] { 2, 12, clubRank, playerRank, current, won, audience, gym, new System.Random(1729) });
+
+            float sample = (float)new System.Random(1729).NextDouble();
+            float band = (1.2f - .9f) / 5f;
+            int top = (int)(7241 * (.9f + 4 * band + band * sample));
+            int bottom = (int)(5321 * (.9f + band * sample));
+            int trained = (int)(top * 1.3f);
+            Require(Calculate(0, 1, 12, true, 1f, default) == (top, 0) &&
+                Calculate(11, 5, 12, true, 1f, default) == (bottom, 0) &&
+                Calculate(0, 1, 110000, true, 1f, (1f, .3f)) == ((int)(top * .1f), 0) &&
+                Calculate(0, 1, 12, true, 1.75f, (1f, .3f)) == (trained, (int)(trained * .75f)) &&
+                Calculate(0, 1, 3, false, 2.125f, (1f, .3f)) == (-3, 0) &&
+                Calculate(0, 1, 0, false, .8f, default) == (0, 0),
+                "Follower payouts must honor rank bands, cap, gym, publicity, and never award fans for a loss.");
+            Debug.Log("Original follower rules passed: league rank, starter rank, cap, gym, audience impression and low-follower defeat.");
         }
 
         private static int MatchMailCredit(LegacyOpeningLeague league) =>
@@ -297,8 +368,9 @@ namespace ESportsClub.Editor
         private static (LegacyOpeningLeague, DateTime) LoadPreMailFpsCheckpoint(LegacyOpeningLeague league, DateTime day)
         {
             var checkpoint = InvokeRegionalCup(league, "CaptureCheckpoint", day);
-            string data = JsonUtility.ToJson(checkpoint);
-            data = Regex.Replace(data, ",\"matchMail\":\\[[^\\]]*\\]", string.Empty).Replace(",\"mapId\":4", string.Empty);
+            checkpoint.GetType().GetField("matchMail").SetValue(checkpoint, null);
+            string data = JsonUtility.ToJson(checkpoint).Replace(",\"matchMail\":[]", string.Empty)
+                .Replace(",\"mapId\":4", string.Empty);
             return ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(JsonUtility.FromJson(data, checkpoint.GetType()), "Restore");
         }
     }
