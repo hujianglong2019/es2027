@@ -40,7 +40,7 @@ namespace ESportsClub.Club
         {
             [SerializeField] private int side, slot, memberId, kills, deaths, assists, shots, hits, headshots, headshotKills, totalSpend;
             [SerializeField] private string nickname, figure, customFigure;
-            [SerializeField] private float damage, rating;
+            [SerializeField] private float damage, rating, overallAbility;
 
             public int Side => side;
             public int Slot => slot;
@@ -58,11 +58,13 @@ namespace ESportsClub.Club
             public string CustomFigure => customFigure;
             public float Damage => damage;
             public float Rating => rating;
+            internal float OverallAbility => overallAbility;
 
-            internal Player(LegacyFpsPlayerFrame frame, LegacyStarterRoster.Identity identity)
+            internal Player(LegacyFpsPlayerFrame frame, LegacyStarterRoster.Starter starter)
             {
                 (side, slot, memberId, nickname) = (frame.Side, frame.Slot, frame.MemberId, frame.Nickname);
-                (figure, customFigure) = (identity.Figure, identity.CustomFigure);
+                (figure, customFigure) = (starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
+                overallAbility = starter.GetOverallAbility();
                 (kills, deaths, assists) = (frame.Kills, frame.Deaths, frame.Assists);
                 (shots, hits, headshots, headshotKills) = (frame.Shots, frame.Hits, frame.Headshots, frame.HeadshotKills);
                 (totalSpend, damage, rating) = (frame.TotalSpend, frame.Damage, frame.Rating);
@@ -72,7 +74,8 @@ namespace ESportsClub.Club
                 (!string.IsNullOrEmpty(figure) || !string.IsNullOrEmpty(customFigure)) &&
                 kills >= 0 && deaths >= 0 && assists >= 0 && shots >= 0 && hits >= 0 && hits <= shots &&
                 headshots >= 0 && headshots <= hits && headshotKills >= 0 && headshotKills <= headshots && headshotKills <= kills &&
-                totalSpend >= 0 && float.IsFinite(damage) && damage >= 0 && float.IsFinite(rating) && rating >= 0;
+                totalSpend >= 0 && float.IsFinite(damage) && damage >= 0 && float.IsFinite(rating) && rating >= 0 &&
+                float.IsFinite(overallAbility) && overallAbility >= 0;
         }
 
         [Serializable]
@@ -127,7 +130,7 @@ namespace ESportsClub.Club
                 var member = rosters[source.Side].Members.FirstOrDefault(candidate => candidate.Id == source.MemberId);
                 if (member == null)
                     throw new InvalidDataException("The final FPS player was not in the opening team.");
-                players[index] = new Player(source, member.Draft.PlayerIdentity);
+                players[index] = new Player(source, member.Draft);
             }
             return new LegacyOpeningFpsScorecard(finalFrame.FirstScore, finalFrame.SecondScore, new TeamSnapshot(firstTeam),
                 new TeamSnapshot(secondTeam), players);

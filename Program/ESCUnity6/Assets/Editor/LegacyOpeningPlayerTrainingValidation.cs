@@ -70,6 +70,11 @@ namespace ESportsClub.Editor
                     PlayerMembers(league).Sum(member => member.Experience) > beforeMatch,
                     "A real completed game must award experience through the career result path.");
 
+                var development = league.GetMobaResult(fixture).Development;
+                Require(development.Count == 5 && development.All(entry =>
+                    Current(league, entry.MemberId).Experience == entry.ExperienceAfter &&
+                    Current(league, entry.MemberId).Draft.Endurance == entry.EnduranceAfter),
+                    "A MOBA match must record the actual experience and endurance applied to each starter.");
                 var middle = initial.Select(member => Current(league, member.Id)).ToArray();
                 (league, _) = Reload(league, firstMatch);
                 Require(middle.All(member => Active(league, member.Id) != null &&
@@ -77,6 +82,9 @@ namespace ESportsClub.Editor
                     Current(league, member.Id).Draft.Endurance == member.Draft.Endurance &&
                     Current(league, member.Id).Draft.Abilities.SequenceEqual(member.Draft.Abilities)),
                     "Reload must preserve each active plan, paid resource cost, native match experience, and earned ability.");
+                var restoredFixture = (LegacyOpeningLeague.PlayerFixture)InvokeRegionalCup(league, "GetScheduledPlayerFixture", firstMatch);
+                Require(league.GetMobaResult(restoredFixture).Development.SequenceEqual(development),
+                    "MOBA must restore the per-game settlement without reapplying it.");
                 Show(league, firstMatch);
                 calendar = ContinueSummer2019Calendar(home, advance, completion);
                 while (calendar.MoveNext())

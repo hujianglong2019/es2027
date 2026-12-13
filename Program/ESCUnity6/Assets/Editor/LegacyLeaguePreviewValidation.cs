@@ -200,7 +200,7 @@ namespace ESportsClub.Editor
                 var scope = (Scope)SessionState.GetInt(ValidationScope, (int)Scope.All);
                 if (matchLaunchProbe == null)
                 {
-                    if (scope is Scope.All or Scope.LeagueSponsorMail or Scope.PlayerTraining)
+                    if (scope is Scope.All or Scope.LeagueSponsorMail)
                         Validate();
                     matchLaunchProbe = scope switch
                     {

@@ -84,6 +84,7 @@ namespace ESportsClub.Club
             public int playerKills, playerTowers, playerDragons, opponentKills, opponentTowers, opponentDragons;
             public LegacyMobaMatchClock.EndReason reason;
             public MatchPlayer[] playerStats, opponentStats;
+            public LegacyOpeningMatchDevelopment[] development;
             public LegacyOpeningMobaReplay replay;
 
             internal MatchResult(LegacyOpeningMobaResult result)
@@ -107,6 +108,7 @@ namespace ESportsClub.Club
                 (opponentKills, opponentTowers, opponentDragons) = (result.Opponent.Kills, result.Opponent.Towers, result.Opponent.Dragons);
                 playerStats = result.Statistics?.Player.Select(player => new MatchPlayer(player)).ToArray();
                 opponentStats = result.Statistics?.Opponent.Select(player => new MatchPlayer(player)).ToArray();
+                development = result.Development.ToArray();
             }
 
             internal void Restore(LegacyOpeningLeague league, DateTime day)
@@ -140,6 +142,8 @@ namespace ESportsClub.Club
                     new LegacyOpeningMobaResult.TeamTotals(playerKills, playerTowers, playerDragons),
                     new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons), statistics,
                     gameNumber == 0 ? 1 : gameNumber);
+                result.Development = LegacyOpeningMatchDevelopment.Restore(development,
+                    statistics?.Player.Select(player => player.MemberId));
                 if (replay?.CanPlay(finishedTick) == true)
                     result.Replay = replay;
                 if (!league.RestoreMobaResult(result))

@@ -401,28 +401,50 @@ namespace ESportsClub.Club
             return 1f;
         }
 
-        internal void RecordGame(LegacyOpeningLeague.PlayerFixture fixture, int winner, LegacyOpeningMobaResult.Scorecard card)
+        internal IReadOnlyList<LegacyOpeningMatchDevelopment> RecordGame(LegacyOpeningMobaResult result)
         {
-            AdvanceThrough(fixture.Date);
-            bool won = winner == 0;
-            var opponent = league.GetMatchTeam(fixture.Team2Id);
-            float enemyAbility = opponent.Members.Max(member => member.Draft.GetOverallAbility());
-            var members = league.PlayerTeam.Members.ToDictionary(member => member.Id);
-            foreach (var result in card.Player)
-            {
-                if (!members.TryGetValue(result.MemberId, out var member))
-                    continue;
-                float rating = Rating(result);
-                int rank = 1 + card.Player.Count(other => Rating(other) > rating);
-                float experience = member.Draft.GetOverallAbility() > enemyAbility + 240f ? 0f : 0.34f;
-                experience *= 1f + (rank <= 2 ? 0.5f : 0f) + (won && rank == 1 ? 0.5f : 0f) + (won ? 0.5f : 0f);
-                league.ReplaceTrainingMember(member, Math.Min(member.Draft.Growth.ExperienceMax, member.Experience + experience),
-                    member.Draft.Abilities, Math.Max(0, member.Draft.Endurance - 1));
-            }
+            AdvanceThrough(result.Fixture.Date);
+            var opponent = league.GetMatchTeam(result.Fixture.Team2Id);
+            var players = result.Statistics.Player.Select(player =>
+                (player.MemberId, MatchRating(player.Kills, player.Deaths, player.Assists))).ToArray();
+            return RecordMatchDevelopment(result.WinnerSide == 0,
+                opponent.Members.Max(member => member.Draft.GetOverallAbility()), players);
         }
 
-        private static float Rating(LegacyOpeningMobaResult.PlayerStatistics result) =>
-            (result.Kills + result.Assists) / (float)(result.Deaths + 1);
+        internal IReadOnlyList<LegacyOpeningMatchDevelopment> RecordGame(LegacyOpeningFpsMatchResult result)
+        {
+            AdvanceThrough(result.Fixture.Date);
+            var players = result.Statistics.Players.Where(player => player.Side == 0)
+                .Select(player => (player.MemberId, MatchRating(player.Kills, player.Deaths, player.Assists))).ToArray();
+            float enemyAbility = result.Statistics.Players.Where(player => player.Side == 1).Max(player => player.OverallAbility);
+            return RecordMatchDevelopment(result.Statistics.WinnerSide == 0, enemyAbility, players);
+        }
+
+        private IReadOnlyList<LegacyOpeningMatchDevelopment> RecordMatchDevelopment(bool won, float enemyAbility,
+            IReadOnlyList<(int MemberId, float Rating)> players)
+        {
+            var members = league.PlayerTeam.Members.ToDictionary(member => member.Id);
+            var changes = new List<LegacyOpeningMatchDevelopment>(players.Count);
+            foreach (var result in players)
+            {
+                if (!members.Remove(result.MemberId, out var member))
+                    continue;
+
+                int rank = 1 + players.Count(other => other.Rating > result.Rating);
+                float experience = member.Draft.GetOverallAbility() > enemyAbility + 240f ? 0f : 0.34f;
+                experience *= 1f + (rank <= 2 ? 0.5f : 0f) + (won && rank == 1 ? 0.5f : 0f) + (won ? 0.5f : 0f);
+                float nextExperience = Math.Min(member.Draft.Growth.ExperienceMax, member.Experience + experience);
+                int nextEndurance = Math.Max(0, member.Draft.Endurance - 1);
+                changes.Add(new LegacyOpeningMatchDevelopment(member.Id, member.Draft.Endurance, nextEndurance,
+                    member.Experience, nextExperience));
+                league.ReplaceTrainingMember(member, nextExperience, member.Draft.Abilities, nextEndurance);
+            }
+            return changes.AsReadOnly();
+        }
+
+        // EMMatch.DMatchResultPerson uses this rating for settlement in both game modes.
+        private static float MatchRating(int kills, int deaths, int assists) =>
+            (kills + assists) / (float)(deaths + 1);
 
         private static string PlayerName(Member member)
         {

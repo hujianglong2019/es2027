@@ -485,6 +485,7 @@ namespace ESportsClub.Editor
                 Click(speed);
                 Require(matchSounds.GetComponentsInChildren<AudioSource>().All(voice => !voice.isPlaying),
                     "Accelerated playback must stop match sounds.");
+                var beforeDevelopment = PlayerMembers(league).ToDictionary(member => member.Id);
                 Click(spectator.Find("Btn_Finish").GetComponent<Button>());
                 Require(spectator.Find("UIFinishMatch") != null, "The original finish panel must show the quick simulation.");
                 deadline = Time.realtimeSinceStartup + 15;
@@ -495,6 +496,7 @@ namespace ESportsClub.Editor
                 Require(page != null && result != null && result.PlayerRounds != result.OpponentRounds &&
                     page.Find("Score1").GetComponent<Text>().text == result.PlayerRounds.ToString(),
                     "Skipping must complete the same live simulation, persist its round score and show the original result.");
+                ValidateFpsDevelopment(league, result, beforeDevelopment);
                 var instruction = result.Replay?.Commands.Single(item => item.Round == 2);
                 Require(result.MapId == picked.MapId && instruction?.TacticId == chosenTactic &&
                     instruction.BuyMode == LegacyFpsBuyMode.Eco &&
@@ -583,6 +585,7 @@ namespace ESportsClub.Editor
                     resumed.PlayerRounds == result.PlayerRounds && resumed.OpponentRounds == result.OpponentRounds &&
                     resumed.Replay?.FinishedTick == result.Replay.FinishedTick &&
                     resumed.Statistics?.Players[0].Damage == archivedPlayer.Damage &&
+                    resumed.Development.SequenceEqual(result.Development) &&
                     resumed.Replay.Commands.Single(item => item.Round == 2).TacticId == chosenTactic,
                     "Continuing the FPS slot must restore the settled fixture and original round score.");
                 var rematch = restored.RegularFixtures.Where(item => item.Date > fixture.Date)
@@ -601,6 +604,71 @@ namespace ESportsClub.Editor
             {
                 Object.DestroyImmediate(host.gameObject);
                 Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        private static void ValidateFpsDevelopment(LegacyOpeningLeague league, LegacyOpeningFpsMatchResult result,
+            IReadOnlyDictionary<int, LegacyOpeningLeague.LeagueMember> before)
+        {
+            var fixture = result.Fixture;
+            var starters = result.Statistics.Players.Where(player => player.Side == 0).ToArray();
+            var changed = PlayerMembers(league).ToDictionary(member => member.Id);
+            float enemyAbility = result.Statistics.Players.Where(player => player.Side == 1)
+                .Max(player => (float)ReadRegionalCup(player, "OverallAbility"));
+            Require(result.Development.Select(entry => entry.MemberId).SequenceEqual(starters.Select(player => player.MemberId)),
+                "A finished FPS match must record development for its five starters.");
+            foreach (var entry in result.Development)
+            {
+                var prior = before[entry.MemberId];
+                var player = starters.Single(item => item.MemberId == entry.MemberId);
+                float Kda(LegacyOpeningFpsScorecard.Player starter) =>
+                    (starter.Kills + starter.Assists) / (float)(starter.Deaths + 1);
+                int rank = 1 + starters.Count(other => Kda(other) > Kda(player));
+                bool won = result.WinnerTeamId == fixture.Team1Id;
+                float baseExperience = (float)InvokeRegionalCup(prior.Draft, "GetOverallAbility") > enemyAbility + 240f ? 0f : .34f;
+                float gain = baseExperience * (1f + (rank <= 2 ? .5f : 0f) + (won && rank == 1 ? .5f : 0f) + (won ? .5f : 0f));
+                Require(entry.EnduranceBefore == prior.Draft.Endurance &&
+                    entry.EnduranceAfter == Math.Max(0, prior.Draft.Endurance - 1) &&
+                    entry.ExperienceBefore == prior.Experience &&
+                    Mathf.Approximately(entry.ExperienceAfter, Math.Min(prior.Draft.Growth.ExperienceMax, prior.Experience + gain)),
+                    "The FPS settlement must use the released ability threshold, original result rating, win bonus and cap.");
+            }
+            Require(changed.Values.Where(member => starters.All(player => player.MemberId != member.Id))
+                .All(member => member.Experience == before[member.Id].Experience && member.Draft.Endurance == before[member.Id].Draft.Endurance),
+                "Members outside the recorded lineup must retain their development.");
+            Require(!league.TryRecordFpsMatch(fixture, result.Seed, result.PlayerRounds, result.OpponentRounds,
+                result.MapId, result.Replay, result.Statistics), "Recording the same result again must be rejected.");
+            VerifyRoster(league);
+
+            var (pending, _) = Reload(league, fixture.Date.Date);
+            var pendingFixture = pending.GetDuePlayerFixture(fixture.Date, _ => false);
+            Require(pendingFixture == null, "A reloaded completed FPS fixture must stay settled.");
+            var archivedFixture = (LegacyOpeningLeague.PlayerFixture)InvokeRegionalCup(pending, "FindScheduledPlayerFixture",
+                fixture.Date, ReadRegionalCup(fixture, "SeasonId"), ReadRegionalCup(fixture, "MatchId"));
+            Require(pending.GetFpsMatchResult(archivedFixture).Development.SequenceEqual(result.Development),
+                "Reloading while result mail is pending must preserve the exact settlement.");
+            VerifyRoster(pending);
+
+            var checkpoint = InvokeRegionalCup(league, "CaptureCheckpoint", fixture.Date.Date);
+            string json = JsonUtility.ToJson(checkpoint);
+            string legacyJson = System.Text.RegularExpressions.Regex.Replace(json,
+                "," + (char)34 + "development" + (char)34 + @":\[[^\]]*\]", string.Empty);
+            Require(legacyJson != json, "The legacy fixture must omit the new match development field.");
+            var saved = JsonUtility.FromJson(legacyJson, checkpoint.GetType());
+            var (legacy, _) = ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(saved, "Restore");
+            var legacyFixture = (LegacyOpeningLeague.PlayerFixture)InvokeRegionalCup(legacy, "FindScheduledPlayerFixture",
+                fixture.Date, ReadRegionalCup(fixture, "SeasonId"), ReadRegionalCup(fixture, "MatchId"));
+            Require(legacy.GetFpsMatchResult(legacyFixture).Development.Count == 0,
+                "An older checkpoint without this field must leave the historical result intact.");
+            VerifyRoster(legacy);
+            Debug.Log("FPS match development passed: five starters, rating and experience, duplicate rejection, pending-mail reload and legacy compatibility.");
+
+            void VerifyRoster(LegacyOpeningLeague state)
+            {
+                var members = PlayerMembers(state).ToDictionary(member => member.Id);
+                Require(result.Development.All(entry => members[entry.MemberId].Experience == entry.ExperienceAfter &&
+                    members[entry.MemberId].Draft.Endurance == entry.EnduranceAfter),
+                    "The persisted roster must reflect each settlement exactly once.");
             }
         }
 

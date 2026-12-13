@@ -530,12 +530,13 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("The simulator must finish before recording a result.");
             if (input.Fixture.IsCup)
                 CupSponsors.Lock(input.Fixture);
-            bool recorded = RecordMobaGame(new LegacyOpeningMobaResult(input.Fixture, input.Seed,
-                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber));
+            var result = new LegacyOpeningMobaResult(input.Fixture, input.Seed,
+                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber);
+            bool recorded = RecordMobaGame(result);
             if (recorded && statistics != null)
             {
                 MobaResearch.RecordGame(input, finish.WinnerSide);
-                Training.RecordGame(input.Fixture, finish.WinnerSide, statistics);
+                result.Development = Training.RecordGame(result);
                 if (matchResults.ContainsKey(input.Fixture))
                     Injuries.RecordSeries(input.Fixture);
             }
