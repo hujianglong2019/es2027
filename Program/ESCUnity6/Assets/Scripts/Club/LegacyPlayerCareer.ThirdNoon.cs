@@ -140,15 +140,18 @@ namespace ESportsClub.Club
         {
             // A night's team meal follows any friendly on the same date; midday relief precedes it.
             var noon = (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Where(rest => rest.day > matchDay)
-                .Select(rest => (rest.day, Night: false, Ladder: rest.priorLadderGames, Relief: rest.kind switch
+                .Select(rest => (rest.day, Phase: 1, Ladder: rest.priorLadderGames, Relief: rest.kind switch
                 {
                     MealKind.HotPot => HotPotStressRelief,
                     MealKind.None => BedroomStressRelief,
                     _ => 0f
                 }));
             var night = TeamStressChanges(save).Where(dinner => dinner.day >= matchDay)
-                .Select(dinner => (dinner.day, Night: true, Ladder: dinner.ladderBefore, Relief: -dinner.amount));
-            foreach (var rest in noon.Concat(night).OrderBy(rest => rest.day).ThenBy(rest => rest.Night))
+                .Select(dinner => (dinner.day, Phase: 4, Ladder: dinner.ladderBefore, Relief: -dinner.amount));
+            var gifts = FoodGiftsAfter(save, 0, matchDay).Select(gift => (gift.day,
+                Phase: gift.moment switch { FoodMoment.Noon => 0, FoodMoment.EveningBeforeMatch => 2, _ => 3 },
+                Ladder: gift.ladderBefore, Relief: -FoodFor(gift.id).stress)).Where(gift => gift.Relief != 0f);
+            foreach (var rest in noon.Concat(night).Concat(gifts).OrderBy(rest => rest.day).ThenBy(rest => rest.Phase))
             {
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);
                 int ladder = rest.Ladder * LadderStressCost;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
@@ -15,16 +16,24 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal struct PracticeMemberSpirit
+        {
+            public int member;
+            public float spirit;
+        }
+
+        [Serializable]
         internal struct PracticeResultProgress
         {
             public int tick, winnerSide, blueKills, redKills;
             public float playerStress;
             public PracticeMemberPressure[] teamPressure;
+            public PracticeMemberSpirit[] teamSpirit;
             public LegacyMobaMatchClock.EndReason reason;
             internal bool Won => winnerSide == 0;
             internal int GameSeconds => tick * LegacyMobaMatchClock.SecondsPerTick;
             internal bool IsEmpty => tick == 0 && winnerSide == 0 && reason == 0 && blueKills == 0 && redKills == 0 &&
-                playerStress == 0f && (teamPressure?.Length ?? 0) == 0;
+                playerStress == 0f && (teamPressure?.Length ?? 0) == 0 && (teamSpirit?.Length ?? 0) == 0;
         }
 
         internal PracticeResultProgress? CurrentPracticeResult => current.practiceResult.tick > 0 ? current.practiceResult : null;
@@ -47,7 +56,7 @@ namespace ESportsClub.Club
                 (save.may.june.ibox.seed != 0 && save.may.june.ibox.result.Won ? QualifierMoney : 0) +
                 (save.may.june.lg.seed != 0 && save.may.june.lg.result.Won ? QualifierMoney : 0) +
                 (save.salaryPaid ? AprilSalary(save) : 0) + save.may.salaryPaidAmount + save.may.june.salaryPaidAmount -
-                MealSpending(save) + (int)OutingTotal(save, OutingEffect.Cash);
+                MealSpending(save) + (int)OutingTotal(save, OutingEffect.Cash) + FoodCash(save);
         }
 
         internal int PracticeRewardHero
@@ -73,6 +82,7 @@ namespace ESportsClub.Club
                 return false;
 
             var frame = match.Capture();
+            var players = match.Battlefield.GetPlayers(0).OfType<LegacyMobaHeroActor>().ToArray();
             float stress = match.PlayerSlot is { } slot && match.Battlefield.GetPlayers(0)[(int)slot] is LegacyMobaHeroActor player
                 ? player.Stress : IsFollowUpMatch ? Stress : 0f;
             var next = current;
@@ -84,9 +94,10 @@ namespace ESportsClub.Club
                 blueKills = frame.Blue.Kills,
                 redKills = frame.Red.Kills,
                 playerStress = stress,
-                teamPressure = current.teamPressureVersion == 0 ? null :
-                    match.Battlefield.GetPlayers(0).OfType<LegacyMobaHeroActor>().Where(hero => hero.MemberId != 0)
-                        .Select(hero => new PracticeMemberPressure { member = hero.MemberId, stress = hero.Stress }).ToArray()
+                teamPressure = current.teamPressureVersion == 0 && !UsedFood ? null : players.Where(hero => hero.MemberId != 0)
+                    .Select(hero => new PracticeMemberPressure { member = hero.MemberId, stress = hero.Stress }).ToArray(),
+                teamSpirit = current.teamPressureVersion == 2 || UsedFood ? players
+                    .Select(hero => new PracticeMemberSpirit { member = hero.MemberId, spirit = hero.Spirit }).ToArray() : null
             };
             if (IsQualifierMatch && !next.practiceResult.Won)
                 ArchiveQualifier(next);
@@ -192,7 +203,11 @@ namespace ESportsClub.Club
                 !(result.playerStress >= 0f && result.playerStress <= stressLimit) ||
                 result.teamPressure is { Length: > 0 } team && (team.Length is < 4 or > 5 ||
                     team.Select(member => member.member).Distinct().Count() != team.Length ||
-                    team.Any(member => !Original.roster.Contains(member.member) || !(member.stress >= 0f) || float.IsInfinity(member.stress))))
+                    team.Any(member => !Original.roster.Contains(member.member) || !(member.stress >= 0f) || float.IsInfinity(member.stress))) ||
+                result.teamSpirit is { Length: > 0 } spirit && (spirit.Length != 5 ||
+                    spirit.Select(member => member.member).Distinct().Count() != spirit.Length ||
+                    spirit.Any(member => member.member != 0 && !Original.roster.Contains(member.member) ||
+                        !(member.spirit >= 0f) || float.IsInfinity(member.spirit))))
                 return false;
             return result.reason switch
             {
@@ -207,33 +222,36 @@ namespace ESportsClub.Club
         {
             if (member == 0)
                 return Stress;
-            if (current.teamPressureVersion == 0)
+            if (current.teamPressureVersion == 0 && !UsedFood)
                 return 0;
-            float stress = 0;
-            int day = -1;
-            Use(0, OpeningPracticeResult);
-            foreach (var receipt in EveningPracticeReceipts)
-                Use(receipt.dayOffset, receipt.result);
-            Use(QualifierDayOffset, current.qualifier.result);
-            Use(AprilPrelimDay, current.april.preliminary.result);
-            Use(MayKnockoutDay, current.may.knockout.result);
-            Use(MayAcGameDay, current.may.acGame.result);
-            Use(JuneIBoxDay, current.may.june.ibox.result);
-            Use(FinalDay, current.may.june.lg.result);
-            return Mathf.Max(0f, stress + TeamStressChanges(current).Where(receipt => receipt.day >= day).Sum(receipt => receipt.amount));
 
-            void Use(int played, PracticeResultProgress result)
-            {
-                if (played < day || result.teamPressure == null)
-                    return;
-                foreach (var pressure in result.teamPressure)
+            foreach (var (day, result) in MatchesByDate())
+                foreach (var pressure in result.teamPressure ?? Array.Empty<PracticeMemberPressure>())
                     if (pressure.member == member)
-                    {
-                        day = played;
-                        stress = pressure.stress;
-                        return;
-                    }
-            }
+                        return Mathf.Max(0f, pressure.stress +
+                            TeamStressChanges(current).Where(receipt => receipt.day >= day).Sum(receipt => receipt.amount) +
+                            FoodGiftsAfter(current, member, day).Sum(receipt => FoodFor(receipt.id).stress));
+            return 0;
         }
+
+        internal float MatchOpeningSpirit(int member, float limit)
+        {
+            foreach (var (day, result) in MatchesByDate())
+                foreach (var spirit in result.teamSpirit ?? Array.Empty<PracticeMemberSpirit>())
+                    if (spirit.member == member)
+                        return Mathf.Clamp(spirit.spirit + FoodGiftsAfter(current, member, day).Sum(receipt => receipt.spiritDelta), 0f, limit);
+            return Mathf.Clamp(limit + FoodGiftsAfter(current, member, -1).Sum(receipt => receipt.spiritDelta), 0f, limit);
+        }
+
+        private bool UsedFood => FoodReceipts(current).Any(receipt => receipt.trade == FoodTrade.Gift);
+
+        private IEnumerable<(int Day, PracticeResultProgress Result)> MatchesByDate() =>
+            EveningPracticeReceipts.Select(receipt => (Day: receipt.dayOffset, Result: receipt.result))
+                .Concat(new (int Day, PracticeResultProgress Result)[]
+            {
+                (0, OpeningPracticeResult), (QualifierDayOffset, current.qualifier.result),
+                (AprilPrelimDay, current.april.preliminary.result), (MayKnockoutDay, current.may.knockout.result),
+                (MayAcGameDay, current.may.acGame.result), (JuneIBoxDay, current.may.june.ibox.result), (FinalDay, current.may.june.lg.result)
+            }).OrderByDescending(match => match.Day);
     }
 }

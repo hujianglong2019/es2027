@@ -257,6 +257,46 @@ namespace ESportsClub.Editor
                 VerifyEveningOuting();
                 File.WriteAllText(path, noon);
                 career = Reload();
+                Require(!Pass("CanOpenRestaurant", 10) && Pass("CanOpenRestaurant", 11) && Pass("CanOpenRestaurant", 12),
+                    "The original Wednesday and weekend rules must not be substituted for Friday openings.");
+                Invoke(travel, "Show", career);
+                yield return null;
+                TravelTo("美食街");
+                yield return null;
+                TravelTo("菜多多快餐店");
+                yield return null;
+                Click("Enter Free Time Activity");
+                yield return null;
+                for (int line = 0; line < 5; line++)
+                {
+                    Click("Advance Free Time Dialogue");
+                    yield return null;
+                }
+                Click("Open Career Restaurant Shop");
+                yield return null;
+                Click("Increase Career Goods Quantity");
+                Click("Increase Career Goods Quantity");
+                Click("Confirm Career Goods");
+                Require((int)Invoke(career, "FoodCount", 2) == 0, "An unconfirmed purchase must leave the bag unchanged.");
+                yield return null;
+                Click("Confirm Career Goods");
+                yield return null;
+                Require((int)Invoke(career, "FoodCount", 2) == 3 && (int)Invoke(career, "FoodStock", 2) == 0,
+                    "The actual store UI must consume all three stock units on confirmation.");
+                Click("Career Goods Sell Tab");
+                yield return null;
+                Click("Confirm Career Goods");
+                yield return null;
+                Click("Confirm Career Goods");
+                yield return null;
+                Click("Close Career Goods");
+                career = Reload();
+                Require(Read<int>(career, "Money") == beforeMoney - 250 && (int)Invoke(career, "FoodCount", 2) == 2 &&
+                    (int)Invoke(career, "FoodStock", 2) == 0 && !Pass("TryBuyFood", 11, 2, 1),
+                    "The original half-price sale changes the bag and cash without replenishing the sold-out store.");
+                VerifyFoodWeekend();
+                File.WriteAllText(path, noon);
+                career = Reload();
                 Invoke(travel, "Show", career);
                 yield return null;
                 TravelTo("美食街");
@@ -588,6 +628,57 @@ namespace ESportsClub.Editor
                     Require(!Read<bool>(career, "InOuting"), "Every checked outing branch must terminate.");
                 }
 
+                void VerifyFoodWeekend()
+                {
+                    var checkpointType = type.GetNestedType("Checkpoint", BindingFlags.NonPublic);
+                    var calendarField = checkpointType.GetField("calendar");
+                    var saved = JsonUtility.FromJson(File.ReadAllText(path), checkpointType);
+                    var friday = calendarField.GetValue(saved);
+                    var receiptField = friday.GetType().GetField("foodReceipts");
+                    string qualified = (string)typeof(LegacyPlayerCareerInterviewValidation)
+                        .GetMethod("WriteWonWeekend", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { directory });
+                    var weekendSave = JsonUtility.FromJson(File.ReadAllText(qualified), checkpointType);
+                    var weekend = calendarField.GetValue(weekendSave);
+                    receiptField.SetValue(weekend, receiptField.GetValue(friday));
+                    calendarField.SetValue(weekendSave, weekend);
+                    File.WriteAllText(path, JsonUtility.ToJson(weekendSave));
+                    career = Reload();
+                    for (int step = 0; step < 20 && !Read<bool>(career, "IsNoonFreeTime"); step++)
+                        Require(CurrentAction() == "CareerCalendarTransition" ? Pass("TryContinueCareerCalendarTransition") : Pass("Advance", 0),
+                            "The witnessed qualifier win must reach Sunday free time.");
+                    Require(Read<DateTime>(career, "Date") == new DateTime(2017, 4, 16) &&
+                        (int)Invoke(career, "FoodStock", 2) == 3 && (int)Invoke(career, "FoodCount", 2) == 2 &&
+                        Pass("CanOpenRestaurant", 10) && !Pass("CanOpenRestaurant", 11),
+                        "Sunday must restock sold-out Friday inventory and retain the two carried items.");
+
+                    int cash = Read<int>(career, "Money");
+                    var original = type.GetProperty("Original", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+                    var startingCash = original.GetType().GetField("startingMoney");
+                    int openingCash = (int)startingCash.GetValue(original);
+                    try
+                    {
+                        startingCash.SetValue(original, openingCash - cash + 100);
+                        Require(!Pass("TryBuyFood", 10, 1, 1), "The original store refuses a purchase whose exact price equals available cash.");
+                    }
+                    finally { startingCash.SetValue(original, openingCash); }
+                    Require(Pass("TryBuyFood", 10, 1, 2), "Two in-stock gifts must be purchasable in the Sunday store.");
+                    career = Reload();
+                    Require((int)Invoke(career, "FoodCount", 1) == 2 && (int)Invoke(career, "FoodStock", 1) == 1 &&
+                        Read<int>(career, "Money") == cash - 200 && !Pass("TryGiftFood", 1, -1),
+                        "The purchase must survive reload and a recipient outside the team must be rejected.");
+                    int teammate = ((IReadOnlyList<int>)Invoke(career, "TeamMembers")).First(member => member != 0);
+                    float selfStress = Read<float>(career, "Stress");
+                    Require(Pass("TryGiftFood", 1, teammate) && Pass("TryGiftFood", 1, 0), "The special food can be used on a teammate and on oneself.");
+                    career = Reload();
+                    Require(!Pass("TryGiftFood", 1, 0) && (int)Invoke(career, "FoodCount", 1) == 0 &&
+                        Read<int>(career, "Money") == cash - 200 && Mathf.Approximately(Read<float>(career, "Stress"), Mathf.Max(0, selfStress - 60)),
+                        "The actual bag applies the shared -60 pressure payload to oneself and consumes exactly one unit per gift.");
+                    Require(Pass("Advance", 0) && Pass("TryContinueCareerCalendarTransition") && Pass("TryOpenEveningPracticeOpponents"),
+                        "Using food at noon must leave the evening practice entry open.");
+                    Play(101, spiritReduction: new[] { 0, teammate });
+                    Debug.Log("Original restaurant shelves passed: Friday buy/sell, Sunday restock, exact-cash rejection, saved gifts and native spirit carry.");
+                }
+
                 object Reload()
                 {
                     var store = Activator.CreateInstance(storeType, Members, null, new object[] { directory, name }, null);
@@ -596,7 +687,7 @@ namespace ESportsClub.Editor
                 string CurrentAction() => Read<string>(Read<object>(career, "Node"), "action");
                 bool Pass(string method, params object[] args) => (bool)Invoke(career, method, args);
                 bool Shown(string item) => canvas.GetComponentsInChildren<RectTransform>().Any(node => node.name == item);
-                int Play(int opponent, IReadOnlyDictionary<int, float> expectedPressure = null)
+                int Play(int opponent, IReadOnlyDictionary<int, float> expectedPressure = null, int[] spiritReduction = null)
                 {
                     Require(Pass("SelectPracticeOpponent", opponent) && Pass("ConfirmPracticeLineup") &&
                         Pass("EnterPracticeTutorial") && Pass("BeginPracticeDraft", 1729),
@@ -614,6 +705,14 @@ namespace ESportsClub.Editor
                         Require(field.GetPlayers(0).OfType<LegacyMobaHeroActor>().All(actor =>
                             Mathf.Approximately(actor.Stress, expectedPressure[actor.MemberId])),
                             "The next native kickoff must use the saved player and teammate pressure values.");
+                    }
+                    if (spiritReduction != null)
+                    {
+                        var field = Read<LegacyMobaBattlefield>(match, "Battlefield");
+                        Require(field.GetPlayers(0).OfType<LegacyMobaHeroActor>().Any(actor => actor.MemberId == 0) &&
+                            field.GetPlayers(0).OfType<LegacyMobaHeroActor>().All(actor =>
+                                Mathf.Approximately(actor.Spirit, actor.SpiritLimit - (spiritReduction.Contains(actor.MemberId) ? 20f : 0f))),
+                            "The actual native match must apply the saved spirit reduction to the dressed team members.");
                     }
                     var (events, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
                     var finish = Read<LegacyMobaMatchClock.Finish>(match, "Result");

@@ -13,7 +13,8 @@ namespace ESportsClub.Club
         private readonly RectTransform root, list, paper, phone;
         private readonly RawImage background;
         private readonly Text caption, dialogue, profile, post;
-        private readonly Button visit, nextLine, order, up, exit, encounter;
+        private readonly Button visit, nextLine, order, up, exit, encounter, shop, bag;
+        private readonly LegacyPlayerCareerFoodView foodView;
         private readonly Button[] answers = new Button[2];
         private readonly Button[] sites = new Button[8];
         private readonly Action openRoom, openCoach;
@@ -42,6 +43,8 @@ namespace ESportsClub.Club
             picture.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             caption = Label("Free Time Location", root, font, "", 26, new Vector2(.260f, .888f), new Vector2(.69f, .975f), TextAnchor.MiddleLeft);
             exit = AddButton("Exit Career Free Time", root, font, "返回日程", new Vector2(.835f, .906f), new Vector2(.96f, .96f), Hide);
+            bag = AddButton("Open Career Food Bag", root, font, "背包", new Vector2(.038f, .91f), new Vector2(.22f, .968f),
+                () => foodView.Show(career));
             profile = Label("Career Outing Status", root, font, "", 18, new Vector2(.526f, .89f), new Vector2(.822f, .97f), TextAnchor.MiddleRight);
             list = Rect("Free Time Sites", root, new Vector2(.035f, .115f), new Vector2(.227f, .88f));
             for (int i = 0; i < sites.Length; i++)
@@ -65,6 +68,8 @@ namespace ESportsClub.Club
                     NextLine();
             });
             order = AddButton("Order Career Lunch", paper, font, "", new Vector2(.56f, .10f), new Vector2(.96f, .43f), () => orderMeal((int)menu.kind));
+            shop = AddButton("Open Career Restaurant Shop", paper, font, "购买特制商品", new Vector2(.06f, .10f), new Vector2(.52f, .43f),
+                () => foodView.Show(career, selected.id));
             for (int index = 0; index < answers.Length; index++)
             {
                 int choice = index;
@@ -76,6 +81,7 @@ namespace ESportsClub.Club
             phone.gameObject.AddComponent<Image>().color = new Color(.032f, .05f, .069f, .96f);
             Label("Career Outing Social Title", phone, font, "社交动态", 25, new Vector2(.06f, .76f), new Vector2(.94f, .95f), TextAnchor.MiddleLeft);
             post = Label("Career Outing Social Copy", phone, font, "", 22, new Vector2(.06f, .10f), new Vector2(.94f, .72f), TextAnchor.UpperLeft);
+            foodView = new LegacyPlayerCareerFoodView(root, font, RefreshProfile);
             Hide();
         }
 
@@ -86,6 +92,7 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             list.gameObject.SetActive(true);
             exit.gameObject.SetActive(true);
+            bag.gameObject.SetActive(career.CanOpenFoodBag);
             OpenGroup(0);
         }
 
@@ -99,6 +106,8 @@ namespace ESportsClub.Club
             list.gameObject.SetActive(false);
             up.gameObject.SetActive(false);
             exit.gameObject.SetActive(false);
+            bag.gameObject.SetActive(false);
+            foodView.Hide();
             background.color = state.OutingBlackout ? Color.black : Color.white;
             paper.gameObject.SetActive(true);
             dialogue.text = career.OutingCopy(node);
@@ -126,13 +135,18 @@ namespace ESportsClub.Club
             Select(scene);
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        internal void Hide()
+        {
+            foodView.Hide();
+            root.gameObject.SetActive(false);
+        }
 
         internal bool TryBack()
         {
             if (!root.gameObject.activeInHierarchy || career.InOuting)
                 return false;
-            Hide();
+            if (!foodView.TryClose())
+                Hide();
             return true;
         }
 
@@ -168,7 +182,6 @@ namespace ESportsClub.Club
         {
             selected = scene;
             caption.text = $"{(career.IsNoonFreeTime || career.InOuting && !career.InEveningOuting ? "午间" : "晚间")}　{scene.label}";
-            profile.text = $"资金 {career.Money}G　粉丝 {career.CareerFans}\n德 {career.OutingTrait(0)}　智 {career.OutingTrait(1)}　体 {career.OutingTrait(2)}　美 {career.OutingTrait(3)}　劳 {career.OutingTrait(4)}";
             background.texture = Resources.Load<Texture2D>("PlayerCareer/FreeTime/" + scene.image);
             background.color = Color.white;
             var fit = background.GetComponent<AspectRatioFitter>();
@@ -184,10 +197,12 @@ namespace ESportsClub.Club
                 scene.id != 2 ? career.IsNoonFreeTime ? "开始活动" : "与店员交谈" :
                 career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
             order.gameObject.SetActive(false);
+            shop.gameObject.SetActive(false);
             nextLine.gameObject.SetActive(false);
             phone.gameObject.SetActive(false);
             foreach (var answer in answers)
                 answer.gameObject.SetActive(false);
+            RefreshProfile();
         }
 
         private void Visit()
@@ -213,11 +228,21 @@ namespace ESportsClub.Club
         {
             line++;
             bool more = line < menu.greeting.Length;
-            dialogue.text = more ? career.Substitute(menu.greeting[line]) : career.Money < LegacyPlayerCareer.MealPrice ? "现金不足" : "";
+            dialogue.text = more ? career.Substitute(menu.greeting[line]) : "要怎么做呢？";
             nextLine.gameObject.SetActive(more);
             order.gameObject.SetActive(!more);
+            shop.gameObject.SetActive(!more && career.CanOpenRestaurant(menu.scene));
             order.interactable = career.Money >= LegacyPlayerCareer.MealPrice;
             order.GetComponentInChildren<Text>().text = $"{menu.label} · {LegacyPlayerCareer.MealPrice}G";
+        }
+
+        private void RefreshProfile()
+        {
+            profile.text = $"资金 {career.Money}G　粉丝 {career.CareerFans}\n德 {career.OutingTrait(0)}　智 {career.OutingTrait(1)}　体 {career.OutingTrait(2)}　美 {career.OutingTrait(3)}　劳 {career.OutingTrait(4)}";
+            if (order.gameObject.activeSelf)
+                order.interactable = career.Money >= LegacyPlayerCareer.MealPrice;
+            if (menu != null && line >= menu.greeting.Length)
+                shop.gameObject.SetActive(career.CanOpenRestaurant(menu.scene));
         }
     }
 }

@@ -91,7 +91,7 @@ try {
         Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunCareerMenu 'local save slots Play Mode validation passed' -PlayMode
         Invoke-Es2027UnityCheck LegacyPlayerCareerInterviewValidation.Run 'LG lineup passed pointer and reload validation' -PlayMode
         Invoke-Es2027UnityCheck LegacyLeaguePreviewValidation.RunFpsPresentation 'mailbox and replay Play Mode validation passed' -PlayMode
-        Invoke-Es2027UnityCheck LegacyPlayerCareerCalendarValidation.Run 'Original evening barbecue passed' -PlayMode
+        Invoke-Es2027UnityCheck LegacyPlayerCareerCalendarValidation.Run 'Original restaurant shelves passed' -PlayMode
     }
     if ($Suite -eq 'Inputs') {
         Invoke-Es2027UnityCheck LegacyPlayerCareerLiveValidation.CaptureInputs 'June 12-24 verified'

@@ -102,7 +102,7 @@ namespace ESportsClub.Club
             actors = Original.npcs.Concat(OriginalQualifierStory.actors ?? Array.Empty<Actor>()).ToDictionary(npc => npc.id);
             current = continuation ?? new Checkpoint
             {
-                version = 1, rosterVersion = ReleaseRoster, starterTalentVersion = 1, teamPressureVersion = 1,
+                version = 1, rosterVersion = ReleaseRoster, starterTalentVersion = 1, teamPressureVersion = 2,
                 chapter = Original.id, node = Original.startNode
             };
             if (continuation.HasValue && !CanResume(current))
@@ -117,9 +117,9 @@ namespace ESportsClub.Club
         internal static bool CanResume(Checkpoint save)
         {
             if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) ||
-                save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1) ||
+                save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1 or 2) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
-                (uint)save.position >= Original.roles.Length || !ValidateOutingProgress(ref save) ||
+                (uint)save.position >= Original.roles.Length || !ValidFoodReceipts(save) || !ValidateOutingProgress(ref save) ||
                 !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||

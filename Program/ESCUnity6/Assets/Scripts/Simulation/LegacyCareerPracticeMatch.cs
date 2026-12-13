@@ -34,7 +34,7 @@ namespace ESportsClub.Simulation
         private static readonly Lazy<OriginalRules> Rules = new(() => new OriginalRules());
         private readonly LegacyMobaNativeRuntime runtime;
         private readonly Setup setup;
-        private readonly float[] blueStressAtStart;
+        private readonly float[] blueStressAtStart, blueSpiritAtStart;
         private readonly uint[,] attackSkills = new uint[2, 5];
         private readonly Dictionary<int, uint> learnedTechniques;
         private LegacyCareerChessBoard pendingBoard;
@@ -45,6 +45,7 @@ namespace ESportsClub.Simulation
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
             ValidatePreparation(setup);
             blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
+            blueSpiritAtStart = setup.Blue.Select(member => career.MatchOpeningSpirit(member.MemberId, member.SpiritLimit)).ToArray();
             learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
                 .ToDictionary(member => member.HeroId, member => member.LearnedEffectId);
             OpponentLevels = Array.AsReadOnly(setup.Red.Select(member => member.Level).ToArray());
@@ -153,7 +154,7 @@ namespace ESportsClub.Simulation
                     var hero = lineups[side][slot];
                     hero.SpiritLimit = members[slot].SpiritLimit;
                     hero.StressLimit = members[slot].StressLimit;
-                    hero.ChangeSpirit(hero.SpiritLimit);
+                    hero.ChangeSpirit(side == 0 ? blueSpiritAtStart[slot] : hero.SpiritLimit);
                     if (side == 0 && blueStressAtStart[slot] > 0)
                         hero.ChangeStress(blueStressAtStart[slot]);
                 }
