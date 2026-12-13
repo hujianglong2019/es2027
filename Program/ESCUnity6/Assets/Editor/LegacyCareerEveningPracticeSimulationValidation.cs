@@ -44,7 +44,6 @@ namespace ESportsClub.Editor
             string directory = Path.Combine(Path.GetTempPath(), "es2027-career-evening-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var random = UnityEngine.Random.state;
-            var files = new List<string>();
             try
             {
                 var opening = OpenCareer(LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false), out string path);
@@ -140,11 +139,8 @@ namespace ESportsClub.Editor
             finally
             {
                 UnityEngine.Random.state = random;
-                foreach (string file in files)
-                {
+                foreach (string file in Directory.GetFiles(directory))
                     File.Delete(file);
-                    File.Delete(file + ".lock");
-                }
                 Directory.Delete(directory);
             }
 
@@ -152,7 +148,6 @@ namespace ESportsClub.Editor
             {
                 var store = Store.GetMethod("New", HiddenStatic).Invoke(null, new object[] { directory });
                 file = Path.Combine(directory, (string)Store.GetField("FileName", Instance).GetValue(store));
-                files.Add(file);
                 File.WriteAllText(file, checkpoint);
                 return Career.GetConstructors(Instance).Single().Invoke(new[] { store, Call(store, "Load") });
             }

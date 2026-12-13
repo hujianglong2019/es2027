@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory)][string]$Build,
     [Parameter(Mandatory)][string]$Inputs,
     [string]$ChampionEvidence,
-    [string]$UtilityReplay
+    [string]$UtilityReplay,
+    [ValidateRange(1, [int]::MaxValue)][int]$ScreenWidth = 1280,
+    [ValidateRange(1, [int]::MaxValue)][int]$ScreenHeight = 720
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,7 +47,7 @@ foreach ($mode in $modes) {
         $phase = "$mode-$operation"
         $log = Join-Path $evidence.FullName "$phase.log"
         # Use a rendered player at a known resolution for the pointer hit tests.
-        $arguments = "-screen-fullscreen 0 -force-d3d11 -screen-width 1280 -screen-height 720 -es2027Check $phase -logFile `"$log`""
+        $arguments = "-screen-fullscreen 0 -force-d3d11 -screen-width $ScreenWidth -screen-height $ScreenHeight -es2027Check $phase -logFile `"$log`""
         $process = Start-Process -FilePath $exe -WorkingDirectory $player -ArgumentList $arguments -WindowStyle Hidden -PassThru
         if (!$process.WaitForExit(120000)) {
             if (!$process.HasExited -and $process.Path -eq $exe) { $process.Kill() }

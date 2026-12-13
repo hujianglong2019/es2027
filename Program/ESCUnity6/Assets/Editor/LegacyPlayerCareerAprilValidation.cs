@@ -55,11 +55,8 @@ namespace ESportsClub.Editor
                 Reach(career, April16.AddDays(13), "PracticeLineup", path);
                 Require(Read<string>(Read<object>(career, "ActivePracticeOpponent"), "name") == "CrazyPink",
                     "The 29 April mandatory match must use the real CrazyPink roster.");
-                LegacyPlayerCareerLiveValidation.Capture("CrazyPink", path);
-                string lineup = File.ReadAllText(path);
                 VerifyNativeDefeat(career, path);
-                File.WriteAllText(path, lineup);
-                VerifyLiveVictory(Load(path), path);
+                VerifyGrownVictory(path);
                 Debug.Log("April player career passed. Original daily training, livestream, CrazyPink, and next date reloaded.");
             }
             finally
@@ -109,21 +106,36 @@ namespace ESportsClub.Editor
             Debug.Log($"29 April CrazyPink native loss (original lineup), seed {seed}, {encounters.Count} encounters.");
         }
 
+        private static void VerifyGrownVictory(string path)
+        {
+            var (receipt, money) = LegacyPlayerCareerLiveValidation.CaptureReleaseAprilVictory();
+            File.Copy(receipt, path, true);
+            CheckWinnerContinuation(path, money);
+            Debug.Log("CrazyPink live victory: restored growth route, payout, dinner and April 30 reloaded.");
+        }
+
         private static void VerifyLiveVictory(object career, string path)
         {
+            var checkpoint = Read<object>(career, "current");
+            bool release = Read<int>(checkpoint, "rosterVersion") != 0;
             int money = Read<int>(career, "Money");
-            int seed = LegacyPlayerCareerLiveValidation.Prepare(career, 15, true);
+            if (release)
+            {
+                var team = (System.Collections.Generic.IEnumerable<int>)Call(career, "TeamMembers");
+                int position = Array.IndexOf(team.ToArray(), 0);
+                if (position != 2)
+                    Do(career, "SwapPracticeLineup", position, 2);
+            }
+            int seed = LegacyPlayerCareerLiveValidation.Prepare(career, release ? 5 : 15, true,
+                release ? new[] { 8, 12, 9 } : null, prefer28: release);
             career = Load(path);
             var match = Qualifier.GetMethod("OpenMatch", Static).Invoke(null, new[] { career, (object)seed });
-            var input = Read<LegacyOpeningMobaMatchInput>(match, "Input");
-            Require(seed == 1831693190 && input.Opponent.TeamId == 9902, "The archived CrazyPink setup changed.");
-            var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
-            Require(encounters.Count == 8 && Read<int>(match, "TickCount") == 779 &&
-                Read<LegacyMobaMatchClock.Finish>(match, "Result").WinnerSide == 0,
-                "CrazyPink must fall to the actual player-controlled final push.");
+            LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
+            var finish = Read<LegacyMobaMatchClock.Finish>(match, "Result");
+            Require(finish.WinnerSide == 0 && finish.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed,
+                "The selected CrazyPink checkpoint needs a witnessed Live win; capture a new input or use an archived win with its receipt.");
             Do(career, "RecordPracticeResult", match);
             CheckWinnerContinuation(path, money);
-            Debug.Log($"CrazyPink live victory: seed {seed}, 8 encounters, tick 779. Payout, dinner and April 30 reloaded.");
         }
 
         private static void VerifyWinningReceipt(object career, string path)

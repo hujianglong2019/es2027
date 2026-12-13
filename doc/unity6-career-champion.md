@@ -66,8 +66,8 @@ $check = './Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1'
 ```
 
 - `ReleaseRoute` 复跑恢复晨练后的线路，检查固定种子、胜方、终局步数、奖励和结局回退。日志中 `Training inputs` 与 `Live match results` 分别指向六场赛前、赛后目录，`RETRY` 与 `PAYOUT` 列出复验结果。末行标志为 `Release champion route and rollback passed.`，后附结局目录。
-- `Route` 仍使用未写版本的旧档路线，连续胜至 IBOX 并读回 LG 赛前。`All` 含两条路线、逻辑专项、Play Mode 和 Win64 构建。
-- `ArchivedRosters` 另需[第二轮](unity6-career-followup.md#本地验证与归档)的旧档目录，含 `lineup/LG/*.json` 与 `results/{KingBilil,ACGame,IBOX}` 下的 `.json` 和同名 `.json.receipt`。命令使用副本结算。不要传本轮新版存档。
+- `Route` 复跑现行成长路线至 IBOX 胜局，读回 LG 赛前。`All` 含两条路线、逻辑专项、Play Mode 和 Win64 构建。
+- `ArchivedRosters` 另需[第二轮](unity6-career-followup.md#本地验证与归档)的旧档目录，含 `lineup/LG/*.json` 与 `results/{KingBilil,ACGame,IBOX}` 下的 `.json` 和同名 `.json.receipt`。命令使用副本检查旧阵容、旧经验与历史回执。
 - [阵容核验工具](../Program/ESCUnity6/Migration/Validation/compare_career_teams.py)需 Python、UnityPy 及本机的 `career_data`。下列路径为示例占位符。`--save` 依据档案选用版本并核算经验，省略时默认用新档规则，`--legacy` 可单独查看旧配置差异。
 
 ```powershell

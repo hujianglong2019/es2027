@@ -163,10 +163,8 @@ namespace ESportsClub.Editor
             finally
             {
                 UnityEngine.Random.state = random;
-                if (File.Exists(path))
-                    File.Delete(path);
-                if (File.Exists(path + ".lock"))
-                    File.Delete(path + ".lock");
+                foreach (string file in Directory.GetFiles(directory))
+                    File.Delete(file);
                 Directory.Delete(directory);
             }
             if (Application.isBatchMode)

@@ -227,11 +227,8 @@ namespace ESportsClub.Editor
             finally
             {
                 UnityEngine.Random.state = random;
-                if (path != null)
-                {
-                    File.Delete(path);
-                    File.Delete(path + ".lock");
-                }
+                foreach (string file in Directory.GetFiles(directory))
+                    File.Delete(file);
                 Directory.Delete(directory);
             }
 

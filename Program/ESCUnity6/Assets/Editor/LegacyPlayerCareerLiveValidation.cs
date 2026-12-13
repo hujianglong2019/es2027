@@ -14,6 +14,9 @@ namespace ESportsClub.Editor
         private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         private static string directory;
         private static readonly string[] Teams = { "CrazyPink", "KingBilil", "ACGame", "IBOX", "LG" };
+        private static readonly int[] ReleaseBans = { 8, 12, 9 };
+        private static readonly (string Team, int Trial, int Seed, int Tick, int Target, int DaysOff) ReleaseApril =
+            ("CrazyPink", 5, 934760956, 682, 0, 0);
 
         internal static void Capture(string key, string path)
         {
@@ -212,26 +215,26 @@ namespace ESportsClub.Editor
             return path;
         }
 
-        public static void RunReleaseRoute()
+        public static void RunReleaseRoute() => RunReleaseRouteCore(stopAtFinalLineup: false);
+
+        private static void RunReleaseRouteCore(bool stopAtFinalLineup)
         {
             var random = UnityEngine.Random.state;
             try
             {
                 UnityEngine.Random.InitState(1);
-                string source = ReleaseOpening();
-                var bans = new[] { 8, 12, 9 };
-                string input = Train(source, "FFG", true, rest: true);
-                string winner = Search(input, new[] { "FFG" }, 2, 1, true, null, 1720500717, 642);
+                var bans = ReleaseBans;
+                string winner = WinReleaseQualifier();
                 foreach (var (team, trial, seed, tick, target, daysOff) in new[]
                 {
-                    ("CrazyPink", 5, 934760956, 682, 0, 0),
+                    ReleaseApril,
                     ("KingBilil", 1, 752298621, 642, 0, 0),
                     ("ACGame", 1, 138080317, 738, 2250, 1),
                     ("IBOX", 1, 1071936507, 621, 2750, 1),
                     ("LG", 2, 1621759454, 675, 2750, 3)
                 })
                 {
-                    input = Train(winner, team, true, research: true, rest: true, daysOff: daysOff, ladderTarget: target);
+                    string input = Train(winner, team, true, research: true, rest: true, daysOff: daysOff, ladderTarget: target);
                     string path = Directory.GetFiles(Path.Combine(input, team), "*.json").Single();
                     var lineup = Load(path);
                     VerifyRoster(lineup, 3483620);
@@ -239,6 +242,11 @@ namespace ESportsClub.Editor
                         throw new InvalidOperationException("The recorded ladder route missed its training reward.");
                     if (!ReferenceEquals(Property(lineup, "ActivePracticeOpponent"), Property(lineup, "UpcomingScoutOpponent")))
                         throw new InvalidOperationException("Scouting shows a different roster from the match.");
+                    if (team == "LG" && stopAtFinalLineup)
+                    {
+                        Debug.Log("City route passed through IBOX. LG inputs: " + input);
+                        return;
+                    }
                     VerifyReleaseLoss(path, team);
                     if (team == "LG")
                         Debug.Log("Release LG inputs: " + input);
@@ -246,6 +254,27 @@ namespace ESportsClub.Editor
                         prefer28: true, position: team is "CrazyPink" or "LG" ? 2 : -1);
                 }
                 VerifyChampion(winner);
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
+        private static string WinReleaseQualifier() => Search(Train(ReleaseOpening(), "FFG", true, rest: true),
+            new[] { "FFG" }, 2, 1, true, null, 1720500717, 642);
+
+        internal static (string Receipt, int Money) CaptureReleaseAprilVictory()
+        {
+            var random = UnityEngine.Random.state;
+            try
+            {
+                UnityEngine.Random.InitState(1);
+                var (team, trial, seed, tick, _, _) = ReleaseApril;
+                string lineup = Train(WinReleaseQualifier(), team, true, research: true, rest: true);
+                Capture(team, Directory.GetFiles(Path.Combine(lineup, team), "*.json").Single());
+                string results = Search(lineup, new[] { team }, trial, 1, true, ReleaseBans, seed, tick,
+                    prefer28: true, position: 2);
+                string folder = Path.Combine(results, team);
+                string prepared = Directory.GetFiles(folder, "*.json.prepared").Single();
+                return (Directory.GetFiles(folder, "*.json.receipt").Single(), (int)Property(Load(prepared), "Money"));
             }
             finally { UnityEngine.Random.state = random; }
         }
@@ -379,32 +408,7 @@ namespace ESportsClub.Editor
             }
         }
 
-        public static void RunCityRoute()
-        {
-            var random = UnityEngine.Random.state;
-            try
-            {
-                string source = Path.GetFullPath(Path.Combine("Builds", "Route-" + Guid.NewGuid().ToString("N")));
-                directory = source;
-                LegacyPlayerCareerAprilValidation.Run();
-                directory = null;
-                string king = Train(source, "KingBilil", true);
-                string winner = Search(king, new[] { "KingBilil" }, 21, 1, true, null, 482084547, 687);
-                var bans = new[] { 8, 12, 9 };
-                string acGame = Train(winner, "ACGame", true, research: true);
-                winner = Search(acGame, new[] { "ACGame" }, 1, 1, true, bans, 752298621, 693, prefer28: true);
-                string ibox = Train(winner, "IBOX", true, research: true);
-                winner = Search(ibox, new[] { "IBOX" }, 1, 1, true, bans, 743183925, 685, prefer28: true);
-                string next = Train(winner, "LG", true, research: true, rest: true, daysOff: 2);
-                VerifyRoster(Load(Directory.GetFiles(Path.Combine(next, "LG"), "*.json").Single()), 0);
-                Debug.Log("City route passed through IBOX. LG inputs: " + next);
-            }
-            finally
-            {
-                directory = null;
-                UnityEngine.Random.state = random;
-            }
-        }
+        public static void RunCityRoute() => RunReleaseRouteCore(stopAtFinalLineup: true);
 
         public static void Run()
         {

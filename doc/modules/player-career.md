@@ -110,7 +110,7 @@ LG 首发依次为 Ninboon、Mie、Bouns、QQQ、CreepX，均为 Lv.25。棋盘�
 - `ESportsClub.Editor.LegacyPlayerCareerQualifierValidation.Run` 从开场训练赛进入 4 月 15 日，使用原发布阵容跑出 FFG 真胜和真败，验证结算、跨等级三点分配、拒绝超额、进度重载和 4 月 16 日衔接。`RunOverview` 实点原总览和三种禁选模式。
 
 - `ESportsClub.Editor.LegacyPlayerCareerInterviewValidation.Run` 从真实 FFG 胜档进入采访，实点三套回答路径、逐题重载、验证粉丝 300／100 或压力 30→90，以及次日工资 4600／4600／4500G 和训练回执。压力测试先完成两场周末天梯。
-- `LegacyPlayerCareerAprilValidation.Run` 从 FFG 胜利档验证 4 月 29 日 CrazyPink 败局重试和实战胜局。全队控制配置 15、种子 1831693190，在第 779 步拆毁对方基地，结算 500G、城市 16 强和聚餐关系后读回 4 月 30 日。后续部分专项仍使用独立的 FFG 胜后夹具。
+- `LegacyPlayerCareerAprilValidation.Run` 从 FFG 胜利档验证 4 月直播和 29 日 CrazyPink 败局重试，另用带晨练奖励的成长路径实战获胜。全队控制配置 5、种子 934760956，第 682 步拆毁对方基地；结算 500G、城市 16 强和聚餐关系后读回 4 月 30 日。后续部分专项仍使用独立的 FFG 胜后夹具。
 - `LegacyPlayerCareerMayValidation.Run` 从 4 月底继续，验证独立采访、原天梯目标、新对手的原生训练赛、五月特训、笔试满分和零分分支，以及读档继续至 5 月 10 日。
 - `LegacyPlayerCareerMayKnockoutValidation.Run` 验证 5 月 10 日旧训练格式可跨日，按原 KingBilil 阵容跑完正式 BO1 的败局并重试。胜利回执、关系奖励和 5 月 14 日推进沿用已实证的 FFG 终局作独立夹具。早期本人 Lv.16、队友 Lv.6 验证档完成 276 场，最佳击杀比 6–9。
 - `LegacyPlayerCareerLiveValidation.RunReleaseRoute` 使用发行阵容，天梯实战解锁 10101 和 10102，连续推进到城市冠军。五个正式赛前档分别验证失败重试。
@@ -151,5 +151,7 @@ Steam Build 3483620 的 `career_data/ModScheduleManager` 在 4 月 12 日使用 
 
 ## 待迁移
 
-- [五场真实胜局与 LG 结局](../unity6-career-champion.md)已通过。真实天梯升分后连续训练、上述剩余地点互动和部分高级专属天赋仍待核验。
-- 采访引起的社交升级通知和时间上限终局的完整界面对照仍待迁移。
+- [五场真实胜局与 LG 结局](../unity6-career-champion.md)已通过。连续样本覆盖实战天梯升分和高级计划。
+- 自由活动优先按发行包 `career_data` 的对话图完成原始分支。`DT_netbar_BASICEVENT` 区分两种属性／粉丝奖励，`DT_bookstore_BASICEVENT` 含 50G 钱款分支和两种智力奖励，`DT_BarbecueStoreKeeper_Night` 的团体消费用 300G 并推进行程。验收包括退出或缺钱、选项分支、人物属性和扣款重载。之后再处理各地点随机事件、社交兑换和库存商品。
+- 教练的城市赛场事件以 `ModNPCManager` 的 NPC 16 为入口。其主图 `6118118298783192551` 含 6 月 10 日起的日期条件，人际对白图 `-5171989827806683943` 含性格等级、前置关系与地点调整。继续接入从普通存档达成条件、选择对白、升一级关系、取得 30003、赛前生效的完整链路，以及其他 NPC 的专属天赋。
+- 采访引起的社交升级通知和时间上限终局仍需按发行包复验界面与读档行为。
