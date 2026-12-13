@@ -148,6 +148,7 @@ namespace ESportsClub.Club
             }
 
             AddBonus("BedRoom", "EnduranceRecoverChanceAdd");
+            AddBonus("EntertainmentRoom", "TeambuildAngryChanceReduce");
             AddBonus("HealthCenter", "LowEnduranceRecoverChanceAdd");
             AddBonus("DiningRoom", "WinMoralChanceAdd");
 

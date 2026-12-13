@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -108,6 +109,10 @@ namespace ESportsClub.Club
                 cells[i][3].text = quote.Level == 0 ? "—" : $"{Currency(quote.Terms.Price)} / {quote.Terms.Days} 天";
                 cells[i][4].text = project?.Quote.RoomId == id ? $"施工中 · 剩余 {(project.CompletionDay - day.Date).Days} 天" :
                     !quote.IsAvailable ? quote.Requirement : level > 0 ? $"可升级至 {quote.Level} 级" : "满足建造条件";
+                string effect = RoomEffect(construction, id, level > 0 ? level : quote.Level);
+                if (!string.IsNullOrEmpty(effect))
+                    cells[i][4].text += $"\n{(level > 0 ? "当前" : "建成后")} · {effect}";
+                cells[i][4].fontSize = string.IsNullOrEmpty(effect) ? 20 : 17;
                 actionLabels[i].text = level == 0 ? "建造" : "升级";
                 actions[i].gameObject.SetActive(quote.Level > 0);
                 actions[i].interactable = quote.IsAvailable;
@@ -134,6 +139,24 @@ namespace ESportsClub.Club
                 notice.text = $"{Date(completed.CompletionDay)} · {LegacyOpeningFacilityCatalog.Name(completed.Quote.RoomId)} {completed.Quote.Level} 级已完工";
             else
                 notice.text = "选择设施可查看并确认建设订单。";
+        }
+
+        private static string RoomEffect(LegacyOpeningConstruction construction, string id, int level)
+        {
+            if (level == 0)
+                return null;
+            var (chance, gain) = construction.RoomEffect(id, level);
+            return id switch
+            {
+                "BedRoom" => $"{chance:0%} 概率积累 {gain:0.#} 点耐力恢复",
+                "EntertainmentRoom" => $"{chance:0%} 概率触发 {gain:0%} 调解保护",
+                "Gym" => $"{chance:0%} 概率增加 {gain:0%} 胜场涨粉",
+                "DiningRoom" => $"{chance:0%} 概率增加 {gain:0.#} 点士气",
+                "HealthCenter" => $"低耐力时 {chance:0%} 概率多恢复 {gain:0.#} 点",
+                "PeripheralProducts" => $"允许 {LegacyOpeningEndorsements.SlotLevels.Count(required => required <= level)} 项代言",
+                "Media" => "本级无额外数值加成",
+                _ => null
+            };
         }
 
         private void Select(string id)

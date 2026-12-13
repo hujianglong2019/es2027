@@ -24,6 +24,29 @@ namespace ESportsClub.Editor
             var (healthChance, _) = ((float, float))InvokeRegionalCup(construction, "RoomBonusOn", "HealthCenter", built);
             Require(bedChance == .08f && healthChance == .1f, "Constructed rooms must expose their original dated level effects.");
 
+            var viewHost = new GameObject("Facility Effects View Probe", typeof(RectTransform));
+            try
+            {
+                var viewType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFacilityView", true);
+                var view = Activator.CreateInstance(viewType, Internal, null, new object[]
+                {
+                    viewHost.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                    (Action)(() => { }), (Action<string>)(_ => { }), (Action)(() => { })
+                }, null);
+                InvokeRegionalCup(view, "Show", league, built);
+                var display = viewHost.GetComponentsInChildren<UnityEngine.UI.Text>().Select(label => label.text).ToArray();
+                Require(display.Any(text => text.Contains("8% 概率积累")) &&
+                    display.Any(text => text.Contains("10% 概率多恢复")) &&
+                    display.Any(text => text.Contains("概率增加") && text.Contains("点士气")) &&
+                    display.Any(text => text.Contains("允许") && text.Contains("项代言")) &&
+                    display.Any(text => text.Contains("调解保护")),
+                    "The facility management panel must show the applied recovery, dining, endorsement and entertainment effects.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(viewHost);
+            }
+
             var training = ReadRegionalCup(league, "Training");
             var roll = training.GetType().GetMethod("FacilityRoll", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             int seed = (int)DialogueField(training, "gameSeed");

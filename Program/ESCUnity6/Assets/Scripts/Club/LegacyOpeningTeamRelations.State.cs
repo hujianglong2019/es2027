@@ -2,10 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using ESportsClub.Configuration;
 using UnityEngine;
-using XLua;
-using static ESportsClub.Club.LegacyOpeningConfig;
 using Activity = ESportsClub.Club.LegacyOpeningCoachOptions.TeamActivity;
 using ActivityType = ESportsClub.Club.LegacyOpeningCoachOptions.ActivityType;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
@@ -127,9 +124,8 @@ namespace ESportsClub.Club
             var salary = FirstWaitingSalary(participant.Id);
             if (!Roll(random, 1f - activity.Risk * 0.2f))
             {
-                int roomLevel = league.Construction.GetLevel("EntertainmentRoom");
-                var reduction = AngerReduction.Value.GetValueOrDefault(roomLevel);
-                if (roomLevel == 0 || !Roll(random, reduction.Chance) || !Roll(random, reduction.Reduction))
+                var reduction = league.Construction.RoomEffect("EntertainmentRoom", league.Construction.GetLevel("EntertainmentRoom"));
+                if (reduction.Chance == 0f || !Roll(random, reduction.Chance) || !Roll(random, reduction.Gain))
                 {
                     outcome.MadeAngry = true;
                     if (salary != null)
@@ -182,27 +178,6 @@ namespace ESportsClub.Club
             salary *= 1f - amount;
             return before - (int)salary;
         }
-
-        private static readonly Lazy<Dictionary<int, (float Chance, float Reduction)>> AngerReduction = new(() =>
-        {
-            const string resource = "Configuration/LegacyOpening/CfgFacility.lua";
-            const string name = "CfgEntertainmentRoom";
-            using var lua = new LuaEnv();
-            using var scope = LuaConfigLoader.LoadScope(lua, Resources.Load<TextAsset>(resource) ??
-                throw new InvalidDataException("Missing entertainment room functions."));
-            using var rows = Table(scope, name, resource);
-            var effects = new Dictionary<int, (float, float)>();
-            rows.ForEach<int, LuaTable>((_, row) =>
-            {
-                using (row)
-                {
-                    if (row.Get<string>("func") == "TeambuildAngryChanceReduce")
-                        effects.Add(Integer(row, "level", name),
-                            ((float)Number(row, "chance", name), (float)Number(row, "value", name)));
-                }
-            });
-            return effects;
-        });
 
         internal Saved Capture()
         {

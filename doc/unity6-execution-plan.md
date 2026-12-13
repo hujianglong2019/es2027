@@ -86,6 +86,8 @@ E1 的[天梯局内续玩](modules/player-career.md#天梯局内续玩)与[4 月
 
 E2 已通过[比赛历史、录像和 MOBA 原版轨迹复验](modules/moba-match.md#比赛历史与录像)。六种经理开档组合、引导与 902 赛季荣誉通过。
 
+F2 已从干净检出的 `1b9aa00` 构建、校验常规 ZIP 并通过 15 次隔离进程；旧档备份和恢复另行通过。常规包桌面部分和 E1 的剩余内容待验。[集中复查、存档升级与回退](unity6-batch-review.md)
+
 ## 7. 如何复跑与交付
 
 建议优先使用[已入库的 PowerShell 脚本](../Program/ESCUnity6/Migration/Validation/Invoke-Unity6Checks.ps1)，新档、旧档及完整检查命令见[冠军路线复跑说明](unity6-career-champion.md#复跑)。Win64 构建、15 次独立启动和跨环境录像核对见[候选包复跑命令](unity6-jun24-candidate.md#复跑)。以下为手动调用示例。

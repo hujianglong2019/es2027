@@ -70,8 +70,11 @@ namespace ESportsClub.Club
         internal (float Chance, float Gain) GetGymFollowersOn(DateTime day) =>
             catalog.GetGymFollowers(LevelOn("Gym", day));
 
+        internal (float Chance, float Gain) RoomEffect(string roomId, int level) =>
+            roomId == "Gym" ? catalog.GetGymFollowers(level) : catalog.GetBonus(roomId, level);
+
         internal (float Chance, float Gain) RoomBonusOn(string roomId, DateTime date) =>
-            catalog.GetBonus(roomId, LevelOn(roomId, date));
+            RoomEffect(roomId, LevelOn(roomId, date));
 
         internal int LevelOn(string roomId, DateTime date) =>
             completedProjects.LastOrDefault(project => project.Quote.RoomId == roomId && project.CompletionDay <= date.Date)
