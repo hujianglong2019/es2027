@@ -56,7 +56,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct Checkpoint
         {
-            public int version, chapter, position, rosterVersion, starterTalentVersion;
+            public int version, chapter, position, rosterVersion, starterTalentVersion, teamPressureVersion;
             public bool releaseSave;
             public string node, name, nickname, team, logo;
             public TrainingProgress training, morningTraining;
@@ -102,7 +102,8 @@ namespace ESportsClub.Club
             actors = Original.npcs.Concat(OriginalQualifierStory.actors ?? Array.Empty<Actor>()).ToDictionary(npc => npc.id);
             current = continuation ?? new Checkpoint
             {
-                version = 1, rosterVersion = ReleaseRoster, starterTalentVersion = 1, chapter = Original.id, node = Original.startNode
+                version = 1, rosterVersion = ReleaseRoster, starterTalentVersion = 1, teamPressureVersion = 1,
+                chapter = Original.id, node = Original.startNode
             };
             if (continuation.HasValue && !CanResume(current))
                 throw new InvalidDataException("Invalid player career checkpoint.");
@@ -115,7 +116,8 @@ namespace ESportsClub.Club
 
         internal static bool CanResume(Checkpoint save)
         {
-            if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) || save.starterTalentVersion is not (0 or 1) ||
+            if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) ||
+                save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
                 (uint)save.position >= Original.roles.Length || !ValidateOutingProgress(ref save) ||
                 !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||

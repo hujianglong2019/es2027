@@ -20,7 +20,7 @@ namespace ESportsClub.Club
             public int releasePlansFrom;
             public NoonRest[] noonRests;
             public OutingReceipt[] outingReceipts;
-            public bool outingBlackout, outingPhone;
+            public bool outingBlackout, outingPhone, outingFromFriendly;
             public CoachProgress coach;
         }
 

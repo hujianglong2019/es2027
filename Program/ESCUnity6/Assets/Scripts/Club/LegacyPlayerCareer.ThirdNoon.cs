@@ -138,20 +138,21 @@ namespace ESportsClub.Club
 
         private static float ApplyPostMatchStoryStress(Checkpoint save, float stress, int matchDay)
         {
-            // A later match already includes earlier rests. Apply only the remaining changes in order.
-            foreach (var rest in save.calendar.noonRests ?? Array.Empty<NoonRest>())
-            {
-                if (rest.day <= matchDay)
-                    continue;
-                stress = StoryStressThrough(save, stress, matchDay, rest.day);
-                int ladder = rest.priorLadderGames * LadderStressCost;
-                float relief = rest.kind switch
+            // A night's team meal follows any friendly on the same date; midday relief precedes it.
+            var noon = (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Where(rest => rest.day > matchDay)
+                .Select(rest => (rest.day, Night: false, Ladder: rest.priorLadderGames, Relief: rest.kind switch
                 {
                     MealKind.HotPot => HotPotStressRelief,
                     MealKind.None => BedroomStressRelief,
                     _ => 0f
-                };
-                stress = Mathf.Max(0, stress + ladder - relief) - ladder;
+                }));
+            var night = TeamStressChanges(save).Where(dinner => dinner.day >= matchDay)
+                .Select(dinner => (dinner.day, Night: true, Ladder: dinner.ladderBefore, Relief: -dinner.amount));
+            foreach (var rest in noon.Concat(night).OrderBy(rest => rest.day).ThenBy(rest => rest.Night))
+            {
+                stress = StoryStressThrough(save, stress, matchDay, rest.day);
+                int ladder = rest.Ladder * LadderStressCost;
+                stress = Mathf.Max(0, stress + ladder - rest.Relief) - ladder;
                 matchDay = rest.day;
             }
             return StoryStressThrough(save, stress, matchDay, save.calendar.dayOffset);

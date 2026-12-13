@@ -34,7 +34,7 @@ namespace ESportsClub.Simulation
         private static readonly Lazy<OriginalRules> Rules = new(() => new OriginalRules());
         private readonly LegacyMobaNativeRuntime runtime;
         private readonly Setup setup;
-        private readonly float playerStressAtStart;
+        private readonly float[] blueStressAtStart;
         private readonly uint[,] attackSkills = new uint[2, 5];
         private readonly Dictionary<int, uint> learnedTechniques;
         private LegacyCareerChessBoard pendingBoard;
@@ -44,7 +44,7 @@ namespace ESportsClub.Simulation
             setup = career.PracticeChessSetup ??
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
             ValidatePreparation(setup);
-            playerStressAtStart = career.Stress;
+            blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
             learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
                 .ToDictionary(member => member.HeroId, member => member.LearnedEffectId);
             OpponentLevels = Array.AsReadOnly(setup.Red.Select(member => member.Level).ToArray());
@@ -144,7 +144,7 @@ namespace ESportsClub.Simulation
 
         internal void InitializeMentalResources(IReadOnlyList<LegacyMobaHeroActor[]> lineups)
         {
-            // The match receives the limits computed by the career role data and the player's carried stress.
+            // Career role limits and recorded club pressure enter the actual match.
             for (int side = 0; side < lineups.Count; side++)
             {
                 var members = side == 0 ? setup.Blue : setup.Red;
@@ -154,8 +154,8 @@ namespace ESportsClub.Simulation
                     hero.SpiritLimit = members[slot].SpiritLimit;
                     hero.StressLimit = members[slot].StressLimit;
                     hero.ChangeSpirit(hero.SpiritLimit);
-                    if (members[slot].MemberId == 0)
-                        hero.ChangeStress(playerStressAtStart);
+                    if (side == 0 && blueStressAtStart[slot] > 0)
+                        hero.ChangeStress(blueStressAtStart[slot]);
                 }
             }
         }

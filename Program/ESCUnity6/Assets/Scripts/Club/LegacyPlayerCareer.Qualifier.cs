@@ -231,7 +231,7 @@ namespace ESportsClub.Club
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
                     (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
                     (match.allocatedAbility?.Length ?? 0) == 0 &&
-                    match.result.Equals(default(PracticeResultProgress));
+                    match.result.IsEmpty;
             if (match.result.Won != wonStage || !ValidFinishedPractice(match.result, match.seed, float.MaxValue) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
                 match.starters is not { Length: 5 } || match.starters.Distinct().Count() != 5 ||

@@ -25,7 +25,7 @@ CONDITIONS = {
 }
 # These orders match LegacyPlayerCareer.OutingEffect and OutingRequirement.
 OPERATIONS = [
-    "None", "Cash", "Trait", "BattleAbility", "Fans", "OpenPhone", "ClosePhone", "Blackout", "Light", "AdvanceTime"
+    "None", "Cash", "Trait", "BattleAbility", "Fans", "OpenPhone", "ClosePhone", "Blackout", "Light", "AdvanceTime", "TeamStress"
 ]
 REQUIREMENTS = ["None", "Money", "FanCount", "TraitProgress", "GameAbility"]
 
@@ -94,6 +94,10 @@ def extract_graph(data, prefix, strings):
                     node["randomAmount"] = item.get("_fansRandom", False)
                     if item.get("_addSNSNotice"):
                         node["notice"] = show(item["_SNSNoticeText"])
+            elif operation == "TeamGetItem":
+                item = effect["_teamItem"]
+                assert item["_type"] == "Stress"
+                node.update(operation="TeamStress", amount=int(item["_itemCount"]), showReceipt=effect["_showTeamDialog"])
             else:
                 node["operation"] = {
                     "NextTime": "AdvanceTime", "BlackScreenStart": "Blackout", "BlackScreenEnd": "Light",
@@ -129,7 +133,11 @@ def main():
         assert len(candidates) == 4
         entries = [extract_graph(objects[pid].read_typetree(), f"calendar:outing:{site}:{number}:", strings)
                    for number, pid in enumerate([basic, *candidates])]
-        slots.append({"site": site, "weekdays": weekdays, "graphs": entries})
+        slot = {"site": site, "weekdays": weekdays, "graphs": entries}
+        if site == 7:
+            slot["evening"] = extract_graph(objects[-7509647065355877306].read_typetree(),
+                                            "calendar:outing:7:evening:", strings)
+        slots.append(slot)
     args.output.write_text(json.dumps({"outings": slots}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

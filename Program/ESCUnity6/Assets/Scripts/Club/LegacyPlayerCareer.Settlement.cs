@@ -8,13 +8,23 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareer
     {
         [Serializable]
+        internal struct PracticeMemberPressure
+        {
+            public int member;
+            public float stress;
+        }
+
+        [Serializable]
         internal struct PracticeResultProgress
         {
             public int tick, winnerSide, blueKills, redKills;
             public float playerStress;
+            public PracticeMemberPressure[] teamPressure;
             public LegacyMobaMatchClock.EndReason reason;
             internal bool Won => winnerSide == 0;
             internal int GameSeconds => tick * LegacyMobaMatchClock.SecondsPerTick;
+            internal bool IsEmpty => tick == 0 && winnerSide == 0 && reason == 0 && blueKills == 0 && redKills == 0 &&
+                playerStress == 0f && (teamPressure?.Length ?? 0) == 0;
         }
 
         internal PracticeResultProgress? CurrentPracticeResult => current.practiceResult.tick > 0 ? current.practiceResult : null;
@@ -73,7 +83,10 @@ namespace ESportsClub.Club
                 reason = finish.Reason,
                 blueKills = frame.Blue.Kills,
                 redKills = frame.Red.Kills,
-                playerStress = stress
+                playerStress = stress,
+                teamPressure = current.teamPressureVersion == 0 ? null :
+                    match.Battlefield.GetPlayers(0).OfType<LegacyMobaHeroActor>().Where(hero => hero.MemberId != 0)
+                        .Select(hero => new PracticeMemberPressure { member = hero.MemberId, stress = hero.Stress }).ToArray()
             };
             if (IsQualifierMatch && !next.practiceResult.Won)
                 ArchiveQualifier(next);
@@ -165,8 +178,7 @@ namespace ESportsClub.Club
             bool needsResult = followUp ? save.node is "evening3:result" or "qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult or FinalResult
                 : save.node == "practice:result" || IsThirdDay(save.node);
             if (!needsResult)
-                return result.tick == 0 && result.winnerSide == 0 && result.reason == 0 &&
-                    result.blueKills == 0 && result.redKills == 0 && result.playerStress == 0f;
+                return result.IsEmpty;
 
             return (save.node is not ("qualifier:result" or AprilPrelimResult or MayKnockoutResult or MayAcGameResult or JuneIBoxResult or FinalResult) || result.Won) &&
                 ValidFinishedPractice(result, save.practice.simulationSeed, followUp ? float.MaxValue : PlayerStressLimit);
@@ -177,7 +189,10 @@ namespace ESportsClub.Club
             const int lastTick = 7200 / LegacyMobaMatchClock.SecondsPerTick;
             if (seed <= 0 || result.tick <= LegacyMobaMatchClock.StartingTick ||
                 result.tick > lastTick || (uint)result.winnerSide >= 2 || result.blueKills < 0 || result.redKills < 0 ||
-                !(result.playerStress >= 0f && result.playerStress <= stressLimit))
+                !(result.playerStress >= 0f && result.playerStress <= stressLimit) ||
+                result.teamPressure is { Length: > 0 } team && (team.Length is < 4 or > 5 ||
+                    team.Select(member => member.member).Distinct().Count() != team.Length ||
+                    team.Any(member => !Original.roster.Contains(member.member) || !(member.stress >= 0f) || float.IsInfinity(member.stress))))
                 return false;
             return result.reason switch
             {
@@ -186,6 +201,39 @@ namespace ESportsClub.Club
                     result.winnerSide == (result.blueKills >= result.redKills ? 0 : 1),
                 _ => false
             };
+        }
+
+        internal float MatchOpeningStress(int member)
+        {
+            if (member == 0)
+                return Stress;
+            if (current.teamPressureVersion == 0)
+                return 0;
+            float stress = 0;
+            int day = -1;
+            Use(0, OpeningPracticeResult);
+            foreach (var receipt in EveningPracticeReceipts)
+                Use(receipt.dayOffset, receipt.result);
+            Use(QualifierDayOffset, current.qualifier.result);
+            Use(AprilPrelimDay, current.april.preliminary.result);
+            Use(MayKnockoutDay, current.may.knockout.result);
+            Use(MayAcGameDay, current.may.acGame.result);
+            Use(JuneIBoxDay, current.may.june.ibox.result);
+            Use(FinalDay, current.may.june.lg.result);
+            return Mathf.Max(0f, stress + TeamStressChanges(current).Where(receipt => receipt.day >= day).Sum(receipt => receipt.amount));
+
+            void Use(int played, PracticeResultProgress result)
+            {
+                if (played < day || result.teamPressure == null)
+                    return;
+                foreach (var pressure in result.teamPressure)
+                    if (pressure.member == member)
+                    {
+                        day = played;
+                        stress = pressure.stress;
+                        return;
+                    }
+            }
         }
     }
 }

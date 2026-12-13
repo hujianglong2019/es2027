@@ -106,7 +106,7 @@ namespace ESportsClub.Club
             if (!wonStage && !lostStage)
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
                     (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
-                    (match.allocatedAbility?.Length ?? 0) == 0 && match.result.Equals(default(PracticeResultProgress));
+                    (match.allocatedAbility?.Length ?? 0) == 0 && match.result.IsEmpty;
             if (save.calendar.dayOffset < day || match.result.Won != wonStage ||
                 !ValidFinishedPractice(match.result, match.seed, QualifierSquad.playerStressLimit) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||

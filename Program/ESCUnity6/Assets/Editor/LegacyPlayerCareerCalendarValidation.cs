@@ -254,6 +254,7 @@ namespace ESportsClub.Editor
                     (int)Invoke(career, "OutingTrait", 0) == 0, "Leaving the netbar must have no charge or trait reward.");
 
                 VerifyOutings();
+                VerifyEveningOuting();
                 File.WriteAllText(path, noon);
                 career = Reload();
                 Invoke(travel, "Show", career);
@@ -395,19 +396,20 @@ namespace ESportsClub.Editor
                         "The 80% exercise bonus must survive reloading and apply to the original recipients once.");
                 }
 
-                void FinishMorning()
+                void FinishMorning(bool captureNoon = true)
                 {
                     while (CurrentAction() != "CareerCalendarTransition")
                         Require(LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career) || Pass("Advance", 0),
                             "The morning ending must advance after settlement.");
-                    FinishNoon();
+                    FinishNoon(captureNoon);
                 }
 
-                void FinishNoon()
+                void FinishNoon(bool captureNoon = true)
                 {
                     Require(Pass("TryContinueCareerCalendarTransition") && Read<bool>(career, "IsNoonFreeTime"),
                         "The original morning needs to reach noon.");
-                    noonByWeekday.Add(Read<DateTime>(career, "Date").DayOfWeek, File.ReadAllText(path));
+                    if (captureNoon)
+                        noonByWeekday.Add(Read<DateTime>(career, "Date").DayOfWeek, File.ReadAllText(path));
                     Require(Pass("Advance", 0) && Pass("TryContinueCareerCalendarTransition"),
                         "The midday and evening slots must remain available.");
                 }
@@ -517,6 +519,61 @@ namespace ESportsClub.Editor
                     finally { startMoney.SetValue(original, startingBalance); }
                 }
 
+                void VerifyEveningOuting()
+                {
+                    string wednesday = noonByWeekday[DayOfWeek.Wednesday].Replace("\"teamPressureVersion\":0", "\"teamPressureVersion\":1");
+                    File.WriteAllText(path, wednesday);
+                    career = Reload();
+                    Require(Pass("Advance", 0) && Pass("TryContinueCareerCalendarTransition") && Pass("TryOpenEveningPracticeOpponents"),
+                        "The dinner fixture must open a real Wednesday friendly.");
+                    Play(101);
+                    career = Reload();
+                    LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
+                    career = Reload();
+                    var members = (IReadOnlyList<int>)Invoke(career, "TeamMembers");
+                    var pressure = members.ToDictionary(id => id, id => (float)Invoke(career, "MatchOpeningStress", id));
+                    Require(pressure.Any(member => member.Key != 0 && member.Value > 0f) && Read<bool>(career, "CanVisitFreeTime"),
+                        "A genuine match needs to retain positive teammate pressure and allow the team outing after settlement.");
+                    string afterFriendly = File.ReadAllText(path);
+                    int before = Read<int>(career, "Money");
+
+                    Require(Pass("TryStartOuting", 7, false), "The original nighttime barbecue dialogue must open after the friendly.");
+                    WalkOuting(new[] { 0, 1 });
+                    Require(Read<int>(career, "Money") == before && Read<DateTime>(career, "Date") == new DateTime(2017, 4, 12) &&
+                        pressure.All(member => (float)Invoke(career, "MatchOpeningStress", member.Key) == member.Value),
+                        "Refusing the bill must retain the evening, funds and the actual previous match pressure.");
+
+                    File.WriteAllText(path, afterFriendly);
+                    career = Reload();
+                    Require(Pass("TryStartOuting", 7, false), "The original barbeque shopkeeper must be available in the evening.");
+                    WalkOuting(new[] { 0, 0 });
+                    Require(Read<int>(career, "Money") == before - 300 && Read<DateTime>(career, "Date") == new DateTime(2017, 4, 13) &&
+                        !Pass("TryStartOuting", 7, false), "A single original dinner must charge 300G and advance to the next day.");
+                    var reduced = pressure.ToDictionary(member => member.Key, member => Mathf.Max(0f, member.Value - 60));
+                    Require(reduced.All(member => Mathf.Approximately((float)Invoke(career, "MatchOpeningStress", member.Key), member.Value)),
+                        "Every active or benched club member must keep the original clamped -60 pressure after the date changes.");
+                    string afterDinner = File.ReadAllText(path);
+
+                    OpenNextFriendly(reduced);
+                    File.WriteAllText(path, afterFriendly);
+                    career = Reload();
+                    Require(Pass("TryAdvanceEveningCalendar"), "The same night without the meal must still advance normally.");
+                    OpenNextFriendly(pressure);
+                    Debug.Log("Original evening barbecue passed: refusal and 300G team dinner, -60 pressure across reload, both follow-up native match openings.");
+
+                    void OpenNextFriendly(IReadOnlyDictionary<int, float> expected)
+                    {
+                        Require(Pass("TryContinueCareerCalendarTransition"), "April 13 must open at the saved morning.");
+                        ChoosePlanAndHero();
+                        for (int step = 0; step < 18 && CurrentAction() != "TrainingResult"; step++)
+                            Require(Pass("Advance", 0), "The original Thursday training must progress.");
+                        Require(Pass("SettleTraining"), "Thursday training must settle before the real follow-up game.");
+                        FinishMorning(captureNoon: false);
+                        Require(Pass("TryOpenEveningPracticeOpponents"), "The next evening must allow a new friendly.");
+                        Play(102, expected);
+                    }
+                }
+
                 void WalkOuting(IEnumerable<int> choices)
                 {
                     var selected = new Queue<int>(choices);
@@ -539,7 +596,7 @@ namespace ESportsClub.Editor
                 string CurrentAction() => Read<string>(Read<object>(career, "Node"), "action");
                 bool Pass(string method, params object[] args) => (bool)Invoke(career, method, args);
                 bool Shown(string item) => canvas.GetComponentsInChildren<RectTransform>().Any(node => node.name == item);
-                int Play(int opponent)
+                int Play(int opponent, IReadOnlyDictionary<int, float> expectedPressure = null)
                 {
                     Require(Pass("SelectPracticeOpponent", opponent) && Pass("ConfirmPracticeLineup") &&
                         Pass("EnterPracticeTutorial") && Pass("BeginPracticeDraft", 1729),
@@ -551,6 +608,13 @@ namespace ESportsClub.Editor
                     career = Reload();
                     int seed = (int)Invoke(career, "PreparePracticeSimulationSeed");
                     var match = Activator.CreateInstance(matchType, Members, null, new[] { career, (object)seed }, null);
+                    if (expectedPressure != null)
+                    {
+                        var field = Read<LegacyMobaBattlefield>(match, "Battlefield");
+                        Require(field.GetPlayers(0).OfType<LegacyMobaHeroActor>().All(actor =>
+                            Mathf.Approximately(actor.Stress, expectedPressure[actor.MemberId])),
+                            "The next native kickoff must use the saved player and teammate pressure values.");
+                    }
                     var (events, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
                     var finish = Read<LegacyMobaMatchClock.Finish>(match, "Result");
                     var input = Read<LegacyOpeningMobaMatchInput>(match, "Input");

@@ -167,7 +167,7 @@ namespace ESportsClub.Club
         private void Select(Scene scene)
         {
             selected = scene;
-            caption.text = $"{(career.IsNoonFreeTime || career.InOuting ? "午间" : "晚间")}　{scene.label}";
+            caption.text = $"{(career.IsNoonFreeTime || career.InOuting && !career.InEveningOuting ? "午间" : "晚间")}　{scene.label}";
             profile.text = $"资金 {career.Money}G　粉丝 {career.CareerFans}\n德 {career.OutingTrait(0)}　智 {career.OutingTrait(1)}　体 {career.OutingTrait(2)}　美 {career.OutingTrait(3)}　劳 {career.OutingTrait(4)}";
             background.texture = Resources.Load<Texture2D>("PlayerCareer/FreeTime/" + scene.image);
             background.color = Color.white;
@@ -176,11 +176,13 @@ namespace ESportsClub.Club
             dialogue.text = "";
             line = -1;
             menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
-            visit.gameObject.SetActive(!career.InOuting && (scene.id == 2 || menu != null || career.CanStartOuting(scene.id, false)));
+            visit.gameObject.SetActive(!career.InOuting && (scene.id == 2 && (career.IsNoonFreeTime || career.CanVisitEveningCoach) ||
+                menu != null || career.CanStartOuting(scene.id, false)));
             encounter.gameObject.SetActive(!career.InOuting && career.CanStartOuting(scene.id, true));
             paper.gameObject.SetActive(visit.gameObject.activeSelf || encounter.gameObject.activeSelf);
             visit.GetComponentInChildren<Text>().text = menu != null ? "与店员交谈" :
-                scene.id != 2 ? "开始活动" : career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
+                scene.id != 2 ? career.IsNoonFreeTime ? "开始活动" : "与店员交谈" :
+                career.IsNoonFreeTime ? "前往选手宿舍" : "拜访教练";
             order.gameObject.SetActive(false);
             nextLine.gameObject.SetActive(false);
             phone.gameObject.SetActive(false);

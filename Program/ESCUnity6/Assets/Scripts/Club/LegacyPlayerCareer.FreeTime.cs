@@ -10,7 +10,8 @@ namespace ESportsClub.Club
         private const int HotPotStressRelief = 30;
         internal const int MealPrice = 50, MealRecovery = 40;
         internal enum MealKind { None, HotPot, FastFood, Noodles }
-        internal bool CanVisitFreeTime => Node.id == "calendar:noon:free" || HasCalendarDay && CanVisitEveningCoach;
+        internal bool CanVisitFreeTime => IsNoonFreeTime || CanVisitEveningOutings;
+        private bool CanVisitEveningOutings => HasCalendarDay && CanAdvanceEveningCalendar;
         internal bool IsNoonFreeTime => Node.id == "calendar:noon:free";
 
         [Serializable]

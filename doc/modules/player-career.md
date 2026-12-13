@@ -149,6 +149,8 @@ Steam Build 3483620 的 `career_data/ModScheduleManager` 在 4 月 12 日使用 
 
 数据由 [提取工具](../../Program/ESCUnity6/Migration/Validation/extract_career_outings.py) 从 Steam Build 3483620 的 `career_data` 和同目录的 `strings.pot` 提取。复跑入口为 `Invoke-Unity6Checks.ps1 -Suite Play` 中的 `LegacyPlayerCareerCalendarValidation.Run`。
 
+晚间烧烤用原版 `DT_BarbecueStoreKeeper_Night` 对话。可在友谊赛结算后赴约。拒绝时停留当晚，买单时扣 300G，全体队员最多各减 60 压力，然后进入次日。新建选手档会保存首发队员实际赛后压力，后续开赛沿用。缺少队员压力记录的旧档保留原有比赛起始数据。Play Mode 从同一场实战的赛后档走了拒绝和买单分支，比较读档后的余额、日期、全队压力，以及有无聚餐时的两次实际比赛开局。
+
 ## 天梯局内续玩
 
 天梯的手动棋盘和自动训练都可选择「保存并返回」。选手生涯菜单继续该档时，根据原遭遇种子和已经执行的操作恢复到当时的棋盘。旧档仅保存控制方式时，仍按原种子打开该场的起始棋盘。旧版结算中的经验、积分、耐力和压力仍由原结算确认流程处理。
@@ -166,6 +168,6 @@ Steam Build 3483620 的 `career_data/ModScheduleManager` 在 4 月 12 日使用 
 ## 待迁移
 
 - [五场真实胜局与 LG 结局](../unity6-career-champion.md)已通过。连续样本覆盖实战天梯升分和高级计划。
-- 自由活动中，`DT_BarbecueStoreKeeper_Night` 的晚间团体消费 300G、压力与时间推进仍待接入。社交兑换和库存商品也待迁移。
+- 自由活动中的社交兑换和库存商品仍待迁移。原版三家餐厅分别按星期开放三种可购买并赠给队员的商品，使用效果涉及压力和精神。
 - 教练的城市赛场事件以 `ModNPCManager` 的 NPC 16 为入口。其主图 `6118118298783192551` 含 6 月 10 日起的日期条件，人际对白图 `-5171989827806683943` 含性格等级、前置关系与地点调整。继续接入从普通存档达成条件、选择对白、升一级关系、取得 30003、赛前生效的完整链路，以及其他 NPC 的专属天赋。
 - 采访引起的社交升级通知和时间上限终局仍需按发行包复验界面与读档行为。

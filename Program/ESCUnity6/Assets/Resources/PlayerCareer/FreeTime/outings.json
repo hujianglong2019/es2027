@@ -1920,7 +1920,128 @@
             }
           ]
         }
-      ]
+      ],
+      "evening": {
+        "entry": "calendar:outing:7:evening:2",
+        "nodes": [
+          {
+            "id": "calendar:outing:7:evening:2",
+            "next": [
+              "calendar:outing:7:evening:4"
+            ],
+            "text": "里面还有空位。"
+          },
+          {
+            "id": "calendar:outing:7:evening:4",
+            "next": [
+              "calendar:outing:7:evening:6"
+            ],
+            "text": "烤鱼，烤茄子，烤玉米。要来点什么吗？"
+          },
+          {
+            "id": "calendar:outing:7:evening:6",
+            "next": [
+              "calendar:outing:7:evening:8"
+            ],
+            "text": "我精心调制的酱料，保证你吃的停不下来！"
+          },
+          {
+            "id": "calendar:outing:7:evening:8",
+            "next": [
+              "calendar:outing:7:evening:14",
+              ""
+            ],
+            "choices": [
+              "打包一份烧烤大餐，请队友一起吃个宵夜",
+              "下次再说"
+            ]
+          },
+          {
+            "id": "calendar:outing:7:evening:14",
+            "next": [
+              "calendar:outing:7:evening:16"
+            ],
+            "text": "好的，打包带走的话大概300G，怎么样？"
+          },
+          {
+            "id": "calendar:outing:7:evening:16",
+            "next": [
+              "calendar:outing:7:evening:22",
+              ""
+            ],
+            "choices": [
+              "好的",
+              "下次再说"
+            ]
+          },
+          {
+            "id": "calendar:outing:7:evening:22",
+            "next": [
+              "calendar:outing:7:evening:26"
+            ],
+            "requirement": 1,
+            "amount": 300
+          },
+          {
+            "id": "calendar:outing:7:evening:26",
+            "next": [
+              "calendar:outing:7:evening:30"
+            ],
+            "operation": 1,
+            "amount": -300,
+            "showReceipt": true
+          },
+          {
+            "id": "calendar:outing:7:evening:30",
+            "next": [
+              "calendar:outing:7:evening:32"
+            ],
+            "text": "稍等，我给你装起来。"
+          },
+          {
+            "id": "calendar:outing:7:evening:32",
+            "next": [
+              "calendar:outing:7:evening:36"
+            ],
+            "operation": 7
+          },
+          {
+            "id": "calendar:outing:7:evening:36",
+            "next": [
+              "calendar:outing:7:evening:38"
+            ],
+            "text": "请队友和教练一起吃了烧烤。"
+          },
+          {
+            "id": "calendar:outing:7:evening:38",
+            "next": [
+              "calendar:outing:7:evening:40"
+            ],
+            "text": "调节了队伍里的气氛，所有队员的压力都降低了。"
+          },
+          {
+            "id": "calendar:outing:7:evening:40",
+            "next": [
+              "calendar:outing:7:evening:48"
+            ],
+            "operation": 10,
+            "amount": -60,
+            "showReceipt": true
+          },
+          {
+            "id": "calendar:outing:7:evening:48",
+            "next": [
+              "calendar:outing:7:evening:50"
+            ],
+            "text": "吃完之后大家都休息了。"
+          },
+          {
+            "id": "calendar:outing:7:evening:50",
+            "next": [],
+            "operation": 9
+          }
+        ]
+      }
     },
     {
       "site": 14,

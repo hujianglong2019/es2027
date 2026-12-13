@@ -630,7 +630,7 @@ namespace ESportsClub.Club
             kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
             (site, random) => Progress(() => career.TryStartOuting(site, random)), choice =>
             {
-                if (Progress(() => career.Advance(choice)) && career.IsNoonFreeTime)
+                if (Progress(() => career.Advance(choice)) && career.CanVisitFreeTime)
                     freeTime.ReturnToLocation(career);
             });
 
