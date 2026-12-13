@@ -336,7 +336,12 @@ namespace ESportsClub.Simulation
                     return;
                 }
 
-                if (player == defuser && ++defuseProgress >= DefuseTicks(player))
+                if (player != defuser)
+                    return;
+                defuseProgress++;
+                if (defuseProgress == 1 && rules == LegacyFpsRulesVersion.V4)
+                    Log(LegacyFpsMatchEventKind.BombDefuseStarted, player, bombPosition);
+                if (defuseProgress >= DefuseTicks(player))
                 {
                     bombDefused = true;
                     Award(player, 300);
@@ -360,7 +365,12 @@ namespace ESportsClub.Simulation
                 MoveTo(player, plantTarget);
                 return;
             }
-            if (player == carrier && ++plantProgress >= PlantTicks)
+            if (player != carrier)
+                return;
+            plantProgress++;
+            if (plantProgress == 1 && rules == LegacyFpsRulesVersion.V4)
+                Log(LegacyFpsMatchEventKind.BombPlantStarted, player, player.Position);
+            if (plantProgress >= PlantTicks)
             {
                 bombPlanted = true;
                 planter = player;
@@ -430,7 +440,7 @@ namespace ESportsClub.Simulation
             while (player.OrderIndex < player.Orders.Length)
             {
                 LegacyFpsBattlefield.Order order = player.Orders[player.OrderIndex];
-                bool throwOrder = rules == LegacyFpsRulesVersion.V3 && order.IsThrow;
+                bool throwOrder = (rules is LegacyFpsRulesVersion.V3 or LegacyFpsRulesVersion.V4) && order.IsThrow;
                 if ((order.kind == 0 || throwOrder) && player.Position != order.Position && MoveTo(player, order.Position))
                     return true;
 
@@ -690,7 +700,7 @@ namespace ESportsClub.Simulation
             player.Smoke = false;
         }
 
-        private static void BuyEquipment(Player player, bool defense, bool resetEconomy)
+        private void BuyEquipment(Player player, bool defense, bool resetEconomy)
         {
             if (resetEconomy)
                 return;
@@ -699,6 +709,7 @@ namespace ESportsClub.Simulation
             {
                 player.Weapon = rifle;
                 player.Money -= rifle.Price;
+                RecordWeaponPurchase(player, rifle);
             }
 
             if (player.Armor < 50 && player.Money >= 1000)
@@ -719,6 +730,12 @@ namespace ESportsClub.Simulation
                 player.Money -= 400;
                 player.DefuseKit = true;
             }
+        }
+
+        private void RecordWeaponPurchase(Player buyer, Weapon weapon)
+        {
+            if (rules == LegacyFpsRulesVersion.V4)
+                Log(LegacyFpsMatchEventKind.WeaponPurchased, buyer, buyer.Position, weaponName: weapon.Name);
         }
 
         private void Log(LegacyFpsMatchEventKind kind, Player player, Vector2Int position, Player target = null,

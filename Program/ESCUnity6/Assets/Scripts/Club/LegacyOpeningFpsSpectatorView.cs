@@ -68,7 +68,7 @@ namespace ESportsClub.Club
                 new LegacyFpsMatchInput(seed, Starters(first), Starters(second), mapId: mapId,
                     tacticRatings: league.FpsMatchTacticRatings(fixture, mapId),
                     firstOnDefense: firstOnDefense ?? true, includesKnifeRound: firstOnDefense.HasValue,
-                    rules: LegacyFpsRulesVersion.V3);
+                    rules: LegacyFpsRulesVersion.V4);
             if (IsReplay)
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
             else
@@ -223,7 +223,7 @@ namespace ESportsClub.Club
 
                 void OpenTactics(Action<bool> closed, bool fromReview, bool openingRound = false)
                 {
-                    audio.StopUtility();
+                    audio.StopActionSounds();
                     tacticsPanel = new LegacyOpeningFpsRoundTacticsView(hud, league, firstTeam, secondTeam, simulation,
                         fromReview, confirmed =>
                         {
@@ -247,6 +247,7 @@ namespace ESportsClub.Club
                     }
 
                     SetControls(false);
+                    audio.StopActionSounds();
                     roundBackground = LegacyOpeningFpsRoundBackground.Capture(hud);
                     roundReview = new LegacyOpeningFpsRoundReviewView(hud, league, liveTeams, liveMembers, frame,
                         simulation.Rounds, FpsSprite, () =>
@@ -413,7 +414,7 @@ namespace ESportsClub.Club
         {
             paused = value;
             if (paused)
-                audio.StopUtility();
+                audio.StopActionSounds();
             play.image.sprite = FpsSprite(paused ? "btn_play" : "btn_pause");
         }
 
@@ -486,12 +487,16 @@ namespace ESportsClub.Club
             int before = messages.Count;
             if (lastPresentationRound != frame.Round)
             {
-                audio.StopUtility();
+                audio.StopActionSounds();
                 mapEffects.ClearUtility();
                 lastPresentationRound = frame.Round;
             }
             if (presentEffects)
+            {
                 mapEffects.Play(frame);
+                if (input.Rules is LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3)
+                    audio.PlayBombAction(frame.BombAction);
+            }
             foreach (var entry in frame.Events)
             {
                 if (presentEffects)

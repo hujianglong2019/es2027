@@ -467,7 +467,7 @@ namespace ESportsClub.Editor
             return result;
         }
 
-        private static void RunMatchActions()
+        internal static (LegacyOpeningLeague League, LegacyOpeningFpsMatchResult Result) RunMatchActions()
         {
             const int seed = 102729, mapId = 3;
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
@@ -554,6 +554,7 @@ namespace ESportsClub.Editor
             Require(unsupported.Replay == null && unsupported.PlayerRounds == result.PlayerRounds &&
                 unsupported.OpponentRounds == result.OpponentRounds, "Future rules must keep the original score.");
             Debug.Log($"FPS V2 replay validated: {plants} plants, {defuses} defuses at {playback.ElapsedTicks} ticks, opening equipment and unknown rules.");
+            return (loaded, result);
         }
 
         private static (LegacyFpsMatchSimulation Simulation, LegacyFpsMatchFrame Frame, Trace Trace) Play(

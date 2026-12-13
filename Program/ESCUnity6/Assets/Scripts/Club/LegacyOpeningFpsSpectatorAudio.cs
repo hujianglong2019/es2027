@@ -10,7 +10,7 @@ namespace ESportsClub.Club
         private const string AudioPath = "Audio/Fps/";
         private readonly GameObject owner;
         private readonly Dictionary<string, AudioSource> voices = new();
-        private readonly List<AudioSource> utilityVoices = new();
+        private readonly List<AudioSource> actionVoices = new();
         private AudioListener listener;
 
         internal LegacyOpeningFpsSpectatorAudio(Transform parent)
@@ -26,6 +26,12 @@ namespace ESportsClub.Club
                 case LegacyFpsMatchEventKind.Shot:
                     Play(entry.WeaponName, WeaponClip(entry.WeaponName), .1f);
                     break;
+                case LegacyFpsMatchEventKind.BombPlantStarted:
+                    PlayPlantStart();
+                    break;
+                case LegacyFpsMatchEventKind.BombDefuseStarted:
+                    PlayDefuseStart();
+                    break;
                 case LegacyFpsMatchEventKind.BombPlanted:
                     Play("BombPlanted", "C4_FINISH", 1f);
                     break;
@@ -38,8 +44,26 @@ namespace ESportsClub.Club
                 case LegacyFpsMatchEventKind.UtilityLanded:
                     PlayUtility(entry.Utility);
                     break;
+                case LegacyFpsMatchEventKind.WeaponPurchased:
+                    string clip = PurchaseClip(entry.WeaponName);
+                    Play(clip, clip, 1f, stopWhenPaused: true);
+                    break;
             }
         }
+
+        internal void PlayBombAction(LegacyFpsBombAction? action)
+        {
+            if (action is { CompletedTicks: 1 } start)
+            {
+                if (start.Kind == LegacyFpsBombActionKind.Plant)
+                    PlayPlantStart();
+                else if (start.Kind == LegacyFpsBombActionKind.Defuse)
+                    PlayDefuseStart();
+            }
+        }
+
+        private void PlayPlantStart() => Play("BombPlantStart", "C4_TAKE", 1f, stopWhenPaused: true);
+        private void PlayDefuseStart() => Play("BombDefuseStart", "C4_DEFUSE", 1f, stopWhenPaused: true);
 
         private void PlayUtility(LegacyFpsUtility? utility)
         {
@@ -57,9 +81,9 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void StopUtility()
+        internal void StopActionSounds()
         {
-            foreach (var voice in utilityVoices)
+            foreach (var voice in actionVoices)
                 voice.Stop();
         }
 
@@ -76,7 +100,7 @@ namespace ESportsClub.Club
                 voice.Stop();
         }
 
-        private void Play(string key, string clipName, float multiplier, bool overlap = false)
+        private void Play(string key, string clipName, float multiplier, bool overlap = false, bool stopWhenPaused = false)
         {
             float volume = LegacyTitleSettingsView.EffectVolume * multiplier;
             if (clipName == null || volume <= 0)
@@ -89,8 +113,8 @@ namespace ESportsClub.Club
                 voice.playOnAwake = false;
                 voice.clip = Resources.Load<AudioClip>(AudioPath + clipName);
                 voices.Add(key, voice);
-                if (overlap)
-                    utilityVoices.Add(voice);
+                if (overlap || stopWhenPaused)
+                    actionVoices.Add(voice);
             }
             if (voice.clip == null)
                 return;
@@ -103,6 +127,16 @@ namespace ESportsClub.Club
             else
                 voice.Play();
         }
+
+        // The released AudioManager maps Reload1 to glock_clipin and Reload3 to awp_clipin.
+        internal static string PurchaseClip(string weapon) =>
+            LegacyFpsEquipmentDraft.Store.FirstOrDefault(item => item.name == weapon)?.category switch
+            {
+                "Sniper" => "glock_clipin",
+                "Rifle" or "SMG" => "ak47_clipin",
+                "Pistol" => "awp_clipin",
+                _ => null
+            };
 
         // The released AudioManager assigns the same asset to several distinct weapon IDs.
         internal static string WeaponClip(string weapon) => weapon switch

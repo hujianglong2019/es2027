@@ -235,19 +235,23 @@ namespace ESportsClub.Simulation
             }
             foreach (var order in draft.Orders)
             {
-                if (order.to < 0)
-                    continue;
-                var player = teams[side][order.to];
                 var item = LegacyFpsEquipmentDraft.Item(order.itemId);
+                var player = order.to < 0 ? null : teams[side][order.to];
                 if (item.Slot <= 1)
                 {
                     var weapon = new Weapon(item.name, item.damage, item.fireRate, item.armorRatio, item.rangeModifier,
                         item.price, item.killReward, item.attackTicks);
+                    if (order.purchase)
+                        RecordWeaponPurchase(teams[side][order.from], weapon);
+                    if (player == null)
+                        continue;
                     if (item.Slot == 0)
                         player.Weapon = weapon;
                     else
                         player.Secondary = weapon;
                 }
+                else if (player == null)
+                    continue;
                 else if (item.id == LegacyFpsEquipmentDraft.Kit)
                     player.DefuseKit = true;
                 else if (item.id == LegacyFpsEquipmentDraft.Flash)

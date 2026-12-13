@@ -68,7 +68,7 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private static void BuyPrimary(Player player, bool defense)
+        private void BuyPrimary(Player player, bool defense)
         {
             if (player.Weapon.Price > 0)
                 return;
@@ -85,14 +85,14 @@ namespace ESportsClub.Simulation
                 TryBuyWeapon(player, Mac10, true, 0);
         }
 
-        private static void BuySidearm(Player player, bool defense, int reserve)
+        private void BuySidearm(Player player, bool defense, int reserve)
         {
             if (!TryBuyWeapon(player, DesertEagle, false, reserve)
                 && !TryBuyWeapon(player, defense ? Fn57 : Tec9, false, reserve))
                 TryBuyWeapon(player, P250, false, reserve);
         }
 
-        private static bool TryBuyWeapon(Player player, Weapon weapon, bool primary, int reserve)
+        private bool TryBuyWeapon(Player player, Weapon weapon, bool primary, int reserve)
         {
             Weapon existing = primary ? player.Weapon : player.Secondary;
             if (existing.Name == weapon.Name)
@@ -103,6 +103,7 @@ namespace ESportsClub.Simulation
                 player.Weapon = weapon;
             else
                 player.Secondary = weapon;
+            RecordWeaponPurchase(player, weapon);
             return true;
         }
 

@@ -21,6 +21,58 @@ namespace ESportsClub.Club
             saved.rules = (int)LegacyFpsRulesVersion.V2;
             string actionsPath = tracePath == null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(tracePath)), "mirage-v2-actions.txt");
             CheckMirage(saved, actionsPath);
+
+            // Verify the same orders still settle identically with the new presentation events.
+            saved.rules = (int)LegacyFpsRulesVersion.V4;
+            string presentationPath = tracePath == null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(tracePath)), "mirage-v4-presentation.txt");
+            CheckCurrentReplay(saved, presentationPath);
+        }
+
+        private static void CheckCurrentReplay(LegacyOpeningFpsReplay.Saved saved, string tracePath)
+        {
+            var replay = saved.Restore(102729, 3);
+            var playback = replay.CreatePlayback(16, 13);
+            using var values = tracePath == null ? null : new StreamWriter(tracePath);
+            var legacyTrace = new Trace();
+            int purchases = 0, plants = 0, defuses = 0;
+            for (int tick = 0; tick <= replay.FinishedTick; tick++)
+            {
+                if (tick > 0)
+                    playback.AdvanceTick();
+                var frame = playback.Capture();
+                legacyTrace.Add(frame, includePresentation: false);
+                foreach (var entry in frame.Events)
+                {
+                    switch (entry.Kind)
+                    {
+                        case LegacyFpsMatchEventKind.WeaponPurchased:
+                            var buyer = frame.Players[5 * entry.Side + entry.Slot];
+                            Check(frame.RoundTick == 1 && buyer.RoundSpend > 0 &&
+                                (buyer.PrimaryWeapon == entry.WeaponName || buyer.SecondaryWeapon == entry.WeaponName),
+                                "Automatic buys must identify the payer, actual weapon and opening tick.");
+                            purchases++;
+                            break;
+                        case LegacyFpsMatchEventKind.BombPlantStarted:
+                            plants++;
+                            break;
+                        case LegacyFpsMatchEventKind.BombDefuseStarted:
+                            defuses++;
+                            break;
+                        default:
+                            continue;
+                    }
+                    values?.WriteLine($"{tick} {frame.Round} {entry.Kind} {entry.Side} {entry.Slot} {entry.X} {entry.Y} {entry.WeaponName}");
+                }
+            }
+            Check(purchases > 0 && plants > 0 && defuses > 0 && legacyTrace.Hash == 0xEBE4F64BA51A723BUL,
+                $"V4 must add purchase and C4 cues without changing the fixed match: {purchases} buys, {plants} plants and {legacyTrace.Hash:X16}.");
+            Check(LegacyOpeningFpsSpectatorAudio.PurchaseClip("AWP") == "glock_clipin" &&
+                LegacyOpeningFpsSpectatorAudio.PurchaseClip("AK47") == "ak47_clipin" &&
+                LegacyOpeningFpsSpectatorAudio.PurchaseClip("UMP") == "ak47_clipin" &&
+                LegacyOpeningFpsSpectatorAudio.PurchaseClip("P250") == "awp_clipin" &&
+                LegacyOpeningFpsSpectatorAudio.PurchaseClip("Nova") == null,
+                "Use the released AudioManager clip for every original purchase category.");
+            Debug.Log($"Mirage V4 replay passed: 16-13, {replay.FinishedTick} ticks, {purchases} purchases, {plants} plant starts, {defuses} defuse starts.");
         }
 
         private static void CheckMirage(LegacyOpeningFpsReplay.Saved saved, string tracePath)
@@ -106,6 +158,18 @@ namespace ESportsClub.Club
                 $"The V3 replay diverged: {landings} landings and digest {trace.Hash:X16}.");
             Debug.Log($"Train V3 replay passed: {fixture.playerRounds}-{fixture.opponentRounds}, " +
                 $"{replay.FinishedTick} ticks, {landings} utility landings, digest {trace.Hash:X16}.");
+
+            fixture.replay.rules = (int)LegacyFpsRulesVersion.V4;
+            var current = fixture.replay.Restore(fixture.seed, fixture.map).CreatePlayback(fixture.playerRounds, fixture.opponentRounds);
+            var currentTrace = new Trace();
+            for (int tick = 0; tick <= replay.FinishedTick; tick++)
+            {
+                if (tick > 0)
+                    current.AdvanceTick();
+                currentTrace.AddUtility(current.Capture(), includePresentation: false);
+            }
+            Check(currentTrace.Hash == trace.Hash, "V4 must preserve all six V3 utility landings and the rest of the Train trace.");
+            Debug.Log($"Train V4 utility parity passed: {landings} landings, digest {currentTrace.Hash:X16}.");
         }
 
         internal static void CheckUtilityPresentation(string json)
@@ -196,9 +260,9 @@ namespace ESportsClub.Club
                 values?.Write(number + " ");
             }
 
-            public void AddUtility(LegacyFpsMatchFrame frame)
+            public void AddUtility(LegacyFpsMatchFrame frame, bool includePresentation = true)
             {
-                Add(frame);
+                Add(frame, includePresentation);
                 AddActions(frame);
                 foreach (var entry in frame.Events)
                 {
@@ -228,7 +292,7 @@ namespace ESportsClub.Club
                 }
             }
 
-            public void Add(LegacyFpsMatchFrame frame)
+            public void Add(LegacyFpsMatchFrame frame, bool includePresentation = true)
             {
                 Add(frame.Round);
                 Add(frame.RoundTick);
@@ -261,6 +325,9 @@ namespace ESportsClub.Club
                 }
                 foreach (var item in frame.Events)
                 {
+                    if (!includePresentation && item.Kind is (LegacyFpsMatchEventKind.WeaponPurchased or
+                        LegacyFpsMatchEventKind.BombPlantStarted or LegacyFpsMatchEventKind.BombDefuseStarted))
+                        continue;
                     Add((int)item.Kind);
                     Add(item.Side);
                     Add(item.Slot);

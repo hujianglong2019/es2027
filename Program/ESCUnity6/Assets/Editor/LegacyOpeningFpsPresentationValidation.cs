@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -289,7 +290,7 @@ namespace ESportsClub.Editor
                 var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
                 var liveInput = (LegacyFpsMatchInput)ReadRegionalCup(liveSpectator, "input");
                 var actionLabel = spectator.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();
-                Require(liveInput.Rules == LegacyFpsRulesVersion.V3 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
+                Require(liveInput.Rules == LegacyFpsRulesVersion.V4 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
                     "The current rules must start with an inactive C4 HUD that permits clicks on the map.");
                 var opening = spectator.Find("FPS Round Tactics");
                 AdvanceSpectator(1f);
@@ -315,9 +316,15 @@ namespace ESportsClub.Editor
                 Require(firstFrame.Round == 1 && firstFrame.Players[0].SecondaryWeapon == "P250" &&
                     firstFrame.Players[0].RoundSpend == 300 && simulation.TacticCommands.Single().Round == 1,
                     "The purchased pistol must replace the default gun before any ordinary round gameplay.");
+                var purchase = firstFrame.Events.Single(entry => entry.Kind == LegacyFpsMatchEventKind.WeaponPurchased);
+                var pistolAudio = spectator.Find("FPS Match Sounds/awp_clipin")?.GetComponent<AudioSource>();
+                Require(purchase.Side == 0 && purchase.Slot == 0 && purchase.WeaponName == "P250" &&
+                    pistolAudio?.clip != null && pistolAudio.clip.name == "awp_clipin",
+                    "A confirmed pistol purchase must play the released clip on the actual opening tick.");
                 var play = spectator.Find("GameController/Btn_Play").GetComponent<Button>();
                 Click(play);
-                Require(play.image.sprite.name == "btn_play", "Pausing must show the original play sprite.");
+                Require(play.image.sprite.name == "btn_play" && !pistolAudio.isPlaying,
+                    "Pausing must show the original play sprite and stop the purchase one-shot.");
                 var speed = spectator.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
                 Click(speed);
                 Require(speed.GetComponentInChildren<Text>().text == "X2", "Playback uses the original speed steps.");
@@ -538,6 +545,7 @@ namespace ESportsClub.Editor
                 Require(page.gameObject.activeSelf && ReferenceEquals(result, league.GetFpsMatchResult(fixture)),
                     "Exiting the replay must return to the same result without another settlement.");
                 ValidateFpsUtilityPresentation(page.parent, Click);
+                ValidateFpsBombStartPresentation(page.parent, Click);
                 Click(page.Find("Btn_Finish").GetComponent<Button>());
                 Click(BoundButton(home, "continueButton"));
                 yield return null;
@@ -708,6 +716,63 @@ namespace ESportsClub.Editor
             finally
             {
                 Dispose();
+            }
+        }
+
+        private static void ValidateFpsBombStartPresentation(Transform parent, Action<Button> click)
+        {
+            var (league, result) = LegacyOpeningFpsReplayValidation.RunMatchActions();
+            Type viewType = typeof(LegacyOpeningPreview).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsSpectatorView");
+            var spectator = Activator.CreateInstance(viewType, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { parent, league, result.Fixture, null, null, result.Seed, result.MapId,
+                    null, (Action)(() => { }), result, false, null }, null);
+            try
+            {
+                var root = ((GameObject)ReadRegionalCup(spectator, "root")).transform;
+                var sounds = root.Find("FPS Match Sounds");
+                Button Controller(string name) => root.Find("GameController/" + name).GetComponent<Button>();
+                void Advance() => InvokeRegionalCup(spectator, "Advance", .25f);
+                LegacyFpsMatchFrame Frame() => (LegacyFpsMatchFrame)InvokeRegionalCup(spectator, "CaptureFrame");
+
+                var speed = Controller("Btn_PlaySpeed");
+                click(speed);
+                for (int i = 0; i < result.Replay.FinishedTick && !Frame().WinnerSide.HasValue; i++)
+                    Advance();
+                Require(Frame().WinnerSide.HasValue && sounds.childCount == 0,
+                    "Fast playback must cross every archived bomb action silently.");
+                for (int i = 0; i < 3; i++) click(speed);
+                click(Controller("Btn_Play"));
+                Require(Frame().Round == 1 && !Frame().WinnerSide.HasValue, "Play must restart a finished replay.");
+                var expected = new Dictionary<LegacyFpsBombActionKind, (string Voice, string Clip)>
+                {
+                    [LegacyFpsBombActionKind.Plant] = ("BombPlantStart", "C4_TAKE"),
+                    [LegacyFpsBombActionKind.Defuse] = ("BombDefuseStart", "C4_DEFUSE")
+                };
+                for (int i = 0; i < result.Replay.FinishedTick * 2 && expected.Count > 0; i++)
+                {
+                    Advance();
+                    var frame = Frame();
+                    if (frame.BombAction is not { CompletedTicks: 1 } action || !expected.Remove(action.Kind, out var original))
+                        continue;
+                    var voice = sounds.Find(original.Voice)?.GetComponent<AudioSource>();
+                    Require(voice?.clip != null && voice.clip.name == original.Clip,
+                        $"The first recorded {action.Kind} tick must use {original.Clip}.");
+                    click(Controller("Btn_Play"));
+                    Require(!voice.isPlaying, "Pausing must stop the C4 start one-shot.");
+                    click(Controller("Btn_Play"));
+                    Advance();
+                    Require(!voice.isPlaying, "Resuming across C4 progress must not replay the start clip.");
+                }
+                Require(expected.Count == 0, "Normal playback must reach both C4 start clips in the archived match.");
+                click(Controller("Btn_NextRound"));
+                Advance();
+                Require(sounds.GetComponentsInChildren<AudioSource>().All(voice => !voice.isPlaying),
+                    "Seeking must leave all C4 and purchase voices silent.");
+                Debug.Log("FPS C4 audio passed: original plant and defuse clips at tick one, pause, fast playback and seek.");
+            }
+            finally
+            {
+                InvokeRegionalCup(spectator, "Dispose");
             }
         }
 

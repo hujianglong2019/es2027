@@ -28,7 +28,7 @@ namespace ESportsClub.Simulation
         }
     }
 
-    public enum LegacyFpsRulesVersion { V1 = 1, V2 = 2, V3 = 3 }
+    public enum LegacyFpsRulesVersion { V1 = 1, V2 = 2, V3 = 3, V4 = 4 }
 
     public sealed class LegacyFpsMatchInput
     {
@@ -68,7 +68,7 @@ namespace ESportsClub.Simulation
         }
 
         internal static bool Supports(LegacyFpsRulesVersion rules) =>
-            rules is LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3;
+            rules is LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3 or LegacyFpsRulesVersion.V4;
 
         private static IReadOnlyList<LegacyFpsStarter> Copy(IReadOnlyList<LegacyFpsStarter> team)
         {
@@ -88,7 +88,7 @@ namespace ESportsClub.Simulation
     }
 
     public enum LegacyFpsRoundReason { Elimination, TimeExpired, BombExploded, BombDefused }
-    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied, UtilityLanded }
+    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied, UtilityLanded, WeaponPurchased, BombPlantStarted, BombDefuseStarted }
     // These values are the authored map action IDs.
     public enum LegacyFpsUtility { Flashbang = 2, Grenade = 3, Smoke = 4 }
 
