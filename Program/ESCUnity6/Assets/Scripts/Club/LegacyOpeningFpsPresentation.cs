@@ -70,6 +70,7 @@ namespace ESportsClub.Club
                         "点击任意位置可以暂定自动倒计时" or "点击任意位置可以暂停自动倒计时" => "Click anywhere to pause the countdown",
                         "历史比分" => "Score history",
                         "选手实力" => "Player strength",
+                    "选手名" => "Player",
                         "战术设置" => "Tactics",
                         "战术威力" => "Tactic strength",
                         "下一局经济" => "Next round funds",
@@ -122,6 +123,11 @@ namespace ESportsClub.Club
         {
             var page = Load("fps_pregame", parent);
             page.name = "FPS Match Preparation";
+            // In the original UI stack the match pages sit over a subdued club scene.
+            // Keep the navigation strip outside this backdrop and preserve the tab hit targets.
+            var shade = page.AddComponent<Image>();
+            shade.color = new Color32(13, 23, 38, 174);
+            shade.raycastTarget = false;
             var overview = Load("fps_overview", page.transform.Find("content")).transform;
             overview.name = "FPS Overview";
             overview.localPosition = Vector3.zero;
@@ -177,6 +183,9 @@ namespace ESportsClub.Club
 
             var button = page.transform.Find("Btn_StartMatch").GetComponent<Button>();
             button.gameObject.SetActive(start != null);
+            var starter = button.GetComponentInChildren<Text>(true);
+            starter.horizontalOverflow = HorizontalWrapMode.Wrap;
+            starter.verticalOverflow = VerticalWrapMode.Truncate;
             if (cup != null)
             {
                 var sponsor = UnityEngine.Object.Instantiate(button, button.transform.parent, false);
@@ -894,6 +903,8 @@ namespace ESportsClub.Club
             var fixture = result.Fixture;
             var page = Load("fps_result", parent);
             page.name = "FPS Match Result";
+            // The native result can also open above another report, roster or cup table.
+            page.transform.Find("Bg").GetComponent<Image>().color = new Color32(16, 24, 37, 255);
             page.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             var root = page.transform;
             var teams = root.Find("Team");
@@ -917,6 +928,16 @@ namespace ESportsClub.Club
                 Badge(statistics, $"clubicon{number}", name, figure, league, named: true);
                 var column = statistics.Find($"team{number}");
                 column.gameObject.SetActive(scorecard != null);
+                // The original Chinese K/D/A captions are spaced only 60 units apart.
+                // Keep the English headers inside their own column, aligned with the actual counts.
+                foreach (string key in new[] { "Kill", "Death", "A" })
+                {
+                    var header = Label(column, "title/" + key);
+                    header.rectTransform.sizeDelta = new Vector2(52, 24);
+                    header.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    header.verticalOverflow = VerticalWrapMode.Truncate;
+                    FitCaption(header, header.text, 18);
+                }
                 FitCaption(Label(column, "title/AvgDamage"), Localize("累计花费 ($)", "Spent ($)"), 18);
             }
             var players = scorecard?.Players ?? Array.Empty<LegacyOpeningFpsScorecard.Player>();

@@ -103,7 +103,8 @@ namespace ESportsClub.Club
             pregame.ResumePreparation(saved);
             return true;
         }
-        internal bool BlurFacility => ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+        internal bool BlurFacility => (fpsPregame != null && fpsPregame.activeInHierarchy) || fpsResult != null ||
+            (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true ||
             (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
@@ -120,6 +121,9 @@ namespace ESportsClub.Club
             continueLabel = continueButton.GetComponentInChildren<Text>(true);
             continueText = continueLabel.text;
             refreshHomeCaptions = LegacyTitleGameSettings.BindCaptions(gameObject);
+            ReserveCounterSpace(funds, 49);
+            ReserveCounterSpace(cupPoints, 73);
+            ReserveCounterSpace(credit, 66);
             continueButton.onClick.AddListener(Continue);
             // UIGameMain binds OpenTeam to the transparent button covering the whole badge.
             var teamButton = clubBadge.transform.parent.Find("Button").GetComponent<Button>();
@@ -773,6 +777,30 @@ namespace ESportsClub.Club
             refreshPauseCaptions?.Invoke();
             SetDate(currentDate);
             RefreshBalance();
+        }
+
+        // The original value and label overlap by 26 units. A long balance or an imported
+        // nine-digit score needs its own bounds, including after an in-game language switch.
+        private static void ReserveCounterSpace(Text value, float captionWidth)
+        {
+            const float left = -64, right = 88, gap = 5;
+            var caption = value.transform.parent.Find("name").GetComponent<Text>();
+            Fit(caption, left, captionWidth, TextAnchor.MiddleLeft);
+            Fit(value, left + captionWidth + gap, right - left - gap - captionWidth, TextAnchor.MiddleRight);
+
+            static void Fit(Text text, float start, float width, TextAnchor alignment)
+            {
+                var rect = text.rectTransform;
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+                rect.anchoredPosition = new Vector2(start + width * rect.pivot.x, rect.anchoredPosition.y);
+                text.alignment = alignment;
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                text.verticalOverflow = VerticalWrapMode.Truncate;
+                text.resizeTextMaxSize = text.fontSize;
+                text.resizeTextMinSize = 9;
+                text.resizeTextForBestFit = true;
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 21);
+            }
         }
 
         private void RefreshBalance()

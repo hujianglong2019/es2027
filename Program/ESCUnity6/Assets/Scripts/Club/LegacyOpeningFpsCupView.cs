@@ -119,6 +119,8 @@ namespace ESportsClub.Club
                 backdrop.sprite = Resources.LoadAll<Sprite>("UI/cuplogoBg")
                     .FirstOrDefault(sprite => sprite.name == "cup_" + icon.Substring(suffix));
             backdrop.enabled = backdrop.sprite != null;
+            // The light event ribbons otherwise erase white edition names and prize amounts.
+            backdrop.color = new Color32(142, 155, 177, 255);
             Label(info, "BtnDetail/Text").text = Localize("赛事详情", "Cup details");
             info.Find("BtnDetail").GetComponent<Button>().onClick.AddListener(() => details());
 

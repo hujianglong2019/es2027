@@ -55,9 +55,7 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(page);
-                for (int frame = 0; frame < 80 && (!File.Exists(file) || new FileInfo(file).Length == 0); frame++)
-                    yield return null;
-                Expect(File.Exists(file) && new FileInfo(file).Length > 0, page + " capture");
+                foreach (var wait in WaitForScreen(file)) yield return wait;
             }
 
             var clubHome = Capture("ClubHome");
@@ -387,10 +385,7 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(key);
-                for (int i = 0; i < 80 && !File.Exists(file); i++)
-                    yield return null;
-                if (!File.Exists(file))
-                    throw new InvalidOperationException("Missing building capture " + key);
+                foreach (var wait in WaitForScreen(file)) yield return wait;
             }
             for (int step = 0; step < 7; step++)
             {
@@ -468,7 +463,7 @@ namespace ESportsClub.Club
                 yield return null;
             yield return new WaitForSecondsRealtime(.25f);
             string prompt = snapshot("PotentialOffer");
-            for (int i = 0; i < 80 && !File.Exists(prompt); i++) yield return null;
+            foreach (var wait in WaitForScreen(prompt)) yield return wait;
             string goal = LegacyTitleGameSettings.Localize("赢下 16 局比赛。", "Win 16 games.");
             if (!File.Exists(prompt) || button("Player Dialogue Reply 2") == null ||
                 !fixture.GetComponentsInChildren<TMPro.TMP_Text>().Any(text => text.text.Contains(goal) && !text.isTextOverflowing))
@@ -478,7 +473,7 @@ namespace ESportsClub.Club
             while (button("Confirm Player Dialogue") == null && Time.realtimeSinceStartup < until)
                 yield return null;
             string reply = snapshot("PotentialAccepted");
-            for (int i = 0; i < 80 && !File.Exists(reply); i++) yield return null;
+            foreach (var wait in WaitForScreen(reply)) yield return wait;
             press("Confirm Player Dialogue");
             yield return null;
             if (state.Training.PotentialFor(id).stage != LegacyOpeningTraining.PotentialStage.Active)
@@ -489,7 +484,7 @@ namespace ESportsClub.Club
             detail.GetComponentInParent<ScrollRect>().verticalNormalizedPosition = 0f;
             yield return null;
             string progress = snapshot("PotentialProgress");
-            for (int i = 0; i < 80 && !File.Exists(progress); i++) yield return null;
+            foreach (var wait in WaitForScreen(progress)) yield return wait;
             var evaluation = detail.GetComponentsInChildren<LegacyOpeningPlayerOverview>().Single().transform;
             var labels = evaluation.GetComponentsInChildren<Text>()
                 .Concat(evaluation.parent.Find("characteristic").GetComponentsInChildren<Text>()).ToArray();
@@ -554,9 +549,7 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 string screen = snapshot("Training" + key);
-                for (int i = 0; i < 80 && (!File.Exists(screen) || new FileInfo(screen).Length == 0); i++)
-                    yield return null;
-                Check(File.Exists(screen) && new FileInfo(screen).Length > 0, key + " screenshot");
+                foreach (var wait in WaitForScreen(screen)) yield return wait;
             }
             var details = fixtureHome.GetComponentInChildren<LegacyOpeningPlayerDetail>();
             ClickStandalone(details.TutorialAbilityTab);
@@ -771,9 +764,7 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 var file = snapshot("FpsResearch" + page);
-                for (int i = 0; i < 80 && (!File.Exists(file) || new FileInfo(file).Length == 0); i++)
-                    yield return null;
-                Check(File.Exists(file) && new FileInfo(file).Length > 0, page);
+                foreach (var wait in WaitForScreen(file)) yield return wait;
             }
 
             // Original retail FPS matches do not award inventory. Give this disposable team materials
@@ -954,7 +945,8 @@ namespace ESportsClub.Club
             bool inspectSponsors = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkCupSponsors");
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
-            if (inspectSponsors || inspectManagement || inspectAdvice || phase is "FreeNoon" or "FreeEvening")
+            if (inspectSponsors || inspectManagement || inspectAdvice ||
+                phase is "FreeNoon" or "FreeEvening" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1195,7 +1187,11 @@ namespace ESportsClub.Club
                 }
             }
 
-            var run = phase is "FreeNoon" or "FreeEvening"
+            var run = phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)
+                : phase == "FpsCupDecider" ? InspectFpsDecider(Press, ButtonFor, Snapshot, Require)
+                : phase is "WorldEntry" or "SponsorSign"
+                ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)
+                : phase is "FreeNoon" or "FreeEvening"
                 ? InspectExploration(phase, Press, ButtonFor, Snapshot, Require)
                 : phase.StartsWith("Preview-", StringComparison.Ordinal)
                 ? CheckPreview(phase, Press, Require) : Run();

@@ -1927,3 +1927,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L039 · 选手外出及状态 · 2026-12-28
 
 原版英文时钟的星期一被截成 Monda，网吧仍用中文，倒计时写作 5 After days。改用三字母星期、Training room、Internet café、Late-night bar 等本地化地点，区分 1 day left 和多日 days left。修正切换选手提示和状态资料中的位置、等级、英雄名及技能等级显示，检查倒计时和日期不重叠。见[外出实屏](unity6-career-exploration.md)。
+
+### L040 · 经理旧档与 FPS 战报 · 2026-12-28
+
+真实旧档中九位数积分会占到英文 Cup points 的位置。现在标题和数值各自分配宽度，按可用空间缩放。WorldEntry 逐项核对三组标题和值是否一行完整显示。跨季账簿注明导入交易已结算，历史期初由流水倒推。无法提供外部图片时，在旧档入口说明队徽、选手和职员的回退。
+
+英文 FPS 分图战报的两组“选手名”仍是中文，改为 Player。缩窄各自的表头边界，防止 Deaths 和 Assists 连成一串。限制刀局按钮换行，增强浅色奖牌背景上的文字对比，遮住战报下的旧内容。两个分图逐队检查英文表头无汉字、无截断、单行显示。见[简英两档实屏](unity6-dec28-club.md)。

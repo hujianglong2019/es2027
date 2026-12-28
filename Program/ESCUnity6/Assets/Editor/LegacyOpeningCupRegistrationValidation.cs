@@ -678,8 +678,46 @@ namespace ESportsClub.Editor
             ((System.Collections.Generic.IEnumerable<LegacyOpeningLeague.PlayerFixture>)Invoke(league, "GetScheduledPlayerFixtures", day))
             .Where(match => match.CompetitionId == cup).ToArray();
 
+        // Generates a fresh, synthetic desktop fixture. No real career or save directory is read.
+        public static void ExportFpsCupDecider()
+        {
+            const int cupId = 1004;
+            var path = Environment.GetEnvironmentVariable("ES2027_FPS_DECIDER");
+            Check(!string.IsNullOrEmpty(path) && System.IO.Path.GetFileName(path) == "FpsCupDecider.json",
+                "Select a destination named FpsCupDecider.json.");
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var league = CreateClub(config);
+            league.Settings.SetEmailEnabled(Email.MatchResult, false);
+            var cup = Invoke(league, "GetOpeningCup", cupId);
+            var first = (DateTime)Read(cup, "FirstDay");
+            Check((bool)Invoke(cup, "Register", league.OpeningDate), "Missing Cruise Challenge.");
+            var qualifier = ClubFixtures(league, first, cupId).Single();
+            var sponsors = Read(league, "CupSponsors");
+            Invoke(sponsors, "ProcessCalendarDay", first);
+            var offers = ((IEnumerable)Invoke(sponsors, "Offers", 0)).Cast<object>();
+            int id = (int)offers.First().GetType().GetField("Id", Members).GetValue(offers.First());
+            Check((bool)Invoke(sponsors, "TrySign", 0, id, first) && (bool)Invoke(sponsors, "TrySelect", qualifier, 0),
+                "The qualifier must use a real signed offer.");
+            Check(league.TryRecordFpsMatch(qualifier, 1729, 16, 9), "Missing BO1 qualification result.");
+            var day = first.AddDays(1);
+            var semi = ClubFixtures(league, day, cupId).Single();
+            while (league.GetDuePlayerFixture(day, _ => false) is { } earlier && earlier != semi)
+                Check(league.TryRecordFpsMatch(earlier, 1729, 16, 9), "Unfinished friendly.");
+            int[] order = { 1, 2, 3 };
+            Check((bool)Invoke(league, "TrySetFpsSeriesMaps", semi, order), "Cannot set semifinal maps.");
+            bool won = RecordNativeMap(league, semi, order[0], rules: LegacyFpsRulesVersion.V19);
+            RecordNativeMap(league, semi, order[1], !won, LegacyFpsRulesVersion.V19);
+            var loaded = Restore(league, day);
+            var next = ClubFixtures(loaded, day, cupId).Single();
+            Check(Equals(Invoke(loaded, "GetFpsSeriesScore", next), (1, 1)) &&
+                (int)Invoke(loaded, "NextFpsSeriesMap", next) == order[2] &&
+                !(bool)Invoke(Read(loaded, "CupSponsors"), "CanSelect", next), "The saved decider changed.");
+            System.IO.File.WriteAllText(path, JsonUtility.ToJson(Invoke(loaded, "CaptureCheckpoint", day)));
+            Debug.Log("FPS desktop decider ready with two native maps and locked sponsor.");
+        }
+
         private static bool RecordNativeMap(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture, int map,
-            bool? requiredWin = null)
+            bool? requiredWin = null, LegacyFpsRulesVersion rules = LegacyFpsRulesVersion.V8)
         {
             var (players, opponents) = league.GetFpsLineups(fixture);
             static LegacyFpsStarter[] Lineup(System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember> members) =>
@@ -692,7 +730,7 @@ namespace ESportsClub.Editor
             int seed = 1729;
             do
             {
-                input = new LegacyFpsMatchInput(seed++, starters, rivals, mapId: map, rules: LegacyFpsRulesVersion.V8);
+                input = new LegacyFpsMatchInput(seed++, starters, rivals, mapId: map, rules: rules);
                 simulation = new LegacyFpsMatchSimulation(input);
                 frame = simulation.Capture();
                 while (!frame.WinnerSide.HasValue && simulation.ElapsedTicks < 25000)
