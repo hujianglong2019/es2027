@@ -10,7 +10,7 @@ using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningTrainingView
+    internal sealed partial class LegacyOpeningTrainingView
     {
         private static readonly Color PanelColor = new(0.10f, 0.15f, 0.22f);
         private static readonly Color ListColor = new(0.075f, 0.115f, 0.18f);
@@ -55,12 +55,13 @@ namespace ESportsClub.Club
         private readonly Text historyTitle, historyDates, historyRoom, historyGrowth, historyStatus;
         internal LegacyOpeningTraining.Completion SelectedLetter { get; private set; }
         internal bool IsOpen => root.gameObject.activeInHierarchy;
-        internal RectTransform TutorialPlans => (RectTransform)planRows[0].transform.parent;
-        internal RectTransform TutorialCosts => planDetails.rectTransform;
-        internal RectTransform TutorialReports => (RectTransform)recent.transform;
+        internal RectTransform TutorialPlans => rosterScroll.viewport;
+        internal RectTransform TutorialCosts => members.Length == 0 ? rosterScroll.viewport : trainingRows[0];
+        internal RectTransform TutorialReports => (RectTransform)actionBar;
 
         internal LegacyOpeningTrainingView(Transform parent, Font font, Action changed, Action close,
-            Action openReports, Action openResearch)
+            Action openReports, Action openResearch, LegacyOpeningMobaDraftBoard assets,
+            Action<Member, bool, bool> contract, Action<int> emotion)
         {
             this.changed = changed;
             root = Rect("Club Training", parent, Vector2.zero, Vector2.one);
@@ -69,7 +70,8 @@ namespace ESportsClub.Club
             trainingControls = panel.gameObject.AddComponent<CanvasGroup>();
             Text Heading(string name, RectTransform container, string caption, float left, float right) =>
                 Label(name, container, font, caption, 24, new Vector2(left, 0.9f), new Vector2(right, 0.98f), TextAnchor.MiddleLeft);
-            Heading("Training Heading", panel, "专项训练", 0.03f, 0.14f);
+            AddButton("Return to Training Overview", panel, font, "基础训练", new Vector2(.02f, .915f),
+                new Vector2(.14f, .97f), ShowOriginal);
             changes = AddButton("Training Ability Changes", panel, font, "", new Vector2(.15f, .915f),
                 new Vector2(.285f, .97f), () => { period = 0; ShowHistory(false, showChanges: true); });
             recent = AddButton("Recent Training Results", panel, font, "", new Vector2(0.30f, 0.915f),
@@ -216,6 +218,7 @@ namespace ESportsClub.Club
                     row.Find("Slider/add").GetComponent<Text>(), current, (RectTransform)row.Find("Slider/Slider (1)"));
             }
             refreshCaptions = BindCaptions(root.gameObject);
+            CreateOriginal(font, close, openResearch, openReports, assets, contract, emotion);
             Close();
         }
 
@@ -236,7 +239,7 @@ namespace ESportsClub.Club
                 : LegacyTitleGameSettings.Localize("技巧研发", "Skill research");
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            ShowHistory(false);
+            ShowOriginal();
         }
 
         internal void FocusPlayer(int memberId)
@@ -247,13 +250,17 @@ namespace ESportsClub.Club
             memberIndex = index;
             memberPage = index / memberRows.Length;
             historyIndex = 0;
-            Refresh();
+            if (original.gameObject.activeSelf)
+                SelectTrainee(index, true);
+            else
+                Refresh();
         }
 
         internal void Close()
         {
             ClosePlayers();
             CloseCoachPicker();
+            profileHeroes?.Close();
             root.gameObject.SetActive(false);
         }
 
@@ -302,9 +309,9 @@ namespace ESportsClub.Club
             memberPage = index / memberRows.Length;
             int page = Array.FindIndex(league.Training.RecentResults(memberId, day).ToArray(), item => item.Day == completed);
             if (page >= 0)
-                ShowHistory(true, page);
+                Compare(true, page);
             else
-                Refresh();
+                SelectTrainee(index, true);
         }
 
         private void SelectPreviousPlan()

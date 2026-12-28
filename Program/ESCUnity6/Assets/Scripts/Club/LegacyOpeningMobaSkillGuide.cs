@@ -51,8 +51,8 @@ namespace ESportsClub.Club
                     label.text = LegacyTitleGameSettings.English ? EnglishCopy(label.name, original[i]) : label.name switch
                     {
                         "CommonText" => "熟练度相同时，爆发系、远程系和近身系克制普通系。辅助系与普通系互不克制。",
-                        "SupportText" => "熟练度相同时，辅助系不会被普通系技巧限制，也与" +
-                            "<sprite name=\"Dart\"> <sprite name=\"RemotePoke\"> <sprite name=\"MeleeAttack\"> 这三系互不克制。",
+                        "SupportText" => "熟练度相同时，辅助系与普通系互不克制，也与爆发、远程、近身这三系互不克制。\n\n" +
+                            "<sprite name=\"Dart\"> <sprite name=\"RemotePoke\"> <sprite name=\"MeleeAttack\">",
                         _ => original[i]
                     };
                     if (label.name.EndsWith("Name", StringComparison.Ordinal))
@@ -79,9 +79,8 @@ namespace ESportsClub.Club
                 "Higher mastery can weaken an opponent and suppress their skill.",
             "Text" => "Skill types counter one another. A counter can disable the opposing skill and weaken its hero.",
             "CommonText" => "At equal mastery, Burst, Ranged and Melee counter Normal. Support and Normal do not counter each other.",
-            "SupportText" => "At equal mastery, Normal skills cannot counter Support. Support has no type advantage or disadvantage against " +
-                "<sprite name=\"Dart\"> <sprite name=\"RemotePoke\"> <sprite name=\"MeleeAttack\"> " +
-                "(Burst, Ranged and Melee).",
+            "SupportText" => "At equal mastery, Support and Normal do not counter each other. Support has no type advantage or disadvantage " +
+                "against Burst, Ranged or Melee.\n\n<sprite name=\"Dart\"> <sprite name=\"RemotePoke\"> <sprite name=\"MeleeAttack\">",
             _ => original
         };
 

@@ -547,6 +547,8 @@ namespace ESportsClub.Editor
                 !home.GetComponentsInChildren<Button>().Any(button => button.name == "Open MOBA Skill Research") &&
                 Invoke(training, "GetActive", first.Id) == null,
                 "FPS must stop after the report page without opening research or enrolling the player.");
+            Click(input, ButtonNamed(home.transform, "Compare Training Plans"));
+            yield return null;
             int planIndex = Array.IndexOf(plans, selected);
             for (int page = 0; page < planIndex / 7; page++)
             {

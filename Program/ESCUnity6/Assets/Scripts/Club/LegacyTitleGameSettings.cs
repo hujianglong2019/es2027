@@ -527,7 +527,18 @@ namespace ESportsClub.Club
                     _ => null
                 };
                 if (translated != null)
+                {
+                    // These two original labels truncate vertically with the fallback font.
+                    if ((chinese == "状态" && label.name == "Title") ||
+                        (chinese == "杯赛积分" && label.name == "name"))
+                    {
+                        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                        label.resizeTextMinSize = Math.Min(12, label.fontSize);
+                        label.resizeTextMaxSize = label.fontSize;
+                        label.resizeTextForBestFit = true;
+                    }
                     captions.Add((label, chinese, translated));
+                }
             }
             void Refresh()
             {

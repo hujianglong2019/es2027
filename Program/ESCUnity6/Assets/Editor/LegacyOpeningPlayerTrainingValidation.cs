@@ -51,6 +51,7 @@ namespace ESportsClub.Editor
                 var trainingNav = (Button)ReadRegionalCup(training, "button");
                 Require(trainingNav.IsInteractable(), "The original homepage training entry must be enabled.");
                 trainingNav.onClick.Invoke();
+                Click("Compare Training Plans");
 
                 var initial = PlayerMembers(league).Take(2).ToArray();
                 Click("Training Ability Changes");
@@ -280,6 +281,7 @@ namespace ESportsClub.Editor
                     "The acknowledged report and exact final growth must survive reload without a second settlement.");
 
                 trainingNav.onClick.Invoke();
+                Click("Compare Training Plans");
                 Click("Training Ability Changes");
                 CheckAnnualChanges(initial[0], completed[0], completion);
                 Click("Return From Training Changes");
@@ -414,6 +416,7 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(language, 1);
                 var trainingNav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(button => button.name == "training");
                 ((Button)ReadRegionalCup(trainingNav, "button")).onClick.Invoke();
+                Click("Compare Training Plans");
                 Click("Training Ability Changes");
                 var firstRow = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Training Ability Row 0");
                 Require(firstRow.Find("name").GetComponent<Text>().text == "Aim" &&

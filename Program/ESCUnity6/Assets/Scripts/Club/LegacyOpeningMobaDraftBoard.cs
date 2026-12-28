@@ -636,9 +636,12 @@ namespace ESportsClub.Club
         private static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
         private Sprite Portrait(int id) => LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(id).Image);
 
-        private void ShowHero(LegacyOpeningMobaDraftHero view, int id, int level)
+        private void ShowHero(LegacyOpeningMobaDraftHero view, int id, int level) =>
+            ShowGuideHero(league, view, id, level);
+
+        internal void ShowGuideHero(LegacyOpeningLeague state, LegacyOpeningMobaDraftHero view, int id, int level)
         {
-            var hero = league.DevelopmentRules.GetChampion(id);
+            var hero = state.DevelopmentRules.GetChampion(id);
             view.Show(id, LegacyRosterPortraits.ResolveHero(hero.Image), Localize(hero.NameKey),
                 LegacyMobaEnglish.LevelNames(levelLabels)[level], LegacyOpeningMobaPickSelector.MasteryColor(level));
         }

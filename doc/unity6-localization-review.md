@@ -1907,3 +1907,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 原版媒体室效果框在简中显示 WORD.MEDIAROOMEFFECT，旧迁移页又写成“本级无额外数值加成”。实际公关功能读取 CfgMediaPublicity 的 lockLevel。改为按房间等级统计可用推广渠道，单、复数分别显示 1 publicity channel available 或相应数量的 channels。一级可用 3 个渠道。未解锁时按下一级预览，当前效果留空。
 
 保留项目既有 Rest room、Games room、Rehab center 等名称，导航短列中将 Merchandise room 缩为 Merch room，详情使用全名。可建时显示 Build level 1，区分首次建造与升级费用。康复计划和扣款确认分行列出独立施工与连续施工的完工时间，消除图标遮盖。简英 720、1080 九个房间均点击复查，见[实屏证据](unity6-facility-rooms.md)。
+
+### L035 · 经理训练与克制说明 · 2026-12-28
+
+基础训练、训练效果、费用、适用年龄、位置、指导、折叠和撤销均接入简英。首次开训前显示剩余经验和体力，不把年龄或位置不匹配误写成禁止训练。英文「Cup points」和「Status」在 1080p 会截字或空白，改为按标签尺寸适配。克制说明中图片曾盖住上一行，调整为说明后独立列出三个原图标。辅助与普通互不克制，辅助与爆发、远程、近身三系也互不克制。保留玩家输入的名字和真实地名。见[训练实屏](unity6-training-native.md)。

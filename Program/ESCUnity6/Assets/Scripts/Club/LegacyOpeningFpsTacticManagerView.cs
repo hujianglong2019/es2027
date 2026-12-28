@@ -428,7 +428,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private static void BindPortrait(Transform head, LegacyOpeningLeague.LeagueMember member)
+        internal static void BindPortrait(Transform head, LegacyOpeningLeague.LeagueMember member)
         {
             var identity = member.Draft.PlayerIdentity;
             bool custom = !string.IsNullOrEmpty(identity.CustomFigure);

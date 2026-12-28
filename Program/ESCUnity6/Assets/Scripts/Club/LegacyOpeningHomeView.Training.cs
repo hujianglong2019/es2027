@@ -49,10 +49,19 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             pregameNav.SetSelected(false);
             training ??= new LegacyOpeningTrainingView(transform, funds.font,
-                () => CheckpointChanged?.Invoke(currentDate), CloseTraining, OpenTrainingReports, () => OpenPlayerResearch());
+                () => CheckpointChanged?.Invoke(currentDate), CloseTraining, OpenTrainingReports, () => OpenPlayerResearch(),
+                draftBoardPrefab, OpenTrainingContract, OpenTeamRelationsForPlayer);
             trainingNav.SetSelected(true);
             training.Show(league, currentDate);
             StartTrainingTutorial();
+        }
+
+        private void OpenTrainingContract(LegacyOpeningLeague.LeagueMember player, bool listing, bool terminate)
+        {
+            CloseTraining();
+            OpenMailPlayerProfile(player);
+            returnToRetirementMail = false;
+            OpenRosterContract(player, listing, terminate);
         }
 
         private void OpenTrainingResult(int memberId, System.DateTime completed)

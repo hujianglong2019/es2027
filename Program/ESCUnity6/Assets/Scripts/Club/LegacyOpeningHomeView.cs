@@ -103,7 +103,7 @@ namespace ESportsClub.Club
             pregame.ResumePreparation(saved);
             return true;
         }
-        internal bool BlurFacility => facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+        internal bool BlurFacility => training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true ||
             (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;

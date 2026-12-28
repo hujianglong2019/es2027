@@ -510,8 +510,10 @@ namespace ESportsClub.Club
             // This temporary home has no save handler. Execute the UI against a second copy
             // to avoid charging, dispatching or changing the slot used for reload comparisons.
             var (state, day) = save.Load().Restore();
+            var savedHome = home;
             home.gameObject.SetActive(false);
             var fixtureHome = Instantiate(homePrefab, transform, false);
+            home = fixtureHome;
             void Check(bool ok, string action)
             {
                 if (!ok)
@@ -540,6 +542,102 @@ namespace ESportsClub.Club
             press("Advice Train " + trainee.Id);
             yield return null;
             Check(Caption("Training Member Name") == trainee.Draft.PlayerIdentity.Nickname, "training focus");
+            int slot = Array.FindIndex(state.AllPlayerMembers.ToArray(), m => m.Id == trainee.Id);
+            var plans = state.Training.PlansOn(day);
+            var firstPlan = plans[0];
+            var selectedCoach = state.CoachesOn(day).First().Staff;
+            LegacyOpeningLeague.LeagueMember CurrentTrainee() => state.AllPlayerMembers.Single(m => m.Id == trainee.Id);
+            int stamina = CurrentTrainee().Draft.Endurance;
+            float xp = CurrentTrainee().Experience;
+            IEnumerator SaveTrainingPage(string key)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                string screen = snapshot("Training" + key);
+                for (int i = 0; i < 80 && (!File.Exists(screen) || new FileInfo(screen).Length == 0); i++)
+                    yield return null;
+                Check(File.Exists(screen) && new FileInfo(screen).Length > 0, key + " screenshot");
+            }
+            var details = fixtureHome.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            ClickStandalone(details.TutorialAbilityTab);
+            yield return null;
+            Check(details.TutorialAbilitySummary.gameObject.activeInHierarchy, "sidebar abilities");
+            ClickStandalone(details.TutorialOverviewTab);
+            yield return null;
+            press("Close Training Sidebar");
+            yield return null;
+            Check(button("Close Training Sidebar") == null, "hide player details");
+            press("Inspect Trainee " + slot);
+            yield return null;
+            Check(Caption("Training Member Name") == trainee.Draft.PlayerIdentity.Nickname, "reopen player details");
+            var course = SaveTrainingPage("Base");
+            while (course.MoveNext()) yield return course.Current;
+            var menu = fixtureHome.transform.Find("Club Training/Original Training Layout/Original Training/TrainingBase/Report/Dropdown")
+                .GetComponent<Dropdown>();
+            Check(menu.options.Count == 3, "ability comparison periods");
+            ClickStandalone(menu);
+            yield return null;
+            var option = menu.GetComponentsInChildren<Toggle>().Last();
+            ClickStandalone(option);
+            for (int i = 0; i < 30 && menu.transform.Find("Dropdown List") != null; i++) yield return null;
+            Check(menu.value == 2, "annual changes");
+            press("Add Training Plan " + slot);
+            yield return null;
+            Check(!button("Confirm Training Selection").IsInteractable(), "no plan preselected");
+            press("Next Original Plans");
+            yield return null;
+            press("Training Card Page 0");
+            yield return null;
+            press("Choose Training Card 0");
+            var card = SaveTrainingPage("Choice");
+            while (card.MoveNext()) yield return card.Current;
+            press("Cancel Training Selection");
+            yield return null;
+            Check(state.Training.GetActive(trainee.Id) == null && CurrentTrainee().Draft.Endurance == stamina &&
+                CurrentTrainee().Experience == xp, "browsing must not change training");
+            press("Add Training Plan " + slot);
+            yield return null;
+            press("Choose Training Card 0");
+            yield return null;
+            press("Toggle Plan Player");
+            yield return null;
+            press("Toggle Plan Player");
+            yield return null;
+            var list = button("Choose Training Card 0").GetComponentInParent<ScrollRect>();
+            list.verticalNormalizedPosition = 0;
+            yield return null;
+            press("Choose Training Coach 0");
+            var coach = SaveTrainingPage("Coach");
+            while (coach.MoveNext()) yield return coach.Current;
+            var accept = button("Confirm Training Selection");
+            press("Confirm Training Selection");
+            yield return null;
+            accept.onClick.Invoke();
+            var active = state.Training.GetActive(trainee.Id);
+            Check(active != null && active.PlanId == firstPlan.Id && active.CoachId == selectedCoach.Id &&
+                active.EndsOn == day.AddDays(firstPlan.Days) && CurrentTrainee().Draft.Endurance == stamina - firstPlan.EnduranceCost &&
+                CurrentTrainee().Experience == xp - firstPlan.ExperienceCost, "one coached enrollment and one charge");
+            var running = SaveTrainingPage("Progress");
+            while (running.MoveNext()) yield return running.Current;
+            press("End Training Plan " + slot);
+            yield return null;
+            press("Keep Current Training");
+            yield return null;
+            Check(state.Training.GetActive(trainee.Id) == active, "retain current training");
+            press("End Training Plan " + slot);
+            yield return null;
+            press("Stop Current Training");
+            yield return null;
+            Check(state.Training.GetActive(trainee.Id) == null && CurrentTrainee().Draft.Endurance == stamina - firstPlan.EnduranceCost &&
+                CurrentTrainee().Experience == xp - firstPlan.ExperienceCost, "no refund on cancellation");
+            press("Training Skill Counters");
+            var guide = SaveTrainingPage("Counters");
+            while (guide.MoveNext()) yield return guide.Current;
+            var rules = fixtureHome.GetComponentInChildren<LegacyOpeningMobaSkillGuide>();
+            ClickStandalone(rules.transform.Find("UICenter/Btn_Close").GetComponent<Button>());
+            yield return null;
+            Check(button("Add Training Plan " + slot) != null, "back from skill counters");
+            Debug.Log("Standalone training passed: annual report, cards, coaching, one charge, early stop and counters.");
             press("Close Club Training");
             yield return null;
             press("Advice Research " + scientist.Id);
@@ -559,6 +657,7 @@ namespace ESportsClub.Club
                 "dispatch must remove idle analyst");
             fixtureHome.gameObject.SetActive(false);
             Destroy(fixtureHome.gameObject);
+            home = savedHome;
             var model = state.Training;
             var plan = model.PlansOn(day).First(item => model.StartBlock(trainee.Id, item.Id, false, day).Length == 0);
             Check(model.TryStart(trainee.Id, plan.Id, false, day) && model.TryStop(trainee.Id, day), "training stop");

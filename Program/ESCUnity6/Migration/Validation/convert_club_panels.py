@@ -32,6 +32,8 @@ PANELS = {
     "UIPeripheralRoom": "facility_peripheral_room",
     "UIRestRoom": "facility_rest_room",
     "UITrainingRoom": "facility_training_room",
+    "UITraining": "training_main",
+    "UITrainingPlan": "training_plan",
 }
 # Unity 5 stored uGUI as file ids in UnityEngine.UI.dll. Unity 6 references each script.
 SCRIPTS = {

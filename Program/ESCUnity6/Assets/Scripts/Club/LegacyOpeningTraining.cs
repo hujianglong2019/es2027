@@ -243,6 +243,13 @@ namespace ESportsClub.Club
             return initial.Concat(coaches.SelectMany(coach => coach.Staff.TrainingPlans))
                 .GroupBy(plan => plan.Id).Select(group => group.First()).ToArray();
         }
+        internal bool IsBasicPlan(int id)
+        {
+            var rules = TrainingRules.Value;
+            var plans = league.GameType == Game.FPS ? rules.FpsInitial : rules.MobaInitial;
+            return plans.Any(plan => plan.Id == id);
+        }
+
         internal int GuidedCount => active.Values.Count(plan => plan.WithCoach);
         internal int UnreadCount => reports.Count(report => !report.IsRead);
         internal bool HasPending => reports.Any(report => !report.IsAcknowledged);

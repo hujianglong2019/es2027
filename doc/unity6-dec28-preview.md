@@ -2,6 +2,14 @@
 
 2026-12-28　[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
+## 15:55 常规版
+
+[Windows 试玩压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1555/ESportsClub-Preview-20261228-1555-Win64.zip) 在本机解压后运行 `Win64/ESportsClub.exe`。相对 14:42 新增[潜力挑战](unity6-potential.md)、[基地房间](unity6-facility-rooms.md)和[训练页及计划](unity6-training-native.md)。研发页的新改动尚未打入。
+
+27f958c4ef085592 的 Main、Release、Visual 三份清单 3,774 个输入一致。常规版以全新目录解压并逐个核对 149 个文件，包大小 119,818,961 字节。ZIP SHA-256 为 `09a84da2ab835eda8069dc30a026473e8e21a75d8361e2a7cde7a05fe74ca506`，Win64.sha256 的 SHA-256 为 `4cb7c3b6bed12ef40b0a3f052a1aecbe1f2dc837902215ba27d73de9e55af6ca`。
+
+Play Mode 训练、引导与专用 Win64 的简英双分辨率训练流程通过。常规版尚未完成全量桌面验收，未打标签。压缩包、清单和原图为本地构建产物。
+
 ## 14:42 常规版
 
 [Win64 压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1442/ESportsClub-Preview-20261228-1442-Win64.zip) 在本机解压运行 `Win64/ESportsClub.exe`。Unity 6000.3.30f1，源码快照 `5187f0a949074800`。包含基地角色和动画、首页建议、商务和存档自定义修订。后续进行中的潜力突破未编入。
