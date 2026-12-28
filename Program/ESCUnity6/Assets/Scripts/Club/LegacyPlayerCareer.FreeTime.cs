@@ -158,6 +158,7 @@ namespace ESportsClub.Club
             return Array.Find(rests, rest => rest.day == day).kind;
         }
         private static int StaminaAfterMorning(Checkpoint save, int day, int trainingCost) =>
+            day > 0 && day == ImportDay(save) ? save.imported.stamina :
             Math.Min(Original.startingStamina, Original.startingStamina - trainingCost +
                 (MealOn(save, day) == MealKind.None ? 0 : MealRecovery));
     }

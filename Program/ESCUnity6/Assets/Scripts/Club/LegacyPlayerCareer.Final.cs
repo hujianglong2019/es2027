@@ -29,17 +29,15 @@ namespace ESportsClub.Club
 
         private bool BeginFinal()
         {
-            if (CareerDayOffset != FinalDay || current.may.june.ibox.seed == 0 ||
-                !current.may.june.ibox.result.Won || current.may.june.lg.seed != 0)
+            if (CareerDayOffset != FinalDay || !AdvancedPast(JuneIBoxDay, current.may.june.ibox) ||
+                current.may.june.lg.seed != 0)
                 return false;
             var next = current;
             SaveOpeningMatch(ref next);
-            var starters = EveningPracticeReceipts.LastOrDefault(r => r.dayOffset > JuneIBoxDay).starters
-                ?? current.may.june.ibox.starters;
             next.practice = new PracticeProgress
             {
                 opponent = FinalSource.Value.opponent.id,
-                lineup = starters.Concat(InitialTeamMembers().Except(starters)).ToArray()
+                lineup = ScheduledLineup(JuneIBoxDay, current.may.june.ibox)
             };
             next.practiceResult = default;
             Commit(next, FinalLineup);

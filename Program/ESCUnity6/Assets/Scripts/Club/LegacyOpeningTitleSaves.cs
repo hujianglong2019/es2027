@@ -200,7 +200,7 @@ namespace ESportsClub.Club
                     string origin = copy.NationCode == copy.CurrentNation && copy.Region == copy.CurrentRegion
                         ? "" : $"    {Localize("开档地区", "Started in")} {LegacyRegionLabels.OriginalSave(copy.NationCode, copy.Region)}";
                     details += $"    {Localize("资金", "Funds")} {FormatMoney(copy.Funds)}\n" +
-                        $"{copy.Competition}    {Localize("粉丝", "Fans")} {copy.Followers}\n" +
+                        $"{LegacyOpeningConfig.SavedCompetitionName(copy.Competition)}    {Localize("粉丝", "Fans")} {copy.Followers}\n" +
                         $"{copy.Project}    {Localize("开档", "Started")} {copy.StartDay:yyyy-MM-dd}    {Localize("俱乐部编号", "Club ID")} {copy.PlayerClubId}\n" +
                         $"{Localize("初始财政", "Starting finances")} {finance}    {Localize("联赛级别", "League level")} {copy.LeagueOption}\n" +
                         $"{LegacyRegionLabels.OriginalSave(copy.CurrentNation, copy.CurrentRegion)}{origin}\n" +
@@ -208,9 +208,10 @@ namespace ESportsClub.Club
                         (copy.GameVersion == null ? "" : $"    v{copy.GameVersion}");
                     if (copy.HasManagerFinance)
                     {
-                        details += $"\n{Localize("信用", "Credit")} {copy.Credit}    {Localize("杯赛积分", "Cup points")} {copy.CupPoints}" +
-                            $"    {Localize("财务状态代码", "Finance status code")} {copy.FinanceStatusCode}" +
-                            $"\n{Localize("已用流动资金", "Operating funds spent")} {FormatMoney(copy.SpentFunds)}" +
+                        if (copy.HasFinanceStatus)
+                            details += $"\n{Localize("信用", "Credit")} {copy.Credit}    {Localize("杯赛积分", "Cup points")} {copy.CupPoints}" +
+                                $"    {Localize("财务状态代码", "Finance status code")} {copy.FinanceStatusCode}";
+                        details += $"\n{Localize("已用流动资金", "Operating funds spent")} {FormatMoney(copy.SpentFunds)}" +
                             $"\n{Localize("工资预算", "Salary budget")} {FormatMoney(copy.SalaryBudget)}    {Localize("已用", "Used")} {FormatMoney(copy.SalaryUsed)}" +
                             $"\n{Localize("转会预算", "Transfer budget")} {FormatMoney(copy.TransferBudget)}    {Localize("已用", "Used")} {FormatMoney(copy.TransferUsed)}";
                     }

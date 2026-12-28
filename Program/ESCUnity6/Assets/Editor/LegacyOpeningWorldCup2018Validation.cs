@@ -470,9 +470,11 @@ namespace ESportsClub.Editor
             var lines = RegionalCupItems(ReadRegionalCup(bill, "Salaries")).ToArray();
             long wages = lines.Sum(item => (long)ReadRegionalCup(item, "salary"));
             long bonuses = lines.Sum(item => (long)ReadRegionalCup(item, "seasonBonus"));
-            Require(!(bool)ReadRegionalCup(bill, "IsPaid") && wages > 0 && bonuses >= 0 &&
-                wages + bonuses == (long)ReadRegionalCup(bill, "Amount"),
-                "The unpaid statement must reconcile base pay and earned championship bonuses.");
+            long salaryDue = (long)InvokeRegionalCup(league, "MonthlyPayrollOn", date);
+            Require(!(bool)ReadRegionalCup(bill, "IsPaid") && lines.Length >= 5 &&
+                wages == salaryDue && bonuses >= 0 && wages + bonuses == (long)ReadRegionalCup(bill, "Amount"),
+                $"The {date:yyyy-MM-dd} statement must reconcile {lines.Length} lines, " +
+                $"{wages} wages against {salaryDue} due and {bonuses} title bonuses.");
             return wages + bonuses;
         }
 

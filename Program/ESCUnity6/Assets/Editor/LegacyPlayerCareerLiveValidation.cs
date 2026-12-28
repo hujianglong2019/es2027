@@ -279,6 +279,24 @@ namespace ESportsClub.Editor
             finally { UnityEngine.Random.state = random; }
         }
 
+        internal static void VerifyImportedMatch(string path, DateTime date)
+        {
+            var random = UnityEngine.Random.state;
+            try
+            {
+                object career = Load(path);
+                var node = Property(career, "Node");
+                string morning = (string)node.GetType().GetField("id").GetValue(node);
+                const string suffix = "morning:6";
+                if (!morning.EndsWith(suffix, StringComparison.Ordinal) || (DateTime)Property(career, "Date") != date)
+                    throw new InvalidOperationException("The imported evening did not reach its scheduled match.");
+                string prefix = morning.Substring(0, morning.Length - suffix.Length);
+                LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, prefix + "lineup");
+                VerifyReleaseLoss(path, date.ToString("MM-dd"));
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
         private static void VerifyReleaseLoss(string source, string team)
         {
             var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(source), "retry"));

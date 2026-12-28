@@ -96,6 +96,38 @@ namespace ESportsClub.Club
         }
 
         private const string ResourcePath = "Configuration/LegacyOpening/";
+        private const string LeagueKeyPrefix = "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME";
+        private static readonly Lazy<Dictionary<string, string>> SavedLeagueNames = new(() =>
+        {
+            var names = new Dictionary<string, string>(StringComparer.Ordinal);
+            using var lua = new LuaEnv();
+            using var scope = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgCompetition.lua"));
+            using var leagues = Table(scope, "CfgCompetition", "CfgCompetition.lua");
+            leagues.ForEach<int, LuaTable>((_, row) =>
+            {
+                using (row)
+                {
+                    var key = row.Get<string>("name");
+                    if (key != null && key.StartsWith(LeagueKeyPrefix, StringComparison.Ordinal))
+                        names[key] = row.Get<string>("nameCN");
+                }
+            });
+            return names;
+        });
+
+        internal static string SavedCompetitionName(string name)
+        {
+            const string early = "word.cpname";
+            if (string.IsNullOrEmpty(name))
+                return "";
+            string key = name.StartsWith(early, StringComparison.Ordinal)
+                ? LeagueKeyPrefix + name.Substring(early.Length) : name;
+            if (!key.StartsWith(LeagueKeyPrefix, StringComparison.Ordinal))
+                return name;
+            return SavedLeagueNames.Value.TryGetValue(key, out string chinese)
+                ? LegacyMobaEnglish.Resolve(key, chinese)
+                : LegacyTitleGameSettings.Localize("未识别的联赛", "Unknown league");
+        }
         public static readonly DateTime StartDate = new(2017, 1, 19);
 
         public readonly int LeagueId, Level, PlayerSlotIndex, RegularLoops, MatchType;

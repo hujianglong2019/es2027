@@ -83,9 +83,11 @@ namespace ESportsClub.Club
         // The release role manager defines 90 + 0 per level for all five player roles.
         internal static float PlayerStressLimit => QualifierSquad.playerStressLimit;
         internal float StressLimit => StressLimitFor(current);
-        internal float SpiritLimit => QualifierSquad.playerSpirit + NpcRewardTotal(current, 81);
+        internal float SpiritLimit => (ImportDay(current) > 0 ? ImportedPlayer(current, 0).spiritLimit :
+            QualifierSquad.playerSpirit) + NpcRewardTotal(current, 81);
         private static float StressLimitFor(Checkpoint save, int throughDay = int.MaxValue) =>
-            PlayerStressLimit + NpcRewardTotal(save, 71, throughDay);
+            (ImportDay(save) > 0 ? ImportedPlayer(save, 0).stressLimit : PlayerStressLimit) +
+            NpcRewardTotal(save, 71, throughDay);
 
         internal float Stress => !IsThirdDay(Node.id) ? 0f : EveningUnlockedAt(Node.id) || IsThirdEvening(Node.id)
             ? ThirdEveningBaseStress(current) + LadderAccumulatedStress
@@ -137,6 +139,8 @@ namespace ESportsClub.Club
                 return ApplyPostMatchStoryStress(save, save.qualifier.result.playerStress - save.qualifier.priorLadderGames * LadderStressCost,
                     QualifierDayOffset);
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
+            if (ImportDay(save) > 0)
+                return ApplyPostMatchStoryStress(save, ImportedPlayer(save, 0).stress, ImportDay(save));
             return ApplyPostMatchStoryStress(save, Mathf.Max(0f, opening.playerStress - BedroomStressRelief), 0);
         }
 

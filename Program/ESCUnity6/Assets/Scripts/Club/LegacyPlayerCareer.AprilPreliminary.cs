@@ -46,9 +46,22 @@ namespace ESportsClub.Club
         private static bool IsAprilPrelimMatchNode(string node) =>
             node.StartsWith(AprilPrelimPrefix, StringComparison.Ordinal) && AprilPrelimMatchNodes.Any(stage => stage.id == node);
 
+        private bool AdvancedPast(int day, QualifierProgress match) =>
+            ImportDay(current) > day || match.seed != 0 && match.result.Won;
+
+        private int[] ScheduledLineup(int previousDay, QualifierProgress previous)
+        {
+            var starters = EveningPracticeReceipts.LastOrDefault(receipt => receipt.dayOffset > previousDay).starters;
+            if (starters == null && ImportDay(current) > previousDay)
+                return current.imported.lineup.ToArray();
+            starters ??= previous.starters;
+            return starters.Concat(InitialTeamMembers().Except(starters)).ToArray();
+        }
+
         private bool BeginAprilPreliminary()
         {
-            if (CareerDayOffset != AprilPrelimDay || !QualifiedForPreliminaries || current.april.preliminary.seed != 0)
+            if (CareerDayOffset != AprilPrelimDay || !AdvancedPast(QualifierDayOffset, current.qualifier) ||
+                current.april.preliminary.seed != 0)
                 return false;
             var next = current;
             SaveOpeningMatch(ref next);
@@ -103,12 +116,12 @@ namespace ESportsClub.Club
         private static bool ValidScheduledMatch(Checkpoint save, QualifierProgress match, int day,
             bool wonStage, bool lostStage, Func<PracticeDefinition> opponent)
         {
-            if (!wonStage && !lostStage)
+            if (day <= ImportDay(save) || !wonStage && !lostStage)
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&
                     (match.starters?.Length ?? 0) == 0 && (match.experience?.Length ?? 0) == 0 &&
                     (match.allocatedAbility?.Length ?? 0) == 0 && match.result.IsEmpty;
             if (save.calendar.dayOffset < day || match.result.Won != wonStage ||
-                !ValidFinishedPractice(match.result, match.seed, StressLimitFor(save, AprilPrelimDay)) ||
+                !ValidFinishedPractice(match.result, match.seed, StressLimitFor(save, day)) ||
                 match.priorLadderGames < 0 || match.priorLadderGames > (save.ladder.history?.Length ?? 0) ||
                 match.starters is not { Length: 5 } || match.starters.Distinct().Count() != 5 ||
                 !match.starters.All(Original.roster.Append(0).Contains) || match.experience is not { Length: 5 } ||

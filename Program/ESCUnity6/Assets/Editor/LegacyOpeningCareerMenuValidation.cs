@@ -1925,7 +1925,8 @@ namespace ESportsClub.Editor
                             writer.Write(4000000000L);
                         writer.Write((byte)6);
                         writer.Write(5);
-                        writer.Write(story ? "3" : "Test League");
+                        writer.Write(story ? "3" : fault == "fps" ? "word.cpname10" :
+                            "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME27");
                         if (story)
                             writer.Write(true);
                         else
@@ -2757,7 +2758,7 @@ namespace ESportsClub.Editor
                         "Preview must start at the top, fit wrapped details and omit unavailable values.");
                     details.verticalNormalizedPosition = 0f;
                     Require(!preview.supportRichText && preview.text.Contains(expected) && preview.text.Contains("2017-04-08") &&
-                        (index != 2 || preview.text.Contains("Test League") && preview.text.Contains("25360") &&
+                        (index != 2 || !preview.text.Contains("STRINGS.CONFIG.") && preview.text.Contains("25360") &&
                             preview.text.Contains("2017-01-01") && preview.text.Contains("314")) &&
                         (index != 3 || preview.text.Contains(" 17") && preview.text.Contains("57/100") && preview.text.Contains("3812")) &&
                         !Button("Confirm Career Load").IsInteractable() && !Button("Delete Manager Save").IsInteractable() &&
@@ -2766,6 +2767,8 @@ namespace ESportsClub.Editor
                 CheckCopy(2, "Test <Club>");
                 CheckCopy(2, "中国 · 上海    开档地区 中国 · 浙江");
                 CheckCopy(4, "德国 · 柏林");
+                CheckCopy(2, "中国区乙级联赛MOBA");
+                CheckCopy(4, "欧洲乙级联赛FPS");
                 CheckCopy(2, "自动存档");
                 CheckCopy(2, "信用 81    杯赛积分 123");
                 CheckCopy(2, "近期赛季记录数 1");
@@ -3029,6 +3032,8 @@ namespace ESportsClub.Editor
                 CheckCopy(2, "Operating funds spent");
                 CheckCopy(5, "Team Test Team");
                 CheckCopy(4, "GER · Berlin");
+                CheckCopy(2, "China Challenger League MOBA");
+                CheckCopy(4, "Europe Challenger League FPS");
                 CheckCopy(2, "CHN · Shanghai    Started in CHN · Zhejiang");
                 CheckCopy(4, "Quick save");
                 CheckCopy(4, "Credit 81    Cup points 123");

@@ -275,7 +275,7 @@ namespace ESportsClub.Club
                 if (meal.kind == MealKind.None || meal.day >= save.calendar.dayOffset ||
                     meal.day > CareerCalendar.authoredDays.Length && !AprilTrainingDay(meal.day))
                     continue;
-                int cost = PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(meal.day)).stamina;
+                int cost = PriorTrainingPlan(save.calendar, TrainingHistoryCount(save, meal.day)).stamina;
                 priorMaximum += StaminaAfterMorning(save, meal.day, cost) / LadderStaminaCost -
                     (Original.startingStamina - cost) / LadderStaminaCost;
             }

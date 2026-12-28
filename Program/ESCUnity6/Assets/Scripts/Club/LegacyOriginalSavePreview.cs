@@ -54,6 +54,7 @@ namespace ESportsClub.Club
         internal int SkillLimit { get; private set; }
         internal int TeamIndex { get; private set; }
         internal bool HasManagerFinance { get; private set; }
+        internal bool HasFinanceStatus { get; private set; }
         internal long SalaryBudget { get; private set; }
         internal long SalaryUsed { get; private set; }
         internal long TransferBudget { get; private set; }
@@ -87,6 +88,7 @@ namespace ESportsClub.Club
         internal string GameVersion { get; private set; }
         internal int SaveType { get; private set; }
         internal bool Tutorial { get; private set; }
+        private bool hasTutorial;
         internal string StoryTeam { get; private set; }
         internal string StoryTeamTitle { get; private set; }
         internal long[] DirectoryIds { get; private set; }
@@ -593,7 +595,9 @@ namespace ESportsClub.Club
                 StartDay = game.Get<DateTime>("_startDate");
                 PlayerClubId = game.Get<int>("_playerClubId");
                 TeamIndex = game.Get<int>("_currentTeam");
-                if (Tutorial != game.Get<bool>("_tutorial"))
+                // Early manager saves predate both tutorial flags. Reject a flag missing on only one side.
+                if (hasTutorial != game.Values.ContainsKey("_tutorial") ||
+                    hasTutorial && Tutorial != game.Get<bool>("_tutorial"))
                     throw new InvalidDataException("Manager tutorial flag and summary disagree.");
                 var opening = ReadFields(body, game.Reference("_newData"), "NewGameData", ids);
                 NationId = opening.Get<int>("nation");
@@ -657,11 +661,17 @@ namespace ESportsClub.Club
             SalaryUsed = finance.Get<long>("_budgetSalaryUsed");
             TransferBudget = finance.Get<long>("_budgetTransfer");
             TransferUsed = finance.Get<long>("_budgetTransferUsed");
-            Credit = finance.Get<int>("_credit");
-            CupPoints = finance.Get<int>("_cupPoints");
-            FinanceStatusCode = finance.Get<int>("_status");
-            if (FinanceStatusCode is < 0 or > 2)
-                throw new InvalidDataException("Unknown original finance status.");
+            // The pre-tutorial FPS format only has cash and budgets. Never display absent counters as zero.
+            if (hasTutorial || finance.Values.ContainsKey("_credit") || finance.Values.ContainsKey("_cupPoints") ||
+                finance.Values.ContainsKey("_status"))
+            {
+                Credit = finance.Get<int>("_credit");
+                CupPoints = finance.Get<int>("_cupPoints");
+                FinanceStatusCode = finance.Get<int>("_status");
+                if (FinanceStatusCode is < 0 or > 2)
+                    throw new InvalidDataException("Unknown original finance status.");
+                HasFinanceStatus = true;
+            }
             HasManagerFinance = true;
             while (ids.Pending.Count > 0)
                 if (!ReadDirectoryRecord(body, ids))
@@ -2715,7 +2725,8 @@ namespace ESportsClub.Club
                 var preview = new LegacyOriginalSavePreview
                 {
                     Name = name, Story = story, Day = Get<DateTime>(data, "gameTime"),
-                    Tutorial = Get<bool>(data, "tutorial"),
+                    hasTutorial = story || data.ContainsKey("tutorial"),
+                    Tutorial = (story || data.ContainsKey("tutorial")) && Get<bool>(data, "tutorial"),
                     Level = Get<int>(data, story ? "playerLevel" : "clubLevel"),
                     Followers = story ? 0 : Get<int>(data, "followers"),
                     Competition = story ? null : context,

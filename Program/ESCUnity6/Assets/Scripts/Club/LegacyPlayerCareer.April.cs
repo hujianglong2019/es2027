@@ -589,6 +589,10 @@ namespace ESportsClub.Club
         internal int AprilCompanionRelation(int memberId) =>
             memberId > 0 && current.april.dinnerCompanion == memberId ? 20 : 0;
         private static bool AprilTrainingDay(int offset) => offset == SalaryDayOffset || AprilDay(offset)?.train == true;
+        private static int TrainingHistoryCount(Checkpoint save, int offset) => ImportDay(save) == 0
+            ? PriorCalendarTrainingCount(offset)
+            : Math.Max(0, PriorCalendarTrainingCount(offset) - PriorCalendarTrainingCount(ImportDay(save) + 1));
+
         private static int PriorCalendarTrainingCount(int offset) => Math.Min(offset - 1, CareerCalendar.authoredDays.Length) +
             (offset > SalaryDayOffset ? 1 : 0) + Schedule.Value.Count(day => day.train && day.offset < offset);
 
@@ -624,7 +628,7 @@ namespace ESportsClub.Club
             days.Where(day => (day < save.calendar.dayOffset || day == save.calendar.dayOffset && save.calendar.training.settled)
                     && hasAward(save, day, member))
                 .Sum(day => day == save.calendar.dayOffset ? CalendarTrainingPlan(save.calendar).exp :
-                    PriorTrainingPlan(save.calendar, PriorCalendarTrainingCount(day)).exp) * .8f;
+                    PriorTrainingPlan(save.calendar, TrainingHistoryCount(save, day)).exp) * .8f;
 
         private static int StreamFans(Checkpoint save) => (save.april.streamChoices ?? Array.Empty<AprilStreamChoice>())
             .Take(save.april.streamSettledRounds).Sum(choice => choice.choice == 0 ? 40 : choice.roll <= 40 ? 100 : 0);
@@ -750,7 +754,7 @@ namespace ESportsClub.Club
             if (april.earlyTrainingAwards is { Length: > 0 } earlyAwards)
             {
                 const int player = 1, teammate = 1 << 18;
-                if (earlyAwards.Length != EarlyTrainingDays.Length ||
+                if (ImportDay(save) > 0 || earlyAwards.Length != EarlyTrainingDays.Length ||
                     (earlyAwards[0] & ~(player | teammate)) != 0 || earlyAwards[0] == (player | teammate) ||
                     (earlyAwards[1] & ~(player | teammate)) != 0)
                     return false;
@@ -766,7 +770,7 @@ namespace ESportsClub.Club
                     !april.streamTrainingPaid && (april.streamChoices?.Length ?? 0) == 0 && april.dinnerCompanion == 0;
             if (april.trainingAwards is { Length: > 0 } awards)
             {
-                if (awards.Length != SpecialTrainingDays.Length)
+                if (ImportDay(save) > 0 || awards.Length != SpecialTrainingDays.Length)
                     return false;
                 for (int i = 0; i < awards.Length; i++)
                 {
@@ -784,14 +788,15 @@ namespace ESportsClub.Club
                         return false;
                 }
             }
-            else if (date > SpecialTrainingDays[0] || date == SpecialTrainingDays[0] && save.calendar.training.charged)
+            else if (ImportDay(save) == 0 && (date > SpecialTrainingDays[0] ||
+                date == SpecialTrainingDays[0] && save.calendar.training.charged))
                 return false;
 
             if (april.dinnerCompanion != 0 && (date < AprilPrelimDay || april.dinnerCompanion is not (17 or 18 or 21) ||
                 april.preliminary.seed == 0 || !april.preliminary.result.Won))
                 return false;
             var choices = april.streamChoices ?? Array.Empty<AprilStreamChoice>();
-            if (date < AprilLiveDay)
+            if (date < AprilLiveDay || ImportDay(save) >= AprilLiveDay)
                 return april.streamRoute == 0 && !april.streamTrainingPaid && april.streamLadderBaseline == 0 &&
                     april.streamSettledRounds == 0 && choices.Length == 0;
             if (april.streamRoute is < 0 or > 2 || april.streamLadderBaseline < 0 ||

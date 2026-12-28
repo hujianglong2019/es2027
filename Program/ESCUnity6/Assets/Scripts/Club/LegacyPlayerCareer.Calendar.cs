@@ -288,8 +288,9 @@ namespace ESportsClub.Club
 
             if (calendar.dayOffset < 1 || calendar.dayOffset > FinalDay ||
                 calendar.ladderBaseline < 0 || calendar.ladderBaseline > (save.ladder.history?.Length ?? 0) ||
-                calendar.trainingReward is not (0 or 1 or 19 or 22) || calendar.dayOffset > 1 && calendar.trainingReward == 0 ||
-                history.Length != PriorCalendarTrainingCount(calendar.dayOffset) ||
+                calendar.trainingReward is not (0 or 1 or 19 or 22) ||
+                (ImportDay(save) > 0 ? calendar.trainingReward != 0 : calendar.dayOffset > 1 && calendar.trainingReward == 0) ||
+                history.Length != TrainingHistoryCount(save, calendar.dayOffset) ||
                 history.Any(id => !Training.heroes.Any(hero => hero.id == id)) ||
                 calendar.priorTrainingPlans is { Length: > 0 } plans &&
                 (plans.Length != history.Length || plans.Select((plan, index) => (plan, index)).Any(item =>
@@ -297,6 +298,9 @@ namespace ESportsClub.Club
                     !TrainingHeroAllowed(item.plan, history[item.index]))))
                 return false;
 
+            if (calendar.dayOffset == ImportDay(save))
+                return calendar.training.Equals(default(TrainingProgress)) &&
+                    (save.node == "evening3:free" || CalendarEveningState(save.node) || IsEveningPracticeNode(save.node));
             if (calendar.dayOffset == QualifierDayOffset)
                 return calendar.training.Equals(default(TrainingProgress)) && (save.node == "calendar:day:transition" ||
                     IsQualifierStory(save.node) && !save.node.StartsWith("qualifier:next-", StringComparison.Ordinal));

@@ -155,7 +155,7 @@ namespace ESportsClub.Club
 
         private static bool PurchasedBeforeTraining(Checkpoint save, TrainingOffer offer, int? historyIndex) =>
             ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < save.calendar.dayOffset &&
-                (!historyIndex.HasValue || historyIndex.Value >= PriorCalendarTrainingCount(purchase.day + 1)));
+                (!historyIndex.HasValue || historyIndex.Value >= TrainingHistoryCount(save, purchase.day + 1)));
 
         private static bool ValidTrainingPurchases(Checkpoint save)
         {
@@ -186,10 +186,10 @@ namespace ESportsClub.Club
                     TrainingOfferForPlan(use.plan) is not { } offer ||
                     !ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < use.day))
                     return false;
-                int index = PriorCalendarTrainingCount(use.day);
+                int index = TrainingHistoryCount(save, use.day);
                 if (use.day == save.calendar.dayOffset
                     ? !activePaid || save.calendar.training.plan != use.plan
-                    : PriorCalendarTrainingCount(use.day + 1) == index || (uint)index >= history.Length ||
+                    : TrainingHistoryCount(save, use.day + 1) == index || (uint)index >= history.Length ||
                         index < recorded || history[index] != use.plan)
                     return false;
                 recorded = index + 1;

@@ -183,7 +183,7 @@ namespace ESportsClub.Club
             if (seat is < 0 or >= 5)
                 return 0;
             return LegacyPlayerCareerDraftRules.PlayAutomatic(state, PlayerRole.id,
-                PracticeOpponentFor(state.opponent, current.rosterVersion)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == seat).HeroId;
+                PracticeOpponentFor(state.opponent, current.rosterVersion), current.imported).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == seat).HeroId;
         }
 
         private static bool ValidEveningPractice(Checkpoint save)
@@ -209,6 +209,8 @@ namespace ESportsClub.Club
                 return false;
 
             var rewardState = UnlockThirdEvening(default);
+            if (ImportDay(save) > 0)
+                rewardState.defeatedTeams = save.imported.defeatedTeams;
             rewardState.mayUnlocked = save.thirdEvening.mayUnlocked;
             rewardState.juneUnlocked = save.thirdEvening.juneUnlocked;
             var distinctSeeds = new HashSet<int>();

@@ -203,6 +203,12 @@ namespace ESportsClub.Club
             {
                 int day = MaySpecialTrainingDays[index];
                 int award = index < awards.Length ? awards[index] : 0;
+                if (day <= ImportDay(save))
+                {
+                    if (award != 0)
+                        return false;
+                    continue;
+                }
                 if (award == 0)
                 {
                     if (date > day || date == day && save.calendar.training.charged)
@@ -216,7 +222,7 @@ namespace ESportsClub.Club
                     return false;
             }
 
-            if (date < MayExamDay || date == MayExamDay && save.node == "calendar:day:transition")
+            if (MayExamDay <= ImportDay(save) || date < MayExamDay || date == MayExamDay && save.node == "calendar:day:transition")
                 return noExamAnswers && !save.node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
             bool mayExamNode = save.node.StartsWith(MayExamPrefix, StringComparison.Ordinal);
             return (date == MayExamDay || !mayExamNode) &&

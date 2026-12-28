@@ -50,7 +50,10 @@ namespace ESportsClub.Club
         private static int PointsEarned(Checkpoint save)
         {
             int start = OriginalMemberLevel(save, 0);
-            return (LevelAfterExperience(start, AccumulatedExperience(save, 0)) - start) * AbilityPointsPerLevel;
+            int level = LevelAfterExperience(start, AccumulatedExperience(save, 0));
+            return ImportDay(save) > 0
+                ? save.imported.points + (level - ImportedPlayer(save, 0).level) * AbilityPointsPerLevel
+                : (level - start) * AbilityPointsPerLevel;
         }
 
         private static int InvestedIn(int[] values, int index) => values is { Length: 5 } ? values[index] : 0;

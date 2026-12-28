@@ -4238,7 +4238,8 @@ namespace ESportsClub.Club
 
         private static float NpcRewardTotal(Checkpoint save, int item, int throughDay = int.MaxValue)
         {
-            if (throughDay >= save.calendar.dayOffset)
+            // Imported stress and spirit limits already include all earlier relationship rewards.
+            if (throughDay >= save.calendar.dayOffset && (ImportDay(save) == 0 || item is not (71 or 81)))
                 return NpcEarnedRewards(save).Where(reward => reward.item == item && reward.talent == 0).Sum(reward => reward.amount);
             return NpcRanks(save).Where(rank => rank.day <= throughDay)
                 .SelectMany(rank => NpcActors.Value[rank.npc].rewards.Where(reward => reward.level == rank.level &&

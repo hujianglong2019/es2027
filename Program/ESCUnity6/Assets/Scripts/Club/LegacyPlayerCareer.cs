@@ -59,6 +59,7 @@ namespace ESportsClub.Club
             public int version, chapter, position, rosterVersion, starterTalentVersion, teamPressureVersion;
             public bool releaseSave;
             public string node, name, nickname, team, logo, originalCopyId;
+            public ImportedStory imported;
             public TrainingProgress training, morningTraining;
             public int researchStep;
             public PracticeProgress practice;
@@ -147,7 +148,8 @@ namespace ESportsClub.Club
             if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) ||
                 save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1 or 2) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
-                (uint)save.position >= Original.roles.Length || !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
+                (uint)save.position >= Original.roles.Length || !ValidImportedStory(save) ||
+                !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
                 !ValidSocialNotices(save) || !ValidNpcStories(save) || !ValidateOutingProgress(ref save) ||
                 !ValidMerchantSales(save) ||
                 !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||

@@ -300,7 +300,7 @@ namespace ESportsClub.Club
 
         internal LegacyPlayerCareerDraftRules.DraftSkill[] TeamMemberSkills(int member) => member == 0
             ? ActiveResearchSkills(current, PlayerRole.id).ToArray()
-            : LegacyPlayerCareerDraftRules.GetRole(PracticeMember(member).role).skills;
+            : current.imported?.SkillsFor(member) ?? LegacyPlayerCareerDraftRules.GetRole(PracticeMember(member).role).skills;
 
         private (float[] Ability, float SpiritLimit, float StressLimit) CareerMatchAttributes(PracticePlayer member, int level)
         {
@@ -310,6 +310,13 @@ namespace ESportsClub.Club
             if (CareerDayOffset < QualifierDayOffset || member.id < 0)
                 return (ability, member.spirit, member.stressLimit);
             var growth = QualifierSquad.members.Single(role => role.id == member.id);
+            if (ImportDay(current) > 0)
+            {
+                var initial = ImportedPlayer(current, member.id);
+                int levels = level - initial.level;
+                return (initial.abilities.Select((value, index) => value + growth.addAbilityPerLevel[index] * levels).ToArray(),
+                    initial.spiritLimit + levels, initial.stressLimit + levels);
+            }
             return (ability.Select((value, index) => value + growth.addAbilityPerLevel[index] * (level - member.level)).ToArray(),
                 growth.spirit, growth.stressLimit);
         }
@@ -372,7 +379,7 @@ namespace ESportsClub.Club
                 return true;
             int role = Original.roles[save.position].id;
             var opponent = PracticeOpponentFor(state.opponent, save.rosterVersion);
-            int hero = LegacyPlayerCareerDraftRules.PlayConfigured(role, opponent, state, DraftResearch(save))
+            int hero = LegacyPlayerCareerDraftRules.PlayConfigured(role, opponent, state, DraftResearch(save), save.imported)
                 .Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
             return PlayerTalents(save, StarterTalents(save, LegacyPlayerCareerDraftRules.GetRole(role)))
                 .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));

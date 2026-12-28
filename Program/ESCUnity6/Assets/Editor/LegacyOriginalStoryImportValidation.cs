@@ -18,6 +18,29 @@ namespace ESportsClub.Editor
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        private static void ValidateImportedTeammates(object career)
+        {
+            var checkpoint = ReadRegionalCup(career, "current");
+            var initial = ReadRegionalCup(checkpoint, "imported");
+            foreach (var member in RegionalCupItems(ReadRegionalCup(initial, "members")))
+            {
+                int id = (int)ReadRegionalCup(member, "id");
+                if (id == 0)
+                    continue;
+                var (ability, spirit, stress) = ((float[], float, float))InvokeRegionalCup(career, "TeamMemberAttributes", id);
+                var skills = RegionalCupItems(InvokeRegionalCup(career, "TeamMemberSkills", id)).ToArray();
+                var expected = RegionalCupItems(ReadRegionalCup(member, "skills")).ToArray();
+                Require(ability.SequenceEqual((float[])ReadRegionalCup(member, "abilities")) &&
+                    spirit == (float)ReadRegionalCup(member, "spiritLimit") &&
+                    stress == (float)ReadRegionalCup(member, "stressLimit") &&
+                    skills.Length == expected.Length && skills.Select((skill, i) =>
+                        (int)ReadRegionalCup(skill, "id") == (int)ReadRegionalCup(expected[i], "attack") &&
+                        (int)ReadRegionalCup(skill, "effect") == (int)ReadRegionalCup(expected[i], "effect") &&
+                        (int)ReadRegionalCup(skill, "hero") == (int)ReadRegionalCup(expected[i], "hero")).All(equal => equal),
+                    "Imported lineup must retain each teammate's abilities, limits and learned techniques.");
+            }
+        }
+
         internal static void ValidateOriginalStoryImport()
         {
             string fixtures = Environment.GetEnvironmentVariable("ES2027_STORY_COPIES");
@@ -44,7 +67,8 @@ namespace ESportsClub.Editor
                 }
 
                 string copies = Directory.CreateDirectory(Path.Combine(profile, "OriginalCopies")).FullName;
-                int converted = 0, unsupported = 0, total = 0;
+                int converted = 0, unsupported = 0, total = 0, matchCount = 0;
+                var readPreview = assembly.GetType("ESportsClub.Club.LegacyOriginalSavePreview", true).GetMethod("Read", hidden);
                 bool advanced = false;
                 foreach (string original in Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path))
                 {
@@ -82,6 +106,24 @@ namespace ESportsClub.Editor
                         date = date.AddDays(1);
                         advanced = true;
                     }
+                    else
+                    {
+                        var preview = readPreview.Invoke(null, new object[] { original });
+                        Require((int)ReadRegionalCup(resumed, "Money") == (long)ReadRegionalCup(preview, "Funds") &&
+                            (int)ReadRegionalCup(resumed, "Stamina") == (int)ReadRegionalCup(preview, "Stamina") &&
+                            (int)ReadRegionalCup(resumed, "LadderScore") == (int)ReadRegionalCup(preview, "LadderScore") &&
+                            (int)ReadRegionalCup(resumed, "AvailableAbilityPoints") == (int)ReadRegionalCup(preview, "GamerPoints") &&
+                            (int)InvokeRegionalCup(resumed, "SettledMemberLevel", 0) == (int)ReadRegionalCup(preview, "Level"),
+                            "The original money, stamina, ladder, unspent points and level must match the new slot.");
+                        ValidateImportedTeammates(resumed);
+                        Require((bool)InvokeRegionalCup(resumed, "TryAdvanceEveningCalendar") &&
+                            (bool)InvokeRegionalCup(Resume(entry), "TryContinueCareerCalendarTransition"),
+                            "A saved evening must reopen and advance to match day.");
+                        date = date.AddDays(1);
+                        string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                        LegacyPlayerCareerLiveValidation.VerifyImportedMatch(file, date);
+                        matchCount++;
+                    }
                     string fileName = (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName");
                     byte[] progress = File.ReadAllBytes(Path.Combine(profile, fileName));
                     selected.Invoke();
@@ -101,7 +143,7 @@ namespace ESportsClub.Editor
                     converted++;
                 }
                 Require(advanced && converted > 0, "No original opening copy survived import, reload and advance.");
-                Debug.Log($"Original story import passed: {converted} resumed, {unsupported} unsupported, {total} copies.");
+                Debug.Log($"Original story import passed: {converted} resumed, {unsupported} unsupported, {total} copies, {matchCount} live fixtures.");
             }
             finally
             {

@@ -51,17 +51,15 @@ namespace ESportsClub.Club
 
         private bool BeginMayKnockout()
         {
-            if (CareerDayOffset != MayKnockoutDay || current.april.preliminary.seed == 0 ||
-                !current.april.preliminary.result.Won || current.may.knockout.seed != 0)
+            if (CareerDayOffset != MayKnockoutDay || !AdvancedPast(AprilPrelimDay, current.april.preliminary) ||
+                current.may.knockout.seed != 0)
                 return false;
             var next = current;
             SaveOpeningMatch(ref next);
-            int[] starters = EveningPracticeReceipts.LastOrDefault(receipt => receipt.dayOffset > AprilPrelimDay).starters
-                ?? current.april.preliminary.starters;
             next.practice = new PracticeProgress
             {
                 opponent = MayKnockoutOpponentId,
-                lineup = starters.Concat(InitialTeamMembers().Except(starters)).ToArray()
+                lineup = ScheduledLineup(AprilPrelimDay, current.april.preliminary)
             };
             next.practiceResult = default;
             Commit(next, MayKnockoutLineup);
@@ -94,7 +92,8 @@ namespace ESportsClub.Club
                 node.StartsWith(MayKnockoutPrefix + "win:", StringComparison.Ordinal);
             bool lostStage = node.StartsWith(MayKnockoutPrefix + "loss:", StringComparison.Ordinal);
             int companion = save.may.knockoutCompanion;
-            if (companion != 0 ? companion is not (18 or 19 or 20) || !wonStage || (!meal && date <= MayKnockoutDay)
+            if (MayKnockoutDay <= ImportDay(save) ? companion != 0 :
+                companion != 0 ? companion is not (18 or 19 or 20) || !wonStage || (!meal && date <= MayKnockoutDay)
                 : date > MayKnockoutDay)
                 return false;
             return ValidScheduledMatch(save, match, MayKnockoutDay, wonStage, lostStage, () => MayKnockoutSource.Value.opponent) &&

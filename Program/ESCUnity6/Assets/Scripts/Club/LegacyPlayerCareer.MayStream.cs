@@ -117,7 +117,7 @@ namespace ESportsClub.Club
             int day = save.calendar.dayOffset;
             var choices = stream.choices ?? Array.Empty<AprilStreamChoice>();
             bool storyNode = save.node.StartsWith(prefix, StringComparison.Ordinal);
-            if (day < streamDay || day == streamDay && save.node == "calendar:day:transition")
+            if (streamDay <= ImportDay(save) || day < streamDay || day == streamDay && save.node == "calendar:day:transition")
                 return !storyNode && stream.route == 0 && !stream.trainingPaid && stream.settledRounds == 0 &&
                     stream.ladderBaseline == 0 && choices.Length == 0;
             if (day != streamDay && storyNode || stream.route is < 0 or > 2 || stream.ladderBaseline < 0 ||

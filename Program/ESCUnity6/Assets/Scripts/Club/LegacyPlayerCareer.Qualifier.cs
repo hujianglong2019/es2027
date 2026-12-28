@@ -225,7 +225,8 @@ namespace ESportsClub.Club
         private static bool ValidQualifier(Checkpoint save)
         {
             var match = save.qualifier;
-            bool wonStage = save.node.StartsWith(QualifierWin, StringComparison.Ordinal) || save.calendar.dayOffset > QualifierDayOffset;
+            bool wonStage = save.node.StartsWith(QualifierWin, StringComparison.Ordinal) ||
+                ImportDay(save) == 0 && save.calendar.dayOffset > QualifierDayOffset;
             bool lostStage = save.node.StartsWith(QualifierLoss, StringComparison.Ordinal);
             if (!wonStage && !lostStage)
                 return match.seed == 0 && match.hero == 0 && match.priorLadderGames == 0 &&

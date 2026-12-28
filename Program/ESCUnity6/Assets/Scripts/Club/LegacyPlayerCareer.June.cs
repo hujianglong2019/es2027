@@ -56,17 +56,15 @@ namespace ESportsClub.Club
 
         private bool BeginJuneIBox()
         {
-            if (CareerDayOffset != JuneIBoxDay || current.may.acGame.seed == 0 ||
-                !current.may.acGame.result.Won || current.may.june.ibox.seed != 0)
+            if (CareerDayOffset != JuneIBoxDay || !AdvancedPast(MayAcGameDay, current.may.acGame) ||
+                current.may.june.ibox.seed != 0)
                 return false;
             var next = current;
             SaveOpeningMatch(ref next);
-            int[] starters = EveningPracticeReceipts.LastOrDefault(receipt => receipt.dayOffset > MayAcGameDay).starters
-                ?? current.may.acGame.starters;
             next.practice = new PracticeProgress
             {
                 opponent = JuneIBoxOpponentId,
-                lineup = starters.Concat(InitialTeamMembers().Except(starters)).ToArray()
+                lineup = ScheduledLineup(MayAcGameDay, current.may.acGame)
             };
             next.practiceResult = default;
             Commit(next, JuneIBoxLineup);
@@ -108,7 +106,7 @@ namespace ESportsClub.Club
                 return false;
 
             bool examNode = save.node.StartsWith(JuneExamPrefix, StringComparison.Ordinal);
-            if (day < JuneExamDay || day == JuneExamDay && save.node == "calendar:day:transition")
+            if (JuneExamDay <= ImportDay(save) || day < JuneExamDay || day == JuneExamDay && save.node == "calendar:day:transition")
             {
                 if ((june.examAnswers?.Length ?? 0) != 0 || examNode)
                     return false;
@@ -124,7 +122,8 @@ namespace ESportsClub.Club
                 node.StartsWith(JuneIBoxPrefix + "win:", StringComparison.Ordinal);
             bool lostStage = node.StartsWith(JuneIBoxPrefix + "loss:", StringComparison.Ordinal);
             int relations = june.mealRelations;
-            if ((relations & ~JuneMealFourRelations) != 0 || relations != 0 && (!wonStage || !meal && day <= JuneIBoxDay) ||
+            if ((relations & ~JuneMealFourRelations) != 0 ||
+                relations != 0 && (JuneIBoxDay <= ImportDay(save) || !wonStage || !meal && day <= JuneIBoxDay) ||
                 day > JuneIBoxDay && relations is not (0 or JuneMealFourRelations))
                 return false;
             return ValidScheduledMatch(save, match, JuneIBoxDay, wonStage, lostStage, () => JuneSource.Value.opponent) &&

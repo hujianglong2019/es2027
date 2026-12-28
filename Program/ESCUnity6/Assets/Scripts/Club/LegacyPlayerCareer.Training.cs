@@ -117,7 +117,7 @@ namespace ESportsClub.Club
                 _ => int.MaxValue
             };
             if (save.calendar.dayOffset <= unlockDay ||
-                historyIndex.HasValue && historyIndex.Value < PriorCalendarTrainingCount(unlockDay + 1))
+                historyIndex.HasValue && historyIndex.Value < TrainingHistoryCount(save, unlockDay + 1))
                 return false;
             // Today's evening ladder cannot unlock this morning's training retroactively.
             int flags = (save.ladder.history ?? Array.Empty<LadderReceipt>()).Take(save.calendar.ladderBaseline)
@@ -145,7 +145,7 @@ namespace ESportsClub.Club
             if (memberId != 0 && !Original.roster.Contains(memberId))
                 return 0;
             int completed = (save.training.settled ? 1 : 0) + (save.morningTraining.settled ? 1 : 0);
-            float training = completed * Training.plan.exp;
+            float training = ExperienceAtImport(save, memberId) + completed * Training.plan.exp;
             return !IsThirdDay(save.node) ? training : training + SettledPracticeExperience(save, memberId) +
                 (save.ladder.history?.Sum(receipt => LadderExperienceValue(save, receipt, memberId)) ?? 0f) +
                 CalendarTrainingExperience(save.calendar, memberId) + EarlyTrainingExperience(save, memberId) +
@@ -158,7 +158,9 @@ namespace ESportsClub.Club
         {
             if (heroId <= 0)
                 return 0;
-            int understanding = (save.training.settled && save.training.hero == heroId ? Training.plan.understand : 0) +
+            int understanding = (ImportDay(save) > 0 && heroId < save.imported.understanding.Length
+                ? save.imported.understanding[heroId] : 0) +
+                (save.training.settled && save.training.hero == heroId ? Training.plan.understand : 0) +
                 (save.morningTraining.settled && save.morningTraining.hero == heroId ? Training.plan.understand : 0);
             if (!IsThirdDay(save.node))
                 return understanding;
@@ -251,6 +253,9 @@ namespace ESportsClub.Club
 
         private static bool ValidTraining(Checkpoint save)
         {
+            if (ImportDay(save) > 0)
+                return save.morningTraining.Equals(default(TrainingProgress)) &&
+                    save.training.Equals(default(TrainingProgress)) && save.researchStep == 0;
             if (!ValidMorningTraining(save.node, save.morningTraining))
                 return false;
 

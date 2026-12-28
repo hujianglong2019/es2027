@@ -146,7 +146,8 @@ namespace ESportsClub.Club
             : AprilSalary(current);
         private static string FormatSalary(int value) => $"<color=#FFCF39>{value}G</color>";
 
-        private static int StoryFans(Checkpoint save) => InterviewReward(save, InterviewDayOffset).Fans +
+        private static int StoryFans(Checkpoint save) => (ImportDay(save) > 0 ? save.imported.fans : 0) +
+            InterviewReward(save, InterviewDayOffset).Fans +
             StreamFans(save) + MayStreamFans(save) + InterviewReward(save, MayInterviewDay).Fans + InterviewReward(save, MaySecondInterviewDay).Fans + InterviewReward(save, JuneInterviewDay).Fans +
             InterviewReward(save, FinalInterviewDay).Fans + StreamFansFor(save.may.june.stream);
 
@@ -278,7 +279,8 @@ namespace ESportsClub.Club
 
         private static (int Fans, int Stress) InterviewReward(Checkpoint save, int day)
         {
-            return TraceInterview(InterviewAt(ref save, day), InterviewStop(save, day), out _, out var reward) ? reward : default;
+            return day > ImportDay(save) &&
+                TraceInterview(InterviewAt(ref save, day), InterviewStop(save, day), out _, out var reward) ? reward : default;
         }
 
         private static bool ValidInterview(Checkpoint save)
@@ -302,8 +304,9 @@ namespace ESportsClub.Club
                 : save.may.salaryPaidAmount == 0 && save.may.salaryFans == 0;
         }
 
-        private static bool SalaryPostedBy(Checkpoint save, int payday) => save.calendar.dayOffset > payday ||
-            save.calendar.dayOffset == payday && (!IsSalaryNode(save.node) && save.node != "calendar:day:transition" || save.node == "salary:thanks");
+        private static bool SalaryPostedBy(Checkpoint save, int payday) => payday > ImportDay(save) &&
+            (save.calendar.dayOffset > payday || save.calendar.dayOffset == payday &&
+                (!IsSalaryNode(save.node) && save.node != "calendar:day:transition" || save.node == "salary:thanks"));
 
         private static bool EmptyInterview(InterviewProgress interview) =>
             interview.roll == 0 && interview.ladderBefore == 0 && (interview.answers?.Length ?? 0) == 0;
@@ -312,7 +315,7 @@ namespace ESportsClub.Club
         {
             var entry = InterviewAt(ref save, day);
             int date = save.calendar.dayOffset;
-            if (date < day || date == day && save.node == "calendar:day:transition")
+            if (day <= ImportDay(save) || date < day || date == day && save.node == "calendar:day:transition")
                 return EmptyInterview(entry);
             return entry.ladderBefore >= 0 && entry.ladderBefore <= save.calendar.ladderBaseline &&
                 (date != day || entry.ladderBefore == save.calendar.ladderBaseline) &&

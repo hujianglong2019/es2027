@@ -173,6 +173,11 @@ namespace ESportsClub.Club
         private static bool ValidPractice(Checkpoint save)
         {
             var state = save.practice;
+            if (ImportDay(save) > 0 && !IsFollowUpMatchNode(save.node))
+                return state.lineup != null && state.lineup.SequenceEqual(save.imported.lineup) &&
+                    state.opponent == 0 && state.draftSeed == 0 && state.simulationSeed == 0 && state.draftTurn == 0 &&
+                    (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0 &&
+                    save.practiceResult.IsEmpty && ValidDraftLocks(save);
             if (!ValidPracticeResult(save) || !ValidDraftLocks(save))
                 return false;
             if (SetupStage(save.node) == 0 && !IsFollowUpMatchNode(save.node) &&
@@ -250,7 +255,7 @@ namespace ESportsClub.Club
 
             try
             {
-                LegacyPlayerCareerDraftRules.PlayConfigured(Original.roles[save.position].id, source, state, DraftResearch(save));
+                LegacyPlayerCareerDraftRules.PlayConfigured(Original.roles[save.position].id, source, state, DraftResearch(save), save.imported);
                 return true;
             }
             catch (InvalidOperationException)

@@ -68,7 +68,7 @@ namespace ESportsClub.Club
                     }
                     next.node = "rest";
                 }
-                else
+                else if (!TryImportEvening(game, player, source, lineup, talents, ref next))
                 {
                     reason = Localize($"尚未支持 {source.Day:yyyy-MM-dd} 的剧情进度（时段 {source.ScheduleIndex}，事件 {source.EventIndex}）。",
                         $"Story progress on {source.Day:yyyy-MM-dd} is unsupported (period {source.ScheduleIndex}, event {source.EventIndex}).");
@@ -114,6 +114,11 @@ namespace ESportsClub.Club
                 player.Pairs("_relations", 256).Any() || player.Pairs("_relationLevels", 256).Any() ||
                 game.ArrayOf("_teamInstruction", 10).Select(Number).Any(value => value != 0))
                 return false;
+            return StartingSkillsMatch(player, role);
+        }
+
+        private static bool StartingSkillsMatch(Row player, Role role)
+        {
             var skills = player.List("_skills", 64);
             if (skills.Length != role.skills.Length)
                 return false;
