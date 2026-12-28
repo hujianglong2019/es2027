@@ -55,13 +55,18 @@ namespace ESportsClub.Club
                 .Where(item => item.settled && item.sellerReplacement != 0 && item.BidDay >= window && item.Delivery <= day)
                 .Select(item => (item.Delivery, item.sellerId, item.sellerReplacement)));
 
+        // A bid is delivered on the following date even when a simulation jumps to the next round.
+        // Deliver existing bids without opening auctions on days that were not played.
+        internal void SettleDueAiReserveDeals(DateTime through)
+        {
+            foreach (var deal in aiReserveDeals.Where(item => !item.cancelled && !item.settled && item.Delivery <= through.Date))
+                DeliverAiReserveDeal(deal, deal.Delivery);
+        }
+
         internal void AdvanceAiReserveDeals(DateTime day)
         {
             day = day.Date;
-            // A season jump can pass the delivery date. Settle the original bid once, at its due date,
-            // before considering new listings or a later transfer window.
-            foreach (var deal in aiReserveDeals.Where(item => !item.cancelled && !item.settled && item.Delivery <= day))
-                DeliverAiReserveDeal(deal, deal.Delivery);
+            SettleDueAiReserveDeals(day);
 
             if (ContractMarket.WindowStart(day) is not { } window)
                 return;

@@ -15,6 +15,31 @@ namespace ESportsClub.Editor
     {
         internal static IEnumerator ValidateFpsMatchMail()
         {
+            const string language = "ESC2027.Language";
+            const string currency = "currency";
+            var settings = new[] { language, currency }.Select(key =>
+                (key, exists: PlayerPrefs.HasKey(key), value: PlayerPrefs.GetInt(key))).ToArray();
+            try
+            {
+                foreach (var setting in settings)
+                    PlayerPrefs.SetInt(setting.key, 0);
+                var scenario = ValidateFpsMatchMailInChinese();
+                using (scenario as IDisposable)
+                    while (scenario.MoveNext())
+                        yield return scenario.Current;
+            }
+            finally
+            {
+                foreach (var setting in settings)
+                    if (setting.exists)
+                        PlayerPrefs.SetInt(setting.key, setting.value);
+                    else
+                        PlayerPrefs.DeleteKey(setting.key);
+            }
+        }
+
+        private static IEnumerator ValidateFpsMatchMailInChinese()
+        {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("FPS mail", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);
@@ -60,12 +85,15 @@ namespace ESportsClub.Editor
                 void Show(LegacyOpeningLeague state, DateTime day) => InvokeRegionalCup(home, "Show", state, day);
 
                 Show(league, days[0]);
-                Require(home.GetComponentsInChildren<Text>().Any(label => label.text == $"{friendly.PlayerRounds} - {friendly.OpponentRounds}") &&
-                    ButtonNamed("Confirm Match Result Mail").IsInteractable() &&
-                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Match Finance Summary" &&
-                        label.text.Contains("信用币 +1") && label.text.Contains(friendlyRevenue.ToString(CultureInfo.InvariantCulture))) &&
-                    !home.GetComponentsInChildren<Button>().Any(button => button.name == "GameVideo"),
-                    "The original FPS 801 row must show its round detail and the available saved-score action.");
+                Require(home.GetComponentsInChildren<Text>().Any(label => label.text == $"{friendly.PlayerRounds} - {friendly.OpponentRounds}"),
+                    "801 must show the restored round score.");
+                Require(ButtonNamed("Confirm Match Result Mail").IsInteractable(), "801 must offer settlement.");
+                Require(home.GetComponentsInChildren<Text>().Any(label => label.name == "Match Finance Summary" &&
+                        label.text.Contains("信用币 +1") && label.text.Contains(friendlyRevenue.ToString(CultureInfo.InvariantCulture))),
+                    "801 must show the original revenue and credit token.");
+                Require(ButtonNamed("GameStat").IsInteractable() &&
+                        !home.GetComponentsInChildren<Button>().Any(button => button.name == "GameVideo"),
+                    "801 must offer archived statistics and hide recording when only the final score was saved.");
                 ButtonNamed("GameStat").onClick.Invoke();
                 var page = host.transform.Find("FPS Match Result");
                 Require(page != null && page.Find("Score1").GetComponent<Text>().text == friendly.PlayerRounds.ToString() &&

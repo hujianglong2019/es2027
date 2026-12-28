@@ -776,6 +776,8 @@ namespace ESportsClub.Editor
         {
             var rounds = schedule.Select(fixture => fixture.Date.Date).Distinct().ToArray();
             var closing = rounds[^1].AddDays(1);
+            if (LegacyLeaguePreviewValidation.CheckingSeasonCalendar)
+                InvokeRegionalCup(league, "SettleDueAiReserveDeals", closing);
             league.AdvanceAiMatchesThrough(closing);
             var leaders = league.GetStandings(closing).Rows.Where(row => !row.IsPlayer).OrderByDescending(row => row.Wins).ToArray();
 
