@@ -261,7 +261,7 @@ namespace ESportsClub.Club
             Close();
         }
 
-        private void Cancel()
+        internal void Cancel()
         {
             initial.Apply();
             Close();

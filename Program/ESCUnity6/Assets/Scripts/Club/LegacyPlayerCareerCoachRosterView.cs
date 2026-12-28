@@ -77,6 +77,7 @@ namespace ESportsClub.Club
             name = Read(rolePanel, "Name");
             club = Read(rolePanel, "Club", "Player Career Coach Scout Club");
             position = Read(rolePanel, "PositionBg/Position", "Player Career Coach Scout Position");
+            FitRow(position, 22);
             level = Read(rolePanel, "Level");
             experience = Read(rolePanel, "Exp");
             spirit = Read(abilityPanel, "SpiritLimit/SpiritLimit");
@@ -99,6 +100,8 @@ namespace ESportsClub.Club
             Read(abilityPanel, "SpiritLimit").text = "当前精神 / 精神上限";
             Read(abilityPanel, "StressLimit").text = "当前压力 / 压力上限";
             Read(heroPanel, "HeroPoolText").text = "英雄池";
+            FitRow(Read(heroPanel, "HeroPoolText"), 26);
+            FitRow(Read(talentPanel, "TalentText"), 26);
             Read(talentPanel, "TalentText").text = "比赛天赋";
 
             heroScroll = SetupPool(heroPanel, "HeroPool", "item", out heroTemplate);
@@ -120,6 +123,7 @@ namespace ESportsClub.Club
         private bool Listing => teamPanel != null && teamPanel.activeInHierarchy;
         private bool ShowingStatus => statusPanel != null && statusPanel.activeInHierarchy;
         internal bool IsOpen => root.activeInHierarchy || Listing || ShowingStatus;
+        internal bool InTeamMenu => home != null && (Listing || ShowingStatus);
         internal int CurrentMemberId => team.members[memberIndex].id;
 
         internal void Show(LegacyPlayerCareer.PracticeDefinition opponent = null)
@@ -182,7 +186,6 @@ namespace ESportsClub.Club
             {
                 statusPanel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/status_panel",
                     root.transform.parent, "Career Player Status", nickname.font);
-                statusPanel.AddComponent<Image>().color = new Color(0, 0, 0, .86f);
                 var bar = statusPanel.transform.Find("BottomBar");
                 statusDetail = Bind(bar, "BtnDetail", "Open Career Status Details", null, OpenSelf);
                 statusBack = CreateBack(bar, "Close Career Status");
@@ -196,6 +199,7 @@ namespace ESportsClub.Club
             }
             statusPanel.SetActive(true);
             statusPanel.transform.SetAsLastSibling();
+            RefreshBottom(statusBack);
             statusDetail.GetComponentInChildren<Text>(true).text = Localize("查看详情", "View details");
             statusBack.GetComponentInChildren<Text>(true).text = Localize("返回", "Back");
             var panel = statusPanel.transform.Find("StatusPanel");
@@ -203,6 +207,7 @@ namespace ESportsClub.Club
             var growth = home.LadderMemberProgress(0);
             int remaining = Mathf.CeilToInt(LegacyPlayerCareer.ExperienceForLevel(growth.Level) - growth.Experience);
             Set("Level", $"Lv.{growth.Level}");
+            Read(panel, "Level").verticalOverflow = VerticalWrapMode.Overflow;
             Set("Level/Exp", Localize("下一级 ", "Next level ") + Mathf.Max(0, remaining) + " EXP");
             panel.Find("Role").GetComponent<Image>().sprite =
                 panel.Find("Bg/RoleBg").GetComponent<Image>().sprite = Portrait(team.members[memberIndex]);
@@ -270,14 +275,21 @@ namespace ESportsClub.Club
 
         private Button CreateBack(Transform bar, string buttonName)
         {
-            var button = Object.Instantiate(backButton, bar, false);
+            var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/scene_bottom", bar.parent,
+                "Career Navigation Footer", nickname.font);
+            var button = footer.transform.Find("Content/BtnBack").GetComponent<Button>();
             button.name = buttonName;
-            var rect = (RectTransform)button.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, .5f);
-            rect.anchoredPosition = Vector2.zero;
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); Close(); });
             return button;
+        }
+
+        private void RefreshBottom(Button back)
+        {
+            var footer = back.transform.parent;
+            Read(footer, "Money").text = home.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            string time = home.IsNoonFreeTime ? Localize("午间", "Noon") : Localize("晚上", "Evening");
+            Read(footer, "Date").text = LegacyTitleGameSettings.FormatDate(home.Date) + "    " + time;
         }
 
         private void ShowList()
@@ -287,7 +299,6 @@ namespace ESportsClub.Club
             {
                 teamPanel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/CoachScout/team_panel",
                     root.transform.parent, "Career Home Team List", nickname.font);
-                teamPanel.AddComponent<Image>().color = new Color(0, 0, 0, .86f);
                 teamScroll = teamPanel.GetComponentInChildren<ScrollRect>(true);
                 teamScroll.viewport.anchorMax = Vector2.one;
                 var bar = teamPanel.transform.Find("BottomBar");
@@ -296,6 +307,7 @@ namespace ESportsClub.Club
             }
             teamPanel.SetActive(true);
             teamPanel.transform.SetAsLastSibling();
+            RefreshBottom(listBack);
             detail.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("查看详情", "View details");
             listBack.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("返回", "Back");
             var template = teamScroll.content.Find("Item");
@@ -476,6 +488,7 @@ namespace ESportsClub.Club
             name.text = player.name;
             club.text = team.name;
             position.text = LegacyMobaEnglish.LaneNames(Positions)[player.position];
+            Read(previousMember.transform.parent, "Text (1)").text = Localize("切换选手", "Switch player");
             level.text = player.level.ToString();
             experience.text = $"{LegacyPlayerCareer.ExperienceForLevel(player.level):0}EXP";
             var description = rolePanel.Find("DescBg");
@@ -527,7 +540,7 @@ namespace ESportsClub.Club
         }
 
         private void FillHeroRows(IEnumerable<(int Hero, LegacyPlayerCareerDraftRules.DraftSkill Skill)> eligible,
-            float spacing = 123)
+            float spacing = 139)
         {
             Clear(heroRows);
             foreach (var (hero, skill) in eligible)
@@ -536,6 +549,12 @@ namespace ESportsClub.Club
                 row.name = $"Player Career Coach Scout Hero {hero}";
                 row.GetComponent<Button>().interactable = false;
                 var champion = LegacyPlayerCareer.Training.heroes.Single(entry => entry.id == hero);
+                // The 2017 prefab leaves the copy inactive and uses a runtime background.
+                var card = row.Find("HeroIcon/Bg").GetComponent<Image>();
+                card.color = new Color(.14f, .17f, .23f, .9f);
+                FitRow(Read(row, "HeroIcon/Name"), 22, 166, 30, 207, 52);
+                FitRow(Read(row, "Skill/Name"), 19, 159, 59, 5, 9);
+                FitRow(Read(row, "Skill/Level"), 17, 145, 27, 5, -34);
                 Read(row, "HeroIcon/Name").text = champion.DisplayName;
                 Read(row, "HeroIcon/TextLevel").text = skill.level.ToString();
                 Icon(row, "HeroIcon/Icon", champion.portrait);
@@ -937,6 +956,22 @@ namespace ESportsClub.Club
             if (name != null)
                 label.name = name;
             return label;
+        }
+
+        private static void FitRow(Text label, int maxSize)
+        {
+            label.gameObject.SetActive(true);
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = maxSize;
+            label.resizeTextForBestFit = true;
+        }
+
+        private static void FitRow(Text label, int maxSize, float width, float height, float x, float y)
+        {
+            FitRow(label, maxSize);
+            label.rectTransform.sizeDelta = new Vector2(width, height);
+            label.rectTransform.anchoredPosition = new Vector2(x, y);
+            label.alignment = TextAnchor.MiddleCenter;
         }
 
         private static void Icon(Transform root, string path, string sprite)

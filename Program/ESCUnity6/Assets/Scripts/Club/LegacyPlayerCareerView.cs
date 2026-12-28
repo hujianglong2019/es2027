@@ -1043,6 +1043,7 @@ namespace ESportsClub.Club
                         if (Progress(() => career.Advance(choice)) && career.CanVisitFreeTime && !career.InNpcDialogue)
                             freeTime.ReturnToLocation(career);
                     });
+                freeTime.BindStoryRefresh(RenderStory);
                 freeTime.BindNpcVisits((scene, npc) => Progress(() => career.TryStartNpc(scene, npc)));
                 return freeTime;
             }

@@ -1,0 +1,77 @@
+"""Rebuild the original offline career HUD, navigation and NPC card templates."""
+import argparse
+import csv
+from hashlib import sha256
+from pathlib import Path
+import re
+import sys
+import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from convert_club_panels import convert
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("assets", type=Path)
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args()
+    app = Path(__file__).resolve().parents[2]
+    dest = app / "Assets/Resources/PlayerCareer/FreeTime"
+    with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as handle:
+        index = {row["legacy_resources_key"]: row for row in csv.DictReader(handle) if row["legacy_resources_key"]}
+
+    def checked(key):
+        row = index[key]
+        src = args.assets / "Resources" / (key + Path(row["file_name"]).suffix)
+        if sha256(src.read_bytes()).hexdigest() != row["sha256"].lower():
+            raise ValueError(f"Unexpected original revision of {key}")
+        return src
+
+    def source(name):
+        text = checked("UIPrefabs/Career/" + name).read_text(encoding="utf-8-sig")
+        # These files contain both versions of the original UnityEngine.UI assembly.
+        return text.replace("f70555f144d8491a825f0804e09c671c", "f5f67c52d1564df4a8936ccd202a3bd8")
+
+    home = source("UICareerMain")
+    # UICareerMainNpcItem.Show always assigns the runtime interaction icon.
+    npcs, count = re.subn(r"m_Sprite: \{fileID: 21300000, guid: 43b5cdecf5f067c4aa478c0d7e8fab0d, type: 3\}",
+                          "m_Sprite: {fileID: 0}", convert(home, "Npc"))
+    if count != 1:
+        raise ValueError("Missing NPC portrait placeholder")
+    output = {
+        "scene_time": convert(home, "Time"),
+        "scene_npcs": npcs,
+        "scene_actions": convert(home, "Item"),
+        "next_match": convert(home, "Match"),
+        "scene_navigation": convert(source("Navigation/UICareerNavigationBar")),
+        "scene_bottom": convert(source("UICareerBottomBar")),
+    }
+    files = {dest / (name + ".prefab"): data.encode("utf-8") for name, data in output.items()}
+    # The names below are the role IDs, not the on-disk head numbers.
+    icons = {10: 13, 12: 12, 13: 11, 14: 14, 15: 15, 16: 10, 17: 3, 18: 2, 19: 5, 20: 6, 21: 4, 22: 9, 25: 7, 26: 8}
+    for actor, icon in icons.items():
+        key = f"Career/CityScenes/Icon/head_{icon}"
+        image = checked(key)
+        meta = Path(str(image) + ".meta").read_bytes()
+        if sha256(meta).hexdigest() != index[key]["meta_sha256"].lower():
+            raise ValueError(f"Unexpected sprite metadata for {key}")
+        files[dest / f"visit_{actor}.png"] = image.read_bytes()
+        files[dest / f"visit_{actor}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
+
+    for target, data in files.items():
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        if not args.write:
+            raise ValueError(f"Missing or stale output {target.name}")
+        target.write_bytes(data)
+        meta = target.with_suffix(".prefab.meta")
+        if target.suffix == ".prefab" and not meta.exists():
+            meta.write_text(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nPrefabImporter:\n"
+                            "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n",
+                            encoding="utf-8", newline="\n")
+    print(f"Verified {len(output)} panels and {len(icons)} interaction portraits.")
+
+
+if __name__ == "__main__":
+    main()

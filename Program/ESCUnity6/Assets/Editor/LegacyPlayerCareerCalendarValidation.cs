@@ -68,6 +68,16 @@ namespace ESportsClub.Editor
             EditorApplication.isPlaying = false;
         }
 
+        // Optional fixture export for the isolated Win64 pointer checks. Never copy a player's saves.
+        private static void ExportScene(string file, string name)
+        {
+            string path = Environment.GetEnvironmentVariable("ES2027_EXPLORATION_SAMPLES");
+            if (string.IsNullOrWhiteSpace(path))
+                return;
+            Directory.CreateDirectory(path);
+            File.Copy(file, Path.Combine(path, name + ".json"), overwrite: false);
+        }
+
         private static IEnumerator Validate()
         {
             var assembly = typeof(LegacyOpeningPreview).Assembly;
@@ -219,6 +229,7 @@ namespace ESportsClub.Editor
                 var hotPot = Enum.Parse(mealKind, "HotPot");
                 string noon = File.ReadAllText(path);
                 noonByWeekday.Add(DayOfWeek.Friday, noon);
+                ExportScene(path, "FreeNoon");
                 int orders = 0;
                 object travel = null;
                 travel = Activator.CreateInstance(freeTimeType, Members, null, new object[]
@@ -246,8 +257,11 @@ namespace ESportsClub.Editor
                 }, null);
                 Invoke(travel, "Show", career);
                 yield return null;
-                Require(HasSite("网吧") && !HasSite("深夜酒吧"), "The original afternoon map must use actual time conditions.");
-                TravelTo("网吧");
+                foreach (var frame in CityMap())
+                    yield return frame;
+                Require(Shown("Career Map Site 6") && !Shown("Career Map Site 1"), "The original afternoon map must use actual time conditions.");
+                foreach (var frame in TravelTo(6))
+                    yield return frame;
                 yield return null;
                 foreach (var frame in VerifyNextOpponent(false))
                     yield return frame;
@@ -274,9 +288,11 @@ namespace ESportsClub.Editor
                     "The original Wednesday and weekend rules must not be substituted for Friday openings.");
                 Invoke(travel, "Show", career);
                 yield return null;
-                TravelTo("美食街");
+                foreach (var frame in TravelTo(9))
+                    yield return frame;
                 yield return null;
-                TravelTo("菜多多快餐店");
+                foreach (var frame in TravelTo(11))
+                    yield return frame;
                 yield return null;
                 string beforeMap = File.ReadAllText(path);
                 string restaurant = ShopText("Free Time Location");
@@ -295,7 +311,7 @@ namespace ESportsClub.Editor
                     "Leaving the restaurant must open its district without a stale restaurant action.");
                 CheckMapSite(11, "菜多多快餐店", "icon_kuaican", current: true);
                 CheckMapSite(12, "康帅傅牛肉面馆", "icon_mianguan");
-                Require((bool)Invoke(travel, "NavigateMap") && Artwork() == "map_zhu" && HasSite("购物广场"),
+                Require((bool)Invoke(travel, "NavigateMap") && Artwork() == "map_zhu" && Shown("Career Map Site 8"),
                     "The next Q must open the city map.");
                 Require(!Shown("Career Map Site 11") && !Shown("Career Map Site 1") && Shown("Career Map Site 6"),
                     "Hide restaurant and evening pins on the noon city map.");
@@ -313,7 +329,8 @@ namespace ESportsClub.Editor
                     "Reading social history on the district map must preserve the route and save.");
                 Click("Back to Free Time Map");
                 yield return null;
-                TravelTo("战队基地");
+                foreach (var frame in TravelTo(13))
+                    yield return frame;
                 Require(Artwork() == "map_jidi", "The base must have its own district map.");
                 PlayerPrefs.SetInt(languageKey, 1);
                 Click("Back to Free Time Map");
@@ -326,7 +343,7 @@ namespace ESportsClub.Editor
                 Click("Back to Free Time Map");
                 yield return null;
                 Require(ShopText("Free Time Location") == restaurant && Artwork() == "fastfood" &&
-                    HasSite("菜多多快餐店") && File.ReadAllText(path) == beforeMap,
+                    !Shown("Career Map Site 11") && File.ReadAllText(path) == beforeMap,
                     "Return to the visited restaurant without spending a turn or changing the save.");
                 Click("Enter Free Time Activity");
                 yield return null;
@@ -467,8 +484,8 @@ namespace ESportsClub.Editor
                 career = Reload();
                 Invoke(travel, "Show", career);
                 yield return null;
-                Click("Back to Free Time Map");
-                yield return null;
+                foreach (var frame in CityMap())
+                    yield return frame;
                 Click("Career Map Site 9");
                 yield return null;
                 CheckMapSite(10, "辣出火火锅店", "icon_huoguo");
@@ -498,7 +515,10 @@ namespace ESportsClub.Editor
                     !Read<bool>(career, "IsNoonFreeTime") && !Pass("TryDine", hotPot),
                     "The meal must reach evening free time without reopening noon dining.");
                 Invoke(travel, "Show", career);
-                Require(HasSite("深夜酒吧") && !HasSite("网吧") && !HasSite("美食街"),
+                ExportScene(path, "FreeEvening");
+                foreach (var frame in CityMap())
+                    yield return frame;
+                Require(Shown("Career Map Site 1") && !Shown("Career Map Site 6") && !Shown("Career Map Site 9"),
                     "Night free time must close day-only destinations and open the bar.");
                 Invoke(travel, "Hide");
                 foreach (var frame in VerifyMapCoach())
@@ -569,11 +589,27 @@ namespace ESportsClub.Editor
                 }
                 Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices, saved bonuses, hot pot and six ladder saves. Three meals and original buffs validated.");
 
-                bool HasSite(string destination) => Sites().Any(button => button.GetComponentInChildren<Text>().text == destination);
+                // Walk back through the original district and city maps, then click the visible pin.
+                IEnumerable TravelTo(int site)
+                {
+                    string pin = "Career Map Site " + site;
+                    for (int count = 0; count < 2 && !Shown(pin); count++)
+                    {
+                        Click("Back to Free Time Map");
+                        yield return null;
+                    }
+                    Click(pin);
+                }
 
-                void TravelTo(string destination) => Click(Sites().Single(button => button.GetComponentInChildren<Text>().text == destination).name);
-
-                IEnumerable<Button> Sites() => canvas.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Free Time Site", StringComparison.Ordinal));
+                IEnumerable CityMap()
+                {
+                    yield return null;
+                    Click("Back to Free Time Map");
+                    yield return null;
+                    CheckMapSite(2, PlayerPrefs.GetInt(languageKey) == 1 ? "Training room" : "训练室", "icon_xunlianshi2", current: true);
+                    Click("Back to Free Time Map");
+                    yield return null;
+                }
 
                 void CheckMapSite(int id, string label, string icon, bool current = false, bool district = false,
                     string background = "bg_yuan6")
@@ -608,13 +644,13 @@ namespace ESportsClub.Editor
                     yield return null;
                     Click("Open Player Career Free Time");
                     yield return null;
-                    Click("Back to Free Time Map");
-                    yield return null;
+                    foreach (var frame in CityMap())
+                        yield return frame;
                     Require(!Shown("Career Map Site 6") && !Shown("Career Map Site 9"), "Hide noon pins after lunch.");
                     CheckMapSite(1, "Late-night bar", "icon_jiuba2");
                     yield return null;
                     Click("Career Map Site 13");
-                    CheckMapSite(2, "Training room", "icon_xunlianshi2");
+                    CheckMapSite(2, "Training room", "icon_xunlianshi2", current: true);
                     yield return null;
                     Click("Career Map Site 2");
                     string room = ShopText("Free Time Location");
@@ -665,6 +701,8 @@ namespace ESportsClub.Editor
                     int visitedSite = Read<int>(Read<object>(travel, "selected"), "id");
                     if (!finalMatch)
                     {
+                        yield return null;
+                        Click("Open Career Menu");
                         yield return null;
                         Click("Open Career Hero Catalog");
                         yield return null;
@@ -770,6 +808,8 @@ namespace ESportsClub.Editor
                     if (!finalMatch)
                     {
                         yield return null;
+                        Click("Open Career Menu");
+                        yield return null;
                         Click("Open Career Hero Catalog");
                         yield return null;
                         var catalog = Read<object>(travel, "catalog");
@@ -787,7 +827,7 @@ namespace ESportsClub.Editor
                             File.ReadAllText(path) == before, "Reopen unfiltered in English without altering the save.");
                     }
                     yield return null;
-                    Click("Open Career Status");
+                    Click("Open Career Menu");
                     yield return null;
                     var statusRoot = Read<GameObject>(rosterView, "statusPanel").transform.Find("StatusPanel");
                     string StatusText(string child) => statusRoot.Find(child).GetComponent<Text>().text;
@@ -820,6 +860,8 @@ namespace ESportsClub.Editor
                     Require(!Read<bool>(rosterView, "IsOpen") && ShopText("Free Time Location") == translatedLocation &&
                         Read<int>(Read<object>(travel, "selected"), "id") == visitedSite,
                         "Status preserves the visited scene.");
+                    yield return null;
+                    Click("Open Career Menu");
                     yield return null;
                     Click("Open Career Home Team");
                     yield return null;
@@ -1181,6 +1223,8 @@ namespace ESportsClub.Editor
                         if (target == 0)
                         {
                             yield return null;
+                            Click("Open Career Menu");
+                            yield return null;
                             Click("Open Career Food Bag");
                             yield return null;
                             Click("Use Career Food");
@@ -1191,7 +1235,7 @@ namespace ESportsClub.Editor
                                 (int)Invoke(career, "FoodCount", 1) == 1,
                                 "Cancel self-use from the general bag before entering status.");
                             yield return null;
-                            Click("Open Career Status");
+                            Click("Open Career Menu");
                             yield return null;
                             Click("Open Career Status Details");
                             yield return null;
@@ -1199,6 +1243,8 @@ namespace ESportsClub.Editor
                         }
                         else
                         {
+                            yield return null;
+                            Click("Open Career Menu");
                             yield return null;
                             Click("Open Career Home Team");
                             yield return null;
@@ -1384,9 +1430,11 @@ namespace ESportsClub.Editor
                     yield return null;
                     foreach (var frame in VerifyNextOpponent(true))
                         yield return frame;
-                    TravelTo("购物广场");
+                    foreach (var frame in TravelTo(8))
+                        yield return frame;
                     yield return null;
-                    TravelTo("闲适书馆");
+                    foreach (var frame in TravelTo(14))
+                        yield return frame;
                     foreach (var frame in MerchantDialogue())
                         yield return frame;
                     Require(!Shown("Career Training Plan Stock"), "A visitor below the trait requirement must hear the refusal.");
@@ -1439,9 +1487,11 @@ namespace ESportsClub.Editor
                     var counter = Read<object>(travel, "foodView");
                     Invoke(travel, "Show", career);
                     yield return null;
-                    TravelTo("购物广场");
+                    foreach (var frame in TravelTo(8))
+                        yield return frame;
                     yield return null;
-                    TravelTo("闲适书馆");
+                    foreach (var frame in TravelTo(14))
+                        yield return frame;
                     foreach (var frame in MerchantDialogue(false))
                         yield return frame;
                     Click("Advance Career Training Merchant");
@@ -1533,7 +1583,8 @@ namespace ESportsClub.Editor
                     int noticesBeforePurchase = Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count();
                     Invoke(travel, "Show", career);
                     yield return null;
-                    TravelTo("深夜酒吧");
+                    foreach (var frame in TravelTo(1))
+                        yield return frame;
                     foreach (var frame in MerchantDialogue())
                         yield return frame;
                     Require(ShopText("Career Goods Title").Contains($"粉丝 {fans}") &&
@@ -1822,8 +1873,8 @@ namespace ESportsClub.Editor
                     string beforePhone = File.ReadAllText(path);
                     Invoke(travel, "Show", career);
                     var badge = Read<Button>(travel, "social");
-                    Require(badge.image.sprite?.name == "bg_19" &&
-                        Read<Text>(travel, "socialTitle").text == "Social\nNewcomer" &&
+                    Require(badge.transform.Find("Image").GetComponent<Image>().sprite?.name == "bg_19" &&
+                        Read<Text>(travel, "socialTitle").text == "Newcomer" &&
                         Read<Text>(travel, "socialLevel").text == "2", "Show the reloaded interview rank on the outing HUD.");
                     yield return null;
                     Click("Open Free Time Social");
@@ -1866,14 +1917,18 @@ namespace ESportsClub.Editor
                     }));
                     Invoke(travel, "Show", career);
                     yield return null;
+                    Click("Open Career Menu");
+                    yield return null;
                     Click("Open Career Relationships");
                     Require(Shown("Career Relationships Empty") && !Shown("Career Contact 15") &&
                         !Shown("Travel to Career Contact") && (bool)Invoke(travel, "TryBack"),
                         "Do not show a visitor or a reward before establishing a relationship.");
                     yield return null;
-                    TravelTo("战队基地");
+                    foreach (var frame in TravelTo(13))
+                        yield return frame;
                     yield return null;
-                    TravelTo("选手宿舍");
+                    foreach (var frame in TravelTo(5))
+                        yield return frame;
                     yield return null;
                     Click(canvas.GetComponentsInChildren<Button>().Single(button =>
                         button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
@@ -1942,7 +1997,8 @@ namespace ESportsClub.Editor
                         "The original coach relationship must begin at level zero during the city arena visit.");
                     Invoke(travel, "Show", career);
                     yield return null;
-                    TravelTo("城市赛场");
+                    foreach (var frame in TravelTo(4))
+                        yield return frame;
                     yield return null;
                     var coach = canvas.GetComponentsInChildren<Button>().Single(button =>
                         button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
@@ -1971,6 +2027,8 @@ namespace ESportsClub.Editor
                         "The ordinary save must be able to visit the bookstore with the coach, advance the original choices and save level one.");
                     LegacyPlayerCareerJuneValidation.Reach(path, ref career, tuesday, "evening3:free");
                     Invoke(travel, "Show", career);
+                    yield return null;
+                    Click("Open Career Menu");
                     yield return null;
                     Click("Open Career Relationships");
                     yield return null;
@@ -2113,6 +2171,8 @@ namespace ESportsClub.Editor
                     string before = File.ReadAllText(path);
                     PlayerPrefs.SetInt(languageKey, 1);
                     Invoke(travel, "Show", career);
+                    yield return null;
+                    Click("Open Career Menu");
                     yield return null;
                     Click("Open Career Hero Catalog");
                     yield return null;
@@ -2291,6 +2351,8 @@ namespace ESportsClub.Editor
                         "Original high-rank relations must unlock their effects and sum all authored capacity, stress, and spirit awards.");
                     var persisted = File.ReadAllText(path);
                     Invoke(travel, "Show", career);
+                    yield return null;
+                    Click("Open Career Menu");
                     yield return null;
                     Click("Open Career Relationships");
                     var directoryView = Read<object>(Read<object>(travel, "catalog"), "relationships");

@@ -1923,3 +1923,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L038 · 天梯撤退和午间对白 · 2026-12-28
 
 敌方先手进攻后撤走时，旧界面会统一写成撤退判负。现按胜负回执区分「胜利（对方撤退）」与「撤退判负」，英文分别显示 Victory (enemy retreated) 和 Defeat (retreat)。沿用原有压力、精神和天梯分结算。4 月 10 日午间对白校验同时核对原始行、人物名替换以及英文台词，完成后复原输入语言。见[生涯战棋](unity6-career-chess-duty.md)。
+
+### L039 · 选手外出及状态 · 2026-12-28
+
+原版英文时钟的星期一被截成 Monda，网吧仍用中文，倒计时写作 5 After days。改用三字母星期、Training room、Internet café、Late-night bar 等本地化地点，区分 1 day left 和多日 days left。修正切换选手提示和状态资料中的位置、等级、英雄名及技能等级显示，检查倒计时和日期不重叠。见[外出实屏](unity6-career-exploration.md)。

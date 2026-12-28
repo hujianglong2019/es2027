@@ -43,6 +43,9 @@ namespace ESportsClub.Club
         private LegacyPlayerCareer career;
         private int selected;
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal bool ShowingRelationships => navigation != null && navigation.gameObject.activeSelf && !list.gameObject.activeSelf;
+        private Action openSettings;
+        internal void BindSettings(Action open) => openSettings = open;
 
         private readonly Action returnToPicker;
         private Combatants combatants;
@@ -321,8 +324,18 @@ namespace ESportsClub.Club
             back.transform.SetAsLastSibling();
             var tabs = navigation.Find("Buttons");
             tabs.GetComponent<HorizontalLayoutGroup>().enabled = true;
-            foreach (string child in new[] { "BtnL", "BtnR", "BtnSetting", "BtnMap" })
-                tabs.Find(child).gameObject.SetActive(false);
+            tabs.Find("BtnMap").gameObject.SetActive(false);
+            Bind(tabs.Find("BtnSetting"), () => openSettings?.Invoke());
+            Bind(tabs.Find("BtnL"), () =>
+            {
+                if (ShowingRelationships) SelectTab(false);
+                else { Hide(); team(false); }
+            });
+            Bind(tabs.Find("BtnR"), () =>
+            {
+                if (!ShowingRelationships) SelectTab(true);
+                else if (career.CanOpenFoodBag) { Hide(); bag(); }
+            });
             Bind(tabs.Find("BtnStatus"), () => { Hide(); team(true); });
             Bind(tabs.Find("BtnTeam"), () => { Hide(); team(false); });
             Bind(tabs.Find("BtnBag"), () => { Hide(); bag(); });
@@ -453,7 +466,10 @@ namespace ESportsClub.Club
             Set(tabs, "BtnStatus/Text", Localize("状态", "Status"));
             Set(tabs, "BtnTeam/Text", Localize("我的战队", "My team"));
             Set(tabs, "BtnBag/Text", Localize("背包", "Bag"));
-            Set(tabs, "BtnHeroPool/Text", Role(0));
+            tabs.Find("BtnSetting").gameObject.SetActive(openSettings != null);
+            Set(tabs, "BtnSetting/Text", Localize("设置", "Settings"));
+            tabs.Find("BtnBag").GetComponent<Button>().interactable = career.CanOpenFoodBag;
+            Set(tabs, "BtnHeroPool/Text", Localize("英雄", "Heroes"));
             Set(tabs, "BtnRelation/Text", Localize("关系", "Relationships"));
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)tabs);
             SelectTab(showRelationships);

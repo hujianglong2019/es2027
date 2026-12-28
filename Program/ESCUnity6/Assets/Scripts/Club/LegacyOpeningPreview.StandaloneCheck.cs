@@ -941,7 +941,7 @@ namespace ESportsClub.Club
             bool inspectSponsors = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkCupSponsors");
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
-            if (inspectSponsors || inspectManagement || inspectAdvice)
+            if (inspectSponsors || inspectManagement || inspectAdvice || phase is "FreeNoon" or "FreeEvening")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -949,8 +949,11 @@ namespace ESportsClub.Club
                 string language = LegacyTitleGameSettings.English ? "en" : "zh";
                 string file = $"{page}-{language}-{Screen.width}x{Screen.height}.png";
                 string path = Path.Combine(root, file);
+                // Repeating a phase must wait for this frame's file, not a capture from a previous run.
+                if (File.Exists(path))
+                    path = Path.Combine(root, Guid.NewGuid().ToString("N") + "-" + file);
                 ScreenCapture.CaptureScreenshot(path);
-                Debug.Log("Standalone sponsor screen: " + file);
+                Debug.Log("Standalone screen: " + Path.GetFileName(path));
                 return path;
             }
 
@@ -1167,7 +1170,9 @@ namespace ESportsClub.Club
                 }
             }
 
-            var run = phase.StartsWith("Preview-", StringComparison.Ordinal)
+            var run = phase is "FreeNoon" or "FreeEvening"
+                ? InspectExploration(phase, Press, ButtonFor, Snapshot, Require)
+                : phase.StartsWith("Preview-", StringComparison.Ordinal)
                 ? CheckPreview(phase, Press, Require) : Run();
             while (true)
             {

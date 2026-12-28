@@ -2,6 +2,12 @@
 
 2026-12-28　[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
+## 20:28 常规版
+
+[Windows 试玩压缩包](../Program/ESCUnity6/Builds/Preview-20261228-2028/ESportsClub-Preview-20261228-2028-Win64.zip) 解压后运行 `Win64/ESportsClub.exe`。相对 16:34 新增[选手战棋五职责及已备战旧档兼容](unity6-career-chess-duty.md)和[第一章外出、地点与状态菜单](unity6-career-exploration.md)。日历进入外出，Q 回地图，Esc 打开菜单。
+
+Teams、Visual、Release 共用 `ee7d2e1e458d1e51`。独立包通过外出中英双分辨率和午间晚间共八组操作。常规版干净解压核对 149 个文件，141,037,547 字节，压缩包 SHA-256 `cca2cbf94d1d66abb232941785e870b62d76f585c550d5972d7ff16666afe646`。整体回归尚未完成，未打试玩标签。
+
 ## 16:34 常规版
 
 [Windows 试玩压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1634/ESportsClub-Preview-20261228-1634-Win64.zip) 解压后运行 `Win64/ESportsClub.exe`。本版在 15:55 版上增加了[经理 MOBA 研发](unity6-moba-research-native.md)和[FPS 地图及技巧研发](unity6-fps-research-native.md)。包含原版四个 FPS 面板和两套模式的遗忘多选。尚未包含接下来处理的生涯战棋改动。
