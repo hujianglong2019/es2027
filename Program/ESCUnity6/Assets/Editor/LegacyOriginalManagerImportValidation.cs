@@ -80,10 +80,45 @@ namespace ESportsClub.Editor
                     current.CupPoints == (int)ReadRegionalCup(source, "cupPoints") &&
                     current.StartingLeagueId == (int)ReadRegionalCup(source, "competition"),
                     "Original team, money or registration changed during conversion.");
+                var training = ReadRegionalCup(current, "Training");
+                var injuries = ReadRegionalCup(current, "Injuries");
+                var relations = ReadRegionalCup(current, "TeamRelations");
+                Require((long)ReadRegionalCup(InvokeRegionalCup(training, "Capture", day), "throughTicks") == day.Ticks &&
+                    (long)ReadRegionalCup(InvokeRegionalCup(injuries, "Capture"), "openDayTicks") == day.Ticks &&
+                    (long)ReadRegionalCup(InvokeRegionalCup(relations, "Capture"), "throughTicks") == day.Ticks,
+                    "Do not repeat training, recovery or morale changes for days before the import.");
+                var lineup = (int[])ReadRegionalCup(source, "lineup");
                 for (int i = 0; i < players.Count; i++)
                 {
                     var player = players[i];
-                    var row = squad[i];
+                    var row = squad[lineup[i]];
+                    var state = ReadRegionalCup(row, "development");
+                    var health = InvokeRegionalCup(injuries, "GetHealth", player.Id);
+                    Require((float)ReadRegionalCup(health, "Mental") == (float)ReadRegionalCup(state, "mental") &&
+                        (float)ReadRegionalCup(health, "Physical") == (float)ReadRegionalCup(state, "physical") &&
+                        (float)InvokeRegionalCup(relations, "GetBaseMorale", player.Id) == (float)ReadRegionalCup(state, "morale"),
+                        "Original physical condition, mental condition or base morale changed.");
+                    int period = 0;
+                    foreach (string label in new[] { "week", "month", "year" })
+                    {
+                        var dataPoint = InvokeRegionalCup(training, "BenchmarkFor", player, period++);
+                        Require(((float[])ReadRegionalCup(dataPoint, "values")).SequenceEqual((float[])ReadRegionalCup(state, label)),
+                            "Lost the original training comparison for " + label);
+                    }
+                    var stored = RegionalCupItems(ReadRegionalCup(ReadRegionalCup(current, "OriginalManager"), "squad"))
+                        .ElementAt(lineup[i]);
+                    var snapshot = ReadRegionalCup(stored, "development");
+                    var amounts = RegionalCupItems(ReadRegionalCup(snapshot, "understanding"))
+                        .ToDictionary(value => (int)ReadRegionalCup(value, "target"), value => (int)ReadRegionalCup(value, "amount"));
+                    foreach (var value in RegionalCupItems(ReadRegionalCup(state, "understanding")))
+                    {
+                        int target = (int)ReadRegionalCup(value, "target"), amount = (int)ReadRegionalCup(value, "amount");
+                        bool active = target < 0 || (bool)InvokeRegionalCup(ReadRegionalCup(current, "DevelopmentRules"),
+                            "ContainsChampion", target);
+                        Require(amounts[target] == amount && (int)InvokeRegionalCup(ReadRegionalCup(current, "Communication"),
+                            "HeroUnderstanding", player.Id, target) == (active ? amount : 0),
+                            "A hero or position understanding amount changed.");
+                    }
                     var contract = RegionalCupItems(ReadRegionalCup(row, "contracts")).Last();
                     Require(player.Draft.Abilities.SequenceEqual(((float[])ReadRegionalCup(row, "abilities")).Take(5)) &&
                         player.Draft.Endurance == (int)ReadRegionalCup(row, "endurance") &&

@@ -76,19 +76,27 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningPreview
     {
-        private void CheckDisplayedMatchMail()
+        private void CheckDisplayedMatchMail(bool writing)
         {
             var opened = GetComponentInChildren<LegacyOpeningMailbox>()?.DisplayedMatch;
-            var original = save.Load().matchMail;
-            var current = league.MatchMail.Visible(home.CurrentDate).ToDictionary(n => n.Key);
-            var changes = original.Where(old => current.TryGetValue(old.Key, out var mail) && mail.read != old.read).ToList();
-            if (opened == null || !opened.read || changes.Count != 1 || changes[0].Key != opened.Key ||
-                changes[0].acknowledged != opened.acknowledged)
-                throw new InvalidOperationException("An unseen match mail changed or the visible result was not read.");
-            Debug.Log($"Standalone visible FPS mail season={opened.seasonId} match={opened.matchId} acknowledged={opened.acknowledged}.");
+            var original = save.Load();
+            var current = league.MatchMail.Capture().ToDictionary(n => n.Key);
+            // Pending results take priority over the newer retirement report. Reopening must be idempotent.
+            if (opened == null || opened.seasonId != 2025001011 || opened.matchId != 126 ||
+                opened.type != LegacyOpeningSettings.EmailType.MatchResult || !opened.read || !opened.Pending ||
+                original.matchMail.Length != current.Count || current.Count != 398 ||
+                original.matchMail.Single(old => old.Key == opened.Key).read != !writing)
+                throw new InvalidOperationException("The archived pending FPS result must open on both loads.");
+            foreach (var old in original.matchMail)
+                if (!current.TryGetValue(old.Key, out var mail) || mail.acknowledged != old.acknowledged ||
+                    mail.read != (old.read || old.Key == opened.Key))
+                    throw new InvalidOperationException("Unexpected read or confirmation change in a match letter.");
+            if (league.RetirementReports.OrderBy(report => report.Day).Last().Read)
+                throw new InvalidOperationException("The unopened retirement report was marked read.");
+            Debug.Log($"Standalone visible FPS mail season={opened.seasonId} match={opened.matchId} " +
+                $"acknowledged={opened.acknowledged} firstRead={writing} checked={current.Count}.");
         }
 
-        // Only dispatch to the first raycast hit. A covered control must fail the test.
         private static void ClickStandalone(Button button)
         {
             Canvas.ForceUpdateCanvases();

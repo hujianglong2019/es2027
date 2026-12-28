@@ -39,6 +39,7 @@ namespace ESportsClub.Club
             public float[] relationValues;
             public Contract[] contracts;
             public Skill[] skills;
+            public Development development;
         }
 
         public string originalCopyId, project, clubName, manager, badge, nation, region;
@@ -202,6 +203,7 @@ namespace ESportsClub.Club
                 credit = preview.Credit, cupPoints = preview.CupPoints, hasCredit = preview.HasFinanceStatus,
                 squad = players.Select(id => ReadPlayer(entries[id], teamId)).ToArray()
             };
+            state.ReadDevelopment(game, entries);
             state.ReadSeason(game, team, seasons[^1]);
             state.ReadAdministration(game, preview.PlayerClubId);
             state.ReadClubCalendar(game, seasons[^1], opening.Integer("gameType"));

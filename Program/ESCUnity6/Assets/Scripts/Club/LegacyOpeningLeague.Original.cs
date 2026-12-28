@@ -87,10 +87,13 @@ namespace ESportsClub.Club
             var growth = new Roster.Growth(player.experienceLimit, player.maximum, player.personality, player.patience,
                 player.attitude, player.conversation, player.claims, player.traits, goals);
             string[] roles = { "", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
-            var skills = player.skills.Select(item => new Roster.HeroSkill(DevelopmentRules.LaneSkill(item.effect).Type,
+            // An older roster can reference a different champion catalog. Keep inactive records in the
+            // original snapshot, never grant another hero the skill or bind an absent icon in the draft.
+            var supported = player.skills.Where(item => item.hero == 0 || DevelopmentRules.ContainsChampion(item.hero)).ToArray();
+            var skills = supported.Select(item => new Roster.HeroSkill(DevelopmentRules.LaneSkill(item.effect).Type,
                 item.stars, item.effect, item.hero, roles[item.character], item.hidden)).ToArray();
             var specialization = new Roster.Specialization(skills, player.capacity,
-                player.skills.Sum(item => DevelopmentRules.Cost(item.stars, item.hero != 0)), player.styles, player.aging);
+                supported.Sum(item => DevelopmentRules.Cost(item.stars, item.hero != 0)), player.styles, player.aging);
             // EMTeamMember.abilityNew migrates the first five values of the pre-skill FPS vector.
             var abilities = player.abilities.Take(5).ToArray();
             return new Roster.Starter(identity, player.template, player.positions, abilities, player.potential,

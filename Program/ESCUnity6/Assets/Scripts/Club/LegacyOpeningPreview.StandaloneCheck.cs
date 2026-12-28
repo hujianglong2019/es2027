@@ -343,9 +343,10 @@ namespace ESportsClub.Club
                     while (loadingProfile) yield return null;
                     Require(home != null && save != null && league != null, "The manager profile failed to load.");
                     yield return null;
+                    if (parts[0] == "FPS")
+                        CheckDisplayedMatchMail(writing);
                     if (phase == "FPS-reload")
                     {
-                        CheckDisplayedMatchMail();
                         string folder = Path.Combine(Application.dataPath, "..");
                         LegacyMirageValidation.CheckArchived(File.ReadAllText(Path.Combine(folder, "Samples", "mirage-v1.json")),
                             Path.Combine(folder, "..", "mirage-frames.txt"));
@@ -417,7 +418,10 @@ namespace ESportsClub.Club
                     Require(JsonUtility.ToJson(saved.financeLedger) == JsonUtility.ToJson(current.financeLedger),
                         "Save As changed the finance ledger.");
                     if (parts[0] == "FPS")
-                        Require(saved.fpsResults.Length == 398 && saved.fpsResults.Select(row => JsonUtility.ToJson(row))
+                        Require(saved.matchMail.Length == 398 && saved.matchMail.Select(row => (row.Key, row.read, row.acknowledged))
+                            .SequenceEqual(league.MatchMail.Capture().Select(row => (row.Key, row.read, row.acknowledged))) &&
+                            !saved.retirementReports.OrderBy(report => report.dayTicks).Last().read &&
+                            saved.fpsResults.Length == 398 && saved.fpsResults.Select(row => JsonUtility.ToJson(row))
                             .SequenceEqual(current.fpsResults.Select(row => JsonUtility.ToJson(row))),
                             "Saving changed the historical FPS results.");
                     Debug.Log($"Standalone manager {club} {home.CurrentDate:yyyy-MM-dd} days={saved.days} seed={saved.gameSeed} slot={save.FileName}.");

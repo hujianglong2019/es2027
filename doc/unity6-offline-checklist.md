@@ -175,6 +175,8 @@
 | 12 月 28 日 12:31 | A01、A11、A12、A16、A17 | 53e6128064c422bc 通过 ManagerImport。2017 年 MOBA 和 FPS 两份原档保留在岗职员、合同、友谊赛和报名，独立槽接续后分别完成 2 月 9 日三场杯赛、2 月 3 日一场联赛，再读档无重复。 | [接续范围](unity6-original-import.md)。当前仅部分恢复，2018 年跨级别档仍为预览。 |
 | 12 月 28 日 13:06 | A10 | c139be1a30b9398d 通过 Career2024。44 场常规赛、748 场 AI 比赛、两次附加赛、世界赛资格及 2025 年元旦存读档。跨年测试按退役或离队后的缺口签约补员。 | 其余年份和连续实玩仍需分别检查。 |
 | 12 月 28 日 13:06 | A01、A11、A15、A17、UI33 | d3af4821510f4126 通过 CupMail、CityCupRegistration。acfdccbf4a880086 通过 ManagerImport、CupSponsorBusiness、LeagueSponsorBusiness。1f1289bceed644bc 通过双语 CupMail，见[画面和复查条件](unity6-ui-restoration.md#2026-12-28-杯赛邮件)。 | 导入分组见[旧档转换](unity6-original-import.md)。桌面点击和同版集中回归待验。UI07、UI10 按已接入的原版子面板同步为局部。 |
+| 12 月 28 日 13:20 | A05、A08、A15、A16、A18 | 1f1289bceed644bc 常规 Win64 包解压复核 149 个文件，37b889faf89eedc8 在修订检查后 18 次启动通过，88 张画面。d3af4821510f4126 的 LeagueSponsorMail 也通过。 | [包和核验范围](unity6-dec28-preview.md)。原版画面对照、常规版同版操作和集中回归待验。 |
+| 12 月 28 日 13:21 | A01、A13、A14 | b53b3126f03b59fb 通过 ManagerImport，两份旧经理档恢复身心状态、基础士气、训练周月年对照值和可用理解点。已接续一场 FPS 和三场 MOBA 再读档。 | [旧档边界](unity6-original-import.md)。2018 年版本的重建和核对未完成。 |
 
 ## 其他专项和验收口径
 

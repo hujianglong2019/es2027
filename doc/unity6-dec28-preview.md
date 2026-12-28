@@ -1,8 +1,33 @@
 # 12 月 28 日 Win64 离线预览
 
-2026-12-28 10:55，Unity 6000.3.30f1，`development/unity6-jun24`。从本机 Unity6 工作树同步到独立工程构建。此版可用于试玩。新建存档，保留原档和旧版程序。当前未打新试玩标签。[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
+2026-12-28　[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
-## 常规版
+## 13:08 常规版
+
+本机 [Win64 压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1308/ESportsClub-Preview-20261228-1308-Win64.zip) 是本地构建产物，不随源码入库。基于 `9fa52cf`，Unity 6000.3.30f1，源码快照 `1f1289bceed644bc`。新建空目录，解压保留数据目录，从 `Win64/ESportsClub.exe` 启动。建议另开存档。此包含 2017 春季经理档初版接续、杯赛抽签及开赛和闭幕邮件，后续的身心状态与理解点修订需新包。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `Win64/ESportsClub.exe` | `b7243301fa0a434d866d45774687187fd730bdcd553609920db3d5c2bab42f50` |
+| `Win64/ESportsClub_Data/Managed/Assembly-CSharp.dll` | `22a504a83591d69bb23add0c685dd84ef747e8fe1809b295fe6323a3cbbc06c4` |
+| `Win64.sha256` | `967bec2a711570fc0e4390d9de8e5d377b28ecab205022d774daa9311894a3db` |
+| `ESportsClub-Preview-20261228-1308-Win64.zip` | `2dc9fe7d3065d0d991e079cdcc78c0cc6b66e24edb33093dad06bba253d46f2b` |
+
+压缩包 117,340,552 字节。重新解到空目录后，149 个文件的路径、长度和 SHA-256 均吻合，共 442,097,031 字节。
+
+### 隔离桌面检查
+
+本机证据在 `Program/ESCUnity6/Builds/Session-20261226/Review-28-1314/Standalone/`，`steps.txt` 记录 18 次独立进程通过，`Screens/` 有 88 张页面原图。两份源码清单共 3,537 项，检查版 `37b889faf89eedc8` 仅改了两个在常规版排除的检查入口。检查版使用专用存档目录，不改玩家的常规存档。
+
+- MOBA 独立保存，重开后实际点击赞助、报价、教练、队伍编辑、交流、团建、职员、转会、球探和日历等 22 屏。简中、英文各测 1280×720 和 1920×1080。
+- 先前 `Review-28-1308` 在 FPS 第二次读取时中断，保留了失败证据。更新后的日历会优先展示阻塞进度的赛果。检查现在核对首次展示、另存、重开时 398 封比赛信的已读和确认状态，确保 126 号赛果只改变一次、退役报告保持未读。另验 Mirage 旧录像和 Train V3 的 4,973 步、六处落点及三类特效。
+- 选手生涯保存、重开、薪资、直播、落败、重试、决赛胜出、冠军结算、回退、新开、继续和退出通过。
+
+检查结果仅适用于上述路径。仍需常规包同版实测、与原版画面对比及同版集中回归。尚未打新试玩标签。
+
+## 10:55 历史版本
+
+2026-12-28 10:55，Unity 6000.3.30f1，`development/unity6-jun24`。从本机 Unity6 工作树同步到独立工程构建。此版可用于试玩。新建存档，保留原档和旧版程序。当前未打新试玩标签。[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
 本机目录 `Program/ESCUnity6/Builds/Preview-20261228-1055/`。从 `Win64/ESportsClub.exe` 启动，也可将压缩包解压到独立空目录后运行同名程序。保留同级数据目录。源码快照 `90fe44960337b074`。清单覆盖 149 个文件，合计 441,799,095 字节。压缩包已重新解压比对文件集合、大小和 SHA-256。
 

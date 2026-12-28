@@ -83,6 +83,7 @@ namespace ESportsClub.Club
                         .Select(cup => cup.Id).ToArray()
                 }).ToArray();
             CupRegistration.Restore(registrations, day);
+            StartOriginalDevelopment(day);
             StartOriginalSponsors(day);
             StartOriginalCorrespondence(day);
         }
@@ -135,6 +136,7 @@ namespace ESportsClub.Club
             Communication.Restore(new LegacyOpeningCommunication.Saved
             {
                 latestDay = day.Ticks, week = source.week, tradeWeekday = source.tradeDay, trainingWeekday = source.trainingDay,
+                understanding = OriginalUnderstanding(),
                 offers = source.training.Select((invite, index) =>
                 {
                     if (invite.status != 0 || invite.days is < 1 or > 30)
