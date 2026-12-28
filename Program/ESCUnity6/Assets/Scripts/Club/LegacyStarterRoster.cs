@@ -20,7 +20,7 @@ namespace ESportsClub.Club
             {
             }
 
-            private Identity(string firstName, string lastName, string nickname, string name, string figure,
+            internal Identity(string firstName, string lastName, string nickname, string name, string figure,
                 string customFigure, string nation, string region, DateTime birthDate)
             {
                 FirstName = firstName;

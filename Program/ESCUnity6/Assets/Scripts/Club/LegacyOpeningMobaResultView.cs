@@ -360,12 +360,16 @@ namespace ESportsClub.Club
             int seconds = result.FinishedTick * LegacyMobaMatchClock.SecondsPerTick;
             string matchType = result.Fixture.IsCup ? league.GetCupMatchLabels(result.Fixture).Round :
                 result.Fixture.IsPromotionPlayoff ? result.Fixture.PlayoffName : result.Fixture.IsFriendly ? Localize("友谊赛", "Friendly") : Localize("联赛", "League");
-            string reason = result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed ? Localize("基地摧毁", "Nexus destroyed") : Localize("时间结束", "Time limit");
+            bool imported = result.Reason == LegacyMobaMatchClock.EndReason.OriginalRecord;
+            string reason = imported ? Localize("原版战绩", "Original result") :
+                result.Reason == LegacyMobaMatchClock.EndReason.NexusDestroyed ? Localize("基地摧毁", "Nexus destroyed") : Localize("时间结束", "Time limit");
             string game = isSeries ? Localize($" 第 {result.GameNumber} 局", $" Game {result.GameNumber}") : string.Empty;
             details.text = FormattableString.Invariant(
                 $"{FormatDate(result.Fixture.Date)}   ·   {matchType} BO{result.Fixture.BestOf}{game}   ·   {seconds / 60:00}:{seconds % 60:00}   ·   {reason}");
-            teamTotals[0].text = FormatTotals(result.Player);
-            teamTotals[1].text = FormatTotals(result.Opponent);
+            string Totals(LegacyOpeningMobaResult.TeamTotals team) => imported
+                ? Localize($"击杀 {team.Kills}", $"Kills {team.Kills}") : FormatTotals(team);
+            teamTotals[0].text = Totals(result.Player);
+            teamTotals[1].text = Totals(result.Opponent);
 
             bool hasPlayers = result.Statistics != null;
             moraleToggle.gameObject.SetActive(games[^1].MatchMorale.Length > 0);

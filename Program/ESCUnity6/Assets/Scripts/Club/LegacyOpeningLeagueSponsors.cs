@@ -203,8 +203,17 @@ namespace ESportsClub.Club
 
         private float FinanceWeight => Original.Value.Difficulty[(int)config.FinanceLevel];
 
-        private Entry? SigningOn(DateTime day) => entries.LastOrDefault(entry =>
-            entry.kind == Funding.Signing && entry.dayTicks <= day.Date.Ticks) is { contract: > 0 } entry ? entry : null;
+        private Entry? SigningOn(DateTime day)
+        {
+            if (entries.LastOrDefault(item => item.kind == Funding.Signing && item.dayTicks <= day.Date.Ticks)
+                is { contract: > 0 } entry)
+                return entry;
+            // The original signing fee is already included in the imported opening balance.
+            if (league.OriginalManager is { sponsor: > 0 } source && source.signedOn <= day.Date.Ticks)
+                return new Entry { kind = Funding.Signing, contract = source.sponsor, dayTicks = source.signedOn,
+                    paid = true, mailRead = true };
+            return null;
+        }
 
         private static DateTime Expires(Entry entry) =>
             new DateTime(entry.dayTicks).AddMonths(Original.Value.Contracts[entry.contract].Months);

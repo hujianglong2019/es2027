@@ -7,7 +7,7 @@ namespace ESportsClub.Simulation
         internal const int FastSimulationLimitSeconds = 3600;
         private const int PacedSimulationLimitSeconds = 7200;
 
-        public enum EndReason { NexusDestroyed, TimeLimit }
+        public enum EndReason { NexusDestroyed, TimeLimit, OriginalRecord }
 
         public readonly struct Finish
         {

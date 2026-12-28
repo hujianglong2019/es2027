@@ -407,6 +407,9 @@ namespace ESportsClub.Club
         {
             if (index == 0)
                 return true;
+            if (OriginalManager != null && day.Date.Ticks >= OriginalManager.day &&
+                ((role == Role.Coach ? OriginalManager.coachPositions : OriginalManager.analystPositions) & (1 << index)) != 0)
+                return true;
             if (role == Role.Coach)
                 return index == 1 && openingCups.Values.Any(cup => cup.Entered && cup.IsCityCup &&
                     cup.LastDay.Date <= day.Date && cup.FinalRank() == 1);

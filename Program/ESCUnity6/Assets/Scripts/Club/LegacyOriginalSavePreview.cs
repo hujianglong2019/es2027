@@ -1293,7 +1293,7 @@ namespace ESportsClub.Club
                 ids.NumberFields.Add(list, name);
         }
 
-        private static string OriginalNation(int id) => (uint)id < NationCodes.Length ? NationCodes[id] :
+        internal static string OriginalNation(int id) => (uint)id < NationCodes.Length ? NationCodes[id] :
             throw new InvalidDataException("Unknown original nation.");
 
         private static string OriginalGame(int id) => id switch

@@ -603,7 +603,7 @@ namespace ESportsClub.Club
         }
 
         internal SavedFpsMatch[] CaptureFpsMatches(DateTime day) => AllFpsGames()
-            .Where(result => result.Fixture.Date.Date <= day.Date).OrderBy(result => result.Fixture.Date)
+            .Where(result => result.MapId != 0 && result.Fixture.Date.Date <= day.Date).OrderBy(result => result.Fixture.Date)
             .ThenBy(result => result.Fixture.SeasonId).ThenBy(result => result.Fixture.MatchId).ThenBy(result => result.GameNumber)
             .Select(result => new SavedFpsMatch(result,
                 result.Fixture.BestOf > 1 && result.GameNumber == 1 ? fpsSeries[result.Fixture].Maps : null)).ToArray();

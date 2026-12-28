@@ -230,7 +230,7 @@ namespace ESportsClub.Club
         public LegacyOpeningStaff.IdentityEdit Secretary { get; private set; } =
             new(0, LegacyOpeningStaff.Role.Secretary, DefaultSecretaryName, "NONE", "secretary_1.png");
         public DateTime OpeningDate => LegacyOpeningConfig.StartDate;
-        public long InitialFunds => config.InitialFunds;
+        public long InitialFunds => OriginalManager?.funds ?? config.InitialFunds;
         public long Balance { get; private set; }
         private LegacyOpeningConstruction construction;
         internal LegacyOpeningConstruction Construction => construction ??= new LegacyOpeningConstruction(this);
@@ -258,12 +258,12 @@ namespace ESportsClub.Club
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
             CoachesOn(staffPayDate).Concat(ObserversOn(staffPayDate)).Sum(staff => staff.MonthlySalary);
         private DateTime staffPayDate = LegacyOpeningConfig.StartDate;
-        public int InitialCredit => config.InitialCredit;
+        public int InitialCredit => OriginalManager is { hasCredit: true } ? OriginalManager.credit : config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;
         public int StartingLeagueId => openingConfig.LeagueId;
         internal bool StartsInHigherLeague => openingCompanion != null;
         private LeagueTeam[] OpeningSlots => openingCompanion?.Teams ?? slots;
-        private ref LeagueTeam PlayerSlot => ref OpeningSlots[openingConfig.PlayerSlotIndex];
+        private ref LeagueTeam PlayerSlot => ref OpeningSlots[ActivePlayerSlot];
         public LegacyOpeningConfig.Game GameType => config.GameType;
         internal LegacyOpeningConfig.Finance FinanceLevel => config.FinanceLevel;
         internal LegacyOpeningScouting Scouting => scouting ??= new LegacyOpeningScouting(this, config.Scouting, gameSeed);
@@ -549,13 +549,15 @@ namespace ESportsClub.Club
         {
             RequireStage(OpeningStage.TeamSetup);
             var lineup = MakePlayerTeam(confirmed: true);
-            var friendlyFixtures = BuildWelcomeFriendlies(lineup.Id);
+            var friendlyFixtures = AlignOriginalFriendlies(BuildWelcomeFriendlies(lineup.Id));
             firstPlayerFixtureByDay = IndexPlayerFixtures(RegularFixtures, lineup.OriginalSlotClubId, friendlyFixtures);
             PlayerSlot = lineup;
             FriendlyFixtures = friendlyFixtures;
-            if (Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
+            if (OriginalManager == null && Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
                 WelcomeMail = new WelcomeLetter(OpeningDate);
             Stage = OpeningStage.Confirmed;
+            if (OriginalManager != null)
+                ApplyOriginalTeam();
         }
 
         internal Save.Checkpoint CaptureCheckpoint(DateTime day)
@@ -872,7 +874,7 @@ namespace ESportsClub.Club
                     openingConfig.Contracts.CreatePlayer(draft, OpeningDate), 5, personalities[i], claims, relations);
             }
             // The original reuses the AI team object and replaces its members, not its tactics or preferences.
-            playerMobaTactics ??= CreateMobaTactics(openingConfig, openingConfig.PlayerSlot, members.Length);
+            playerMobaTactics ??= CreateMobaTactics(openingConfig, openingConfig.ClubSlots[ActivePlayerSlot], members.Length);
             return new LeagueTeam(replacedTeam.Id, PlayerClubId, replacedTeam.OriginalSlotClubId, PlayerClub.Name,
                 PlayerClub.BadgeFigure, PlayerClub.Nation, PlayerClub.Region, members, playerMobaTactics);
         }

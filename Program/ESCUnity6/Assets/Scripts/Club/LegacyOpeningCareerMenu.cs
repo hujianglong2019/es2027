@@ -30,7 +30,7 @@ namespace ESportsClub.Club
         private Func<Entry, bool> deleteEntry;
         private UnityAction browseDirectory;
         private Func<Entry> latestRecovery;
-        private Action<string, string> importStory;
+        private Action<string, string> importStory, importManager;
         private Func<string[]> originalCopies = () => Array.Empty<string>();
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
@@ -117,6 +117,8 @@ namespace ESportsClub.Club
             browseDirectory = browse;
         }
 
+        internal void BindManagerImport(Action<string, string> import) => importManager = import;
+
         internal void BindStoryImport(Action<string, string> import) => importStory = import;
 
         internal void BindOriginalCopies(Func<string[]> copies) => originalCopies = copies;
@@ -162,7 +164,7 @@ namespace ESportsClub.Club
                 entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null,
                 deleteEntry == null ? null : () => deleteEntry(entry), automatic: entry.Automatic,
                 pendingTacticsGame: entry.PendingTacticsGame))
-                .Concat(originalCopies().Select(path => LegacyOpeningTitleSaves.OriginalSlot(path, importStory))).ToArray();
+                .Concat(originalCopies().Select(path => LegacyOpeningTitleSaves.ReadOriginalSlot(path, importStory, importManager))).ToArray();
         }
 
         private void Select(Page next, bool animate = true)

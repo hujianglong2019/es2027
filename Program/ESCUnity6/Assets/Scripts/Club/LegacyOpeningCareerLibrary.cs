@@ -38,6 +38,41 @@ namespace ESportsClub.Club
 
         internal string[] OriginalCopies() => LegacyOriginalSavePreview.Copies(directory);
 
+        internal string ImportManager(string path, string fingerprint)
+        {
+            string folder = Path.GetFullPath(Path.Combine(directory, "OriginalCopies"));
+            string file = Path.GetFullPath(path);
+            if (!string.Equals(Path.GetDirectoryName(file), folder, StringComparison.OrdinalIgnoreCase) ||
+                (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0 ||
+                (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0 ||
+                !LegacyOriginalManager.TryRead(file, out var source) || source.originalCopyId != fingerprint)
+                throw new InvalidDataException("The selected original manager copy has changed.");
+            string name = Prefix + fingerprint.Substring(0, 32) + Extension;
+            string destination = Path.Combine(directory, name);
+            if (File.Exists(destination) && (File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Expected a local manager slot.");
+            var slot = Open(name);
+            var previous = slot.Load();
+            if (previous != null)
+            {
+                if (previous.originalManager?.originalCopyId != fingerprint)
+                    throw new InvalidDataException("Another career already occupies the import slot.");
+                return name;
+            }
+            var league = LegacyOpeningLeague.FromOriginal(source);
+            var day = new DateTime(source.day);
+            var checkpoint = league.CaptureCheckpoint(day);
+            // Reject a conversion that the ordinary title loader could not resume.
+            var restored = UnityEngine.JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(
+                UnityEngine.JsonUtility.ToJson(checkpoint)).Restore();
+            if (restored.Day != day || restored.League.Balance != league.Balance ||
+                restored.League.CupPoints != league.CupPoints || restored.League.StartingLeagueId != league.StartingLeagueId ||
+                restored.League.OriginalManager?.originalCopyId != fingerprint)
+                throw new InvalidDataException("The imported manager checkpoint did not round-trip.");
+            slot.WriteNamed(checkpoint, source.clubName + " · " + day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+            return name;
+        }
+
         internal LegacyOpeningSave NewSlot() =>
             Open(Prefix + Guid.NewGuid().ToString("N") + Extension);
 

@@ -110,25 +110,57 @@ namespace ESportsClub.Club
 
             Skills = DrawPool(random, candidate.Skills, candidate.SkillCount);
             Functions = DrawPool(random, candidate.Functions, candidate.FunctionCount);
-            TrainingPlans = coachOptions == null ? Array.Empty<LegacyOpeningCoachOptions.TrainingPlan>() :
-                Array.AsReadOnly(Skills.Select(id => coachOptions.Training[id]).ToArray());
-            TeamActivities = coachOptions == null || coachOptions.Activities.Count == 0 ? Array.Empty<LegacyOpeningCoachOptions.TeamActivity>() :
-                Array.AsReadOnly(Functions.Select(id => coachOptions.Activities[id]).ToArray());
-            if (scoutingCompetitions == null)
-                ScoutingAreas = Array.Empty<ScoutingArea>();
-            else
-            {
-                if (Skills.Count != Functions.Count || Skills.Any(level => level < 1 || level > 3))
-                    throw new InvalidDataException($"Observer {Id} has invalid scouting function and expertise pairs.");
-                ScoutingAreas = Array.AsReadOnly(Functions.Select((function, i) =>
-                    new ScoutingArea(scoutingCompetitions[function], Skills[i])).ToArray());
-            }
+            (TrainingPlans, TeamActivities, ScoutingAreas) = ResolveOptions(scoutingCompetitions, coachOptions);
             Patience = DrawInclusive(random, candidate.Patience);
             TeamClaims = Array.AsReadOnly(Pick(random, candidate.TeamClaims));
             ContractAttitude = Pick(random, candidate.Attitudes);
             ConversationPoolId = Pick(random, candidate.Conversations);
             Value = DrawInclusive(random, candidate.Value);
             Salary = DrawInclusive(random, candidate.Salary);
+        }
+
+        private LegacyOpeningStaff(LegacyOriginalManager.Employee employee,
+            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon, string NameChinese)> scoutingCompetitions,
+            LegacyOpeningCoachOptions.Catalog coachOptions)
+        {
+            Id = employee.id;
+            Name = employee.name;
+            Portrait = employee.portrait;
+            Nation = LegacyOriginalSavePreview.OriginalNation(employee.nation);
+            Region = employee.region;
+            BirthDate = new DateTime(employee.birth);
+            Abilities = Array.AsReadOnly(employee.abilities);
+            Skills = Array.AsReadOnly(employee.skills);
+            Functions = Array.AsReadOnly(employee.functions);
+            TeamClaims = Array.AsReadOnly(employee.claims);
+            Patience = employee.patience;
+            ContractAttitude = employee.attitude;
+            ConversationPoolId = employee.conversation;
+            Salary = employee.salary;
+            Value = employee.value;
+            (TrainingPlans, TeamActivities, ScoutingAreas) = ResolveOptions(scoutingCompetitions, coachOptions);
+        }
+
+        private (IReadOnlyList<LegacyOpeningCoachOptions.TrainingPlan>, IReadOnlyList<LegacyOpeningCoachOptions.TeamActivity>,
+            IReadOnlyList<ScoutingArea>) ResolveOptions(
+            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon, string NameChinese)> scoutingCompetitions,
+            LegacyOpeningCoachOptions.Catalog coachOptions)
+        {
+            IReadOnlyList<LegacyOpeningCoachOptions.TrainingPlan> training = coachOptions == null ? Array.Empty<LegacyOpeningCoachOptions.TrainingPlan>() :
+                Array.AsReadOnly(Skills.Select(id => coachOptions.Training[id]).ToArray());
+            IReadOnlyList<LegacyOpeningCoachOptions.TeamActivity> activities = coachOptions == null || coachOptions.Activities.Count == 0 ? Array.Empty<LegacyOpeningCoachOptions.TeamActivity>() :
+                Array.AsReadOnly(Functions.Select(id => coachOptions.Activities[id]).ToArray());
+            IReadOnlyList<ScoutingArea> scouting;
+            if (scoutingCompetitions == null)
+                scouting = Array.Empty<ScoutingArea>();
+            else
+            {
+                if (Skills.Count != Functions.Count || Skills.Any(level => level < 1 || level > 3))
+                    throw new InvalidDataException($"Observer {Id} has invalid scouting function and expertise pairs.");
+                scouting = Array.AsReadOnly(Functions.Select((function, i) =>
+                    new ScoutingArea(scoutingCompetitions[function], Skills[i])).ToArray());
+            }
+            return (training, activities, scouting);
         }
 
         private static int DrawInclusive(Random random, (int Min, int Max) range) => Next(random, range.Min, range.Max + 1);
@@ -287,6 +319,15 @@ namespace ESportsClub.Club
                     new LegacyOpeningStaff(candidate, nations, new Random(gameRandom.Next()),
                         isObserver ? scoutingCompetitions : null, isObserver ? null : coachOptions)).ToArray();
                 return (GeneratePool(coaches, false), GeneratePool(observers, true));
+            }
+
+            internal LegacyOpeningStaff RestoreOriginal(LegacyOriginalManager.Employee employee)
+            {
+                bool observer = employee.type == 2;
+                if (!recruits.TryGetValue(employee.id, out var entry) || entry.Observer != observer ||
+                    employee.abilities?.Length != (observer ? 2 : 5) || employee.abilities.Any(value => !float.IsFinite(value)))
+                    throw new InvalidDataException("Unknown original staff member.");
+                return new LegacyOpeningStaff(employee, observer ? scoutingCompetitions : null, observer ? null : coachOptions);
             }
 
             internal LegacyOpeningStaff GenerateRecruit(int id, int seed)

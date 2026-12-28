@@ -174,6 +174,7 @@ namespace ESportsClub.Club
                 () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle));
             careerMenu.BindFileManagement(ReadCareerEntries, DeleteCareerSlot, BrowseCareerDirectory);
             careerMenu.BindOriginalCopies(careerLibrary.OriginalCopies);
+            careerMenu.BindManagerImport(ImportManagerCopy);
             careerMenu.BindStoryImport((path, identity) =>
                 OpenFromStoryTitle(() => playerCareer.ImportStoryCopy(path, identity)));
             if (useOriginalEntry)
@@ -213,6 +214,31 @@ namespace ESportsClub.Club
             {
                 return false;
             }
+        }
+
+        private void ImportManagerCopy(string path, string fingerprint)
+        {
+            bool Resume(Action<float> progress)
+            {
+                try
+                {
+                    string fileName = careerLibrary.ImportManager(path, fingerprint);
+                    return RestoreCareer(fileName, progress);
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                    or InvalidOperationException or ArgumentException or NotSupportedException or OverflowException
+                    or IndexOutOfRangeException or KeyNotFoundException)
+                {
+                    ShowCareerMenu(LegacyTitleGameSettings.English
+                        ? "Cannot resume this copy. Check the original file and the destination slot."
+                        : "无法接续此副本，请检查原文件和目标存档。");
+                    return false;
+                }
+            }
+            if (useOriginalEntry)
+                StartCoroutine(LoadManager(Resume));
+            else
+                Resume(null);
         }
 
         private void LoadCareer(string fileName)

@@ -67,7 +67,8 @@ namespace ESportsClub.Club
                 (project.state == State.Ready || project.DueOn >= day.Date.AddDays(-30)))
             : Enumerable.Empty<Project>();
 
-        internal static string MapName(int mapId) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+        internal static string MapName(int mapId) => mapId == 0
+            ? LegacyTitleGameSettings.Localize("原档未记录地图", "Map not recorded") : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
             LegacyFpsBattlefield.GetMapDefinition(mapId).Name);
         private static bool ValidMap(int mapId) => LegacyFpsBattlefield.AvailableMaps.Any(map => map.MapId == mapId);
         private bool HasMember(int memberId) => league.AllPlayerMembers.Any(member => member.Id == memberId);

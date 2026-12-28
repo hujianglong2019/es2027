@@ -261,6 +261,7 @@ namespace ESportsClub.Club
             public LegacyOpeningLeague.ClubEdit[] rivalClubs;
             public int leagueId, gameSeed, unitySeed, days;
             public string game;
+            public LegacyOriginalManager originalManager;
             public int financeLevel;
             public bool hasMobaFinanceLevel;
             public LegacyOpeningLeague.SavedFpsMatch[] fpsResults;
@@ -664,6 +665,8 @@ namespace ESportsClub.Club
             {
                 var identity = new LegacyOpeningLeague.ClubIdentity(clubName, manager, badge, nation, region);
                 var league = new LegacyOpeningLeague(config, identity, gameSeed, unitySeed);
+                if (!string.IsNullOrEmpty(originalManager?.originalCopyId))
+                    league.BindOriginal(originalManager, league.OpeningDate.AddDays(days));
                 foreach (var step in setup)
                 {
                     switch (step.operation)
@@ -867,6 +870,7 @@ namespace ESportsClub.Club
             {
                 return new Checkpoint
                 {
+                    originalManager = league.OriginalManager,
                     game = nameof(Game.FPS), financeLevel = (int)league.FinanceLevel,
                     clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                     rivalClubs = league.CaptureClubEdits(),
@@ -942,6 +946,7 @@ namespace ESportsClub.Club
 
             return new Checkpoint
             {
+                originalManager = league.OriginalManager,
                 financeLevel = (int)league.FinanceLevel, hasMobaFinanceLevel = true,
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                 rivalClubs = league.CaptureClubEdits(),
@@ -990,8 +995,11 @@ namespace ESportsClub.Club
                 readConstructionReportTicks = league.Construction.LastCompleted is { ReportRead: true } completed
                     ? completed.CompletionDay.Ticks : 0,
                 draftMode = league.MobaBanPickMode,
-                matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
-                aiMatchResults = league.CaptureAiResults(day),
+                matchResults = league.CaptureMobaResults()
+                    .Where(result => result.Reason != LegacyMobaMatchClock.EndReason.OriginalRecord)
+                    .Select(result => new MatchResult(result)).ToArray(),
+                aiMatchResults = league.CaptureAiResults(day)
+                    .Where(result => !league.OriginalAiMatch(result.seasonId, result.matchId)).ToArray(),
                 openingPlayoffs = league.CaptureHigherOpeningPlayoffs(day),
                 nextCompetitionId = day.Date >= league.NextSeasonStartDate ? league.GetNextSeasonMembership(day)?.LeagueId ?? 0 : 0,
                 promotionLeagueResults = league.CapturePromotionLeague(day),

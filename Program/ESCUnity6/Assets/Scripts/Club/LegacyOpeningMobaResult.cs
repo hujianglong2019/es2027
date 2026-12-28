@@ -126,7 +126,8 @@ namespace ESportsClub.Club
             if (!LegacyOpeningLeague.SupportsMobaSeries(fixture.BestOf) || gameNumber < 1 || gameNumber > fixture.BestOf ||
                 winnerSide is < 0 or > 1 ||
                 finishedTick <= LegacyMobaMatchClock.StartingTick ||
-                reason is not (LegacyMobaMatchClock.EndReason.NexusDestroyed or LegacyMobaMatchClock.EndReason.TimeLimit))
+                reason is not (LegacyMobaMatchClock.EndReason.NexusDestroyed or LegacyMobaMatchClock.EndReason.TimeLimit or
+                    LegacyMobaMatchClock.EndReason.OriginalRecord))
                 throw new ArgumentException("The opening result is not a completed game in this match.");
             if (reason == LegacyMobaMatchClock.EndReason.TimeLimit && winnerSide != (player.Kills >= opponent.Kills ? 0 : 1))
                 throw new ArgumentException("The result at the time limit does not match the final kills.");

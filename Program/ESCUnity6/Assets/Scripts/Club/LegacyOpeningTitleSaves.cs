@@ -21,20 +21,24 @@ namespace ESportsClub.Club
             internal readonly DateTime ModifiedAtUtc;
             internal readonly UnityAction Open;
             internal readonly Func<bool> Delete, Overwrite;
-            internal readonly bool Automatic;
+            internal readonly bool Automatic, ManagerCopy;
             internal readonly string Preview;
             internal readonly int PendingTacticsGame;
 
             internal Slot(string name, DateTime? day, DateTime modifiedAtUtc, UnityAction open,
                 Func<bool> delete = null, Func<bool> overwrite = null, bool automatic = false, string preview = null,
-                int pendingTacticsGame = 0) =>
-                (Name, Day, ModifiedAtUtc, Open, Delete, Overwrite, Automatic, Preview, PendingTacticsGame) =
-                (name, day, modifiedAtUtc, open, delete, overwrite, automatic, preview, pendingTacticsGame);
+                int pendingTacticsGame = 0, bool managerCopy = false) =>
+                (Name, Day, ModifiedAtUtc, Open, Delete, Overwrite, Automatic, Preview, PendingTacticsGame, ManagerCopy) =
+                (name, day, modifiedAtUtc, open, delete, overwrite, automatic, preview, pendingTacticsGame, managerCopy);
         }
 
         internal static Slot PreviewCopy(string path) => OriginalSlot(path, null);
 
-        internal static Slot OriginalSlot(string path, Action<string, string> importStory)
+        internal static Slot OriginalSlot(string path, Action<string, string> importStory) =>
+            ReadOriginalSlot(path, importStory, null);
+
+        internal static Slot ReadOriginalSlot(string path, Action<string, string> importStory,
+            Action<string, string> importManager)
         {
             string label = Localize("原版副本", "Original copy");
             try
@@ -552,6 +556,22 @@ namespace ESportsClub.Club
                             $"{Array.FindAll(invites, id => id.HasValue).Length}/{invites.Length}";
                 }
                 string status = Localize("仅预览，尚未转换为可玩存档。", "Preview only. Conversion is pending.");
+                if (!copy.Story && importManager != null)
+                {
+                    if (LegacyOriginalManager.TryRead(path, out var source))
+                    {
+                        string id = source.originalCopyId;
+                        string ready = Localize("接续经理副本", "Resume manager copy");
+                        string hint = Localize(
+                            "独立存档，保留原件。再次选择会打开已接续的进度。\n保留队员、在岗职员、合同、资金、积分、日期和联赛战绩。其他俱乐部和未支持的管理记录重新初始化。",
+                            "Creates a separate slot. Select the same copy again to resume it.\nKeeps the squad, staff, contracts, funds, points, date and league results. Other clubs and unsupported records are initialized anew.");
+                        return new Slot($"[{ready}] {copy.Name}", copy.Day, File.GetLastWriteTimeUtc(path),
+                            () => importManager(path, id), managerCopy: true,
+                            preview: $"{hint}\n{mode}    {copy.Name}\n{copy.Day:yyyy-MM-dd}\n{details}");
+                    }
+                    status = Localize("此经理副本暂时只能预览，无法完整接续当前赛季或阵容。",
+                        "Preview only. This season or roster cannot be resumed yet.");
+                }
                 if (copy.Story && importStory != null)
                 {
                     if (LegacyPlayerCareer.TryConvertOriginal(path, out var converted, out string reason))
@@ -841,8 +861,13 @@ namespace ESportsClub.Club
             var entry = entries[selected];
             if (entry.Preview != null)
             {
-                Confirm(Localize("导入故事副本", "Import story copy"), Localize("将创建独立存档或打开已导入的进度。原文件始终保留。",
-                    "Create a separate slot or resume the existing import? The original file will be preserved."), () =>
+                string title = entry.ManagerCopy ? Localize("接续经理副本", "Resume manager copy") :
+                    Localize("导入故事副本", "Import story copy");
+                string message = entry.ManagerCopy ? Localize("独立存档，保留原件。其他俱乐部和未支持的记录会重建。继续吗？",
+                    "Use a separate slot and keep the original? Other clubs and unsupported records will reset.") :
+                    Localize("将创建独立存档或打开已导入的进度。原文件始终保留。",
+                        "Create a separate slot or resume the existing import? The original file will be preserved.");
+                Confirm(title, message, () =>
                 {
                     Hide();
                     entry.Open();
