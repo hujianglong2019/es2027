@@ -215,6 +215,18 @@ namespace ESportsClub.Club
             }
         }
 
+        internal void FocusPlayer(int memberId, int heroId, int stars)
+        {
+            int index = Array.FindIndex(members, candidate => candidate.Id == memberId);
+            int hero = Array.IndexOf(targets, heroId);
+            if (!IsOpen || index < 0 || hero < 0)
+                return;
+            memberIndex = index;
+            page = hero / targetRows.Length;
+            level = stars;
+            ChooseTarget(hero % targetRows.Length);
+        }
+
         internal void Close() => root.gameObject.SetActive(false);
 
         private Member CurrentMember => members[memberIndex];

@@ -66,7 +66,7 @@ namespace ESportsClub.Club
             root.SetParent(parent, false);
             Stretch((RectTransform)root);
             overlay.GetComponent<Image>().color = Color.clear;
-            Transform shell = overviewShell = Shell(root, "商业经营", true);
+            Transform shell = overviewShell = Shell(root, "商务", true);
             Button sponsorTab = Bind(shell, "TabsBg/1 (0)", "Endorsement Sponsors Tab", () => sponsors());
             TextLabel(sponsorTab.transform, "Text", "赞助商");
             SponsorCaption = sponsorTab.transform.Find("Text").GetComponent<Text>();
@@ -78,7 +78,7 @@ namespace ESportsClub.Club
             overview.gameObject.SetActive(true);
             Button unlockButton = Bind(overview, "BtnUnLockPlan", "Open Business Plan Unlock", OpenUnlock);
             unlockButton.GetComponentInChildren<Text>(true).text = "解锁商业方案";
-            slots = new Rows(overview, "Scroll View", "Item");
+            slots = new Rows(overview, "Scroll View", "Item", 10);
             openPayments = CloneControl(unlockButton, overview, "Open Business Payments", () => ShowPayments(0));
             var shortcut = (RectTransform)openPayments.transform;
             var unlockRect = (RectTransform)unlockButton.transform;
@@ -226,7 +226,7 @@ namespace ESportsClub.Club
         {
             var business = league.Endorsements;
             schedule = business.Schedule(day);
-            openPayments.interactable = schedule.Length != 0;
+            openPayments.gameObject.SetActive(schedule.Length != 0);
             int pending = business.Visible(day).Count(report => report.Pending);
             openPayments.GetComponentInChildren<Text>(true).text = pending == 0 ? Copy("期款明细", "Payments") :
                 Copy($"期款明细 · 待领 {pending} 封", $"Payments · {pending} unclaimed");
@@ -242,7 +242,8 @@ namespace ESportsClub.Club
                 add.gameObject.SetActive(open && plan == null);
                 add.interactable = ready;
                 add.gameObject.name = "Business Slot " + index;
-                TextLabel(add.transform, "Text", Copy("无可用的商业方案", "No plans available"));
+                TextLabel(add.transform, "Text", Copy("暂无可用方案，请先用俱乐部信用币解锁商业方案。",
+                    "No plans available. Spend club credits to unlock a plan first."));
                 add.transform.Find("Text").gameObject.SetActive(!ready);
                 SetClick(add, () => OpenAssign(index));
                 row.Find("BtnLock").gameObject.SetActive(!open);
@@ -833,7 +834,7 @@ namespace ESportsClub.Club
             private readonly List<RectTransform> items = new();
             private readonly float spacing;
 
-            internal Rows(Transform parent, string scrollPath, string itemPath)
+            internal Rows(Transform parent, string scrollPath, string itemPath, float gap = 4)
             {
                 scroll = parent.Find(scrollPath).GetComponent<ScrollRect>();
                 scroll.horizontal = false;
@@ -842,7 +843,7 @@ namespace ESportsClub.Club
                 template = (RectTransform)(parent.Find(itemPath) ?? parent.Find("bg/" + itemPath)
                     ?? parent.parent.Find(itemPath));
                 template.gameObject.SetActive(false);
-                spacing = template.rect.height + 4;
+                spacing = template.rect.height + gap;
                 var layout = scroll.content.GetComponent<LayoutGroup>();
                 if (layout != null)
                     layout.enabled = false;

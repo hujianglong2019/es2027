@@ -838,7 +838,7 @@ namespace ESportsClub.Editor
             Require(league.WelcomeMail.IsRead && unread.text == "0" && !empty.gameObject.activeSelf &&
                 message.activeInHierarchy && row.gameObject.activeInHierarchy && category.options.Count == 10 &&
                 title.color == Bound<Text>(groups[0], "date").color &&
-                Bound<Text>(mailbox, "sender").text.EndsWith(":" + LegacyOpeningLeague.WelcomeLetter.Sender, StringComparison.Ordinal) &&
+                Bound<Text>(mailbox, "sender").text.EndsWith("：" + LegacyOpeningLeague.WelcomeLetter.Sender, StringComparison.Ordinal) &&
                 message.GetComponentsInChildren<Image>().Any(image => image.sprite != null && image.sprite.name == "mail_sender_icon"),
                 "The original mailbox must auto-open the unread welcome letter with the sender icon and mark it read.");
             Require(icons.Length == 4 && icons.Select(icon => Bound<TMP_Text>(icon, "_textMeshName").text)

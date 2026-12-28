@@ -43,8 +43,12 @@ namespace ESportsClub.Club
         internal void BindPlayerEmotion(Action<int> open) => playerDetail.BindEmotion(open);
         internal void RefreshPlayerEmotion() => playerDetail.RefreshEmotion(league, viewDate);
 
-        private void Awake()
+        private void Awake() => EnsureBindings();
+
+        private void EnsureBindings()
         {
+            if (input != null)
+                return;
             input = gameObject.AddComponent<CanvasGroup>();
             moreHeroes = playerDetail.GetComponentInChildren<LegacyOpeningHeroPool>(true)
                 .transform.Find("DetailBtn").GetComponent<Button>();
@@ -96,6 +100,8 @@ namespace ESportsClub.Club
         private void ShowLineup(LegacyOpeningLeague state, string competition, Color[] badgePalette,
             DateTime day, bool readOnly)
         {
+            // Inactive roster prefabs may receive their first lineup before Awake.
+            EnsureBindings();
             // Capture the authored labels before a club name or player identity is assigned.
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();

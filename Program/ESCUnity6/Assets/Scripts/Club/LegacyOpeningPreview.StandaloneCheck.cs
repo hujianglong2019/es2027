@@ -60,6 +60,26 @@ namespace ESportsClub.Club
                 Expect(File.Exists(file) && new FileInfo(file).Length > 0, page + " capture");
             }
 
+            var clubHome = Capture("ClubHome");
+            while (clubHome.MoveNext()) yield return clubHome.Current;
+            var observer = league.ObserversOn(home.CurrentDate).Single().Staff;
+            Expect(button("Advice Recruit Coach") == null && button("Advice Recruit Analyst") == null,
+                "filled jobs must not advertise recruitment");
+            press("Advice Search Players " + observer.Id);
+            var search = Capture("AdviceSearch");
+            while (search.MoveNext()) yield return search.Current;
+            Expect(button("Advice Build Facility") == null, "advice must hide behind the dispatch panel");
+            press("Close Scout Search");
+            yield return null;
+            press("Close Scouting");
+            yield return null;
+            press("Advice Build Facility");
+            var facilities = Capture("Facility");
+            while (facilities.MoveNext()) yield return facilities.Current;
+            press("Close Facility");
+            yield return null;
+            Expect(button("Advice Search Players " + observer.Id) != null, "advice must return after closing facilities");
+
             Navigate("staff");
             var staff = Capture("StaffCenter");
             while (staff.MoveNext()) yield return staff.Current;
@@ -230,12 +250,82 @@ namespace ESportsClub.Club
             Debug.Log("Standalone management screens passed: staff, badge roster, relations, activities, communication and analyst tasks.");
         }
 
+        private IEnumerator InspectAdviceFixtures(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot)
+        {
+            // This temporary home has no save handler. Execute the UI against a second copy
+            // to avoid charging, dispatching or changing the slot used for reload comparisons.
+            var (state, day) = save.Load().Restore();
+            home.gameObject.SetActive(false);
+            var fixtureHome = Instantiate(homePrefab, transform, false);
+            void Check(bool ok, string action)
+            {
+                if (!ok)
+                    throw new InvalidOperationException("Standalone advice check failed at " + action);
+            }
+            string Caption(string name) => fixtureHome.GetComponentsInChildren<Text>().Single(item => item.name == name).text;
+            var trainee = state.PlayerTeam.Members.Skip(1).First(item =>
+                item.Draft.GetOverallAbility() < item.Draft.Potential && item.Draft.Growth.Endurance > 4);
+            state.ReplaceTrainingMember(trainee, trainee.Draft.Growth.ExperienceMax, trainee.Draft.Abilities,
+                trainee.Draft.Growth.Endurance);
+            var scientist = state.PlayerTeam.Members.Last(item => item.Id != trainee.Id);
+            var hero = state.DevelopmentRules.Champions.First(candidate =>
+                scientist.Draft.Development.Skills.All(skill => skill.HeroId != candidate.Id));
+            int limit = LegacyOpeningMobaResearch.Cost(1);
+            state.Communication.AddMatchUnderstanding(scientist.Id, hero.Id, limit);
+            Check(state.MobaResearch.NextSkill(scientist)?.HeroId != hero.Id, "strict research boundary");
+            state.Communication.AddMatchUnderstanding(scientist.Id, hero.Id, 1);
+            Check(state.MobaResearch.NextSkill(scientist) == (hero.Id, 1), "research just above cost");
+            fixtureHome.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            string path = snapshot("AdvicePlayers");
+            for (int i = 0; i < 40 && !File.Exists(path); i++) yield return null;
+            Check(File.Exists(path), "player cards");
+            press("Advice Train " + trainee.Id);
+            yield return null;
+            Check(Caption("Training Member Name") == trainee.Draft.PlayerIdentity.Nickname, "training focus");
+            press("Close Club Training");
+            yield return null;
+            press("Advice Research " + scientist.Id);
+            yield return null;
+            Check(Caption("Research Member") == scientist.Draft.PlayerIdentity.Nickname &&
+                Caption("Research Cost And Duration").Contains((limit + 1).ToString()), "research focus");
+            press("Close MOBA Research");
+            yield return null;
+            int id = state.ObserversOn(day).Single().Staff.Id;
+            press("Advice Search Players " + id);
+            yield return null;
+            press("Confirm Scout Search");
+            yield return null;
+            press("Close Scouting");
+            yield return null;
+            Check(state.Scouting.CurrentSeek(id) != null && button("Advice Search Players " + id) == null,
+                "dispatch must remove idle analyst");
+            fixtureHome.gameObject.SetActive(false);
+            Destroy(fixtureHome.gameObject);
+            var model = state.Training;
+            var plan = model.PlansOn(day).First(item => model.StartBlock(trainee.Id, item.Id, false, day).Length == 0);
+            Check(model.TryStart(trainee.Id, plan.Id, false, day) && model.TryStop(trainee.Id, day), "training stop");
+            var player = state.AllPlayerMembers.Single(item => item.Id == trainee.Id);
+            state.ReplaceTrainingMember(player, player.Draft.Growth.ExperienceMax, player.Draft.Abilities,
+                player.Draft.Growth.Endurance);
+            var restored = state.CaptureCheckpoint(day).Restore().League;
+            player = restored.AllPlayerMembers.Single(item => item.Id == trainee.Id);
+            Check(!restored.Training.NeedsTraining(player, day.AddDays(59)) &&
+                restored.Training.NeedsTraining(player, day.AddDays(60)), "60 days after a stopped course and reload");
+            home.gameObject.SetActive(true);
+            Debug.Log("Standalone advice passed: training, research, dispatch and 60-day reminder.");
+        }
+
         private IEnumerator CheckStandalone(string phase)
         {
             string root = Application.persistentDataPath;
             bool inspectSponsors = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkCupSponsors");
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
-            if (inspectSponsors || inspectManagement)
+            bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
+            if (inspectSponsors || inspectManagement || inspectAdvice)
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -278,7 +368,12 @@ namespace ESportsClub.Club
                     source.SelectLeague(config.LeagueId);
                     source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
                     source.ConfirmTeam();
-                    File.WriteAllText(Path.Combine(root, "legacy-opening.json"), JsonUtility.ToJson(source.CaptureCheckpoint(source.OpeningDate)));
+                    var delivery = source.OpeningDate.AddDays(1);
+                    Require(!source.CupSponsors.HasAvailableOffers, "No sponsor offers before advancing the calendar.");
+                    source.AdvanceManagementDay(delivery);
+                    Require(source.CupSponsors.AvailableOfferCount == 6 && source.LeagueSponsors.HasOffersOn(delivery),
+                        "The first management day must deliver the two cup batches and league terms.");
+                    File.WriteAllText(Path.Combine(root, "legacy-opening.json"), JsonUtility.ToJson(source.CaptureCheckpoint(delivery)));
                 }
                 if (phase is "FPS-save" or "Story-save")
                 {
@@ -401,6 +496,19 @@ namespace ESportsClub.Club
                         Press("Back To Cup Sponsors");
                         yield return null;
                         Require(ButtonFor("Sign Cup Sponsor 0 0") != null, "Back must not sign a contract.");
+                        Press("Open Business Endorsements");
+                        yield return null;
+                        string endorsementsShot = Snapshot("Endorsements");
+                        for (int frame = 0; frame < 12 && !File.Exists(endorsementsShot); frame++) yield return null;
+                        Press("Endorsement Publicity Tab");
+                        yield return null;
+                        string publicityShot = Snapshot("Publicity");
+                        for (int frame = 0; frame < 12 && !File.Exists(publicityShot); frame++) yield return null;
+                        Press("Return to Business Sponsors");
+                        yield return null;
+                        Require(ButtonFor("Sign Cup Sponsor 0 0")?.IsInteractable() == true &&
+                            ButtonFor("Open League Sponsors")?.IsInteractable() == true,
+                            "The original business tabs must retain both delivered sponsor routes.");
                         Press("Close Business");
                         yield return null;
                         Require(ButtonFor("Close Business") == null, "Business did not close.");
@@ -410,6 +518,11 @@ namespace ESportsClub.Club
                         if (ButtonFor("Close Mailbox") != null) Press("Close Mailbox");
                         yield return null;
                         var steps = InspectManagement(Press, ButtonFor, Snapshot);
+                        while (steps.MoveNext()) yield return steps.Current;
+                    }
+                    if (inspectAdvice)
+                    {
+                        var steps = InspectAdviceFixtures(Press, ButtonFor, Snapshot);
                         while (steps.MoveNext()) yield return steps.Current;
                     }
                     var saved = save.Load();

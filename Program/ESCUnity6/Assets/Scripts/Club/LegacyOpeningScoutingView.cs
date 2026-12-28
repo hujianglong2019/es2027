@@ -494,6 +494,17 @@ namespace ESportsClub.Club
             Refresh();
         }
 
+        internal void SearchWith(int observerId)
+        {
+            int index = Array.FindIndex(league.ObserversOn(date).ToArray(), a => a.Staff.Id == observerId);
+            if (index < 0 || !IsOpen)
+                return;
+            selectedObserver = index;
+            Refresh();
+            CancelTutorial();
+            Search();
+        }
+
         private void Search()
         {
             int preferred = league.ObserverOn(SelectedObserverId(), date)?.Staff.Id ?? 0;

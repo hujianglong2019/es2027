@@ -21,6 +21,7 @@ PANELS = {
     "UITeam": "team_home",
     "UITeamEdit": "team_edit",
     "UICalendar": "club_calendar",
+    "UIGameAdvise": "game_advice",
 }
 # Unity 5 stored uGUI as file ids in UnityEngine.UI.dll. Unity 6 references each script.
 SCRIPTS = {

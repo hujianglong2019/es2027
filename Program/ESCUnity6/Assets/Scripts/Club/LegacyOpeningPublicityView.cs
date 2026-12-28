@@ -157,7 +157,7 @@ namespace ESportsClub.Club
 
             var shell = Instantiate(Ui + "business_publicity_shell", root, "UICenter", font).transform;
             shell.gameObject.SetActive(true);
-            Label(shell, "Title/Text", "商业经营");
+            Label(shell, "Title/Text", "商务");
             shell.Find("Time").gameObject.SetActive(false);
             Bind(shell, "Btn_Close", "Close Business Publicity", () =>
             {
@@ -379,7 +379,7 @@ namespace ESportsClub.Club
         {
             var active = league.Publicity.Active;
             records.GetComponentInChildren<Text>(true).text = Localize("投放记录", "Campaign history");
-            records.interactable = league.Publicity.History.Count > 0;
+            records.gameObject.SetActive(league.Publicity.History.Count > 0);
             openPlan.interactable = active == null;
             noPlan.gameObject.SetActive(active == null);
             signedPlatform.gameObject.SetActive(active != null);

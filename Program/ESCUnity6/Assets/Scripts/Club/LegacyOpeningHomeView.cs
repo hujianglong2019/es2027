@@ -103,6 +103,9 @@ namespace ESportsClub.Club
             pregame.ResumePreparation(saved);
             return true;
         }
+        internal bool BlurFacility => business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+            publicityView?.IsOpen == true || endorsementView?.IsOpen == true ||
+            (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
         internal bool HasOpenPanel => (managerTutorial != null && managerTutorial.BlocksInput) || clubPause?.activeInHierarchy == true || FpsPanelOpen || (mailbox != null && mailbox.gameObject.activeInHierarchy) ||
@@ -133,6 +136,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            HideAdvice();
             if (panelTutorial is { } sequence)
                 CancelPanelTutorial(sequence);
             StopCalendar();
@@ -737,6 +741,7 @@ namespace ESportsClub.Club
 
         private void SetDate(DateTime day)
         {
+            HideAdvice();
             currentDate = day.Date;
             date.text = LegacyTitleGameSettings.FormatDate(currentDate);
             weekday.text = LegacyTitleGameSettings.English ? currentDate.ToString("ddd", CultureInfo.InvariantCulture) :
@@ -1809,7 +1814,7 @@ namespace ESportsClub.Club
         }
 
         private void RefreshSponsorCount() =>
-            businessNav?.SetUnreadCount(league.CupSponsors.AvailableOfferCount(currentDate));
+            businessNav?.SetUnreadCount(league.CupSponsors.AvailableOfferCount);
 
         private void UpdateUnread()
         {

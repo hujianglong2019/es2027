@@ -178,7 +178,7 @@ namespace ESportsClub.Club
         internal void ProcessCalendarDay(DateTime date)
         {
             var day = date.Date;
-            if ((day.Day != 1 && day.Month != 1) || day < offerMonth)
+            if (day <= league.OpeningDate || (day.Day != 1 && day.Month != 1) || day < offerMonth)
                 return;
 
             ProcessDay(day);
@@ -248,19 +248,16 @@ namespace ESportsClub.Club
         internal void ProcessDay(DateTime day)
         {
             var month = new DateTime(day.Year, day.Month, 1);
-            if (month <= offerMonth)
+            if (day.Date <= league.OpeningDate || month <= offerMonth)
                 return;
             DrawOffers(day, refill: false);
             offerMonth = month;
         }
 
-        // The home badge must not advance the offer month before the calendar sends its reminder.
-        internal int AvailableOfferCount(DateTime day) =>
-            new DateTime(day.Year, day.Month, 1) > offerMonth
-                ? DrawOffers(day, refill: false, preview: true).Length
-                : offers.Sum(slot => slot.Length);
+        // Only the calendar issues offers. Reading the home badge or opening Business must be side-effect free.
+        internal int AvailableOfferCount => offers.Sum(slot => slot.Length);
 
-        private int[] DrawOffers(DateTime day, bool refill, bool preview = false)
+        private int[] DrawOffers(DateTime day, bool refill)
         {
             var month = new DateTime(day.Year, day.Month, 1);
             var drawn = new List<int>();
@@ -282,8 +279,7 @@ namespace ESportsClub.Club
                         selected.Add(available[index].Id);
                         available.RemoveAt(index);
                     }
-                if (!preview)
-                    offers[slot] = selected.ToArray();
+                offers[slot] = selected.ToArray();
                 drawn.AddRange(selected);
             }
             return drawn.ToArray();
@@ -300,8 +296,8 @@ namespace ESportsClub.Club
 
         internal bool TrySign(int slot, int id, DateTime day)
         {
-            ProcessDay(day);
-            if (slot < 0 || slot >= SlotCount || contracts[slot].id != 0 || !offers[slot].Contains(id))
+            if (slot < 0 || slot >= SlotCount || contracts[slot].id != 0 ||
+                offerMonth != new DateTime(day.Year, day.Month, 1) || !offers[slot].Contains(id))
                 return false;
             // Older checkpoints may still reference the previous contract in this empty slot.
             ClearSelections(slot);

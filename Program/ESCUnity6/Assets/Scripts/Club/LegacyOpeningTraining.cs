@@ -153,6 +153,7 @@ namespace ESportsClub.Club
         internal struct PlayerEntry
         {
             public int id, endurance;
+            public long lastTrainingTicks;
             public float experience, recoveryCredit;
             public float[] abilities;
             public Benchmark[] benchmarks;
@@ -224,6 +225,7 @@ namespace ESportsClub.Club
         private readonly int gameSeed;
         private readonly Dictionary<int, ActivePlan> active = new();
         private readonly List<Report> reports = new();
+        private readonly Dictionary<int, DateTime> lastTraining = new();
         private DateTime through;
         private int recovery;
 
@@ -306,15 +308,26 @@ namespace ESportsClub.Club
                 league.RunningMobaDraft != null)
                 return false;
             AdvanceThrough(day);
-            return active.Remove(memberId);
+            if (!active.Remove(memberId))
+                return false;
+            lastTraining[memberId] = day.Date;
+            return true;
         }
 
         internal void RemoveRetiredPlayer(int memberId)
         {
             active.Remove(memberId);
             recoveryCredits.Remove(memberId);
+            lastTraining.Remove(memberId);
             benchmarks.Remove(memberId);
         }
+
+        // EMGameAdvise uses the date the previous course ended or was stopped, even if
+        // the result mail was muted and the 30-day history entry has already expired.
+        internal bool NeedsTraining(LegacyOpeningLeague.LeagueMember member, DateTime day) =>
+            !active.ContainsKey(member.Id) && member.Experience > 6 && member.Draft.Endurance > 4 &&
+            member.Draft.GetOverallAbility() < member.Draft.Potential &&
+            (day.Date - lastTraining.GetValueOrDefault(member.Id)).Days >= 60;
 
         internal void DetachCoach(int coachId)
         {
@@ -356,6 +369,7 @@ namespace ESportsClub.Club
                         if (through >= course.EndsOn)
                         {
                             active.Remove(member.Id);
+                            lastTraining[member.Id] = through;
                             var bonus = CompleteFacilityTraining(course, draft, through);
                             abilities = bonus.Abilities;
                             string name = PlayerName(member);
@@ -586,6 +600,7 @@ namespace ESportsClub.Club
                 players = owned.Select(member => new PlayerEntry
                 {
                     id = member.Id, endurance = member.Draft.Endurance, experience = member.Experience,
+                    lastTrainingTicks = lastTraining.GetValueOrDefault(member.Id).Ticks,
                     recoveryCredit = recoveryCredits.GetValueOrDefault(member.Id),
                     benchmarks = benchmarks.TryGetValue(member.Id, out var periods)
                         ? periods.Select(item => new Benchmark(new DateTime(item.ticks), item.values)).ToArray()
@@ -637,6 +652,8 @@ namespace ESportsClub.Club
                     entry.endurance < 0 || entry.endurance > member.Draft.Growth.Endurance ||
                     !float.IsFinite(entry.recoveryCredit) || entry.recoveryCredit is < 0f or > 1f)
                     throw new InvalidDataException("Invalid opening player development.");
+                if (entry.lastTrainingTicks != 0)
+                    lastTraining[member.Id] = SavedDay(entry.lastTrainingTicks, restoredThrough);
                 var abilities = SavedAbilities(entry.abilities);
                 // Older slots have no period history. Start at the restored values, never at a guessed opening value.
                 if (entry.benchmarks is { Length: > 0 } periods)
@@ -689,6 +706,11 @@ namespace ESportsClub.Club
                         SavedAbilities(result.before), SavedAbilities(result.after), SavedFacilityBonus(result.facilityBonus),
                         result.agingReduction is { Length: > 0 } ? SavedAbilities(result.agingReduction) : Array.Empty<float>());
                 }).ToArray();
+                // Earlier checkpoints have no per-player lastTrainingTicks. Retained reports
+                // can still recover the most recent completion without overwriting a later stop.
+                foreach (var result in completions)
+                    if (owned.ContainsKey(result.MemberId) && lastTraining.GetValueOrDefault(result.MemberId) < delivered)
+                        lastTraining[result.MemberId] = delivered;
                 reports.Add(new Report(delivered, completions, entry.read, entry.acknowledged, entry.historyOnly));
             }
             through = restoredThrough;

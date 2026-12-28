@@ -512,9 +512,11 @@ namespace ESportsClub.Club
         internal IReadOnlyList<Offer> MailOffers(Notice notice) =>
             (notice.Signed?.options ?? offers).Select(key => Original.Value.Contracts[key]).ToArray();
 
+        internal bool HasOffersOn(DateTime day) => offers.Length > 0 && issued <= day.Date;
+
         internal void IssueOffer(DateTime day)
         {
-            if (offers.Length == 0 && (SigningOn(day) is not { } previous || Expires(previous) < day.Date))
+            if (day.Date > league.OpeningDate && offers.Length == 0 && (SigningOn(day) is not { } previous || Expires(previous) < day.Date))
                 OffersOn(day);
         }
 

@@ -43,7 +43,7 @@ namespace ESportsClub.Club
                 RenderHud(hud, sourceCanvas, screen);
                 blurred = RenderTexture.GetTemporary(width / 2, height / 2, 0, screen.format);
                 blurred.filterMode = FilterMode.Bilinear;
-                Blur(screen, blurred, tint);
+                LegacyOpeningClubBackdrop.Blur(screen, blurred, tint, 1.86f / 2, 2, 1f);
                 var result = new LegacyOpeningFpsRoundBackground(hud, blurred);
                 blurred = null;
                 return result;
@@ -94,31 +94,6 @@ namespace ESportsClub.Club
                 RenderTexture.active = active;
                 stage.SetActive(false);
                 Object.Destroy(stage);
-            }
-        }
-
-        private static void Blur(RenderTexture source, RenderTexture target, Material material)
-        {
-            // SimFPS uses the original FastBlur shader in standard Gauss mode at half resolution.
-            var vertical = RenderTexture.GetTemporary(target.width, target.height, 0, target.format);
-            vertical.filterMode = FilterMode.Bilinear;
-            var active = RenderTexture.active;
-            try
-            {
-                material.SetFloat("_ParameterBlack", 1f);
-                Graphics.Blit(source, target, material, 0);
-                for (int iteration = 0; iteration < 2; iteration++)
-                {
-                    float radius = 1.86f / 2 + iteration;
-                    material.SetVector("_Parameter", new Vector4(radius, -radius, 0, 0));
-                    Graphics.Blit(target, vertical, material, 1);
-                    Graphics.Blit(vertical, target, material, 2);
-                }
-            }
-            finally
-            {
-                RenderTexture.active = active;
-                RenderTexture.ReleaseTemporary(vertical);
             }
         }
 

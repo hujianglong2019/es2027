@@ -1040,7 +1040,7 @@ namespace ESportsClub.Editor
                 {
                     PlayerPrefs.SetInt(language, english ? 1 : 0);
                     var league = CreateLeague();
-                    var day = league.OpeningDate;
+                    var day = league.OpeningDate.AddDays(1);
                     ((int[])ReadRegionalCup(ReadRegionalCup(league, "Publicity"), "opening"))[0] = 100;
                     long before = league.Balance;
                     InvokeRegionalCup(home, "Show", league, day);
@@ -1130,7 +1130,7 @@ namespace ESportsClub.Editor
                     var (restored, _) = Reload(league, day);
                     var receipt = RegionalCupItems(InvokeRegionalCup(ReadRegionalCup(restored, "LeagueSponsors"), "PaymentsOn", day)).Single();
                     Require((int)ReadRegionalCup(receipt, "contract") == (int)ReadRegionalCup(offers[5], "Key") &&
-                        restored.Balance == before + amount && FinanceRows(FinanceReport(restored, day, day))
+                        restored.Balance == before + amount && FinanceRows(FinanceReport(restored, restored.OpeningDate, day))
                             .Count(row => FinanceKind(row) == "Sponsorship" && Amount(row, "amount") == amount) == 1,
                         "Reload exactly the confirmed offer and a single signing deposit.");
                 }
@@ -1401,7 +1401,8 @@ namespace ESportsClub.Editor
                 var league = CreateLeague();
                 // The season fixture hides signing mail. This test follows and then hides its receipt.
                 league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSponsorGet, true);
-                var day = league.OpeningDate;
+                var day = league.OpeningDate.AddDays(1);
+                InvokeRegionalCup(ReadRegionalCup(league, "CupSponsors"), "ProcessCalendarDay", day);
                 var sponsors = ReadRegionalCup(league, "LeagueSponsors");
                 var first = RegionalCupItems(InvokeRegionalCup(sponsors, "OffersOn", day)).First();
                 long amount = (long)InvokeRegionalCup(sponsors, "SigningAmount", first);
@@ -1447,7 +1448,7 @@ namespace ESportsClub.Editor
                         !leagueTabs.Find("1 (4)").gameObject.activeSelf,
                         "League details must link back to both sponsor types on the original three tabs.");
                     Require(Caption("League Sponsor Heading").text == (english ? "League sponsors" : "商业经营 · 联赛赞助") &&
-                        Caption("Business Sponsor Heading").text == (english ? "Business" : "商业经营") &&
+                        Caption("Business Sponsor Heading").text == (english ? "Business" : "商务") &&
                         host.transform.Find("Business Sponsors/UIBusiness/UICenter/TabsBg/1 (0)/Text").GetComponent<Text>().text ==
                             (english ? "Sponsors" : "赞助商") &&
                         host.transform.Find("Business Sponsors/UIBusiness/UITeamSponser/Cup/Image/text").GetComponent<Text>().text ==
@@ -1482,7 +1483,7 @@ namespace ESportsClub.Editor
                     var slot = CupButton("Sign Cup Sponsor 0 0").transform.parent;
                     Require(slot.name == "CupSponserItem" && slot.Find("Num/Text").GetComponent<Text>().text == quotes.Length.ToString() &&
                         !slot.Find("item").gameObject.activeSelf && CupButton("Sign Cup Sponsor 0 0").GetComponentInChildren<Text>().text ==
-                        (english ? "Compare offers" : "比较报价"), "The empty slot must show the actual offer count and compare action.");
+                        (english ? "Sponsor offers" : "赞助请求"), "The empty slot must show the delivered count and original request action.");
                     CupButton("Explain Cup Appeal").onClick.Invoke();
                     Require(Caption("Cup Sponsor Appeal").gameObject.activeInHierarchy &&
                         Caption("Cup Sponsor Appeal").text.Contains(english ? "monthly" : "每月") &&
@@ -1491,7 +1492,11 @@ namespace ESportsClub.Editor
                     CupButton("Explain Cup Appeal").onClick.Invoke();
                     CupButton("Explain League Appeal").onClick.Invoke();
                     Require(Caption("League Sponsor Appeal").text.Contains(english ? "rank" : "排名") &&
-                        Caption("Business Sponsor Score").gameObject.activeSelf, "Both appeal buttons must refresh in the active language.");
+                        !Caption("Business Sponsor Score").gameObject.activeSelf &&
+                        slot.parent.Find("CupStars").GetComponent<Text>().text == (english ? "Cup sponsor appeal" : "对杯赛赞助商的吸引力") &&
+                        slot.parent.parent.Find("League/LeagueStars").GetComponent<Text>().text ==
+                            (english ? "League sponsor appeal" : "对联赛赞助商的吸引力"),
+                        "The appeal headers must match the active language without a floating score.");
                     CupButton("Sign Cup Sponsor 0 0").onClick.Invoke();
                     Require(Caption("Cup Sponsor Comparison Hint").text.Contains(english
                         ? "Opening the results mail claims any bonus automatically." : "打开杯赛奖励信时自动领取奖金。"),

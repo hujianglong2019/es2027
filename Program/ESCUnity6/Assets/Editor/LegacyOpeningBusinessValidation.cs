@@ -44,7 +44,7 @@ namespace ESportsClub.Editor
                 chosenSeed = seed;
                 league = OpenClub(seed);
                 var offers = InvokeRegionalCup(ReadRegionalCup(league, "LeagueSponsors"), "OffersOn",
-                    league.OpeningDate.AddDays(fromMail ? 1 : 0));
+                    league.OpeningDate.AddDays(1));
                 var candidates = RegionalCupItems(offers).ToArray();
                 if (!fromMail || candidates.Length == 3)
                     chosen = candidates.FirstOrDefault(offer => (int)ReadRegionalCup(offer, "Months") == 12 &&
@@ -57,7 +57,9 @@ namespace ESportsClub.Editor
         private static IEnumerator ValidateLeagueSponsorFlow(bool fromMail)
         {
             var (league, chosen, restart) = TwoSeasonSponsorClub(fromMail);
-            var signedDay = league.OpeningDate.AddDays(fromMail ? 1 : 0);
+            var signedDay = league.OpeningDate.AddDays(1);
+            if (!fromMail)
+                InvokeRegionalCup(ReadRegionalCup(league, "CupSponsors"), "ProcessCalendarDay", signedDay);
             int key = (int)ReadRegionalCup(chosen, "Key");
             int promotion = (int)ReadRegionalCup(chosen, "PromotionBonus");
             long renewal = Convert.ToInt64((int)ReadRegionalCup(chosen, "Money") * (fromMail ? 1.5f : 1f));
@@ -634,6 +636,7 @@ namespace ESportsClub.Editor
 
             try
             {
+                InvokeRegionalCup(Sponsors(), "ProcessCalendarDay", registration);
                 Show(registration);
                 var navigation = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "business");
                 var business = (Button)typeof(LegacyOpeningHomeNav).GetField("button", Internal).GetValue(navigation);

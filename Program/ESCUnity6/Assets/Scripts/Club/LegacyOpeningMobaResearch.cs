@@ -79,6 +79,23 @@ namespace ESportsClub.Club
                 .SelectMany(role => RoleSkills[Array.IndexOf(Roles, role)]).Distinct().ToArray();
         }
 
+        internal (int HeroId, int Level)? NextSkill(Member member)
+        {
+            if (projects.Any(project => project.MemberId == member.Id && project.Status == State.Running))
+                return null;
+            // EMGameAdvise tests all champions, including those at zero stars. The threshold
+            // is strict for advice even though the actual project accepts the exact cost.
+            var mastered = member.Draft.Development.Skills.Where(skill => skill.HeroId > 0)
+                .GroupBy(skill => skill.HeroId).ToDictionary(group => group.Key, group => group.Max(skill => skill.Stars));
+            foreach (var hero in league.DevelopmentRules.Champions)
+            {
+                int next = mastered.GetValueOrDefault(hero.Id) + 1;
+                if (next <= 5 && league.Communication.HeroUnderstanding(member.Id, hero.Id) > Cost(next))
+                    return (hero.Id, next);
+            }
+            return null;
+        }
+
         internal string StartBlocker(int memberId, int target, string type, int level)
         {
             if (league.RunningMobaDraft != null)

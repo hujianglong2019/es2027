@@ -33,6 +33,7 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyOpeningHomeView home;
         private LegacyOpeningFacility facility;
+        private LegacyOpeningClubBackdrop backdrop;
         private int visibleBaseLevel;
         private LegacyOpeningSave save;
         private LegacyOpeningCareerLibrary careerLibrary;
@@ -149,6 +150,25 @@ namespace ESportsClub.Club
                 EnableCareerMenu(directory);
                 careerMenu.ShowTitle();
             });
+        }
+
+        private void LateUpdate()
+        {
+            bool visible = facilityCamera != null && facility != null && facility.isActiveAndEnabled &&
+                home != null && home.isActiveAndEnabled && home.BlurFacility;
+            if (visible && backdrop == null && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                if (!facilityCamera.TryGetComponent(out backdrop))
+                    backdrop = facilityCamera.gameObject.AddComponent<LegacyOpeningClubBackdrop>();
+            }
+            if (backdrop != null && backdrop.enabled != visible)
+                backdrop.enabled = visible;
+        }
+
+        private void OnDisable()
+        {
+            if (backdrop != null)
+                backdrop.enabled = false;
         }
 
         private void Update()

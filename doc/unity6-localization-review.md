@@ -1883,3 +1883,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 开局五项能力会受士气修正。原换人候选只列体力，很难解释本职位置的数值变化。现在赛前换人和系列赛换人均同时显示体力与士气，档位名称与队内关系页共用。英文从低到高采用 Very low、Low、Normal、Good、High。情绪 Mood 与士气 Morale 分别呈现。
 
 简中赛前换人实点确认姓名和士气字段，以及按上场位置计算的五项能力。队内关系页操作通过。英文长名称和系列赛所有布局仍需逐页复核。
+
+### L031 · 商务标题与英文截字 · 2026-12-28
+
+原版商务、赞助商、投资代言和公关推广分别对应 Business、Sponsors、Endorsements 和 Publicity。原版英文吸引力标题和洲际杯名称在格内显示不全，改用 Cup sponsor appeal、League sponsor appeal 和 Continental cup。品牌表中的 fei qiu 等拉丁拼写来自原数据，继续按原品牌标识匹配图标，不擅自翻译商标。见[对照样本](unity6-club-reference.md)。
+
+原版开局已有分析师时提示空闲分析师，保持 Staff advice 与 Club advice 分组。简英两档分辨率均可打开派遣框。自定义长队名、签约后的回款与奖励说明仍待验。

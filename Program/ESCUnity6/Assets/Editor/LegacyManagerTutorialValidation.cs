@@ -493,7 +493,13 @@ namespace ESportsClub.Editor
             LegacyOpeningHomeView prefab)
         {
             object Training(LegacyOpeningLeague state) => state.GetType().GetProperty("Training", Flags).GetValue(state);
-            var opening = league.OpeningDate;
+            var opening = league.OpeningDate.AddDays(1);
+            Invoke(league, "AdvanceManagementDay", opening);
+            var showAt = home.GetType().GetMethod("Show", Flags, null, new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null);
+            showAt.Invoke(home, new object[] { league, opening });
+            yield return null;
+            DismissWelcome(input, home);
+            yield return null;
             var training = Training(league);
             var plans = ((IEnumerable<LegacyOpeningCoachOptions.TrainingPlan>)training.GetType().GetProperty("Plans", Flags)
                 .GetValue(training)).ToArray();
@@ -574,6 +580,7 @@ namespace ESportsClub.Editor
                 Player(restored, 0).Experience == enrolled.Experience,
                 "FPS must restore the selected plan, instructor and paid resources before advancing the calendar.");
             var independent = CreateLeague(LegacyOpeningConfig.Game.FPS);
+            Invoke(independent, "AdvanceManagementDay", opening);
             Require((bool)Invoke(Training(independent), "TryStart", first.Id, selected.Id, false, opening),
                 "The original FPS plan must also be available for independent training.");
             var firstTrainingDay = opening.AddDays(1);
@@ -593,7 +600,6 @@ namespace ESportsClub.Editor
                 (bool)restoredTraining.GetType().GetProperty("HasPending", Flags).GetValue(restoredTraining),
                 "A completed FPS course must release the coach and deliver the action-required report.");
 
-            var showAt = home.GetType().GetMethod("Show", Flags, null, new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null);
             var final = Reload(restored, completion);
             showAt.Invoke(home, new object[] { final, completion });
             yield return null;
@@ -662,8 +668,13 @@ namespace ESportsClub.Editor
             var state = league.GetType().GetProperty("ManagerTutorial", Flags).GetValue(league);
             Invoke(state, "SetEnabled", true);
             Invoke(state, "Finish", Enum.Parse(state.GetType().GetNestedType("Sequence", BindingFlags.NonPublic), "Home"));
+            // Sponsorship requests arrive on the first calendar step, not when Business opens.
+            var delivery = league.OpeningDate.AddDays(1);
+            Invoke(state, "Finish", Enum.Parse(state.GetType().GetNestedType("Sequence", BindingFlags.NonPublic), "Sponsor"));
+            Invoke(league, "AdvanceManagementDay", delivery);
             var home = Object.Instantiate(prefab, parent, false);
-            home.Show(league);
+            var showAt = home.GetType().GetMethod("Show", Flags, null, new[] { typeof(LegacyOpeningLeague), typeof(DateTime) }, null);
+            showAt.Invoke(home, new object[] { league, delivery });
             yield return null;
             DismissWelcome(input, home);
             yield return null;
@@ -730,14 +741,15 @@ namespace ESportsClub.Editor
             Require(mailbox != null && ((Dropdown)typeof(LegacyOpeningMailbox).GetField("category", Flags).GetValue(mailbox)).value == 2,
                 "Training reports must use the real team mailbox category.");
 
-            var save = Invoke(league, "CaptureCheckpoint", league.OpeningDate);
+            var save = Invoke(league, "CaptureCheckpoint", delivery);
             var json = JsonUtility.ToJson(save);
             Require(json.Contains("\"facility\":true,\"business\":true,\"training\":true"),
                 "Facility, business and training must preserve separate completion flags.");
-            var (resumed, _) = ((LegacyOpeningLeague, DateTime))Invoke(JsonUtility.FromJson(json, save.GetType()), "Restore");
+            var (resumed, savedDay) = ((LegacyOpeningLeague, DateTime))Invoke(JsonUtility.FromJson(json, save.GetType()), "Restore");
             Object.DestroyImmediate(home.gameObject);
             home = Object.Instantiate(prefab, parent, false);
-            home.Show(resumed);
+            Require(savedDay == delivery, "Persist the original first sponsorship day.");
+            showAt.Invoke(home, new object[] { resumed, savedDay });
             yield return null;
             DismissWelcome(input, home);
             yield return null;

@@ -422,11 +422,31 @@ namespace ESportsClub.Editor
             Check(!HasPending(Restore(league, league.OpeningDate, omitRegistration: true)),
                 "Previous FPS checkpoints must restore without a new registration or prize.");
             var home = CreateHome(canvas);
-            Invoke(home, "Show", league, FebruaryMail.AddDays(-1));
+            Invoke(home, "Show", league, league.OpeningDate);
             var businessNav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(nav => nav.name == "business");
             var offerBadge = (Text)typeof(LegacyOpeningHomeNav).GetField("unread", Members).GetValue(businessNav);
+            var sponsorSource = Read(league, "CupSponsors");
+            var businessButton = (Button)typeof(LegacyOpeningHomeNav).GetField("button", Members).GetValue(businessNav);
+            Invoke(sponsorSource, "ProcessCalendarDay", league.OpeningDate);
+            businessButton.onClick.Invoke();
+            Check(!offerBadge.gameObject.activeInHierarchy &&
+                !ButtonByName(home, "Sign Cup Sponsor 0 0").IsInteractable() &&
+                !ButtonByName(home, "Sign Cup Sponsor 1 0").IsInteractable() &&
+                !home.GetComponentsInChildren<Button>().Any(b => b.name == "Open League Sponsors") &&
+                !(bool)Read(sponsorSource, "HasAvailableOffers") &&
+                !(bool)Invoke(sponsorSource, "TrySign", 0, 1, league.OpeningDate),
+                "The opening day has no sponsor requests. Visiting Business must not issue any.");
+            Click(home, "Close Business");
+            var delivery = league.OpeningDate.AddDays(1);
+            league.Settings.SetEmailEnabled(Email.CupSponsorRemind, true);
+            Invoke(sponsorSource, "ProcessCalendarDay", delivery);
+            Invoke(sponsorSource, "ProcessCalendarDay", delivery);
+            Check(((IEnumerable)Invoke(sponsorSource, "Reminders", delivery)).Cast<object>().Count() == 1,
+                "The first calendar step issues exactly one cup offer reminder.");
+            league.Settings.SetEmailEnabled(Email.CupSponsorRemind, false);
+            Invoke(home, "Show", league, FebruaryMail.AddDays(-1));
             Check(offerBadge.gameObject.activeInHierarchy && offerBadge.text == "6",
-                "FPS Home must advertise both sets of opening offers before visiting Business.");
+                "FPS Home must advertise both batches after the first calendar delivery.");
             long beforeOverview = league.Balance;
             ((Button)typeof(LegacyOpeningHomeNav).GetField("button", Members).GetValue(businessNav)).onClick.Invoke();
             Click(home, "Sign Cup Sponsor 0 0");
@@ -1579,6 +1599,7 @@ namespace ESportsClub.Editor
             var day = (DateTime)Read(cup, "FirstDay");
             var fixture = league.GetDuePlayerFixture(day, _ => false);
             var sponsors = Read(league, "CupSponsors");
+            Invoke(sponsors, "ProcessCalendarDay", new DateTime(day.Year, day.Month, 1));
             var home = CreateHome(canvas);
             int language = PlayerPrefs.GetInt("ESC2027.Language");
             try

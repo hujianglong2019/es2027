@@ -239,6 +239,17 @@ namespace ESportsClub.Club
             ShowHistory(false);
         }
 
+        internal void FocusPlayer(int memberId)
+        {
+            int index = Array.FindIndex(members, member => member.Id == memberId);
+            if (index < 0)
+                return;
+            memberIndex = index;
+            memberPage = index / memberRows.Length;
+            historyIndex = 0;
+            Refresh();
+        }
+
         internal void Close()
         {
             ClosePlayers();

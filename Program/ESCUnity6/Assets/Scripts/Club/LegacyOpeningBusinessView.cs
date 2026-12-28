@@ -35,7 +35,7 @@ namespace ESportsClub.Club
         private readonly Button[] rows = new Button[3];
         private static readonly string[] Tiers = { "mini", "area", "ic", "world" };
         private int comparingSlot, selectedId;
-        private bool signForCup, reviewing, removeSelection;
+        private bool signForCup, reviewing, removeSelection, showSponsorStatus;
         private readonly Action changed;
         private Action refreshCaptions;
         private LegacyOpeningLeague league;
@@ -51,7 +51,7 @@ namespace ESportsClub.Club
         {
             this.changed = changed;
             root = Rect("Business Sponsors", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.038f, 0.06f, 0.88f);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             sponsorPanel = Load("UIBusiness", font);
             var page = sponsorPanel.Find("UITeamSponser");
             var shell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
@@ -172,7 +172,7 @@ namespace ESportsClub.Club
             {
                 int index = j;
                 var row = j == 0 ? item : UnityEngine.Object.Instantiate(item, comparison, false);
-                Place(row, 0, 248 - j * 197, 1098.9f, 188.2f);
+                Place(row, -24, 259 - j * 190, 1098.9f, 188.2f);
                 rows[j] = Bind(row, $"Compare Cup Sponsor {j}", () => Compare(comparingSlot, index));
             }
             Close();
@@ -284,6 +284,7 @@ namespace ESportsClub.Club
             league = state;
             day = date.Date;
             fixture = cup;
+            root.GetComponent<Image>().color = cup == null ? Color.clear : new Color(.025f, .038f, .06f, .88f);
             // Resume only the browsed IDs. BrowseContract resolves them against today's offers,
             // while Refresh reads the actual assignment and lock from this edition.
             if (!resume)
@@ -293,11 +294,9 @@ namespace ESportsClub.Club
             caption.resizeTextForBestFit = true;
             caption.resizeTextMinSize = 12;
             caption.resizeTextMaxSize = caption.fontSize;
-            leagueSponsorTab.gameObject.SetActive(cup == null);
             var size = root.rect.size;
             float scale = size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1280f, size.y / 910f) : 1;
             sponsorPanel.localScale = comparison.localScale = new Vector3(scale, scale, 1);
-            league.CupSponsors.ProcessDay(day);
             Refresh();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
@@ -322,6 +321,7 @@ namespace ESportsClub.Club
                 Compare(target.Slot, target.Index);
             else
             {
+                showSponsorStatus = true;
                 score.text = Localize("该信中的报价已失效，请查看当前合同与报价。",
                     "That offer is no longer available. Check current contracts and offers.");
                 RefreshCupHeader();
@@ -335,7 +335,7 @@ namespace ESportsClub.Club
             comparison.gameObject.SetActive(false);
             sponsorPanel.gameObject.SetActive(true);
             var sponsors = league.CupSponsors;
-            heading.text = fixture == null ? Localize("商业经营", "Business") :
+            heading.text = fixture == null ? Localize("商务", "Business") :
                 league.GetCupMatchLabels(fixture).Name;
             int points = sponsors.Score(day);
             cupHelp.gameObject.SetActive(false);
@@ -346,10 +346,11 @@ namespace ESportsClub.Club
                 $"Cup points since {since} set appeal. Open slots refresh monthly based on appeal. In January, offers also refresh when a contract runs out.");
             leagueHelp.text = Localize("联赛级别和排名决定吸引力，赞助商好感影响报价。",
                 "Division and rank determine appeal. Sponsor relations influence offers.");
+            showSponsorStatus = fixture != null;
             score.text = Localize("赞助积分  ", "Sponsor points  ") + points;
             RefreshCupHeader();
             Copy(cup, "Image/text").text = Localize("杯赛赞助", "Cup sponsors");
-            Copy(cup, "CupStars").text = Localize("赞助吸引力", "Sponsor appeal");
+            Copy(cup, "CupStars").text = Localize("对杯赛赞助商的吸引力", "Cup sponsor appeal");
             Stars(cup.Find("CupStars"), LegacyOpeningCupSponsors.Attraction(points));
             bool editable = fixture != null && sponsors.CanSelect(fixture);
             int selection = fixture == null ? -1 : sponsors.Selected(fixture);
@@ -376,8 +377,9 @@ namespace ESportsClub.Club
                 card.Find("Num").gameObject.SetActive(!signed && count > 0);
                 Copy(card, "Num/Text").text = count.ToString();
                 var tip = Copy(card, "Tip");
-                tip.gameObject.SetActive(!signed && count == 0);
-                if (!signed && count == 0)
+                bool waiting = !signed && count == 0 && day > league.OpeningDate;
+                tip.gameObject.SetActive(waiting);
+                if (waiting)
                 {
                     Place(tip.transform, 35, -52, 760, 36);
                     string nextMonth = FormatDate(new DateTime(day.Year, day.Month, 1).AddMonths(1));
@@ -386,7 +388,7 @@ namespace ESportsClub.Club
                         : Localize($"下次报价刷新日期 · {nextMonth}", $"Next offer refresh · {nextMonth}");
                 }
                 ask[i].interactable = count > 0;
-                Caption(ask[i], count > 0 ? Localize("比较报价", "Compare offers") : Localize("暂无报价", "No offers"));
+                Caption(ask[i], Localize("赞助请求", "Sponsor offers"));
                 if (!signed)
                     continue;
                 bool selected = selection == i;
@@ -402,7 +404,7 @@ namespace ESportsClub.Club
         private void RefreshCupHeader()
         {
             bool visible = !cupHelp.gameObject.activeSelf;
-            score.gameObject.SetActive(visible && results.Length == 0);
+            score.gameObject.SetActive(visible && showSponsorStatus && results.Length == 0);
             resultsButton.gameObject.SetActive(visible && results.Length > 0);
             if (results.Length == 0)
                 return;
@@ -682,15 +684,16 @@ namespace ESportsClub.Club
             var contract = sponsors.ContractOn(day);
             var offer = contract.Offer;
             bool active = offer != null && day <= contract.Ends;
-            Copy(leagueSection, "Image/text").text = Localize("联赛赞助", "League sponsors");
-            Copy(leagueSection, "LeagueStars").text = Localize("赞助吸引力", "Sponsor appeal");
+            var leagueTitle = Copy(leagueSection, "Image/text");
+            leagueTitle.text = Localize("联赛赞助", "League sponsors");
+            Copy(leagueSection, "LeagueStars").text = Localize("对联赛赞助商的吸引力", "League sponsor appeal");
             Stars(leagueSection.Find("LeagueStars"), sponsors.AttractionOn(day));
             var item = leagueSection.Find("LeagueSponserItem/Item");
             item.gameObject.SetActive(active);
             var notice = Copy(leagueSection, "LeagueSponserItem/Tip");
-            notice.gameObject.SetActive(!active);
+            notice.gameObject.SetActive(!active && offer != null);
             Place(notice.transform, 5, 10, 940, 50);
-            notice.text = active ? "" : offer == null ? Localize("尚未签约", "No contract signed") : offer.DisplayName +
+            notice.text = active || offer == null ? "" : offer.DisplayName +
                 Localize($" · 已于 {FormatDate(contract.Ends)} 到期", $" · Expired {FormatDate(contract.Ends)}");
             // Opening the overview must not generate a new set of league offers.
             int pending = sponsors.Pending(day).Count();
@@ -708,14 +711,25 @@ namespace ESportsClub.Club
             int buttons = 1 + (showPending ? 1 : 0) + (showRenewals ? 1 : 0);
             float width = buttons == 3 ? 316 : buttons == 2 ? 360 : 520;
             float offset = (buttons - 1) * (width + 10) / 2;
-            Place(leagueSponsorTab.transform, 5 - offset, -86, width, 37);
+            // Leave the unsigned contract slot empty, as in UITeamSponsers. The header remains
+            // a shortcut to the offers after delivery, including when reminders are turned off.
+            bool headerLink = offer == null && !showPending && fixture == null &&
+                (sponsors.HasOffersOn(day) || day > league.OpeningDate);
+            leagueSponsorTab.gameObject.SetActive(fixture == null && (headerLink || offer != null || showPending));
+            leagueTitle.gameObject.SetActive(!headerLink);
+            leagueSponsorTab.image.color = headerLink ? Color.clear : Color.white;
+            leagueSponsorTab.GetComponentInChildren<Text>(true).color = headerLink ? leagueTitle.color : ask[0].GetComponentInChildren<Text>(true).color;
+            if (headerLink)
+                Place(leagueSponsorTab.transform, 401, 113, 187, 34);
+            else
+                Place(leagueSponsorTab.transform, 5 - offset, -86, width, 37);
             Place(renewalSchedule.transform, 5 - offset + width + 10, -86, width, 37);
             Place(pendingPayment.transform, 5 + offset, -86, width, 37);
             Caption(pendingPayment, Localize($"查看待领款 · 共 {pending} 笔",
                 pending == 1 ? "View 1 unclaimed payment" : $"View unclaimed payments ({pending})"));
             string action = active ? Localize("查看合同与收款记录", "View contract and payments")
                 : Localize("查看联赛报价", "View league offers");
-            Caption(leagueSponsorTab, action);
+            Caption(leagueSponsorTab, headerLink ? leagueTitle.text : action);
             displayedSigning = displayedBonus = null;
             if (active && fixture == null && ContractPaymentRequested != null)
             {
@@ -878,7 +892,7 @@ namespace ESportsClub.Club
             comparison.gameObject.SetActive(true);
             comparisonTitle.text = signed
                 ? Localize($"合同 {slot + 1} · 已签约", $"Contract {slot + 1} · Signed")
-                : Localize($"合同 {slot + 1} · 点击选择报价", $"Contract {slot + 1} · Select an offer");
+                : Localize($"选择杯赛赞助 · 合同 {slot + 1}", $"Choose a cup sponsor · Contract {slot + 1}");
             int tier = sponsors.CupTier(fixture);
             for (int j = 0; j < rows.Length; j++)
             {
@@ -888,7 +902,7 @@ namespace ESportsClub.Club
                     continue;
                 var offer = offers[j];
                 row.interactable = !signed;
-                row.image.rectTransform.anchoredPosition = new Vector2(0, signed ? 80 : 248 - j * 197);
+                row.image.rectTransform.anchoredPosition = new Vector2(signed ? 0 : -24, signed ? 80 : 259 - j * 190);
                 ShowCard(row.transform, offer, signed ? active.Remaining : offer.Uses, signed, index == j);
             }
             Caption(back, Localize("返回", "Back"));
@@ -897,7 +911,10 @@ namespace ESportsClub.Club
             bool split = !signed && signForCup;
             signOnly.gameObject.SetActive(split);
             Caption(signOnly, Localize("仅签约，本届选择不变", "Sign only · Keep cup selection"));
-            Place(confirm.transform, split ? 270 : 198, -364, split ? 486 : 630, 44);
+            bool plainOffer = !signed && fixture == null;
+            Place(back.transform, plainOffer ? 99 : -408, -364, plainOffer ? 166 : 208, plainOffer ? 32 : 44);
+            Place(confirm.transform, plainOffer ? 363 : split ? 270 : 198, -364,
+                plainOffer ? 320 : split ? 486 : 630, plainOffer ? 32 : 44);
             confirm.gameObject.SetActive(!signed || signForCup);
             if (signed)
                 Caption(confirm, removeSelection
@@ -946,6 +963,7 @@ namespace ESportsClub.Club
                 changed();
             else
             {
+                showSponsorStatus = true;
                 score.text = reviewing ? Localize("本届选择已变化，请重新查看。", "Cup selection changed. Review it again.")
                     : Localize("报价已失效，请重新选择。", "Offer unavailable. Choose again.");
                 RefreshCupHeader();

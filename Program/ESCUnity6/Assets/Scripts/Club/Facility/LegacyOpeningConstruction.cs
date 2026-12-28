@@ -129,6 +129,8 @@ namespace ESportsClub.Club
             return (next, remaining, finish);
         }
 
+        internal bool CanBuildNow => Active == null && levels.Keys.Any(room => GetQuote(room).IsAvailable);
+
         internal Quote GetQuote(string roomId)
         {
             int level = levels[roomId];

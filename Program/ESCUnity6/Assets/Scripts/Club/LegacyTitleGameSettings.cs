@@ -444,7 +444,7 @@ namespace ESportsClub.Club
                     "商业经营 · 联赛赞助" => "League sponsors",
                     "联赛赞助" => "League sponsors",
                     "杯赛赞助" => "Cup sponsors",
-                    "商业经营" => "Business",
+                    "商业经营" or "商务" => "Business",
                     "赞助商" => "Sponsors",
                     "解锁商业方案" => "Unlock plans",
                     "商业方案" => "Business plans",

@@ -49,7 +49,7 @@ namespace ESportsClub.Club
         {
             this.changed = changed;
             root = Rect("League Sponsors", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.038f, 0.06f, 0.88f);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
                 root, "League Sponsor Panel", font).transform;
             panel.anchoredPosition = Vector2.zero;
@@ -192,6 +192,7 @@ namespace ESportsClub.Club
         private void Display(LegacyOpeningLeague state, DateTime date, bool playoff)
         {
             forPlayoff = playoff;
+            root.GetComponent<Image>().color = playoff ? new Color(.025f, .038f, .06f, .88f) : Color.clear;
             tabs.gameObject.SetActive(!forPlayoff);
             heading.text = forPlayoff ? Localize("晋级附加赛 · 联赛赞助", "Promotion playoff · League sponsors") :
                 Localize("商业经营 · 联赛赞助", "League sponsors");

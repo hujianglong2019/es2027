@@ -264,6 +264,14 @@ namespace ESportsClub.Club
             recruiting.Find("Bg/Progress").localScale = new Vector3(1f - remaining / (float)model.MethodFor(active).Days, 1, 1);
         }
 
+        internal void ShowRecruitment(LegacyOpeningLeague state, DateTime date, Role role)
+        {
+            league = state;
+            day = date.Date;
+            center ??= CreateCenter();
+            OpenRecruitment(role);
+        }
+
         private void OpenRecruitment(Role role)
         {
             var model = league.StaffRecruitment;

@@ -365,6 +365,19 @@ namespace ESportsClub.Club
             listHide = null;
         }
 
+        internal void OpenAdvice(LegacyOpeningLeague state, int memberId)
+        {
+            if (IsOpen)
+                return;
+            foreach (var item in state.TeamRelations.PlayerDialogues)
+                if (item.Member.Id == memberId)
+                {
+                    league = state;
+                    Open(item);
+                    return;
+                }
+        }
+
         internal void OpenSalary(LegacyOpeningLeague state, int memberId)
         {
             if (IsOpen || state.TeamRelations.SalaryDialogueFor(memberId) is not { } dialogue)
