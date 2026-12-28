@@ -317,6 +317,7 @@ namespace ESportsClub.Editor
             RunOriginalRandomReplay(LegacyFpsRulesVersion.V16, 0xA7EF8158B37CE6DBUL);
             RunOriginalRandomReplay(LegacyFpsRulesVersion.V17, 0x01BA353804A8807AUL);
             RunOriginalRandomReplay(LegacyFpsRulesVersion.V18, 0x9CFFC5714D90AE03UL);
+            RunOriginalRandomReplay(LegacyFpsRulesVersion.V19, 0x9CFFC5714D90AE03UL);
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("FPS history", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);

@@ -15,9 +15,6 @@ namespace ESportsClub.Club
     {
         private enum Page { Relations, Arrange, Active }
 
-        private static readonly string[] EnglishMorale = { "Very low", "Low", "Normal", "Good", "High" };
-        private static readonly string[] MoraleNames = { "低落", "较差", "普通", "良好", "高昂" };
-
         private readonly System.Action refreshCaptions;
         private readonly RectTransform root, panel, relationsPage;
         private readonly LegacyOpeningTeamBuildingView planner;
@@ -243,14 +240,14 @@ namespace ESportsClub.Club
             }
             matchMood.text = model.MatchMoodSummary(focusedMember);
             Place(matchMood.transform, 190, 1, claim > 0 ? 270 : 524, 34);
-            int morale = (int)model.GetMoraleState(focusedMember);
+            string morale = LegacyOpeningTeamRelations.MoraleName(model.GetMoraleState(focusedMember));
             string emotion = LegacyOpeningTeamRelations.MoodName(model.GetEmotion(focusedMember));
             string concern = model.HasDiscontent(focusedMember) ? "\n" + model.RenewalConcernSummary(focusedMember) : "";
             string busy = model.IsBusy(focusedMember) ? Localize("  ·  团建中", "  ·  At an event") : "";
             relationStatus.text = English ? FormattableString.Invariant(
-                $"Morale {EnglishMorale[morale + 2]} ({model.GetMorale(focusedMember):0.##})  ·  Mood {emotion}{busy}{concern}") :
+                $"Morale {morale} ({model.GetMorale(focusedMember):0.##})  ·  Mood {emotion}{busy}{concern}") :
                 FormattableString.Invariant(
-                $"士气 {MoraleNames[morale + 2]}（{model.GetMorale(focusedMember):0.##}）  ·  情绪 {emotion}{busy}{concern}");
+                $"士气 {morale}（{model.GetMorale(focusedMember):0.##}）  ·  情绪 {emotion}{busy}{concern}");
             float reserved = concerns?.Show(model, focusedMember) ?? 0;
             ShowGraph(reserved);
         }

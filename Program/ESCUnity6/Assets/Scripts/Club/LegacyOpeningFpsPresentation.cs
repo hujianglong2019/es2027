@@ -14,6 +14,13 @@ namespace ESportsClub.Club
 {
     internal static class LegacyOpeningFpsPresentation
     {
+        internal static string LineupCondition(LegacyOpeningLeague league, Member member)
+        {
+            string stamina = $"{member.Draft.Endurance}/{member.Draft.Growth.Endurance}";
+            string morale = LegacyOpeningTeamRelations.MoraleName(league.TeamRelations.GetMoraleState(member.Id));
+            return Localize($"体力 {stamina}  ·  士气 {morale}", $"Stamina {stamina}  ·  Morale {morale}");
+        }
+
         [Serializable]
         private sealed class MediaCopy
         {
@@ -1296,7 +1303,7 @@ namespace ESportsClub.Club
                 string bench = Localize("替补", "Bench");
                 string source = other < 0 ? bench : Role(other);
                 preview.text = $"{candidate + 1}/{choices.Length}   ·   {source}   ·   {Name(incoming)}\n" +
-                    Localize($"体力 {Stamina(incoming)}", $"Stamina {Stamina(incoming)}");
+                    LineupCondition(league, incoming);
                 status.text = Assignment(incoming, selected) + "     /     " +
                     (other < 0 ? $"{Name(outgoing)} → {bench}" : Assignment(outgoing, other));
                 var before = league.CreateFpsStarter(outgoing, selected).Abilities;

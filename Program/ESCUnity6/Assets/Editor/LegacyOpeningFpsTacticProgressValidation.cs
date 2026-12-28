@@ -16,6 +16,42 @@ namespace ESportsClub.Editor
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        private static float FpsExpectedAbility(float ability, int tier) => tier switch
+        {
+            2 => ability + (ability >= 90 ? 3 : 5),
+            1 => ability + (ability >= 90 ? 1 : 3),
+            -1 when ability > 5 => ability - 5,
+            -2 when ability > 5 => Math.Max(5, ability - 10),
+            _ => ability
+        };
+
+        private static void CheckStartingMorale(LegacyOpeningLeague league)
+        {
+            var team = (LegacyOpeningLeague.LeagueTeam)RetireProperty(league, "PlayerTeam");
+            var member = team.Members[0];
+            var relations = RetireProperty(league, "TeamRelations");
+            float initial = (float)InvokeRetirement(relations, "GetMorale", member.Id);
+            var player = InvokeRetirement(relations, "Player", member.Id);
+            var field = player.GetType().GetField("baseMorale", BindingFlags.Instance | BindingFlags.NonPublic);
+            float basis = (float)field.GetValue(player);
+            var natural = member.Draft.Abilities.ToArray();
+            string[] positions = { "EntryFragger", "Support", "Lurker", "IGL", "Sniper" };
+            float overall = (float)InvokeRetirement(member.Draft, "GetOverallRating", RetireProperty(league, "RatingMagnification"));
+            foreach (var (score, tier) in new[] { (7f, 2), (3f, 1), (-2f, 0), (-3f, -1), (-5f, -2) })
+            {
+                field.SetValue(player, basis + score - initial);
+                for (int slot = 0; slot < 5; slot++)
+                {
+                    var starter = (LegacyFpsStarter)InvokeRetirement(league, "CreateFpsStarter", member, slot);
+                    float factor = member.Draft.Positions.Contains(positions[slot]) ? 1f : 0.9f;
+                    Require(starter.Abilities.SequenceEqual(natural.Select(value => FpsExpectedAbility(value, tier) * factor)) &&
+                        starter.OverallRating == overall && member.Draft.Abilities.SequenceEqual(natural),
+                        "Morale must affect all five FPS stats before the position penalty, leaving base stats and overall intact.");
+                }
+            }
+            field.SetValue(player, basis);
+        }
+
         internal static void ValidateFpsTacticProgress()
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
@@ -24,6 +60,7 @@ namespace ESportsClub.Editor
             league.SelectLeague(config.LeagueId);
             league.ConfirmTeam();
             var (openingSave, _) = Reload(league, league.OpeningDate);
+            CheckStartingMorale(openingSave);
             Require((int)InvokeRetirement(RetireProperty(openingSave, "FpsTactics"), "Experience", 4) == 1000,
                 "A first-day save without a tactic journal must open with the original map balance.");
             var day = league.FriendlyFixtures[0].Date.Date;
@@ -98,7 +135,8 @@ namespace ESportsClub.Editor
                     slot.transform.parent.Find("positionDebuffer").gameObject.activeSelf && changes == 2,
                     "Selecting the reserve must trade positions in the match roster and show the off-role warning.");
                 var prepared = (LegacyFpsStarter)InvokeRetirement(league, "CreateFpsStarter", reserve, swapSlot);
-                Require(prepared.Abilities.SequenceEqual(reserve.Draft.Abilities.Select(ability => ability * 0.9f)),
+                int tier = (int)InvokeRetirement(RetireProperty(league, "TeamRelations"), "GetMoraleState", reserve.Id);
+                Require(prepared.Abilities.SequenceEqual(reserve.Draft.Abilities.Select(ability => FpsExpectedAbility(ability, tier) * 0.9f)),
                     "The original 0.9 penalty must apply to all five off-role match abilities.");
                 float rating = (float)InvokeRetirement(reserve.Draft, "GetOverallRating", RetireProperty(league, "RatingMagnification"));
                 Require(prepared.OverallRating == rating, "The off-role penalty must leave the roster's overall rating intact.");

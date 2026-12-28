@@ -94,8 +94,11 @@ namespace ESportsClub.Club
         internal LegacyFpsStarter CreateFpsStarter(LeagueMember member, int slot)
         {
             var draft = member.Draft;
-            var abilities = MatchesFpsRole(member, slot) ? draft.Abilities :
-                draft.Abilities.Select(ability => ability * FpsOffRoleAbilityFactor).ToArray();
+            // CSPlayerAbilityData applies the position factor after EMTeamMember.GetAblilityFps.
+            var morale = LegacyOpeningTeamRelations.ClassifyMorale(TeamRelations.MatchMorale(member));
+            float position = MatchesFpsRole(member, slot) ? 1f : FpsOffRoleAbilityFactor;
+            var abilities = draft.Abilities.Select((ability, index) =>
+                (ability + LegacyOpeningTeamRelations.AbilityMoraleModifier(ability, index, morale)) * position).ToArray();
             return new LegacyFpsStarter(member.Id, draft.PlayerIdentity.Nickname, abilities, draft.GetOverallRating(RatingMagnification),
                 FpsResearch.Ak47CriticalBonus(member.Id), FpsResearch.Learned(member.Id).Select(skill => skill.skillId).ToArray());
         }

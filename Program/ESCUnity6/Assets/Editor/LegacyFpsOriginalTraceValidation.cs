@@ -78,7 +78,8 @@ namespace ESportsClub.Editor
                 "15" => LegacyFpsRulesVersion.V15,
                 "16" => LegacyFpsRulesVersion.V16,
                 "17" => LegacyFpsRulesVersion.V17,
-                null or "" or "18" => LegacyFpsRulesVersion.V18,
+                "18" => LegacyFpsRulesVersion.V18,
+                null or "" or "19" => LegacyFpsRulesVersion.V19,
                 _ => throw new InvalidDataException("Unsupported FPS comparison version.")
             };
             LegacyFpsMatchInput Input(LegacyFpsRulesVersion version) => new LegacyFpsMatchInput(seed, Lineup(teams[0]), Lineup(teams[1]), mapId: mapId, tacticRatings: ratings,
@@ -104,7 +105,7 @@ namespace ESportsClub.Editor
                 try
                 {
                     Compare(original, directory, verifyOpening, verifyOrders, verifyOrders && rules >= LegacyFpsRulesVersion.V17,
-                        directory == output && rules >= LegacyFpsRulesVersion.V18);
+                        directory == output && rules >= LegacyFpsRulesVersion.V18, directory == output && rules >= LegacyFpsRulesVersion.V19);
                 }
                 catch (Exception error) when (error is InvalidOperationException or InvalidDataException)
                 {
@@ -118,7 +119,7 @@ namespace ESportsClub.Editor
                 throw new AggregateException(failures);
         }
 
-        private static void Trace(LegacyFpsMatchInput input, string output)
+        internal static void Trace(LegacyFpsMatchInput input, string output)
         {
             var simulation = new LegacyFpsMatchSimulation(input);
             var optionsMethod = typeof(LegacyFpsBattlefield).GetMethod("GetTacticOptions", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -207,7 +208,7 @@ namespace ESportsClub.Editor
         }
 
         private static void Compare(string original, string output, bool verifyOpening, bool verifyOrders,
-            bool parallelActions, bool fullMatch)
+            bool parallelActions, bool fullMatch, bool replanEachStep)
         {
             var originalRows = ReadCsv(original, "trace.csv", PlayerHeader);
             var migratedRows = ReadCsv(output, "trace.csv", PlayerHeader);
@@ -328,7 +329,7 @@ namespace ESportsClub.Editor
                         string.Join(" | ", group.Select(row => $"{row[1]}/{row[2]} {row[3]}@{row[4]}")));
             }
             if (verifyOpening || File.Exists(Path.Combine(original, "opening-random.csv")))
-                CompareSamples(original, output, Write, verifyOpening, verifyOrders, parallelActions);
+                CompareSamples(original, output, Write, verifyOpening, verifyOrders, parallelActions, replanEachStep);
             if (parallelActions && (matchingOpeningRows < 300 || opening.Length < 300))
                 throw new InvalidOperationException("Parallel movement and combat must reproduce the first 30 complete Mirage ticks.");
             if (verifyOrders && (matchingOpeningRows < 230 || opening.Length < 260 ||
@@ -854,7 +855,7 @@ namespace ESportsClub.Editor
                     write($"Hold attempts tick {tick}: original [{Summary(source[tick])}], Unity 6 [{Summary(actual[tick])}].");
         }
 
-        private static void CheckSignalSteps(string output, string[][] signals, Action<string> write)
+        private static void CheckSignalSteps(string output, string[][] signals, Action<string> write, bool replanEachStep)
         {
             // A queue snapshot excludes players killed later in this tick. Movement records
             // still include them. Only compare consecutive responses to the same destination.
@@ -871,12 +872,14 @@ namespace ESportsClub.Editor
                     var key = (tick, step[1], step[2]);
                     if (!frames.TryGetValue(key, out var frame) || frame[3] != step[4] || frame[4] != step[5] ||
                         frame[5] != step[6] || frame[6] != step[7] || frame[7] != step[11] ||
-                        Number(frame[7]) > Number(frame[8]) || (step[3] == "queued" && Number(frame[7]) != 0))
+                        Number(frame[7]) > Number(frame[8]) || (step[3] == "queued" && Number(frame[7]) != 0) ||
+                        (replanEachStep && (Number(frame[7]) != 0 || Number(frame[8]) > 1)))
                         throw new InvalidDataException($"Signal path and frame disagree at {key}.");
                     if (prior != null && Number(prior[0]) == tick - 1 && prior[6] == step[6] && prior[7] == step[7])
                     {
                         if (!queue.TryGetValue((tick - 1, step[1], step[2]), out var previous) || previous[5] != "1" ||
-                            previous[6] != step[4] || previous[7] != step[5] || Number(step[11]) != Number(prior[11]) + 1)
+                            previous[6] != step[4] || previous[7] != step[5] ||
+                            (!replanEachStep && Number(step[11]) != Number(prior[11]) + 1))
                             throw new InvalidDataException($"Signal response did not consume its queued tile at {key}.");
                         if (prior[3] == "queued")
                             write($"Signal first step {actor.Key}: queued at {prior[0]} on {prior[4]}/{prior[5]}, " +
@@ -888,7 +891,7 @@ namespace ESportsClub.Editor
         }
 
         private static void CompareSamples(string original, string output, Action<string> write, bool verifyOpening, bool verifyOrders,
-            bool parallelActions)
+            bool parallelActions, bool replanEachStep)
         {
             var expected = ReadCsv(original, "opening-random.csv", RandomHeader);
             var observed = ReadCsv(output, "opening-samples.csv", ObservedHeader);
@@ -920,7 +923,7 @@ namespace ESportsClub.Editor
             }
             var signals = ReadCsv(output, "opening-signals.csv", SignalHeader, allowEmpty: true);
             if (verifyOrders)
-                CheckSignalSteps(output, signals, write);
+                CheckSignalSteps(output, signals, write, replanEachStep);
             var draws = observed.Where(row => row[4] == "CSPlayer.StimulatePlayer").ToArray();
             // ReceiveStimulation is synchronous. Even a rejection must close its own attempt,
             // without consuming a draw or borrowing the next receiver's decision.

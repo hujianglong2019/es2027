@@ -40,6 +40,7 @@ namespace ESportsClub.Simulation
         private readonly List<Vector2Int> coverTiles = new();
         private readonly List<Vector2Int> hotPoints = new();
         private readonly Dictionary<Vector2Int, List<Vector2Int>> visibleHotPoints = new();
+        private readonly Dictionary<(Vector2Int, Vector2Int), Vector2Int[]> nextSteps = new();
 
         public int MapId => definition.MapId;
         public string Name => definition.Name;
@@ -112,6 +113,21 @@ namespace ESportsClub.Simulation
             // GetTargetTilePathDis used Count - 2 for both teams. Counting edges
             // instead keeps the ordering and represents a player on site as zero.
             return nodes == null ? int.MaxValue : nodes.Count - 1;
+        }
+
+        // The grid is fixed for this match. Cache only the first move for each start/end pair:
+        // an equal-cost route from the next tile need not follow the rest of this path.
+        internal Vector2Int[] NextStep(Vector2Int origin, Vector2Int destination)
+        {
+            if (origin == destination || !IsWalkable(origin.x, origin.y) || !IsWalkable(destination.x, destination.y))
+                return Array.Empty<Vector2Int>();
+            if (nextSteps.TryGetValue((origin, destination), out var step))
+                return step;
+            var path = navigation.FindPath(navigation.GetNode(origin.x, origin.y), navigation.GetNode(destination.x, destination.y));
+            if (path == null || path.Count < 2)
+                return Array.Empty<Vector2Int>();
+            var tile = path[path.Count - 2];
+            return nextSteps[(origin, destination)] = new[] { new Vector2Int(tile.nodeX, tile.nodeY) };
         }
 
         public Vector2Int[] FindPath(Vector2Int origin, Vector2Int destination)

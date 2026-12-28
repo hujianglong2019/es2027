@@ -1877,3 +1877,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 修正原版“表现出了在赛场上”、英文“influenctial”“donimated”和“every 1 years”等问题。统一媒体互动、赛事报道和秘书提醒的用语。每年举办的比赛写作“every year”。秘书行显示姓名，完整职务和姓名保留在正文上方。
 - 提取工具 `Migration/Validation/extract_cup_mail.py` 读取原版 english.po、CfgCompetition、CfgSponsor 和 CfgMediaPublicity，在导出时按原文编号修订。检查 72 行文案的参数集合、所需原键和四档媒体参数，保留原版源文件。
 - 1f1289bceed644bc 用独木桥杯走通中英文收信、查看详情、回信、读档与榜单。其他赛事的所有随机评论、超长自定义名称和旧版同帧比对仍待复验。
+
+### L030 · FPS 换人候选的士气 · 2026-12-28
+
+开局五项能力会受士气修正。原换人候选只列体力，很难解释本职位置的数值变化。现在赛前换人和系列赛换人均同时显示体力与士气，档位名称与队内关系页共用。英文从低到高采用 Very low、Low、Normal、Good、High。情绪 Mood 与士气 Morale 分别呈现。
+
+简中赛前换人实点确认姓名和士气字段，以及按上场位置计算的五项能力。队内关系页操作通过。英文长名称和系列赛所有布局仍需逐页复核。

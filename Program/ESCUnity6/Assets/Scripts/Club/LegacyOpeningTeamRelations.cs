@@ -216,6 +216,15 @@ namespace ESportsClub.Club
             _ => RelationState.Bad
         };
 
+        internal static string MoraleName(MoraleState state) => state switch
+        {
+            MoraleState.High => Localize("高昂", "High"),
+            MoraleState.Good => Localize("良好", "Good"),
+            MoraleState.Bad => Localize("较差", "Low"),
+            MoraleState.Poor => Localize("低落", "Very low"),
+            _ => Localize("普通", "Normal")
+        };
+
         internal static string MoodName(EmotionState emotion) => emotion switch
         {
             EmotionState.Excited => Localize("兴奋", "Excited"),
@@ -472,17 +481,32 @@ namespace ESportsClub.Club
         internal float GetMorale(int memberId)
         {
             var member = FindMember(memberId);
-            return member == null ? 0f : GetMoraleAdjustment(memberId) +
-                Array.Find(ActivityRules.Value.Endurance, row => member.Draft.Endurance > row.Above).Morale;
+            return member == null ? 0f : MatchMorale(member);
         }
 
-        internal MoraleState GetMoraleState(int memberId) => GetMorale(memberId) switch
+        // Both sides use their own endurance, including AI players outside the club roster.
+        internal float MatchMorale(Member member) => GetMoraleAdjustment(member.Id) +
+            Array.Find(ActivityRules.Value.Endurance, row => member.Draft.Endurance > row.Above).Morale;
+
+        internal MoraleState GetMoraleState(int memberId) => ClassifyMorale(GetMorale(memberId));
+
+        internal static MoraleState ClassifyMorale(float value) => value switch
         {
             >= 7f => MoraleState.High,
             >= 3f => MoraleState.Good,
             > -3f => MoraleState.Normal,
             > -5f => MoraleState.Bad,
             _ => MoraleState.Poor
+        };
+
+        // EMTeamMemberMorale.GetMoraleAblilityBuffer, enabled in the original GameManager prefab.
+        internal static float AbilityMoraleModifier(float ability, int index, MoraleState morale) => morale switch
+        {
+            MoraleState.High when index < 5 => ability >= 90f ? 3f : 5f,
+            MoraleState.Good when index < 5 => ability >= 90f ? 1f : 3f,
+            MoraleState.Bad when index < 5 && ability > 5f => -5f,
+            MoraleState.Poor when ability > 5f => -Math.Min(ability - 5f, 10f),
+            _ => 0f
         };
 
         internal string ParticipantBlock(int activityId, int memberId, bool organizer, int organizerId)

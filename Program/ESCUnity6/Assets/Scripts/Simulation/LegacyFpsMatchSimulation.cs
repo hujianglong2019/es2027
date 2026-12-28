@@ -11,7 +11,7 @@ namespace ESportsClub.Simulation
         public const int OvertimeRounds = 6;
         public const int RoundDurationTicks = 230;
         public const int BombDurationTicks = 80;
-        internal const LegacyFpsRulesVersion CurrentRules = LegacyFpsRulesVersion.V18;
+        internal const LegacyFpsRulesVersion CurrentRules = LegacyFpsRulesVersion.V19;
         private const int PlantTicks = 4;
         private const int BombEvacuationTicks = 20;
         private const int BombSafetyDistanceSquared = 10 * 10;
@@ -484,6 +484,9 @@ namespace ESportsClub.Simulation
                 if (player == carrier)
                     plantProgress = 0;
                 player.PlantProgress = 0;
+                // Combat interrupts SaveGun. Its next OnStart rolls another fallback spawn.
+                if (rules >= LegacyFpsRulesVersion.V19)
+                    player.SaveGunTarget = null;
                 if (rules >= LegacyFpsRulesVersion.V18 && player.Side == defenseSide)
                 {
                     // The running cover branch rechecks CanC4Defuse before
@@ -857,7 +860,9 @@ namespace ESportsClub.Simulation
                     player.Position = player.Path[player.PathIndex];
                     player.Moving = true;
                 }
-                player.Path = Battlefield.FindPath(player.Position, destination);
+                player.Path = rules >= LegacyFpsRulesVersion.V19
+                    ? Battlefield.NextStep(player.Position, destination)
+                    : Battlefield.FindPath(player.Position, destination);
                 player.PathIndex = 0;
                 player.Destination = destination;
                 if (rules >= LegacyFpsRulesVersion.V15 && player.Path.Length > 0)
@@ -875,6 +880,12 @@ namespace ESportsClub.Simulation
                 return false;
 
             var next = player.Path[player.PathIndex++];
+            if (rules >= LegacyFpsRulesVersion.V19)
+            {
+                // Move.OnUpdate consumes the queued tile, then runs A* from that tile on every step.
+                player.Path = Battlefield.NextStep(next, destination);
+                player.PathIndex = 0;
+            }
             if (rules >= LegacyFpsRulesVersion.V15 && player.PathIndex < player.Path.Length)
                 player.Facing = player.Path[player.PathIndex] - next;
             else if (rules is >= LegacyFpsRulesVersion.V7 and < LegacyFpsRulesVersion.V15)

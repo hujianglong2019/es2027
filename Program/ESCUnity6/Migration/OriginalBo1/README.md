@@ -135,3 +135,7 @@ The clean replay of `f9d5582` compared all 5,590 hero rows from ticks 20 through
 The original river map refresh and per-encounter tactic lifetimes are restored by commit `a5b66fe`. For the February 3 seed-1729 fixture, the same 5,590 hero rows now agree on the current tile, next tile and target. Blue support has 1085.80969 HP at tick 397 in both engines.
 
 Strict single-precision comparison reports 204 HP rows with different final digits. The maximum absolute difference is 0.000244140625 HP, and no row exceeds 0.001 HP. The ten final KDA, last-hit and gold rows match, and the 1,116-row scoreboard CSV remains byte-identical to the reference.
+
+## Manager FPS fixtures
+
+For the V19 five-map manager comparison, see the [fixture protocol and results](../../../doc/unity6-fps-manager.md). Generate an empty-directory export with `ESportsClub.Editor.LegacyFpsManagerFixtureValidation.Run` and feed that folder to `ManagerFps/Run-ManagerFixtures.ps1`. Use a fresh output directory outside the installed game. The isolated copy runs the shipped knife coroutine, computes abilities from raw stats and executes the match. Only the unmodified baseline runner and its player preparation helper are shared with the fixed-template comparison.

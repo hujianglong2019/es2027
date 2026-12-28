@@ -491,9 +491,8 @@ namespace ESportsClub.Club
                 string bench = Localize("替补", "Bench");
                 string source = reserve ? bench : Role(index);
                 target.text = $"{Role(slot)}  ·  {Name(outgoing)}";
-                string stamina = $"{incoming.Draft.Endurance}/{incoming.Draft.Growth.Endurance}";
-                candidate.text = $"{index + 1}/{snapshot.Length}  ·  {Name(incoming)}  ·  {source}\n" +
-                    Localize($"体力 {stamina}", $"Stamina {stamina}");
+                    candidate.text = $"{index + 1}/{snapshot.Length}  ·  {Name(incoming)}  ·  {source}\n" +
+                    LineupCondition(league, incoming);
                 var title = Label(profile, "Title/Text");
                 title.supportRichText = false;
                 FitCaption(title, Name(incoming), 20);

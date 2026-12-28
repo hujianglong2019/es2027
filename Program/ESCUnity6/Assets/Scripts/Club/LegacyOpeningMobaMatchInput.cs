@@ -6,6 +6,7 @@ using ESportsClub.Simulation;
 using XLua;
 using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 using LeagueTeam = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
+using Morale = ESportsClub.Club.LegacyOpeningTeamRelations.MoraleState;
 using Pick = ESportsClub.Club.LegacyOpeningMobaDraft.Pick;
 
 namespace ESportsClub.Club
@@ -69,7 +70,7 @@ namespace ESportsClub.Club
                 MainPosition = member.Draft.Positions[0];
                 BaseAbilities = member.Draft.Abilities;
                 MoraleBonuses = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
-                    Rules.AbilityMoraleModifier(ability, index, morale)).ToArray());
+                    LegacyOpeningTeamRelations.AbilityMoraleModifier(ability, index, morale)).ToArray());
                 Abilities = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
                     (ability + MoraleBonuses[index]) * positionMultiplier * injuryFactor).ToArray());
             }
@@ -157,8 +158,6 @@ namespace ESportsClub.Club
 
         internal sealed class Rules
         {
-            internal enum Morale { High, Good, Normal, Bad, Poor }
-
             internal static (int Level, int Effect) SkillState(Morale morale, int mastery, int effect) =>
                 (Math.Max(0, mastery - (morale == Morale.Poor ? 1 : 0)), morale == Morale.Bad ? 0 : effect);
 
@@ -196,25 +195,8 @@ namespace ESportsClub.Club
             internal Morale GetMorale(int endurance, float adjustment)
             {
                 float value = Array.Find(enduranceMorale, band => endurance > band.Endurance).Value + adjustment;
-                return value switch
-                {
-                    >= 7 => Morale.High,
-                    >= 3 => Morale.Good,
-                    > -3 => Morale.Normal,
-                    > -5 => Morale.Bad,
-                    _ => Morale.Poor
-                };
+                return LegacyOpeningTeamRelations.ClassifyMorale(value);
             }
-
-            // EMTeamMemberMorale.GetMoraleAblilityBuffer, enabled in the original GameManager prefab.
-            internal static float AbilityMoraleModifier(float ability, int index, Morale morale) => morale switch
-            {
-                Morale.High when index < 5 => ability >= 90f ? 3f : 5f,
-                Morale.Good when index < 5 => ability >= 90f ? 1f : 3f,
-                Morale.Bad when index < 5 && ability > 5f => -5f,
-                Morale.Poor when ability > 5f => -Math.Min(ability - 5f, 10f),
-                _ => 0f
-            };
         }
     }
 }

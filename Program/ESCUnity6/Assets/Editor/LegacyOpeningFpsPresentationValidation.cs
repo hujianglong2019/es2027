@@ -505,7 +505,7 @@ namespace ESportsClub.Editor
                 var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
                 var liveInput = (LegacyFpsMatchInput)ReadRegionalCup(liveSpectator, "input");
                 var actionLabel = spectator.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();
-                Require(liveInput.Rules == LegacyFpsRulesVersion.V18 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
+                Require(liveInput.Rules == LegacyFpsRulesVersion.V19 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
                     "The current rules must start with an inactive C4 HUD that permits clicks on the map.");
                 var opening = spectator.Find("FPS Round Tactics");
                 AdvanceSpectator(1f);
@@ -3769,7 +3769,7 @@ namespace ESportsClub.Editor
             var incoming = (LegacyFpsStarter)InvokeRegionalCup(league, "CreateFpsStarter", players[1], 0);
             Require(!skip.IsInteractable() && (float)ReadRegionalCup(controller, "remaining") == remaining &&
                 Line("Starting Abilities").Contains(FormattableString.Invariant($"→ {incoming.Abilities[0]:0.##}")) &&
-                Line("Candidate").Contains(players[1].Draft.PlayerIdentity.Nickname) &&
+                Line("Candidate").Contains(players[1].Draft.PlayerIdentity.Nickname) && Line("Candidate").Contains("士气") &&
                 Line("Win Bonuses").Contains("预计胜场奖金支出") && league.GetFpsLineups(fixture).Player.SequenceEqual(players),
                 "Preview must use effective slot abilities and freeze the opponent without making a substitution.");
             string firstPreview = Line("Starting Abilities");
