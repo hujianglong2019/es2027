@@ -835,7 +835,7 @@ namespace ESportsClub.Club
             return Meets(row);
         }
 
-        private string RenewalRequirement(Member member, int id)
+        internal string RenewalRequirement(Member member, int id)
         {
             var (type, fields) = config.ContractMarketRules.Claim(id);
             int N(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);
@@ -880,7 +880,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private bool ClaimAchieved(Member member, int id, DateTime day)
+        internal bool ClaimAchieved(Member member, int id, DateTime day)
         {
             var (type, fields) = config.ContractMarketRules.Claim(id);
             int Count(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);

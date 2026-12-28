@@ -86,7 +86,11 @@ namespace ESportsClub.Club
                 new(identity, TemplateId, Positions, Abilities,
                     Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development, Endurance);
 
-            internal Starter WithTraining(IReadOnlyList<float> abilities, int endurance) =>
+            internal Starter WithPotential(int potential) =>
+            new(PlayerIdentity, TemplateId, Positions, Abilities,
+                potential, Fans, BodyEndurance, MentalEndurance, Growth, Development, Endurance);
+
+        internal Starter WithTraining(IReadOnlyList<float> abilities, int endurance) =>
                 new(PlayerIdentity, TemplateId, Positions, abilities,
                     Potential, Fans, BodyEndurance, MentalEndurance, Growth, Development, endurance);
 

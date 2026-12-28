@@ -298,7 +298,9 @@ namespace ESportsClub.Club
                 profileHeading.text = member.Draft.PlayerIdentity.Nickname;
         }
 
-        internal void ShowEndorser(LegacyOpeningLeague.LeagueMember member)
+        internal void ShowEndorser(LegacyOpeningLeague.LeagueMember member) => ShowProfileOverview(member);
+
+        internal void ShowProfileOverview(LegacyOpeningLeague.LeagueMember member)
         {
             ShowMailMemberDetail(member);
             playerDetail.ShowOverview();

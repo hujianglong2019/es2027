@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, Potential, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -103,6 +103,7 @@ namespace ESportsClub.Editor
 
         [MenuItem("Tools/ESports Club/Validate Player Training")]
         public static void RunPlayerTraining() => EnterValidation(Scope.PlayerTraining);
+        public static void RunPotential() => EnterValidation(Scope.Potential);
 
         [MenuItem("Tools/ESports Club/Validate Team Relations and Club Diplomacy")]
         public static void RunClubSocial() => EnterValidation(Scope.ClubSocial);
@@ -289,6 +290,7 @@ namespace ESportsClub.Editor
                         Scope.WorldCup2023 => LegacyOpeningRegularSeasonValidation.ValidateWorldCup2023Career(),
                         Scope.Summer2023 => LegacyOpeningRegularSeasonValidation.ValidateSummer2023Career(),
                         Scope.PlayerTraining => LegacyOpeningRegularSeasonValidation.ValidatePlayerTraining(),
+                        Scope.Potential => LegacyOpeningRegularSeasonValidation.ValidatePotential(),
                         Scope.ClubSocial => LegacyOpeningRegularSeasonValidation.ValidateClubSocial(),
                         Scope.CareerMenu => LegacyOpeningRegularSeasonValidation.ValidateCareerMenu(),
                         Scope.Career2024 => LegacyOpeningRegularSeasonValidation.ValidateContinuedCareer(),
@@ -344,6 +346,7 @@ namespace ESportsClub.Editor
                     Scope.WorldCup2023 => "2023 World Cup Career Play Mode validation passed.",
                     Scope.Summer2023 => "2023 summer Play Mode validation passed.",
                     Scope.PlayerTraining => "Player training Play Mode validation passed.",
+                    Scope.Potential => "Player potential Play Mode validation passed.",
                     Scope.ClubSocial => "Club relations and diplomacy Play Mode validation passed.",
                     Scope.CareerMenu => "Career menu and local save slots Play Mode validation passed.",
                     Scope.Career2024 => "2024 continued career Play Mode validation passed.",

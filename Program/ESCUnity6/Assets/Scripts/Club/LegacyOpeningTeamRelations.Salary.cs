@@ -38,6 +38,8 @@ namespace ESportsClub.Club
         internal DateTime CurrentConcernDate => through;
 
         internal IEnumerable<AppearanceDialogue> PlayerDialogues => AppearanceDialogues.Concat(SalaryDialogues).Concat(TeammateDialogues).Concat(MoodDialogues)
+            .Concat(league.Training.PendingPotential.Select(member => new AppearanceDialogue(member, through,
+                Concern.None, potential: league.Training.PotentialFor(member.Id))))
             .OrderByDescending(item => item.Day).ThenByDescending(item => item.Member.Id);
 
         private IEnumerable<AppearanceDialogue> SalaryDialogues => league.AllPlayerMembers

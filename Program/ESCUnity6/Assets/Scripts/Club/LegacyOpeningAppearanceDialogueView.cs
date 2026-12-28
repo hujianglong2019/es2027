@@ -8,6 +8,9 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Concern = ESportsClub.Club.LegacyOpeningTeamRelations.Concern;
+using PotentialEntry = ESportsClub.Club.LegacyOpeningTraining.PotentialEntry;
+using PotentialStage = ESportsClub.Club.LegacyOpeningTraining.PotentialStage;
+using PotentialChoice = ESportsClub.Club.LegacyOpeningTraining.PotentialChoice;
 using Dialogue = ESportsClub.Club.LegacyOpeningTeamRelations.AppearanceDialogue;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
 
@@ -106,7 +109,9 @@ namespace ESportsClub.Club
             ? (English ? EnglishSalary : SalaryScript).Value
             : (English ? EnglishAppearance : AppearanceScript).Value;
 
-        private Script ScriptFor(Dialogue dialogue) => dialogue.Transition is { } mood
+        private Script ScriptFor(Dialogue dialogue) => dialogue.Potential is { } challenge
+            ? PotentialScript(dialogue, challenge)
+            : dialogue.Transition is { } mood
             ? MoodScript(mood, Nickname(dialogue.Member.Draft.PlayerIdentity))
             : dialogue.Kind switch
             {
@@ -114,6 +119,71 @@ namespace ESportsClub.Club
                 Concern.Teammate => TeammateScript(dialogue),
                 _ => ConcernScript(false)
             };
+
+        private Script PotentialScript(Dialogue dialogue, PotentialEntry state)
+        {
+            var player = dialogue.Member;
+            string goal = league.Training.DescribePotential(player, state);
+            string amount = LegacyOpeningTraining.GainStars(player,
+                Math.Max(0, player.Draft.Growth.PotentialGoals[state.level].Target - player.Draft.Potential));
+            string fixedGain = LegacyOpeningTraining.GainStars(player, LegacyOpeningTraining.FixedGain(player));
+            if (state.stage != PotentialStage.Offered)
+            {
+                bool success = state.stage == PotentialStage.Success;
+                return new Script
+                {
+                    start = 1,
+                    title = success ? Localize("潜力突破成功", "Breakthrough") : Localize("潜力突破失败", "Challenge expired"),
+                    description = goal,
+                    nodes = new[]
+                    {
+                        Line(1, "player", success ? Localize("太好了，我感觉我找到了成长的方向，我的未来大有可为！",
+                            "I know how to keep improving now. This opens up so many possibilities!") :
+                            Localize("很遗憾，我没能突破自己的潜力上限。", "I'm disappointed I couldn't break through my limit."), 2),
+                        Line(2, "hint", success ? Localize($"选手的潜力提升了 {amount} 星。达成挑战 {goal}",
+                            $"Goal met! Potential increased by {amount} stars. {goal}") :
+                            Localize("已超过挑战期限，选手无法继续突破。", "Time ran out. No more breakthroughs are available."))
+                    }
+                };
+            }
+            // PotentialCome branches 21/22/23 lead to the original player replies and outcome hints.
+            return new Script
+            {
+                start = 1,
+                title = Localize("潜力突破", "Potential breakthrough"),
+                description = Localize("成长瓶颈", "Growth limit"),
+                nodes = new[]
+                {
+                    Line(1, "player", Localize($"最近我的能力遇到了瓶颈，想挑战这个目标。\n{goal}",
+                        $"I need a new challenge.\n{goal}"), 2),
+                    new Node
+                    {
+                        id = 2, speaker = "club", text = "",
+                        options = new[]
+                        {
+                            Localize($"接受挑战，达成后潜力提升 {amount} 星。", $"Take the challenge for +{amount} stars."),
+                            Localize($"直接提升 {fixedGain} 星，结束突破", $"Take +{fixedGain} stars now. No more challenges."),
+                            Localize("你已经够努力了。放弃突破", "Decline all further breakthroughs.")
+                        },
+                        next = new[] { 3, 4, 5 }
+                    },
+                    Line(3, "player", Localize("谢谢，我会给自己设定一个目标，突破现在的瓶颈。",
+                        "Thanks. I'll set myself a goal and push past this limit."), 6),
+                    Line(4, "player", Localize("我会继续努力的。", "I'll keep trying."), 7),
+                    Line(5, "player", Localize("好的，我会尽力做好我该做的。", "Okay. I'll make the most of what I can do."), 8),
+                    Line(6, "hint", Localize($"挑战目标 {goal}", goal)),
+                    Line(7, "hint", Localize($"潜力提升 {fixedGain} 星，不再进行突破。",
+                        $"Potential increased by {fixedGain} stars. No further challenges.")),
+                    Line(8, "hint", Localize("潜力不变，不再进行突破。", "Potential stays the same. No further challenges."))
+                }
+            };
+
+            static Node Line(int id, string speaker, string text, int next = 0) => new()
+            {
+                id = id, speaker = speaker, text = text, options = Array.Empty<string>(),
+                next = next == 0 ? Array.Empty<int>() : new[] { next }
+            };
+        }
 
         private Script TeammateScript(Dialogue dialogue)
         {
@@ -272,6 +342,9 @@ namespace ESportsClub.Club
                 if (!IsOpen || !done.gameObject.activeSelf)
                     return;
                 modal.gameObject.SetActive(false);
+                if (current.Potential is { stage: PotentialStage.Success or PotentialStage.Expired } result &&
+                    league.Training.ReplyPotential(current.Member.Id, result, PotentialChoice.Acknowledge, league.TeamRelations.CurrentConcernDate))
+                    changed();
                 if (current.Transition != null && league.TeamRelations.TryDismissMoodTransition(current.Transition))
                     changed();
                 var resume = returnToRenewal;
@@ -468,7 +541,9 @@ namespace ESportsClub.Club
             }
             if (answer >= 0 && node.next.Length == 0)
             {
-                bool applied = current.Kind switch
+                bool applied = current.Potential is { } pending
+                    ? league.Training.ReplyPotential(current.Member.Id, pending, (PotentialChoice)answer, league.TeamRelations.CurrentConcernDate)
+                    : current.Kind switch
                 {
                     Concern.Salary => league.TeamRelations.TryAnswerSalary(current, answer),
                     Concern.Teammate => league.TeamRelations.TryAnswerTeammate(current, answer),

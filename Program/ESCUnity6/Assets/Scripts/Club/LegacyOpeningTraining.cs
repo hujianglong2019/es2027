@@ -13,7 +13,7 @@ using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningTraining
+    internal sealed partial class LegacyOpeningTraining
     {
         private static readonly string[] MobaPositions = { "Top", "Jungle", "Mid", "Adc", "Support" };
         private static readonly IReadOnlyList<float> NoFacilityBonus = Array.AsReadOnly(new float[MobaPositions.Length]);
@@ -154,6 +154,7 @@ namespace ESportsClub.Club
         {
             public int id, endurance;
             public long lastTrainingTicks;
+            public PotentialEntry potential;
             public float experience, recoveryCredit;
             public float[] abilities;
             public Benchmark[] benchmarks;
@@ -344,6 +345,8 @@ namespace ESportsClub.Club
             {
                 through = through.AddDays(1);
                 var members = league.AllPlayerMembers.OrderBy(member => member.Id).ToArray();
+                foreach (int id in potentials.Keys.Except(members.Select(member => member.Id)).ToArray())
+                    potentials.Remove(id);
                 foreach (int id in benchmarks.Keys.Except(members.Select(member => member.Id)).ToArray())
                     benchmarks.Remove(id);
                 foreach (int id in active.Keys.Except(members.Select(member => member.Id)).ToArray())
@@ -361,6 +364,7 @@ namespace ESportsClub.Club
                 foreach (var member in members)
                 {
                     var draft = member.Draft;
+                    AdvancePotential(member, through);
                     RecordBenchmarks(member);
                     int endurance = recover ? RecoverEndurance(member, through) : draft.Endurance;
                     var abilities = draft.Abilities;
@@ -518,7 +522,7 @@ namespace ESportsClub.Club
             AdvanceThrough(result.Fixture.Date);
             var opponent = league.GetMatchTeam(result.Fixture.Team2Id);
             var players = result.Statistics.Player.Select(player =>
-                (player.MemberId, MatchRating(player.Kills, player.Deaths, player.Assists))).ToArray();
+                (player.MemberId, MatchRating(player.Kills, player.Deaths, player.Assists), player.Kills)).ToArray();
             return RecordMatchDevelopment(result.WinnerSide == 0,
                 opponent.Members.Max(member => member.Draft.GetOverallAbility()), players);
         }
@@ -527,13 +531,13 @@ namespace ESportsClub.Club
         {
             AdvanceThrough(result.Fixture.Date);
             var players = result.Statistics.Players.Where(player => player.Side == 0)
-                .Select(player => (player.MemberId, MatchRating(player.Kills, player.Deaths, player.Assists))).ToArray();
+                .Select(player => (player.MemberId, MatchRating(player.Kills, player.Deaths, player.Assists), player.Kills)).ToArray();
             float enemyAbility = result.Statistics.Players.Where(player => player.Side == 1).Max(player => player.OverallAbility);
             return RecordMatchDevelopment(result.Statistics.WinnerSide == 0, enemyAbility, players);
         }
 
         private IReadOnlyList<LegacyOpeningMatchDevelopment> RecordMatchDevelopment(bool won, float enemyAbility,
-            IReadOnlyList<(int MemberId, float Rating)> players)
+            IReadOnlyList<(int MemberId, float Rating, int Kills)> players)
         {
             var members = league.PlayerTeam.Members.ToDictionary(member => member.Id);
             var changes = new List<LegacyOpeningMatchDevelopment>(players.Count);
@@ -542,6 +546,7 @@ namespace ESportsClub.Club
                 if (!members.Remove(result.MemberId, out var member))
                     continue;
 
+                RecordPotentialGame(member.Id, result.Kills, won);
                 int rank = 1 + players.Count(other => other.Rating > result.Rating);
                 float experience = member.Draft.GetOverallAbility() > enemyAbility + 240f ? 0f : 0.34f;
                 experience *= 1f + (rank <= 2 ? 0.5f : 0f) + (won && rank == 1 ? 0.5f : 0f) + (won ? 0.5f : 0f);
@@ -600,6 +605,7 @@ namespace ESportsClub.Club
                 players = owned.Select(member => new PlayerEntry
                 {
                     id = member.Id, endurance = member.Draft.Endurance, experience = member.Experience,
+                    potential = PotentialFor(member.Id),
                     lastTrainingTicks = lastTraining.GetValueOrDefault(member.Id).Ticks,
                     recoveryCredit = recoveryCredits.GetValueOrDefault(member.Id),
                     benchmarks = benchmarks.TryGetValue(member.Id, out var periods)
@@ -671,7 +677,9 @@ namespace ESportsClub.Club
                 else
                     benchmarks.Add(entry.id, Enumerable.Range(0, 3)
                         .Select(_ => new Benchmark(restoredThrough, abilities)).ToArray());
-                league.ReplaceTrainingMember(member, entry.experience, abilities, entry.endurance);
+                var restored = RestorePotential(member, entry.potential, restoredThrough);
+                league.ReplaceOwnedMember(member, restored.WithDevelopment(entry.experience,
+                    restored.Draft.WithTraining(abilities, entry.endurance)));
                 if (entry.recoveryCredit > 0f)
                     recoveryCredits.Add(entry.id, entry.recoveryCredit);
             }

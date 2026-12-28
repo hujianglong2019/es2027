@@ -137,6 +137,19 @@ namespace ESportsClub.Club
                             "This player has enough hero knowledge to research the next skill level."),
                         () => { OpenMobaResearch(); research?.FocusPlayer(memberId, skill.HeroId, skill.Level); });
                 }
+                else if (league.Training.PotentialFor(memberId) is { stage: LegacyOpeningTraining.PotentialStage.Active } challenge)
+                {
+                    card = AdviceCard(rows, index++, "Potential " + memberId, null,
+                        league.Training.DescribePotential(player, challenge),
+                        () => OpenRosterPanel(() => roster.ShowProfileOverview(player)));
+                    var tip = card.Find("Anim/bg/Tip");
+                    tip.gameObject.SetActive(true);
+                    var label = tip.Find("Msg").GetComponent<Text>();
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextMaxSize = Mathf.Max(14, label.fontSize);
+                    label.text = Localize("突破中", "Goal");
+                }
                 else
                     continue;
 

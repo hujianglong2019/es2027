@@ -1895,3 +1895,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 旧预览英文在 1280×720 只显示了部分杯赛领取条件和招聘解锁说明。沿用原版四列，标签统一按 14 至 20 号字适配。杯赛和代言分别写作 Claim cup rewards on open 与 Claim plan payouts on open，明确领取时点。职员招募方式解锁写作 Hiring methods unlocked。保留迁移版的战队赛季结果和球探结果选项。
 
 同源码 5187f0a949074800 通过简英 720、1080 实点及两页逐项可见字符数检查。缩短后的英文文本已复看。[双语对照与路径](unity6-club-reference.md)。
+
+### L033 · 选手详情及潜力挑战 · 2026-12-28
+
+英文实屏仍出现“比赛、较简单、杯赛、较难、时尚达人”。这些是运行时从简中预制体直接写回的动态文字。改为按语言显示 7 个类别、6 档难度、未知状态与 13 项特性。80 单位的窄列中将三档高难度写作 Hard、Very hard、Extreme。原版“泡面王子”的英文谈到披萨，按原文和 INSTANT_NOODLE_FAN 改为 Instant Noodle Fan。
+
+选择前明确挑战目标、两种收益和停止后续挑战的代价。接受后还原资料中的目标行，进度和目标分开显示。复看英文 720 画面已为 Match / Easy、Cup / Hard、Fashion Insider。简英两档分辨率通过目标和混语检查，未逐一截图 13 项特性。[实屏与检验范围](unity6-potential.md)。

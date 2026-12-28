@@ -73,6 +73,7 @@
 | UI50 | 生涯 | 正式赛剧情 → 选项对话 → 压力变化 → 日历 | UICareerDialogue | LegacyPlayerCareerQualifierView | Original Player Career Qualifier Dialogue + @PlayerCareer/Room/dialogue#DialogueOptionsGroup/Options/Option + @PlayerCareer/Room/rest_effect + @PlayerCareer/Interview/black_screen | 局部 | 剧情对白复用原版控件，赛前、落败重试和夺冠后仍需原版与 Win64 对照。 |
 | UI51 | 经营 | 经理首页 → 建议 → 分析师、训练、研究及建设 | UIGameAdvise | LegacyOpeningHomeView.Advice | UI/Club/game_advice + ShowPlayerAdvice + AdviceCard | 局部 | 原版双语、Win64 简中和英文 720、1080 [截图及条件](unity6-club-reference.md)。已实点训练、研究、派遣和建设。待核更多建议及优先级。 |
 | UI52 | 经营 | 经理首页 → 训练室队员 → 基地及训练室升级 → 读档 | UIGameMain | LegacyOpeningPreview、Club/Facility/LegacyOpeningFacility、Club/Facility/LegacyFacilityPlayers | RefreshFacilityRooms + RefreshPlayers + ClubPlayers + PlayComputer | 待实屏 | 原版与 Win64 简中、英文 720 和 1080 [开局实屏](unity6-club-reference.md)。升级和重开另有 Play Mode 检查。升级后双语实屏、替补与人员变动待验。 |
+| UI53 | 人员 | 经理首页 → 突破对话 → 接受 → 建议 → 选手资料 → 未来潜力 | UIGameAdvise,UITeamMember | LegacyOpeningHomeView.Advice、LegacyOpeningAppearanceDialogueView、LegacyOpeningPlayerOverview | player_concerns_dialog + ShowPotential + PotentialScript | 局部 | [简英双分辨率分支及进度](unity6-potential.md)。待核多人同时达标、长目标和原版同期截图。 |
 
 ### 23 时专项反馈
 

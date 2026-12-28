@@ -43,6 +43,27 @@ namespace ESportsClub.Club
                 int slot = Array.FindIndex(training.players, entry => entry.id == id);
                 if (slot < 0)
                     throw new InvalidDataException("Original training record has no local player.");
+                if (state.potentialState != 0 || state.potentialLevel != 0)
+                {
+                    // Original MemberUpgradeState stores Failed before Success. Failed is already final.
+                    var stage = state.potentialState switch
+                    {
+                        0 => TrainingState.PotentialStage.Dormant,
+                        1 => TrainingState.PotentialStage.Offered,
+                        2 => TrainingState.PotentialStage.Active,
+                        3 => TrainingState.PotentialStage.Closed,
+                        4 => TrainingState.PotentialStage.Success,
+                        _ => throw new InvalidDataException("Invalid original player challenge.")
+                    };
+                    training.players[slot].potential = new TrainingState.PotentialEntry
+                    {
+                        stage = stage, level = state.potentialLevel, count = state.potentialCount,
+                        hasGame = state.potentialHasProgress, startTicks = state.potentialStarted,
+                        ceiling = players[index].potential,
+                        goal = stage is TrainingState.PotentialStage.Dormant or TrainingState.PotentialStage.Closed
+                            ? 0 : players[index].potentialClaims[state.potentialLevel]
+                    };
+                }
                 training.players[slot].benchmarks = new[]
                 {
                     Benchmark(day.AddDays(-sinceFriday), state.week),

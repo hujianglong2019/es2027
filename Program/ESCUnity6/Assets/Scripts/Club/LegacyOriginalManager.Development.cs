@@ -19,6 +19,9 @@ namespace ESportsClub.Club
         {
             public float physical, mental, morale;
             public int physicalInjury, mentalInjury, course;
+            public int potentialLevel, potentialState, potentialCount;
+            public long potentialStarted;
+            public bool potentialHasProgress;
             public bool physicalWarning, mentalWarning, treated;
             public float[] week, month, year;
             public Understanding[] understanding;
@@ -53,6 +56,30 @@ namespace ESportsClub.Club
                 .Select(pair => new Understanding { target = pair.Key, amount = pair.Value }).ToArray();
         }
 
+        private static void ReadPotential(Player player, Row challenge)
+        {
+            var state = player.development;
+            int level = challenge.Integer("level"), status = challenge.Integer("state");
+            if (level < 0 || level > player.targets.Length || status is < 0 or > 4 ||
+                status is 1 or 2 or 4 && (level >= player.targets.Length || level >= player.potentialClaims.Length))
+                throw Invalid("player potential stage");
+            state.potentialLevel = level;
+            state.potentialState = status;
+            if (status is not (2 or 4))
+                return;
+            if (challenge.Integer("claimID") != player.potentialClaims[level])
+                throw Invalid("player potential claim");
+            state.potentialStarted = Date(challenge, "time").Date.Ticks;
+            var progress = challenge.List("claimParam", 16);
+            if (progress.Length != 0)
+            {
+                if (progress[0] is not float count || !float.IsFinite(count) || count < 0f || count > 1000000f || count != (int)count)
+                    throw Invalid("player potential progress");
+                state.potentialCount = (int)count;
+                state.potentialHasProgress = true;
+            }
+        }
+
         private void ReadDevelopment(Row game, IReadOnlyDictionary<int, Row> members)
         {
             var plans = Entries(game.Child("_trainingManager", "EMTrainingManager"), "_trainingPlanData", 1024)
@@ -82,6 +109,8 @@ namespace ESportsClub.Club
                     course = plan?.Value("_trainingPlan") is Row course ? course.Integer("id") : 0,
                     understanding = ReadUnderstanding(member, player.skills)
                 };
+                if (member.Has("_upgradeData") && member.Value("_upgradeData") is Row challenge)
+                    ReadPotential(player, challenge);
             }
         }
     }

@@ -17,11 +17,13 @@ namespace ESportsClub.Club
             internal readonly MoodTransition Transition;
             internal readonly int ClaimId, CupLevel;
             internal readonly bool Reopened;
+            internal readonly LegacyOpeningTraining.PotentialEntry? Potential;
 
             internal AppearanceDialogue(Member member, DateTime day, Concern kind = Concern.Appearance, long salary = 0,
-                MoodTransition transition = null, int claimId = 0, int cupLevel = 0, bool reopened = false) =>
-                (Member, Day, Kind, Salary, Transition, ClaimId, CupLevel, Reopened) =
-                    (member, day, kind, salary, transition, claimId, cupLevel, reopened);
+                MoodTransition transition = null, int claimId = 0, int cupLevel = 0, bool reopened = false,
+                LegacyOpeningTraining.PotentialEntry? potential = null) =>
+                (Member, Day, Kind, Salary, Transition, ClaimId, CupLevel, Reopened, Potential) =
+                    (member, day, kind, salary, transition, claimId, cupLevel, reopened, potential);
         }
 
         private const int AppearanceMinimumContractDays = 30;

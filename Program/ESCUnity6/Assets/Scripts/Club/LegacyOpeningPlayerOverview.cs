@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyRosterFoldout;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Stage = ESportsClub.Club.LegacyOpeningTraining.PotentialStage;
 
 namespace ESportsClub.Club
 {
@@ -51,6 +53,7 @@ namespace ESportsClub.Club
             if (goals.Count > rows.Length)
                 throw new InvalidOperationException($"Opening player template {member.TemplateId} has too many potential goals.");
 
+            // Reuse the original request row, including its extra height while a goal is in progress.
             float goalHeight = 0;
             for (int i = 0; i < rows.Length; i++)
             {
@@ -63,21 +66,29 @@ namespace ESportsClub.Club
                 row.rect.anchoredPosition = new Vector2(0, -goalHeight);
                 goalHeight += row.rect.sizeDelta.y;
                 row.stars.Show((float)goal.Target / member.Abilities.Count * magnification, 0);
+                row.rect.Find("request").gameObject.SetActive(false);
                 row.progress.text = string.Empty;
+                Fit(row.category);
+                Fit(row.difficulty);
                 if (goal.ClaimId is int id)
                 {
                     var claim = growth.GetClaimDisplay(id);
                     int category = Array.FindIndex(claimLabels, label => label.category == claim.Category);
                     if (category < 0 || claim.Difficulty < 0 || claim.Difficulty >= difficultyLabels.Length)
                         throw new InvalidOperationException($"Missing original label for potential goal {id}.");
-                    row.category.text = claimLabels[category].label;
-                    row.difficulty.text = difficultyLabels[claim.Difficulty];
+                    row.category.text = Localize(claimLabels[category].label, claim.Category switch
+                    {
+                        "PersonalData" => "Stats",
+                        "TeamMember" => "Player",
+                        _ => claim.Category
+                    });
+                    row.difficulty.text = Localize(difficultyLabels[claim.Difficulty], EnglishDifficulty[claim.Difficulty]);
                     row.difficultyBackground.color = difficultyColors[claim.Difficulty];
                 }
                 else
                 {
                     // The old generator leaves ID 0 when there is no candidate; retain the rating, not a fictional task.
-                    row.category.text = row.difficulty.text = unknown;
+                    row.category.text = row.difficulty.text = Localize(unknown, "Unknown");
                     row.difficultyBackground.color = difficultyColors[2];
                 }
             }
@@ -87,6 +98,61 @@ namespace ESportsClub.Club
             evaluation.ResizeExpanded(headerHeight + Layout(evaluationContent));
             ShowTraits(member.Growth.Traits);
         }
+
+        internal void ShowPotential(LegacyOpeningTraining training, LegacyOpeningLeague.LeagueMember member)
+        {
+            var state = training.PotentialFor(member.Id);
+            for (int index = 0; index < member.Draft.Growth.PotentialGoals.Count; index++)
+            {
+                var row = rows[index];
+                string progress = index < state.level ? Localize("已突破", "Done") :
+                    state.stage is Stage.Closed or Stage.Expired ? Localize("已结束", "Closed") :
+                    index != state.level ? "" : state.stage switch
+                    {
+                        Stage.Offered => Localize("待答复", "Reply"),
+                        Stage.Active => training.ProgressText(state),
+                        Stage.Success => Localize("已达成", "Met"),
+                        _ => ""
+                    };
+                if (progress.Length > 0)
+                {
+                    Fit(row.progress);
+                    row.progress.text = progress;
+                }
+                if (index != state.level || state.stage != Stage.Active)
+                    continue;
+
+                var request = row.rect.Find("request").GetComponent<Text>();
+                request.text = training.DescribePotential(member, state);
+                request.gameObject.SetActive(true);
+                float height = Mathf.Max(30, Mathf.Ceil(request.preferredHeight) + 4);
+                SetHeight(request.rectTransform, height);
+                for (int next = index + 1; next < member.Draft.Growth.PotentialGoals.Count; next++)
+                    rows[next].rect.anchoredPosition += Vector2.down * height;
+                SetHeight(goalRows, goalRows.sizeDelta.y + height);
+                Layout(goalsSection);
+                evaluation.ResizeExpanded(headerHeight + Layout(evaluationContent));
+            }
+        }
+
+        private static void Fit(Text label)
+        {
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = Math.Max(16, label.fontSize);
+        }
+
+        // Compact labels for the original 80-unit column. STRINGS.UI.STAFF_DETAIL.POTENTIAL_CLAIM_DIFFICULTY0..5.
+        private static readonly string[] EnglishDifficulty = { "Very easy", "Easy", "Normal", "Hard", "Very hard", "Extreme" };
+
+        private static string EnglishTrait(int id) => id switch
+        {
+            1 => "Lazy", 2 => "Just a Job", 3 => "Diligent", 4 => "Pro Trainee",
+            11 => "Nightclub Regular", 12 => "Romantic", 13 => "Fashion Insider", 14 => "Rap Fan",
+            15 => "Lead Street Dancer", 16 => "Anime Lover", 17 => "Soul Singer", 18 => "Instant Noodle Fan",
+            21 => "Cup Trash Talker",
+            _ => throw new InvalidOperationException($"Missing English trait {id}.")
+        };
 
         private void ShowTraits(IReadOnlyList<int> ids)
         {
@@ -106,7 +172,7 @@ namespace ESportsClub.Club
                 int label = Array.FindIndex(traitLabels, entry => entry.id == ids[i]);
                 if (label < 0)
                     throw new InvalidOperationException($"Missing original name for characteristic {ids[i]}.");
-                traits[i].text = traitLabels[label].label;
+                traits[i].text = Localize(traitLabels[label].label, EnglishTrait(ids[i]));
                 row.anchoredPosition = new Vector2(0, -height);
                 height += row.sizeDelta.y + traitGap;
             }

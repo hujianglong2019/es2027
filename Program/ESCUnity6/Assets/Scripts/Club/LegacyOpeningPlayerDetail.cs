@@ -139,6 +139,9 @@ namespace ESportsClub.Club
             status.Show(member.Draft, state.MoraleAdjustment);
             ShowEmotion(member.Id, state);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
+            if (!retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
+                league.AllPlayerMembers.Any(person => person.Id == member.Id))
+                overview.ShowPotential(league.Training, member);
             hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
             ability.Show(member, league);
             ShowAbility(!abilityTab.interactable);

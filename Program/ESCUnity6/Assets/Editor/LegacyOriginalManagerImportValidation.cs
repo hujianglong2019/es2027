@@ -38,6 +38,7 @@ namespace ESportsClub.Editor
                 try
                 {
                     VerifyOriginalManagerSlot(profile, library, title, path, day, source);
+                    VerifyActivePotentialImport(source, day);
                     converted++;
                 }
                 finally
@@ -47,6 +48,33 @@ namespace ESportsClub.Editor
             }
             Require(converted > 0, "No supported manager fixture.");
             Debug.Log($"Original manager import passed: {converted} resumed from {total} copies.");
+        }
+
+        private static void VerifyActivePotentialImport(object source, DateTime day)
+        {
+            // Historical samples have no active challenge. Change the decoded in-memory copy only.
+            var player = RegionalCupItems(ReadRegionalCup(source, "squad")).First();
+            var development = ReadRegionalCup(player, "development");
+            void Set(object row, string key, object value) => row.GetType().GetField(key).SetValue(row, value);
+            Set(player, "targets", new[] { (int)ReadRegionalCup(player, "potential") + 25 });
+            Set(player, "potentialClaims", new[] { 210006 });
+            Set(development, "potentialState", 2);
+            Set(development, "potentialCount", 7);
+            Set(development, "potentialHasProgress", true);
+            Set(development, "potentialStarted", day.Ticks);
+            var create = typeof(LegacyOpeningLeague).GetMethod("FromOriginal", BindingFlags.Static | BindingFlags.NonPublic);
+            var imported = (LegacyOpeningLeague)create.Invoke(null, new[] { source });
+            void Verify(LegacyOpeningLeague state)
+            {
+                var first = ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(state, "PlayerTeam")).Members[0];
+                var entry = InvokeRegionalCup(ReadRegionalCup(state, "Training"), "PotentialFor", first.Id);
+                Require(ReadRegionalCup(entry, "stage").ToString() == "Active" &&
+                    (int)ReadRegionalCup(entry, "count") == 7 && (int)ReadRegionalCup(entry, "goal") == 210006 &&
+                    (bool)ReadRegionalCup(entry, "hasGame") && (long)ReadRegionalCup(entry, "startTicks") == day.Ticks,
+                    "Converted in-progress challenge must retain the goal, start and seven wins.");
+            }
+            Verify(imported);
+            Verify(Reload(imported, day).League);
         }
 
         private static void VerifyOriginalManagerSlot(string profile, Type library, MethodInfo title, string path,

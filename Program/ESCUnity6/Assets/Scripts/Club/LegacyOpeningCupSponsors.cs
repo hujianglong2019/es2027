@@ -403,6 +403,8 @@ namespace ESportsClub.Club
             }
             var outcome = new Outcome { edition = edition, rank = rank, dayTicks = day.Date.Ticks, sponsor = sponsor };
             outcomes.Add(edition, outcome);
+            // Settle is called repeatedly as the calendar advances. Count only the first edition result.
+            league.Training.RecordPotentialCup(cupId, TierForCup(cupId) + 1, rank, day);
             return Prize(outcome);
         }
 

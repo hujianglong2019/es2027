@@ -309,6 +309,67 @@ namespace ESportsClub.Club
             Debug.Log("Standalone management screens passed: staff, badge roster, relations, activities, communication and analyst tasks.");
         }
 
+        private IEnumerator InspectPotential(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot)
+        {
+            var (state, day) = save.Load().Restore();
+            var initial = state.AllPlayerMembers.First(player => player.Draft.Growth.PotentialGoals.Count > 0 &&
+                player.Draft.Growth.PotentialGoals[0].ClaimId == 210006);
+            int id = initial.Id;
+            var skills = initial.Draft.Abilities.ToArray();
+            skills[0] += initial.Draft.Potential - skills.Sum() + .01f;
+            state.ReplaceTrainingMember(initial, initial.Experience, skills, initial.Draft.Endurance);
+            day = day.AddDays(1);
+            state.AdvanceManagementDay(day);
+            home.gameObject.SetActive(false);
+            var fixture = Instantiate(homePrefab, transform, false);
+            fixture.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null)
+                press("Close Mailbox");
+            yield return null;
+            press("Advice Dialogue " + id);
+            float until = Time.realtimeSinceStartup + 12;
+            while (button("Player Dialogue Reply 0") == null && Time.realtimeSinceStartup < until)
+                yield return null;
+            yield return new WaitForSecondsRealtime(.25f);
+            string prompt = snapshot("PotentialOffer");
+            for (int i = 0; i < 80 && !File.Exists(prompt); i++) yield return null;
+            string goal = LegacyTitleGameSettings.Localize("赢下 16 局比赛。", "Win 16 games.");
+            if (!File.Exists(prompt) || button("Player Dialogue Reply 2") == null ||
+                !fixture.GetComponentsInChildren<TMPro.TMP_Text>().Any(text => text.text.Contains(goal) && !text.isTextOverflowing))
+                throw new InvalidOperationException("Missing original three-way breakthrough dialogue.");
+            press("Player Dialogue Reply 0");
+            until = Time.realtimeSinceStartup + 16;
+            while (button("Confirm Player Dialogue") == null && Time.realtimeSinceStartup < until)
+                yield return null;
+            string reply = snapshot("PotentialAccepted");
+            for (int i = 0; i < 80 && !File.Exists(reply); i++) yield return null;
+            press("Confirm Player Dialogue");
+            yield return null;
+            if (state.Training.PotentialFor(id).stage != LegacyOpeningTraining.PotentialStage.Active)
+                throw new InvalidOperationException("Accepting the potential challenge did not take effect.");
+            press("Advice Potential " + id);
+            yield return null;
+            var detail = fixture.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            detail.GetComponentInParent<ScrollRect>().verticalNormalizedPosition = 0f;
+            yield return null;
+            string progress = snapshot("PotentialProgress");
+            for (int i = 0; i < 80 && !File.Exists(progress); i++) yield return null;
+            var evaluation = detail.GetComponentsInChildren<LegacyOpeningPlayerOverview>().Single().transform;
+            var labels = evaluation.GetComponentsInChildren<Text>()
+                .Concat(evaluation.parent.Find("characteristic").GetComponentsInChildren<Text>()).ToArray();
+            if (!File.Exists(reply) || !File.Exists(progress) || !labels.Any(text => text.text == "0/16") ||
+                !labels.Any(text => text.name == "request" && text.text == goal &&
+                    text.cachedTextGenerator.characterCountVisible >= goal.Length) ||
+                LegacyTitleGameSettings.English && labels.Any(text => text.text.Any(ch => ch >= '\u4e00' && ch <= '\u9fff')))
+                throw new InvalidOperationException("Missing player-specific 16-win progress.");
+            fixture.gameObject.SetActive(false);
+            Destroy(fixture.gameObject);
+            home.gameObject.SetActive(true);
+            Debug.Log("Standalone potential passed: three choices, accepted goal and player progress.");
+        }
+
         private IEnumerator InspectAdviceFixtures(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot)
         {
@@ -582,6 +643,8 @@ namespace ESportsClub.Club
                     if (inspectAdvice)
                     {
                         var steps = InspectAdviceFixtures(Press, ButtonFor, Snapshot);
+                        while (steps.MoveNext()) yield return steps.Current;
+                        steps = InspectPotential(Press, ButtonFor, Snapshot);
                         while (steps.MoveNext()) yield return steps.Current;
                     }
                     var saved = save.Load();
